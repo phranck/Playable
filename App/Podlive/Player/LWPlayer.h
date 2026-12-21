@@ -39,6 +39,8 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nonatomic, readonly) LWPlayerStatus status;
 /// Level of the active destination: the AirPlay group or this Mac.
 @property (nonatomic) float volume;
+
+@property (nonatomic) BOOL exterminateEnabled;
 /// Level retained for this Mac while AirPlay is active.
 @property (nonatomic) float localVolume;
 

@@ -8,6 +8,7 @@
 #import <AVFoundation/AVFoundation.h>
 
 #import "LWAudioStream.h"
+#import "Podlive-Swift.h"
 
 // How many packets are gathered before the sound starts. An MP3 packet is 1152 frames, so at the usual
 // rate this is a little over a second: enough that a hiccup on the way does not stop the sound at once,
@@ -39,9 +40,10 @@ static const double kSpectrumHighestFrequency = 16000.0;
 // bar that follows the sound exactly flickers; this is what makes it drop rather than blink out.
 static const float kSpectrumDecay = 0.6;
 
-// Where a bar sits at nothing. Anything this far under full scale is silence as far as the strip is
-// concerned, and everything above it is spread over the height of the strip.
-static const float kSpectrumFloorInDecibels = -45.0;
+// Speech spreads its energy across several bands. Give quieter consonants room on
+// the display and keep headroom above typical voiced peaks. This never scales PCM.
+static const float kSpectrumFloorInDecibels = -60.0;
+static const float kSpectrumCeilingInDecibels = -12.0;
 
 @interface LWAudioStream () <NSURLSessionDataDelegate>
 @property (nonatomic, strong) NSURLSession *session;
@@ -56,6 +58,7 @@ static const float kSpectrumFloorInDecibels = -45.0;
 @property (nonatomic, strong) AVAudioFormat *streamFormat;
 @property (nonatomic, strong) AVAudioFormat *playbackFormat;
 @property (nonatomic, strong) AVAudioConverter *converter;
+@property (atomic, strong) LWSpeechRepair *speechRepair;
 
 @property (nonatomic, assign) AudioFileStreamID streamID;
 @property (nonatomic, assign) NSUInteger scheduledPackets;
@@ -368,6 +371,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         return;
     }
 
+    self.speechRepair = LWSpeechRepair.new;
     self.converter = [[AVAudioConverter alloc] initFromFormat:self.streamFormat toFormat:self.playbackFormat];
 
     self.engine = AVAudioEngine.new;
@@ -385,8 +389,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     }
 }
 
-// Each batch of packets is turned into samples and handed to the node straight away. Nothing is kept
-// back beyond what the node has not played yet, which is what keeps a live stream live.
+// Repair decoded PCM before scheduling so the speaker, AirPlay and spectrum share one signal.
 - (void)playPackets:(const void *)inputData count:(UInt32)numberPackets bytes:(UInt32)numberBytes
        descriptions:(AudioStreamPacketDescription *)packetDescriptions {
     if (!self.converter || numberPackets == 0) {
@@ -426,8 +429,12 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         return;
     }
 
-    [self.playerNode scheduleBuffer:samples completionHandler:nil];
+    let playback = [self.speechRepair process:samples enabled:self.exterminateEnabled];
     self.scheduledPackets += numberPackets;
+    if (!playback) {
+        return;
+    }
+    [self.playerNode scheduleBuffer:playback completionHandler:nil];
 
     // Only ever out of buffering, which is the one state that has not started yet. Asking the node
     // whether it is playing answers yes to a different question: a node that was paused a moment ago is
@@ -472,6 +479,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.tapLock unlock];
 
     self.converter = nil;
+    self.speechRepair = nil;
     self.streamFormat = nil;
     self.playbackFormat = nil;
     self.scheduledPackets = 0;
@@ -611,10 +619,8 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         vDSP_svesq(&magnitudes[lower], 1, &energy, upper - lower);
         let loudness = sqrtf(energy);
 
-        // In decibels rather than as an amplitude, because that is how loudness is heard, and clamped
-        // to the range between silence and full scale.
         let decibels = 20.0 * log10f(MAX(loudness, 1e-7));
-        let level = MIN(MAX((decibels - kSpectrumFloorInDecibels) / -kSpectrumFloorInDecibels, 0.0), 1.0);
+        let level = MIN(MAX((decibels - kSpectrumFloorInDecibels) / (kSpectrumCeilingInDecibels - kSpectrumFloorInDecibels), 0.0), 1.0);
 
         let previous = self.bands[band].floatValue * kSpectrumDecay;
         self.bands[band] = @(MAX(level, previous));
