@@ -68,20 +68,11 @@
 @property (nonatomic, assign) BOOL showsSpectrumAnalyzer;
 
 /**
- How the analyser draws its bands.
-
- A new installation draws them standing on the floor of the row. Clicking the analyser in the player
- changes it, and setting it posts LWDidChangeSpectrumStyleNotification.
+ The analyzer draws bars from the bottom by default (`LWSpectrumStyleFromTheFloor`).
+ Clicking the analyzer switches between this style and `LWSpectrumStyleFromTheMiddle`.
+ The choice persists across updates. Changing it posts `LWDidChangeSpectrumStyleNotification`.
  */
 @property (nonatomic, assign) LWSpectrumStyle spectrumStyle;
-
-/**
- Puts back what a new version of Podlive decides afresh, once per version.
-
- Called at launch before anything is drawn. At the moment that is the analyser, which starts on the
- floor again whatever it was set to before, because that is the shape the app now ships with.
- */
-- (void)applyWhatThisVersionDecides;
 
 @property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 

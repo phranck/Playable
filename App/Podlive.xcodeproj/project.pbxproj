@@ -125,6 +125,7 @@
 		FD732BBD208550CE00734A48 /* Parse.plist in Resources */ = {isa = PBXBuildFile; fileRef = FD732BBC208550CE00734A48 /* Parse.plist */; };
 		FD7792F61FD5E105006D2D62 /* NSApplication+MainMenu.m in Sources */ = {isa = PBXBuildFile; fileRef = FD7792F51FD5E105006D2D62 /* NSApplication+MainMenu.m */; };
 		FD7E632B1EDF57D20011BE89 /* NSFont+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FD7E63291EDF57D20011BE89 /* NSFont+Podlive.m */; };
+		FD888AA130D9EE20000F2225 /* LWSpectrumStyleTests.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */; };
 		FD88D1411EE80CCF00875AD5 /* LWApplicationDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = FD88D1401EE80CCF00875AD5 /* LWApplicationDelegate.m */; };
 		FD88DB3D1F02A4B300B0215A /* LWChannelGridItemView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD88DB3C1F02A4B300B0215A /* LWChannelGridItemView.m */; };
 		FDA1B0031EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = FDA1B0021EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m */; };
@@ -349,6 +350,7 @@
 		FD859FEC1E9410420089CD34 /* LWPlayerVolumeControl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWPlayerVolumeControl.h; sourceTree = "<group>"; };
 		FD859FED1E9410420089CD34 /* LWPlayerVolumeControl.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWPlayerVolumeControl.m; sourceTree = "<group>"; };
 		FD888A6B30D9E662000F2225 /* Playable.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Playable.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWSpectrumStyleTests.m; sourceTree = "<group>"; };
 		FD88D13F1EE80CCF00875AD5 /* LWApplicationDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWApplicationDelegate.h; sourceTree = "<group>"; };
 		FD88D1401EE80CCF00875AD5 /* LWApplicationDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWApplicationDelegate.m; sourceTree = "<group>"; };
 		FD88DB3B1F02A4B300B0215A /* LWChannelGridItemView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWChannelGridItemView.h; sourceTree = "<group>"; };
@@ -548,6 +550,7 @@
 				8451132366B1DB89C190B6B1 /* LWChannelGridFlowLayoutTests.m */,
 				CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */,
 				FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */,
+				FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */,
 			);
 			path = macOS;
 			sourceTree = "<group>";
@@ -1202,6 +1205,7 @@
 				AC283C5353AC0BD7805E19C6 /* LWImageCacheTests.m in Sources */,
 				9F7B7E138472AD7EFC7C35C9 /* LWChannelGridFlowLayoutTests.m in Sources */,
 				1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */,
+				FD888AA130D9EE20000F2225 /* LWSpectrumStyleTests.m in Sources */,
 				AA82C96607E5BCCF9FEF7DE3 /* LWLiveQueryClientTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

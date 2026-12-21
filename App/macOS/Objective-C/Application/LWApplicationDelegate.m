@@ -144,9 +144,6 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     // afterwards.
     [NSAppearance applyApplicationAppearance];
 
-    // Before anything is built, because what it puts back is read whilst the first views are made.
-    [NSUserDefaults.standardUserDefaults applyWhatThisVersionDecides];
-
     [self setupParse];
     [self setupNotifications];
 

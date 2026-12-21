@@ -24,9 +24,6 @@ static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnal
 static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
 static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
 
-// Which version last had its say. An installation carrying an older one, or none at all, gets what the
-// version below decides and then carries its number.
-static NSString *const kDecidedInVersionKey                = @"DecidedInVersion";
 static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
 static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlaySpeakerVolume";
 
@@ -189,25 +186,7 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeSpectrumSettingNotification object:nil];
 }
 
-// The floor is what an installation that has said nothing gets, which is what -integerForKey: answers
-// for an absent entry anyway. Written out rather than left to that, because the two agreeing is a
-// coincidence of how the cases are numbered and not something to rely on.
-// Once per version, and only for what that version decides anew. Everything else somebody has set stays
-// exactly as they set it.
-- (void)applyWhatThisVersionDecides {
-    NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
-    if ([[self stringForKey:kDecidedInVersionKey] isEqualToString:version]) {
-        return;
-    }
-
-    // The analyser stands on the floor again. The other way of drawing it is still there, one click on
-    // the analyser away.
-    self.spectrumStyle = LWSpectrumStyleFromTheFloor;
-
-    [self setObject:version forKey:kDecidedInVersionKey];
-    [self synchronize];
-}
-
+// Keep the fallback independent of the numeric values in `LWSpectrumStyle`.
 - (LWSpectrumStyle)spectrumStyle {
     if (![self objectForKey:kSpectrumStyleKey]) {
         return LWSpectrumStyleFromTheFloor;
