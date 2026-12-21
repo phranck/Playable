@@ -21,6 +21,17 @@
 
 set -euo pipefail
 
+# Pass all arguments to `xcodebuild` and show only diagnostics and test results.
+# Return its status even when the filter finds no matching line.
+run_xcodebuild() {
+    xcodebuild "$@" 2>&1 |
+        grep -E "error:|warning: .*PodliveTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
+        return "${PIPESTATUS[0]}"
+}
+
+# The shell regression check sources the filter without building or running the app.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
@@ -30,27 +41,66 @@ Scripts/check-notices.sh
 # in ~/Applications and is what gets listened to.
 derived=".build/tests"
 
-arguments=(
-    test
+# Both actions must use the same local Mac and test products.
+destination='platform=macOS,arch=arm64'
+# Xcode appends the target name so the app and test bundle have distinct IDs.
+bundle_prefix=work.layered.tests
+
+# Keep the sandbox and leave out push, network access and backend credentials.
+build_arguments=(
+    build-for-testing
     -project App/Podlive.xcodeproj
     -scheme Podlive
-    -destination 'platform=macOS,arch=arm64'
+    -destination "$destination"
     -derivedDataPath "$derived"
-    'PRODUCT_BUNDLE_IDENTIFIER=work.layered.tests.$(TARGET_NAME:rfc1034identifier)'
-    # Keep the sandbox and leave out push, network access and backend credentials.
+    -skipPackageUpdates -disableAutomaticPackageResolution
+    "PRODUCT_BUNDLE_IDENTIFIER=$bundle_prefix.\$(TARGET_NAME:rfc1034identifier)"
     CODE_SIGN_ENTITLEMENTS=
     ENABLE_APP_SANDBOX=YES
     EXCLUDED_SOURCE_FILE_NAMES=Parse.plist
     GENERATE_INFOPLIST_FILE=YES
     INFOPLIST_KEY_LSUIElement=YES
 )
+run_xcodebuild "${build_arguments[@]}"
+
+# Select only the plan for the active SDK, even if older builds are present.
+products="$derived/Build/Products"
+plan="$products/Podlive_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
+# The Debug entry point skips the application delegate under XCTest.
+host_path=Debug/Podlive.app
+host_id="$bundle_prefix.Podlive"
+if [[ $(plutil -extract PodliveTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
+      $(plutil -extract PodliveTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
+    echo "The test plan does not select the isolated Podlive host." >&2
+    exit 1
+fi
+
+# Check the signed product before allowing XCTest to launch it.
+host="$products/$host_path"
+codesign --verify --strict -R="identifier \"$host_id\" and info[CFBundleIdentifier] = \"$host_id\"
+    and info[LSUIElement] exists
+    and entitlement[\"com.apple.security.app-sandbox\"] exists
+    and ! entitlement[\"com.apple.security.network.client\"] exists
+    and ! entitlement[\"com.apple.security.network.server\"] exists
+    and ! entitlement[\"com.apple.developer.aps-environment\"] exists
+    and ! entitlement[\"aps-environment\"] exists" "$host"
+# A failed search must also stop the run.
+credentials=$(find "$host" -iname Parse.plist)
+if [[ -n $credentials ]]; then
+    echo "The test host contains Parse.plist." >&2
+    exit 1
+fi
+
+# Run exactly the checked plan without asking Xcode to regenerate it.
+arguments=(
+    test-without-building
+    -xctestrun "$plan"
+    -destination "$destination"
+    -derivedDataPath "$derived"
+)
 
 if [ $# -gt 0 ]; then
     arguments+=(-only-testing:"PodliveTests/$1")
 fi
 
-# Only the lines worth reading. xcodebuild prints several hundred otherwise, and
-# the result is four of them.
-if xcodebuild "${arguments[@]}" 2>&1 | grep -E "error:|warning: .*PodliveTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)"; then
-    exit "${PIPESTATUS[0]}"
-fi
+run_xcodebuild "${arguments[@]}"
