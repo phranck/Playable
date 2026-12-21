@@ -20,7 +20,7 @@ import asyncio, json, plistlib, sys, datetime, websockets
 STAGING, PRODUCTION = 0, 1
 
 backend = STAGING if (len(sys.argv) > 2 and sys.argv[2] == "staging") else PRODUCTION
-with open("App/Podlive/Supporting Files/Parse.plist", "rb") as file:
+with open("App/macOS/Supporting Files/Parse.plist", "rb") as file:
     configuration = plistlib.load(file)
 
 # The file is either a dictionary holding the array under Backends, or, in its older shape, the array

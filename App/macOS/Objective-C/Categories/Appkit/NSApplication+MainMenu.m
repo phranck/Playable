@@ -8,8 +8,7 @@
 #import "LWApplicationDelegate.h"
 #import "NSBundle+Localization.h"
 
-// The About panel is built in PodliveSwift. This is the header the Swift compiler writes for the
-// target, and it is how the Objective-C half reaches the Swift one.
+// The generated header exposes the Swift controller for the About panel to Objective-C.
 #import "Podlive-Swift.h"
 
 
@@ -51,8 +50,7 @@
     let applicationName = NSApplication.applicationName;
     let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
 
-    // Podlive's own panel rather than the one AppKit puts up. It is built in PodliveSwift and owns
-    // itself, so the menu points straight at it instead of through the app delegate.
+    // The Swift controller owns the panel, so the menu can target it directly.
     let aboutMenuItem = [self _menuItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"About %@", @"Main Menu Item Title"), applicationName] action:@selector(showAboutWindow) target:LWAboutWindowController.shared];
     let prefsMenuItem = [self _menuItemWithTitle:NSLocalizedString(@"Preferences…", @"Main Menu Item Title") action:@selector(populatePreferencesWindow:) target:appDelegate];
     prefsMenuItem.keyEquivalent = @",";

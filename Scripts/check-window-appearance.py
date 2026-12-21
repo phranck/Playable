@@ -12,6 +12,8 @@ import sys
 import tempfile
 
 project = pathlib.Path(__file__).resolve().parents[1]
+# The standalone check needs the same Objective-C headers as the Mac target.
+mac_sources = project / 'App/macOS/Objective-C'
 log = pathlib.Path(sys.argv[1]).read_text()
 commands = [line for line in log.splitlines()
             if '/usr/bin/clang ' in line and ' -o ' in line
@@ -35,9 +37,10 @@ with tempfile.TemporaryDirectory(prefix='podlive-toolbar-check-') as temporary:
     executable = directory / 'check'
     object_file = directory / 'check.o'
     subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=15.0', '-fobjc-arc', '-fmodules',
-                    '-I', str(project / 'App/Podlive/Categories/Appkit'),
-                    '-I', str(project / 'App/Podlive/Classes/LWToolbarActionButton'),
-                    '-c', str(project / 'Tests/WindowAppearanceCheck.m'), '-o', str(object_file)], check=True)
+                    '-I', str(mac_sources),
+                    '-I', str(mac_sources / 'Categories/Appkit'),
+                    '-I', str(mac_sources / 'Classes/LWToolbarActionButton'),
+                    '-c', str(project / 'App/Tests/macOS/WindowAppearanceCheck.m'), '-o', str(object_file)], check=True)
     arguments[arguments.index('-o') + 1] = str(executable)
     arguments.append(str(object_file))
     subprocess.run(arguments, check=True)

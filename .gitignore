@@ -50,7 +50,7 @@ fastlane/Preview.html
 fastlane/screenshots
 fastlane/test_output
 
-Swift/
+/Swift/
 
 # Never commit this. It holds the Parse application id and client key for both the staging and the
 # production backend, and this repository is public. The file is deliberately matched by name alone so

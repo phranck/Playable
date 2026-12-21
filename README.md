@@ -22,13 +22,13 @@ The goal to develop this software was a lag of a personal need, at the beginning
 
 We really would like to see passionate developers with tons of ideas to improve and push forward this Mac client.
 
-The app is written in two languages and the source tree says which is which. `App/Podlive` is the Objective-C application Podlive grew up as, and it is not being rewritten. `App/PodliveSwift` is where new work goes, in Swift and SwiftUI, and it carries [its own README](App/PodliveSwift/README.md) stating what belongs there and which way the two halves may point at each other. Both compile into the one app.
+The Xcode project builds Podlive for macOS and Playable for iPhone. `App/macOS/Objective-C` and `App/macOS/Swift` compile into Podlive. The [Swift README](App/macOS/Swift/README.md) explains how the two languages work together. `App/iOS` contains the Objective-C UIKit app. Both targets use `App/Shared/AppIcon.icon`. Mac tests live in `App/Tests/macOS`.
 
 Podlive was born with the idea in mind to keep ObjC a living language, and that half is still written that way. For all you Swift fans, the code style of the Objective-C looks very familiar. 😉
 
 To contribute, just clone this project and start to develop. *Please avoid to spam us with tons of issues.* It really doesn’t help us. The best way is to fork this project, make your (changes|fixes|additions) and open a pull request. Thanks for understanding.
 
-In order to test your code you have to use our test-backend. This requires access keys, which aren’t included in this repository.
+Running Podlive against the test backend requires access keys. The repository excludes these keys.
 
 > **NOTE: To use these keys please send a request to our [email address](mailto:mail@podlive.io?Subject=Parse-Server-Key-Request)**.
 
@@ -46,7 +46,9 @@ git clone https://github.com/YOURACCOUNT/podlive-macos.git
 open podlive-macos/App/Podlive.xcodeproj
 ```
 
-The Parse SDK arrives as a Swift package, which Xcode resolves on its own the first time the project is opened. AirPlay 2 discovery, playback and grouping use [PlayableAirplay](https://github.com/phranck/PlayableAirplay) version 0.1.0 from GitHub through Swift Package Manager. No sibling checkout is needed. The app target also requires a local `App/Podlive/Supporting Files/Parse.plist` with the test-backend credentials described above. This file is intentionally ignored by Git. Once it is present, build and run the app or use `Scripts/run-tests.sh` to compile the pinned dependency with Podlive.
+Choose the `Podlive` scheme for macOS 15 or later. Podlive uses Swift Package Manager for the Parse SDK and [PlayableAirplay](https://github.com/phranck/PlayableAirplay) 0.1.0. Place the local backend configuration in `App/macOS/Supporting Files/Parse.plist`. Git ignores this file. Use Debug for the test backend. `Scripts/run-tests.sh` runs the Mac unit tests in a separate sandbox and excludes `Parse.plist`.
+
+Choose the `Playable` scheme for iOS 18 or later. The iPhone target has its own signing settings and requires no backend credentials.
 
 In the player, choose one or more AirPlay receivers to form a group. Each destination has a native macOS checkbox, and the whole row remains clickable. A spinner replaces a receiver's checkbox while it connects; the checkbox changes only after the connection succeeds. Selecting another receiver adds it while the current members keep playing; deselecting one removes it. Choosing This Mac dissolves the group and returns playback to the local output. This Mac stays fixed above the scrolling speaker list and shows macOS's image of the actual Mac model. The list has room for eight compact speaker rows. A receiver's model subtitle starts with its published AirPlay label. PlayableAirplay then reads a standard UPnP device description when available and updates the subtitle with the receiver's full model name; AirPlay `/info` and the published label are fallbacks. Each connected receiver has its own volume slider and percentage. Speaker volume controls fade in and out while their rows expand and collapse. When a group forms, its average-volume slider slides into the fixed This Mac area; it fades and slides away when the group dissolves. Without a group, that control takes no space. The popover uses AppKit's native opening and closing animation. Group volume preserves differences between receiver levels where possible. The player volume sets all selected receivers to the same level. Speaker and group sliders send intermediate levels while dragged; if a request is still in flight, the latest level is sent when it completes. Levels changed on the receivers or elsewhere on the network appear in the player as they are reported by PlayableAirplay. Podlive retains This Mac's volume independently while AirPlay is selected, so changing a receiver does not change the local playback level when switching back.
 

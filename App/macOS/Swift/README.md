@@ -1,16 +1,16 @@
-# PodliveSwift
+# Swift in Podlive for macOS
 
-Everything in this folder is Swift, and most of it is SwiftUI. Everything in `../Podlive` is the Objective-C application Podlive grew up as. New work belongs here, and the two folders are kept apart on purpose so that a glance at the project says which half a file belongs to.
+New Mac features belong here in Swift and SwiftUI. The Objective-C implementation lives in `../Objective-C`.
 
-Both halves compile into the one `Podlive` target. The separation is in the source tree and in the direction things are allowed to point, not in a second binary.
+Both folders compile into the `Podlive` target.
 
 ## The boundary
 
-This folder does not reach into the Objective-C side. The target has no bridging header, so nothing in `../Podlive` is visible from here at all. That is the point: a screen built here states what it needs and is handed it, instead of reaching across for a manager, a category or a singleton.
+The target has no bridging header. Pass data into Swift screens so they stay independent of the Objective-C managers, categories and singletons.
 
 The Objective-C side reaches this one through the header the Swift compiler generates for the target, `Podlive-Swift.h`. A type that has to be reachable from there is `public` and `@objc`, and carries the project's Objective-C prefix, so `AboutWindowController` arrives on that side as `LWAboutWindowController`. `public` is what actually puts it into that header, which makes the keyword mean one thing in this folder: the other half reaches this. Everything else stays internal and carries no prefix, because Swift already namespaces it by module.
 
-There are four such types today, `LWPodliveFont`, `LWAboutWindowController`, `LWFeedCoverResolver` and `LWCoverTransparency`, and a fifth wants a reason.
+Expose a Swift type only when the Objective-C code needs it.
 
 ## Where a shared value lives
 

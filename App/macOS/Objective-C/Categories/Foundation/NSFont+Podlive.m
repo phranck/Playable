@@ -6,8 +6,7 @@
 #import "NSFont+Podlive.h"
 #import "Podlive-Swift.h"
 
-// The names live in PodliveSwift/Design/PodliveFont.swift and are read from there, so the app has one
-// answer to which typeface it is set in rather than one per language.
+// Both languages use the font names defined in `PodliveFont.swift`.
 
 @implementation NSFont (Podlive)
 

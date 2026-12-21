@@ -1,9 +1,9 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
-#import "../App/Podlive/Manager Area/LWChannelManager.h"
-#import "../App/Podlive/Authentication/LWLoginLogoutButton.h"
-#import "../App/Podlive/Categories/Appkit/NSImage+Podlive.h"
-#import "../App/Podlive/Application/LWApplicationViewController.h"
+#import "Manager Area/LWChannelManager.h"
+#import "Authentication/LWLoginLogoutButton.h"
+#import "Categories/Appkit/NSImage+Podlive.h"
+#import "Application/LWApplicationViewController.h"
 
 @interface LWApplicationViewController (FilterCheck)
 - (void)setChannelFilterCriteria:(LWChannelFilterCriteria)criteria enabled:(BOOL)enabled;

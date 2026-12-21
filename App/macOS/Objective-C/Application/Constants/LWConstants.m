@@ -45,8 +45,7 @@ const CGFloat kLWGridEdgePadding    = kGridEdgePadding;
 const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemLeanOut;
 const CGFloat kLWCornerRadius       = kWindowCornerRadiusOnTwentySeven - kGridEdgePadding;
 
-// The figures live in PodliveSwift/Design/WindowCorner.swift, because the About panel is built over
-// there and derives its own plate from the same numbers. One answer, read from both halves.
+// The grid and the Swift About panel use the same radius from `WindowCorner.swift`.
 CGFloat LWWindowCornerRadius(NSWindow *window) {
     return [LWWindowCorner radiusOf:window];
 }

@@ -1,7 +1,7 @@
 # Podlive for macOS
 ### Developer Notes
 
-Everything below applies to `App/Podlive`, which is the Objective-C half of the app. The Swift and SwiftUI half lives in `App/PodliveSwift` and follows the rules in [its own README](App/PodliveSwift/README.md).
+These notes cover the Mac target and its Objective-C code in `App/macOS/Objective-C`. The Swift and SwiftUI code follows the rules in [its own README](App/macOS/Swift/README.md).
 
 #### 0. A build you try out comes from the staging script
 
@@ -60,7 +60,7 @@ The project uses `4 spaces`.
 
 #### 4. One build setting that is not about Podlive
 
-`GCC_PREPROCESSOR_DEFINITIONS` defines `PF_OSX_UNAVAILABLE_WARNING` as nothing, in both configurations and at the project level, where the Parse package's own targets inherit it.
+The project defines `PF_OSX_UNAVAILABLE_WARNING` as an empty macro in Debug and Release only for the macOS SDK. The `sdk=macosx*` condition on `GCC_PREPROCESSOR_DEFINITIONS` keeps it out of iPhone and iPhone simulator builds.
 
 The Parse SDK builds its whole source tree on every platform, so the three files it marks as iOS-only are compiled on macOS as well, and each of them says so through a `GCC warning` pragma on every build. That macro is the SDK's own and is declared with `#ifndef`, so defining it empty is what the SDK offers to anybody who already knows. Nothing else reads the name, which is why this is not `-Wno-deprecated-declarations`: that one would silence Podlive's own deprecations too.
 

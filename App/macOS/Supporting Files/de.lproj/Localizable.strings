@@ -1,7 +1,3 @@
-/* @LANGUAGE en 
-   @DIRECTORY Podlive/Supporting Files 
-   @FILE Podlive/Supporting Files/Localizable.strings */
-
 /* Application Theme Selector Label */
 "Application Theme" = "Application Theme";
 
