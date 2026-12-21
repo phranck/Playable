@@ -14,6 +14,19 @@
 /// Several times as long as any movement of the grid takes, so a test fails only where one never ends.
 static const NSTimeInterval kMovementTimeout = 3.0;
 
+/// Supplies the visibility change that AppKit normally reports after ordering a window.
+@interface LWGridTestWindow : NSWindow
+@property (nonatomic) BOOL inSight;
+@end
+
+@implementation LWGridTestWindow
+
+- (NSWindowOcclusionState)occlusionState {
+    return self.inSight ? NSWindowOcclusionStateVisible : 0;
+}
+
+@end
+
 /**
  The flow layout in a window that is not on screen.
 
@@ -22,7 +35,7 @@ static const NSTimeInterval kMovementTimeout = 3.0;
  ended, so a movement that cannot end there stops every update after it.
  */
 @interface LWChannelGridFlowLayoutTests : XCTestCase
-@property (nonatomic, strong) NSWindow *window;
+@property (nonatomic, strong) LWGridTestWindow *window;
 @property (nonatomic, strong) NSCollectionView *collectionView;
 @property (nonatomic, strong) LWChannelGridFlowLayout *layout;
 @end
@@ -32,10 +45,10 @@ static const NSTimeInterval kMovementTimeout = 3.0;
 - (void)setUp {
     [super setUp];
 
-    self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400)
-                                              styleMask:NSWindowStyleMaskTitled
-                                                backing:NSBackingStoreBuffered
-                                                  defer:NO];
+    self.window = [[LWGridTestWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 400)
+                                                     styleMask:NSWindowStyleMaskTitled
+                                                       backing:NSBackingStoreBuffered
+                                                         defer:NO];
     self.window.releasedWhenClosed = NO;
 
     self.layout = LWChannelGridFlowLayout.new;
@@ -83,14 +96,8 @@ static const NSTimeInterval kMovementTimeout = 3.0;
 
 // Shut in the middle of the movement, which takes its display link away before the movement has ended.
 - (void)testAMovementUnderWayEndsWhenTheWindowIsShut {
-    // On screen first, which the window server confirms a moment after the window is ordered in.
-    [self expectationForNotification:NSWindowDidChangeOcclusionStateNotification
-                              object:self.window
-                             handler:^BOOL(NSNotification *note) {
-        return (self.window.occlusionState & NSWindowOcclusionStateVisible) != 0;
-    }];
-    [self.window orderFrontRegardless];
-    [self waitForExpectationsWithTimeout:kMovementTimeout handler:nil];
+    // Start the display link without putting a window on the desktop.
+    self.window.inSight = YES;
 
     __block BOOL finished = NO;
     let left = [self expectationWithDescription:@"the live section has left"];
@@ -100,7 +107,10 @@ static const NSTimeInterval kMovementTimeout = 3.0;
     }];
     XCTAssertFalse(finished, @"the movement ended before the window was shut, so nothing here is tested");
 
-    [self.window orderOut:nil];
+    self.window.inSight = NO;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:self.window];
+    XCTAssertTrue(finished, @"the layout must finish when the window loses its display link");
+    XCTAssertFalse(self.window.isVisible);
 
     [self waitForExpectations:@[left] timeout:kMovementTimeout];
 }

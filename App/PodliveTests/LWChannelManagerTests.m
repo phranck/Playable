@@ -15,9 +15,6 @@
 /// An identifier no podcast on either backend carries, so nothing the host application shows is touched.
 static NSString *const kTestChannelId = @"podlive-tests-listener-count";
 
-/// Long enough for a fetch the host application started at launch to come back.
-static const NSTimeInterval kFetchTimeout = 30.0;
-
 /**
  The channel manager and what it tells the rest of the app about the podcasts it holds.
 
@@ -45,14 +42,7 @@ static const NSTimeInterval kFetchTimeout = 30.0;
 
     let manager = LWChannelManager.sharedManager;
 
-    // A fetch the application started may still be on its way, and its answer would replace the lists
-    // this test puts in place.
-    if ([[manager valueForKey:@"fetching"] boolValue]) {
-        let idle = [[XCTNSPredicateExpectation alloc] initWithPredicate:[NSPredicate predicateWithBlock:^BOOL(id object, NSDictionary *bindings) {
-            return ![[manager valueForKey:@"fetching"] boolValue];
-        }] object:nil];
-        [self waitForExpectations:@[idle] timeout:kFetchTimeout];
-    }
+    XCTAssertFalse([[manager valueForKey:@"fetching"] boolValue], @"the test host started a channel fetch");
 
     self.liveChannelsBefore = [manager valueForKey:@"liveChannels"];
     self.offlineChannelsBefore = [manager valueForKey:@"offlineChannels"];

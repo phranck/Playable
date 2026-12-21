@@ -3,10 +3,9 @@
 #  run-tests.sh
 #  Runs the unit tests.
 #
-#  The tests load into the running application, so they see its classes and the
-#  methods its headers do not offer. That is why a test host is needed and why
-#  this builds the application first, which is what `xcodebuild test` does on its
-#  own once the scheme names the test target.
+#  XCTest loads the tests into a copy of Podlive that runs the AppKit event
+#  loop without the application delegate. Its bundle ID gives it a separate
+#  sandbox for preferences, caches and any local Parse data.
 #
 #  A name filter can be given, either a class or one test:
 #
@@ -37,6 +36,13 @@ arguments=(
     -scheme Podlive
     -destination 'platform=macOS,arch=arm64'
     -derivedDataPath "$derived"
+    'PRODUCT_BUNDLE_IDENTIFIER=work.layered.tests.$(TARGET_NAME:rfc1034identifier)'
+    # Keep the sandbox and leave out push, network access and backend credentials.
+    CODE_SIGN_ENTITLEMENTS=
+    ENABLE_APP_SANDBOX=YES
+    EXCLUDED_SOURCE_FILE_NAMES=Parse.plist
+    GENERATE_INFOPLIST_FILE=YES
+    INFOPLIST_KEY_LSUIElement=YES
 )
 
 if [ $# -gt 0 ]; then
