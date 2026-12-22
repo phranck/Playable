@@ -8,7 +8,13 @@
 #import <AVFoundation/AVFoundation.h>
 
 #import "LWAudioStream.h"
+#import "Macros.h"
+#import "EXTScope.h"
+#if TARGET_OS_OSX
 #import "Podlive-Swift.h"
+#else
+#import "Playable-Swift.h"
+#endif
 
 // How many packets are gathered before the sound starts. An MP3 packet is 1152 frames, so at the usual
 // rate this is a little over a second: enough that a hiccup on the way does not stop the sound at once,
@@ -35,6 +41,9 @@ static const double kSpectrumHighestFrequency = 16000.0;
 // something to measure. A macro, because it is the length of arrays on the stack and a const variable
 // is not a constant to C.
 #define kSpectrumWindowSize 1024
+
+/// `AVAudioNode` accepts tap requests from 100 to 400 ms. FFT windows are independent.
+static const NSTimeInterval kMinimumTapDuration = 0.1;
 
 // How far a band falls back per reading when nothing is holding it up, as a share of what it had. A
 // bar that follows the sound exactly flickers; this is what makes it drop rather than blink out.
@@ -64,6 +73,13 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 @property (nonatomic, assign) NSUInteger scheduledPackets;
 @property (nonatomic, assign) BOOL running;
 
+/// The render thread takes a strong snapshot without waiting for tap removal to finish.
+@property (atomic, copy) void (^renderAudio)(AVAudioPCMBuffer *buffer);
+/// A nil snapshot prevents FFT work even while another output needs the tap.
+@property (atomic, copy) void (^renderSpectrum)(NSArray<NSNumber *> *bands);
+/// Parser callbacks cannot close the parser until AudioFileStreamParseBytes returns.
+@property (nonatomic, strong) NSError *decoderError;
+
 // A node carries one tap per bus, and installing a second one throws rather than replacing the
 // first. This is what says whether the one tap is standing.
 @property (nonatomic, assign) BOOL tapInstalled;
@@ -84,7 +100,16 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     // Which bins each bar reads, as kSpectrumBandCount + 1 edges. Worked out once the sample rate is
     // known, because every one of them depends on it.
     NSUInteger _bandEdges[kSpectrumBandCount + 1];
+    /// Only the render callback accumulates samples. A partial window spans consecutive buffers.
+    float _spectrumSamples[kSpectrumWindowSize];
+    /// Starts at zero and resets after each transform or a break in analysis.
+    AVAudioFrameCount _spectrumFrames;
+    /// A new subscription must never inherit samples from a previous listening interval.
+    __weak id _windowOwner;
 }
+
+@synthesize volume = _volume;
+@synthesize localOutputSilenced = _localOutputSilenced;
 
 - (instancetype)initWithURL:(NSURL *)url {
     self = [super init];
@@ -121,71 +146,83 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     self.scheduledPackets = 0;
     [self setStatus:LWAudioStreamStatusBuffering error:nil];
 
-    if (!LWNamesAPlaylist(self.url)) {
-        self.address = self.url;
-        [self openParser];
-        [self openConnection];
+    if (![LWAudioStream namesPlaylist:self.url]) {
+        [self connectToAddress:self.url];
         return;
     }
 
     @weakify(self);
-    [self followPlaylist:^(NSURL *address, NSError *error) {
-        @strongify(self);
-        if (!self || !self.running) {
-            return;
-        }
-
-        if (!address) {
-            [self teardown];
-            [self setStatus:LWAudioStreamStatusFailed error:error];
-            return;
-        }
-
-        self.address = address;
-        [self openParser];
-        [self openConnection];
-    }];
+    // A fast failure can tear down the task as soon as the resolver starts it.
+    @synchronized (self) {
+        self.playlistTask = [LWAudioStream resolvePlaylist:self.url completion:^(NSURL *address, NSError *error) {
+            @strongify(self);
+            @synchronized (self) {
+                if (!self.running) return;
+                if (address) [self connectToAddress:address];
+                else [self failWithError:error];
+            }
+        }];
+    }
 }
 
 - (void)stop {
-    [self teardown];
-    [self setStatus:LWAudioStreamStatusIdle error:nil];
+    // A delegate callback can still be parsing bytes when cancellation begins.
+    @synchronized (self) {
+        [self teardown];
+        [self setStatus:LWAudioStreamStatusIdle error:nil];
+    }
 }
 
 // MARK: - Custom Accessors
 
+/// Read the requested gain even when the local mixer is muted.
+- (float)volume {
+    [self.tapLock lock];
+    let volume = _volume;
+    [self.tapLock unlock];
+    return volume;
+}
+
 - (void)setVolume:(float)volume {
+    [self.tapLock lock];
     _volume = MIN(MAX(volume, 0.0), 1.0);
-    [self applyOutputVolume];
+    [self applyOutputVolumeLocked];
+    [self.tapLock unlock];
+}
+
+/// The routing preference also applies before a mixer exists.
+- (BOOL)isLocalOutputSilenced {
+    [self.tapLock lock];
+    let silenced = _localOutputSilenced;
+    [self.tapLock unlock];
+    return silenced;
 }
 
 - (void)setLocalOutputSilenced:(BOOL)localOutputSilenced {
+    [self.tapLock lock];
     _localOutputSilenced = localOutputSilenced;
-    [self applyOutputVolume];
+    [self applyOutputVolumeLocked];
+    [self.tapLock unlock];
 }
 
-// The mixer is the last thing before the speakers and the only place the level is set, so silencing
-// and the level are one decision rather than two that have to be kept in step.
-- (void)applyOutputVolume {
-    self.engine.mainMixerNode.outputVolume = (self.localOutputSilenced ? 0.0f : _volume);
+/// Publication and both setters hold `tapLock` across the decision and the mixer write.
+- (void)applyOutputVolumeLocked {
+    self.engine.mainMixerNode.outputVolume = _localOutputSilenced ? 0.0f : _volume;
 }
 
-// Both are stored under the tap's lock, because -updatePlaybackTap reads them to decide whether the
-// tap is wanted and runs on a different thread from whoever sets them.
+/// The audio thread must never take the lock held across removeTapOnBus:.
+- (void (^)(NSArray<NSNumber *> *))spectrumHandler { return self.renderSpectrum; }
 
 - (void)setSpectrumHandler:(void (^)(NSArray<NSNumber *> *))spectrumHandler {
-    [self.tapLock lock];
-    _spectrumHandler = [spectrumHandler copy];
-    [self.tapLock unlock];
-
+    self.renderSpectrum = spectrumHandler;
     [self updatePlaybackTap];
 }
 
-- (void)setAudioHandler:(void (^)(AVAudioPCMBuffer *))audioHandler {
-    [self.tapLock lock];
-    _audioHandler = [audioHandler copy];
-    [self.tapLock unlock];
+/// Snapshot the destination independently of the analyzer.
+- (void (^)(AVAudioPCMBuffer *))audioHandler { return self.renderAudio; }
 
+- (void)setAudioHandler:(void (^)(AVAudioPCMBuffer *))audioHandler {
+    self.renderAudio = audioHandler;
     [self updatePlaybackTap];
 }
 
@@ -216,37 +253,93 @@ NSErrorDomain const LWAudioStreamErrorDomain = @"LWAudioStreamErrorDomain";
 //
 // .m3u8 is deliberately not here. That is HLS, where the file names segments rather than a stream, so
 // following its first entry would fetch a few seconds of audio and stop.
-static BOOL LWNamesAPlaylist(NSURL *url) {
++ (BOOL)namesPlaylist:(NSURL *)url {
     let extension = url.pathExtension.lowercaseString;
     return [extension isEqualToString:@"m3u"] || [extension isEqualToString:@"pls"];
 }
 
-// The first address a playlist names. An .m3u is bare addresses with `#` for comments; a .pls is an ini
-// file whose `FileN=` entries carry them. One pass reads both, because in either the answer is the
-// first line that parses as an http address.
-static NSURL *LWFirstAddressInPlaylist(NSData *data) {
+#if !TARGET_OS_OSX
+/**
+ Identifies HLS without treating a manifest as a list of continuous streams.
+ @param url Catalog, response or entry URL. The query is independent of the path.
+ @returns `YES` for a `.m3u8` path regardless of case.
+ */
++ (BOOL)namesHLSManifest:(NSURL *)url {
+    return [url.pathExtension.lowercaseString isEqualToString:@"m3u8"];
+}
+#endif
+
++ (BOOL)acceptsURL:(NSURL *)url {
+    /// Reject malformed hosts even when Foundation has escaped the original whitespace.
+    let host = url.host.stringByRemovingPercentEncoding;
+    return host.length && !url.user && !url.password &&
+        [host rangeOfCharacterFromSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].location == NSNotFound &&
+#if TARGET_OS_OSX
+        [@[@"http", @"https"] containsObject:url.scheme.lowercaseString] &&
+#else
+        [url.scheme.lowercaseString isEqualToString:@"https"] && ![self namesHLSManifest:url] &&
+#endif
+        (!url.port || (url.port.integerValue > 0 && url.port.integerValue <= UINT16_MAX));
+}
+
+/**
+ Reads bare M3U addresses and PLS `FileN` entries with the same transport policy as the catalog.
+ @param data Playlist bytes in UTF-8 or Latin-1.
+ @param response The final response. An error document cannot authorize an iPhone switch.
+ @returns The first usable address, or `nil` if the response contains no playable stream.
+ */
++ (NSURL *)streamAddressInPlaylistData:(NSData *)data response:(NSURLResponse *)response {
+    if (!data.length) return nil;
+#if !TARGET_OS_OSX
+    /// Only a successful HTTP response can identify the destination of a replacement.
+    const NSInteger successClass = 2;
+    const NSInteger codesPerClass = 100;
+    if (![response isKindOfClass:NSHTTPURLResponse.class] ||
+        ((NSHTTPURLResponse *)response).statusCode / codesPerClass != successClass ||
+        [self namesHLSManifest:response.URL]) return nil;
+#endif
     let text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
                ?: [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
 
     let whitespace = NSCharacterSet.whitespaceCharacterSet;
-    for (NSString *rawLine in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+    /// Inspect the whole document before returning a URL. An HLS tag can follow a segment.
+    let lines = [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    /// A declared PLS document supplies addresses only through numbered fields.
+    BOOL isPLS = NO;
+    for (NSString *rawLine in lines) {
+        let line = [rawLine stringByTrimmingCharactersInSet:whitespace];
+#if !TARGET_OS_OSX
+        if ([line.uppercaseString hasPrefix:@"#EXT-X-"]) return nil;
+#endif
+        if ([line caseInsensitiveCompare:@"[playlist]"] == NSOrderedSame) isPLS = YES;
+    }
+
+    /// Match only the assignment prefix so every equals sign in the URL survives.
+    static NSString *const fileAssignment = @"^File[1-9][0-9]*[ \t]*=";
+    for (NSString *rawLine in lines) {
         var line = [rawLine stringByTrimmingCharactersInSet:whitespace];
         if (line.length == 0 || [line hasPrefix:@"#"] || [line hasPrefix:@";"]) {
             continue;
         }
 
-        // `File1=http://…` in a .pls. Anything else carrying an equals sign is one of that format's
-        // settings, such as `NumberOfEntries`, rather than an address.
-        let equals = [line rangeOfString:@"="];
-        if (equals.location != NSNotFound) {
-            if (![line.lowercaseString hasPrefix:@"file"]) {
-                continue;
-            }
-            line = [[line substringFromIndex:NSMaxRange(equals)] stringByTrimmingCharactersInSet:whitespace];
+        /// A bare M3U URL stays intact even when its query contains a `FileN` key.
+        let field = [line rangeOfString:fileAssignment options:NSRegularExpressionSearch | NSCaseInsensitiveSearch];
+        if (field.length) {
+            line = [[line substringFromIndex:NSMaxRange(field)] stringByTrimmingCharactersInSet:whitespace];
+        } else if (isPLS) {
+            continue;
         }
 
         let address = [NSURL URLWithString:line];
-        if ([address.scheme.lowercaseString hasPrefix:@"http"]) {
+#if !TARGET_OS_OSX
+        // A later entry cannot override a blocked or unsupported first destination.
+        if ([address.scheme.lowercaseString isEqualToString:@"http"] || [self namesHLSManifest:address]) return nil;
+#endif
+        if ([self acceptsURL:address]) {
+#if !TARGET_OS_OSX
+            // A nested playlist is not a resolved stream and would trigger another fetch.
+            if ([self namesPlaylist:address]) return nil;
+#endif
             return address;
         }
     }
@@ -254,7 +347,8 @@ static NSURL *LWFirstAddressInPlaylist(NSData *data) {
     return nil;
 }
 
-- (void)followPlaylist:(void (^)(NSURL *_Nullable address, NSError *_Nullable error))completion {
++ (NSURLSessionDataTask *)resolvePlaylist:(NSURL *)playlist
+                              completion:(void (^)(NSURL *_Nullable address, NSError *_Nullable error))completion {
     let configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration;
 
     // What stops an address that only looks like a playlist being read for ever: the extension is a
@@ -262,17 +356,21 @@ static NSURL *LWFirstAddressInPlaylist(NSData *data) {
     configuration.timeoutIntervalForResource = kPlaylistDeadline;
 
     let session = [NSURLSession sessionWithConfiguration:configuration];
-    let playlist = self.url;
-
-    self.playlistTask = [session dataTaskWithURL:playlist completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    /// The caller owns cancellation even when no audio stream exists yet.
+    let task = [session dataTaskWithURL:playlist completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error) {
             completion(nil, error);
             return;
         }
 
-        let address = LWFirstAddressInPlaylist(data);
+        let address = [self streamAddressInPlaylistData:data response:response];
         if (!address) {
-            let reason = [NSString stringWithFormat:NSLocalizedString(@"“%@” names no stream that can be played.", @"Playback error"),
+            let reason = [NSString stringWithFormat:
+#if TARGET_OS_OSX
+                          NSLocalizedString(@"“%@” names no stream that can be played.", @"Playback error"),
+#else
+                          NSLocalizedStringFromTable(@"“%@” names no stream that can be played.", @"Playback", @"Playback error"),
+#endif
                           playlist.lastPathComponent];
             completion(nil, [NSError errorWithDomain:LWAudioStreamErrorDomain
                                                 code:LWAudioStreamErrorPlaylistNamesNothing
@@ -283,8 +381,9 @@ static NSURL *LWFirstAddressInPlaylist(NSData *data) {
         completion(address, nil);
     }];
 
-    [self.playlistTask resume];
+    [task resume];
     [session finishTasksAndInvalidate];
+    return task;
 }
 
 // MARK: - The connection
@@ -302,24 +401,62 @@ static NSURL *LWFirstAddressInPlaylist(NSData *data) {
     [self.task resume];
 }
 
-- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data {
-    if (!self.running || !self.streamID) {
+/**
+ Opens the parser before scheduling network work. A failed parser cannot consume any data.
+ @param address Validated stream URL after optional playlist resolution.
+ */
+- (void)connectToAddress:(NSURL *)address {
+    self.address = address;
+    self.decoderError = nil;
+    let result = [self openParser];
+    if (result != noErr) {
+        [self failWithError:[NSError errorWithDomain:NSOSStatusErrorDomain code:result userInfo:nil]];
         return;
     }
+    [self openConnection];
+}
 
-    [data enumerateByteRangesUsingBlock:^(const void *bytes, NSRange range, BOOL *stop) {
-        AudioFileStreamParseBytes(self.streamID, (UInt32)range.length, bytes, 0);
-    }];
+/**
+ Ends this attempt once, even if cancellation also delivers a completion.
+ @param error Transport or decoder failure. Unexpected EOF may have no underlying error.
+ */
+- (void)failWithError:(NSError *)error {
+    [self teardown];
+    [self setStatus:LWAudioStreamStatusFailed error:error];
+}
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data {
+    @synchronized (self) {
+        if (dataTask != self.task || !self.streamID) return;
+        /// Reject error documents before the audio parser tries to interpret them as MP3.
+        let response = (NSHTTPURLResponse *)dataTask.response;
+        if ([response isKindOfClass:NSHTTPURLResponse.class] && response.statusCode >= 400) {
+            [self failWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorBadServerResponse userInfo:nil]];
+            return;
+        }
+        [data enumerateByteRangesUsingBlock:^(const void *bytes, NSRange range, BOOL *stop) {
+            /// Callbacks report decoder failures synchronously during this call.
+            let result = AudioFileStreamParseBytes(self.streamID, (UInt32)range.length, bytes, 0);
+            if (![self finishParsingWithStatus:result]) *stop = YES;
+        }];
+    }
+}
+
+/**
+ Closes a failed decoder only after the parser returns from all callbacks.
+ @param result Parser status. A conversion can fail even when the parser returns `noErr`.
+ @returns Whether the next byte range can be parsed.
+ */
+- (BOOL)finishParsingWithStatus:(OSStatus)result {
+    if (!self.decoderError && result == noErr) return YES;
+    [self failWithError:self.decoderError ?: [NSError errorWithDomain:NSOSStatusErrorDomain code:result userInfo:nil]];
+    return NO;
 }
 
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
-    if (!self.running) {
-        return;
+    @synchronized (self) {
+        if (task == self.task) [self failWithError:error];
     }
-
-    // A stream that ends is a stream that broke: this source has no end of its own.
-    [self teardown];
-    [self setStatus:LWAudioStreamStatusFailed error:error];
 }
 
 // MARK: - Taking the stream apart
@@ -347,8 +484,8 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [stream playPackets:inputData count:numberPackets bytes:numberBytes descriptions:packetDescriptions];
 }
 
-- (void)openParser {
-    AudioFileStreamOpen((__bridge void *)self,
+- (OSStatus)openParser {
+    return AudioFileStreamOpen((__bridge void *)self,
                         LWAudioStreamPropertyListener,
                         LWAudioStreamPacketsListener,
                         kAudioFileMP3Type,
@@ -366,33 +503,52 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     self.playbackFormat = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:description.mSampleRate
                                                                         channels:MAX(description.mChannelsPerFrame, 1)];
     if (!self.streamFormat || !self.playbackFormat) {
-        [self teardown];
-        [self setStatus:LWAudioStreamStatusFailed error:nil];
+        self.decoderError = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotDecodeContentData userInfo:nil];
         return;
     }
 
     self.speechRepair = LWSpeechRepair.new;
     self.converter = [[AVAudioConverter alloc] initFromFormat:self.streamFormat toFormat:self.playbackFormat];
-
-    self.engine = AVAudioEngine.new;
-    self.playerNode = AVAudioPlayerNode.new;
-    [self.engine attachNode:self.playerNode];
-    [self.engine connect:self.playerNode to:self.engine.mainMixerNode format:self.playbackFormat];
-    [self applyOutputVolume];
-
-    [self updatePlaybackTap];
-
-    NSError *error = nil;
-    if (![self.engine startAndReturnError:&error]) {
-        [self teardown];
-        [self setStatus:LWAudioStreamStatusFailed error:error];
+    if (!self.converter) {
+        self.decoderError = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotDecodeContentData userInfo:nil];
+        return;
     }
+
+    [self buildPlaybackGraph];
+}
+
+/// Allocate the graph only once the stream format and converter are ready.
+- (void)buildPlaybackGraph {
+    [self startEngine:AVAudioEngine.new playerNode:AVAudioPlayerNode.new];
+}
+
+/**
+ Builds the graph privately inside the parser's synchronized section. A handler can change
+ during attachment. Publish only the connected graph and apply the latest settings together.
+ @param engine Fresh engine for this attempt.
+ @param node Unattached source for decoded PCM.
+ */
+- (void)startEngine:(AVAudioEngine *)engine playerNode:(AVAudioPlayerNode *)node {
+    [engine attachNode:node];
+    [engine connect:node to:engine.mainMixerNode format:self.playbackFormat];
+
+    [self.tapLock lock];
+    self.engine = engine;
+    self.playerNode = node;
+    [self applyOutputVolumeLocked];
+    [self updatePlaybackTapLocked];
+    /// Defer teardown until the parser returns, including when engine startup fails.
+    NSError *error = nil;
+    if (![engine startAndReturnError:&error]) {
+        self.decoderError = error ?: [NSError errorWithDomain:NSOSStatusErrorDomain code:kAudio_ParamError userInfo:nil];
+    }
+    [self.tapLock unlock];
 }
 
 // Repair decoded PCM before scheduling so the speaker, AirPlay and spectrum share one signal.
 - (void)playPackets:(const void *)inputData count:(UInt32)numberPackets bytes:(UInt32)numberBytes
        descriptions:(AudioStreamPacketDescription *)packetDescriptions {
-    if (!self.converter || numberPackets == 0) {
+    if (self.decoderError || !self.converter || numberPackets == 0) {
         return;
     }
 
@@ -425,9 +581,12 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         return compressed;
     }];
 
-    if (outcome == AVAudioConverterOutputStatus_Error || samples.frameLength == 0) {
+    if (outcome == AVAudioConverterOutputStatus_Error) {
+        self.decoderError = error ?: [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotDecodeContentData userInfo:nil];
         return;
     }
+    // `InputRanDry` may still provide valid frames. An empty buffer waits for more packets.
+    if (!samples.frameLength) return;
 
     let playback = [self.speechRepair process:samples enabled:self.exterminateEnabled];
     self.scheduledPackets += numberPackets;
@@ -470,7 +629,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         [self.playerNode stop];
     }
 
-    [self.playerNode removeTapOnBus:0];
+    if (self.tapInstalled) [self.playerNode removeTapOnBus:0];
     self.tapInstalled = NO;
     [self.engine stop];
     self.engine = nil;
@@ -504,22 +663,18 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
  */
 - (void)updatePlaybackTap {
     [self.tapLock lock];
+    [self updatePlaybackTapLocked];
+    [self.tapLock unlock];
+}
 
-    if (!self.playerNode) {
-        [self.tapLock unlock];
-        return;
-    }
-
+/// Only graph publication and the synchronized handler update enter with `tapLock` held.
+- (void)updatePlaybackTapLocked {
+    if (!self.playerNode) return;
     let wanted = (self.spectrumHandler != nil || self.audioHandler != nil);
-    if (wanted == self.tapInstalled) {
-        [self.tapLock unlock];
-        return;
-    }
-
+    if (wanted == self.tapInstalled) return;
     if (!wanted) {
         [self.playerNode removeTapOnBus:0];
         self.tapInstalled = NO;
-        [self.tapLock unlock];
         return;
     }
 
@@ -529,10 +684,12 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
 
     [self prepareBandEdgesForSampleRate:self.playbackFormat.sampleRate];
 
+    /// The connected output bus already has its format. Round up to the minimum frame count.
+    let frames = (AVAudioFrameCount)ceil(self.playbackFormat.sampleRate * kMinimumTapDuration);
     @weakify(self);
     [self.playerNode installTapOnBus:0
-                          bufferSize:(AVAudioFrameCount)kSpectrumWindowSize
-                              format:self.playbackFormat
+                          bufferSize:frames
+                              format:nil
                                block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
         @strongify(self);
 
@@ -547,7 +704,6 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     }];
 
     self.tapInstalled = YES;
-    [self.tapLock unlock];
 }
 
 // MARK: - The spectrum
@@ -574,14 +730,38 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     }
 }
 
+/**
+ Consumes every frame in order, even when a tap buffer spans several transforms.
+ @param buffer The complete PCM buffer already handed to the audio destination.
+ */
 - (void)analyse:(AVAudioPCMBuffer *)buffer {
     let handler = self.spectrumHandler;
-    if (!handler || !self.fftSetup || buffer.frameLength < kSpectrumWindowSize) {
-        return;
+    if (!handler || !self.fftSetup || !buffer.floatChannelData) return;
+    if (_windowOwner != handler) {
+        _windowOwner = handler;
+        _spectrumFrames = 0;
+        for (NSUInteger index = 0; index < kSpectrumBandCount; index++) self.bands[index] = @0;
     }
+    /// Each transform consumes one consecutive window of the first channel.
+    AVAudioFrameCount offset = 0;
+    while (offset < buffer.frameLength && self.spectrumHandler == handler) {
+        let count = MIN(buffer.frameLength - offset, kSpectrumWindowSize - _spectrumFrames);
+        memcpy(_spectrumSamples + _spectrumFrames, buffer.floatChannelData[0] + offset, count * sizeof(float));
+        _spectrumFrames += count;
+        offset += count;
+        if (_spectrumFrames == kSpectrumWindowSize) {
+            _spectrumFrames = 0;
+            [self analyseWindow:_spectrumSamples handler:handler];
+        }
+    }
+}
 
-    let samples = buffer.floatChannelData[0];
-
+/**
+ Measures one complete FFT window. Queued results expire with their subscription.
+ @param samples Exactly `kSpectrumWindowSize` consecutive samples.
+ @param handler The active subscription at the start of the buffer.
+ */
+- (void)analyseWindow:(const float *)samples handler:(void (^)(NSArray<NSNumber *> *))handler {
     // A window keeps the ends of the excerpt from being read as a jump, which would smear energy
     // across every band.
     float windowed[kSpectrumWindowSize];
@@ -628,7 +808,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        handler(bands);
+        if (self.spectrumHandler == handler) handler(bands);
     });
 }
 

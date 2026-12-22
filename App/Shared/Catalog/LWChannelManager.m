@@ -20,6 +20,13 @@ NSString *const LWDidChangeChannelSearchTermNotification     = @"LWDidChangeChan
 static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch);
 
 
+#if TARGET_OS_IOS
+/// Only this manager publishes interim states. A successful `adoptObject:` clears them.
+@interface LWChannel (LiveQueryState)
+- (void)setAnnouncedState:(nullable NSNumber *)state;
+@end
+#endif
+
 @interface LWChannelManager ()
 @property (nonatomic, assign, getter=isFetching) BOOL fetching;
 /// Only this listener's rejected token can trigger recovery for the pending request.
@@ -27,6 +34,8 @@ static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSe
 #if TARGET_OS_IOS
 /// The latest listener has requested a refresh while a different listener's request is in flight.
 @property (nonatomic) BOOL needsListenerRefresh;
+/// A disconnected scene still needs the in-flight response merged, but cannot start a catch-up.
+@property (nonatomic) BOOL listeningStopped;
 /// An earlier failure is visible only to the listener who requested that catalog.
 @property (nullable, nonatomic, weak) PFUser *failedListener;
 #endif
@@ -65,6 +74,9 @@ LW_SINGLETON(sharedManager)
 }
 
 - (void)startListening {
+#if TARGET_OS_IOS
+    self.listeningStopped = NO;
+#endif
     if (!self.subscribed) {
         self.subscribed = YES;
         [self subscribeToChannels];
@@ -144,12 +156,15 @@ LW_SINGLETON(sharedManager)
 - (void)stopListening {
 #if TARGET_OS_IOS
     self.needsListenerRefresh = NO;
+    self.listeningStopped = YES;
 #endif
     self.needsCatchUp = NO;
+#if !TARGET_OS_IOS
     // An outstanding response must not schedule another request after the scene disconnects.
     for (NSMutableDictionary *updates in self.pendingUpdates.allValues) {
         [updates removeObjectForKey:LWChannelFieldState];
     }
+#endif
     [self.liveClient disconnect];
 }
 
@@ -168,8 +183,7 @@ LW_SINGLETON(sharedManager)
 
     let knownChannel = [self loadedChannelWithId:channelId];
     NSString *state = object[LWChannelFieldState];
-    // The displayed channel still has its old state until publication. Compare a reversal with
-    // the last announced state, including the event that started this request.
+    // Compare reversals with the last announced state, including the event that started this request.
     NSString *pendingState = self.pendingUpdates[channelId][LWChannelFieldState];
     if (!pendingState && [channelId isEqual:self.triggeringUpdate[kLWChannelObjectIdKey]]) {
         pendingState = self.triggeringUpdate[LWChannelFieldState];
@@ -179,7 +193,13 @@ LW_SINGLETON(sharedManager)
 
     // During a connection gap the server may have changed state and returned to the local value.
     // Keep every explicit state received during the fetch until the snapshot can be compared.
+#if TARGET_OS_IOS
+    /// Any event that can change a published state must also protect its fields from an older response.
+    BOOL hasExplicitState = knownChannel && [state isKindOfClass:NSString.class] && newState != LWChannelStateUndefined;
+    if (!fromFetch && self.isFetching && (event == LWLiveQueryEventUpdate || hasExplicitState)) {
+#else
     if (!fromFetch && self.isFetching && event == LWLiveQueryEventUpdate) {
+#endif
         for (NSString *field in @[ LWChannelFieldState, LWChannelFieldListenerCount, LWChannelFieldFollowerCount ]) {
             Class expectedType = [field isEqualToString:LWChannelFieldState] ? NSString.class : NSNumber.class;
             if (![object[field] isKindOfClass:expectedType]) continue;
@@ -191,6 +211,23 @@ LW_SINGLETON(sharedManager)
     // A state change needs a full Parse object, including its files. Mac observers join this request.
     if (event != LWLiveQueryEventUpdate || !knownChannel || previousState != newState) {
         if (!fromFetch) {
+#if TARGET_OS_IOS
+            if (hasExplicitState) {
+                /// Observers read the channel and both sections synchronously on the state notification.
+                BOOL wasLive = knownChannel.isLive;
+                NSInteger previousFollowers = knownChannel.followerCount;
+                [knownChannel setAnnouncedState:@(newState)];
+                NSNumber *listeners = object[LWChannelFieldListenerCount];
+                NSNumber *followers = object[LWChannelFieldFollowerCount];
+                if ([listeners isKindOfClass:NSNumber.class]) knownChannel.listenerCount = listeners.integerValue;
+                if ([followers isKindOfClass:NSNumber.class]) knownChannel.followerCount = followers.integerValue;
+                if (knownChannel.isLive != wasLive || knownChannel.followerCount != previousFollowers) {
+                    /// Reuse the published identities so no channel adopts a different Parse object.
+                    NSArray *channels = [self.liveChannels arrayByAddingObjectsFromArray:self.offlineChannels];
+                    [self publishChannels:[self sortedChannels:channels]];
+                }
+            }
+#endif
             if (self.isFetching) {
                 // A reported transition still needs reconciliation if the request fails or omits it.
                 self.needsCatchUp = YES;
@@ -249,11 +286,8 @@ LW_SINGLETON(sharedManager)
     }];
 }
 
-// The state travels with the notification, because the channel has not been given it yet: this posts
-// so that the list is fetched again, and the fetch is what writes it. Anybody reading the channel
-// here would be told where it stood before the thing that is being reported.
-//
-// Under the same key the silent push uses for it, so one name means one thing wherever it arrives.
+// The Mac reads the state from the same key as a silent push until the full object arrives.
+// On iPhone the sending manager identifies the catalog whose sections changed.
 - (void)postChannelStateUpdatedForChannelId:(NSString *)channelId stateString:(NSString *)stateString {
     var userInfo = [NSMutableDictionary dictionaryWithObject:channelId forKey:kUserInfoChannelIdKey];
 
@@ -261,9 +295,13 @@ LW_SINGLETON(sharedManager)
         userInfo[kUserInfoChannelStateKey] = stateString;
     }
 
+#if TARGET_OS_IOS
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self userInfo:userInfo];
+#else
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated
                                                       object:nil
                                                     userInfo:userInfo];
+#endif
 }
 
 // -channelWithId: answers from the filtered list, which leaves out whatever the toolbar segment or the
@@ -535,6 +573,8 @@ static NSString *LWSearchFragment(NSString *term) {
     self.lastError = error;
 #if TARGET_OS_IOS
     self.failedListener = error ? self.userManager.currentUser : nil;
+    /// A conflicting pending state can request reconciliation again while merging a late response.
+    if (self.listeningStopped) self.needsCatchUp = NO;
     if (discarded) {
         /// Session recovery owns the next foreground load. A stale reply alone never requests one.
         BOOL refresh = (self.needsListenerRefresh || self.needsCatchUp) &&

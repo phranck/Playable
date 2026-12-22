@@ -1,0 +1,37 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+@class LWChannelManager, LWLivePlayer, LWPodcastFavorites, LWUserManager;
+
+/// One main-thread session serves every phone and CarPlay scene, including a car-only launch.
+@interface LWApplicationSession : NSObject
+/// Configures the backend once. Offline previews supply their own detached catalog.
++ (instancetype)sharedSession;
+- (instancetype)init NS_UNAVAILABLE;
+/**
+ Creates a session without initiating playback or a network request.
+ @param catalog Source of the unfiltered broadcasts for all displays.
+ @param users Listener and recovery owner, already configured for a live session.
+ @param player One live transport, or `nil` when the backend is unavailable.
+ @param defaults Storage for pending favorites. `nil` keeps choices in memory.
+ */
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users
+                         player:(nullable LWLivePlayer *)player defaults:(nullable NSUserDefaults *)defaults;
+/// Shared catalog, initially waiting for the first foreground display.
+@property (nonatomic, strong, readonly) LWChannelManager *catalog;
+/// The same account owns all displays and their pending saves.
+@property (nonatomic, strong, readonly) LWUserManager *users;
+/// Shared playback and remote controls outlive individual displays.
+@property (nonatomic, strong, readonly, nullable) LWLivePlayer *player;
+/// Starts empty until the listener's first subscription update.
+@property (nonatomic, strong, readonly) LWPodcastFavorites *favorites;
+/**
+ Shares one LiveQuery subscription across visible displays. Hiding a display leaves audio alone.
+ @param visible `YES` on foreground entry, `NO` on background entry or disconnection.
+ @param display Identity of the scene delegate. Repeated transitions have no effect.
+ */
+- (void)setVisible:(BOOL)visible forDisplay:(NSObject *)display;
+/// Refreshes the visible catalog after a manual retry or session recovery.
+- (void)refreshCatalog;
+@end
+NS_ASSUME_NONNULL_END

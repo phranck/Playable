@@ -1,97 +1,82 @@
 #import <UIKit/UIKit.h>
-#import "LWUserManager.h"
-#import "LWChannelManager.h"
+#import "LWApplicationSession.h"
 #import "LWCatalogViewController.h"
+#import "LWArtworkView.h"
+#import "LWSettingsPreferences.h"
 
-/// Owns the root navigation stack for the connected iPhone scene.
+/// Each phone scene owns its navigation and shares playback with the other displays.
 @interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
-
-/// The scene retains its window through this delegate. It is `nil` until connection.
+/// Present only while this scene is connected.
 @property (nonatomic, strong, nullable) UIWindow *window;
-@property (nonatomic) BOOL foreground;
-@property (nonatomic) BOOL preparingSession;
-
+/// Explicit simulator previews never acquire the application session.
+@property (nonatomic, strong, nullable) LWApplicationSession *applicationSession;
+/// Phone windows follow the same preferences without changing CarPlay or an offline preview.
+@property (nonatomic, strong, nullable) LWSettingsPreferences *appearance;
 @end
 
 @implementation LWSceneDelegate
 
 /**
- Installs the root view and presents the window whenever UIKit connects a window scene.
-
- @param scene The connecting scene. Only a `UIWindowScene` can host this interface.
- @param session The new or restored session that owns the scene.
- @param connectionOptions The launch context. All connections open the same root view.
+ Builds the phone UI without interrupting playback started from CarPlay.
+ @param scene Connecting phone window scene. Other roles use their own delegates.
+ @param session UIKit's persistent scene identity.
+ @param connectionOptions Launch context for this window.
  */
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
-    if (![scene isKindOfClass:UIWindowScene.class]) {
-        return;
-    }
-
-    /// A preview has its own catalog and retry handler, independent of the scene's session.
+    if (![scene isKindOfClass:UIWindowScene.class]) return;
+    /// Only explicit previews supply a detached root.
     LWCatalogViewController *root = nil;
 #if DEBUG && TARGET_OS_SIMULATOR
     root = [LWCatalogViewController previewIfRequested];
 #endif
-    if (!root) {
-        /// The scene owns the window and must not be retained by the root's retry action.
-        __weak typeof(self) weakSelf = self;
-        root = [[LWCatalogViewController alloc] initWithCatalog:LWChannelManager.sharedManager
-                                                  userManager:LWUserManager.sharedManager
-                                                      refresh:^{ [weakSelf loadCatalog]; }];
-    }
-
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = root.catalogTabs;
-    [self.window makeKeyAndVisible];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionRecovered:)
-                                              name:LWUserSessionRecoveredNotification object:nil];
-}
-
-// The app supports one scene. Parse keeps the current user across scene disconnections.
-- (void)sceneWillEnterForeground:(UIScene *)scene {
-    self.foreground = YES;
-    static dispatch_once_t onceToken;
-    static BOOL configured;
-    dispatch_once(&onceToken, ^{
-        configured = [LWUserManager.sharedManager configureBackend];
-    });
-    if (!configured || self.preparingSession || LWUserManager.sharedManager.isRecoveringSession) return;
-    if (LWUserManager.sharedManager.sessionRecoveryError) {
-        [LWUserManager.sharedManager retrySessionRecovery];
-        return;
+    if (root) {
+        self.window.rootViewController = root.catalogTabs;
+    } else {
+        /// A retry belongs to the session, even if another display becomes visible first.
+        LWApplicationSession *app = LWApplicationSession.sharedSession;
+        self.applicationSession = app;
+        self.appearance = [[LWSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
+        self.window.overrideUserInterfaceStyle = self.appearance.interfaceStyle;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(appearanceChanged:)
+                                                  name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
+        root = [[LWCatalogViewController alloc] initWithCatalog:app.catalog userManager:app.users refresh:^{ [app refreshCatalog]; }];
+        self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites];
     }
-
-    self.preparingSession = YES;
-    [LWUserManager.sharedManager prepareSessionWithCompletion:^(NSError *error) {
-        self.preparingSession = NO;
-        if (!self.foreground) return;
-        if (error && [LWUserManager.sharedManager recoverFromInvalidSessionError:error]) return;
-        // A saved guest can load the public list after a subscription refresh fails. An unsaved
-        // guest must wait for `sessionRecovered:` so retry saves that same guest first.
-        if (LWUserManager.sharedManager.sessionRecoveryError) return;
-        // Refresh favorites even when the subsequent public catalog request fails.
-        [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:nil];
-        [self loadCatalog];
-    }];
+    [self.window makeKeyAndVisible];
 }
 
-- (void)sessionRecovered:(NSNotification *)note {
-    if (self.foreground) [self loadCatalog];
+/**
+ Applies a theme change to the presenting phone window as well as its navigation stacks.
+ @param note Main queue change from this window's defaults domain.
+ */
+- (void)appearanceChanged:(NSNotification *)note {
+    /// Player and cover choices do not require a transition of the entire window.
+    UIUserInterfaceStyle style = self.appearance.interfaceStyle;
+    if (self.window.overrideUserInterfaceStyle == style) return;
+    LWCrossfade(self.window.rootViewController.viewIfLoaded);
+    self.window.overrideUserInterfaceStyle = style;
 }
 
-- (void)loadCatalog {
-    [LWChannelManager.sharedManager startListening];
-    [LWChannelManager.sharedManager refreshWithCompletion:nil];
+/// A second visible scene shares any pending guest preparation.
+- (void)sceneWillEnterForeground:(UIScene *)scene {
+    [LWArtworkView setGrayscalePreview:NO inView:self.window];
+    [self.applicationSession setVisible:YES forDisplay:self];
 }
 
+/// Screen lock leaves the player and system controls attached.
 - (void)sceneDidEnterBackground:(UIScene *)scene {
-    self.foreground = NO;
-    [LWChannelManager.sharedManager stopListening];
+    /// UIKit takes the switcher snapshot after this callback. Temporary inactivity leaves the window in color.
+    if (self.appearance.grayscaleCovers) [LWArtworkView setGrayscalePreview:YES inView:self.window];
+    [self.applicationSession setVisible:NO forDisplay:self];
 }
 
+/// UIKit may disconnect the scene while another display is using the same stream.
 - (void)sceneDidDisconnect:(UIScene *)scene {
-    [self sceneDidEnterBackground:scene];
-    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [self.applicationSession setVisible:NO forDisplay:self];
+    [NSNotificationCenter.defaultCenter removeObserver:self name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
+    self.appearance = nil;
+    self.window = nil;
+    self.applicationSession = nil;
 }
-
 @end

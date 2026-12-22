@@ -49,6 +49,8 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
 
 /// Only the main queue changes which request may update this image view.
 @interface LWArtworkView ()
+/// Temporary image for the system snapshot. The player still samples the original cover for its colors.
+@property (nonatomic, strong) UIImageView *previewOverlay;
 /// Object identity also distinguishes two visits to the same URL after reuse.
 @property (nonatomic, strong) LWArtworkBinding *binding;
 /// The per-source factory allows a deferred reply without creating a URL session.
@@ -114,6 +116,69 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
 @end
 
 @implementation LWArtworkView
+
++ (void)setGrayscalePreview:(BOOL)enabled inView:(UIView *)view {
+    if ([view isKindOfClass:LWArtworkView.class]) {
+        /// The badges and player controls are siblings, outside this image's clipping region.
+        LWArtworkView *artwork = (LWArtworkView *)view;
+        if (!enabled) {
+            [artwork.previewOverlay removeFromSuperview];
+            artwork.previewOverlay = nil;
+        } else if (!artwork.previewOverlay) {
+            artwork.previewOverlay = [[UIImageView alloc] initWithFrame:artwork.bounds];
+            artwork.previewOverlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            artwork.previewOverlay.accessibilityElementsHidden = YES;
+            [artwork addSubview:artwork.previewOverlay];
+            [artwork updatePreviewOverlay];
+        }
+        return;
+    }
+    if (enabled && (view.hidden || view.alpha == 0)) return;
+    for (UIView *child in view.subviews) [self setGrayscalePreview:enabled inView:child];
+}
+
+/// The grayscale bitmap lives only as long as the snapshot and never enters the shared cache.
+- (void)updatePreviewOverlay {
+    self.previewOverlay.image = nil;
+    /// A microphone placeholder remains a system symbol in either mode.
+    CGImageRef source = self.image.CGImage;
+    if (!source || self.image.isSymbolImage) return;
+    /// Keep the decoded aspect ratio and use one byte per pixel on the white artwork backing.
+    size_t width = CGImageGetWidth(source);
+    size_t height = CGImageGetHeight(source);
+    CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+    /// A single eight-bit component matches the decoded thumbnail precision.
+    const size_t bitsPerComponent = 8;
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, bitsPerComponent, 0, gray, (CGBitmapInfo)kCGImageAlphaNone);
+    CGColorSpaceRelease(gray);
+    if (!context) return;
+    /// Flatten transparent pixels onto the same background as the original artwork.
+    CGRect bounds = CGRectMake(0, 0, width, height);
+    CGContextSetGrayFillColor(context, 1, 1);
+    CGContextFillRect(context, bounds);
+    CGContextDrawImage(context, bounds, source);
+    CGImageRef snapshot = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    if (!snapshot) return;
+    self.previewOverlay.contentMode = self.contentMode;
+    self.previewOverlay.image = [UIImage imageWithCGImage:snapshot scale:self.image.scale orientation:self.image.imageOrientation];
+    CGImageRelease(snapshot);
+}
+
+/**
+ Keeps a late cover or fallback in sync while UIKit prepares the switcher snapshot.
+ @param image The current full-color cover, placeholder or `nil` on reuse.
+ */
+- (void)setImage:(UIImage *)image {
+    [super setImage:image];
+    if (self.previewOverlay) [self updatePreviewOverlay];
+}
+
+/// A recycled cell can leave the window before the foreground callback arrives.
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window && self.previewOverlay) [LWArtworkView setGrayscalePreview:NO inView:self];
+}
 
 + (NSUInteger)pixelsForEdge:(CGFloat)edge scale:(CGFloat)scale {
     return MIN(LWMaximumPixels, MAX(1, ceil(edge * MAX(1, scale))));

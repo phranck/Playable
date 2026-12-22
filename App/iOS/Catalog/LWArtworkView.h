@@ -12,6 +12,13 @@ NS_ASSUME_NONNULL_BEGIN
 /// Loads one podcast's artwork at a time and shares decoded thumbnails across the navigation stack.
 @interface LWArtworkView : UIImageView
 
+/**
+ Shows temporary monochrome copies of cover images without replacing the originals or changing badges.
+ @param enabled `YES` for a grayscale app switcher snapshot, `NO` before the window returns onscreen.
+ @param view Root of the phone window or a detached presentation fixture.
+ */
++ (void)setGrayscalePreview:(BOOL)enabled inView:(UIView *)view;
+
 /// Advances after successful catalog loads, never for individual audience updates.
 @property (nonatomic) NSUInteger revision;
 

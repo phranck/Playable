@@ -39,22 +39,7 @@ FOUNDATION_EXPORT NSString *const LWDidChangeApplicationPresenceNotification;
 /// Posted when the greyscale setting changes, so every view that follows the window's state re-reads it.
 FOUNDATION_EXPORT NSString *const LWDidChangeDesaturationSettingNotification;
 
-/**
- How an analyser draws its bands.
-
- From the floor, which is how a level meter is usually read, or from a line through the middle in both
- directions, which fills the height it has whether the sound is loud or quiet.
- */
-typedef NS_ENUM(NSInteger, LWSpectrumStyle) {
-    LWSpectrumStyleFromTheFloor = 0,
-    LWSpectrumStyleFromTheMiddle = 1
-};
-
-/// Posted when the analyser is asked to draw its bands the other way, which is a click on it.
-FOUNDATION_EXPORT NSString *const LWDidChangeSpectrumStyleNotification;
-
-/// Posted when the analyser is switched on or off, so the player picks it up whilst it is playing.
-FOUNDATION_EXPORT NSString *const LWDidChangeSpectrumSettingNotification;
+#import "NSUserDefaults+Playback.h"
 
 /// Posted when the player is told to take its colour from somewhere else.
 FOUNDATION_EXPORT NSString *const LWDidChangePlayerTintSettingNotification;
@@ -297,10 +282,6 @@ FOUNDATION_EXPORT NSString *const LWPlayerErrorPlayingNotification;
 // the audio without anybody having chosen that.
 FOUNDATION_EXPORT NSString *const LWPlayerDidChangeAirPlayDestinationNotification;
 
-typedef NS_ENUM(NSInteger, LWPlayerVolumeLevelPersistenceBehaviour) {
-    LWPlayerVolumeLevelPersistenceBehaviourGlobal,
-    LWPlayerVolumeLevelPersistenceBehaviourPerChannel                      // this default value
-};
 
 
 /**

@@ -8,9 +8,140 @@
 #import <XCTest/XCTest.h>
 
 #import "LWPrivateInterfaces.h"
+#import "LWPlaybackSession.h"
+#import "LWStatusMenuPlayerRow.h"
+#import "LWStatusMenuViewController.h"
+#import "LWSpectrumView.h"
 
+/// Feed synthetic playlist bytes straight to the production parser without a URL session.
+@interface LWAudioStream (PlaylistFixture)
++ (NSURL *)streamAddressInPlaylistData:(NSData *)data response:(NSURLResponse *)response;
+@end
+
+/// Private entry points in `LWAudioStream.m` used by the in-memory graph and packet fixtures.
 @interface LWAudioStream (SpectrumTests)
 - (void)analyse:(AVAudioPCMBuffer *)buffer;
+- (void)analyseWindow:(const float *)samples handler:(void (^)(NSArray<NSNumber *> *))handler;
+- (void)buildPlaybackGraph;
+- (void)startEngine:(AVAudioEngine *)engine playerNode:(AVAudioPlayerNode *)node;
+- (void)playPackets:(const void *)data count:(UInt32)packets bytes:(UInt32)bytes descriptions:(AudioStreamPacketDescription *)descriptions;
+- (BOOL)finishParsingWithStatus:(OSStatus)result;
+@property (nonatomic, strong) AVAudioFormat *streamFormat;
+@property (nonatomic, readonly) AVAudioFormat *playbackFormat;
+@property (nonatomic, strong) AVAudioConverter *converter;
+@property (nonatomic, readonly) NSError *decoderError;
+@property (nonatomic, strong) NSLock *tapLock;
+@end
+
+/// Bind an isolated stream without opening a channel or reaching the Mac singleton.
+@interface LWPlaybackSession (MenuFixture)
+@property (nonatomic, strong) LWAudioStream *stream;
+@end
+
+/// Supply a detached spectrum view and private preferences without loading a cover.
+@interface LWStatusMenuPlayerRow (MenuFixture)
+@property (nonatomic, strong) LWPlaybackSession *session;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWSpectrumView *spectrumView;
+@property (nonatomic, readonly) id spectrumWatcherToken;
+- (void)setupNotifications;
+@end
+
+/// Exercise appearance transitions without creating a panel or loading the catalog.
+@interface LWStatusMenuViewController (MenuFixture)
+@property (nonatomic, weak) LWStatusMenuPlayerRow *playerRow;
+@end
+
+/// Record the lock boundary of mixer writes without waiting for a race to occur.
+@interface LWObservedLock : NSLock
+@property (nonatomic) BOOL held;
+@end
+@implementation LWObservedLock
+- (void)lock { [super lock]; self.held = YES; }
+- (void)unlock { self.held = NO; [super unlock]; }
+@end
+
+/// Records calls to the engine, node and mixer. It never creates an audio device.
+@interface LWOfflineGraph : NSObject
+/// Tests can change destinations between attachment and connection.
+@property (nonatomic, copy) dispatch_block_t beforeConnection;
+@property (nonatomic, strong) LWObservedLock *graphLock;
+@property (nonatomic) BOOL attached;
+@property (nonatomic) BOOL connected;
+@property (nonatomic) BOOL invalidTap;
+@property (nonatomic) BOOL unlockedWrite;
+@property (nonatomic) NSUInteger installations;
+@property (nonatomic) NSUInteger removals;
+@property (nonatomic) AVAudioFrameCount requestedFrames;
+@property (nonatomic) AVAudioFrameCount scheduledFrames;
+@property (nonatomic, copy) AVAudioNodeTapBlock tap;
+@property (nonatomic) float outputVolume;
+@property (nonatomic) float initialVolume;
+@end
+
+@implementation LWOfflineGraph
+- (void)attachNode:(AVAudioNode *)node {
+    self.attached = node == (id)self;
+    if (self.beforeConnection) self.beforeConnection();
+}
+- (AVAudioMixerNode *)mainMixerNode { return (id)self; }
+- (void)connect:(AVAudioNode *)node to:(AVAudioNode *)mixer format:(AVAudioFormat *)format {
+    self.connected = self.attached && node == (id)self && mixer == (id)self && format.sampleRate > 0;
+}
+- (void)setOutputVolume:(float)volume {
+    if (!self.graphLock.held || !self.connected) self.unlockedWrite = YES;
+    _outputVolume = volume;
+}
+- (BOOL)startAndReturnError:(NSError **)error {
+    self.initialVolume = self.outputVolume;
+    return self.connected;
+}
+- (void)installTapOnBus:(AVAudioNodeBus)bus bufferSize:(AVAudioFrameCount)frames format:(AVAudioFormat *)format block:(AVAudioNodeTapBlock)tap {
+    if (bus || format || !self.connected || self.tap || !self.graphLock.held) self.invalidTap = YES;
+    self.requestedFrames = frames;
+    self.installations++;
+    self.tap = tap;
+}
+- (void)removeTapOnBus:(AVAudioNodeBus)bus {
+    if (bus || !self.tap || !self.graphLock.held) self.invalidTap = YES;
+    self.removals++;
+    self.tap = nil;
+}
+- (void)scheduleBuffer:(AVAudioPCMBuffer *)buffer completionHandler:(AVAudioNodeCompletionHandler)completion {
+    self.scheduledFrames += buffer.frameLength;
+}
+- (BOOL)isPlaying { return NO; }
+- (void)stop { self.connected = NO; }
+@end
+
+/// Preserve production setup and FFT processing while replacing hardware allocation.
+@interface LWGraphStream : LWAudioStream
+@property (nonatomic, strong) LWOfflineGraph *graph;
+/// Count transforms at entry, even when their queued UI delivery would be suppressed.
+@property (nonatomic) NSUInteger transforms;
+@end
+@implementation LWGraphStream
+- (void)buildPlaybackGraph {
+    [self startEngine:(id)self.graph playerNode:(id)self.graph];
+}
+- (void)analyseWindow:(const float *)samples handler:(void (^)(NSArray<NSNumber *> *))handler {
+    self.transforms++;
+    [super analyseWindow:samples handler:handler];
+}
+@end
+
+/// Drive the production packet path with a deterministic converter response.
+@interface LWPacketConverter : NSObject
+@property (nonatomic) AVAudioConverterOutputStatus outcome;
+@property (nonatomic, strong) NSError *failure;
+@property (nonatomic) AVAudioFrameCount frames;
+@end
+@implementation LWPacketConverter
+- (AVAudioConverterOutputStatus)convertToBuffer:(AVAudioBuffer *)output error:(NSError **)error withInputFromBlock:(AVAudioConverterInputBlock)input {
+    if (error) *error = self.failure;
+    ((AVAudioPCMBuffer *)output).frameLength = self.frames;
+    return self.outcome;
+}
 @end
 
 /**
@@ -42,12 +173,241 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     return description;
 }
 
-/// A stream with its engine standing, which is what the tap needs to exist at all.
-- (LWAudioStream *)readyStream {
-    let stream = [[LWAudioStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream"]];
-    [stream adoptStreamDescription:LWTestStreamDescription()];
-
+/// Return a private stream before graph creation so a test can interleave setup and controls.
+- (LWGraphStream *)offlineStream {
+    let stream = [[LWGraphStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream"]];
+    stream.graph = LWOfflineGraph.new;
+    stream.graph.graphLock = LWObservedLock.new;
+    stream.tapLock = stream.graph.graphLock;
     return stream;
+}
+
+/// Even the concurrent tap checks must run without starting a real engine.
+- (LWGraphStream *)readyStream {
+    let stream = [self offlineStream];
+    [stream adoptStreamDescription:LWTestStreamDescription()];
+    XCTAssertNil(stream.decoderError);
+    XCTAssertTrue(stream.graph.connected);
+    return stream;
+}
+
+/// Reproduce a destination change before connection. Only the connected node can see a tap.
+- (void)testGraphPublishesConnectedNodeWithLatestMixerState {
+    for (NSNumber *muted in @[@YES, @NO]) {
+        let stream = [self offlineStream];
+        let graph = stream.graph;
+        stream.localOutputSilenced = !muted.boolValue;
+        stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {};
+        @weakify(stream);
+        graph.beforeConnection = ^{
+            @strongify(stream);
+            XCTAssertNil(stream.playerNode);
+            stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {};
+            stream.spectrumHandler = nil;
+            stream.volume = 0.25f;
+            stream.localOutputSilenced = muted.boolValue;
+            XCTAssertFalse(stream.tapInstalled);
+        };
+        AudioStreamBasicDescription description = LWTestStreamDescription();
+        description.mSampleRate = 48000;
+        [stream adoptStreamDescription:description];
+        graph.beforeConnection = nil;
+        XCTAssertTrue(graph.connected);
+        XCTAssertEqual(graph.installations, 1U);
+        XCTAssertEqual(graph.requestedFrames, 4800U);
+        XCTAssertEqual(graph.initialVolume, muted.boolValue ? 0.0f : 0.25f);
+        stream.localOutputSilenced = YES;
+        stream.volume = 0.5f;
+        XCTAssertEqual(graph.outputVolume, 0.0f);
+        stream.localOutputSilenced = NO;
+        XCTAssertEqual(graph.outputVolume, 0.5f);
+        XCTAssertFalse(graph.unlockedWrite);
+        [stream stop];
+        stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {};
+        XCTAssertNil(stream.playerNode);
+        XCTAssertEqual(graph.installations, 1U);
+        XCTAssertEqual(graph.removals, 1U);
+        XCTAssertFalse(graph.invalidTap);
+    }
+}
+
+/// Four complete windows and the remaining 314 samples must all reach the analyzer.
+- (void)testTapProcessesEveryWindowAndCarriesRemainder {
+    let stream = [self readyStream];
+    let graph = stream.graph;
+    __block AVAudioFrameCount forwarded = 0;
+    stream.audioHandler = ^(AVAudioPCMBuffer *buffer) { forwarded += buffer.frameLength; };
+    let readings = [self expectationWithDescription:@"four silent windows and a signal across the boundary"];
+    readings.expectedFulfillmentCount = 5;
+    __block NSUInteger index = 0;
+    stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
+        let peak = [[bands valueForKeyPath:@"@max.self"] doubleValue];
+        if (++index == 5) XCTAssertGreaterThan(peak, 0.0);
+        else XCTAssertEqual(peak, 0.0);
+        [readings fulfill];
+    };
+    XCTAssertFalse(graph.invalidTap);
+    XCTAssertEqual(graph.requestedFrames, 4410U);
+    XCTAssertNotNil(graph.tap);
+    if (!graph.tap) return;
+    /// Only the tail contains energy. The shorter second callback completes its window.
+    let buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:4410];
+    buffer.frameLength = buffer.frameCapacity;
+    float *samples = buffer.floatChannelData[0];
+    memset(samples, 0, buffer.frameLength * sizeof(float));
+    /// A four-sample cycle stays inside the measured range at 11,025 Hz.
+    const float cycle[] = {0, 1, 0, -1};
+    for (NSUInteger frame = 4096; frame < buffer.frameLength; frame++) samples[frame] = cycle[frame % 4];
+    let time = [AVAudioTime timeWithSampleTime:0 atRate:buffer.format.sampleRate];
+    graph.tap(buffer, time);
+    XCTAssertEqual(stream.transforms, 4U);
+    buffer.frameLength = 710;
+    graph.tap(buffer, time);
+    XCTAssertEqual(stream.transforms, 5U);
+    XCTAssertEqual(forwarded, 5120U);
+    [self waitForExpectations:@[readings] timeout:5];
+}
+
+/// A retained menu row must release FFT demand while the output keeps its single tap.
+- (void)testMenuVisibilityAndPreferenceStopFFTWhileAudioContinues {
+    let suite = NSUUID.UUID.UUIDString;
+    let defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    let stream = [self readyStream];
+    let session = LWPlaybackSession.new;
+    session.stream = stream;
+    session.exterminateEnabled = YES;
+    __block NSUInteger forwarded = 0;
+    stream.audioHandler = ^(AVAudioPCMBuffer *buffer) { forwarded++; };
+    let row = LWStatusMenuPlayerRow.new;
+    row.session = session;
+    row.defaults = defaults;
+    row.spectrumView = LWSpectrumView.new;
+    [row setupNotifications];
+    let menu = LWStatusMenuViewController.new;
+    menu.playerRow = row;
+    [menu viewDidAppear];
+    let token = row.spectrumWatcherToken;
+    XCTAssertNotNil(token);
+    defaults.spectrumStyle = LWSpectrumStyleFromTheMiddle;
+    XCTAssertEqual(row.spectrumWatcherToken, token);
+    XCTAssertEqual(row.spectrumView.style, LWSpectrumStyleFromTheMiddle);
+    let deliver = stream.spectrumHandler;
+    XCTAssertNotNil(deliver);
+    let tap = stream.graph.tap;
+    XCTAssertNotNil(tap);
+    if (!tap || !deliver) return;
+    let buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:1024];
+    buffer.frameLength = buffer.frameCapacity;
+    memset(buffer.floatChannelData[0], 0, buffer.frameLength * sizeof(float));
+    let time = [AVAudioTime timeWithSampleTime:0 atRate:buffer.format.sampleRate];
+    tap(buffer, time);
+    XCTAssertEqual(stream.transforms, 1U);
+    deliver(@[@1]);
+    XCTAssertEqual(row.spectrumView.bands.count, 1U);
+    [menu viewWillDisappear];
+    XCTAssertNil(stream.spectrumHandler);
+    defaults.showsSpectrumAnalyzer = NO;
+    tap(buffer, time);
+    deliver(@[@1]);
+    XCTAssertEqual(row.spectrumView.bands.count, 0U);
+    defaults.showsSpectrumAnalyzer = YES;
+    XCTAssertNil(row.spectrumWatcherToken);
+    tap(buffer, time);
+    [menu viewDidAppear];
+    XCTAssertNotNil(stream.spectrumHandler);
+    defaults.showsSpectrumAnalyzer = NO;
+    XCTAssertNil(stream.spectrumHandler);
+    XCTAssertTrue(row.spectrumView.hidden);
+    tap(buffer, time);
+    XCTAssertEqual(stream.transforms, 1U);
+    defaults.showsSpectrumAnalyzer = YES;
+    tap(buffer, time);
+    XCTAssertEqual(stream.transforms, 2U);
+    XCTAssertEqual(forwarded, 5U);
+    XCTAssertEqual(stream.graph.installations, 1U);
+    XCTAssertEqual(stream.graph.removals, 0U);
+    XCTAssertTrue(stream.exterminateEnabled);
+    [menu viewWillDisappear];
+    stream.audioHandler = nil;
+    XCTAssertFalse(stream.tapInstalled);
+    XCTAssertFalse(stream.graph.invalidTap);
+}
+
+/// A compressed packet exercises the real conversion branch. Its bytes never reach a codec.
+- (LWGraphStream *)streamWithConverter:(LWPacketConverter *)converter {
+    let stream = [self readyStream];
+    AudioStreamBasicDescription mp3 = {0};
+    mp3.mFormatID = kAudioFormatMPEGLayer3;
+    mp3.mFramesPerPacket = 1152;
+    mp3.mChannelsPerFrame = stream.playbackFormat.channelCount;
+    mp3.mSampleRate = stream.playbackFormat.sampleRate;
+    stream.streamFormat = [[AVAudioFormat alloc] initWithStreamDescription:&mp3];
+    stream.converter = (id)converter;
+    return stream;
+}
+
+/// The decoder records the failure synchronously but cannot tear down during the parser callback.
+- (void)testConverterFailureIsReportedAfterParsing {
+    for (NSNumber *providesError in @[@YES, @NO]) {
+        let converter = LWPacketConverter.new;
+        converter.outcome = AVAudioConverterOutputStatus_Error;
+        if (providesError.boolValue) converter.failure = [NSError errorWithDomain:NSOSStatusErrorDomain code:kAudio_ParamError userInfo:nil];
+        let stream = [self streamWithConverter:converter];
+        let reported = [self expectationWithDescription:@"one terminal decoder error"];
+        stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
+            XCTAssertEqual(status, LWAudioStreamStatusFailed);
+            if (converter.failure) XCTAssertEqual(error, converter.failure);
+            else XCTAssertEqual(error.code, NSURLErrorCannotDecodeContentData);
+            [reported fulfill];
+        };
+        const uint8_t packet = 0;
+        [stream playPackets:&packet count:1 bytes:sizeof(packet) descriptions:NULL];
+        XCTAssertNotNil(stream.decoderError);
+        XCTAssertTrue(stream.graph.connected);
+        XCTAssertFalse([stream finishParsingWithStatus:noErr]);
+        XCTAssertFalse(stream.graph.connected);
+        XCTAssertEqual(stream.graph.scheduledFrames, 0U);
+        [self waitForExpectations:@[reported] timeout:5];
+    }
+}
+
+/// Temporary input starvation waits for data and schedules every valid partial frame.
+- (void)testConverterInputRanDryPreservesPartialFrames {
+    let converter = LWPacketConverter.new;
+    converter.outcome = AVAudioConverterOutputStatus_InputRanDry;
+    let stream = [self streamWithConverter:converter];
+    const uint8_t packet = 0;
+    [stream playPackets:&packet count:1 bytes:sizeof(packet) descriptions:NULL];
+    XCTAssertTrue([stream finishParsingWithStatus:noErr]);
+    XCTAssertEqual(stream.graph.scheduledFrames, 0U);
+    converter.frames = 17;
+    [stream playPackets:&packet count:1 bytes:sizeof(packet) descriptions:NULL];
+    XCTAssertTrue([stream finishParsingWithStatus:noErr]);
+    XCTAssertEqual(stream.graph.scheduledFrames, converter.frames);
+    XCTAssertNil(stream.decoderError);
+    XCTAssertTrue(stream.graph.connected);
+}
+
+/// Only numbered PLS fields supply addresses. Mac playback accepts HTTP with the original query.
+- (void)testMacPLSRequiresNumberedFileAndPreservesHTTPQuery {
+    /// The parser receives a local response object and never opens the playlist.
+    let playlist = [NSURL URLWithString:@"http://example.invalid/live.pls"];
+    let response = [[NSHTTPURLResponse alloc] initWithURL:playlist statusCode:200 HTTPVersion:nil headerFields:nil];
+    /// A misleading field can precede the real stream or be the only field in the file.
+    let metadata = @"[playlist]\r\nFileName=http://example.invalid/wrong\r\n";
+    XCTAssertNil([LWAudioStream streamAddressInPlaylistData:[metadata dataUsingEncoding:NSUTF8StringEncoding] response:response]);
+    /// Only the first equals sign separates the key and the signed address.
+    let expected = @"http://example.invalid/audio?token=a=b&live=1";
+    let body = [metadata stringByAppendingFormat:@"File1=%@\r\nNumberOfEntries=1\r\nVersion=2", expected];
+    let address = [LWAudioStream streamAddressInPlaylistData:[body dataUsingEncoding:NSUTF8StringEncoding] response:response];
+    XCTAssertEqualObjects(address.absoluteString, expected);
+}
+
+/// The Mac transport retains HTTP support for both catalog and playlist addresses.
+- (void)testMacAcceptsHTTPStreamsAndPlaylists {
+    XCTAssertTrue([LWAudioStream acceptsURL:[NSURL URLWithString:@"http://example.invalid/audio"]]);
+    XCTAssertTrue([LWAudioStream acceptsURL:[NSURL URLWithString:@"http://example.invalid/live.m3u"]]);
 }
 
 - (void)testSpeechSpectrumShowsQuietVoicesAndLeavesSilenceAtRest {
@@ -109,15 +469,14 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     XCTAssertNoThrow([stream updatePlaybackTap]);
     XCTAssertNoThrow([stream updatePlaybackTap]);
     XCTAssertTrue(stream.tapInstalled);
+    XCTAssertEqual(stream.graph.installations, 1U);
+    XCTAssertFalse(stream.graph.invalidTap);
 }
 
 // MARK: - The race that crashed it
 
 - (void)testTheTapSurvivesTwoThreadsDecidingAtOnce {
-    // Without the lock this aborts the process rather than failing, because the
-    // exception comes out of AVFAudio and nothing catches it. So a green run
-    // here is the whole assertion, and a broken one takes the test runner with
-    // it. That is the defect, faithfully.
+    // The graph records out-of-order and duplicate tap calls across both handler queues.
     let stream = [self readyStream];
     let rounds = 400;
 
@@ -147,6 +506,8 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     stream.audioHandler = nil;
     stream.spectrumHandler = nil;
     XCTAssertFalse(stream.tapInstalled);
+    XCTAssertFalse(stream.graph.invalidTap);
+    XCTAssertEqual(stream.graph.installations, stream.graph.removals);
 }
 
 - (void)testTearingDownWhilstTheTapIsBeingDecidedDoesNotCrash {
@@ -165,6 +526,8 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
         dispatch_async(stopping, ^{
             stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {};
             [stream stop];
+            XCTAssertFalse(stream.graph.invalidTap);
+            XCTAssertEqual(stream.graph.installations, stream.graph.removals);
             [finished fulfill];
         });
 

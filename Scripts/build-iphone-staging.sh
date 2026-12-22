@@ -3,8 +3,10 @@
 set -euo pipefail
 umask 077
 
-if [[ $# -ne 2 || ! $2 =~ ^[1-9][0-9]*$ ]]; then
-    echo "Usage: $0 STAGING_PLIST BUILD_NUMBER" >&2
+# Build settings affect optimization only. The app identity and server are fixed.
+readonly build_configuration="${3-Debug}"
+if [[ $# -lt 2 || $# -gt 3 || ! $2 =~ ^[1-9][0-9]*$ || ! $build_configuration =~ ^(Debug|Release)$ ]]; then
+    echo "Usage: $0 STAGING_PLIST BUILD_NUMBER [Debug|Release]" >&2
     exit 1
 fi
 
@@ -46,14 +48,14 @@ install -m 600 "$root/Scripts/staging-badge.svg" "$icon/Assets/staging-badge.svg
 plutil -insert groups.0.layers.0 -json '{"image-name":"staging-badge.svg","name":"Staging","hidden":false}' "$icon/icon.json"
 plutil -insert CFBundleDisplayName -string "$display_name" "$work/App/iOS/Info.plist"
 
-xcodebuild -project "$work/App/Podlive.xcodeproj" -scheme Playable -configuration Debug \
+xcodebuild -project "$work/App/Podlive.xcodeproj" -scheme Playable -configuration "$build_configuration" \
     -destination 'generic/platform=iOS' -derivedDataPath "$work/DerivedData" \
     -clonedSourcePackagesDirPath "${SOURCE_PACKAGES_DIR:-$root/.build/SourcePackages}" \
     -disableAutomaticPackageResolution -skipPackageUpdates \
     PRODUCT_BUNDLE_IDENTIFIER="$identifier" CURRENT_PROJECT_VERSION="$build_number" build
 
 # Check the actual signed product before offering it for installation.
-readonly app="$work/DerivedData/Build/Products/Debug-iphoneos/Playable.app"
+readonly app="$work/DerivedData/Build/Products/$build_configuration-iphoneos/Playable.app"
 codesign --verify --strict -R="identifier \"$identifier\"" "$app"
 [[ $(plutil -extract CFBundleDisplayName raw "$app/Info.plist") == "$display_name" ]]
 [[ $(plutil -extract CFBundleVersion raw "$app/Info.plist") == "$build_number" ]]
