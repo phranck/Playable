@@ -1,158 +1,196 @@
 #import "LWArtworkView.h"
+#import "LWArtworkLoader.h"
+#import "LWArtworkMetrics.h"
 #import "LWChannel.h"
-#import <ImageIO/ImageIO.h>
+#import "LWCatalogViewController.h"
 
-/// Decoding to this edge covers a threefold scale detail view without retaining full resolution originals.
-static const NSUInteger LWArtworkPixels = 640;
-/// Bound the decoded working set to a few screens, even when scrolling through the full catalog.
-static const NSUInteger LWArtworkBytes = 32 * 1024 * 1024;
+/// A binding without layout information still covers a threefold scale detail view.
+static const NSUInteger LWDefaultPixels = 640;
+/// Guard against oversized frames during layout changes and rotation.
+static const NSUInteger LWMaximumPixels = 1024;
 /// The placeholder is centered at a fixed size so a missing cover never changes layout.
 static const CGFloat LWPlaceholderSize = 44;
 
-/// Only the main queue changes which request may update this image view.
-@interface LWArtworkView ()
-/// Current sources in quality order. Empty on reuse or for a missing image.
-@property (nonatomic, copy) NSArray<NSURL *> *sources;
-/// The revision that exhausted all sources, absent while loading or showing a cover.
-@property (nonatomic, strong) NSNumber *failedRevision;
-/// Identity of this binding, including when a cell cycles back to the same URL.
-@property (nonatomic, strong) NSObject *binding;
-/// The current transfer or `nil` after completion or reuse.
-@property (nonatomic, strong) NSURLSessionDataTask *transfer;
-@end
-
-@implementation LWArtworkView
-
 /**
- Shares a bounded cache of thumbnails keyed by their exact source URLs.
- @returns The process cache, initially empty and subject to eviction under memory pressure.
+ Snapshots both files before the catalog can replace a podcast's metadata.
+ @param channel Podcast to display, or `nil` on reuse.
+ @returns Unique HTTPS candidates in quality order.
  */
-+ (NSCache<NSURL *, UIImage *> *)cache {
-    /// A single cache serves both cover sizes.
-    static NSCache *cache;
-    /// Background decodes can finish concurrently.
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        cache = NSCache.new;
-        cache.totalCostLimit = LWArtworkBytes;
-    });
-    return cache;
-}
-
-/**
- Downsamples on the URL session queue to keep scrolling independent of image size.
- @param data Bytes from a successful image response.
- @returns A display-ready thumbnail, or `nil` if the server provided invalid data.
- */
-+ (UIImage *)thumbnail:(NSData *)data {
-    if (!data.length) return nil;
-    /// ImageIO can sample the first frame directly from the encoded bytes.
-    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
-    if (!source) return nil;
-    /// Apply orientation before handing the result to UIKit.
-    NSDictionary *options = @{
-        (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
-        (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
-        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(LWArtworkPixels),
-        (__bridge NSString *)kCGImageSourceShouldCacheImmediately: @YES
-    };
-    /// Corrupt files can have a source but no decodable first frame.
-    CGImageRef frame = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
-    CFRelease(source);
-    if (!frame) return nil;
-    /// The image owns its frame after the local reference is released.
-    UIImage *image = [UIImage imageWithCGImage:frame];
-    CGImageRelease(frame);
-    return image;
-}
-
-- (void)showArtworkForChannel:(LWChannel *)channel {
-    /// Try the full cover first, then the smaller StudioLink copy on any failure.
+static NSArray<NSURL *> *LWSources(LWChannel *channel) {
+    /// A podcast can supply the same file at both resolutions.
     NSMutableArray *sources = NSMutableArray.new;
     for (NSURL *url in @[channel.coverartURL ?: NSNull.null, channel.coverartThumbnail200URL ?: NSNull.null]) {
         if ([url isKindOfClass:NSURL.class] && url.host.length && [url.scheme.lowercaseString isEqual:@"https"] && ![sources containsObject:url]) {
             [sources addObject:url];
         }
     }
-    if (channel && [self.sources isEqualToArray:sources]) {
-        /// An active or successful binding survives every counter change and refresh.
-        if (!self.failedRevision || self.failedRevision.unsignedIntegerValue == self.revision) return;
-    }
-    self.failedRevision = nil;
-    [self.transfer cancel];
-    self.transfer = nil;
-    self.binding = NSObject.new;
-    self.sources = sources;
-    self.contentMode = UIViewContentModeCenter;
-    self.backgroundColor = UIColor.tertiarySystemFillColor;
-    self.tintColor = UIColor.secondaryLabelColor;
-    self.image = [UIImage systemImageNamed:@"mic.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWPlaceholderSize]];
-    if (!sources.count) return;
-    [self loadSourceAtIndex:0];
+    return sources.copy;
+}
+
+/// A binding owns fallback order for both visible artwork and prefetch. It never retains its view.
+@interface LWArtworkBinding : NSObject <LWArtworkPrefetch>
+/// A missing destination means speculative loading.
+@property (nonatomic, weak) LWArtworkView *view;
+/// Both attempts use the same immutable URL snapshot.
+@property (nonatomic, copy) NSArray<NSURL *> *sources;
+/// The resolution stays fixed throughout the binding.
+@property (nonatomic) NSUInteger pixels;
+/// A retry is allowed when a newer catalog arrives after exhaustion.
+@property (nonatomic) NSUInteger revision;
+/// A queued callback must not start a fallback after an explicit prefetch cancellation.
+@property (nonatomic) BOOL canceled;
+/// Only a binding that exhausted all candidates can restart after refresh.
+@property (nonatomic) BOOL failed;
+/// The current source subscription, empty on a memory hit or after cancellation.
+@property (nonatomic, strong) LWArtworkRequest *request;
+/// Each binding uses one loader, including when a fixture supplies a private cache.
+@property (nonatomic, strong) LWArtworkLoader *loader;
+@end
+
+/// Only the main queue changes which request may update this image view.
+@interface LWArtworkView ()
+/// Object identity also distinguishes two visits to the same URL after reuse.
+@property (nonatomic, strong) LWArtworkBinding *binding;
+/// The per-source factory allows a deferred reply without creating a URL session.
+- (LWArtworkRequest *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion;
+/// Installs a decoded result without an animation on synchronous hits.
+- (void)displayImage:(UIImage *)image animated:(BOOL)animated;
+@end
+
+@implementation LWArtworkBinding
+
+- (void)cancel {
+    self.canceled = YES;
+    [self.request cancel];
+    self.request = nil;
+}
+
+/// Dropping a prefetch token has the same effect as explicitly canceling it.
+- (void)dealloc { [_request cancel]; }
+
+/**
+ Subscribes to one validated source using the current binding's size and catalog revision.
+ @param url Original or fallback URL.
+ @param completion Receives a decoded image or `nil` if the next candidate is needed.
+ @returns A subscription that can be detached without canceling another consumer.
+ */
+- (LWArtworkRequest *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
+    return [self.loader loadURL:url pixels:self.pixels revision:self.revision prefetch:!self.view completion:completion];
 }
 
 /**
- Tries each source at most once. A canceled request can still deliver a completion after reuse.
- @param index Zero-based source position. Exhaustion leaves the placeholder in place.
+ Tries each source at most once per catalog revision. Reuse must suppress late failures as well as late images.
+ @param index Zero-based candidate position. Exhaustion leaves the placeholder in place.
  */
 - (void)loadSourceAtIndex:(NSUInteger)index {
     if (index >= self.sources.count) {
-        self.failedRevision = @(self.revision);
+        self.failed = YES;
         return;
     }
-    /// This URL is immutable even if a refresh replaces the underlying Parse object.
+    /// A visible destination can provide an alternate transport for an individual URL.
     NSURL *url = self.sources[index];
-    /// Cached images can be displayed in the same layout pass.
-    UIImage *cached = [LWArtworkView.cache objectForKey:url];
-    if (cached) {
-        [self displayImage:cached];
+    /// Join an active fallback before the controller cancels its speculative subscription.
+    if (self.view && [self.loader failedURL:url revision:self.revision]) {
+        [self loadSourceAtIndex:index + 1];
         return;
     }
-    /// Compare on the main queue after decoding, including before starting a fallback.
-    NSObject *binding = self.binding;
-    /// A pending request must not keep an offscreen hierarchy alive.
+    /// The owner may disappear while an outstanding completion waits for the main queue.
     __weak typeof(self) weakSelf = self;
-    self.transfer = [self requestImageAtURL:url completion:^(UIImage *image) {
+    void (^completion)(UIImage *) = ^(UIImage *image) {
+        /// The loader records failures at delivery. A refresh can rebind the view before the next main queue turn.
+        NSUInteger deliveredRevision = weakSelf.revision;
         dispatch_async(dispatch_get_main_queue(), ^{
-            /// Hold the destination through the identity check and the UI update.
-            LWArtworkView *view = weakSelf;
-            if (view.binding != binding) return;
-            view.transfer = nil;
-            if (!image) {
-                [view loadSourceAtIndex:index + 1];
-                return;
-            }
-            [LWArtworkView.cache setObject:image forKey:url cost:CGImageGetBytesPerRow(image.CGImage) * CGImageGetHeight(image.CGImage)];
-            [view displayImage:image];
+            /// Hold the binding through the identity check and the UI update.
+            LWArtworkBinding *binding = weakSelf;
+            if (!binding || binding.canceled || (binding.view && binding.view.binding != binding)) return;
+            binding.request = nil;
+            if (image) [binding.view displayImage:image animated:YES];
+            else if (binding.revision != deliveredRevision) [binding loadSourceAtIndex:0];
+            else [binding loadSourceAtIndex:index + 1];
         });
-    }];
-    [self.transfer resume];
+    };
+    self.request = self.view ? [self.view requestImageAtURL:url completion:completion] : [self requestImageAtURL:url completion:completion];
+}
+@end
+
+@implementation LWArtworkView
+
++ (NSUInteger)pixelsForEdge:(CGFloat)edge scale:(CGFloat)scale {
+    return MIN(LWMaximumPixels, MAX(1, ceil(edge * MAX(1, scale))));
 }
 
 /**
- Creates the transfer separately from binding so late completions can be exercised offline.
- @param url Validated artwork location.
- @param completion Receives a decoded thumbnail or `nil` on the session queue.
- @returns A suspended transfer owned by the current view.
+ Shares the production scheduler across views and prefetch. Fixtures can isolate both together.
+ @returns The loader for this class.
  */
-- (NSURLSessionDataTask *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
-    return [NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        /// Reject error documents even if they happen to contain a valid image.
-        BOOL success = !error && [response isKindOfClass:NSHTTPURLResponse.class] && [(NSHTTPURLResponse *)response statusCode] == 200;
-        completion(success ? [LWArtworkView thumbnail:data] : nil);
-    }];
++ (LWArtworkLoader *)loader { return LWArtworkLoader.shared; }
+
+/**
+ Captures the same size and revision for prefetch and display.
+ @param sources Validated original and fallback candidates.
+ @param pixels Physical edge, or zero for default detail resolution.
+ @param revision Catalog generation for failed-source suppression.
+ @returns An unstarted binding with no retained view.
+ */
++ (LWArtworkBinding *)bindingForSources:(NSArray<NSURL *> *)sources pixels:(NSUInteger)pixels revision:(NSUInteger)revision {
+    /// Every visit has a new identity even if the source recurs.
+    LWArtworkBinding *binding = LWArtworkBinding.new;
+    binding.loader = self.loader;
+    binding.sources = sources;
+    binding.pixels = MIN(pixels ?: LWDefaultPixels, LWMaximumPixels);
+    binding.revision = revision;
+    return binding;
 }
 
-/** Replaces the placeholder synchronously so reuse cannot finish a previous transition.
- @param image Decoded cover belonging to the current binding.
- */
-- (void)displayImage:(UIImage *)image {
++ (id<LWArtworkPrefetch>)prefetchChannel:(LWChannel *)channel pixels:(NSUInteger)pixels revision:(NSUInteger)revision {
+    LWArtworkCount(prefetch);
+    /// A cached fallback skips the primary even after the original cell was recycled.
+    LWArtworkBinding *binding = [self bindingForSources:LWSources(channel) pixels:pixels revision:revision];
+    if (![binding.loader imageForSources:binding.sources pixels:binding.pixels]) [binding loadSourceAtIndex:0];
+    return binding;
+}
+
+- (void)showArtworkForChannel:(LWChannel *)channel {
+    /// Compare the actual URLs because the shared channel survives new catalog objects.
+    NSArray *sources = LWSources(channel);
+    NSUInteger pixels = MIN(self.pixelLimit ?: LWDefaultPixels, LWMaximumPixels);
+    BOOL same = channel && [self.binding.sources isEqualToArray:sources];
+    if (same && self.binding.pixels == pixels && (!self.binding.failed || self.binding.revision == self.revision)) {
+        self.binding.revision = self.revision;
+        self.binding.request.revision = self.revision;
+        return;
+    }
+    [self.binding cancel];
+    [self.layer removeAnimationForKey:kCATransition];
+    self.binding = [self.class bindingForSources:sources pixels:pixels revision:self.revision];
+    self.binding.view = self;
+    /// An exact hit must not install a placeholder, even transiently.
+    UIImage *cached = [self.binding.loader imageForSources:sources pixels:pixels];
+    if (cached) {
+        [self displayImage:cached animated:NO];
+        return;
+    }
+    /// Details can start with the visible tile while the larger frame decodes.
+    UIImage *preview = [self.binding.loader previewForSources:sources];
+    if (preview) [self displayImage:preview animated:NO];
+    else if (!same || self.contentMode != UIViewContentModeScaleAspectFit) {
+        self.contentMode = UIViewContentModeCenter;
+        self.backgroundColor = UIColor.tertiarySystemFillColor;
+        self.tintColor = UIColor.secondaryLabelColor;
+        self.image = [UIImage systemImageNamed:@"mic.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWPlaceholderSize]];
+    }
+    if (sources.count) [self.binding loadSourceAtIndex:0];
+}
+
+- (LWArtworkRequest *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
+    return [self.binding requestImageAtURL:url completion:completion];
+}
+
+- (void)displayImage:(UIImage *)image animated:(BOOL)animated {
+    /// Cover travel and badge transitions live on separate layers.
+    if (animated && self.image != image) LWCrossfade(self);
     self.contentMode = UIViewContentModeScaleAspectFit;
     self.backgroundColor = UIColor.whiteColor;
     self.image = image;
 }
-
-/// A popped detail view no longer needs to finish a download.
-- (void)dealloc { [_transfer cancel]; }
-
 @end

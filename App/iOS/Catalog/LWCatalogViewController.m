@@ -2,6 +2,7 @@
 #import "LWCatalogMessageView.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
+#import "LWArtworkView.h"
 #import "LWPodcastDetailsViewController.h"
 #import "LWChannelManager.h"
 #import "LWChannel.h"
@@ -58,7 +59,7 @@ static const NSInteger LWColumns = 3;
 static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// A single UIKit section preserves the shared ordering without introducing headings or empty slots.
-@interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
+@interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDataSourcePrefetching, UICollectionViewDelegateFlowLayout>
 /// Only this manager's published results may replace the displayed rows.
 @property (nonatomic, strong) LWChannelManager *catalog;
 /// The scene supplies its session owner. Offline previews supply a detached one.
@@ -77,6 +78,10 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 @property (nonatomic, strong) UIButton *warning;
 /// The same collection remains mounted while a refresh is pending or fails.
 @property (nonatomic, strong) UICollectionView *grid;
+/// Index paths identify speculative subscriptions only until the next publication or layout change.
+@property (nonatomic, strong) NSMutableDictionary<NSIndexPath *, id<LWArtworkPrefetch>> *prefetches;
+/// Zero before the first layout. A new pixel target requires rebinding cells that remain visible.
+@property (nonatomic) NSUInteger lastArtworkPixels;
 /// Only the last switch can leave a fading copy behind the transparent collection.
 @property (nonatomic, weak) UIView *outgoingLayout;
 /// Preserve a list anchor in the second or third grid column across consecutive taps.
@@ -158,6 +163,8 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     self.grid.alwaysBounceVertical = YES;
     self.grid.delegate = self;
     self.grid.dataSource = self;
+    self.prefetches = NSMutableDictionary.new;
+    self.grid.prefetchDataSource = self;
     self.grid.refreshControl = UIRefreshControl.new;
     [self.grid.refreshControl addTarget:self action:@selector(requestRefresh) forControlEvents:UIControlEventValueChanged];
     [self.grid registerClass:LWPodcastCell.class forCellWithReuseIdentifier:NSStringFromClass(LWPodcastCell.class)];
@@ -240,6 +247,8 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     [self finishLayoutTransition];
     if (motion == LWViewMotionFade) LWApplyFade(self.view);
     [UIView performWithoutAnimation:^{ [self applyLayoutSwitch]; }];
+    /// Newly visible cells have joined their transfers before the old viewport lets go.
+    [self cancelAllPrefetches];
     [self updateLayoutButtonWithMotion:motion];
     if (origins) [self animateCoversFrom:origins outgoing:outgoing];
 }
@@ -432,7 +441,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
         if (identifier && ![identifier isEqual:cell.accessibilityIdentifier]) continue;
         /// The cell can have moved since its last dequeue.
         NSIndexPath *path = [self.grid indexPathForCell:cell];
-        if (path && path.item < self.rows.count) [self configureCell:cell channel:self.rows[path.item]];
+        if (path && path.item < self.rows.count) [self configureCell:cell atIndexPath:path];
     }
 }
 
@@ -455,6 +464,8 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     NSArray<LWChannel *> *rows = self.filter.selectedSegmentIndex == LWCatalogScopeAll ? all : live;
     BOOL hideWarning = !(loaded && self.failed);
     BOOL sameOrder = [self.rows isEqualToArray:rows];
+    /// A publication can change artwork URLs even when the podcast order stays the same.
+    [self cancelAllPrefetches];
     if (reset || self.warning.hidden != hideWarning || !sameOrder || self.message) {
         [self finishLayoutTransition];
         LWCrossfade(self.view);
@@ -539,21 +550,106 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// Lookup ignores the current filter and follows the original catalog identity.
     LWChannel *channel = [self.catalog loadedChannelWithId:self.details.channelID];
     if (channel) {
-        self.details.artworkRevision = self.artworkRevision;
-        [self.details showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel] listen:self.listenAction follow:self.favoriteAction];
+        [self configureDetails:self.details channel:channel];
     } else if (self.navigationController.topViewController == self.details) {
         [self.navigationController popViewControllerAnimated:YES];
     }
 }
 
 /**
- Binds the listener's subscription independently of the broadcast state.
- @param cell Visible or newly dequeued item.
- @param channel Published podcast at the cell's current position.
+ Binds details before the push and on subsequent catalog updates.
+ @param details Destination sharing the catalog's display scale and retry generation.
+ @param channel Current podcast for the selected identity.
  */
-- (void)configureCell:(LWPodcastCell *)cell channel:(LWChannel *)channel {
+- (void)configureDetails:(LWPodcastDetailsViewController *)details channel:(LWChannel *)channel {
+    details.artworkScale = self.grid.traitCollection.displayScale;
+    details.artworkRevision = self.artworkRevision;
+    [details showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel] listen:self.listenAction follow:self.favoriteAction];
+}
+
+/// The collection already excludes the landscape safe area. Returns the row width inside both margins.
+- (CGFloat)rowWidth {
+    return MAX(1, CGRectGetWidth(self.grid.bounds) - 2 * LWGridInset);
+}
+
+/// Returns the column width rounded down to a physical pixel so all three columns fit.
+- (CGFloat)gridEdge {
+    /// Detached collections may have no display scale yet.
+    CGFloat scale = MAX(1, self.grid.traitCollection.displayScale);
+    return MAX(1, floor((self.rowWidth - (LWColumns - 1) * LWGridGap) * scale / LWColumns) / scale);
+}
+
+/// Returns the same physical edge for a prepared tile, a visible row and a speculative request.
+- (NSUInteger)artworkPixels {
+    return [LWPodcastCell artworkPixelsForGridEdge:self.gridEdge scale:self.grid.traitCollection.displayScale];
+}
+
+/// A rotation can resize a visible cover without dequeuing its cell again.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    NSUInteger pixels = self.artworkPixels;
+    if (pixels == self.lastArtworkPixels) return;
+    self.lastArtworkPixels = pixels;
+    [self cancelAllPrefetches];
+    [self bindVisibleCellsForIdentifier:nil];
+}
+
+/// A hidden viewport has no nearby rows. Visible bindings and the decoded cache remain intact.
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    [self cancelAllPrefetches];
+}
+
+/// Release speculative consumers before index paths acquire new meanings.
+- (void)cancelAllPrefetches {
+    for (id<LWArtworkPrefetch> token in self.prefetches.allValues) [token cancel];
+    [self.prefetches removeAllObjects];
+}
+
+/**
+ Preserves UIKit's distance order and ignores duplicate or obsolete paths.
+ @param collectionView Catalog viewport requesting nearby artwork.
+ @param indexPaths Candidates in order of increasing distance.
+ */
+- (void)collectionView:(UICollectionView *)collectionView prefetchItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths {
+    /// All candidates in this batch share the same viewport.
+    NSUInteger pixels = self.artworkPixels;
+    for (NSIndexPath *path in indexPaths) {
+        if (path.section != 0 || (NSUInteger)path.item >= self.rows.count || self.prefetches[path]) continue;
+        self.prefetches[path] = [LWArtworkView prefetchChannel:self.rows[path.item] pixels:pixels revision:self.artworkRevision];
+    }
+}
+
+/**
+ Detaches only unused subscriptions, including a subset of a previous batch.
+ @param collectionView Catalog viewport withdrawing candidates.
+ @param indexPaths Former candidates, possibly already consumed or invalidated.
+ */
+- (void)collectionView:(UICollectionView *)collectionView cancelPrefetchingForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths {
+    for (NSIndexPath *path in indexPaths) [self cancelPrefetchAtIndexPath:path];
+}
+
+/**
+ Releases a single speculative consumer without affecting another cell for the same URL.
+ @param path Former candidate, ignored after the first cancellation.
+ */
+- (void)cancelPrefetchAtIndexPath:(NSIndexPath *)path {
+    [self.prefetches[path] cancel];
+    [self.prefetches removeObjectForKey:path];
+}
+
+/**
+ Joins pending work before releasing the corresponding speculative subscription.
+ @param cell Visible or newly dequeued item.
+ @param path Current position in the published catalog.
+ */
+- (void)configureCell:(LWPodcastCell *)cell atIndexPath:(NSIndexPath *)path {
+    /// The same path may represent a different podcast after a publication.
+    LWChannel *channel = self.rows[path.item];
+    cell.cover.artwork.pixelLimit = self.artworkPixels;
     [cell showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel]
                  list:self.showsList revision:self.artworkRevision];
+    [self cancelPrefetchAtIndexPath:path];
 }
 
 /// The single section contains exactly the current filter's rows.
@@ -563,12 +659,8 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// Width comes from the safe viewport after rotation. Height includes both scalable captions.
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
-    /// The safe area already excludes any landscape sensor housing.
-    CGFloat available = MAX(1, CGRectGetWidth(collectionView.bounds) - 2 * LWGridInset);
-    if (self.showsList) return CGSizeMake(available, [LWPodcastCell listHeightForTraits:collectionView.traitCollection]);
-    /// Round down to a physical pixel so the last column always fits.
-    CGFloat scale = MAX(1, collectionView.traitCollection.displayScale);
-    CGFloat edge = MAX(1, floor((available - (LWColumns - 1) * LWGridGap) * scale / LWColumns) / scale);
+    if (self.showsList) return CGSizeMake(self.rowWidth, [LWPodcastCell listHeightForTraits:collectionView.traitCollection]);
+    CGFloat edge = self.gridEdge;
     return CGSizeMake(edge, edge + [LWPodcastCell captionHeightForTraits:collectionView.traitCollection]);
 }
 
@@ -576,14 +668,14 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     /// UIKit owns recycling and the active cell registration.
     LWPodcastCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:NSStringFromClass(LWPodcastCell.class) forIndexPath:indexPath];
-    [UIView performWithoutAnimation:^{ [self configureCell:cell channel:self.rows[indexPath.item]]; }];
+    [UIView performWithoutAnimation:^{ [self configureCell:cell atIndexPath:indexPath]; }];
     return cell;
 }
 
 /// UIKit may prepare a cell before a live count, subscription or layout changes.
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.item >= self.rows.count) return;
-    [UIView performWithoutAnimation:^{ [self configureCell:(LWPodcastCell *)cell channel:self.rows[indexPath.item]]; }];
+    [UIView performWithoutAnimation:^{ [self configureCell:(LWPodcastCell *)cell atIndexPath:indexPath]; }];
 }
 
 /**
@@ -604,8 +696,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// The navigation stack owns the page while visible.
     LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
     self.details = details;
-    details.artworkRevision = self.artworkRevision;
-    [details showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel] listen:self.listenAction follow:self.favoriteAction];
+    [self configureDetails:details channel:channel];
     [self.navigationController pushViewController:details animated:YES];
 }
 

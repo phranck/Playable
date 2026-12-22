@@ -11,6 +11,17 @@
 #import "LWChannelManager.h"
 #import "LWUserManager.h"
 #import "LWArtworkView.h"
+#import "LWArtworkLoader.h"
+
+/// Inspect real subscriptions without providing a remote source to the preview catalog.
+@protocol LWObservedPrefetch <LWArtworkPrefetch>
+/// Decoded edge selected at the time UIKit requested this row.
+@property (nonatomic, readonly) NSUInteger pixels;
+/// Catalog generation inherited by a new request.
+@property (nonatomic, readonly) NSUInteger revision;
+/// Remains true after the controller drops its reference.
+@property (nonatomic, readonly) BOOL canceled;
+@end
 
 /// Exercise real views in the hostless test bundle without a window or network.
 @interface LWCatalogViewController (ViewTesting)
@@ -29,6 +40,8 @@
 @property (nonatomic, readonly) LWChannelManager *catalog;
 @property (nonatomic, readonly) LWUserManager *users;
 @property (nonatomic, readonly) UICollectionView *grid;
+/// Retain a token across cancellation to distinguish cancellation from dictionary removal.
+@property (nonatomic, readonly) NSDictionary<NSIndexPath *, id<LWObservedPrefetch>> *prefetches;
 @property (nonatomic, readonly) UISegmentedControl *filter;
 @property (nonatomic, readonly) UIButton *warning;
 @property (nonatomic, readonly) LWCatalogMessageView *message;
@@ -91,7 +104,7 @@
     [super showArtworkForChannel:channel ? [LWArtworkChannel channelWithObject:channel.parseObject] : nil];
 }
 
-- (NSURLSessionDataTask *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
+- (LWArtworkRequest *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
     self.attempts++;
     self.requested = url;
     self.reply = completion;
@@ -578,6 +591,74 @@
         XCTAssertLessThanOrEqual(wrapped.height, CGRectGetHeight(cover.word.bounds));
         XCTAssertLessThanOrEqual(wrapped.width, CGRectGetWidth(cover.word.bounds));
     }
+}
+
+/// UIKit may repeat paths, withdraw a subset or display a row before canceling it.
+- (void)testPrefetchCancellationAndDisplayUseTheCurrentCatalog {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    UICollectionView *grid = page.grid;
+    id<UICollectionViewDataSourcePrefetching> source = grid.prefetchDataSource;
+    XCTAssertEqual((id)source, page);
+    XCTAssertTrue(grid.isPrefetchingEnabled);
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    NSIndexPath *second = [NSIndexPath indexPathForItem:1 inSection:0];
+    NSIndexPath *obsolete = [NSIndexPath indexPathForItem:page.rows.count inSection:0];
+    [source collectionView:grid prefetchItemsAtIndexPaths:@[first, second, obsolete]];
+    id<LWObservedPrefetch> token = page.prefetches[first];
+    id<LWObservedPrefetch> other = page.prefetches[second];
+    XCTAssertNotNil(token);
+    XCTAssertNotNil(other);
+    XCTAssertNil(page.prefetches[obsolete]);
+    [source collectionView:grid prefetchItemsAtIndexPaths:@[first]];
+    XCTAssertEqual(page.prefetches[first], token);
+    [source collectionView:grid cancelPrefetchingForItemsAtIndexPaths:@[second, obsolete]];
+    XCTAssertTrue(other.canceled);
+    XCTAssertNil(page.prefetches[second]);
+    XCTAssertFalse(token.canceled);
+    LWPodcastCell *cell = LWPodcastCell.new;
+    [grid.delegate collectionView:grid willDisplayCell:cell forItemAtIndexPath:first];
+    XCTAssertTrue(token.canceled);
+    XCTAssertNil(page.prefetches[first]);
+    XCTAssertEqual(cell.cover.artwork.pixelLimit, token.pixels);
+    XCTAssertEqual(cell.cover.artwork.revision, token.revision);
+    [source collectionView:grid prefetchItemsAtIndexPaths:@[second]];
+    other = page.prefetches[second];
+    [page.catalog takeFetchedObjects:[[self catalog:@"grid"].rows valueForKey:@"parseObject"] error:nil];
+    XCTAssertTrue(other.canceled);
+    [source collectionView:grid prefetchItemsAtIndexPaths:@[second]];
+    id<LWObservedPrefetch> fresh = page.prefetches[second];
+    XCTAssertGreaterThan(fresh.revision, other.revision);
+    [self selectLive:page];
+    XCTAssertTrue(fresh.canceled);
+}
+
+/// The same physical thumbnail survives a layout switch. Details have their own larger target.
+- (void)testSharedThumbnailTracksViewportAndDetailsUsePresentationScale {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    page.view.frame = CGRectMake(0, 0, 414, 540);
+    page.view.traitOverrides.displayScale = 2;
+    [page.view updateTraitsIfNeeded];
+    [page.view layoutIfNeeded];
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    LWPodcastCell *tile = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:first];
+    XCTAssertEqual(tile.cover.artwork.pixelLimit, 244u);
+    [self toggle:page];
+    LWPodcastCell *row = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:first];
+    XCTAssertEqual(row.cover.artwork.pixelLimit, 244u);
+    [page.grid.prefetchDataSource collectionView:page.grid prefetchItemsAtIndexPaths:@[first]];
+    id<LWObservedPrefetch> token = page.prefetches[first];
+    XCTAssertEqual(token.pixels, row.cover.artwork.pixelLimit);
+    /// A narrow viewport makes the list cover wider than a grid column.
+    page.view.frame = CGRectMake(0, 0, 320, 540);
+    [page.view layoutIfNeeded];
+    XCTAssertTrue(token.canceled);
+    row = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:first];
+    XCTAssertEqual(row.cover.artwork.pixelLimit, 216u);
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:page];
+    [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:first];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)navigation.topViewController;
+    XCTAssertEqual(details.cover.artwork.pixelLimit, 390u);
+    XCTAssertEqual(details.cover.artwork.revision, row.cover.artwork.revision);
 }
 
 /// Switching from a single visible list row to three tiles starts uncached covers immediately.

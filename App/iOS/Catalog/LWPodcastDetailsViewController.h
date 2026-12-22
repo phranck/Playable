@@ -5,6 +5,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Scrollable podcast metadata and available actions for one persistent catalog identity.
 @interface LWPodcastDetailsViewController : UIViewController
 
+/// Use the presenting viewport's scale before navigation attaches this view. Zero uses the local traits.
+@property (nonatomic) CGFloat artworkScale;
+
 /// The presenting catalog advances this value when fresh artwork can be retried.
 @property (nonatomic) NSUInteger artworkRevision;
 

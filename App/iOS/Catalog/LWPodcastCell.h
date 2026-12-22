@@ -19,6 +19,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)finishLayoutTransition;
 
 /**
+ Resolves one thumbnail size for both layouts, even on a narrow phone where the list cover is wider.
+ @param edge Width of one grid column in points.
+ @param scale Display scale of the collection view.
+ @returns Physical pixels shared by prefetch and display.
+ */
++ (NSUInteger)artworkPixelsForGridEdge:(CGFloat)edge scale:(CGFloat)scale;
+
+/**
  Measures the text area for all three columns so adjacent covers start on the same baseline.
  @param traits Current content size category and legibility settings.
  @returns Height below the square artwork in points.

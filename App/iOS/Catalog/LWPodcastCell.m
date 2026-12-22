@@ -96,6 +96,10 @@ static const NSInteger LWExpandedLines = 2;
     return [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline compatibleWithTraitCollection:traits];
 }
 
++ (NSUInteger)artworkPixelsForGridEdge:(CGFloat)edge scale:(CGFloat)scale {
+    return [LWArtworkView pixelsForEdge:MAX(edge, LWListEdge) scale:scale];
+}
+
 + (CGFloat)captionHeightForTraits:(UITraitCollection *)traits {
     /// Both fields reserve their maximum height so row spacing is independent of reuse.
     const NSInteger fields = 2;

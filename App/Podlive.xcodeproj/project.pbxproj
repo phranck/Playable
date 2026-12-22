@@ -440,6 +440,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Catalog/Localizable.xcstrings,
+				Catalog/LWArtworkLoader.m,
+				Catalog/LWArtworkMetrics.m,
 				Catalog/LWArtworkView.m,
 				Catalog/LWCatalogMessageView.m,
 				Catalog/LWCatalogPreview.m,

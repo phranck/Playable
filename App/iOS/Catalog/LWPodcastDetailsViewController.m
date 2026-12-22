@@ -183,6 +183,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     } else if (![self.audience.text isEqual:audience]) {
         LWCrossfade(self.audience);
     }
+    self.cover.artwork.pixelLimit = [LWArtworkView pixelsForEdge:LWDetailEdge scale:self.artworkScale ?: self.traitCollection.displayScale];
     self.cover.artwork.revision = self.artworkRevision;
     [self.cover showChannel:channel favorite:favorite];
     self.cover.isAccessibilityElement = self.cover.marks.length > 0;
