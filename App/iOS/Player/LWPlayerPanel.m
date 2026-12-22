@@ -52,6 +52,8 @@ static const CGFloat LWVolumeInset = 16;
 /// Maximum square edge in points in mockup 05. Both presentations share this decode.
 static const CGFloat LWReferenceCover = 303;
 
+NSNotificationName const LWPlayerPanelColorsDidChangeNotification = @"LWPlayerPanelColorsDidChange";
+
 /// The Mac's `NSImage+Podlive` limits saturation so both muted and vivid covers retain a usable hue.
 static const CGFloat LWMinimumSaturation = 0.35;
 /// Fully saturated covers leave some room for lighter controls.
@@ -333,13 +335,46 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
         self.backgroundColor = surfaceColor;
         return;
     }
+    self.glass.effect = [LWPlayerPanel glassForSurface:surfaceColor];
+}
+
++ (UIVisualEffect *)glassForSurface:(UIColor *)surface {
     if (@available(iOS 26.0, *)) {
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
         /// Neutral glass already adapts to Light and Dark without a tint.
-        BOOL neutral = [surfaceColor isEqual:UIColor.secondarySystemGroupedBackgroundColor];
-        effect.tintColor = neutral ? nil : surfaceColor;
-        self.glass.effect = effect;
+        BOOL neutral = [surface isEqual:UIColor.secondarySystemGroupedBackgroundColor];
+        effect.tintColor = neutral ? nil : surface;
+        return effect;
     }
+    return nil;
+}
+
++ (UIColor *)surfaceForCover:(UIImage *)cover preferences:(LWSettingsPreferences *)preferences traits:(UITraitCollection *)traits
+                  foreground:(UIColor **)foreground {
+    UIColor *color = preferences.playerColor == LWSettingsPlayerColorDynamic ? LWCoverColor(cover) : nil;
+    return [self surfaceForColor:color preferences:preferences traits:traits foreground:foreground];
+}
+
+/**
+ Chooses the surface from the settings and a legible foreground for it.
+ @param cover Sampled cover color, or `nil` without artwork.
+ @param preferences Player color and decoration choice.
+ @param traits Appearance and contrast of the controls.
+ @param foreground Receives the color of text and symbols.
+ @returns Color of the surface.
+ */
++ (UIColor *)surfaceForColor:(UIColor *)cover preferences:(LWSettingsPreferences *)preferences traits:(UITraitCollection *)traits
+                  foreground:(UIColor **)foreground {
+    /// Missing artwork and a new installation both use the standard grouped surface.
+    LWSettingsPlayerColor mode = preferences.playerColor;
+    UIColor *background = mode == LWSettingsPlayerColorDynamic ? cover : nil;
+    if (mode == LWSettingsPlayerColorSystem) background = UIColor.systemBlueColor;
+    *foreground = UIColor.labelColor;
+    if (!background) return UIColor.secondarySystemGroupedBackgroundColor;
+    /// Resolve the accent for these traits so the controls follow Light, Dark and Increase Contrast.
+    BOOL tinted = mode == LWSettingsPlayerColorDynamic && preferences.tintsPlayerDecorations;
+    *foreground = LWControlColor([background resolvedColorWithTraitCollection:traits], tinted, traits.accessibilityContrast == UIAccessibilityContrastHigh);
+    return background;
 }
 
 /// The round transport reverses the two colors. Retry and compact controls use ordinary ink.
@@ -354,20 +389,9 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 
 /// Both panels follow the system blue in the settings preview and the Mac's cover-only decoration rule.
 - (void)updateColors {
-    /// Missing artwork and a new installation both use the standard grouped surface.
-    LWSettingsPlayerColor mode = self.preferences.playerColor;
-    UIColor *background = mode == LWSettingsPlayerColorDynamic ? self.coverColor : nil;
     [self updateBackground];
-    if (mode == LWSettingsPlayerColorSystem) background = UIColor.systemBlueColor;
-    /// Resolve the accent for this view so its controls follow Light, Dark and Increase Contrast.
-    UIColor *ink = UIColor.labelColor;
-    if (background) {
-        BOOL tinted = mode == LWSettingsPlayerColorDynamic && self.preferences.tintsPlayerDecorations;
-        ink = LWControlColor([background resolvedColorWithTraitCollection:self.traitCollection], tinted,
-                             self.traitCollection.accessibilityContrast == UIAccessibilityContrastHigh);
-    } else {
-        background = UIColor.secondarySystemGroupedBackgroundColor;
-    }
+    UIColor *ink = nil;
+    UIColor *background = [LWPlayerPanel surfaceForColor:self.coverColor preferences:self.preferences traits:self.traitCollection foreground:&ink];
     if ([self.surfaceColor isEqual:background] && [self.foreground isEqual:ink]) return;
     LWCrossfade(self);
     self.surfaceColor = background;
@@ -380,6 +404,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.volume.maximumTrackTintColor = [ink colorWithAlphaComponent:LWTrackOpacity];
     self.volume.thumbTintColor = ink;
     [self updatePrimaryColors];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerPanelColorsDidChangeNotification object:self];
 }
 
 /// Symbol-only controls inherit the panel foreground and get separate accessible names.

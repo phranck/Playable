@@ -6,10 +6,12 @@
 #import "LWArtworkView.h"
 #import "LWCoverClouds.h"
 #import "LWSettingsPreferences.h"
+#import "LWPlayerPanel.h"
+#import "LWLivePlayer.h"
 
 /// Layout measurements from the 393 point sheet in mockups 06 and 25.
 static const CGFloat LWDetailEdge = 195;
-/// Allow the full badge to project above the cover beneath the navigation bar.
+/// Margin around the content, also between the navigation bar and the cover.
 static const CGFloat LWDetailInset = 16;
 /// The circular follow action in mockup 25 measures 144 pixels at threefold scale.
 static const CGFloat LWFollowEdge = 48;
@@ -68,8 +70,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, copy) NSArray<UIColor *> *coverColors;
 /// The player color setting also decides about the clouds here.
 @property (nonatomic, strong) LWSettingsPreferences *preferences;
-/// The same artwork and status presentation as the grid.
+/// The same artwork as the grid, without its marks.
 @property (nonatomic, strong) LWPodcastCover *cover;
+/// Broadcast state at the height of the back button.
+@property (nonatomic, strong) LWStateBadge *badge;
 /// Selectable podcast name, also the accessibility heading.
 @property (nonatomic, strong) UITextView *name;
 /// Publisher, collapsed when absent.
@@ -108,6 +112,15 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [self.view addSubview:self.clouds];
     if (!self.preferences) self.preferences = [[LWSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateClouds) name:LWSettingsAppearanceDidChangeNotification object:self.preferences.defaults];
+    [self registerForTraitChanges:UITraitCollection.systemTraitsAffectingColorAppearance withAction:@selector(updateButtonColors)];
+    self.badge = LWStateBadge.new;
+    self.badge.translatesAutoresizingMaskIntoConstraints = NO;
+    /// The bar would otherwise stretch the capsule to its own button height.
+    [self.badge setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisVertical];
+    [self.badge setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    UIBarButtonItem *state = [[UIBarButtonItem alloc] initWithCustomView:self.badge];
+    if (@available(iOS 26.0, *)) state.hidesSharedBackground = YES;
+    self.navigationItem.rightBarButtonItem = state;
     /// Content passes behind the system bars. The safe area insets keep both ends reachable.
     UIScrollView *scroll = UIScrollView.new;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -188,6 +201,54 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 /// Follows both the cover and the player color setting.
 - (void)updateClouds {
     self.clouds.colors = self.preferences.playerColor == LWSettingsPlayerColorDynamic ? self.coverColors : nil;
+    [self updateButtonColors];
+}
+
+- (void)setMiniPlayer:(LWPlayerPanel *)miniPlayer {
+    if (_miniPlayer == miniPlayer) return;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    if (_miniPlayer) {
+        [center removeObserver:self name:LWPlayerPanelColorsDidChangeNotification object:_miniPlayer];
+        [center removeObserver:self name:LWPlaybackDidChangeNotification object:_miniPlayer.player];
+    }
+    _miniPlayer = miniPlayer;
+    if (!miniPlayer) return;
+    [center addObserver:self selector:@selector(updateButtonColors) name:LWPlayerPanelColorsDidChangeNotification object:miniPlayer];
+    [center addObserver:self selector:@selector(updateButtonColors) name:LWPlaybackDidChangeNotification object:miniPlayer.player];
+}
+
+/// Both buttons match the visible mini player. Before playback they show the color it would get from this cover.
+- (void)updateButtonColors {
+    if (!self.actions.arrangedSubviews.count) return;
+    LWPlayerPanel *mini = self.miniPlayer.player.currentChannel ? self.miniPlayer : nil;
+    UIColor *foreground = mini.foreground;
+    UIColor *surface = mini.surfaceColor ?: [LWPlayerPanel surfaceForCover:self.cover.artwork.image preferences:self.preferences
+                                                                    traits:self.traitCollection foreground:&foreground];
+    for (UIButton *button in self.actions.arrangedSubviews) {
+        UIButtonConfiguration *config = button.configuration;
+        UIVisualEffectView *glass = (UIVisualEffectView *)config.background.customView;
+        if ([button.tintColor isEqual:surface] && [config.baseForegroundColor isEqual:foreground]) continue;
+        if (button.window) LWCrossfade(button);
+        /// The tint only records the applied surface, because glass has no readable color.
+        button.tintColor = surface;
+        config.baseForegroundColor = foreground;
+        config.baseBackgroundColor = glass ? UIColor.clearColor : surface;
+        glass.effect = [LWPlayerPanel glassForSurface:surface];
+        button.configuration = config;
+    }
+}
+
+/// Returns the capsule shared by both buttons, with the mini player's glass from iOS 26 on.
+- (UIButtonConfiguration *)actionConfiguration {
+    UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
+    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    if (@available(iOS 26.0, *)) {
+        UIVisualEffectView *glass = UIVisualEffectView.new;
+        glass.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
+        glass.userInteractionEnabled = NO;
+        config.background.customView = glass;
+    }
+    return config;
 }
 
 /**
@@ -229,14 +290,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [self.favorites toggleChannel:self.channel];
 }
 
-/// Returns a circular thumb using the same color as the favorite badge.
+/// Returns a circular thumb, filled for a followed podcast.
 - (UIButton *)followButton {
-    /// The outlined thumb uses the grouped surface in both appearances.
-    UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
-    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    UIButtonConfiguration *config = self.actionConfiguration;
     config.contentInsets = NSDirectionalEdgeInsetsZero;
-    config.baseForegroundColor = self.followed ? UIColor.whiteColor : UIColor.labelColor;
-    config.baseBackgroundColor = self.followed ? LWPodcastCover.favoriteColor : UIColor.secondarySystemGroupedBackgroundColor;
     /// The action carries no visible text. VoiceOver announces the next operation.
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
     [button addTarget:self action:@selector(toggleFavorite) forControlEvents:UIControlEventTouchUpInside];
@@ -266,9 +323,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     }
     self.cover.artwork.pixelLimit = [LWArtworkView pixelsForEdge:LWDetailEdge scale:self.artworkScale ?: self.traitCollection.displayScale];
     self.cover.artwork.revision = self.artworkRevision;
-    [self.cover showChannel:channel favorite:favorite];
-    self.cover.isAccessibilityElement = self.cover.marks.length > 0;
-    self.cover.accessibilityLabel = self.cover.marks;
+    [self.cover.artwork showArtworkForChannel:channel];
+    [self.badge showChannel:channel];
     LWUpdateText(self.name, channel.podcastTitle);
     LWUpdateText(self.creator, channel.podcastCreator);
     LWUpdateText(self.summary, channel.podcastSummary);
@@ -281,10 +337,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.offersPlayback = playback != nil;
     if (playback) {
         /// Both actions share the same target height.
-        UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
-        config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-        config.baseBackgroundColor = UIColor.labelColor;
-        config.baseForegroundColor = UIColor.systemBackgroundColor;
+        UIButtonConfiguration *config = self.actionConfiguration;
         config.imagePadding = LWSectionGap;
         config.titleLineBreakMode = NSLineBreakByWordWrapping;
         /// The title can wrap when the preferred text size needs more than the available width.
@@ -296,6 +349,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         [self.actions addArrangedSubview:listenButton];
     }
     if (favorites) [self.actions addArrangedSubview:self.followButton];
+    [self updateButtonColors];
     self.actions.hidden = self.actions.superview.hidden = !self.actions.arrangedSubviews.count;
     for (UIView *view in self.links.arrangedSubviews) [view removeFromSuperview];
     for (UIAction *link in channel.podcastLinks) {

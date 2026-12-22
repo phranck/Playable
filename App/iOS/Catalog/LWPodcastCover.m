@@ -5,7 +5,7 @@
 
 /// Scale the geometry from the Mac's `LWConstants.m` and `LWChannelGridFlowLayout.m` together.
 static const CGFloat LWReferenceEdge = 156;
-/// Details use the same marks as the first row in mockups 01 and 06.
+/// Marks stop growing at this cover edge. The separate state badge has the same size.
 static const CGFloat LWMaximumBadgeEdge = 176;
 /// Both the capsule and the circle have this inner height on the reference cover.
 static const CGFloat LWShapeHeight = 26;
@@ -115,7 +115,6 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     _thumb.tintColor = UIColor.whiteColor;
     [_disc addSubview:_thumb];
     [_badges addSubview:_disc];
-    /// Only catalog and detail bindings need a loader. The full player mirrors a resolved image.
     [self showMarksForChannel:nil favorite:NO];
     return self;
 }
@@ -134,6 +133,11 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     button.accessibilityLabel = favorite ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
 }
 
+/**
+ Updates the marks independently of the artwork request.
+ @param channel Published podcast or `nil` to clear the marks.
+ @param favorite Current local selection, including pending changes.
+ */
 - (void)showMarksForChannel:(LWChannel *)channel favorite:(BOOL)favorite {
     /// Compare the visible marks so changes between two unmarked states remain silent.
     NSString *word = channel.badgeText.localizedUppercaseString;
@@ -216,6 +220,62 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
         CGFloat textHeight = MIN(ceil(text.height), innerHeight - 2 * LWOutline * scale);
         self.word.frame = CGRectMake(padding, (innerHeight - textHeight) / 2, textWidth, textHeight);
     }
+}
+
+@end
+
+/// Ratio of the separate badge to the reference cover.
+static const CGFloat LWBadgeScale = LWMaximumBadgeEdge / LWReferenceEdge;
+
+@interface LWStateBadge ()
+/// White capitals above the fill. A bar recolors a label that is its own background.
+@property (nonatomic, strong) UILabel *word;
+/// State behind the current fill, undefined while hidden.
+@property (nonatomic) LWChannelState state;
+@end
+
+@implementation LWStateBadge
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.word = UILabel.new;
+    self.word.font = [UIFont boldSystemFontOfSize:LWWordSize * LWBadgeScale];
+    self.word.textColor = UIColor.whiteColor;
+    self.word.textAlignment = NSTextAlignmentCenter;
+    [self addSubview:self.word];
+    self.isAccessibilityElement = YES;
+    self.accessibilityTraits = UIAccessibilityTraitStaticText;
+    self.layer.borderWidth = LWOutline * LWBadgeScale;
+    [self showChannel:nil];
+    return self;
+}
+
+- (NSString *)text { return self.word.text; }
+
+- (void)showChannel:(LWChannel *)channel {
+    NSString *word = channel.badgeText.localizedUppercaseString;
+    if (self.window && ![(word ?: @"") isEqual:self.text ?: @""]) LWCrossfade(self);
+    self.state = channel ? channel.state : LWChannelStateUndefined;
+    self.word.text = word;
+    self.accessibilityLabel = channel.badgeText;
+    self.hidden = !word.length;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (CGSize)intrinsicContentSize {
+    return CGSizeMake(ceil(self.word.intrinsicContentSize.width + 2 * LWWordInset * LWBadgeScale), round(LWShapeHeight * LWBadgeScale));
+}
+
+/// UIKit tracks the appearance read during layout on iOS 18 and later.
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    self.word.frame = self.bounds;
+    self.layer.cornerRadius = CGRectGetHeight(self.bounds) / 2;
+    self.backgroundColor = LWStateFill(self.state, dark);
+    self.layer.borderColor = [UIColor.whiteColor colorWithAlphaComponent:dark ? 1 : LWRimWhite].CGColor;
 }
 
 @end

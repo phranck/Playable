@@ -38,6 +38,8 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) UIButton *retry;
 @property (nonatomic, readonly) LWPodcastCover *cover;
 @property (nonatomic, readonly) UILabel *listeners;
+@property (nonatomic, readonly) LWStateBadge *badge;
+@property (nonatomic, readonly) BOOL followed;
 @end
 
 /// Inspect real subscriptions without providing a remote source to the preview catalog.
@@ -130,6 +132,8 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 @property (nonatomic, readonly) UIButton *retry;
 @property (nonatomic, readonly) UILabel *audience;
 @property (nonatomic, readonly) LWPodcastCover *cover;
+@property (nonatomic, readonly) LWStateBadge *badge;
+@property (nonatomic, readonly) BOOL followed;
 @end
 
 @interface LWPodcastCover (ViewTesting)
@@ -1095,10 +1099,8 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
         LWCatalogViewController *page = (LWCatalogViewController *)stack.viewControllers.firstObject;
         LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
         XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
-        XCTAssertTrue(details.cover.capsule.hidden);
-        XCTAssertFalse(details.cover.disc.hidden);
-        XCTAssertEqualObjects(details.cover.accessibilityLabel, details.cover.marks);
-        XCTAssertFalse([details.cover.accessibilityLabel containsString:live]);
+        XCTAssertTrue(details.badge.hidden);
+        XCTAssertTrue(details.followed);
         XCTAssertEqualObjects(details.audience.text, followers);
         XCTAssertFalse(page.warning.hidden);
         if (page.favoriteHeading) XCTAssertEqualObjects(page.favoriteHeading.accessibilityValue, @"3");
@@ -1136,7 +1138,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     for (UINavigationController *stack in tabs.viewControllers) {
         LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
         XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
-        XCTAssertTrue([details.cover.accessibilityLabel containsString:live]);
+        XCTAssertTrue([details.badge.accessibilityLabel containsString:live]);
         XCTAssertEqualObjects(details.audience.text, listeners);
     }
 }
@@ -1157,7 +1159,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [catalog announce:@"online" forChannel:show];
     XCTAssertFalse([root.rows containsObject:show]);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
-    XCTAssertEqualObjects(details.cover.word.text, [catalog loadedChannelWithId:@"zebra"].badgeText.localizedUppercaseString);
+    XCTAssertEqualObjects(details.badge.text, [catalog loadedChannelWithId:@"zebra"].badgeText.localizedUppercaseString);
     [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId,
         LWChannelFieldState:@"online", LWChannelFieldFollowerCount:@91, LWChannelFieldListenerCount:@42}];
     XCTAssertTrue([details.audience.text containsString:@"91"]);
@@ -1165,15 +1167,15 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [catalog announce:@"test" forChannel:show];
     XCTAssertEqual(root.rows.firstObject, show);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
-    XCTAssertEqualObjects(details.cover.word.text, [catalog loadedChannelWithId:@"alpha"].badgeText.localizedUppercaseString);
+    XCTAssertEqualObjects(details.badge.text, [catalog loadedChannelWithId:@"alpha"].badgeText.localizedUppercaseString);
     XCTAssertTrue([details.audience.text containsString:@"42"]);
     XCTAssertTrue([player requestIdentifier:show.channelId]);
     LWFullPlayerViewController *full = tabs.fullPlayer;
     [full loadViewIfNeeded];
     [catalog announce:@"break" forChannel:show];
     XCTAssertEqual(player.currentChannel, show);
-    XCTAssertEqualObjects(full.cover.word.text, [catalog loadedChannelWithId:@"echo"].badgeText.localizedUppercaseString);
-    XCTAssertEqualObjects(full.cover.accessibilityLabel, details.cover.accessibilityLabel);
+    XCTAssertEqualObjects(full.badge.text, [catalog loadedChannelWithId:@"echo"].badgeText.localizedUppercaseString);
+    XCTAssertEqualObjects(full.badge.accessibilityLabel, details.badge.accessibilityLabel);
     XCTAssertEqual(catalog.requests, 4u);
     XCTAssertEqualObjects(show.parseObject[LWChannelFieldState], @"live");
     /// A successful result owns both the new state and the new audience for the original identity.
@@ -1187,7 +1189,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertEqual(root.rows.count, 0u);
     XCTAssertNotNil(root.message);
     XCTAssertTrue([[root.filter titleForSegmentAtIndex:1] containsString:@"(1)"]);
-    XCTAssertTrue(details.cover.capsule.hidden);
+    XCTAssertTrue(details.badge.hidden);
     XCTAssertTrue([details.audience.text containsString:@"27"]);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
     XCTAssertNil(player.currentChannel);
@@ -1232,8 +1234,8 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertEqual(root.rows.lastObject, show);
     XCTAssertEqualObjects([saved.rows valueForKey:@"channelId"], (@[@"golf", @"bravo", @"foxtrot"]));
     XCTAssertTrue([details.audience.text containsString:@"17"]);
-    XCTAssertEqualObjects(details.cover.word.text, [catalog loadedChannelWithId:@"echo"].badgeText.localizedUppercaseString);
-    XCTAssertEqualObjects(full.cover.word.text, details.cover.word.text);
+    XCTAssertEqualObjects(details.badge.text, [catalog loadedChannelWithId:@"echo"].badgeText.localizedUppercaseString);
+    XCTAssertEqualObjects(full.badge.text, details.badge.text);
     XCTAssertEqualObjects(full.listeners.text, details.audience.text);
     XCTAssertTrue([tabs.mini.open.accessibilityValue containsString:details.audience.text]);
     [catalog takeFetchedObjects:nil error:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil]];
@@ -1297,7 +1299,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertEqual(show.followerCount, 73);
     XCTAssertFalse([player canPlayIdentifier:show.channelId]);
     XCTAssertEqual(root.rows.count, 0u);
-    XCTAssertTrue(details.cover.capsule.hidden);
+    XCTAssertTrue(details.badge.hidden);
     XCTAssertTrue([details.audience.text containsString:@"73"]);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
     [catalog startListening];
@@ -1381,14 +1383,14 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue([player requestIdentifier:show.channelId]);
     LWFullPlayerViewController *full = tabs.fullPlayer;
     [full loadViewIfNeeded];
-    XCTAssertTrue(full.cover.disc.hidden);
+    XCTAssertFalse(full.followed);
     XCTAssertEqualObjects(full.thumb.configuration.image, [UIImage systemImageNamed:@"hand.thumbsup"]);
     [self activate:full.thumb page:full event:UIControlEventTouchUpInside];
     XCTAssertEqualObjects(saved.rows, @[show]);
     XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"1");
-    XCTAssertFalse(details.cover.disc.hidden);
-    XCTAssertFalse(full.cover.disc.hidden);
-    XCTAssertEqualObjects(full.cover.accessibilityLabel, details.cover.accessibilityLabel);
+    XCTAssertTrue(details.followed);
+    XCTAssertTrue(full.followed);
+    XCTAssertEqualObjects(full.badge.accessibilityLabel, details.badge.accessibilityLabel);
     UIButton *remove = (UIButton *)details.actions.arrangedSubviews.lastObject;
     XCTAssertEqualObjects(full.thumb.accessibilityLabel, remove.accessibilityLabel);
     XCTAssertEqualObjects(full.thumb.configuration.image, [UIImage systemImageNamed:@"hand.thumbsup.fill"]);
@@ -1410,7 +1412,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertEqualObjects(details.audience.text, full.listeners.text);
     XCTAssertTrue([tabs.mini.open.accessibilityValue containsString:show.audienceText]);
     [self activate:remove page:details event:UIControlEventTouchUpInside];
-    XCTAssertTrue(full.cover.disc.hidden);
+    XCTAssertFalse(full.followed);
     XCTAssertNotNil(saved.message);
     XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"0");
     UIButton *add = (UIButton *)details.actions.arrangedSubviews.lastObject;
@@ -1418,12 +1420,12 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     users.guest.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
     [self activate:add page:details event:UIControlEventTouchUpInside];
     XCTAssertFalse(full.retry.hidden);
-    XCTAssertFalse(full.cover.disc.hidden);
+    XCTAssertTrue(full.followed);
     users.guest.failure = nil;
     [self activate:details.retry page:details event:UIControlEventTouchUpInside];
     XCTAssertTrue(full.retry.hidden);
     [self activate:full.thumb page:full event:UIControlEventTouchUpInside];
-    XCTAssertTrue(details.cover.disc.hidden);
+    XCTAssertFalse(details.followed);
     XCTAssertNotNil(saved.message);
     XCTAssertEqual(saved.rows.count, 0u);
     XCTAssertTrue(second.tabBarItem.enabled);
@@ -1516,7 +1518,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
     [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
     XCTAssertFalse(details.retry.hidden);
-    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertTrue(details.followed);
     XCTAssertFalse(saved.warning.hidden);
     XCTAssertEqualObjects(page.warning.configuration.subtitle, details.retry.configuration.subtitle);
     XCTAssertEqualObjects(saved.rows, @[page.rows.firstObject]);
@@ -1528,7 +1530,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue(details.retry.hidden);
     XCTAssertTrue(page.warning.hidden);
     XCTAssertTrue(saved.warning.hidden);
-    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertTrue(details.followed);
     XCTAssertTrue([users.guest isSubscribedToChannel:page.rows.firstObject]);
     XCTAssertFalse(saved.favorites.hasPendingChanges);
 }
@@ -1551,10 +1553,10 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
     [saved.grid.delegate collectionView:saved.grid didSelectItemAtIndexPath:first];
     LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
-    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertTrue(details.followed);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
     [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
-    XCTAssertTrue(details.cover.disc.hidden);
+    XCTAssertFalse(details.followed);
     XCTAssertTrue(saved.favoriteHeading.hidden);
     XCTAssertEqual(saved.rows.count, 0u);
     XCTAssertEqual(tabs.selectedIndex, 1u);
@@ -1565,18 +1567,18 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     show.followerCount = 91;
     [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:nil userInfo:@{kUserInfoChannelIdKey:show.channelId}];
     XCTAssertTrue([details.audience.text containsString:@"91"]);
-    XCTAssertTrue(details.cover.disc.hidden);
+    XCTAssertFalse(details.followed);
     [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
     XCTAssertEqualObjects(saved.rows, @[show]);
     XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"1");
-    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertTrue(details.followed);
     XCTAssertEqual(show.followerCount, 91);
     LWPodcastCell *cell = LWPodcastCell.new;
     NSIndexPath *position = [NSIndexPath indexPathForItem:[page.rows indexOfObject:show] inSection:0];
     [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:position];
     XCTAssertFalse(cell.cover.disc.hidden);
     [page.favorites toggleChannel:show];
-    XCTAssertTrue(details.cover.disc.hidden);
+    XCTAssertFalse(details.followed);
     [stack popToRootViewControllerAnimated:NO];
     UIStackView *empty = (UIStackView *)saved.message.subviews.firstObject;
     [self activate:(UIButton *)empty.arrangedSubviews.lastObject page:saved event:UIControlEventTouchUpInside];
@@ -1595,7 +1597,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
     LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)navigation.topViewController;
     XCTAssertEqualObjects(details.channelID, @"bravo");
-    XCTAssertTrue([details.cover.marks containsString:@"Live"]);
+    XCTAssertTrue([details.badge.accessibilityLabel containsString:@"Live"]);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
     XCTAssertEqual(details.links.arrangedSubviews.count, 5u);
     XCTAssertGreaterThan(details.summary.text.length, 800u);
@@ -1618,11 +1620,11 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [page.catalog takeFetchedObjects:@[changed] error:nil];
     XCTAssertEqual(page.rows.count, 0u);
     XCTAssertEqual(navigation.topViewController, details);
-    XCTAssertTrue([details.cover.marks containsString:@"Online"]);
+    XCTAssertTrue([details.badge.accessibilityLabel containsString:@"Online"]);
     XCTAssertTrue([details.audience.text containsString:@"27"]);
     XCTAssertFalse(details.actions.hidden);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
-    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertTrue(details.followed);
     XCTAssertTrue(details.creator.hidden);
     XCTAssertTrue(details.summary.hidden);
     XCTAssertTrue(details.links.hidden);

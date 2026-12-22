@@ -12,13 +12,13 @@
 
 /// The 393 point reference has a 357 point deck and a 303 point cover.
 static const CGFloat LWPanelMargin = 18;
-/// Short screens scroll once shrinking the image further would crowd its badges.
+/// Short screens scroll once shrinking the image further would make it too small.
 static const CGFloat LWMinimumCover = 152;
 /// Height and width of the round collapse control.
 static const CGFloat LWCloseDiameter = 44;
 /// Clear the safe area before the collapse button.
 static const CGFloat LWCloseInset = 10;
-/// Keep the corner badges below the collapse control.
+/// Separates the cover from the collapse control and the state badge.
 static const CGFloat LWCoverGap = 26;
 /// Separate title and listener count more closely than other rows.
 static const CGFloat LWFieldGap = 4;
@@ -59,8 +59,10 @@ static const CGFloat LWDismissSpeed = 700;
 @property (nonatomic, strong) UIButton *collapse;
 /// One vertical surface for short screens and large text sizes.
 @property (nonatomic, strong) UIScrollView *scroll;
-/// Uses the catalog's image binding and state capsule.
+/// Mirrors the mini player's artwork without marks.
 @property (nonatomic, strong) LWPodcastCover *cover;
+/// Broadcast state opposite the collapse control.
+@property (nonatomic, strong) LWStateBadge *badge;
 /// Scalable heading for the current channel.
 @property (nonatomic, strong) UILabel *name;
 /// Live audience in the same locale and format as details.
@@ -104,6 +106,8 @@ static const CGFloat LWDismissSpeed = 700;
     self.collapse.accessibilityLabel = NSLocalizedStringFromTable(@"Minimize Player", @"Playback", @"Collapse full player");
     [self.collapse addTarget:self action:@selector(minimize) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.collapse];
+    self.badge = LWStateBadge.new;
+    [self.view addSubview:self.badge];
     self.scroll = UIScrollView.new;
     self.scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     self.scroll.backgroundColor = UIColor.clearColor;
@@ -131,7 +135,7 @@ static const CGFloat LWDismissSpeed = 700;
         [self.scroll addSubview:label];
     }
     if (self.favorites) {
-        /// The thumb inherits the panel tint while the cover badge keeps its subscription color.
+        /// The thumb inherits the panel tint.
         UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
         config.contentInsets = NSDirectionalEdgeInsetsZero;
         self.thumb = [UIButton buttonWithConfiguration:config primaryAction:nil];
@@ -271,7 +275,7 @@ static const CGFloat LWDismissSpeed = 700;
 - (void)refresh:(NSNotification *)note {
     LWChannel *channel = self.player.currentChannel;
     if (!channel) {
-        [self.cover showMarksForChannel:nil favorite:NO];
+        [self.badge showChannel:nil];
         self.identifier = nil;
         [self minimize];
         return;
@@ -294,9 +298,7 @@ static const CGFloat LWDismissSpeed = 700;
         self.displayedState = channel.state;
         self.identifier = channel.channelId;
         self.revision = self.player.artworkRevision;
-        [self.cover showMarksForChannel:channel favorite:followed];
-        self.cover.isAccessibilityElement = self.cover.marks.length > 0;
-        self.cover.accessibilityLabel = self.cover.marks;
+        [self.badge showChannel:channel];
         self.name.text = channel.podcastTitle;
     }
     if (![self.listeners.text isEqual:channel.audienceText]) {
@@ -312,6 +314,8 @@ static const CGFloat LWDismissSpeed = 700;
     CGRect safe = self.view.safeAreaLayoutGuide.layoutFrame;
     CGFloat width = safe.size.width;
     self.collapse.frame = CGRectMake(safe.origin.x + LWPanelMargin, safe.origin.y + LWCloseInset, LWCloseDiameter, LWCloseDiameter);
+    CGSize badge = self.badge.intrinsicContentSize;
+    self.badge.frame = CGRectMake(CGRectGetMaxX(safe) - LWPanelMargin - badge.width, CGRectGetMidY(self.collapse.frame) - badge.height / 2, badge.width, badge.height);
     CGFloat top = CGRectGetMaxY(self.collapse.frame);
     CGFloat viewport = MAX(0, CGRectGetMaxY(safe) - top);
     self.scroll.frame = CGRectMake(safe.origin.x, top, width, viewport);

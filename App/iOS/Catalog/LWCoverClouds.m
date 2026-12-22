@@ -6,8 +6,8 @@
 
 /// The shader mixes this many colors. A cover with fewer repeats them.
 #define LWCloudCount 4
-/// Cells per second. A cloud needs over a minute to cross its own width.
-static const double LWCloudSpeed = 0.015;
+/// Cells per second. A cloud needs about half a minute to cross its own width.
+static const double LWCloudSpeed = 0.03;
 /// Seconds after which about two thirds of a color change are visible.
 static const double LWCloudFade = 0.45;
 /// Longest time step in seconds, so a pause never makes the clouds jump.

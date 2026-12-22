@@ -1150,6 +1150,7 @@ static const CGFloat LWAccessoryGap = 8;
 - (void)configureDetails:(LWPodcastDetailsViewController *)details channel:(LWChannel *)channel {
     details.artworkScale = self.grid.traitCollection.displayScale;
     details.artworkRevision = self.artworkRevision;
+    if ([self.tabBarController isKindOfClass:LWCatalogTabs.class]) details.miniPlayer = ((LWCatalogTabs *)self.tabBarController).mini;
     [details showChannel:channel favorite:[self follows:channel] listen:self.listenAction favorites:self.favorites];
 }
 
