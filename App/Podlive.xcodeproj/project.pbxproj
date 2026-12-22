@@ -184,6 +184,10 @@
 		FDECAF0730DA0F950070E529 /* LWPlaybackSession.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0630DA0F950070E529 /* LWPlaybackSession.m */; };
 		FDECAF0830DA0F950070E529 /* LWPlaybackSession.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0630DA0F950070E529 /* LWPlaybackSession.m */; };
 		FEA483E3B8EABA53401CF1F7 /* LWAirPlayOutputTimingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FD05D396056EC3E922E30AF /* LWAirPlayOutputTimingTests.m */; };
+		2483FE0C40889C5646A53EA2 /* AboutStory.md in Resources */ = {isa = PBXBuildFile; fileRef = CE3851BCA52471565DD6211F /* AboutStory.md */; };
+		C790625ED8DE77986C10F652 /* AboutProjects.md in Resources */ = {isa = PBXBuildFile; fileRef = 245DE7C55AAB48918377BEBF /* AboutProjects.md */; };
+		75C7970F91F149AF7AA6E92D /* AboutStory.md in Resources */ = {isa = PBXBuildFile; fileRef = CE3851BCA52471565DD6211F /* AboutStory.md */; };
+		FBDA8DFEF9E95FFBC781F3B9 /* AboutProjects.md in Resources */ = {isa = PBXBuildFile; fileRef = 245DE7C55AAB48918377BEBF /* AboutProjects.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -461,10 +465,17 @@
 		DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				About/About.xcstrings,
+				About/Bolts-LICENSE.txt,
+				About/LWAboutContent.m,
+				About/LWAboutViewController.m,
+				About/Parse-LICENSE.txt,
+				About/libextobjc-LICENSE.txt,
 				AudioSettings/AudioSettings.xcstrings,
 				AudioSettings/LWAudioSettingsPreferences.m,
 				AudioSettings/LWAudioSettingsViewController.m,
 				AudioSettings/LWSoundSelectionViewController.m,
+				CarPlay/LWCarPlayController.m,
 				Catalog/Localizable.xcstrings,
 				Catalog/LWArtworkLoader.m,
 				Catalog/LWArtworkMetrics.m,
@@ -476,11 +487,19 @@
 				Catalog/LWPodcastCover.m,
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
+				LWApplicationSession.m,
+				NowPlaying/LWNowPlaying.m,
+				NowPlaying/LWPlaybackAudioSession.m,
 				Player/LWFullPlayerViewController.m,
 				Player/LWLivePlayer.m,
 				Player/LWPlayerPanel.m,
 				Player/LWPlayerSpectrum.m,
 				Player/Playback.xcstrings,
+				Settings/LWAppearanceViewController.m,
+				Settings/LWLanguageViewController.m,
+				Settings/LWSettingsPreferences.m,
+				Settings/LWSettingsViewController.m,
+				Settings/Settings.xcstrings,
 			);
 			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
 		};
@@ -1305,6 +1324,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				E27271226B4D9898BA4777FC /* AppIcon.icon in Resources */,
+				2483FE0C40889C5646A53EA2 /* AboutStory.md in Resources */,
+				C790625ED8DE77986C10F652 /* AboutProjects.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1312,6 +1333,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				75C7970F91F149AF7AA6E92D /* AboutStory.md in Resources */,
+				FBDA8DFEF9E95FFBC781F3B9 /* AboutProjects.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

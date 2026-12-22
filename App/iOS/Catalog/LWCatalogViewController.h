@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannelManager, LWUserManager, LWChannel, LWPodcastFavorites;
+@class LWChannelManager, LWUserManager, LWChannel, LWPodcastFavorites, LWLivePlayer;
 
 /// Shared iPhone transition policy. The destination is always committed synchronously.
 typedef NS_ENUM(NSInteger, LWViewMotion) {
@@ -33,7 +33,7 @@ FOUNDATION_EXPORT void LWCrossfade(UIView *view);
  */
 typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
 
-/// The scene owns loading and session recovery. This controller presents the last published catalog.
+/// The application session owns loading and session recovery. This controller presents the last published catalog.
 @interface LWCatalogViewController : UIViewController
 
 /**
@@ -65,6 +65,20 @@ typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
  @returns The scene root. Create it once before displaying the catalog.
  */
 - (UITabBarController *)catalogTabs;
+
+/**
+ Installs playback actions before building the stacks, then shares their favorites with both player layouts.
+ @param player Scene session or `nil` when playback is unavailable.
+ @returns The scene root with one compact player across all navigation stacks when configured.
+ */
+- (UITabBarController *)catalogTabsWithPlayer:(nullable LWLivePlayer *)player;
+/**
+ Installs the application session before any tab creates a view or handles a user action.
+ @param player Live transport shared with CarPlay, or `nil` for an unconfigured app.
+ @param favorites Application selection, including any edits made before this scene connected.
+ @returns A new set of navigation stacks for this phone scene only.
+ */
+- (UITabBarController *)catalogTabsWithPlayer:(nullable LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites;
 
 /// Ends a pending attempt if session preparation fails before the catalog can publish a result.
 - (void)loadingFailed;

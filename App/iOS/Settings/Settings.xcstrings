@@ -1,0 +1,342 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "About Playable" : {
+      "comment" : "App information",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Über Playable"
+          }
+        }
+      }
+    },
+    "Account" : {
+      "comment" : "Opens the account sheet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Konto"
+          }
+        }
+      }
+    },
+    "Acknowledgments" : {
+      "comment" : "Credits and licenses",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Danksagungen"
+          }
+        }
+      }
+    },
+    "Analyzer" : {
+      "comment" : "Spectrum analyzer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Analyzer"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "comment" : "Appearance page and settings row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Darstellung"
+          }
+        }
+      }
+    },
+    "Audio" : {
+      "comment" : "Audio settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Audio"
+          }
+        }
+      }
+    },
+    "Auto" : {
+      "comment" : "Follow iOS",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
+    "Auto follows your iOS appearance setting." : {
+      "comment" : "Automatic appearance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Auto folgt der Einstellung von iOS."
+          }
+        }
+      }
+    },
+    "Controls" : {
+      "comment" : "Player text and symbols",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bedienelemente"
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "comment" : "Dark interface",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dunkel"
+          }
+        }
+      }
+    },
+    "Deutsch" : {
+      "comment" : "German in its own language",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Deutsch"
+          }
+        }
+      }
+    },
+    "Dynamic" : {
+      "comment" : "Color from cover art",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dynamisch"
+          }
+        }
+      }
+    },
+    "Dynamic uses the cover color." : {
+      "comment" : "Source of the dynamic player color",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dynamisch übernimmt die Farbe des Covers."
+          }
+        }
+      }
+    },
+    "English" : {
+      "comment" : "English in its own language",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "English"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "comment" : "Language page and settings row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sprache"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "comment" : "Light interface",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hell"
+          }
+        }
+      }
+    },
+    "Neutral" : {
+      "comment" : "Black or white controls",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Neutral"
+          }
+        }
+      }
+    },
+    "Neutral displays text and symbols in black or white." : {
+      "comment" : "Neutral player controls",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Neutral zeigt Text und Symbole in Schwarz oder Weiß."
+          }
+        }
+      }
+    },
+    "None" : {
+      "comment" : "Neutral player",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Keine"
+          }
+        }
+      }
+    },
+    "Player Color" : {
+      "comment" : "Player background",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Player-Farbe"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "comment" : "Settings sheet title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Einstellungen"
+          }
+        }
+      }
+    },
+    "Show Spectrum in Player" : {
+      "comment" : "Analyzer switch",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Spektrum im Player anzeigen"
+          }
+        }
+      }
+    },
+    "Sign In" : {
+      "comment" : "Account detail when signed out",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Anmelden"
+          }
+        }
+      }
+    },
+    "System" : {
+      "comment" : "Follow the system language or use the system player color",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "System"
+          }
+        }
+      }
+    },
+    "The change takes effect the next time you open the app." : {
+      "comment" : "Language changes require a relaunch",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Die Änderung gilt ab dem nächsten Start."
+          }
+        }
+      }
+    },
+    "Theme" : {
+      "comment" : "Light and dark appearance",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Erscheinungsbild"
+          }
+        }
+      }
+    },
+    "Tinted" : {
+      "comment" : "Colored controls",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Eingefärbt"
+          }
+        }
+      }
+    },
+    "When this is off, the player stops calculating the spectrum." : {
+      "comment" : "Analyzer processing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ausgeschaltet wird kein Spektrum berechnet."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.3"
+}

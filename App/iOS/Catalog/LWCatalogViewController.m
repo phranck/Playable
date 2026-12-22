@@ -1,9 +1,16 @@
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
+#import "LWSettingsViewController.h"
+#import "LWAboutViewController.h"
+#import "LWAudioSettingsViewController.h"
+#import "LWSettingsUI.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkView.h"
 #import "LWPodcastDetailsViewController.h"
+#import "LWFullPlayerViewController.h"
+#import "LWPlayerPanel.h"
+#import "LWLivePlayer.h"
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWUserManager.h"
@@ -69,6 +76,89 @@ static const CGFloat LWRowGap = 12;
 static const NSInteger LWColumns = 3;
 /// A missing preference or `NO` selects the grid. `YES` selects one row per podcast.
 static NSString *const LWListPreference = @"LWCatalogShowsList";
+
+/// The capsule clears the tab bar by 24 pixels at threefold scale in mockups 03, 04 and 06.
+static const CGFloat LWAccessoryGap = 8;
+
+/// One accessory stays above the navigation stacks, including pushed detail pages.
+@interface LWCatalogTabs : UITabBarController
+/// The session survives tab changes and modal transitions. Absent for offline previews.
+@property (nonatomic, strong) LWLivePlayer *player;
+/// The same pending choices and retry queue as every catalog page.
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+/// This single capsule also supplies the current artwork to the full presentation.
+@property (nonatomic, strong) LWPlayerPanel *mini;
+/**
+ Attaches both layouts to an existing session without starting playback.
+ @param player Scene owner of connections and playback changes.
+ @param favorites Selection already installed on all three pages.
+ */
+- (void)attachPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites;
+@end
+
+@implementation LWCatalogTabs
+
+- (void)attachPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites {
+    self.player = player;
+    self.favorites = favorites;
+    /// A view must not retain its presenting controller through the expansion callback.
+    __weak typeof(self) weakSelf = self;
+    self.mini = [[LWPlayerPanel alloc] initWithPlayer:player expand:^{ [weakSelf expandPlayer]; }];
+    [self.view addSubview:self.mini];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(playbackChanged:) name:LWPlaybackDidChangeNotification object:player];
+    [self.view setNeedsLayout];
+}
+
+/// Returns a presentation that shares the current cover, favorites and transport without initiating a request.
+- (LWFullPlayerViewController *)fullPlayer {
+    if (!self.player.currentChannel || self.presentedViewController) return nil;
+    return [[LWFullPlayerViewController alloc] initWithCompactPanel:self.mini favorites:self.favorites];
+}
+
+/// The tab controller presents over the entire scene and retains the current navigation state.
+- (void)expandPlayer {
+    LWFullPlayerViewController *full = self.fullPlayer;
+    if (!full) return;
+    [self presentViewController:full animated:LWMotionForView(self.view) != LWViewMotionNone completion:^{
+        [full presentationDidFinish];
+    }];
+}
+
+/**
+ Reconcile the viewport in the same transaction as the capsule's visibility fade.
+ @param note Main queue change from the scene player. Clock ticks do not arrive here.
+ */
+- (void)playbackChanged:(NSNotification *)note {
+    [self.view setNeedsLayout];
+}
+
+/// Follow the system bar through rotations and tab switches without changing the bar itself.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (!self.mini) return;
+    /// The bar may live inside a UIKit container. Convert its bounds before positioning the capsule.
+    CGRect bar = [self.tabBar convertRect:self.tabBar.bounds toView:self.view];
+    CGRect safe = self.view.safeAreaLayoutGuide.layoutFrame;
+    CGFloat height = self.mini.intrinsicContentSize.height;
+    CGFloat bottom = MIN(CGRectGetMaxY(safe), CGRectGetMinY(bar));
+    if (@available(iOS 26.0, *)) {
+        /// The floating bar can reserve more space than its visible frame.
+        CGRect content = self.contentLayoutGuide.layoutFrame;
+        if (!CGRectIsEmpty(content)) bottom = MIN(bottom, CGRectGetMaxY(content));
+    }
+    self.mini.frame = CGRectMake(CGRectGetMinX(safe) + LWGridInset, bottom - LWAccessoryGap - height,
+                                 MAX(0, CGRectGetWidth(safe) - 2 * LWGridInset), height);
+    if (self.view.subviews.lastObject != self.mini) [self.view bringSubviewToFront:self.mini];
+    /// Each stack already excludes the system bar. Reserve only the additional obstruction.
+    CGFloat reserve = self.player.currentChannel ? height + LWAccessoryGap : 0;
+    for (UIViewController *stack in self.viewControllers) {
+        UIEdgeInsets insets = stack.additionalSafeAreaInsets;
+        if (insets.bottom == reserve) continue;
+        insets.bottom = reserve;
+        stack.additionalSafeAreaInsets = insets;
+    }
+}
+@end
 
 /// A single UIKit section preserves the shared ordering without introducing headings or empty slots.
 @interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDataSourcePrefetching, UICollectionViewDelegateFlowLayout, UISearchTextFieldDelegate, UITabBarControllerDelegate>
@@ -140,6 +230,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// Results also arrive after LiveQuery reconnects or a state changes while details are open.
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(loaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
+    [center addObserver:self selector:@selector(availabilityChanged:) name:LWPushNotificationChannelStateUpdated object:catalog];
     [center addObserver:self selector:@selector(motionChanged:) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(recoveryFailed:) name:LWUserSessionRecoveryFailedNotification object:nil];
     for (NSNotificationName name in @[LWLogOutNotification, LWLogInSuccessNotification]) {
@@ -151,11 +242,40 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     return self;
 }
 
+- (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites {
+    self.favorites = favorites;
+    return [self catalogTabsWithPlayer:player];
+}
+
+- (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player {
+    if (!player) return self.catalogTabs;
+    self.listenAction = ^UIAction *(LWChannel *channel) {
+        /// The action can outlive a publication. Keep the ID and resolve its current address at the tap.
+        NSString *identifier = channel.channelId.copy;
+        if (![player canPlayIdentifier:identifier]) return nil;
+        return [UIAction actionWithTitle:NSLocalizedStringFromTable(@"Listen Live", @"Playback", @"Start the live podcast from details")
+                                  image:[UIImage systemImageNamed:@"play.fill"] identifier:nil handler:^(UIAction *action) {
+            [player requestIdentifier:identifier];
+        }];
+    };
+    /// The root installs the same favorites object on each page while building these stacks.
+    LWCatalogTabs *tabs = (LWCatalogTabs *)self.catalogTabs;
+    for (UINavigationController *stack in tabs.viewControllers) {
+        [NSNotificationCenter.defaultCenter addObserver:stack.viewControllers.firstObject selector:@selector(availabilityChanged:)
+                                                  name:LWLivePlaybackAvailabilityDidChangeNotification object:player];
+    }
+    [tabs attachPlayer:player favorites:self.favorites];
+    return tabs;
+}
+
 - (UITabBarController *)catalogTabs {
     /// Keep a single selection even when the same podcast is open in several navigation stacks.
-    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
-    // A detached preview can initialize its local listener before its first catalog request.
-    if (self.catalog.liveChannels || !self.defaults) [favorites reload];
+    LWPodcastFavorites *favorites = self.favorites;
+    if (!favorites) {
+        /// Detached previews and standalone callers have no application session.
+        favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
+        if (self.catalog.liveChannels || !self.defaults) [favorites reload];
+    }
     /// The tab order and symbols follow the iPhone catalog mockups.
     NSArray *titles = @[NSLocalizedString(@"Podcasts", @"Catalog tab"), NSLocalizedString(@"Favorites", @"Followed podcasts tab"),
                         NSLocalizedString(@"Search", @"Search tab")];
@@ -181,7 +301,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
         [stacks addObject:stack];
     }
     /// Use a standard Search tab with its own landing page and inline field.
-    UITabBarController *tabs = UITabBarController.new;
+    LWCatalogTabs *tabs = LWCatalogTabs.new;
     tabs.delegate = self;
     tabs.viewControllers = stacks;
     tabs.tabBar.tintColor = UIColor.labelColor;
@@ -240,11 +360,35 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     return self.filter;
 }
 
+/// Each tab opens a fresh sheet over its own navigation stack without replacing the catalog.
+- (void)showSettings {
+    if (!self.defaults || self.presentedViewController || self.tabBarController.presentedViewController) return;
+    [self.searchField resignFirstResponder];
+    /// The player reads the same domain, so a new volume policy applies without another object.
+    NSUserDefaults *defaults = self.defaults;
+    /// A destination is visible only once its service is available. Tones have no preview until the app bundles them.
+    LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:defaults
+        username:nil presentAccount:nil audio:^{ return [[LWAudioSettingsViewController alloc] initWithDefaults:defaults preview:nil]; }
+        about:^{ return LWAboutViewController.new; }
+        acknowledgments:^{ return [LWAboutViewController acknowledgmentsViewController]; }];
+    [self presentViewController:settings.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
+}
+
 /// Place fixed filters above the scroll viewport so a refresh warning remains reachable from any row.
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
+    /// UIKit keeps the first item at the trailing edge when the layout symbol changes.
+    UIBarButtonItem *layoutButton = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
+    if (self.defaults) {
+        /// Detached previews have no preferences store and must not write app defaults.
+        UIBarButtonItem *settings = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"]
+            style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)];
+        settings.accessibilityLabel = LWSettingsText(@"Settings", @"Settings sheet title");
+        self.navigationItem.rightBarButtonItems = @[layoutButton, settings];
+    } else {
+        self.navigationItem.rightBarButtonItem = layoutButton;
+    }
     [self updateLayoutButtonWithMotion:LWViewMotionNone];
     self.warning = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retryWarning)];
     /// The stack collapses the warning cleanly without modifying any row or its content offset.
@@ -722,6 +866,16 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// Never manufacture overscroll for short lists.
     CGFloat limit = self.grid.contentSize.height - CGRectGetHeight(self.grid.bounds);
     self.grid.contentOffset = CGPointMake(0, MAX(0, MIN(limit, target)));
+}
+
+/**
+ A broadcast can move between sections while a refresh is pending. Keep the current scope and anchor.
+ @param note Main queue state change from the catalog or a playback restriction from this scene.
+ */
+- (void)availabilityChanged:(NSNotification *)note {
+    if (!self.isViewLoaded || !self.catalog.liveChannels) return;
+    if (note.object == self.catalog) [self renderFromTop:NO];
+    else [self updateDetails];
 }
 
 /// A podcast that goes offline can leave the live segment while remaining available in details.

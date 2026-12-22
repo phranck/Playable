@@ -2,10 +2,23 @@
 #import "NSUserDefaults+Playback.h"
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannelManager;
+@class LWChannelManager, LWPlaybackSelection;
+
+/// The posting player's selection changed without necessarily changing the audible broadcast.
+FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackSelectionDidChangeNotification;
+
+/// The posting player has changed its live eligibility before a catalog publication reaches details.
+FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification;
 
 /// The iPhone scene shares one session across playback surfaces and external entry points.
 @interface LWLivePlayer : LWPlaybackSession
+/**
+ Creates the scene session only when the installed backend configuration allows network access.
+ @param catalog The same manager that supplies all three tabs.
+ @returns An idle player, or `nil` for previews, tests and unconfigured devices.
+ */
++ (nullable instancetype)scenePlayerWithCatalog:(LWChannelManager *)catalog;
+
 /**
  Observes the same unfiltered catalog as details. Creating a session performs no network work.
  @param catalog Source of current identities and successful refreshes.
@@ -29,8 +42,26 @@ NS_ASSUME_NONNULL_BEGIN
  check leaves the current session intact.
  */
 - (BOOL)requestIdentifier:(NSString *)identifier;
+/**
+ Starts or joins an explicit selection on the main thread. A tap can retry an ended broadcast.
+ @param identifier Stable podcast identifier from the selected row.
+ @returns The opaque attempt, including a synchronous rejection, or `nil` for an unavailable podcast.
+ */
+- (nullable LWPlaybackSelection *)selectIdentifier:(NSString *)identifier;
+/**
+ Read immediately after selection and on `LWLivePlaybackSelectionDidChangeNotification` and `LWPlaybackDidChangeNotification`.
+ @param selection The attempt returned for this action. A later retry has a distinct identity.
+ @returns `LWPlayerStatusWaiting` through validation, activation and buffering, `LWPlayerStatusPlaying`
+ for this decoder's audio, or `LWPlayerStatusEnded` when the action can no longer start playback.
+ */
+- (LWPlayerStatus)statusForSelection:(LWPlaybackSelection *)selection;
 /// Rejoins the current broadcast only from pause or an explicit retry of an interruption.
 - (void)resumeLive;
+/// True only while a recommended live return awaits audio activation. A queued Pause may still
+/// cancel it. Explicit starts and decoder buffering keep this false.
+@property (nonatomic, readonly) BOOL isReactivatingAfterInterruption;
+/// Both panels use the same injected domain as playback, including in offline fixtures.
+@property (nonatomic, strong, readonly) NSUserDefaults *defaults;
 /// Shared analyzer preference. Turning it off synchronously releases both displays' subscriptions.
 @property (nonatomic) BOOL showsSpectrumAnalyzer;
 /// Persisted independently of analyzer visibility.
