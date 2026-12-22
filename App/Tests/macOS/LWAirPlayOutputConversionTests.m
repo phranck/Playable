@@ -1132,4 +1132,20 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     XCTAssertEqualObjects(reported, self.output.speakerVolumes);
 }
 
+/// The Mac app carries German for every reason it can show.
+- (void)testSpeakerFailuresAreTranslated {
+    let path = [[NSBundle bundleForClass:LWAirPlayReceiver.class] pathForResource:@"de" ofType:@"lproj"];
+    let german = [NSBundle bundleWithPath:path];
+    XCTAssertNotNil(german);
+    for (NSString *key in @[@"Could not connect to %@.", @"%@ could not be disconnected.",
+                            @"%@ refused the connection. It may need a password or accept only certain devices."]) {
+        XCTAssertNotEqualObjects([german localizedStringForKey:key value:key table:@"AirPlay"], key);
+    }
+
+    let speaker = [[LWAirPlayReceiver alloc] initWithIdentifier:@"a" name:@"Studio" host:@"example.invalid" port:7000 model:@"" manufacturer:@""];
+    for (NSString *message in @[speaker.refusalMessage, speaker.connectionFailureMessage, speaker.removalFailureMessage]) {
+        XCTAssertTrue([message containsString:@"Studio"], @"%@", message);
+    }
+}
+
 @end

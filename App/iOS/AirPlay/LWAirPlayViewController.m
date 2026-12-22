@@ -587,15 +587,18 @@ static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
  @param receivers Affected speakers.
  */
 - (void)showFailure:(LWAirPlayFailure)failure receivers:(NSArray<LWAirPlayReceiver *> *)receivers {
-    NSString *format = nil;
+    NSString *message = nil;
     switch (failure) {
-        case LWAirPlayFailureRejected:   break;
-        case LWAirPlayFailureConnection: format = LWAirPlayText(@"Could not connect to %@.", @"A speaker could not be reached"); break;
-        case LWAirPlayFailureRemoval:    format = LWAirPlayText(@"%@ could not be disconnected.", @"A speaker stays in the group"); break;
-        case LWAirPlayFailureLost:       format = LWAirPlayText(@"The connection to %@ was lost.", @"A connected speaker went away"); break;
+        case LWAirPlayFailureRejected:   message = receivers.firstObject.refusalMessage; break;
+        case LWAirPlayFailureConnection: message = receivers.firstObject.connectionFailureMessage; break;
+        case LWAirPlayFailureRemoval:    message = receivers.firstObject.removalFailureMessage; break;
+        case LWAirPlayFailureLost: {
+            /// Only a loss can affect several speakers at once.
+            NSString *names = [NSListFormatter localizedStringByJoiningStrings:[receivers valueForKey:@"name"]];
+            message = [NSString localizedStringWithFormat:LWAirPlayText(@"The connection to %@ was lost.", @"A connected speaker went away"), names];
+            break;
+        }
     }
-    NSString *names = [NSListFormatter localizedStringByJoiningStrings:[receivers valueForKey:@"name"]];
-    NSString *message = format ? [NSString localizedStringWithFormat:format, names] : receivers.firstObject.refusalMessage;
     /// A second loss replaces the text of a message that is still open.
     if ([self.presentedViewController isKindOfClass:UIAlertController.class] && !self.presentedViewController.isBeingDismissed) {
         LWCrossfade(self.presentedViewController.view);

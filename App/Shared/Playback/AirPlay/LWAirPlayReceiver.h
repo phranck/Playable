@@ -75,6 +75,12 @@ typedef NS_ENUM(NSInteger, LWAirPlayAccessControl) {
 /// Says why it refused this app, as far as its kind tells, and where its owner can change that.
 @property (nonatomic, readonly) NSString *refusalMessage;
 
+/// Says that connecting failed for any reason other than a refusal.
+@property (nonatomic, readonly) NSString *connectionFailureMessage;
+
+/// Says that it stayed in the group although it was deselected.
+@property (nonatomic, readonly) NSString *removalFailureMessage;
+
 /// The SF Symbol that draws it, such as `homepod.mini.fill`.
 @property (nonatomic, readonly) NSString *symbolName;
 

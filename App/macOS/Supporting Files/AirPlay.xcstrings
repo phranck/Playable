@@ -13,6 +13,18 @@
         }
       }
     },
+    "%@ could not be disconnected." : {
+      "comment" : "A speaker stays in the group",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ konnte nicht getrennt werden."
+          }
+        }
+      }
+    },
     "%@ only accepts certain people or asks for a code. You can change this in the Home app." : {
       "comment" : "A HomePod or Apple TV refused",
       "extractionState" : "manual",
@@ -33,6 +45,18 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "%@ hat die Verbindung abgelehnt. Vielleicht ist ein Passwort nötig, oder es sind nur bestimmte Geräte erlaubt."
+          }
+        }
+      }
+    },
+    "Could not connect to %@." : {
+      "comment" : "A speaker could not be reached",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Verbindung zu %@ nicht möglich."
           }
         }
       }

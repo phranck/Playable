@@ -116,17 +116,7 @@
             LWLogError(@"the AirPlay group would not take the audio: %@",
                        error.userInfo[NSDebugDescriptionErrorKey]);
 
-            if (error.code == LWAirPlayOutputErrorPairingRefused && self.view.window) {
-                let alert = NSAlert.new;
-                alert.messageText = NSLocalizedString(@"AirPlay speaker refused the connection", @"AirPlay error");
-                // The one still missing from the group is the one that refused.
-                for (LWAirPlayReceiver *receiver in receivers) {
-                    if ([self.player.airPlayReceivers containsObject:receiver]) continue;
-                    alert.informativeText = receiver.refusalMessage;
-                    break;
-                }
-                [alert beginSheetModalForWindow:self.view.window completionHandler:nil];
-            }
+            [self showAirPlayError:error requestedReceivers:receivers];
         }];
     };
     self.contentView.airPlayControl.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
@@ -155,6 +145,36 @@
                 break;
         }
     };
+}
+
+/**
+ Says why the speakers did not change, in the words the iPhone uses for the same failure.
+ @param error What the player reported.
+ @param requested The speakers that were asked for. The one that differs from those now playing failed.
+ */
+- (void)showAirPlayError:(NSError *)error requestedReceivers:(NSArray<LWAirPlayReceiver *> *)requested {
+    // Going back to this Mac whilst a speaker is still connecting ends the attempt on purpose.
+    if (error.code == LWAirPlayOutputErrorSessionEnded || !self.view.window) return;
+
+    NSString *message = nil;
+    for (LWAirPlayReceiver *receiver in requested) {
+        if ([self.player.airPlayReceivers containsObject:receiver]) continue;
+        message = error.code == LWAirPlayOutputErrorPairingRefused ? receiver.refusalMessage : receiver.connectionFailureMessage;
+        break;
+    }
+    if (!message) {
+        for (LWAirPlayReceiver *receiver in self.player.airPlayReceivers) {
+            if ([requested containsObject:receiver]) continue;
+            message = receiver.removalFailureMessage;
+            break;
+        }
+    }
+    if (!message) return;
+
+    let alert = NSAlert.new;
+    alert.messageText = NSLocalizedString(@"AirPlay", @"AirPlay error");
+    alert.informativeText = message;
+    [alert beginSheetModalForWindow:self.view.window completionHandler:nil];
 }
 
 // What is playing is asked for rather than waited for. A bar built after a podcast was started from the
