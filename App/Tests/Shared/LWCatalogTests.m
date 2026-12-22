@@ -1332,8 +1332,8 @@
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle]);
 }
 
-/// Staging requires the exact Debug preview identity and a single matching entry.
-- (void)testStagingBackendRequiresSeparateDebugBundle {
+/// Debug and Release both require the exact Playable Test identity and a single staging entry.
+- (void)testStagingBackendRequiresSeparateBundle {
     /// A suffix alone must never authorize a different app.
     let bundle = @"work.layered.playable-ios.staging";
     /// Only the URL matches the real service. The fixture never opens a connection.
@@ -1341,11 +1341,7 @@
     entry[@"ParseServerUrl"] = @"https://parse-server-staging.podlive.eu/parse";
     /// A single entry lets the test vary the bundle independently of the server.
     let configuration = @{ @"Backends": @[ entry ] };
-#if DEBUG
     XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle], entry);
-#else
-    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle]);
-#endif
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.playable-ios"]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"other.staging"]);
     XCTAssertNil(([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[ entry, entry ] } bundleIdentifier:bundle]));
