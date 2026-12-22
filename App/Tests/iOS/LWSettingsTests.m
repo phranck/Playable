@@ -4,6 +4,7 @@
 #import "LWAppearanceViewController.h"
 #import "LWLanguageViewController.h"
 #import "LWCatalogViewController.h"
+#import "LWAudioSettingsViewController.h"
 #import "LWUserManager.h"
 #import "LWAccountSession.h"
 #import "PFUser+Podlive.h"
@@ -403,6 +404,22 @@ static const NSUInteger LWPreviewCount = 8;
         UITableViewCell *cell = [settings tableView:settings.tableView cellForRowAtIndexPath:row];
         XCTAssertEqualObjects(((UIListContentConfiguration *)cell.contentConfiguration).secondaryText, profile.username);
     }
+}
+
+/// The catalog's Audio row edits the domain that supplies the player's volume.
+- (void)testCatalogSettingsOpenAudioWithPlayerPreferences {
+    LWSettingsCatalog *root = [[LWSettingsCatalog alloc] initWithCatalog:[[LWChannelManager alloc] initSingleton]
+        userManager:[[LWSettingsUsers alloc] initSingleton] defaults:self.preferences.defaults refresh:^{}];
+    [root showSettings];
+    UINavigationController *sheet = (UINavigationController *)root.sheet;
+    LWSettingsViewController *settings = (LWSettingsViewController *)sheet.topViewController;
+    /// Without an account section, Audio is the second row of the first group.
+    [settings tableView:settings.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+    XCTAssertTrue([sheet.topViewController isKindOfClass:LWAudioSettingsViewController.class]);
+    LWAudioSettingsPreferences *audio = [sheet.topViewController valueForKey:@"preferences"];
+    audio.volumeMode = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    XCTAssertEqual(self.preferences.defaults.volumeLevelPersistenceBehaviour, LWPlayerVolumeLevelPersistenceBehaviourGlobal);
+    XCTAssertFalse(audio.canPreview);
 }
 
 /// Resolve the German catalog without changing the language of the test process.

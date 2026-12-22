@@ -3,6 +3,7 @@
 #import "LWSettingsViewController.h"
 #import "LWAboutViewController.h"
 #import "LWAccountViewController.h"
+#import "LWAudioSettingsViewController.h"
 #import "LWSettingsUI.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
@@ -411,9 +412,12 @@ static const CGFloat LWAccessoryGap = 8;
         weakSelf.accountRefresh = refresh;
         [weakSelf presentAccountFrom:presenter];
     };
-    /// A destination is visible only once its service is available.
-    LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:self.defaults
-        username:^{ return weakSelf.account.profile.username; } presentAccount:self.account ? presentAccount : nil audio:nil
+    /// The player reads the same domain, so a new volume policy applies without another object.
+    NSUserDefaults *defaults = self.defaults;
+    /// A destination is visible only once its service is available. Tones have no preview until the app bundles them.
+    LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:defaults
+        username:^{ return weakSelf.account.profile.username; } presentAccount:self.account ? presentAccount : nil
+        audio:^{ return [[LWAudioSettingsViewController alloc] initWithDefaults:defaults preview:nil]; }
         about:^{ return LWAboutViewController.new; }
         acknowledgments:^{ return [LWAboutViewController acknowledgmentsViewController]; }];
     [self presentViewController:settings.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
