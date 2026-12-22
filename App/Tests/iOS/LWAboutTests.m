@@ -70,7 +70,8 @@
 
 /// Distinct openings detect fallback to another language in either document lookup.
 - (NSDictionary<NSString *, NSString *> *)storyOpenings {
-    return @{@"en": @"Podlive first took shape", @"de": @"Gedanklich entstand Podlive", @"es": @"La idea de Podlive se me ocurrió"};
+    return @{@"en": @"Podlive first took shape", @"de": @"Gedanklich entstand Podlive", @"es": @"La idea de Podlive se me ocurrió",
+             @"fr": @"L’idée de Podlive remonte"};
 }
 
 /// Check both ends of each localized story and every linked phrase in between.
@@ -83,6 +84,8 @@
         @"Tim Pritlove": @"https://mastodon.social/@timpritlove#.", @"Stefan Trauth": @"https://stefantrauth.de",
         @"Studio Link": @"https://studio-link.de", @"Heiko": @"https://www.wurst-wasser.net"
     };
+    /// French puts a narrow no-break space before an exclamation mark.
+    NSString *frenchSpace = @"\u202F";
     /// Use the same language set for the story and project list.
     NSDictionary *openings = self.storyOpenings;
     for (NSString *language in openings) {
@@ -90,7 +93,9 @@
         NSBundle *resources = [self resourcesForLanguage:language];
         NSAttributedString *story = [LWAboutContent storyInBundle:resources];
         XCTAssertTrue([story.string hasPrefix:openings[language]], @"%@", language);
-        XCTAssertTrue([story.string hasSuffix:@"Heiko!)."], @"%@", language);
+        /// Ignore that space so every translation has the same ending.
+        NSString *text = [story.string stringByReplacingOccurrencesOfString:frenchSpace withString:@""];
+        XCTAssertTrue([text hasSuffix:@"Heiko!)."], @"%@", language);
         XCTAssertEqual([story.string componentsSeparatedByString:@"\n\n"].count, paragraphCount);
         XCTAssertEqualObjects([self destinationsInStory:story], expected);
         XCTAssertFalse([story.string containsString:@"]("]);

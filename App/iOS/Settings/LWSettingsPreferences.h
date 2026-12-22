@@ -22,7 +22,9 @@ typedef NS_ENUM(NSInteger, LWSettingsLanguage) {
     /// Request English on the next launch.
     LWSettingsLanguageEnglish,
     /// Request Spanish on the next launch.
-    LWSettingsLanguageSpanish
+    LWSettingsLanguageSpanish,
+    /// Request French on the next launch.
+    LWSettingsLanguageFrench
 };
 
 /// An appearance choice changed. The notification object is the injected defaults store.

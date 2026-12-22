@@ -6,7 +6,8 @@ static NSArray<NSString *> *LWLanguageNames(void) {
     return @[LWSettingsText(@"System", @"Follow the system language or use the system player color"),
              LWSettingsText(@"Deutsch", @"German in its own language"),
              LWSettingsText(@"English", @"English in its own language"),
-             LWSettingsText(@"Español", @"Spanish in its own language")];
+             LWSettingsText(@"Español", @"Spanish in its own language"),
+             LWSettingsText(@"Français", @"French in its own language")];
 }
 
 @interface LWLanguageViewController ()

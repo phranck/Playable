@@ -16,6 +16,12 @@
             "state" : "machine_translated",
             "value" : "Copyright © %@ Frank Gregor. Todos los derechos reservados."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Copyright © %@ Frank Gregor. Tous droits réservés."
+          }
         }
       }
     },
@@ -33,6 +39,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Proyectos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projets"
           }
         }
       }
@@ -52,6 +64,12 @@
             "state" : "machine_translated",
             "value" : "Software"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Logiciels"
+          }
         }
       }
     },
@@ -70,6 +88,12 @@
             "state" : "machine_translated",
             "value" : "La historia de Podlive"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’histoire de Podlive"
+          }
         }
       }
     },
@@ -87,6 +111,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Versión %1$@ (%2$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Version %1$@ (%2$@)"
           }
         }
       }

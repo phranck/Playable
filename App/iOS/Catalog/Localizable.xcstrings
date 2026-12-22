@@ -80,6 +80,36 @@
               }
             }
           }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld d’abonnés"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld abonné"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld abonnés"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld abonné"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -162,6 +192,36 @@
               }
             }
           }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld d’auditeurs"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld auditeur"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld auditeurs"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld auditeur"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -178,6 +238,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Todos los pódcast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tous les podcasts"
           }
         }
       }
@@ -196,6 +262,12 @@
             "state" : "machine_translated",
             "value" : "Todos (%ld)"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tous (%ld)"
+          }
         }
       }
     },
@@ -212,6 +284,12 @@
             "state" : "machine_translated",
             "value" : "Pausa"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pause"
+          }
         }
       }
     },
@@ -224,6 +302,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Chat"
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Chat"
@@ -244,6 +328,12 @@
             "state" : "machine_translated",
             "value" : "Borrar búsqueda"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Effacer la recherche"
+          }
         }
       }
     },
@@ -259,6 +349,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No se pudieron cargar los pódcast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible de charger les podcasts."
           }
         }
       }
@@ -277,6 +373,12 @@
             "state" : "machine_translated",
             "value" : "No se pudieron actualizar los pódcast."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible d’actualiser les podcasts."
+          }
         }
       }
     },
@@ -292,6 +394,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No se pudieron guardar los favoritos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible d’enregistrer les favoris."
           }
         }
       }
@@ -309,6 +417,12 @@
             "state" : "machine_translated",
             "value" : "Favorito"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favori"
+          }
         }
       }
     },
@@ -324,6 +438,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Pódcast favoritos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcasts favoris"
           }
         }
       }
@@ -341,6 +461,12 @@
             "state" : "machine_translated",
             "value" : "Favoritos"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favoris"
+          }
         }
       }
     },
@@ -356,6 +482,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Seguir pódcast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suivre le podcast"
           }
         }
       }
@@ -373,6 +505,12 @@
             "state" : "machine_translated",
             "value" : "En vivo"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En direct"
+          }
         }
       }
     },
@@ -388,6 +526,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Aquí aparecen los programas en vivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Les émissions en direct apparaissent ici."
           }
         }
       }
@@ -405,6 +549,12 @@
             "state" : "machine_translated",
             "value" : "Cargando pódcast…"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Chargement des podcasts…"
+          }
         }
       }
     },
@@ -420,6 +570,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pas de connexion"
           }
         }
       }
@@ -437,6 +593,12 @@
             "state" : "machine_translated",
             "value" : "Aún no tienes favoritos"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pas encore de favoris"
+          }
         }
       }
     },
@@ -452,6 +614,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ahora no hay emisiones en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aucun direct en ce moment"
           }
         }
       }
@@ -469,6 +637,12 @@
             "state" : "machine_translated",
             "value" : "No hay pódcast"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aucun podcast"
+          }
         }
       }
     },
@@ -484,6 +658,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Sin resultados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aucun résultat"
           }
         }
       }
@@ -502,6 +682,12 @@
             "state" : "machine_translated",
             "value" : "Desconectado"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hors antenne"
+          }
         }
       }
     },
@@ -519,6 +705,12 @@
             "state" : "machine_translated",
             "value" : "En emisión"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "À l’antenne"
+          }
         }
       }
     },
@@ -534,6 +726,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "En línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En ligne"
           }
         }
       }
@@ -551,6 +749,12 @@
             "state" : "machine_translated",
             "value" : "Pódcast"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcasts"
+          }
         }
       }
     },
@@ -566,6 +770,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Posprograma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Après-show"
           }
         }
       }
@@ -583,6 +793,12 @@
             "state" : "machine_translated",
             "value" : "Previa"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Avant-show"
+          }
         }
       }
     },
@@ -599,6 +815,12 @@
             "state" : "machine_translated",
             "value" : "Buscar"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Recherche"
+          }
         }
       }
     },
@@ -614,6 +836,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Buscar pódcast o creadores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcasts ou créateurs"
           }
         }
       }
@@ -632,6 +860,12 @@
             "state" : "machine_translated",
             "value" : "Mostrar cuadrícula"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Afficher en grille"
+          }
         }
       }
     },
@@ -649,6 +883,12 @@
             "state" : "machine_translated",
             "value" : "Mostrar lista"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Afficher en liste"
+          }
         }
       }
     },
@@ -664,6 +904,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Toca el pulgar para seguir un pódcast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Touche le pouce pour suivre un podcast."
           }
         }
       }
@@ -681,6 +927,12 @@
             "state" : "machine_translated",
             "value" : "Prueba"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Test"
+          }
         }
       }
     },
@@ -696,6 +948,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Prueba con otra búsqueda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Essaie un autre terme de recherche."
           }
         }
       }
@@ -714,6 +972,12 @@
             "state" : "machine_translated",
             "value" : "Reintentar"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Réessayer"
+          }
         }
       }
     },
@@ -726,6 +990,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Twitter"
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Twitter"
@@ -746,6 +1016,12 @@
             "state" : "machine_translated",
             "value" : "Dejar de seguir el pódcast"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ne plus suivre le podcast"
+          }
         }
       }
     },
@@ -763,6 +1039,12 @@
             "state" : "machine_translated",
             "value" : "Desconocido"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Inconnu"
+          }
         }
       }
     },
@@ -778,6 +1060,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Sitio web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Site web"
           }
         }
       }

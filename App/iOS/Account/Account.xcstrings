@@ -22,6 +22,12 @@
             "state" : "machine_translated",
             "value" : "Cuenta"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Compte"
+          }
         }
       }
     },
@@ -45,6 +51,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Volver al inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Retour à la connexion"
           }
         }
       }
@@ -70,6 +82,12 @@
             "state" : "machine_translated",
             "value" : "Cancelar"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Annuler"
+          }
         }
       }
     },
@@ -93,6 +111,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Comprueba la conexión e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vérifie ta connexion Internet et réessaie."
           }
         }
       }
@@ -118,6 +142,12 @@
             "state" : "machine_translated",
             "value" : "Abre el enlace que te enviamos para confirmar tu dirección de correo electrónico."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ouvre le lien reçu par e-mail pour confirmer ton adresse."
+          }
         }
       }
     },
@@ -141,6 +171,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No se pudo crear tu cuenta. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible de créer ton compte. Réessaie."
           }
         }
       }
@@ -166,6 +202,12 @@
             "state" : "machine_translated",
             "value" : "No se pudo eliminar tu cuenta. Inténtalo de nuevo."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible de supprimer ton compte. Réessaie."
+          }
         }
       }
     },
@@ -189,6 +231,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No se pudo enviar el enlace. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible d’envoyer le lien. Réessaie."
           }
         }
       }
@@ -214,6 +262,12 @@
             "state" : "machine_translated",
             "value" : "No se pudo cerrar la sesión. Inténtalo de nuevo."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible de te déconnecter. Réessaie."
+          }
         }
       }
     },
@@ -237,6 +291,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No se pudo iniciar una sesión de invitado. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible de démarrer une session d’invité. Réessaie."
           }
         }
       }
@@ -262,6 +322,12 @@
             "state" : "machine_translated",
             "value" : "Crea tu cuenta de Playable."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Crée ton compte Playable."
+          }
         }
       }
     },
@@ -285,6 +351,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Eliminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Supprimer"
           }
         }
       }
@@ -310,6 +382,12 @@
             "state" : "machine_translated",
             "value" : "Eliminar cuenta"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Supprimer le compte"
+          }
         }
       }
     },
@@ -333,6 +411,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "¿Seguro que quieres eliminar tu cuenta?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Veux-tu vraiment supprimer ton compte ?"
           }
         }
       }
@@ -358,6 +442,12 @@
             "state" : "machine_translated",
             "value" : "Correo"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "E-mail"
+          }
         }
       }
     },
@@ -381,6 +471,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Correo electrónico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Adresse e-mail"
           }
         }
       }
@@ -406,6 +502,12 @@
             "state" : "machine_translated",
             "value" : "¿Olvidaste tu contraseña?"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mot de passe oublié ?"
+          }
         }
       }
     },
@@ -429,6 +531,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "El nombre de usuario o la contraseña son incorrectos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nom d’utilisateur ou mot de passe incorrect."
           }
         }
       }
@@ -454,6 +562,12 @@
             "state" : "machine_translated",
             "value" : "Enlace enviado"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lien envoyé"
+          }
         }
       }
     },
@@ -477,6 +591,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No hay ninguna cuenta con este correo electrónico."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aucun compte n’utilise cette adresse e-mail."
           }
         }
       }
@@ -502,6 +622,12 @@
             "state" : "machine_translated",
             "value" : "Aceptar"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "OK"
+          }
         }
       }
     },
@@ -525,6 +651,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Abre el enlace del correo para restablecer tu contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ouvre le lien reçu par e-mail pour réinitialiser ton mot de passe."
           }
         }
       }
@@ -550,6 +682,12 @@
             "state" : "machine_translated",
             "value" : "Contraseña"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mot de passe"
+          }
         }
       }
     },
@@ -573,6 +711,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Restablecer contraseña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Réinitialiser le mot de passe"
           }
         }
       }
@@ -598,6 +742,12 @@
             "state" : "machine_translated",
             "value" : "Enviar enlace"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Envoyer le lien"
+          }
         }
       }
     },
@@ -621,6 +771,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Iniciar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Se connecter"
           }
         }
       }
@@ -646,6 +802,12 @@
             "state" : "machine_translated",
             "value" : "Inicia sesión con tu nombre de usuario."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Connecte-toi avec ton nom d’utilisateur."
+          }
         }
       }
     },
@@ -669,6 +831,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Cerrar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Se déconnecter"
           }
         }
       }
@@ -694,6 +862,12 @@
             "state" : "machine_translated",
             "value" : "Crear cuenta"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Créer un compte"
+          }
         }
       }
     },
@@ -717,6 +891,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "No se pudo iniciar sesión. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Échec de la connexion. Réessaie."
           }
         }
       }
@@ -742,6 +922,12 @@
             "state" : "machine_translated",
             "value" : "Iniciando sesión…"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Connexion en cours…"
+          }
         }
       }
     },
@@ -765,6 +951,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Este correo electrónico ya está en uso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Cette adresse e-mail est déjà utilisée."
           }
         }
       }
@@ -790,6 +982,12 @@
             "state" : "machine_translated",
             "value" : "Este nombre de usuario ya está en uso."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ce nom d’utilisateur est déjà pris."
+          }
         }
       }
     },
@@ -813,6 +1011,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Reintentar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Réessayer"
           }
         }
       }
@@ -838,6 +1042,12 @@
             "state" : "machine_translated",
             "value" : "Usuario"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nom d’utilisateur"
+          }
         }
       }
     },
@@ -862,6 +1072,12 @@
             "state" : "machine_translated",
             "value" : "Te enviaremos un enlace por correo electrónico."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nous t’enverrons un lien par e-mail."
+          }
         }
       }
     },
@@ -885,6 +1101,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Te damos la bienvenida a Playable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bienvenue sur Playable"
           }
         }
       }
