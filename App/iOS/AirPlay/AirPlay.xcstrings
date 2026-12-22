@@ -19,13 +19,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "%1$@ n’autorise pas %2$@ à se connecter. Sur ce Mac, ouvrez Réglages Système > Général > AirDrop et Continuité. Sous « Récepteur AirPlay », autorisez AirPlay pour « Toute personne sur le même réseau » et désactivez le mot de passe."
+            "value" : "%1$@ n’autorise pas %2$@ à se connecter. Sur ce Mac, ouvre Réglages Système > Général > AirDrop et Continuité. Sous « Récepteur AirPlay », autorise AirPlay pour « Toute personne sur le même réseau » et désactive le mot de passe."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "%1$@, %2$@ uygulamasının bağlanmasına izin vermiyor. O Mac’te Sistem Ayarları > Genel > AirDrop ve Süreklilik bölümünü açın. “AirPlay Alıcı” altında AirPlay’e “Aynı Ağda Herhangi Biri” için izin verin ve parolayı kapatın."
+            "value" : "%1$@, %2$@ uygulamasının bağlanmasına izin vermiyor. O Mac’te Sistem Ayarları > Genel > AirDrop ve Süreklilik bölümünü aç. “AirPlay Alıcı” altında AirPlay’e “Aynı Ağda Herhangi Biri” için izin ver ve parolayı kapat."
           }
         }
       }
@@ -77,13 +77,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "%@ n’accepte que certaines personnes ou demande un code. Vous pouvez modifier ce réglage dans l’app Maison."
+            "value" : "%@ n’accepte que certaines personnes ou demande un code. Tu peux modifier ce réglage dans l’app Maison."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "%@ yalnızca belirli kişileri kabul ediyor veya kod istiyor. Bunu Ev uygulamasında değiştirebilirsiniz."
+            "value" : "%@ yalnızca belirli kişileri kabul ediyor veya kod istiyor. Bunu Ev uygulamasında değiştirebilirsin."
           }
         }
       }
@@ -193,7 +193,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Autorisez « Réseau local » pour Playable dans Réglages afin de voir vos enceintes."
+            "value" : "Autorise « Réseau local » pour Playable dans Réglages afin de voir tes enceintes."
           }
         },
         "tr" : {

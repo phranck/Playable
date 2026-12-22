@@ -19,13 +19,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Playable busca altavoces AirPlay en tu red para que puedas escuchar pódcasts en ellos."
+            "value" : "Playable busca altavoces AirPlay en tu red para que puedas escuchar pódcast en ellos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Playable recherche des enceintes AirPlay sur votre réseau pour y écouter des podcasts."
+            "value" : "Playable recherche des enceintes AirPlay sur ton réseau pour y écouter des podcasts."
           }
         },
         "tr" : {
