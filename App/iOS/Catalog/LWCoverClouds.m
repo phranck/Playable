@@ -32,6 +32,12 @@ static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness =
     double _drift, _lastTime;
     /// GPU work is forbidden in the background although playback continues there.
     BOOL _background;
+    /// Waits for drawables in place of the main thread.
+    dispatch_queue_t _renderQueue;
+    /// Number of the latest frame and of the one still on its way to the display. Zero means none.
+    NSUInteger _lastFrame, _pendingFrame;
+    /// A still image requested during a pending frame must not get lost.
+    BOOL _needsFrame;
 }
 
 + (Class)layerClass { return CAMetalLayer.class; }
@@ -97,6 +103,8 @@ static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness =
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
     self.opaque = NO;
+    _renderQueue = dispatch_queue_create("work.layered.playable.clouds",
+                                         dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     id<MTLLibrary> library = [device newDefaultLibrary];
     CAMetalLayer *layer = (CAMetalLayer *)self.layer;
@@ -128,12 +136,15 @@ static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness =
 - (void)sceneChanged:(NSNotification *)note {
     if (note.object != self.window.windowScene) return;
     _background = [note.name isEqual:UISceneDidEnterBackgroundNotification];
+    /// The system may drop a frame without a report while the app is away.
+    _pendingFrame = 0;
     [self refresh];
 }
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     _background = self.window.windowScene.activationState == UISceneActivationStateBackground;
+    _pendingFrame = 0;
     _link.enabled = NO;
     _link = nil;
     if (self.window && _pipeline) {
@@ -218,25 +229,72 @@ static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness =
     else [self refresh];
 }
 
+/**
+ Requests one frame without ever waiting on the main thread.
+ iOS can hold back every drawable, for example while the layer is covered. A frame is then skipped.
+ */
 - (void)draw {
     CAMetalLayer *layer = (CAMetalLayer *)self.layer;
     CGSize size = layer.drawableSize;
     if (_background || !_pipeline || !self.window || size.width < 1 || size.height < 1) return;
-    id<CAMetalDrawable> drawable = [layer nextDrawable];
-    if (!drawable) return;
-    MTLRenderPassDescriptor *pass = MTLRenderPassDescriptor.renderPassDescriptor;
-    pass.colorAttachments[0].texture = drawable.texture;
-    pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
-    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    simd_float4 state = simd_make_float4(_drift, size.width / size.height, _shownStrength, 0);
-    id<MTLCommandBuffer> buffer = [_queue commandBuffer];
-    id<MTLRenderCommandEncoder> encoder = [buffer renderCommandEncoderWithDescriptor:pass];
-    [encoder setRenderPipelineState:_pipeline];
-    [encoder setFragmentBytes:_shown length:sizeof(_shown) atIndex:0];
-    [encoder setFragmentBytes:&state length:sizeof(state) atIndex:1];
-    [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    [encoder endEncoding];
-    [buffer presentDrawable:drawable];
-    [buffer commit];
+    if (_pendingFrame) {
+        _needsFrame = YES;
+        return;
+    }
+    _needsFrame = NO;
+    NSUInteger frame = _pendingFrame = ++_lastFrame;
+    /// The render queue works on copies because the colors move on meanwhile.
+    typedef struct { simd_float4 colors[LWCloudCount], state; } LWCloudFrame;
+    LWCloudFrame values;
+    memcpy(values.colors, _shown, sizeof(values.colors));
+    values.state = simd_make_float4(_drift, size.width / size.height, _shownStrength, 0);
+    id<MTLRenderPipelineState> pipeline = _pipeline;
+    id<MTLCommandQueue> queue = _queue;
+    __weak typeof(self) weakSelf = self;
+    dispatch_block_t finished = ^{
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf finishFrame:frame]; });
+    };
+    dispatch_async(_renderQueue, ^{
+        @autoreleasepool {
+            id<CAMetalDrawable> drawable = [layer nextDrawable];
+            if (!drawable) {
+                finished();
+                return;
+            }
+            MTLRenderPassDescriptor *pass = MTLRenderPassDescriptor.renderPassDescriptor;
+            pass.colorAttachments[0].texture = drawable.texture;
+            pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+            pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+            id<MTLCommandBuffer> buffer = [queue commandBuffer];
+            id<MTLRenderCommandEncoder> encoder = [buffer renderCommandEncoderWithDescriptor:pass];
+            [encoder setRenderPipelineState:pipeline];
+            [encoder setFragmentBytes:values.colors length:sizeof(values.colors) atIndex:0];
+            [encoder setFragmentBytes:&values.state length:sizeof(values.state) atIndex:1];
+            [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            [encoder endEncoding];
+            /// Only a frame that left the queue of the display makes room for the next one.
+            BOOL reportsPresentation = NO;
+#if !TARGET_OS_SIMULATOR
+            reportsPresentation = YES;
+            [drawable addPresentedHandler:^(id<MTLDrawable> presented) { finished(); }];
+#endif
+            /// The simulator only reports the end of the GPU work.
+            [buffer addCompletedHandler:^(id<MTLCommandBuffer> completed) {
+                if (!reportsPresentation || completed.status == MTLCommandBufferStatusError) finished();
+            }];
+            [buffer presentDrawable:drawable];
+            [buffer commit];
+        }
+    });
+}
+
+/**
+ Makes room for the next frame and catches up on one requested meanwhile.
+ @param frame Number of the frame shown or dropped. A repeated or outdated report is ignored.
+ */
+- (void)finishFrame:(NSUInteger)frame {
+    if (frame != _pendingFrame) return;
+    _pendingFrame = 0;
+    if (_needsFrame) [self draw];
 }
 @end

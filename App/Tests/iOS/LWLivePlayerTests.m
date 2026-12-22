@@ -6,6 +6,7 @@
 #import "LWChannel.h"
 #import "LWFullPlayerViewController.h"
 #import "LWCoverClouds.h"
+#import <QuartzCore/CAMetalLayer.h>
 #import "LWPlayerPanel.h"
 #import "LWPlayerSpectrum.h"
 #import "LWSpectrumLevels.h"
@@ -290,6 +291,32 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 
 @implementation LWFixedDrag
 - (CGPoint)velocityInView:(UIView *)view { return self.speed; }
+@end
+
+/// Holds back every drawable like iOS does for a covered layer.
+@interface LWStarvedLayer : CAMetalLayer
+/// Released by the test once a drawable may be refused.
+@property (nonatomic, strong) dispatch_semaphore_t gate;
+/// Fulfilled by each request, off the main thread.
+@property (nonatomic, copy) void (^requested)(BOOL main);
+@end
+@implementation LWStarvedLayer
+- (id<CAMetalDrawable>)nextDrawable {
+    self.requested(NSThread.isMainThread);
+    if (!NSThread.isMainThread) dispatch_semaphore_wait(self.gate, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    return nil;
+}
+@end
+
+/// The real view above the starved layer.
+@interface LWStarvedClouds : LWCoverClouds
+@end
+/// Requests a frame like the update link does.
+@interface LWCoverClouds (Frames)
+- (void)draw;
+@end
+@implementation LWStarvedClouds
++ (Class)layerClass { return LWStarvedLayer.class; }
 @end
 
 /// No fixture displays a window or opens a stream. The hidden window supplies UIKit attachment callbacks.
@@ -1166,6 +1193,33 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     }
     mini.art.image = placeholder;
     XCTAssertNil(clouds.colors);
+}
+
+/// Waiting for a drawable on the main thread froze the whole app on iOS 18 while the sound went on.
+- (void)testMissingDrawablesNeverBlockTheMainThread {
+    self.meterHost = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    LWStarvedClouds *clouds = [[LWStarvedClouds alloc] initWithFrame:self.meterHost.bounds];
+    LWStarvedLayer *layer = (LWStarvedLayer *)clouds.layer;
+    layer.gate = dispatch_semaphore_create(0);
+    XCTestExpectation *first = [self expectationWithDescription:@"First frame"], *second = [self expectationWithDescription:@"Latest frame"];
+    __block NSUInteger count = 0;
+    layer.requested = ^(BOOL main) {
+        XCTAssertFalse(main);
+        count++;
+        [count == 1 ? first : second fulfill];
+    };
+    [self.meterHost addSubview:clouds];
+    [clouds layoutIfNeeded];
+    [clouds setValue:NSObject.new forKey:@"pipeline"];
+    [clouds draw];
+    [self waitForExpectations:@[first] timeout:2];
+    /// Frames requested meanwhile collapse into one, which follows once the first is settled.
+    for (NSUInteger index = 0; index < 5; index++) [clouds draw];
+    XCTAssertEqual(count, 1U);
+    dispatch_semaphore_signal(layer.gate);
+    [self waitForExpectations:@[second] timeout:2];
+    dispatch_semaphore_signal(layer.gate);
+    XCTAssertEqual(count, 2U);
 }
 
 /// Details show the clouds before playback and follow the same setting as the player.
