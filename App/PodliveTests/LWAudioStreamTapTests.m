@@ -9,6 +9,10 @@
 
 #import "LWPrivateInterfaces.h"
 
+@interface LWAudioStream (SpectrumTests)
+- (void)analyse:(AVAudioPCMBuffer *)buffer;
+@end
+
 /**
  The playback tap, which is where issue #108 crashed the application.
 
@@ -44,6 +48,34 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     [stream adoptStreamDescription:LWTestStreamDescription()];
 
     return stream;
+}
+
+- (void)testSpeechSpectrumShowsQuietVoicesAndLeavesSilenceAtRest {
+    let stream = [self readyStream];
+    let format = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:44100 channels:2];
+    let buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:1024];
+    buffer.frameLength = 1024;
+    let readings = [self expectationWithDescription:@"silence and voice"];
+    readings.expectedFulfillmentCount = 2;
+    __block NSUInteger index = 0;
+    stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
+        let peak = [[bands valueForKeyPath:@"@max.self"] doubleValue];
+        if (index++ == 0) {
+            XCTAssertEqual(peak, 0.0);
+        } else {
+            XCTAssertGreaterThan(peak, 0.5);
+            XCTAssertLessThan(peak, 0.85);
+        }
+        [readings fulfill];
+    };
+    float *samples = buffer.floatChannelData[0];
+    memset(samples, 0, 1024 * sizeof(float));
+    [stream analyse:buffer];
+    for (NSUInteger frame = 0; frame < 1024; frame++) {
+        samples[frame] = 0.05 * sin(2 * M_PI * 4 * frame / 1024);
+    }
+    [stream analyse:buffer];
+    [self waitForExpectations:@[readings] timeout:5];
 }
 
 // MARK: - What the flag is for

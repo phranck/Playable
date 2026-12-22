@@ -3,6 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+@class LWBaseButton;
 @class LWPlayerAirPlayControl;
 @class LWPlayerPlayPauseButton;
 @class LWPlayerStopButton;
@@ -13,6 +14,7 @@
 @interface LWPlayerView : NSView
 
 @property (nonatomic, readonly) LWSpectrumView *spectrumView;
+@property (nonatomic, readonly) LWBaseButton *exterminateButton;
 @property (nonatomic, readonly) LWPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic, readonly) LWPlayerStopButton *stopButton;
 @property (nonatomic, readonly) LWPlayerVolumeControl *volumeControl;

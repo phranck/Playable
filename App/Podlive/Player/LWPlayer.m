@@ -207,6 +207,11 @@ LW_SINGLETON(sharedInstance)
 
 // MARK: - Custom Accessors
 
+- (void)setExterminateEnabled:(BOOL)enabled {
+    _exterminateEnabled = enabled;
+    self.stream.exterminateEnabled = enabled;
+}
+
 - (float)volume {
     if (self.airPlayOutput) {
         return self.airPlayGroupVolume ? self.airPlayGroupVolume.floatValue : self.airPlayOutput.volume;
@@ -456,6 +461,7 @@ LW_SINGLETON(sharedInstance)
 
     let stream = [[LWAudioStream alloc] initWithURL:channel.streamURL];
     stream.volume = self.localVolume;
+    stream.exterminateEnabled = self.exterminateEnabled;
 
     @weakify(self);
     stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {

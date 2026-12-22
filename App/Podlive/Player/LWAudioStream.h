@@ -58,6 +58,8 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
 /// Between 0 and 1.
 @property (nonatomic, assign) float volume;
 
+@property (atomic, assign) BOOL exterminateEnabled;
+
 /// Called on the main thread whenever the status changes. The error is set only for a failure.
 @property (nonatomic, copy, nullable) void (^statusHandler)(LWAudioStreamStatus status, NSError *_Nullable error);
 
