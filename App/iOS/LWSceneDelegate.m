@@ -1,7 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "LWApplicationSession.h"
 #import "LWCatalogViewController.h"
-#import "LWArtworkView.h"
 #import "LWSettingsPreferences.h"
 
 /// Each phone scene owns its navigation and shares playback with the other displays.
@@ -60,14 +59,11 @@
 
 /// A second visible scene shares any pending guest preparation.
 - (void)sceneWillEnterForeground:(UIScene *)scene {
-    [LWArtworkView setGrayscalePreview:NO inView:self.window];
     [self.applicationSession setVisible:YES forDisplay:self];
 }
 
 /// Screen lock leaves the player and system controls attached.
 - (void)sceneDidEnterBackground:(UIScene *)scene {
-    /// UIKit takes the switcher snapshot after this callback. Temporary inactivity leaves the window in color.
-    if (self.appearance.grayscaleCovers) [LWArtworkView setGrayscalePreview:YES inView:self.window];
     [self.applicationSession setVisible:NO forDisplay:self];
 }
 

@@ -52,7 +52,7 @@ Choose the `Playable` scheme for iOS 18 or later. Simulator previews and automat
 
 On iPhone, Search matches podcast names and creators across the whole catalog, ignoring case and accents. Each tab keeps its filter and scroll position. Tap the thumb in podcast details to follow or unfollow as a guest. If a save fails, the thumb still shows your choice. Tap Try Again to save it. Once the guest has a server ID, Playable can also resume pending changes after a restart.
 
-Tap the gear in any tab to open **Settings**. Under **Appearance**, choose a light or dark theme or follow iOS with **Auto**. **Grayscale** applies only to podcast covers in the App Switcher. Under **Language**, choose German, English or the system language. The language choice takes effect the next time the app launches.
+Tap the gear in any tab to open **Settings**. Under **Appearance**, choose a light or dark theme or follow iOS with **Auto**. Set **Player Color** to **Dynamic** for a soft glow across the full player that fades from one cover color to the next. Covers keep their colors in the iPhone App Switcher. Under **Language**, choose German, English or the system language. The language choice takes effect the next time the app launches.
 
 Open **About Playable** to see the installed version and build, read the story of Podlive and browse the project links. **Acknowledgments** opens from Settings or About Playable and includes the full licenses for Parse SDK, Bolts and libextobjc offline.
 

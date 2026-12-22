@@ -1,4 +1,5 @@
 #import <XCTest/XCTest.h>
+#import <QuartzCore/CAGradientLayer.h>
 #import "LWLivePlayer.h"
 #import "LWSettingsPreferences.h"
 #import "LWPlaybackSession_Private.h"
@@ -1056,6 +1057,88 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     [self.player stop];
     XCTAssertEqualObjects(mini.backgroundColor, neutral);
     XCTAssertEqualObjects(full.panel.backgroundColor, neutral);
+}
+
+/// Only real artwork in Dynamic mode lights the entire full player while the same presentation stays open.
+- (void)testOnlyFullPlayerShowsEdgeToEdgeShineForDynamicArtwork {
+    /// Both panels observe changes in the isolated playback suite.
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    /// The compact player owns the only artwork binding, including the initial fallback symbol.
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ XCTFail(@"Unexpected presentation"); }];
+    UIImage *placeholder = mini.art.image;
+    XCTAssertTrue(placeholder.isSymbolImage);
+    /// A hidden XR host keeps the screen bounds distinct from the area available to the controls.
+    const CGRect portrait = CGRectMake(0, 0, 414, 896);
+    const UIEdgeInsets safeInsets = UIEdgeInsetsMake(44, 0, 34, 0);
+    self.meterHost = [[UIWindow alloc] initWithFrame:portrait];
+    [self.meterHost addSubview:mini];
+    mini.frame = CGRectMake(0, 0, CGRectGetWidth(portrait), mini.intrinsicContentSize.height);
+    [mini layoutIfNeeded];
+    /// Keep the controller and its original background alive through both cover deliveries.
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
+    [self.meterHost addSubview:full.view];
+    full.view.frame = portrait;
+    full.additionalSafeAreaInsets = safeInsets;
+    [full.view layoutIfNeeded];
+    XCTAssertTrue(CGRectEqualToRect(full.view.bounds, portrait));
+    XCTAssertFalse(CGRectEqualToRect(full.view.safeAreaLayoutGuide.layoutFrame, full.view.bounds));
+
+    /// Read the original model layer synchronously so the test needs no animation clock.
+    UIView *shine = [full valueForKey:@"shine"];
+    if (![shine.layer isKindOfClass:CAGradientLayer.class]) {
+        XCTFail(@"Expected a gradient backing layer for the full player shine.");
+        return;
+    }
+    CAGradientLayer *gradient = (CAGradientLayer *)shine.layer;
+    /// The scroll view contains the transport and must leave the background visible.
+    UIScrollView *scroll = [full valueForKey:@"scroll"];
+    XCTAssertEqual(scroll.superview, full.view);
+    XCTAssertTrue([full.panel isDescendantOfView:scroll]);
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    XCTAssertNil(gradient.colors);
+
+    /// Distinct bitmaps must change the color even though the channel stays the same.
+    UIColor *previousPanelColor = nil;
+    for (UIColor *sample in @[UIColor.redColor, UIColor.blueColor]) {
+        mini.art.image = LWPlayerTestCover(sample);
+        [full.view layoutIfNeeded];
+        /// Check the visible background behind both the collapse button and the scrolling controls.
+        XCTAssertEqual(full.view.subviews.firstObject, shine);
+        XCTAssertFalse(shine.hidden);
+        XCTAssertGreaterThan(shine.alpha, 0);
+        XCTAssertTrue(CGRectEqualToRect(shine.frame, full.view.bounds));
+        XCTAssertEqualObjects(gradient.type, kCAGradientLayerRadial);
+        XCTAssertEqualObjects(scroll.backgroundColor, UIColor.clearColor);
+        /// The panel already applies the cover saturation and brightness limits.
+        UIColor *panelColor = full.panel.backgroundColor;
+        XCTAssertNotEqualObjects(panelColor, previousPanelColor);
+        previousPanelColor = panelColor;
+        XCTAssertEqualObjects(mini.backgroundColor, panelColor);
+        XCTAssertFalse([mini.layer isKindOfClass:CAGradientLayer.class]);
+        for (CALayer *layer in mini.layer.sublayers) XCTAssertFalse([layer isKindOfClass:CAGradientLayer.class]);
+        XCTAssertGreaterThan(gradient.colors.count, 1U);
+        /// Each stop lets more of the system background through while retaining the panel hue at the rim.
+        CGFloat previousAlpha = 1;
+        for (id stop in gradient.colors) {
+            CGColorRef color = (__bridge CGColorRef)stop;
+            CGFloat alpha = CGColorGetAlpha(color);
+            XCTAssertTrue(CGColorEqualToColor(color, [panelColor colorWithAlphaComponent:alpha].CGColor));
+            XCTAssertLessThan(alpha, previousAlpha);
+            XCTAssertGreaterThan(alpha, 0);
+            previousAlpha = alpha;
+        }
+    }
+
+    /// Each mode must clear an active shine even with a decoded cover still present.
+    for (NSNumber *mode in @[@(LWSettingsPlayerColorNone), @(LWSettingsPlayerColorSystem)]) {
+        settings.playerColor = mode.integerValue;
+        XCTAssertNil(gradient.colors);
+        settings.playerColor = LWSettingsPlayerColorDynamic;
+        XCTAssertNotNil(gradient.colors);
+    }
+    mini.art.image = placeholder;
+    XCTAssertNil(gradient.colors);
 }
 
 /// Each synthetic window supplies the full FFT input to both players.

@@ -25,6 +25,38 @@ static const CGFloat LWMetadataGap = 18;
 /// Move the panel edge as the analyzer appears or disappears without delaying playback actions.
 static const NSTimeInterval LWPanelDuration = 0.25;
 
+/// A backing layer keeps the gradient inside the screen bounds during rotation and crossfades.
+@interface LWPlayerShine : UIView
+/**
+ Applies the same hue as the transport without another cover request or image sample.
+ @param color Accepted dynamic color. A placeholder or another color mode clears the light.
+ */
+- (void)applyCoverColor:(nullable UIColor *)color;
+@end
+
+@implementation LWPlayerShine
+
+/// UIKit sizes this layer with the background view, independently of the scrolling content.
++ (Class)layerClass { return CAGradientLayer.class; }
+
+- (void)applyCoverColor:(UIColor *)color {
+    /// The cover hides the center. Leave a faint tint even beyond the outer stop.
+    CAGradientLayer *gradient = (CAGradientLayer *)self.layer;
+    /// The dark surface needs more light to show the same hue as the light surface.
+    CGFloat strength = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.4 : 0.2;
+    /// Increase Contrast keeps more of the system background behind the metadata.
+    if (self.traitCollection.accessibilityContrast == UIAccessibilityContrastHigh) strength *= 0.5;
+    /// The middle stop softens the transition below the cover. The rim extends behind the safe areas.
+    const CGFloat middle = 0.46, rim = 0.14;
+    NSArray *colors = color ? @[(id)[color colorWithAlphaComponent:strength].CGColor,
+                                (id)[color colorWithAlphaComponent:strength * middle].CGColor,
+                                (id)[color colorWithAlphaComponent:strength * rim].CGColor] : nil;
+    if (gradient.colors == colors || [gradient.colors isEqual:colors]) return;
+    LWCrossfade(self);
+    gradient.colors = colors;
+}
+@end
+
 /// Each presentation observes identity and counts; the panel owns transport updates.
 @interface LWFullPlayerViewController ()
 /// The compact panel owns the active session and its only artwork binding.
@@ -41,6 +73,8 @@ static const NSTimeInterval LWPanelDuration = 0.25;
 @property (nonatomic, strong) UIButton *retry;
 /// Last rendered choice, initially false. Count changes leave the thumb untouched.
 @property (nonatomic) BOOL followed;
+/// A stationary layer behind every control, initially transparent until real artwork arrives.
+@property (nonatomic, strong) LWPlayerShine *shine;
 /// The collapse control stays reachable even when large text requires scrolling.
 @property (nonatomic, strong) UIButton *collapse;
 /// One vertical surface for short screens and large text sizes.
@@ -79,6 +113,10 @@ static const NSTimeInterval LWPanelDuration = 0.25;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.shine = [[LWPlayerShine alloc] initWithFrame:self.view.bounds];
+    self.shine.userInteractionEnabled = NO;
+    self.shine.accessibilityElementsHidden = YES;
+    [self.view addSubview:self.shine];
     self.collapse = [UIButton buttonWithType:UIButtonTypeSystem];
     self.collapse.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
     self.collapse.tintColor = UIColor.labelColor;
@@ -89,7 +127,7 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     [self.view addSubview:self.collapse];
     self.scroll = UIScrollView.new;
     self.scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-    self.scroll.backgroundColor = self.view.backgroundColor;
+    self.scroll.backgroundColor = UIColor.clearColor;
     [self.view addSubview:self.scroll];
     self.cover = LWPodcastCover.new;
     [self.scroll addSubview:self.cover];
@@ -119,8 +157,11 @@ static const NSTimeInterval LWPanelDuration = 0.25;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPodcastFavoritesDidChangeNotification object:self.favorites];
     }
     self.panel = [[LWPlayerPanel alloc] initWithPlayer:self.player favoriteButton:self.thumb];
-    [self.compactPanel mirrorArtworkIn:self.cover.artwork panel:self.panel];
+    /// Register before mirroring so an already decoded cover lights the first frame.
+    __weak LWPlayerShine *shine = self.shine;
+    self.panel.dynamicBackgroundChanged = ^(UIColor *color) { [shine applyCoverColor:color]; };
     [self.scroll addSubview:self.panel];
+    [self.compactPanel mirrorArtworkIn:self.cover.artwork panel:self.panel];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:self.player];
     [self refresh:nil];
 }
@@ -203,6 +244,17 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     CGFloat fixed = LWCoverGap + 2 * LWMetadataGap + title + LWFieldGap + audience + retryHeight + LWPlayerPanel.expandedHeight + LWPanelMargin;
     CGFloat edge = MIN(content, MIN(LWPlayerPanel.coverEdge, MAX(LWMinimumCover, viewport - fixed)));
     self.cover.frame = CGRectMake((width - edge) / 2, LWCoverGap, edge, edge);
+    /// Anchor the light to the resting cover position so it stays still during scrolling.
+    self.shine.frame = self.view.bounds;
+    if (!CGRectIsEmpty(self.shine.bounds)) {
+        /// Extend the ellipse to both sides of the screen and below the controls.
+        CAGradientLayer *gradient = (CAGradientLayer *)self.shine.layer;
+        CGFloat centerY = (top + CGRectGetMidY(self.cover.frame)) / CGRectGetHeight(self.shine.bounds);
+        const CGFloat horizontalRadius = 0.9, verticalRadius = 0.8;
+        gradient.type = kCAGradientLayerRadial;
+        gradient.startPoint = CGPointMake(0.5, centerY);
+        gradient.endPoint = CGPointMake(gradient.startPoint.x + horizontalRadius, centerY + verticalRadius);
+    }
     self.name.frame = CGRectMake(LWPanelMargin, CGRectGetMaxY(self.cover.frame) + LWMetadataGap, content, title);
     self.listeners.frame = CGRectMake(LWPanelMargin, CGRectGetMaxY(self.name.frame) + LWFieldGap, content, audience);
     self.retry.frame = CGRectMake(LWPanelMargin, CGRectGetMaxY(self.listeners.frame), content, retryHeight);
