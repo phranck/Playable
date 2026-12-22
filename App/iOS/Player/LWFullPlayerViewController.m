@@ -25,6 +25,12 @@ static const CGFloat LWFieldGap = 4;
 static const CGFloat LWMetadataGap = 18;
 /// Move the panel edge as the analyzer appears or disappears without delaying playback actions.
 static const NSTimeInterval LWPanelDuration = 0.25;
+/// Duration in seconds of a complete dismissal. A released drag runs only the remaining share.
+static const NSTimeInterval LWDismissDuration = 0.35;
+/// A slow drag over this share of the screen closes the player.
+static const CGFloat LWDismissShare = 0.3;
+/// A flick at this speed in points per second closes it regardless of the distance.
+static const CGFloat LWDismissSpeed = 700;
 
 /// A backing layer keeps the gradient inside the screen bounds during rotation and crossfades.
 @interface LWPlayerShine : UIView
@@ -59,11 +65,15 @@ static const NSTimeInterval LWPanelDuration = 0.25;
 @end
 
 /// Each presentation observes identity and counts; the panel owns transport updates.
-@interface LWFullPlayerViewController ()
+@interface LWFullPlayerViewController () <UIGestureRecognizerDelegate, UIViewControllerTransitioningDelegate, UIViewControllerAnimatedTransitioning>
 /// The compact panel owns the active session and its only artwork binding.
 @property (nonatomic, strong) LWPlayerPanel *compactPanel;
 /// Each expansion creates a new controller. Only the completed presentation can dismiss once.
 @property (nonatomic) BOOL readyToDismiss;
+/// Dragging down anywhere outside the volume slider closes the player.
+@property (nonatomic, strong) UIPanGestureRecognizer *drag;
+/// Ties the dismissal to the finger. `nil` outside a drag, so the button keeps the system transition.
+@property (nonatomic, strong) UIPercentDrivenInteractiveTransition *interaction;
 /// Both surfaces receive the same transport publications.
 @property (nonatomic, readonly) LWLivePlayer *player;
 /// Pending choices remain available after dismissal through the catalog root.
@@ -106,6 +116,7 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     _compactPanel = compactPanel;
     _favorites = favorites;
     self.modalPresentationStyle = UIModalPresentationFullScreen;
+    self.transitioningDelegate = self;
     if (UIAccessibilityIsReduceMotionEnabled()) self.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
     return self;
 }
@@ -130,6 +141,12 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     self.scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     self.scroll.backgroundColor = UIColor.clearColor;
     [self.view addSubview:self.scroll];
+    self.drag = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragPlayer:)];
+    self.drag.delegate = self;
+    self.drag.maximumNumberOfTouches = 1;
+    [self.view addGestureRecognizer:self.drag];
+    /// Scrolling waits only until the drag declines its first movement.
+    [self.scroll.panGestureRecognizer requireGestureRecognizerToFail:self.drag];
     self.cover = LWPodcastCover.new;
     [self.scroll addSubview:self.cover];
     self.name = UILabel.new;
@@ -198,6 +215,89 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     /// With the output sheet open, dismissing from here would close only that sheet.
     UIViewController *host = self.presentedViewController ? self.presentingViewController : self;
     [host dismissViewControllerAnimated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
+}
+
+/// The volume slider keeps its own touches.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+    for (UIView *view = touch.view; view; view = view.superview) {
+        if ([view isKindOfClass:UISlider.class]) return NO;
+    }
+    return YES;
+}
+
+/// Only a downward movement from the top of the content closes the player.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
+    if (recognizer != self.drag) return YES;
+    CGPoint velocity = [self.drag velocityInView:self.view];
+    return self.readyToDismiss && self.scroll.contentOffset.y <= 0 && velocity.y > fabs(velocity.x);
+}
+
+/**
+ Moves the player with the finger and decides on release whether it closes.
+ @param drag Recognizer that already accepted a downward movement.
+ */
+- (void)dragPlayer:(UIPanGestureRecognizer *)drag {
+    /// The container stays in place while the player's own view moves.
+    UIView *space = self.view.window;
+    CGFloat progress = MAX(0, MIN(1, [drag translationInView:space].y / MAX(1, CGRectGetHeight(self.view.bounds))));
+    CGFloat speed = [drag velocityInView:space].y;
+    switch (drag.state) {
+        case UIGestureRecognizerStateBegan:
+            if (LWMotionForView(self.view) != LWViewMotionNone) {
+                self.interaction = UIPercentDrivenInteractiveTransition.new;
+                self.interaction.completionCurve = UIViewAnimationCurveEaseOut;
+            }
+            [self minimize];
+            break;
+        case UIGestureRecognizerStateChanged:
+            [self.interaction updateInteractiveTransition:progress];
+            break;
+        case UIGestureRecognizerStateEnded:
+            if (speed > LWDismissSpeed || (progress > LWDismissShare && speed >= 0)) [self.interaction finishInteractiveTransition];
+            else [self.interaction cancelInteractiveTransition];
+            self.interaction = nil;
+            break;
+        case UIGestureRecognizerStateCancelled:
+        case UIGestureRecognizerStateFailed:
+            [self.interaction cancelInteractiveTransition];
+            self.interaction = nil;
+            break;
+        default:
+            break;
+    }
+}
+
+- (id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)dismissed {
+    return self.interaction ? self : nil;
+}
+
+- (id<UIViewControllerInteractiveTransitioning>)interactionControllerForDismissal:(id<UIViewControllerAnimatedTransitioning>)animator {
+    return self.interaction;
+}
+
+- (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)context { return LWDismissDuration; }
+
+/// Slides the player off the screen, or fades it with Reduce Motion. The finger supplies the timing.
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)context {
+    UIView *player = [context viewForKey:UITransitionContextFromViewKey];
+    UIView *catalog = [context viewForKey:UITransitionContextToViewKey];
+    if (catalog) {
+        catalog.frame = [context finalFrameForViewController:[context viewControllerForKey:UITransitionContextToViewControllerKey]];
+        [context.containerView insertSubview:catalog belowSubview:player];
+    }
+    BOOL slides = LWMotionForView(self.view) == LWViewMotionMove;
+    [UIView animateWithDuration:LWDismissDuration delay:0 options:UIViewAnimationOptionCurveLinear animations:^{
+        if (slides) player.transform = CGAffineTransformMakeTranslation(0, CGRectGetHeight(player.bounds));
+        else player.alpha = 0;
+    } completion:^(BOOL finished) {
+        BOOL canceled = context.transitionWasCancelled;
+        player.transform = CGAffineTransformIdentity;
+        player.alpha = 1;
+        if (!canceled) [player removeFromSuperview];
+        [context completeTransition:!canceled];
+        /// Playback can end during a drag that returns to the player.
+        if (canceled) [self presentationDidFinish];
+    }];
 }
 
 /// A failed stream still has a channel. Only a stop or a confirmed offline transition clears it.

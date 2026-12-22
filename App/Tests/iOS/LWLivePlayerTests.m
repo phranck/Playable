@@ -277,6 +277,19 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 @property (nonatomic, readonly) LWPlayerPanel *panel;
 @property (nonatomic, readonly) UILabel *listeners;
 @property (nonatomic, readonly) LWPodcastCover *cover;
+@property (nonatomic, readonly) UIScrollView *scroll;
+@property (nonatomic, strong) UIPanGestureRecognizer *drag;
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer;
+@end
+
+/// Supplies the first movement of a finger without a touch.
+@interface LWFixedDrag : UIPanGestureRecognizer
+/// Points per second in both directions, initially zero.
+@property (nonatomic) CGPoint speed;
+@end
+
+@implementation LWFixedDrag
+- (CGPoint)velocityInView:(UIView *)view { return self.speed; }
 @end
 
 /// No fixture displays a window or opens a stream. The hidden window supplies UIKit attachment callbacks.
@@ -868,6 +881,27 @@ static const NSInteger kPlaylistOK = 200;
     XCTAssertTrue(full.panel.hidden);
     XCTAssertNil(self.player.currentChannel);
     XCTAssertNil(self.player.lastError);
+}
+
+/// Other directions and scrolled content must keep their own gestures.
+- (void)testOnlyDownwardDragFromTopClosesFullPlayer {
+    [self.player requestIdentifier:self.first.channelId];
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{}];
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
+    [full loadViewIfNeeded];
+    LWFixedDrag *drag = LWFixedDrag.new;
+    full.drag = drag;
+    drag.speed = CGPointMake(20, 300);
+    XCTAssertFalse([full gestureRecognizerShouldBegin:drag]);
+    [full presentationDidFinish];
+    XCTAssertTrue([full gestureRecognizerShouldBegin:drag]);
+    drag.speed = CGPointMake(300, 20);
+    XCTAssertFalse([full gestureRecognizerShouldBegin:drag]);
+    drag.speed = CGPointMake(0, -300);
+    XCTAssertFalse([full gestureRecognizerShouldBegin:drag]);
+    drag.speed = CGPointMake(0, 300);
+    full.scroll.contentOffset = CGPointMake(0, 40);
+    XCTAssertFalse([full gestureRecognizerShouldBegin:drag]);
 }
 
 /// A failed start must use the latest valid address and keep the controls available until a decision.

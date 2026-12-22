@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
  @returns A controller whose collapse button keeps playback running. Stop dismisses it.
  */
 - (instancetype)initWithCompactPanel:(LWPlayerPanel *)compactPanel favorites:(nullable LWPodcastFavorites *)favorites;
-/// Call once from the presentation completion. A stop during expansion closes only an idle player.
+/// Call from the presentation completion. A canceled drag repeats it. A stop during expansion closes only an idle player.
 - (void)presentationDidFinish;
 @end
 NS_ASSUME_NONNULL_END
