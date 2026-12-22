@@ -7,6 +7,8 @@
 
 NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWLivePlaybackAvailabilityDidChangeNotification";
 
+NSNotificationName const LWLivePlaybackSelectionDidChangeNotification = @"LWLivePlaybackSelectionDidChangeNotification";
+
 /// One selection stays distinct even if a later request names the same playlist and channel.
 @interface LWPlaybackSelection : NSObject
 /// Catalog objects can change in place. Keep the requested identity and address by value.
@@ -35,6 +37,8 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
 @property (nonatomic) NSUInteger artworkRevision;
 /// One request owns both playlist validation and activation. Initially `nil`.
 @property (nonatomic, strong, nullable) LWPlaybackSelection *pending;
+/// The current decoder's selection, initially `nil`. A switch retires it even if the decoder survives.
+@property (nonatomic, strong, nullable) LWPlaybackSelection *streamSelection;
 /// Set only for a playing podcast interrupted by the system, until the first decision or user action.
 @property (nonatomic, copy, nullable) NSString *interruptedIdentifier;
 /// The configured scene owns one adapter. Offline transports may supply a detached one.
@@ -99,33 +103,68 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
     return [LWAudioStream acceptsURL:[self liveChannel:identifier].streamURL];
 }
 
+/// A playlist decision can leave the old stream, its clock and its metadata unchanged.
+- (void)publishSelectionChange {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLivePlaybackSelectionDidChangeNotification object:self];
+}
+
+/**
+ Keep the current decoder or its pending activation when the listener selects it again.
+ @param identifier The current channel's identifier. Selecting it cancels any different replacement.
+ @returns The joined attempt, or `nil` when the current channel has already failed.
+ */
+- (LWPlaybackSelection *)reuseCurrentIdentifier:(NSString *)identifier {
+    if ([self.pending.identifier isEqual:identifier]) return self.pending;
+    /// A rejected switch or a pause during buffering leaves the decoder available for a fresh selection.
+    if (self.stream && !self.streamSelection) {
+        self.streamSelection = LWPlaybackSelection.new;
+        self.streamSelection.identifier = identifier;
+    }
+    /// A previous completion can select another podcast during notification delivery.
+    LWPlaybackSelection *selection = self.streamSelection;
+    /// A direct reselection can retire a playlist without changing the playing state.
+    BOOL replaced = self.pending != nil;
+    [self cancelSelection];
+    [self releaseUnusedAudio];
+    if (replaced) [self publishSelectionChange];
+    return selection;
+}
+
 - (BOOL)requestIdentifier:(NSString *)identifier {
-    /// Neither a second tap nor an external request can duplicate a live connection.
-    BOOL same = [self.currentChannel.channelId isEqualToString:identifier];
-    if (same && self.status != LWPlayerStatusPaused) {
-        if (![self.pending.identifier isEqual:identifier]) {
-            [self cancelSelection];
-            [self releaseUnusedAudio];
-        }
+    if ([self.currentChannel.channelId isEqual:identifier] && self.status != LWPlayerStatusPaused) {
+        [self reuseCurrentIdentifier:identifier];
         return YES;
     }
+    return [self connectIdentifier:identifier automaticResume:NO] != nil;
+}
+
+- (LWPlaybackSelection *)selectIdentifier:(NSString *)identifier {
+    if ([self.currentChannel.channelId isEqual:identifier] && (self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting)) {
+        return [self canPlayIdentifier:identifier] ? [self reuseCurrentIdentifier:identifier] : nil;
+    }
     return [self connectIdentifier:identifier automaticResume:NO];
+}
+
+- (LWPlayerStatus)statusForSelection:(LWPlaybackSelection *)selection {
+    if (![self canPlayIdentifier:selection.identifier]) return LWPlayerStatusEnded;
+    if (self.pending == selection) return LWPlayerStatusWaiting;
+    if (self.streamSelection != selection || !self.stream) return LWPlayerStatusEnded;
+    return self.status;
 }
 
 /**
  Validates the catalog before closing a stream. Initial starts and retries show progress immediately.
  @param identifier Requested podcast, independent of filters.
  @param automaticResume True only for a live return recommended after an interruption.
- @returns Whether the request is valid, including a pending playlist check.
+ @returns The exact attempt, even if it finishes inline, or `nil` for an invalid catalog address.
  */
-- (BOOL)connectIdentifier:(NSString *)identifier automaticResume:(BOOL)automaticResume {
+- (LWPlaybackSelection *)connectIdentifier:(NSString *)identifier automaticResume:(BOOL)automaticResume {
     /// A repeated request joins the same lookup only while its catalog address still matches.
     LWChannel *channel = [self liveChannel:identifier];
     NSURL *url = channel.streamURL;
-    if ([self.pending.identifier isEqualToString:identifier] && [self.pending.url isEqual:url]) return YES;
-    if (![LWAudioStream acceptsURL:url]) return NO;
-    self.interruptedIdentifier = nil;
-    [self cancelSelection];
+    if ([self.pending.identifier isEqualToString:identifier] && [self.pending.url isEqual:url]) return self.pending;
+    if (![LWAudioStream acceptsURL:url]) return nil;
+    [self cancelPlaybackIntent];
     /// A canceled selection must never regain authority when the same podcast goes live again.
     LWPlaybackSelection *selection = LWPlaybackSelection.new;
     selection.identifier = identifier;
@@ -134,7 +173,8 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
     self.pending = selection;
     if (!self.currentChannel || [self.currentChannel.channelId isEqualToString:identifier] || ![LWAudioStream namesPlaylist:url]) {
         [self activateSelection:selection address:url];
-        return YES;
+        if (self.pending == selection && self.stream) [self publishSelectionChange];
+        return selection;
     }
 
     /// A superseded first activation has no stream to preserve. Keep its selection resumable.
@@ -146,7 +186,8 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
     /// The catalog and scene may outlive this request independently.
     __weak LWLivePlayer *weakPlayer = self;
     __weak LWPlaybackSelection *weakSelection = selection;
-    selection.task = [self resolvePlaylist:url completion:^(NSURL *address) {
+    /// The resolver may invoke its completion before it returns a cancellation handle.
+    NSURLSessionDataTask *task = [self resolvePlaylist:url completion:^(NSURL *address) {
         /// Recheck both identities after any events queued ahead of the response.
         LWLivePlayer *player = weakPlayer;
         LWPlaybackSelection *request = weakSelection;
@@ -156,12 +197,16 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
         if (!target || ![LWAudioStream acceptsURL:address] || [LWAudioStream namesPlaylist:address]) {
             player.pending = nil;
             [player releaseUnusedAudio];
+            [player publishSelectionChange];
             return;
         }
         [player activateSelection:request address:address];
     }];
-    if (displacedStart && self.pending == selection && !selection.address) [super pause];
-    return YES;
+    if (self.pending == selection && !selection.address) selection.task = task;
+    if (displacedStart && !selection.address && !self.stream && self.status == LWPlayerStatusWaiting &&
+        (!self.pending || self.pending == selection)) [super pause];
+    else if (self.pending == selection) [self publishSelectionChange];
+    return selection;
 }
 
 /**
@@ -198,14 +243,13 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
     /// Catalog objects can change in place during the asynchronous system call.
     LWChannel *channel = [self currentTarget];
     self.pending = nil;
-    if (!channel) {
-        if (!self.stream) [self stop];
+    if (!channel || error) {
+        if (self.stream) [self publishSelectionChange];
+        else if (!channel) [self stop];
+        else [self failPlaybackWithError:error];
         return;
     }
-    if (error) {
-        if (!self.stream) [self failPlaybackWithError:error];
-        return;
-    }
+    self.streamSelection = selection;
     [self startChannel:channel atURL:selection.address];
 }
 
@@ -236,6 +280,7 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
 
 /// Revoke asynchronous work before a cancellation or publication can invoke client code.
 - (void)cancelPlaybackIntent {
+    self.streamSelection = nil;
     self.interruptedIdentifier = nil;
     [self cancelSelection];
 }
@@ -266,6 +311,7 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
     BOOL awaitingOutput = self.pending.address && !self.stream;
     [self cancelPlaybackIntent];
     if (self.status == LWPlayerStatusPlaying || awaitingOutput) [super pause];
+    else [self publishSelectionChange];
     [self releaseUnusedAudio];
 }
 
@@ -293,6 +339,7 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
     [self cancelPlaybackIntent];
     if (mayResume) self.interruptedIdentifier = self.currentChannel.channelId;
     if (self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting) [super pause];
+    else [self publishSelectionChange];
     [self releaseUnusedAudio];
 }
 
@@ -302,6 +349,7 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
  @param error The stream or activation failure, possibly `nil` at the end of a live connection.
  */
 - (void)playbackFailed:(NSError *)error {
+    self.streamSelection = nil;
     self.interruptedIdentifier = nil;
     if (self.pending && !self.pending.automaticResume && ![self.pending.identifier isEqual:self.currentChannel.channelId]) {
         [self.audioSession releaseForPendingPlayback];
@@ -341,6 +389,7 @@ NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWL
         else if ([identifier isEqual:self.pending.identifier]) {
             [self cancelSelection];
             [self releaseUnusedAudio];
+            [self publishSelectionChange];
         }
     } else if ([identifier isEqual:self.currentChannel.channelId]) {
         /// The broadcast can change its badge without changing the stream or artwork.

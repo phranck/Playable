@@ -1,0 +1,85 @@
+#import "LWApplicationSession.h"
+#import "LWLivePlayer.h"
+#import "LWNowPlaying.h"
+#import "LWUserManager.h"
+#import "PFUser+Podlive.h"
+#import "Macros.h"
+
+@implementation LWApplicationSession {
+    /// Active scenes own their delegates. The session must never keep a detached display alive.
+    NSHashTable<NSObject *> *_displays;
+    /// Prevents concurrent guest preparation while the foreground moves between displays.
+    BOOL _preparing;
+    /// Created once for a configured app. Isolated sessions never register system controls.
+    LWNowPlaying *_nowPlaying;
+}
+
+LW_SINGLETON(sharedSession)
+
+/// Only a configured installation may attach an audio session or contact the catalog.
+- (instancetype)initSingleton {
+    /// Either scene can be first at launch.
+    LWUserManager *users = LWUserManager.sharedManager;
+    /// The player observes this same manager even before its first publication.
+    LWChannelManager *catalog = LWChannelManager.sharedManager;
+    /// A missing configuration leaves the app offline.
+    LWLivePlayer *player = [users configureBackend] ? [LWLivePlayer scenePlayerWithCatalog:catalog] : nil;
+    self = [self initWithCatalog:catalog userManager:users player:player defaults:NSUserDefaults.standardUserDefaults];
+    if (self && player) _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player];
+    return self;
+}
+
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users
+                         player:(LWLivePlayer *)player defaults:(NSUserDefaults *)defaults {
+    self = [super init];
+    if (!self) return nil;
+    _catalog = catalog;
+    _users = users;
+    _player = player;
+    _favorites = [[LWPodcastFavorites alloc] initWithUsers:users defaults:defaults];
+    _displays = NSHashTable.weakObjectsHashTable;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recovered:)
+                                              name:LWUserSessionRecoveredNotification object:nil];
+    return self;
+}
+
+- (void)setVisible:(BOOL)visible forDisplay:(NSObject *)display {
+    if (!self.player || [_displays containsObject:display] == visible) return;
+    if (!visible) {
+        [_displays removeObject:display];
+        if (!_displays.count) [self.catalog stopListening];
+        return;
+    }
+    [_displays addObject:display];
+    if (_preparing || self.users.isRecoveringSession) return;
+    if (self.users.sessionRecoveryError) {
+        [self.users retrySessionRecovery];
+        return;
+    }
+    if (_displays.count > 1) return;
+    _preparing = YES;
+    [self.users prepareSessionWithCompletion:^(NSError *error) {
+        self->_preparing = NO;
+        if (!self->_displays.count) return;
+        if (error && [self.users recoverFromInvalidSessionError:error]) return;
+        /// A failed first save must recover before the public catalog can load.
+        if (self.users.sessionRecoveryError) return;
+        [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:nil];
+        [self refreshCatalog];
+    }];
+}
+
+/**
+ Recovery can outlive the requesting display. Only a visible scene needs a subscription.
+ @param note Successful guest save or session replacement on the main queue.
+ */
+- (void)recovered:(NSNotification *)note {
+    [self refreshCatalog];
+}
+
+- (void)refreshCatalog {
+    if (!_displays.count || _preparing || self.users.isRecoveringSession || self.users.sessionRecoveryError) return;
+    [self.catalog startListening];
+    [self.catalog refreshWithCompletion:nil];
+}
+@end

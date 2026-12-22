@@ -56,6 +56,10 @@ Tap **Listen Live** in podcast details to start a broadcast. The mini player abo
 
 Playable uses the iOS playback audio session and background audio mode. It publishes the podcast title, creator and cover to Now Playing. You can pause and resume from the Lock Screen. After a call, Playable rejoins the same live broadcast only if it was playing before the call and iOS recommends resuming. If you disconnect your headphones, tap **Play** to resume.
 
+On CarPlay, **Live** lists playable broadcasts and **Favorites** shows the ones you follow. Select a podcast to listen. Now Playing opens when audio starts. The iPhone and CarPlay share one player and one set of favorites.
+
+CarPlay requires [Apple’s CarPlay Audio entitlement](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development) for the app ID you sign. For a CarPlay build, select the matching provisioning profile manually and enable CarPlay Audio. Ordinary iPhone previews use automatic signing and do not request this entitlement.
+
 The standard iPhone app uses production and keeps its anonymous guest between launches. Both Debug and Release require a local `App/iOS/Parse.plist` with exactly one entry in the `Backends` array. The entry must contain `ParseApplicationId`, `ParseClientKey` and the exact `ParseServerUrl` value `https://parse-server.podlive.eu/parse`. Git ignores the file. Playable builds without it and leaves the backend inactive if the configuration is missing or invalid.
 
 For live tests, build **Playable Test** with a separate private file containing only the staging entry for `https://parse-server-staging.podlive.eu/parse`. Pass the file and build number to the script. It builds the tracked working files in a private directory and prints the signed app path. The Debug preview uses `work.layered.playable-ios.staging`, keeps its own guest and adds a black S on a yellow circle to the icon. You can install it alongside Playable.
