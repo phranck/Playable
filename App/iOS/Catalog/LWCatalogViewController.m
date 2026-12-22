@@ -34,7 +34,7 @@ static const NSInteger LWColumns = 2;
 @interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
 /// Only this manager's published results may replace the displayed rows.
 @property (nonatomic, strong) LWChannelManager *catalog;
-/// Source for the passive favorite mark. Never consulted before a successful list arrives.
+/// The scene supplies its session owner. Offline previews supply a detached one.
 @property (nonatomic, strong) LWUserManager *users;
 /// The scene handles retries through its existing session path.
 @property (nonatomic, copy) dispatch_block_t refresh;
@@ -64,7 +64,7 @@ static const NSInteger LWColumns = 2;
     _catalog = catalog;
     _users = userManager;
     _refresh = [refresh copy];
-    _failed = catalog.lastError != nil;
+    _failed = catalog.lastError != nil || userManager.sessionRecoveryError != nil;
     _rows = @[];
     self.title = [NSBundle.mainBundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
@@ -153,9 +153,18 @@ static const NSInteger LWColumns = 2;
 /// The first retry replaces the empty view with progress. A refresh retains its warning until success.
 - (void)requestRefresh {
     if (self.retrying) return;
+    if (self.users.isRecoveringSession) {
+        [self.grid.refreshControl endRefreshing];
+        return;
+    }
     self.retrying = YES;
     self.warning.enabled = NO;
     if (!self.catalog.liveChannels) [self render];
+    if (self.users.sessionRecoveryError) {
+        // The scene loads the catalog after the replacement guest is accepted.
+        [self.users retrySessionRecovery];
+        return;
+    }
     self.refresh();
 }
 
@@ -164,8 +173,8 @@ static const NSInteger LWColumns = 2;
  @param note Publication from this controller's catalog only.
  */
 - (void)loaded:(NSNotification *)note {
-    self.failed = self.catalog.lastError != nil;
-    [self finishAttempt];
+    self.failed = self.catalog.lastError != nil || self.users.sessionRecoveryError != nil;
+    [self finishAttemptWithFreshCatalog:self.catalog.lastError == nil];
 }
 
 /**
@@ -178,16 +187,19 @@ static const NSInteger LWColumns = 2;
 
 - (void)loadingFailed {
     self.failed = YES;
-    [self finishAttempt];
+    [self finishAttemptWithFreshCatalog:NO];
 }
 
-/// Never invalidate the current grid for a failed fetch. The header alone changes height.
-- (void)finishAttempt {
+/**
+ A failed request changes the header alone if a catalog is already visible.
+ @param fresh Whether new rows arrived, even if an independent session failure is still pending.
+ */
+- (void)finishAttemptWithFreshCatalog:(BOOL)fresh {
     self.retrying = NO;
     if (!self.isViewLoaded) return;
     [self.grid.refreshControl endRefreshing];
     self.warning.enabled = YES;
-    if (self.failed && self.catalog.liveChannels) {
+    if (!fresh && self.catalog.liveChannels) {
         self.warning.hidden = NO;
         return;
     }

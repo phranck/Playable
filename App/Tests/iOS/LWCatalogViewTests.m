@@ -67,6 +67,27 @@
 }
 @end
 
+@interface LWUserManager (ViewTesting)
+- (instancetype)initSingleton;
+@end
+
+/// Keep recovery pending until the test supplies a failure or a refreshed list.
+@interface LWRecoveryUsers : LWUserManager
+@property (nonatomic, strong) NSError *failure;
+@property (nonatomic) BOOL pending;
+@property (nonatomic) NSInteger attempts;
+@end
+
+@implementation LWRecoveryUsers
+- (NSError *)sessionRecoveryError { return self.failure; }
+- (BOOL)isRecoveringSession { return self.pending; }
+- (PFUser *)currentUser { return nil; }
+- (void)retrySessionRecovery {
+    self.pending = YES;
+    self.attempts++;
+}
+@end
+
 @interface LWCatalogViewTests : XCTestCase
 @end
 
@@ -230,6 +251,43 @@
     XCTAssertEqual(page.rows.count, rows.count);
     [fixture.catalog takeFetchedObjects:rows error:nil];
     XCTAssertTrue(page.warning.hidden);
+}
+
+- (void)testPendingSessionRetryWaitsForTheSceneAndDoesNotRefreshTwice {
+    LWCatalogViewController *fixture = [self catalog:@"loading"];
+    LWRecoveryUsers *users = [[LWRecoveryUsers alloc] initSingleton];
+    users.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    __block NSInteger refreshes = 0;
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:users refresh:^{ refreshes++; }];
+    [page loadViewIfNeeded];
+    UIStackView *stack = (UIStackView *)page.message.subviews.firstObject;
+    UIButton *retry = (UIButton *)stack.arrangedSubviews.lastObject;
+    XCTAssertTrue([retry isKindOfClass:UIButton.class]);
+    users.pending = YES;
+    [self activate:retry page:page event:UIControlEventTouchUpInside];
+    XCTAssertEqual(users.attempts, 0);
+    users.pending = NO;
+    [self activate:retry page:page event:UIControlEventTouchUpInside];
+    [self activate:retry page:page event:UIControlEventTouchUpInside];
+    XCTAssertEqual(users.attempts, 1);
+    XCTAssertEqual(refreshes, 0);
+    NSArray *rows = [[self catalog:@"grid"].rows valueForKey:@"parseObject"];
+    [fixture.catalog takeFetchedObjects:rows error:nil];
+    XCTAssertFalse(page.warning.hidden);
+    users.pending = NO;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveryFailedNotification object:users.failure];
+    [self activate:page.warning page:page event:UIControlEventTouchUpInside];
+    XCTAssertEqual(users.attempts, 2);
+    XCTAssertFalse(page.warning.hidden);
+    users.pending = NO;
+    users.failure = nil;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
+    XCTAssertEqual(refreshes, 0);
+    XCTAssertFalse(page.warning.hidden);
+    [fixture.catalog takeFetchedObjects:rows error:nil];
+    XCTAssertTrue(page.warning.hidden);
+    [self activate:page.grid.refreshControl page:page event:UIControlEventValueChanged];
+    XCTAssertEqual(refreshes, 1);
 }
 
 - (void)testFailedRefreshKeepsPositionAndRetryClearsWarning {
