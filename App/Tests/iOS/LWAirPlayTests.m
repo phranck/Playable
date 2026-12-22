@@ -553,7 +553,10 @@
     [page endAppearanceTransition];
     [destination.browsers.lastObject report:@[self.kitchen, self.office]];
     XCTAssertEqualObjects(page.rows.snapshot.itemIdentifiers, (@[@"phone", @"receiver:kitchen", @"receiver:office"]));
+    NSArray<NSString *> *cards = page.rows.snapshot.sectionIdentifiers;
     [destination toggleReceiver:self.kitchen];
+    /// Selecting a speaker must not rearrange the cards.
+    XCTAssertEqualObjects(page.rows.snapshot.sectionIdentifiers, cards);
     XCTAssertFalse([page.rows.snapshot.itemIdentifiers containsObject:@"volume:kitchen"]);
     [destination.outputs.lastObject answer:nil];
     XCTAssertTrue([page.rows.snapshot.itemIdentifiers containsObject:@"volume:kitchen"]);

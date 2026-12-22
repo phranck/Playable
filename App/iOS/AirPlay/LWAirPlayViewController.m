@@ -83,7 +83,7 @@ static NSString *const LWStatusPrefix = @"status:";
 @interface LWAirPlayViewController ()
 /// Owns the destination, which outlives this page.
 @property (nonatomic, strong) LWLivePlayer *player;
-/// Animates rows between the shared card and their own.
+/// Animates speakers and sliders as they come and go.
 @property (nonatomic, strong) UITableViewDiffableDataSource<NSString *, NSString *> *rows;
 /// Shares the decoded cover with the player.
 @property (nonatomic, strong) LWArtworkView *cover;
@@ -219,18 +219,17 @@ static NSString *const LWStatusPrefix = @"status:";
 
 // MARK: - Rows
 
-/// Unused speakers share a card. As soon as one is in use, each gets its own with room for a slider below.
+/// Each speaker has a card of its own from the start, so selecting one only adds its slider below.
 - (NSDiffableDataSourceSnapshot<NSString *, NSString *> *)snapshot {
     LWAirPlayDestination *destination = self.destination;
     NSArray<LWAirPlayReceiver *> *receivers = destination.receivers;
     NSDiffableDataSourceSnapshot<NSString *, NSString *> *snapshot = NSDiffableDataSourceSnapshot.new;
     [snapshot appendSectionsWithIdentifiers:@[LWPhoneItem, LWSpeakerSection]];
     [snapshot appendItemsWithIdentifiers:@[LWPhoneItem] intoSectionWithIdentifier:LWPhoneItem];
-    BOOL separate = destination.isActive || destination.pending;
     for (LWAirPlayReceiver *receiver in receivers) {
         NSString *item = [LWReceiverPrefix stringByAppendingString:receiver.identifier];
-        if (separate) [snapshot appendSectionsWithIdentifiers:@[item]];
-        [snapshot appendItemsWithIdentifiers:@[item] intoSectionWithIdentifier:separate ? item : LWSpeakerSection];
+        [snapshot appendSectionsWithIdentifiers:@[item]];
+        [snapshot appendItemsWithIdentifiers:@[item] intoSectionWithIdentifier:item];
         if ([destination.selected containsObject:receiver]) {
             /// Its own section keeps the card above it closed.
             NSString *volume = [LWVolumePrefix stringByAppendingString:receiver.identifier];
