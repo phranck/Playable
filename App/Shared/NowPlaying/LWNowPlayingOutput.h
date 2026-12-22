@@ -2,19 +2,6 @@
 #import <MediaPlayer/MPRemoteCommand.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWArtworkLoader;
-
-/// A single event selects one bit. The enabled set is empty while stopped.
-typedef NS_OPTIONS(NSUInteger, LWRemoteCommands) {
-    /// Rejoin a paused broadcast or explicitly retry a lost connection.
-    LWRemotePlay = 1 << 0,
-    /// Close a playing stream while keeping its podcast.
-    LWRemotePause = 1 << 1,
-    /// Perform the available primary action on a headset button press.
-    LWRemoteToggle = 1 << 2,
-    /// Discard the selection, including an unfinished connection.
-    LWRemoteStop = 1 << 3
-};
 
 /**
  Evaluates an event against the session at delivery time.
@@ -51,6 +38,7 @@ typedef MPRemoteCommandHandlerStatus (^LWRemoteHandler)(LWRemoteCommands command
  @param loader Shared cover scheduler or an isolated in-memory provider.
  @returns A binding that detaches its subscriptions on release without stopping the player.
  */
-- (instancetype)initWithPlayer:(LWLivePlayer *)player output:(id<LWNowPlayingOutput>)output loader:(LWArtworkLoader *)loader;
+- (instancetype)initWithPlayer:(LWPlaybackSession<LWNowPlayingSession> *)player output:(id<LWNowPlayingOutput>)output
+                        loader:(id<LWNowPlayingCovers>)loader;
 @end
 NS_ASSUME_NONNULL_END

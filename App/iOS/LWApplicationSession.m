@@ -1,8 +1,9 @@
 #import "LWApplicationSession.h"
 #import "LWAccountLiveService.h"
+#import "LWArtworkLoader+NowPlaying.h"
 #import "LWAudioSettingsPreferences.h"
 #import "LWLiveAnnouncementPolicy.h"
-#import "LWLivePlayer.h"
+#import "LWLivePlayer+NowPlaying.h"
 #import "LWLocalAnnouncer.h"
 #import "LWNowPlaying.h"
 #import "LWUserManager.h"
@@ -34,7 +35,7 @@ LW_SINGLETON(sharedSession)
     LWLivePlayer *player = [users configureBackend] ? [LWLivePlayer scenePlayerWithCatalog:catalog] : nil;
     self = [self initWithCatalog:catalog userManager:users player:player defaults:NSUserDefaults.standardUserDefaults];
     if (!self || !player) return self;
-    _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player];
+    _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player loader:LWArtworkLoader.shared];
     /// The policy reads the saved modes again for every report, so the settings need no connection to it.
     LWAudioSettingsPreferences *preferences = [[LWAudioSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults preview:nil];
     _announcer = [[LWLocalAnnouncer alloc] initWithCatalog:catalog userManager:users favorites:_favorites

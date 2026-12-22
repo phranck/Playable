@@ -2,18 +2,6 @@
 #import "LWAppLanguage.h"
 
 /**
- Normalizes optional Parse fields before passing them to UIKit.
- @param value A string, missing field or null marker.
- @returns Text without surrounding whitespace, or `nil` for absent content.
- */
-static NSString *LWMetadata(id value) {
-    if (![value isKindOfClass:NSString.class]) return nil;
-    /// A blank field must not leave an empty row in the details.
-    NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    return text.length ? text : nil;
-}
-
-/**
  Limits external navigation to web destinations with a host and no embedded credentials.
  @param links Ordered actions for the current channel.
  @param url Optional link supplied by the catalog.
@@ -28,10 +16,6 @@ static void LWAppendLink(NSMutableArray<UIAction *> *links, NSURL *url, NSString
 }
 
 @implementation LWChannel (PodcastPresentation)
-
-- (NSString *)podcastTitle { return LWMetadata(self.name) ?: self.channelId; }
-- (NSString *)podcastCreator { return LWMetadata(self.creator); }
-- (NSString *)podcastSummary { return LWMetadata(self.channelDescription); }
 
 - (NSString *)audienceText {
     if (self.isLive) {
@@ -57,7 +41,7 @@ static void LWAppendLink(NSMutableArray<UIAction *> *links, NSURL *url, NSString
     /// Only actual destinations occupy space in the group.
     NSMutableArray<UIAction *> *links = NSMutableArray.new;
     LWAppendLink(links, self.websiteURL, NSLocalizedString(@"Website", @"Podcast link"), @"safari");
-    if (LWMetadata(self.twitterUsername)) {
+    if ([LWChannel podcastTextFromValue:self.twitterUsername]) {
         LWAppendLink(links, self.twitterURL, NSLocalizedString(@"Twitter", @"Podcast link"), @"at");
     }
     LWAppendLink(links, self.chatURL, NSLocalizedString(@"Chat", @"Podcast link"), @"bubble.left");

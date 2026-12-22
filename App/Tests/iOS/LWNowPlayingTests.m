@@ -4,9 +4,9 @@
 #import <MediaPlayer/MPNowPlayingInfoCenter.h>
 #import "LWNowPlayingOutput.h"
 #import "LWPlaybackAudioSession_Private.h"
-#import "LWArtworkLoader.h"
+#import "LWArtworkLoader+NowPlaying.h"
 #import "LWChannelManager.h"
-#import "LWLivePlayer.h"
+#import "LWLivePlayer+NowPlaying.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWPodcastPresentation.h"
 

@@ -1,5 +1,4 @@
 #import "LWNowPlayingOutput.h"
-#import "LWArtworkLoader.h"
 #import <MediaPlayer/MPNowPlayingInfoCenter.h>
 #import <MediaPlayer/MPRemoteCommandCenter.h>
 
@@ -54,7 +53,7 @@
 @end
 
 @implementation LWNowPlaying (System)
-- (instancetype)initWithPlayer:(LWLivePlayer *)player {
-    return [self initWithPlayer:player output:LWSystemNowPlaying.new loader:LWArtworkLoader.shared];
+- (instancetype)initWithPlayer:(LWPlaybackSession<LWNowPlayingSession> *)player loader:(id<LWNowPlayingCovers>)loader {
+    return [self initWithPlayer:player output:LWSystemNowPlaying.new loader:loader];
 }
 @end

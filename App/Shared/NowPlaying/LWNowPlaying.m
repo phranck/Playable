@@ -1,51 +1,15 @@
 #import "LWNowPlayingOutput.h"
-#import "LWArtworkLoader.h"
-#import "LWLivePlayer.h"
-#import "LWPodcastPresentation.h"
+#import "LWChannel+PodcastText.h"
 #import <MediaPlayer/MPMediaItem.h>
 #import <MediaPlayer/MPNowPlayingInfoCenter.h>
 
-/// Bound the decoded cover when the catalog has no image to lend at any size.
-static const NSUInteger LWNowPlayingPixels = 1024;
-/// The catalog serves both cover variants over HTTPS.
-static NSString *const LWCoverScheme = @"https";
-
-/**
- Snapshot both candidates because a catalog refresh can update the channel in place.
- @param channel Selected broadcast with an optional original and thumbnail.
- @returns Distinct HTTPS sources in the same order as the catalog's `LWArtworkView`.
- */
-static NSArray<NSURL *> *LWCoverSources(LWChannel *channel) {
-    /// A shared original and thumbnail need only one attempt.
-    NSMutableOrderedSet<NSURL *> *sources = NSMutableOrderedSet.new;
-    for (id candidate in @[channel.coverartURL ?: NSNull.null, channel.coverartThumbnail200URL ?: NSNull.null]) {
-        if (![candidate isKindOfClass:NSURL.class]) continue;
-        /// Reject malformed addresses before subscribing to the shared scheduler.
-        NSURL *url = candidate;
-        if (url.host.length && !url.user && !url.password && [url.scheme.lowercaseString isEqual:LWCoverScheme]) [sources addObject:url];
-    }
-    return sources.array;
-}
-
-/**
- Keep the decoded frame independent of subsequent changes to the current podcast.
- @param image Display-ready cover from the shared loader.
- @returns Artwork whose size requests never need a second transfer.
- */
-static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
-    return [[MPMediaItemArtwork alloc] initWithBoundsSize:image.size requestHandler:^UIImage *(CGSize size) {
-        if (CGSizeEqualToSize(size, image.size) || size.width <= 0 || size.height <= 0) return image;
-        return [image imageByPreparingThumbnailOfSize:size] ?: image;
-    }];
-}
-
 @implementation LWNowPlaying {
     /// Both directions consult this one session, including after a failed connection.
-    LWLivePlayer *_player;
+    LWPlaybackSession<LWNowPlayingSession> *_player;
     /// Only this destination receives publications and owns command registrations.
     id<LWNowPlayingOutput> _output;
-    /// This subscription shares transfers with the catalog and both player views.
-    LWArtworkLoader *_loader;
+    /// Shares covers with the app's own views.
+    id<LWNowPlayingCovers> _loader;
     /// A copied identity survives in-place edits. It is absent while stopped.
     NSString *_identifier;
     /// Incremented on each selection to invalidate an event even after returning to the same podcast.
@@ -53,18 +17,19 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
     /// Last published fields, initially absent. Mixer and audience changes can repeat them.
     NSDictionary<NSString *, id> *_published;
     /// Original and fallback for the selected channel, absent while stopped.
-    NSArray<NSURL *> *_sources;
+    NSArray *_sources;
     /// Last successful catalog generation considered for a retry, initially zero.
     NSUInteger _revision;
     /// Incremented before cancellation and delivery to invalidate queued callbacks.
     NSUInteger _attempt;
     /// Only this consumer is canceled when the cover changes. Initially absent.
-    LWArtworkRequest *_request;
+    id<LWNowPlayingCoverRequest> _request;
     /// Reused across pause and live resume. Absent until a matching image arrives.
     MPMediaItemArtwork *_artwork;
 }
 
-- (instancetype)initWithPlayer:(LWLivePlayer *)player output:(id<LWNowPlayingOutput>)output loader:(LWArtworkLoader *)loader {
+- (instancetype)initWithPlayer:(LWPlaybackSession<LWNowPlayingSession> *)player output:(id<LWNowPlayingOutput>)output
+                        loader:(id<LWNowPlayingCovers>)loader {
     self = [super init];
     if (!self) return nil;
     _player = player;
@@ -105,11 +70,11 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
     }
     if (![_identifier isEqual:channel.channelId]) {
         _identifier = channel.channelId.copy;
-        /// Force a new subscription even if a different podcast uses the same URL.
+        /// Force a new subscription even if a different podcast uses the same source.
         _sources = nil;
         [self bindSelection];
     }
-    [_output setEnabledCommands:[self availableCommands]];
+    [_output setEnabledCommands:_player.availableRemoteCommands];
     [self updateCover:channel];
     [self publish];
 }
@@ -136,41 +101,15 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
 }
 
 /**
- Match the primary action in both players. Only Stop is available while connecting.
- @returns Enabled command bits, or zero when no current channel exists.
- */
-- (LWRemoteCommands)availableCommands {
-    if (!_player.currentChannel) return 0;
-    switch (_player.status) {
-        case LWPlayerStatusPlaying:
-            return LWRemoteStop | LWRemotePause | LWRemoteToggle;
-        case LWPlayerStatusPaused:
-        case LWPlayerStatusEnded:
-            if ([_player canPlayIdentifier:_identifier]) return LWRemoteStop | LWRemotePlay | LWRemoteToggle;
-            return LWRemoteStop;
-        case LWPlayerStatusWaiting:
-            return LWRemoteStop;
-        case LWPlayerStatusUndefined:
-            return 0;
-    }
-}
-
-/**
  Recheck availability because the session can change after the event leaves the headset.
  @param command One explicit action for this selection.
  @returns Success for an accepted action, a missing item after Stop, or failure for an unavailable action.
  */
 - (MPRemoteCommandHandlerStatus)performCommand:(LWRemoteCommands)command {
     if (![_identifier isEqual:_player.currentChannel.channelId]) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
-    /// A queued Pause can arrive on either side of the recommendation. It can still cancel
-    /// automatic activation, even though the only advertised command while waiting is Stop.
-    if (command == LWRemotePause && (_player.status == LWPlayerStatusPaused || _player.isReactivatingAfterInterruption)) {
-        [_player pause];
-        return MPRemoteCommandHandlerStatusSuccess;
-    }
     /// Toggle selects the same live action that is currently available to the player views.
-    LWRemoteCommands available = [self availableCommands];
-    if (!(available & command)) return MPRemoteCommandHandlerStatusCommandFailed;
+    LWRemoteCommands available = _player.availableRemoteCommands;
+    if (!((available | _player.lateRemoteCommands) & command)) return MPRemoteCommandHandlerStatusCommandFailed;
     if (command == LWRemoteToggle) command = (available & LWRemotePause) ? LWRemotePause : LWRemotePlay;
     if (command == LWRemotePause) [_player pause];
     else if (command == LWRemoteStop) [_player stop];
@@ -211,14 +150,14 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
 
 /**
  Reuse a loaded image or a pending subscription across transport and catalog updates.
- @param channel Current podcast, whose URLs can change without a new identifier.
+ @param channel Current podcast, whose sources can change without a new identifier.
  */
 - (void)updateCover:(LWChannel *)channel {
     /// Only a new catalog publication allows retry after both sources failed.
     NSUInteger revision = _player.artworkRevision;
     if (_sources && revision == _revision) return;
     /// Preserve successful or pending work when the source list stays the same.
-    NSArray<NSURL *> *sources = LWCoverSources(channel);
+    NSArray *sources = [_loader coverSourcesForChannel:channel];
     _revision = revision;
     if ([_sources isEqualToArray:sources] && (_request || _artwork)) {
         _request.revision = revision;
@@ -232,21 +171,19 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
 }
 
 /**
- Prefer a decoded image at the current URL before joining a shared transfer.
+ Prefer a decoded image from the current source before joining a shared transfer.
  @param index Zero-based source position. Exhaustion leaves the item without artwork.
  @param allowCachedFallback A catalog thumbnail can satisfy an initial attachment without a transfer.
  */
 - (void)loadSource:(NSUInteger)index allowCachedFallback:(BOOL)allowCachedFallback {
     if (index >= _sources.count) return;
-    /// Check both cache sizes for each URL before considering a lower-priority source.
+    /// Check each source in memory before considering a lower-priority one.
     NSUInteger limit = allowCachedFallback ? _sources.count : index + 1;
     for (NSUInteger candidate = index; candidate < limit; candidate++) {
-        /// A hit for a different URL cannot identify the current original.
-        NSArray<NSURL *> *source = @[_sources[candidate]];
-        /// A differently sized image from the same URL also avoids another transfer.
-        UIImage *cached = [_loader imageForSources:source pixels:LWNowPlayingPixels] ?: [_loader previewForSources:source];
+        /// A hit for a different source cannot identify the current original.
+        MPMediaItemArtwork *cached = [_loader cachedArtworkForSource:_sources[candidate]];
         if (!cached) continue;
-        _artwork = LWMediaArtwork(cached);
+        _artwork = cached;
         [self publish];
         return;
     }
@@ -255,17 +192,17 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
     /// The loader can outlive every player surface.
     __weak LWNowPlaying *weakOwner = self;
     /// A cached failure can start the fallback synchronously before this call returns.
-    LWArtworkRequest *request = [_loader loadURL:_sources[index] pixels:LWNowPlayingPixels revision:_revision prefetch:NO completion:^(UIImage *image) {
+    id<LWNowPlayingCoverRequest> request = [_loader loadArtworkForSource:_sources[index] revision:_revision completion:^(MPMediaItemArtwork *artwork) {
         /// Only this attempt can publish or advance the candidate list.
         LWNowPlaying *owner = weakOwner;
         if (!owner || owner->_attempt != attempt) return;
         owner->_attempt++;
         owner->_request = nil;
-        if (!image) {
+        if (!artwork) {
             [owner loadSource:index + 1 allowCachedFallback:YES];
             return;
         }
-        owner->_artwork = LWMediaArtwork(image);
+        owner->_artwork = artwork;
         [owner publish];
     }];
     if (_attempt == attempt) _request = request;
