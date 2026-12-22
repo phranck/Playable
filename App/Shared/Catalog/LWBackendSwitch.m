@@ -10,12 +10,10 @@
 static NSString *const kProductionBundle = @"work.layered.playable-ios";
 /// The scheme, host and mount path must match exactly.
 static NSString *const kProductionServer = @"https://parse-server.podlive.eu/parse";
-#if DEBUG
-/// The separate preview keeps its guest in its own app container.
+/// Playable Test keeps its guest in its own app container in both build configurations.
 static NSString *const kStagingBundle = @"work.layered.playable-ios.staging";
-/// The Debug preview accepts only this exact endpoint, including the mount path.
+/// Playable Test accepts only this exact endpoint, including the mount path.
 static NSString *const kStagingServer = @"https://parse-server-staging.podlive.eu/parse";
-#endif
 
 // The position in the Backends array, which carries staging first and production second.
 typedef NS_ENUM(NSInteger, LWBackendType) {
@@ -48,7 +46,7 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
  @return `YES` for a validated iPhone staging preview or a Mac build that selects staging.
  */
 + (BOOL)isStaging {
-#if TARGET_OS_IOS && DEBUG
+#if TARGET_OS_IOS
     return [kStagingServer isEqual:self.serverUrl];
 #elif !TARGET_OS_IOS && (DEBUG || PODLIVE_STAGING)
     return YES;
@@ -69,16 +67,14 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 /**
  Validates the complete iPhone entry before exposing any field.
  @param configuration The root dictionary from `Parse.plist`. Legacy arrays are Mac only.
- @param bundleIdentifier The main bundle identifier. Only the separate Debug preview permits staging.
+ @param bundleIdentifier The main bundle identifier. Only Playable Test permits staging in either build configuration.
  @return The sole matching entry, or `nil` for an unknown bundle or invalid configuration.
  */
 + (nullable NSDictionary *)previewBackendForConfiguration:(nullable NSDictionary *)configuration
                                          bundleIdentifier:(nullable NSString *)bundleIdentifier {
     /// An unrecognized bundle has no default server, even with a complete entry.
     NSString *expectedServer = [kProductionBundle isEqual:bundleIdentifier] ? kProductionServer : nil;
-#if DEBUG
     if ([kStagingBundle isEqual:bundleIdentifier]) expectedServer = kStagingServer;
-#endif
     if (!expectedServer || ![configuration isKindOfClass:NSDictionary.class]) return nil;
     NSArray *backends = configuration[kBackendsKey];
     if (![backends isKindOfClass:NSArray.class] || backends.count != 1) return nil;

@@ -2,17 +2,25 @@
 #import "LWLivePlayer.h"
 #import "LWSpectrumLevels.h"
 #import "LWCatalogViewController.h"
+#import <math.h>
+#import <string.h>
 
 /// The mini player groups three or four adjacent FFT bands per bar.
 static const NSUInteger LWCompactBands = 21;
 /// The full player shows one FFT band or two adjacent bands per bar.
-static const NSUInteger LWFullBands = 34;
+enum { LWFullBands = 34 };
 /// Each gap spans `2.6%` of the mini analyzer width.
 static const CGFloat LWCompactBarShare = 0.454;
 /// Each gap spans `1.625%` of the full analyzer width.
 static const CGFloat LWFullBarShare = 0.4475;
-/// Both styles release a full-scale transient in about `83 ms` when silent windows follow.
-static const CGFloat LWBarFallPerSecond = 12;
+/// Reach a transient in about two frames at `60 Hz`, regardless of intervening samples.
+static const NSTimeInterval LWBarRiseDuration = 0.032;
+/// Show a quarter of the rise immediately so the first window produces visible motion.
+static const CGFloat LWInitialRise = 0.25;
+/// Each time constant leaves about `37%` of the distance to the latest reading.
+static const NSTimeInterval LWBarReleaseTime = 0.04;
+/// Snap subpixel differences to the target so silence can stop the display link.
+static const CGFloat LWBarTolerance = 0.001;
 /// Extend both ends of a centered bar without changing the measured level or peak history.
 static const CGFloat LWCenterScale = 1.2;
 /// Allow a sustained tone to span the nominal `100 ms` tap interval plus scheduling jitter.
@@ -28,6 +36,18 @@ static const CGFloat LWCompactHeight = 18;
 /// Floor marks need visible separation from their bars.
 static const CGFloat LWPeakGap = 2;
 
+/// Each group retains its own transient while subsequent windows update the release target.
+typedef struct {
+    /// Latest normalized reading, initially silent and zero again after expiration.
+    CGFloat target;
+    /// Visible level at the start of the rise, initially zero.
+    CGFloat origin;
+    /// Highest normalized reading during this rise, initially zero.
+    CGFloat peak;
+    /// Fixed completion time in seconds. Zero means no peak awaits display.
+    NSTimeInterval deadline;
+} LWBarMotion;
+
 /// Each surface holds its own grouping and subscription. No sample is synthesized for a waiting player.
 @interface LWPlayerSpectrum ()
 /// Both meters share a single tap through this session.
@@ -38,8 +58,6 @@ static const CGFloat LWPeakGap = 2;
 @property (nonatomic, strong) LWSpectrumLevels *levels;
 /// Normalized bar heights retain short peaks across windows. Empty until the first reading.
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *bands;
-/// The last measured window sets the release floor until it expires. Initially `nil`.
-@property (nonatomic, copy) NSArray<NSNumber *> *latest;
 /// Arrival time in seconds on the Core Animation clock. Zero before the first window.
 @property (nonatomic) NSTimeInterval lastSampleTime;
 /// Last envelope update in seconds. Zero after a subscription ends.
@@ -54,7 +72,10 @@ static const CGFloat LWPeakGap = 2;
 @property (nonatomic) LWSpectrumStyle style;
 @end
 
-@implementation LWPlayerSpectrum
+@implementation LWPlayerSpectrum {
+    /// The full layout bounds the number of groups. A fresh subscription starts at silence.
+    LWBarMotion _motion[LWFullBands];
+}
 
 - (instancetype)initWithPlayer:(LWLivePlayer *)player compact:(BOOL)compact {
     self = [super initWithFrame:CGRectZero];
@@ -128,7 +149,7 @@ static const CGFloat LWPeakGap = 2;
         self.updateLink = nil;
         if (self.token) [self.player removeSpectrumWatcher:self.token];
         self.token = nil;
-        self.latest = nil;
+        memset(_motion, 0, sizeof(_motion));
         self.lastSampleTime = self.lastUpdateTime = 0;
         [self.bands removeAllObjects];
         [self.levels updateWithBands:self.bands atTime:0];
@@ -148,32 +169,71 @@ static const CGFloat LWPeakGap = 2;
 }
 
 /**
- Raises each bar immediately and releases it toward the latest reading between tap deliveries.
+ Advances one bar to the delivery time before accepting a new release target.
+ @param motion Persistent state for this group. Only a display tick consumes a pending peak.
+ @param level Previously visible level between silence and full scale.
+ @param sample New normalized reading, or `nil` on a display tick.
+ @param now Monotonic time in seconds.
+ @param retention Fraction of the distance remaining while the previous reading was valid.
+ @param fade Fraction of the level remaining after expiration, or `1` for a fresh reading.
+ @returns The normalized level to draw and pass to the peak marks.
+ */
+static CGFloat LWAdvanceBar(LWBarMotion *motion, CGFloat level, NSNumber *sample, NSTimeInterval now, CGFloat retention, CGFloat fade) {
+    if (!motion->deadline) level = motion->target + (level - motion->target) * retention;
+    if (fade < 1) {
+        /// A missed display interval must not revive an expired peak on the next delivery.
+        level = (motion->deadline ? motion->peak : level) * fade;
+        motion->deadline = 0;
+        motion->target = 0;
+    }
+    if (fabs(level - motion->target) < LWBarTolerance) level = motion->target;
+    if (sample) {
+        motion->target = sample.doubleValue;
+        if (motion->deadline) {
+            motion->peak = MAX(motion->peak, motion->target);
+        } else if (motion->target > level) {
+            motion->origin = level;
+            motion->peak = motion->target;
+            motion->deadline = now + LWBarRiseDuration;
+        }
+    }
+    if (!motion->deadline) return level;
+    if (now >= motion->deadline) {
+        if (!sample) motion->deadline = 0;
+        return motion->peak;
+    }
+    /// A stronger window can raise the destination without restarting the clock.
+    CGFloat remaining = (motion->deadline - now) / LWBarRiseDuration;
+    return motion->peak - (motion->peak - motion->origin) * (1 - LWInitialRise) * remaining;
+}
+
+/**
+ Animates each grouped reading and releases it toward the latest level between tap deliveries.
  @param samples Normalized FFT bands in frequency order, or `nil` for a display update without new audio.
  @param now Monotonic seconds from the same clock for audio delivery and display updates.
  */
 - (void)updateWithSamples:(NSArray<NSNumber *> *)samples atTime:(NSTimeInterval)now {
     if (!self.token || now < self.lastUpdateTime) return;
     /// A steady or silent input needs no repeated drawing while waiting for the next window.
-    BOOL changed = NO;
-    if (samples) {
-        self.latest = [LWSpectrumLevels bands:samples groupedInto:self.compact ? LWCompactBands : LWFullBands];
-        self.lastSampleTime = now;
-        changed = self.bands.count != self.latest.count;
-        if (changed) self.bands = self.latest.mutableCopy;
+    NSArray<NSNumber *> *readings = samples ? [LWSpectrumLevels bands:samples groupedInto:self.compact ? LWCompactBands : LWFullBands] : nil;
+    BOOL changed = readings && self.bands.count != readings.count;
+    if (changed) {
+        /// A different grouping has no corresponding motion or visible heights.
+        memset(_motion, 0, sizeof(_motion));
+        [self.bands removeAllObjects];
+        while (self.bands.count < readings.count) [self.bands addObject:@0];
     }
-    /// With no new audio, the last window also falls once its validity interval ends.
-    CGFloat expiredFall = LWBarFallPerSecond * MAX(0, now - self.lastSampleTime - LWReadingLifetime);
-    /// Elapsed time keeps the release independent of refresh rate and the number of queued windows.
-    CGFloat fall = LWBarFallPerSecond * (now - self.lastUpdateTime);
+    /// Split the elapsed time at expiration so a delayed frame decays toward silence only after that boundary.
+    NSTimeInterval expiry = self.lastSampleTime + LWReadingLifetime;
+    CGFloat retention = exp(-MAX(0, MIN(now, expiry) - self.lastUpdateTime) / LWBarReleaseTime);
+    CGFloat fade = exp(-MAX(0, now - MAX(expiry, self.lastUpdateTime)) / LWBarReleaseTime);
+    if (samples) self.lastSampleTime = now;
     self.lastUpdateTime = now;
     /// Once every bar and visible mark reaches silence, only fresh samples can restart the link.
     BOOL moving = NO;
     for (NSUInteger index = 0; index < self.bands.count; index++) {
-        /// A steady input stays level across display updates within the tap interval.
-        CGFloat floorLevel = MAX(0, self.latest[index].doubleValue - expiredFall);
         CGFloat previous = self.bands[index].doubleValue;
-        CGFloat level = MAX(floorLevel, previous - fall);
+        CGFloat level = LWAdvanceBar(&_motion[index], previous, readings[index], now, retention, fade);
         if (level != previous) {
             self.bands[index] = @(level);
             changed = YES;
