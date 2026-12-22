@@ -238,6 +238,11 @@ static const CGFloat LWAccessoryGap = 8;
     return self;
 }
 
+- (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites {
+    self.favorites = favorites;
+    return [self catalogTabsWithPlayer:player];
+}
+
 - (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player {
     if (!player) return self.catalogTabs;
     self.listenAction = ^UIAction *(LWChannel *channel) {
@@ -261,9 +266,12 @@ static const CGFloat LWAccessoryGap = 8;
 
 - (UITabBarController *)catalogTabs {
     /// Keep a single selection even when the same podcast is open in several navigation stacks.
-    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
-    // A detached preview can initialize its local listener before its first catalog request.
-    if (self.catalog.liveChannels || !self.defaults) [favorites reload];
+    LWPodcastFavorites *favorites = self.favorites;
+    if (!favorites) {
+        /// Detached previews and standalone callers have no application session.
+        favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
+        if (self.catalog.liveChannels || !self.defaults) [favorites reload];
+    }
     /// The tab order and symbols follow the iPhone catalog mockups.
     NSArray *titles = @[NSLocalizedString(@"Podcasts", @"Catalog tab"), NSLocalizedString(@"Favorites", @"Followed podcasts tab"),
                         NSLocalizedString(@"Search", @"Search tab")];
