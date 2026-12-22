@@ -165,10 +165,35 @@
 - (NSArray<LWChannel *> *)liveChannels { return self.published; }
 @end
 
+/// Feed observed levels to the real sender without opening a group.
+@interface LWAirPlayOutput (AirPlayFixture)
+- (void)publishObservedSessionVolumes:(NSDictionary<NSString *, NSNumber *> *)volumes groupVolume:(nullable NSNumber *)groupVolume;
+@end
+
+/// Row of the sheet, filled by the page and never shown.
+@interface LWAirPlayCell : UITableViewCell
+@property (nonatomic, copy) NSString *item;
+@property (nonatomic, readonly, nullable) UISlider *slider;
+@end
+
 /// Read the page without rendering it.
 @interface LWAirPlayViewController (AirPlayFixture)
 @property (nonatomic, readonly) UITableViewDiffableDataSource<NSString *, NSString *> *rows;
 @property (nonatomic, readonly) UIVisualEffectView *groupBar;
+@property (nonatomic, readonly) UISlider *groupSlider;
+- (void)updateCell:(LWAirPlayCell *)cell;
+@end
+
+/// Keeps the text of every message instead of presenting it.
+@interface LWSilentPage : LWAirPlayViewController
+@property (nonatomic, strong) NSMutableArray<NSString *> *messages;
+@end
+
+@implementation LWSilentPage
+- (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^)(void))completion {
+    if (!self.messages) self.messages = NSMutableArray.new;
+    [self.messages addObject:((UIAlertController *)controller).message ?: @""];
+}
 @end
 
 /// Read the slider without extending the public panel.
@@ -233,6 +258,24 @@
     XCTestExpectation *drained = [self expectationWithDescription:@"Main queue"];
     dispatch_async(dispatch_get_main_queue(), ^{ [drained fulfill]; });
     [self waitForExpectations:@[drained] timeout:1];
+}
+
+/// @returns A page that has appeared and lists both speakers.
+- (LWSilentPage *)pageForPlayer:(LWSilentPlayer *)player {
+    LWSilentPage *page = [[LWSilentPage alloc] initWithPlayer:player];
+    [page loadViewIfNeeded];
+    [page beginAppearanceTransition:YES animated:NO];
+    [page endAppearanceTransition];
+    [((LWSilentDestination *)player.airPlay).browsers.lastObject report:@[self.kitchen, self.office]];
+    return page;
+}
+
+/// @returns The row as the page would fill it now.
+- (LWAirPlayCell *)cell:(NSString *)item on:(LWAirPlayViewController *)page {
+    LWAirPlayCell *cell = [[LWAirPlayCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.item = item;
+    [page updateCell:cell];
+    return cell;
 }
 
 /// @returns A player with two live podcasts that never opens a connection.
@@ -357,6 +400,43 @@
     XCTAssertEqualObjects(self.failures, @[@(LWAirPlayFailureLost)]);
 }
 
+- (void)testFailedRemovalKeepsMember {
+    LWSilentOutput *output = [self connectGroup];
+    [self.destination toggleReceiver:self.office];
+    [output answer:[self error:LWAirPlayOutputErrorSenderFailed]];
+    XCTAssertNil(self.destination.pending);
+    XCTAssertEqualObjects(self.destination.selected, (@[self.kitchen, self.office]));
+    XCTAssertFalse(output.closed);
+    XCTAssertEqualObjects(self.failures, @[@(LWAirPlayFailureRemoval)]);
+}
+
+/// The sender no longer knows a lost speaker, so its removal fails although the speaker is gone.
+- (void)testSpeakerLostDuringRemovalIsReportedOnce {
+    LWSilentOutput *output = [self connectGroup];
+    [self.destination toggleReceiver:self.office];
+    output.receiverLostHandler(self.office.identifier);
+    [output answer:[self error:LWAirPlayOutputErrorSenderFailed]];
+    XCTAssertNil(self.destination.pending);
+    XCTAssertEqualObjects(self.destination.selected, @[self.kitchen]);
+    XCTAssertEqualObjects(self.failures, @[@(LWAirPlayFailureLost)]);
+}
+
+- (void)testSpeakerEndingBeforeItsLevelIsRestoredKeepsPhone {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    [self.defaults setFloat:0.25f forKey:@"AirPlayVolume.kitchen"];
+    __block NSUInteger routes = 0;
+    self.destination.routeChanged = ^{ routes++; };
+    LWSilentOutput *output = [self connect:self.kitchen to:self.destination];
+    output.endedHandler();
+    [output answerWrite:nil];
+    [self drainMainQueue];
+    XCTAssertFalse(self.destination.isActive);
+    XCTAssertNil(self.destination.pending);
+    XCTAssertTrue(output.closed);
+    XCTAssertEqual(routes, 0);
+    XCTAssertEqualObjects(self.failures, @[@(LWAirPlayFailureConnection)]);
+}
+
 // MARK: - Search
 
 - (void)testSearchReportsItsStates {
@@ -458,6 +538,77 @@
     XCTAssertNil([self.defaults objectForKey:@"AirPlayVolume.kitchen"]);
 }
 
+/// A second speaker without a level leaves the first one's equal and removes only the average.
+- (void)testUnreadableMemberLevelRemovesGroupLevel {
+    LWAirPlayOutput *output = [[LWAirPlayOutput alloc] initWithReceivers:@[self.kitchen, self.office] senderName:@"Test"];
+    __block NSUInteger reports = 0;
+    output.volumeChangedHandler = ^(NSDictionary<NSString *, NSNumber *> *volumes, NSNumber *group) { reports++; };
+    [output publishObservedSessionVolumes:@{@"kitchen": @0.5f} groupVolume:@0.5f];
+    XCTAssertNotNil(output.groupVolume);
+    XCTAssertNoThrow([output publishObservedSessionVolumes:@{@"kitchen": @0.5f} groupVolume:nil]);
+    XCTAssertNil(output.groupVolume);
+    XCTAssertNotNil(output.speakerVolumes[@"kitchen"]);
+    XCTAssertEqual(reports, 2);
+    [output publishObservedSessionVolumes:@{@"kitchen": @0.5f} groupVolume:nil];
+    XCTAssertEqual(reports, 2);
+}
+
+- (void)testGroupLevelSavesEveryMemberAcrossRouteSwitches {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    LWSilentOutput *output = [self connectGroup];
+    output.levels = @{@"kitchen": @0.25f, @"office": @0.75f};
+    output.average = @0.5f;
+    [self.destination setVolume:0.5f forIdentifier:nil];
+    XCTAssertNil([self.defaults objectForKey:@"AirPlayVolume.kitchen"]);
+    [output answerWrite:nil];
+
+    [self.destination returnToPhone];
+    LWSilentOutput *next = [self connect:self.kitchen to:self.destination];
+    XCTAssertEqualObjects(next.writes, (@[@[@"kitchen", @0.25f]]));
+    [next answerWrite:nil];
+    [self drainMainQueue];
+    [self.destination returnToPhone];
+    XCTAssertEqual([self.defaults floatForKey:@"AirPlayVolume.kitchen"], 0.25f);
+    XCTAssertEqual([self.defaults floatForKey:@"AirPlayVolume.office"], 0.75f);
+}
+
+- (void)testAddedMemberReceivesItsSavedLevel {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    [self.defaults setFloat:0.25f forKey:@"AirPlayVolume.office"];
+    LWSilentOutput *output = [self connectGroup];
+    XCTAssertEqual(self.destination.selected.count, 2);
+    XCTAssertEqualObjects(output.writes, (@[@[@"office", @0.25f]]));
+}
+
+- (void)testPodcastChangeDuringConnectionRestoresItsLevels {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
+    [self.defaults setFloat:0.25f forKey:@"AirPlayVolume.first.kitchen"];
+    [self.defaults setFloat:0.75f forKey:@"AirPlayVolume.second.kitchen"];
+    [self.destination adoptChannel:@"first"];
+    LWSilentOutput *output = [self connect:self.kitchen to:self.destination];
+    [self.destination adoptChannel:@"second"];
+    [output answerWrite:nil];
+    [self drainMainQueue];
+    XCTAssertTrue(self.destination.isActive);
+    XCTAssertEqualObjects(output.writes, (@[@[@"kitchen", @0.25f], @[@"kitchen", @0.75f]]));
+    XCTAssertEqual([self.defaults floatForKey:@"AirPlayVolume.first.kitchen"], 0.25f);
+    XCTAssertEqual([self.defaults floatForKey:@"AirPlayVolume.second.kitchen"], 0.75f);
+}
+
+- (void)testLateConfirmationBelongsToPreviousPodcast {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
+    [self.destination adoptChannel:@"first"];
+    LWSilentOutput *output = [self connect:self.kitchen to:self.destination];
+    output.levels = @{@"kitchen": @0.5f};
+    [self.destination setVolume:0.5f forIdentifier:@"kitchen"];
+    [self.destination setVolume:0.75f forIdentifier:@"kitchen"];
+    [self.destination adoptChannel:@"second"];
+    [output answerWrite:nil];
+    XCTAssertEqual(output.writes.count, 1);
+    XCTAssertEqual([self.defaults floatForKey:@"AirPlayVolume.first.kitchen"], 0.5f);
+    XCTAssertNil([self.defaults objectForKey:@"AirPlayVolume.second.kitchen"]);
+}
+
 // MARK: - Playback
 
 - (void)testRouteSwitchKeepsOneStream {
@@ -509,6 +660,44 @@
     XCTAssertEqual(player.streams.count, 2);
     XCTAssertTrue(player.streams.lastObject.isLocalOutputSilenced);
     XCTAssertEqual(output.requests, 1);
+    [player stop];
+}
+
+- (void)testPauseDiscardsHeldAudioBeforeResume {
+    LWSilentPlayer *player = self.silentPlayer;
+    [player requestIdentifier:@"first"];
+    player.streams.lastObject.statusHandler(LWAudioStreamStatusPlaying, nil);
+    [self connect:self.kitchen to:(LWSilentDestination *)player.airPlay];
+    [player.log removeAllObjects];
+    [player pause];
+    XCTAssertEqualObjects(player.log, (@[@"stop", @"discard"]));
+    [player resumeLive];
+    XCTAssertEqualObjects(player.log.lastObject, @"play");
+    XCTAssertEqual([player.log indexOfObject:@"play"], player.log.count - 1);
+    XCTAssertNotNil(player.streams.lastObject.audioHandler);
+    [player stop];
+}
+
+- (void)testRouteChangedDuringPauseAppliesOnResume {
+    LWSilentPlayer *player = self.silentPlayer;
+    LWSilentDestination *destination = (LWSilentDestination *)player.airPlay;
+    [player requestIdentifier:@"first"];
+    player.streams.lastObject.statusHandler(LWAudioStreamStatusPlaying, nil);
+    [player pause];
+    LWSilentOutput *output = [self connect:self.kitchen to:destination];
+    XCTAssertEqual(player.streams.count, 1);
+    [player resumeLive];
+    XCTAssertEqual(player.streams.count, 2);
+    XCTAssertTrue(player.streams.lastObject.isLocalOutputSilenced);
+
+    player.streams.lastObject.statusHandler(LWAudioStreamStatusPlaying, nil);
+    [player pause];
+    output.endedHandler();
+    XCTAssertEqual(player.status, LWPlayerStatusPaused);
+    [player resumeLive];
+    XCTAssertEqual(player.streams.count, 3);
+    XCTAssertFalse(player.streams.lastObject.isLocalOutputSilenced);
+    XCTAssertNil(player.streams.lastObject.audioHandler);
     [player stop];
 }
 
@@ -595,6 +784,84 @@
     [destination.outputs.lastObject answer:nil];
     XCTAssertTrue(page.groupBar.hidden);
     XCTAssertEqual(page.additionalSafeAreaInsets.bottom, 0);
+    [page beginAppearanceTransition:NO animated:NO];
+    [page endAppearanceTransition];
+}
+
+- (void)testSheetShowsConnectingAndDisconnecting {
+    LWSilentPlayer *player = self.silentPlayer;
+    LWSilentDestination *destination = (LWSilentDestination *)player.airPlay;
+    LWSilentPage *page = [self pageForPlayer:player];
+    [destination toggleReceiver:self.kitchen];
+    LWAirPlayCell *kitchen = [self cell:@"receiver:kitchen" on:page];
+    XCTAssertEqualObjects(kitchen.accessibilityValue, @"Connecting…");
+    XCTAssertTrue([kitchen.accessoryView isKindOfClass:UIActivityIndicatorView.class]);
+    XCTAssertTrue([self cell:@"receiver:office" on:page].accessibilityTraits & UIAccessibilityTraitNotEnabled);
+    XCTAssertTrue([self cell:@"phone" on:page].accessibilityTraits & UIAccessibilityTraitSelected);
+
+    LWSilentOutput *output = destination.outputs.lastObject;
+    [output answer:nil];
+    XCTAssertTrue([self cell:@"receiver:kitchen" on:page].accessibilityTraits & UIAccessibilityTraitSelected);
+    XCTAssertFalse([self cell:@"phone" on:page].accessibilityTraits & UIAccessibilityTraitSelected);
+    [destination toggleReceiver:self.office];
+    [output answer:nil];
+    [destination toggleReceiver:self.office];
+    XCTAssertEqualObjects([self cell:@"receiver:office" on:page].accessibilityValue, @"Disconnecting…");
+
+    output.endedHandler();
+    XCTAssertTrue([self cell:@"phone" on:page].accessibilityTraits & UIAccessibilityTraitSelected);
+    XCTAssertFalse([self cell:@"receiver:kitchen" on:page].accessibilityTraits & UIAccessibilityTraitSelected);
+    [page beginAppearanceTransition:NO animated:NO];
+    [page endAppearanceTransition];
+}
+
+- (void)testSheetDisablesUnavailableLevels {
+    LWSilentPlayer *player = self.silentPlayer;
+    LWSilentDestination *destination = (LWSilentDestination *)player.airPlay;
+    LWSilentPage *page = [self pageForPlayer:player];
+    LWSilentOutput *output = [self connect:self.kitchen to:destination];
+    [destination toggleReceiver:self.office];
+    [output answer:nil];
+    output.levels = @{@"kitchen": @0.5f};
+    output.volumeChangedHandler(output.levels, nil);
+    XCTAssertTrue([self cell:@"volume:kitchen" on:page].slider.enabled);
+    XCTAssertEqual([self cell:@"volume:kitchen" on:page].slider.value, 0.5f);
+    for (UISlider *slider in @[[self cell:@"volume:office" on:page].slider, page.groupSlider]) {
+        XCTAssertFalse(slider.enabled);
+        XCTAssertEqualObjects(slider.accessibilityValue, @"Not available");
+    }
+
+    output.levels = @{@"kitchen": @0.5f, @"office": @0.25f};
+    output.average = @0.375f;
+    output.volumeChangedHandler(output.levels, output.average);
+    XCTAssertTrue([self cell:@"volume:office" on:page].slider.enabled);
+    XCTAssertTrue(page.groupSlider.enabled);
+    XCTAssertEqual(page.groupSlider.value, 0.375f);
+    [page beginAppearanceTransition:NO animated:NO];
+    [page endAppearanceTransition];
+}
+
+- (void)testSheetNamesEveryFailure {
+    LWSilentPlayer *player = self.silentPlayer;
+    LWSilentDestination *destination = (LWSilentDestination *)player.airPlay;
+    LWSilentPage *page = [self pageForPlayer:player];
+    [destination toggleReceiver:self.kitchen];
+    [destination.outputs.lastObject answer:[self error:LWAirPlayOutputErrorPairingRefused]];
+    XCTAssertEqualObjects(page.messages.lastObject, self.kitchen.refusalMessage);
+    [destination toggleReceiver:self.kitchen];
+    [destination.outputs.lastObject answer:[self error:LWAirPlayOutputErrorUnreachable]];
+    XCTAssertEqualObjects(page.messages.lastObject, self.kitchen.connectionFailureMessage);
+
+    LWSilentOutput *output = [self connect:self.kitchen to:destination];
+    [destination toggleReceiver:self.office];
+    [output answer:nil];
+    [destination toggleReceiver:self.office];
+    [output answer:[self error:LWAirPlayOutputErrorSenderFailed]];
+    XCTAssertEqualObjects(page.messages.lastObject, self.office.removalFailureMessage);
+    output.endedHandler();
+    XCTAssertEqual(page.messages.count, 4);
+    XCTAssertTrue([page.messages.lastObject containsString:@"Kitchen"]);
+    XCTAssertTrue([page.messages.lastObject containsString:@"Office"]);
     [page beginAppearanceTransition:NO animated:NO];
     [page endAppearanceTransition];
 }

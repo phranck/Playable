@@ -346,8 +346,10 @@ static const float kAirPlayQuietestDecibels = -30.0f;
         display[identifier] = @([LWAirPlayOutput volumeForSessionVolume:volumes[identifier].floatValue]);
     }
     let average = groupVolume ? @([LWAirPlayOutput volumeForSessionVolume:groupVolume.floatValue]) : nil;
+    /// A member without a readable level removes the average but leaves the other levels equal.
+    /// `isEqualToNumber:` raises an exception for `nil`, `isEqual:` does not.
     if ([self.speakerVolumes isEqualToDictionary:display] &&
-        (self.groupVolume == average || [self.groupVolume isEqualToNumber:average])) return;
+        (self.groupVolume == average || [self.groupVolume isEqual:average])) return;
     self.speakerVolumes = display;
     self.groupVolume = average;
     if (self.volumeChangedHandler) self.volumeChangedHandler(self.speakerVolumes, self.groupVolume);

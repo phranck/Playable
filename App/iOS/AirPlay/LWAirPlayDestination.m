@@ -280,7 +280,8 @@ static NSString *const LWGroupKey = @"";
             return;
         }
         [destination publish];
-        if (error) [destination reportFailure:LWAirPlayFailureRemoval receivers:@[receiver]];
+        /// A speaker lost meanwhile has been reported already and no longer plays.
+        if (error && [destination.selected containsObject:receiver]) [destination reportFailure:LWAirPlayFailureRemoval receivers:@[receiver]];
     }];
 }
 
