@@ -477,6 +477,11 @@
 				Player/LWPlayerPanel.m,
 				Player/LWPlayerSpectrum.m,
 				Player/Playback.xcstrings,
+				Settings/LWAppearanceViewController.m,
+				Settings/LWLanguageViewController.m,
+				Settings/LWSettingsPreferences.m,
+				Settings/LWSettingsViewController.m,
+				Settings/Settings.xcstrings,
 			);
 			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
 		};

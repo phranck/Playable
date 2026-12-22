@@ -1,0 +1,285 @@
+#import <XCTest/XCTest.h>
+#import "LWSettingsPreferences.h"
+#import "LWSettingsViewController.h"
+#import "LWAppearanceViewController.h"
+#import "LWLanguageViewController.h"
+
+/// The test checks the override in the suite's persistent domain, excluding inherited languages.
+static NSString *const LWLanguageOverride = @"AppleLanguages";
+/// Three theme choices, two cover modes, three player colors and two foreground modes.
+static const NSUInteger LWPreviewCount = 10;
+
+/// Every test owns a unique suite. No window, app delegate, account or audio service is needed.
+@interface LWSettingsTests : XCTestCase
+/// Used to reopen the same installation with fresh defaults and preferences objects.
+@property (nonatomic, copy) NSString *suite;
+/// Initial preferences for the test.
+@property (nonatomic, strong) LWSettingsPreferences *preferences;
+@end
+
+@implementation LWSettingsTests
+
+- (void)setUp {
+    [super setUp];
+    NSString *suite = [NSString stringWithFormat:@"%@.%@", NSStringFromClass(self.class), NSUUID.UUID.UUIDString];
+    self.suite = suite;
+    self.preferences = [self reopen];
+    NSUserDefaults *defaults = self.preferences.defaults;
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+}
+
+/// Reconstruct both layers so an in-memory selection alone cannot satisfy a relaunch assertion.
+- (LWSettingsPreferences *)reopen {
+    NSUserDefaults *store = [[NSUserDefaults alloc] initWithSuiteName:self.suite];
+    return [[LWSettingsPreferences alloc] initWithDefaults:store];
+}
+
+/// The example in the mockup has a dynamic player. A new installation starts with no tint.
+- (void)testMacDefaultsOnFirstLaunch {
+    XCTAssertEqual(self.preferences.interfaceStyle, UIUserInterfaceStyleUnspecified);
+    XCTAssertFalse(self.preferences.grayscaleCovers);
+    XCTAssertEqual(self.preferences.playerColor, LWSettingsPlayerColorNone);
+    XCTAssertFalse(self.preferences.tintsPlayerDecorations);
+    XCTAssertTrue(self.preferences.defaults.showsSpectrumAnalyzer);
+    XCTAssertEqual(self.preferences.defaults.spectrumStyle, LWSpectrumStyleFromTheFloor);
+    XCTAssertEqual(self.preferences.language, LWSettingsLanguageSystem);
+    XCTAssertEqual([self.preferences.defaults persistentDomainForName:self.suite].count, 0U);
+}
+
+/// Each combination survives reopening without resetting another group.
+- (void)testAppearanceChoicesPersistIndependently {
+    for (NSNumber *style in @[@(UIUserInterfaceStyleDark), @(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleUnspecified)]) {
+        self.preferences.interfaceStyle = style.integerValue;
+        for (NSNumber *color in @[@(LWSettingsPlayerColorDynamic), @(LWSettingsPlayerColorSystem), @(LWSettingsPlayerColorNone)]) {
+            self.preferences.playerColor = color.integerValue;
+            for (NSNumber *gray in @[@YES, @NO]) {
+                self.preferences.grayscaleCovers = gray.boolValue;
+                for (NSNumber *tinted in @[@YES, @NO]) {
+                    self.preferences.tintsPlayerDecorations = tinted.boolValue;
+                    LWSettingsPreferences *fresh = [self reopen];
+                    XCTAssertEqual(fresh.interfaceStyle, style.integerValue);
+                    XCTAssertEqual(fresh.playerColor, color.integerValue);
+                    XCTAssertEqual(fresh.grayscaleCovers, gray.boolValue);
+                    XCTAssertEqual(fresh.tintsPlayerDecorations, tinted.boolValue);
+                    XCTAssertTrue(fresh.defaults.showsSpectrumAnalyzer);
+                }
+            }
+        }
+    }
+}
+
+/// Observers can read the stored value synchronously. A repeated choice produces no duplicate event.
+- (void)testAppearanceChangeIsScopedToTheInjectedStore {
+    __block NSUInteger changes = 0;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    id token = [center addObserverForName:LWSettingsAppearanceDidChangeNotification object:self.preferences.defaults queue:nil
+                              usingBlock:^(NSNotification *event) {
+        LWSettingsPreferences *current = [[LWSettingsPreferences alloc] initWithDefaults:event.object];
+        XCTAssertEqual(current.playerColor, LWSettingsPlayerColorSystem);
+        changes++;
+    }];
+    [self addTeardownBlock:^{ [center removeObserver:token]; }];
+    self.preferences.playerColor = LWSettingsPlayerColorSystem;
+    self.preferences.playerColor = LWSettingsPlayerColorSystem;
+    XCTAssertEqual(changes, 1U);
+}
+
+/// Check the exact array that the app requests at launch and the absence of an override for System.
+- (void)testLanguageSelectionAndSystemFallbackAfterRelaunch {
+    LWLanguageViewController *page = [[LWLanguageViewController alloc] initWithPreferences:self.preferences];
+    UITableView *table = page.tableView;
+    NSArray *names = @[@"System", @"Deutsch", @"English"];
+    XCTAssertEqual([table numberOfRowsInSection:0], (NSInteger)names.count);
+    XCTAssertTrue([page tableView:table titleForFooterInSection:0].length > 0);
+    for (NSNumber *choice in @[@(LWSettingsLanguageGerman), @(LWSettingsLanguageEnglish), @(LWSettingsLanguageSystem)]) {
+        NSIndexPath *path = [NSIndexPath indexPathForRow:choice.integerValue inSection:0];
+        [page tableView:table didSelectRowAtIndexPath:path];
+        LWSettingsPreferences *fresh = [self reopen];
+        XCTAssertEqual(fresh.language, choice.integerValue);
+        NSDictionary *domain = [fresh.defaults persistentDomainForName:self.suite];
+        if (fresh.language == LWSettingsLanguageSystem) {
+            XCTAssertNil(domain[LWLanguageOverride]);
+        } else {
+            NSString *identifier = fresh.language == LWSettingsLanguageGerman ? @"de" : @"en";
+            XCTAssertEqualObjects(domain[LWLanguageOverride], @[identifier]);
+        }
+        LWLanguageViewController *reopened = [[LWLanguageViewController alloc] initWithPreferences:fresh];
+        for (NSUInteger index = 0; index < names.count; index++) {
+            NSIndexPath *row = [NSIndexPath indexPathForRow:index inSection:0];
+            UITableViewCell *cell = [reopened tableView:reopened.tableView cellForRowAtIndexPath:row];
+            UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+            XCTAssertEqualObjects(content.text, names[index]);
+            XCTAssertEqual(cell.accessoryType, row.row == path.row ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone);
+        }
+    }
+}
+
+/**
+ Finds the mounted controls by their actual target in display order.
+ @param view Root or nested content container.
+ @param target Controller that owns the registered actions.
+ @param controls Collected choices followed by the analyzer switch.
+ */
+- (void)collectControlsIn:(UIView *)view target:(UIViewController *)target into:(NSMutableArray<UIControl *> *)controls {
+    if ([view isKindOfClass:UIControl.class] && [((UIControl *)view).allTargets containsObject:target]) {
+        [controls addObject:(UIControl *)view];
+        return;
+    }
+    NSArray *children = [view isKindOfClass:UIStackView.class] ? ((UIStackView *)view).arrangedSubviews : view.subviews;
+    for (UIView *child in children) [self collectControlsIn:child target:target into:controls];
+}
+
+/**
+ A hostless test has no UIApplication to dispatch target actions. Invoke the selector registered by the page.
+ @param control The mounted preview or switch.
+ @param page The expected action receiver.
+ @param event A tap or a switch value change.
+ */
+- (void)activate:(UIControl *)control on:(LWAppearanceViewController *)page event:(UIControlEvents)event {
+    NSArray<NSString *> *actions = [control actionsForTarget:page forControlEvent:event];
+    XCTAssertTrue(control.enabled);
+    XCTAssertEqual(actions.count, 1U);
+    if (!control.enabled || actions.count != 1) return;
+    SEL action = NSSelectorFromString(actions.firstObject);
+    NSMethodSignature *signature = [page methodSignatureForSelector:action];
+    const NSUInteger senderIndex = 2;
+    XCTAssertEqual(signature.numberOfArguments, senderIndex + 1);
+    if (signature.numberOfArguments != senderIndex + 1) return;
+    NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+    invocation.selector = action;
+    [invocation setArgument:&control atIndex:senderIndex];
+    [invocation invokeWithTarget:page];
+}
+
+/// Validate all ten preview bindings, including Auto at the end of the first row.
+- (void)testGraphicalChoicesUpdateSelectionAndStoredValues {
+    LWAppearanceViewController *page = [[LWAppearanceViewController alloc] initWithPreferences:self.preferences];
+    NSMutableArray<UIControl *> *controls = NSMutableArray.new;
+    [self collectControlsIn:page.view target:page into:controls];
+    XCTAssertEqual(controls.count, LWPreviewCount + 1);
+    if (controls.count != LWPreviewCount + 1) return;
+    NSArray *initial = @[@NO, @NO, @YES, @YES, @NO, @YES, @NO, @NO, @YES, @NO];
+    for (NSUInteger index = 0; index < LWPreviewCount; index++) {
+        UIControl *control = controls[index];
+        XCTAssertEqual(control.selected, [initial[index] boolValue]);
+        XCTAssertTrue(control.accessibilityLabel.length > 0);
+        XCTAssertTrue((control.accessibilityTraits & UIAccessibilityTraitButton) != 0);
+    }
+    /// Visit the initial selections again after selecting their alternatives.
+    for (NSUInteger step = 0; step < 2 * LWPreviewCount; step++) {
+        NSUInteger index = step % LWPreviewCount;
+        UIControl *control = controls[index];
+        [self activate:control on:page event:UIControlEventTouchUpInside];
+        XCTAssertTrue(control.selected);
+        XCTAssertTrue((control.accessibilityTraits & UIAccessibilityTraitSelected) != 0);
+        NSUInteger selected = 0;
+        for (UIControl *peer in ((UIStackView *)control.superview).arrangedSubviews) {
+            if (peer.selected) selected++;
+        }
+        XCTAssertEqual(selected, 1U);
+        LWSettingsPreferences *stored = [self reopen];
+        NSArray *matches = @[@(stored.interfaceStyle == UIUserInterfaceStyleLight), @(stored.interfaceStyle == UIUserInterfaceStyleDark),
+                             @(stored.interfaceStyle == UIUserInterfaceStyleUnspecified), @(!stored.grayscaleCovers), @(stored.grayscaleCovers),
+                             @(stored.playerColor == LWSettingsPlayerColorNone), @(stored.playerColor == LWSettingsPlayerColorDynamic),
+                             @(stored.playerColor == LWSettingsPlayerColorSystem), @(!stored.tintsPlayerDecorations), @(stored.tintsPlayerDecorations)];
+        XCTAssertTrue([matches[index] boolValue]);
+    }
+}
+
+/// The analyzer switch must use the shared playback property without changing the saved style.
+- (void)testAnalyzerSwitchPreservesStyleAcrossRelaunch {
+    self.preferences.defaults.spectrumStyle = LWSpectrumStyleFromTheMiddle;
+    for (NSNumber *enabled in @[@NO, @YES]) {
+        LWAppearanceViewController *page = [[LWAppearanceViewController alloc] initWithPreferences:[self reopen]];
+        NSMutableArray<UIControl *> *controls = NSMutableArray.new;
+        [self collectControlsIn:page.view target:page into:controls];
+        UISwitch *toggle = (UISwitch *)controls.lastObject;
+        XCTAssertTrue([toggle isKindOfClass:UISwitch.class]);
+        if (![toggle isKindOfClass:UISwitch.class]) return;
+        XCTAssertNotEqual(toggle.on, enabled.boolValue);
+        toggle.on = enabled.boolValue;
+        [self activate:toggle on:page event:UIControlEventValueChanged];
+        NSUserDefaults *fresh = [self reopen].defaults;
+        XCTAssertEqual(fresh.showsSpectrumAnalyzer, enabled.boolValue);
+        XCTAssertEqual(fresh.spectrumStyle, LWSpectrumStyleFromTheMiddle);
+    }
+}
+
+/// Without external flows, only Appearance and Language remain. Both push onto the same stack.
+- (void)testMissingDestinationsLeaveOnlyTheBuiltInPages {
+    self.preferences.interfaceStyle = UIUserInterfaceStyleDark;
+    self.preferences.language = LWSettingsLanguageGerman;
+    LWSettingsViewController *root = [[LWSettingsViewController alloc] initWithDefaults:self.preferences.defaults
+        username:nil presentAccount:nil audio:nil about:nil acknowledgments:nil];
+    UINavigationController *sheet = root.settingsSheet;
+    XCTAssertEqual(sheet.overrideUserInterfaceStyle, UIUserInterfaceStyleDark);
+    XCTAssertEqual(root.tableView.numberOfSections, 1);
+    NSArray *pages = @[LWAppearanceViewController.class, LWLanguageViewController.class];
+    XCTAssertEqual([root.tableView numberOfRowsInSection:0], (NSInteger)pages.count);
+    for (NSUInteger index = 0; index < pages.count; index++) {
+        NSIndexPath *path = [NSIndexPath indexPathForRow:index inSection:0];
+        UITableViewCell *cell = [root tableView:root.tableView cellForRowAtIndexPath:path];
+        UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
+        XCTAssertNotNil(content.image);
+        if (pages[index] == LWLanguageViewController.class) XCTAssertEqualObjects(content.secondaryText, @"Deutsch");
+        [root tableView:root.tableView didSelectRowAtIndexPath:path];
+        XCTAssertTrue([sheet.topViewController isKindOfClass:pages[index]]);
+        [sheet popViewControllerAnimated:NO];
+    }
+}
+
+/// The existing account presenter owns the modal. Injected pages use the settings stack only on demand.
+- (void)testAccountRefreshAndInjectedDestinations {
+    __block NSString *username = nil;
+    __block UIViewController *presenter = nil;
+    __block NSUInteger audioRequests = 0;
+    UIViewController *audio = UIViewController.new;
+    UIViewController *about = UIViewController.new;
+    UIViewController *credits = UIViewController.new;
+    LWSettingsViewController *root = [[LWSettingsViewController alloc] initWithDefaults:self.preferences.defaults
+        username:^{ return username; } presentAccount:^(UIViewController *source, dispatch_block_t refresh) {
+            presenter = source;
+            username = @"listener";
+            refresh();
+        } audio:^{ audioRequests++; return audio; } about:^{ return about; } acknowledgments:^{ return credits; }];
+    UINavigationController *sheet = root.settingsSheet;
+    XCTAssertEqual(root.tableView.numberOfSections, 3);
+    XCTAssertEqual([root.tableView numberOfRowsInSection:0], 1);
+    XCTAssertEqual([root.tableView numberOfRowsInSection:1], 3);
+    XCTAssertEqual([root.tableView numberOfRowsInSection:2], 2);
+    NSIndexPath *account = [NSIndexPath indexPathForRow:0 inSection:0];
+    UITableViewCell *signedOut = [root tableView:root.tableView cellForRowAtIndexPath:account];
+    UIListContentConfiguration *detail = (UIListContentConfiguration *)signedOut.contentConfiguration;
+    XCTAssertTrue(detail.secondaryText.length > 0);
+    [root tableView:root.tableView didSelectRowAtIndexPath:account];
+    XCTAssertEqual(presenter, root);
+    presenter = nil;
+    XCTAssertEqual(sheet.topViewController, root);
+    UITableViewCell *signedIn = [root tableView:root.tableView cellForRowAtIndexPath:account];
+    XCTAssertEqualObjects(((UIListContentConfiguration *)signedIn.contentConfiguration).secondaryText, username);
+    XCTAssertEqual(audioRequests, 0U);
+    NSArray *paths = @[[NSIndexPath indexPathForRow:1 inSection:1], [NSIndexPath indexPathForRow:0 inSection:2],
+                       [NSIndexPath indexPathForRow:1 inSection:2]];
+    NSArray *destinations = @[audio, about, credits];
+    for (NSUInteger index = 0; index < paths.count; index++) {
+        [root tableView:root.tableView didSelectRowAtIndexPath:paths[index]];
+        XCTAssertEqual(sheet.topViewController, destinations[index]);
+        [sheet popViewControllerAnimated:NO];
+    }
+    XCTAssertEqual(audioRequests, 1U);
+}
+
+/// Resolve the German catalog without changing the language of the test process.
+- (void)testGermanSettingsCatalogInClassBundle {
+    NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
+    NSString *table = @"Settings";
+    NSURL *resource = [bundle URLForResource:table withExtension:@"strings" subdirectory:nil localization:@"de"];
+    XCTAssertNotNil(resource);
+    if (!resource) return;
+    NSBundle *german = [NSBundle bundleWithURL:resource.URLByDeletingLastPathComponent];
+    XCTAssertEqualObjects([german localizedStringForKey:table value:nil table:table], @"Einstellungen");
+    XCTAssertEqualObjects([german localizedStringForKey:@"Appearance" value:nil table:table], @"Darstellung");
+    XCTAssertEqualObjects([german localizedStringForKey:@"Language" value:nil table:table], @"Sprache");
+}
+
+@end
