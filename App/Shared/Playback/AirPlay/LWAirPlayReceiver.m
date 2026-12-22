@@ -4,7 +4,10 @@
 //
 
 #import "LWAirPlayReceiver.h"
-#import "PlayableAirplay.h"
+#import "AirplayKit.h"
+
+/// Each app keeps an `AirPlay` table in the languages it speaks.
+#define LWAirPlayAccessText(key, comment) NSLocalizedStringFromTableInBundle(key, @"AirPlay", [NSBundle bundleForClass:LWAirPlayReceiver.class], comment)
 
 @implementation LWAirPlayReceiver
 
@@ -48,6 +51,20 @@
     if ([self.model containsString:@"Mac"]) return LWAirPlayAccessControlMac;
     if ([self.model hasPrefix:@"AudioAccessory"] || [self.model hasPrefix:@"AppleTV"]) return LWAirPlayAccessControlHome;
     return LWAirPlayAccessControlUnknown;
+}
+
+- (NSString *)refusalMessage {
+    switch (self.accessControl) {
+        case LWAirPlayAccessControlMac: {
+            NSBundle *app = NSBundle.mainBundle;
+            NSString *name = [app objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [app objectForInfoDictionaryKey:@"CFBundleName"];
+            return [NSString localizedStringWithFormat:LWAirPlayAccessText(@"%1$@ doesn’t let %2$@ connect. On that Mac, open System Settings > General > AirDrop & Continuity. Under “AirPlay Receiver”, allow AirPlay for “Anyone on the Same Network” and turn off the password.", @"A Mac refused. Speaker, then this app. Menu names match macOS"), self.name, name ?: NSProcessInfo.processInfo.processName];
+        }
+        case LWAirPlayAccessControlHome:
+            return [NSString localizedStringWithFormat:LWAirPlayAccessText(@"%@ only accepts certain people or asks for a code. You can change this in the Home app.", @"A HomePod or Apple TV refused"), self.name];
+        case LWAirPlayAccessControlUnknown:
+            return [NSString localizedStringWithFormat:LWAirPlayAccessText(@"%@ refused the connection. It may need a password or accept only certain devices.", @"A speaker answered and refused"), self.name];
+    }
 }
 
 // MARK: - Appearance

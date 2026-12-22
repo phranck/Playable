@@ -1,7 +1,7 @@
 [TUIkit](https://tuikit.dev)
 Un framework pour créer des interfaces de terminal en Swift, avec la même syntaxe que SwiftUI. Les vues, les piles et les modificateurs se comportent comme tu les connais déjà. En dessous, il n’y a ni ncurses ni C. Il fonctionne sur macOS et Linux.
 
-[PlayableAirplay](https://playable-airplay.layered.work)
+[AirplayKit](https://playable-airplay.layered.work)
 Envoie du son depuis Swift vers une enceinte AirPlay 2, sur macOS et Linux. Il communique directement avec le récepteur. Une app peut donc diffuser sur l’enceinte pendant que le reste de l’ordinateur continue d’utiliser la sortie intégrée. Podlive s’en sert pour le bouton AirPlay de son lecteur.
 
 [musiccloud](https://musiccloud.io)

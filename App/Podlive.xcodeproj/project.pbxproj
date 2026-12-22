@@ -32,11 +32,11 @@
 		169000000000000000000001 /* LWAirPlayBrowser.m in Sources */ = {isa = PBXBuildFile; fileRef = 46247AACABD2F85BB09E1621 /* LWAirPlayBrowser.m */; };
 		169000000000000000000002 /* LWAirPlayOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = 162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */; };
 		169000000000000000000003 /* LWAirPlayReceiver.m in Sources */ = {isa = PBXBuildFile; fileRef = 66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */; };
-		169000000000000000000009 /* CPlayableAirplay in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CPlayableAirplay */; };
+		169000000000000000000009 /* CAirplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CAirplayKit */; };
 		169000000000000000000011 /* LWAirPlayBrowser.m in Sources */ = {isa = PBXBuildFile; fileRef = 46247AACABD2F85BB09E1621 /* LWAirPlayBrowser.m */; };
 		169000000000000000000012 /* LWAirPlayOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = 162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */; };
 		169000000000000000000013 /* LWAirPlayReceiver.m in Sources */ = {isa = PBXBuildFile; fileRef = 66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */; };
-		169000000000000000000019 /* CPlayableAirplay in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CPlayableAirplay */; };
+		169000000000000000000019 /* CAirplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CAirplayKit */; };
 		172DC3C36C125EC98EF56D62 /* SpeechRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */; };
 		176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = 19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */; };
 		1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */; };
@@ -86,7 +86,7 @@
 		C55FA471DAFFFD44CC4F444C /* NSUserDefaults+Playback.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */; };
 		C5A9074E1B82436D9E60F103 /* AboutNoticesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D48B21C6039A4E75B71CA204 /* AboutNoticesTests.swift */; };
 		CAA63E1888E6C1FC80E1589B /* LWSpectrumView.m in Sources */ = {isa = PBXBuildFile; fileRef = C3E801BE11B519A613746B22 /* LWSpectrumView.m */; };
-		CD7130E85C2DC5FB06BBB005 /* CPlayableAirplay in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CPlayableAirplay */; };
+		CD7130E85C2DC5FB06BBB005 /* CAirplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CAirplayKit */; };
 		CE63070983AF35D1EE793261 /* WindowCorner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A051F4ECF914471036DABE /* WindowCorner.swift */; };
 		CF79864C2EADD31508C3534C /* WindowDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53CAF5AD2AD91E8F909BE5D /* WindowDrag.swift */; };
 		D1933DE7F1FD8307DFC4EFBC /* LWStatusMenuViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 809A78578603EEDC3138DE9A /* LWStatusMenuViewController.m */; };
@@ -198,6 +198,7 @@
 		C790625ED8DE77986C10F652 /* AboutProjects.md in Resources */ = {isa = PBXBuildFile; fileRef = 245DE7C55AAB48918377BEBF /* AboutProjects.md */; };
 		75C7970F91F149AF7AA6E92D /* AboutStory.md in Resources */ = {isa = PBXBuildFile; fileRef = CE3851BCA52471565DD6211F /* AboutStory.md */; };
 		FBDA8DFEF9E95FFBC781F3B9 /* AboutProjects.md in Resources */ = {isa = PBXBuildFile; fileRef = 245DE7C55AAB48918377BEBF /* AboutProjects.md */; };
+		A1B2AC0E5500000000000002 /* AirPlay.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2AC0E5500000000000001 /* AirPlay.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -469,6 +470,7 @@
 		FDEFB89D1E858EB9000AD128 /* LWUserManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWUserManager.m; sourceTree = "<group>"; };
 		FDF642B51E5CCD260005EA72 /* LWApplicationViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWApplicationViewController.h; sourceTree = "<group>"; };
 		FDF642B61E5CCD260005EA72 /* LWApplicationViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWApplicationViewController.m; sourceTree = "<group>"; };
+		A1B2AC0E5500000000000001 /* AirPlay.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AirPlay.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -561,7 +563,7 @@
 				FD4BF80B1EDC1E9B00BC15E9 /* QuartzCore.framework in Frameworks */,
 				FD4BF80D1EDC1E9B00BC15E9 /* Security.framework in Frameworks */,
 				89C66851D7F5141DE1DCC33C /* ParseObjC in Frameworks */,
-				CD7130E85C2DC5FB06BBB005 /* CPlayableAirplay in Frameworks */,
+				CD7130E85C2DC5FB06BBB005 /* CAirplayKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -569,7 +571,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				169000000000000000000009 /* CPlayableAirplay in Frameworks */,
+				169000000000000000000009 /* CAirplayKit in Frameworks */,
 				162000000000000000000009 /* ParseObjC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -578,7 +580,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				169000000000000000000019 /* CPlayableAirplay in Frameworks */,
+				169000000000000000000019 /* CAirplayKit in Frameworks */,
 				162000000000000000000019 /* ParseObjC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1080,6 +1082,7 @@
 		FDF6428B1E5CC4870005EA72 /* Supporting Files */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2AC0E5500000000000001 /* AirPlay.xcstrings */,
 				FD732BBC208550CE00734A48 /* Parse.plist */,
 				FD0722BE1E5CEB56000A2860 /* Assets.xcassets */,
 				FD634CCB1EF1EDA6006243A4 /* Fonts */,
@@ -1200,7 +1203,7 @@
 			name = Podlive;
 			packageProductDependencies = (
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
-				A77A59562F5E242B625EBD33 /* CPlayableAirplay */,
+				A77A59562F5E242B625EBD33 /* CAirplayKit */,
 			);
 			productName = Podlive;
 			productReference = FD4BF8241EDC1E9B00BC15E9 /* Podlive.app */;
@@ -1223,7 +1226,7 @@
 			);
 			name = Playable;
 			packageProductDependencies = (
-				A77A59562F5E242B625EBD33 /* CPlayableAirplay */,
+				A77A59562F5E242B625EBD33 /* CAirplayKit */,
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 			);
 			productName = Playable;
@@ -1248,7 +1251,7 @@
 			);
 			name = PlayableTests;
 			packageProductDependencies = (
-				A77A59562F5E242B625EBD33 /* CPlayableAirplay */,
+				A77A59562F5E242B625EBD33 /* CAirplayKit */,
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 			);
 			productName = PlayableTests;
@@ -1339,6 +1342,7 @@
 				25C95EBEF03783B608091E9B /* AboutBackground.mp4 in Resources */,
 				91883FC1F2E023CF42DD1138 /* AboutStory.md in Resources */,
 				489A6C5F661833D5CE5B100A /* AboutProjects.md in Resources */,
+				A1B2AC0E5500000000000002 /* AirPlay.xcstrings in Resources */,
 				A7C41D9E52B0486CA31F7701 /* THIRD-PARTY-NOTICES.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2112,7 +2116,7 @@
 			repositoryURL = "https://github.com/phranck/AirplayKit.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.1.0;
+				version = 0.2.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -2123,10 +2127,10 @@
 			package = 1B21DD464708BBCD7422CE57 /* XCRemoteSwiftPackageReference "Parse-SDK-iOS-OSX" */;
 			productName = ParseObjC;
 		};
-		A77A59562F5E242B625EBD33 /* CPlayableAirplay */ = {
+		A77A59562F5E242B625EBD33 /* CAirplayKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F8B6154EB6B2ACBCB2A1BE44 /* XCRemoteSwiftPackageReference "AirplayKit" */;
-			productName = CPlayableAirplay;
+			productName = CAirplayKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

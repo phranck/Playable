@@ -107,7 +107,7 @@
     /// The English document defines the order and spelling of the project names.
     NSArray<LWAboutLink *> *english = [LWAboutContent projectsInBundle:[self resourcesForLanguage:@"en"]];
     /// Each mockup row is an external link and has no library license.
-    NSSet *names = [NSSet setWithArray:@[@"TUIkit", @"PlayableAirplay", @"musiccloud", @"Previously", @"Velvet"]];
+    NSSet *names = [NSSet setWithArray:@[@"TUIkit", @"AirplayKit", @"musiccloud", @"Previously", @"Velvet"]];
     XCTAssertEqualObjects([NSSet setWithArray:[english valueForKey:@"name"]], names);
     XCTAssertEqual(english.count, names.count);
     for (NSString *language in self.storyOpenings) {

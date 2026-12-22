@@ -4,7 +4,7 @@ Podlive ships other people's code, and this file says whose. Every entry names t
 
 The app reads this file for the Acknowledgements page of its About panel, so what a listener sees and what the repository says are one thing. `App/macOS/Swift/About/AboutContent.swift` parses it, and the Resources build phase copies it into the bundle.
 
-An entry set a step in arrives inside the one above it. Those entries answer to PlayableAirplay's own `NOTICE`, which is where a change to them happens. `Scripts/check-notices.sh` binds the reviewed copy of that notice to the exact PlayableAirplay version and revision in `Package.resolved` on every test run. A package update stops the run until its notice and these credits have been reviewed again.
+An entry set a step in arrives inside the one above it. Those entries answer to AirplayKit's own `NOTICE`, which is where a change to them happens. `Scripts/check-notices.sh` binds the reviewed copy of that notice to the exact AirplayKit version and revision in `Package.resolved` on every test run. A package update stops the run until its notice and these credits have been reviewed again.
 
 ## Software
 
@@ -17,7 +17,7 @@ Facebook, Inc. · BSD
 [Parse SDK for iOS and macOS](https://github.com/parse-community/Parse-SDK-iOS-OSX)
 Parse, LLC. · BSD
 
-[PlayableAirplay](https://github.com/phranck/AirplayKit)
+[AirplayKit](https://github.com/phranck/AirplayKit)
 phranck · MIT
 
   [swift-crypto](https://github.com/apple/swift-crypto)
@@ -33,4 +33,4 @@ Mark Simonson · Commercial font licence
 
 ## What is pinned and does not ship
 
-`Package.resolved` pins more than the app contains, because resolving a package fetches it whether or not a product links it. Starscream, Bolts-Swift and swift-asn1 are pinned and reach no build of Podlive: the first two belong to the Parse LiveQuery product, which this app does not link, and the third to parts of swift-crypto that the Apple platforms replace with CryptoKit. The built application carries `Bolts.o`, `ParseCore.o`, `CPlayableAirplay.o`, `PlayableAirplaySender.o`, `PlayableAirplayDevices.o`, `Crypto.o` and `BigInt.o`, which is the list above.
+`Package.resolved` pins more than the app contains, because resolving a package fetches it whether or not a product links it. Starscream, Bolts-Swift and swift-asn1 are pinned and reach no build of Podlive: the first two belong to the Parse LiveQuery product, which this app does not link, and the third to parts of swift-crypto that the Apple platforms replace with CryptoKit. The built application carries `Bolts.o`, `ParseCore.o`, `CAirplayKit.o`, `AirplayKitSender.o`, `AirplayKitDevices.o`, `Crypto.o` and `BigInt.o`, which is the list above.

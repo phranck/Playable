@@ -11,7 +11,7 @@
 #import <SystemConfiguration/SystemConfiguration.h>
 #endif
 
-#import "PlayableAirplay.h"
+#import "AirplayKit.h"
 
 // Discovery's C API stays here. The player receives LWAirPlayReceiver objects rather than raw
 // discovery records; audio transport and grouping use the same package through LWAirPlayOutput.

@@ -4,7 +4,7 @@
 //
 
 @import AVFoundation;
-#import "PlayableAirplay.h"
+#import "AirplayKit.h"
 
 @class LWAirPlayReceiver;
 
@@ -34,7 +34,7 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  out as the 16 bit stereo at 44100 hertz that AirPlay carries. The conversion is set up from the
  first buffer that arrives, because the stream's own format is not known until then.
 
- Membership changes keep the existing stream running through PlayableAirplay's group API.
+ Membership changes keep the existing stream running through AirplayKit's group API.
  */
 @interface LWAirPlayOutput : NSObject
 
@@ -50,7 +50,7 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 
 @property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *receivers;
 
-/// Optional application-owned store retained by an open PlayableAirplay group.
+/// Optional application-owned store retained by an open AirplayKit group.
 @property (nonatomic, assign, nullable) PAVolumeMemory *volumeMemory;
 
 /// Whether the group is still taking audio.
@@ -68,7 +68,7 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 /// Last known member levels and their mean, on the same amplitude scale as `volume`.
 @property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
 @property (nonatomic, readonly, nullable) NSNumber *groupVolume;
-/// Called on the main thread when PlayableAirplay reports changed levels.
+/// Called on the main thread when AirplayKit reports changed levels.
 @property (nonatomic, copy, nullable) void (^volumeChangedHandler)(NSDictionary<NSString *, NSNumber *> *volumes,
                                                                    NSNumber *_Nullable groupVolume);
 

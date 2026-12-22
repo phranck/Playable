@@ -208,7 +208,7 @@
 - (void)recordFailuresOf:(LWAirPlayDestination *)destination {
     NSMutableArray<NSNumber *> *failures = NSMutableArray.new;
     self.failures = failures;
-    destination.failureHandler = ^(LWAirPlayFailure failure, NSString *name) { [failures addObject:@(failure)]; };
+    destination.failureHandler = ^(LWAirPlayFailure failure, NSArray<LWAirPlayReceiver *> *receivers) { [failures addObject:@(failure)]; };
 }
 
 - (NSError *)error:(LWAirPlayOutputError)code { return [NSError errorWithDomain:LWAirPlayOutputErrorDomain code:code userInfo:nil]; }
@@ -280,19 +280,13 @@
 }
 
 - (void)testRefusalNamesTheSettingBehindIt {
-    NSDictionary<NSString *, NSNumber *> *expected = @{@"Mac16,11": @(LWAirPlayFailureRejectedByMac), @"iMac21,1": @(LWAirPlayFailureRejectedByMac),
-        @"AudioAccessory5,1": @(LWAirPlayFailureRejectedByHome), @"AppleTV11,1": @(LWAirPlayFailureRejectedByHome), @"": @(LWAirPlayFailureRejected)};
-    [expected enumerateKeysAndObjectsUsingBlock:^(NSString *model, NSNumber *failure, BOOL *stop) {
-        LWAirPlayReceiver *receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:model name:model host:@"example.invalid" port:7000 model:model manufacturer:@""];
-        [self.destination toggleReceiver:receiver];
-        [self.destination.outputs.lastObject answer:[self error:LWAirPlayOutputErrorPairingRefused]];
-        XCTAssertEqualObjects(self.failures.lastObject, failure, @"%@", model);
+    NSDictionary<NSString *, NSString *> *expected = @{@"Mac16,11": @"AirDrop", @"iMac21,1": @"AirDrop", @"AudioAccessory5,1": @"Home", @"AppleTV11,1": @"Home", @"": @"password"};
+    [expected enumerateKeysAndObjectsUsingBlock:^(NSString *model, NSString *hint, BOOL *stop) {
+        LWAirPlayReceiver *receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:model name:@"Studio" host:@"example.invalid" port:7000 model:model manufacturer:@""];
+        XCTAssertTrue([receiver.refusalMessage hasPrefix:@"Studio"], @"%@", receiver.refusalMessage);
+        XCTAssertFalse([receiver.refusalMessage containsString:@"$@"]);
+        XCTAssertTrue([receiver.refusalMessage containsString:hint], @"%@", receiver.refusalMessage);
     }];
-    /// A member that is refused gets the same answer.
-    LWSilentOutput *output = [self connect:self.kitchen to:self.destination];
-    [self.destination toggleReceiver:[[LWAirPlayReceiver alloc] initWithIdentifier:@"mac" name:@"Mac" host:@"example.invalid" port:7000 model:@"Mac16,11" manufacturer:@""]];
-    [output answer:[self error:LWAirPlayOutputErrorPairingRefused]];
-    XCTAssertEqualObjects(self.failures.lastObject, @(LWAirPlayFailureRejectedByMac));
 }
 
 - (void)testFailedMemberLeavesGroupPlaying {

@@ -24,12 +24,8 @@ typedef NS_ENUM(NSInteger, LWAirPlaySearch) {
 
 /// Why the listener is not hearing the speaker they expected.
 typedef NS_ENUM(NSInteger, LWAirPlayFailure) {
-    /// The speaker answered and refused. Nothing says which of its settings is the cause.
+    /// The speaker answered and refused. Its `refusalMessage` says why.
     LWAirPlayFailureRejected,
-    /// A Mac refused. Its AirPlay Receiver settings decide who may connect.
-    LWAirPlayFailureRejectedByMac,
-    /// A HomePod or an Apple TV refused. The Home app decides who may connect.
-    LWAirPlayFailureRejectedByHome,
     /// The speaker could not be reached or the connection could not be completed.
     LWAirPlayFailureConnection,
     /// A group member could not be removed and keeps playing.
@@ -54,8 +50,8 @@ typedef NS_ENUM(NSInteger, LWAirPlayFailure) {
 
 /// Called before the notification when audio has to take a different way.
 @property (nonatomic, copy, nullable) dispatch_block_t routeChanged;
-/// Set by the visible sheet. Receives the names of the affected speakers.
-@property (nonatomic, copy, nullable) void (^failureHandler)(LWAirPlayFailure failure, NSString *name);
+/// Set by the visible sheet. Receives the affected speakers, at least one.
+@property (nonatomic, copy, nullable) void (^failureHandler)(LWAirPlayFailure failure, NSArray<LWAirPlayReceiver *> *receivers);
 
 /// Visible speakers and every selected one, even if the search has lost it. Sorted by name.
 @property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *receivers;

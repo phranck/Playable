@@ -37,7 +37,7 @@ static const CGFloat kSpectrumHeight = 30.0;
  Whether the player offers AirPlay at all.
 
  The button needs `com.apple.security.network.server` in `Podlive.entitlements` whilst this is YES.
- PlayableAirplay binds timing and control sockets before the receivers can start a session, and a
+ AirplayKit binds timing and control sockets before the receivers can start a session, and a
  sandbox without that entitlement was measured refusing the bind with EPERM.
 
  Set to NO, the button is not built, the row closes up behind it, and the list that would ask for

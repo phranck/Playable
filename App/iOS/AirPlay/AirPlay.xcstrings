@@ -1,6 +1,35 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%1$@ doesn’t let %2$@ connect. On that Mac, open System Settings > General > AirDrop & Continuity. Under “AirPlay Receiver”, allow AirPlay for “Anyone on the Same Network” and turn off the password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ lässt %2$@ nicht zu. Öffne auf dem Mac Systemeinstellungen > Allgemein > AirDrop & Integration. Stell dort unter „AirPlay-Empfänger“ den Punkt „AirPlay erlauben für“ auf „Alle im selben Netzwerk“ und schalte das Passwort aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ no permite que %2$@ se conecte. En ese Mac, abre Ajustes del Sistema > General > AirDrop y Continuidad. En «Receptor AirPlay», permite AirPlay para «Todas las personas en la misma red» y desactiva la contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@ n’autorise pas %2$@ à se connecter. Sur ce Mac, ouvrez Réglages Système > Général > AirDrop et Continuité. Sous « Récepteur AirPlay », autorisez AirPlay pour « Toute personne sur le même réseau » et désactivez le mot de passe."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@, %2$@ uygulamasının bağlanmasına izin vermiyor. O Mac’te Sistem Ayarları > Genel > AirDrop ve Süreklilik bölümünü açın. “AirPlay Alıcı” altında AirPlay’e “Aynı Ağda Herhangi Biri” için izin verin ve parolayı kapatın."
+          }
+        }
+      }
+    },
     "%@ could not be disconnected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26,35 +55,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "%@ bağlantısı kesilemedi."
-          }
-        }
-      }
-    },
-    "%@ doesn’t let Playable connect. On that Mac, open System Settings > General > AirDrop & Continuity. Under “AirPlay Receiver”, allow AirPlay for “Anyone on the Same Network” and turn off the password." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@ lässt Playable nicht zu. Öffne auf dem Mac Systemeinstellungen > Allgemein > AirDrop & Integration. Stell dort unter „AirPlay-Empfänger“ den Punkt „AirPlay erlauben für“ auf „Alle im selben Netzwerk“ und schalte das Passwort aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@ no permite que Playable se conecte. En ese Mac, abre Ajustes del Sistema > General > AirDrop y Continuidad. En «Receptor AirPlay», permite AirPlay para «Todas las personas en la misma red» y desactiva la contraseña."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@ n’autorise pas Playable à se connecter. Sur ce Mac, ouvrez Réglages Système > Général > AirDrop et Continuité. Sous « Récepteur AirPlay », autorisez AirPlay pour « Toute personne sur le même réseau » et désactivez le mot de passe."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "%@, Playable’ın bağlanmasına izin vermiyor. O Mac’te Sistem Ayarları > Genel > AirDrop ve Süreklilik bölümünü açın. “AirPlay Alıcı” altında AirPlay’e “Aynı Ağda Herhangi Biri” için izin verin ve parolayı kapatın."
           }
         }
       }

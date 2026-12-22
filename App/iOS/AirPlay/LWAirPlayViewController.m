@@ -173,7 +173,7 @@ static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     __weak typeof(self) weakSelf = self;
-    self.destination.failureHandler = ^(LWAirPlayFailure failure, NSString *name) { [weakSelf showFailure:failure name:name]; };
+    self.destination.failureHandler = ^(LWAirPlayFailure failure, NSArray<LWAirPlayReceiver *> *receivers) { [weakSelf showFailure:failure receivers:receivers]; };
     /// Access can be granted in the system prompt or in Settings. Both make the app active again.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(retrySearch) name:UIApplicationDidBecomeActiveNotification object:nil];
     [self.destination startDiscovery];
@@ -584,19 +584,18 @@ static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
 /**
  Names what happened after the rows already show where the sound comes from now.
  @param failure Reason reported by the destination.
- @param name Affected speaker or speakers.
+ @param receivers Affected speakers.
  */
-- (void)showFailure:(LWAirPlayFailure)failure name:(NSString *)name {
+- (void)showFailure:(LWAirPlayFailure)failure receivers:(NSArray<LWAirPlayReceiver *> *)receivers {
     NSString *format = nil;
     switch (failure) {
-        case LWAirPlayFailureRejected: format = LWAirPlayText(@"%@ refused the connection. It may need a password or accept only certain devices.", @"A speaker answered and refused"); break;
-        case LWAirPlayFailureRejectedByMac: format = LWAirPlayText(@"%@ doesn’t let Playable connect. On that Mac, open System Settings > General > AirDrop & Continuity. Under “AirPlay Receiver”, allow AirPlay for “Anyone on the Same Network” and turn off the password.", @"A Mac refused. Menu names match macOS"); break;
-        case LWAirPlayFailureRejectedByHome: format = LWAirPlayText(@"%@ only accepts certain people or asks for a code. You can change this in the Home app.", @"A HomePod or Apple TV refused"); break;
+        case LWAirPlayFailureRejected:   break;
         case LWAirPlayFailureConnection: format = LWAirPlayText(@"Could not connect to %@.", @"A speaker could not be reached"); break;
         case LWAirPlayFailureRemoval:    format = LWAirPlayText(@"%@ could not be disconnected.", @"A speaker stays in the group"); break;
         case LWAirPlayFailureLost:       format = LWAirPlayText(@"The connection to %@ was lost.", @"A connected speaker went away"); break;
     }
-    NSString *message = [NSString localizedStringWithFormat:format, name];
+    NSString *names = [NSListFormatter localizedStringByJoiningStrings:[receivers valueForKey:@"name"]];
+    NSString *message = format ? [NSString localizedStringWithFormat:format, names] : receivers.firstObject.refusalMessage;
     /// A second loss replaces the text of a message that is still open.
     if ([self.presentedViewController isKindOfClass:UIAlertController.class] && !self.presentedViewController.isBeingDismissed) {
         LWCrossfade(self.presentedViewController.view);

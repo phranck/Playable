@@ -38,7 +38,7 @@ final class AboutNoticesTests: XCTestCase {
 
     func testWhatArrivesInsideAnotherComponentIsMarkedAsSuch() {
         // The indentation in the file is the only thing that says so, and the panel sets those entries
-        // a step in. Read flat, the packages PlayableAirplay brings would read as further dependencies
+        // a step in. Read flat, the packages AirplayKit brings would read as further dependencies
         // of the app itself.
         let nested = AboutContent.components.filter(\.isNested).map(\.name)
 
@@ -51,7 +51,7 @@ final class AboutNoticesTests: XCTestCase {
         let credited = Set(AboutContent.components.map(\.name))
 
         for name in ["libextobjc", "Bolts", "Parse SDK for iOS and macOS",
-                     "PlayableAirplay", "swift-crypto", "BigInt"] {
+                     "AirplayKit", "swift-crypto", "BigInt"] {
             XCTAssertTrue(credited.contains(name), "\(name) ships and is credited nowhere")
         }
     }

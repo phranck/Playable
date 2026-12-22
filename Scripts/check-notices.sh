@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 #  check-notices.sh
-#  The `AirplayKit` repository publishes `PlayableAirplay` at the reviewed tag.
+#  Keeps the credits in step with the AirplayKit release this app links.
 #  Its `NOTICE` lists the dependencies credited in `THIRD-PARTY-NOTICES.md`.
 #
 #  This keeps a reviewed copy of that package's NOTICE. For a local package it
@@ -13,7 +13,7 @@
 #  changes in what ships.
 #
 #      Scripts/check-notices.sh
-#      PLAYABLE_AIRPLAY_CHECKOUT=/path/to/clone Scripts/check-notices.sh --update
+#      AIRPLAYKIT_CHECKOUT=/path/to/clone Scripts/check-notices.sh --update
 #
 #  Copyright © 2026 LAYERED. All rights reserved.
 #
@@ -24,9 +24,9 @@ set -euo pipefail
 REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPOSITORY_ROOT
 readonly PROJECT_FILE="${REPOSITORY_ROOT}/App/Podlive.xcodeproj/project.pbxproj"
-readonly REFERENCE_NOTICE="${REPOSITORY_ROOT}/Scripts/playable-airplay-notice.txt"
+readonly REFERENCE_NOTICE="${REPOSITORY_ROOT}/Scripts/airplaykit-notice.txt"
 readonly RESOLVED_FILE="${REPOSITORY_ROOT}/App/Podlive.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-readonly RELEASE_FILE="${REPOSITORY_ROOT}/Scripts/playable-airplay-release.json"
+readonly RELEASE_FILE="${REPOSITORY_ROOT}/Scripts/airplaykit-release.json"
 
 # A local development reference can compare the package's NOTICE directly.
 relative_path="$(sed -n 's/^[[:space:]]*relativePath = "\{0,1\}\([^";]*\)"\{0,1\};$/\1/p' "${PROJECT_FILE}" | head -1)"
@@ -35,7 +35,7 @@ if [ -n "${relative_path}" ]; then
     package_notice="${REPOSITORY_ROOT}/App/${relative_path}/NOTICE"
 
     if [ ! -f "${package_notice}" ]; then
-        echo "PlayableAirplay carries no NOTICE at ${package_notice}." >&2
+        echo "AirplayKit carries no NOTICE at ${package_notice}." >&2
         exit 1
     fi
 
@@ -46,11 +46,11 @@ if [ -n "${relative_path}" ]; then
     fi
 
     if diff -u "${REFERENCE_NOTICE}" "${package_notice}"; then
-        echo "Notices: PlayableAirplay says what it said when THIRD-PARTY-NOTICES.md was last read against it."
+        echo "Notices: AirplayKit says what it said when THIRD-PARTY-NOTICES.md was last read against it."
         exit 0
     fi
 
-    echo "PlayableAirplay's NOTICE changed; review THIRD-PARTY-NOTICES.md and run --update." >&2
+    echo "AirplayKit's NOTICE changed; review THIRD-PARTY-NOTICES.md and run --update." >&2
     exit 1
 fi
 
@@ -89,9 +89,9 @@ if not package or package.get("requirement") != {"kind": "exactVersion", "versio
 
 if mode == "--update":
     # An explicit clone supplies the tag. A regular check needs no checkout.
-    checkout = os.environ.get("PLAYABLE_AIRPLAY_CHECKOUT")
+    checkout = os.environ.get("AIRPLAYKIT_CHECKOUT")
     if not checkout or not (Path(checkout) / ".git").is_dir():
-        raise SystemExit("Set PLAYABLE_AIRPLAY_CHECKOUT to a local clone of the tagged package for --update.")
+        raise SystemExit("Set AIRPLAYKIT_CHECKOUT to a local clone of the tagged package for --update.")
     tag_revision = subprocess.check_output(
         ["git", "-C", checkout, "rev-parse", f"refs/tags/v{version}^{{commit}}"], text=True
     ).strip()
@@ -104,14 +104,14 @@ if mode == "--update":
         "revision": revision,
         "noticeSHA256": hashlib.sha256(notice).hexdigest(),
     }, indent=2) + "\n")
-    print(f"Recorded PlayableAirplay v{version} ({revision}) and its NOTICE for review.")
+    print(f"Recorded AirplayKit v{version} ({revision}) and its NOTICE for review.")
     sys.exit(0)
 
 release = json.loads(release_file.read_text())
 if version != release["version"] or revision != release["revision"]:
-    raise SystemExit("PlayableAirplay's resolved version or revision differs from the reviewed NOTICE release.")
+    raise SystemExit("AirplayKit's resolved version or revision differs from the reviewed NOTICE release.")
 if hashlib.sha256(notice_file.read_bytes()).hexdigest() != release["noticeSHA256"]:
-    raise SystemExit("The reviewed PlayableAirplay NOTICE copy changed without a release review.")
-print(f'Notices: reviewed PlayableAirplay v{release["version"]} '
+    raise SystemExit("The reviewed AirplayKit NOTICE copy changed without a release review.")
+print(f'Notices: reviewed AirplayKit v{release["version"]} '
       f'({release["revision"][:12]}) is pinned in Xcode and Package.resolved.')
 PY

@@ -40,7 +40,7 @@ typedef NS_ENUM(NSInteger, LWAirPlayBrowserProblem) {
 /// The receivers currently visible, sorted by name. Written on the main thread.
 @property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *receivers;
 
-/// Product descriptions resolved by PlayableAirplay, keyed by stable receiver identifier.
+/// Product descriptions resolved by AirplayKit, keyed by stable receiver identifier.
 @property (nonatomic, readonly) NSDictionary<NSString *, NSString *> *productNames;
 
 /// Called on the main thread with the whole set each time it changes, rather than with what moved.

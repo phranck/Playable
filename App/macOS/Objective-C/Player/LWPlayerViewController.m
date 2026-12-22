@@ -119,7 +119,12 @@
             if (error.code == LWAirPlayOutputErrorPairingRefused && self.view.window) {
                 let alert = NSAlert.new;
                 alert.messageText = NSLocalizedString(@"AirPlay speaker refused the connection", @"AirPlay error");
-                alert.informativeText = error.userInfo[NSDebugDescriptionErrorKey] ?: @"";
+                // The one still missing from the group is the one that refused.
+                for (LWAirPlayReceiver *receiver in receivers) {
+                    if ([self.player.airPlayReceivers containsObject:receiver]) continue;
+                    alert.informativeText = receiver.refusalMessage;
+                    break;
+                }
                 [alert beginSheetModalForWindow:self.view.window completionHandler:nil];
             }
         }];

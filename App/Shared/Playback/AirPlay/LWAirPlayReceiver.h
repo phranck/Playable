@@ -72,6 +72,9 @@ typedef NS_ENUM(NSInteger, LWAirPlayAccessControl) {
 /// Where its owner decides who may play to it.
 @property (nonatomic, readonly) LWAirPlayAccessControl accessControl;
 
+/// Says why it refused this app, as far as its kind tells, and where its owner can change that.
+@property (nonatomic, readonly) NSString *refusalMessage;
+
 /// The SF Symbol that draws it, such as `homepod.mini.fill`.
 @property (nonatomic, readonly) NSString *symbolName;
 

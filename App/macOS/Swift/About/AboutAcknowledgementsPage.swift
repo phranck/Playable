@@ -53,7 +53,7 @@ private struct AboutTypefaceSection: View {
 
 /// One third-party component: its name as the link, with who wrote it and under which licence
 /// underneath. A component that arrives inside another one is set a step in, so the libraries that
-/// come with PlayableAirplay read as belonging to it rather than as further entries beside it.
+/// come with AirplayKit read as belonging to it rather than as further entries beside it.
 private struct AboutComponentRow: View {
     let component: AboutComponent
 

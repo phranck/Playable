@@ -8,7 +8,7 @@
 #import "Macros.h"
 #import "EXTScope.h"
 
-#import "PlayableAirplay.h"
+#import "AirplayKit.h"
 
 NSErrorDomain const LWAirPlayOutputErrorDomain = @"com.cocoanaut.Podlive.AirPlayOutput";
 
@@ -233,6 +233,11 @@ static const float kAirPlayQuietestDecibels = -30.0f;
         [self.sessionLock unlock];
         PAResult result = group ? pa_group_add(group, receiver.identifier.UTF8String,
                                                 receiver.host.UTF8String, receiver.port) : PAResultSessionEnded;
+        if (group && result != PAResultOK) {
+            char reason[512];
+            pa_group_failure(group, reason, sizeof(reason));
+            LWLogError(@"AirPlay group join: %@ (%@)", @(pa_result_description(result)), @(reason) ?: @"");
+        }
         if (result == PAResultOK) self.receivers = [self.receivers arrayByAddingObject:receiver];
         if (result == PAResultOK) [self refreshVolumesFromGroup:group];
         dispatch_async(dispatch_get_main_queue(), ^{

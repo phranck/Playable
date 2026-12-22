@@ -79,10 +79,10 @@ static NSString *const LWGroupKey = @"";
 /**
  Leave the state consistent before the sheet presents an alert.
  @param failure Reason for the message.
- @param names Affected speakers.
+ @param receivers Affected speakers.
  */
-- (void)reportFailure:(LWAirPlayFailure)failure names:(NSArray<NSString *> *)names {
-    if (self.failureHandler) self.failureHandler(failure, [NSListFormatter localizedStringByJoiningStrings:names]);
+- (void)reportFailure:(LWAirPlayFailure)failure receivers:(NSArray<LWAirPlayReceiver *> *)receivers {
+    if (self.failureHandler) self.failureHandler(failure, receivers);
 }
 
 - (BOOL)isActive { return self.output != nil; }
@@ -213,7 +213,7 @@ static NSString *const LWGroupKey = @"";
         /// Returning to this iPhone has already closed an abandoned connection.
         if (!output || destination.candidate != output) return;
         if (error) {
-            [destination abandonCandidateWithFailure:[destination failureForError:error receiver:receiver]];
+            [destination abandonCandidateWithFailure:[destination failureForError:error]];
             return;
         }
         NSString *scope = destination.scope;
@@ -260,7 +260,7 @@ static NSString *const LWGroupKey = @"";
             [destination restoreReceivers:@[receiver] output:output completion:^{ [weakSelf publish]; }];
         }
         [destination publish];
-        if (error) [destination reportFailure:[destination failureForError:error receiver:receiver] names:@[receiver.name]];
+        if (error) [destination reportFailure:[destination failureForError:error] receivers:@[receiver]];
     }];
 }
 
@@ -280,7 +280,7 @@ static NSString *const LWGroupKey = @"";
             return;
         }
         [destination publish];
-        if (error) [destination reportFailure:LWAirPlayFailureRemoval names:@[receiver.name]];
+        if (error) [destination reportFailure:LWAirPlayFailureRemoval receivers:@[receiver]];
     }];
 }
 
@@ -290,26 +290,20 @@ static NSString *const LWGroupKey = @"";
     }]];
 }
 
-/// A refusal names the setting behind it as far as the kind of device tells.
-- (LWAirPlayFailure)failureForError:(NSError *)error receiver:(LWAirPlayReceiver *)receiver {
+- (LWAirPlayFailure)failureForError:(NSError *)error {
     BOOL refused = [error.domain isEqualToString:LWAirPlayOutputErrorDomain] && error.code == LWAirPlayOutputErrorPairingRefused;
-    if (!refused) return LWAirPlayFailureConnection;
-    switch (receiver.accessControl) {
-        case LWAirPlayAccessControlMac:     return LWAirPlayFailureRejectedByMac;
-        case LWAirPlayAccessControlHome:    return LWAirPlayFailureRejectedByHome;
-        case LWAirPlayAccessControlUnknown: return LWAirPlayFailureRejected;
-    }
+    return refused ? LWAirPlayFailureRejected : LWAirPlayFailureConnection;
 }
 
 /// Only the attempt disappears. Whatever played before still plays.
 - (void)abandonCandidateWithFailure:(LWAirPlayFailure)failure {
     LWAirPlayOutput *candidate = self.candidate;
-    NSString *name = self.pending.name;
+    LWAirPlayReceiver *receiver = self.pending;
     self.candidate = nil;
     self.pending = nil;
     [candidate close];
     [self publish];
-    [self reportFailure:failure names:@[name]];
+    [self reportFailure:failure receivers:@[receiver]];
 }
 
 /// The sender can report the same end twice. The first report has already cleared the output.
@@ -318,9 +312,9 @@ static NSString *const LWGroupKey = @"";
     if (output == self.candidate) {
         [self abandonCandidateWithFailure:LWAirPlayFailureConnection];
     } else if (output == self.output) {
-        NSArray<NSString *> *names = [self.selected valueForKey:@"name"];
+        NSArray<LWAirPlayReceiver *> *receivers = self.selected;
         [self returnToPhone];
-        [self reportFailure:LWAirPlayFailureLost names:names];
+        [self reportFailure:LWAirPlayFailureLost receivers:receivers];
     }
 }
 
@@ -342,7 +336,7 @@ static NSString *const LWGroupKey = @"";
     self.selected = remaining;
     [self.queued removeObjectForKey:identifier];
     [self publish];
-    [self reportFailure:LWAirPlayFailureLost names:[lost valueForKey:@"name"]];
+    [self reportFailure:LWAirPlayFailureLost receivers:lost];
 }
 
 // MARK: - Volume

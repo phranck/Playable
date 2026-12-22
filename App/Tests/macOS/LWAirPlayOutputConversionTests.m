@@ -15,7 +15,7 @@
 #import "LWPlayerVolumeSlider.h"
 #import "LWPlayer.h"
 #import "LWPrivateInterfaces.h"
-#import "PlayableAirplay.h"
+#import "AirplayKit.h"
 
 /**
  The seam between the player and the speaker.
@@ -202,7 +202,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     XCTAssertEqualObjects([popover productNameForRow:1], @"Sonos One");
 }
 
-- (void)testModelSubtitleUsesTheResolvedDescriptionFromPlayableAirplay {
+- (void)testModelSubtitleUsesTheResolvedDescriptionFromAirplayKit {
     let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"bookshelf" name:@"Büro"
                                                       host:@"test.invalid" port:7000 model:@"Bookshelf"
                                               manufacturer:@"Sonos"];
@@ -1043,7 +1043,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 /**
  What the speaker is attenuated by for a fraction handed to the session.
 
- The session's own mapping, read from `Session.setVolume` in PlayableAirplay: the
+ The session's own mapping, read from `Session.setVolume` in AirplayKit: the
  fraction runs linearly over the decibels RAOP carries, and nought is muted rather
  than the quietest step. Repeated here because the test asks what the speaker
  hears, and the sender is the only thing that knows it.
