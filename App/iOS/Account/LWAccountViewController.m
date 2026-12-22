@@ -68,8 +68,11 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionChanged:) name:LWAccountSessionDidChange object:self.session];
-    [self showPage:self.session.profile ? LWAccountLogout : LWAccountLogin];
-    if (self.session.profile || self.session.recovery || self.session.deletionFailedDueToExpiration) {
+    /// Leaving a form clears every failure it displayed. A remaining one arrived while no sheet was open.
+    BOOL failed = self.session.result != LWAccountSuccess;
+    LWAccountOperation guestPage = failed && self.session.completed == LWAccountSignup ? LWAccountSignup : LWAccountLogin;
+    [self showPage:self.session.profile ? LWAccountLogout : guestPage];
+    if (self.session.profile || self.session.recovery || failed) {
         [self.form updateWithSession:self.session message:LWAccountMessage(self.session)];
     }
 }

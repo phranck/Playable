@@ -915,6 +915,25 @@
     }
 }
 
+/// A failure that arrives without a sheet is shown once, on the form it belongs to.
+- (void)testFailedSignupIsReportedWhenTheSheetOpensAgain {
+    LWAccountViewController *page = self.openSheet;
+    [page secondaryAction];
+    [self fill:page];
+    [page submit];
+    [self.service.request resolveIdentityWithDecision:^(BOOL accepted) { XCTAssertTrue(accepted); }];
+    [page close];
+    [self reply:LWAccountUsernameTaken profile:nil favorites:nil];
+    page = self.openSheet;
+    XCTAssertEqual(page.form.operation, LWAccountSignup);
+    XCTAssertTrue(page.form.feedback.text.length > 0);
+    XCTAssertTrue(page.form.username.enabled);
+    [page close];
+    page = self.openSheet;
+    XCTAssertEqual(page.form.operation, LWAccountLogin);
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+}
+
 /// A replacement account without an image must never leave the previous account's image visible.
 - (void)testProfileImageFallbackAndReplacement {
     /// A cached image keeps the page off the network.
