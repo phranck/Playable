@@ -19,6 +19,9 @@
 		034000000000000000000035 /* LWNowPlayingCoverLoader.m in Sources */ = {isa = PBXBuildFile; fileRef = 03400000000000000000000B /* LWNowPlayingCoverLoader.m */; };
 		034000000000000000000036 /* LWMacNowPlayingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 03400000000000000000000C /* LWMacNowPlayingTests.m */; };
 		04AA6E748C6E9134A9A4E252 /* LWStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = 27749F07BD7C7061326E6822 /* LWStatusItemController.m */; };
+		094000000000000000000011 /* LWAirPlaySpeakerSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000002 /* LWAirPlaySpeakerSearch.m */; };
+		094000000000000000000012 /* LWAirPlaySpeakerSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000002 /* LWAirPlaySpeakerSearch.m */; };
+		094000000000000000000013 /* LWAirPlaySpeakerSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000002 /* LWAirPlaySpeakerSearch.m */; };
 		14007EC7596BFFEF6B4405CB /* LWPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* LWPlayerTint.m */; };
 		162000000000000000000001 /* LWChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F27A1E8582E500F5B394 /* LWChannel.m */; };
 		162000000000000000000002 /* LWChannel+Convenience.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */; };
@@ -232,6 +235,8 @@
 		0561C410EF0EB4423C7948BF /* LWAirPlayOutput.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWAirPlayOutput.h; sourceTree = "<group>"; };
 		060165D19750EC1F4BAF5844 /* LWContentUnavailableView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWContentUnavailableView.m; sourceTree = "<group>"; };
 		088AA53750DF1EB3620EAA38 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		094000000000000000000001 /* LWAirPlaySpeakerSearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWAirPlaySpeakerSearch.h; sourceTree = "<group>"; };
+		094000000000000000000002 /* LWAirPlaySpeakerSearch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWAirPlaySpeakerSearch.m; sourceTree = "<group>"; };
 		0BA33E5A23FCE72FB9CE9CF2 /* LWShareLink.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWShareLink.h; sourceTree = "<group>"; };
 		139397E2ED8FFACEF8DF20EC /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayOutput.m; sourceTree = "<group>"; };
@@ -726,6 +731,8 @@
 				46247AACABD2F85BB09E1621 /* LWAirPlayBrowser.m */,
 				0561C410EF0EB4423C7948BF /* LWAirPlayOutput.h */,
 				162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */,
+				094000000000000000000001 /* LWAirPlaySpeakerSearch.h */,
+				094000000000000000000002 /* LWAirPlaySpeakerSearch.m */,
 			);
 			path = AirPlay;
 			sourceTree = "<group>";
@@ -1509,6 +1516,7 @@
 				A4EFE657A90F776E077BEDFB /* LWAirPlayReceiver.m in Sources */,
 				34DCFC45C8B12ECCC9CA6551 /* LWAirPlayBrowser.m in Sources */,
 				C5207B3DD07B851818C9E620 /* LWAirPlayOutput.m in Sources */,
+				094000000000000000000013 /* LWAirPlaySpeakerSearch.m in Sources */,
 				4D8588296672F647F76B8C8D /* LWPlayerAirPlayControl.m in Sources */,
 				176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */,
 				92861C571A2E89390199A6F0 /* LWShareLink.m in Sources */,
@@ -1549,6 +1557,7 @@
 				169000000000000000000001 /* LWAirPlayBrowser.m in Sources */,
 				169000000000000000000002 /* LWAirPlayOutput.m in Sources */,
 				169000000000000000000003 /* LWAirPlayReceiver.m in Sources */,
+				094000000000000000000011 /* LWAirPlaySpeakerSearch.m in Sources */,
 				162000000000000000000001 /* LWChannel.m in Sources */,
 				FDECAF0330DA0F580070E529 /* NSUserDefaults+Playback.m in Sources */,
 				FDECAEBA30DA0ED30070E529 /* LWSpectrumLevels.m in Sources */,
@@ -1575,6 +1584,7 @@
 				169000000000000000000011 /* LWAirPlayBrowser.m in Sources */,
 				169000000000000000000012 /* LWAirPlayOutput.m in Sources */,
 				169000000000000000000013 /* LWAirPlayReceiver.m in Sources */,
+				094000000000000000000012 /* LWAirPlaySpeakerSearch.m in Sources */,
 				162000000000000000000011 /* LWChannel.m in Sources */,
 				162000000000000000000012 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000013 /* LWChannelManager.m in Sources */,

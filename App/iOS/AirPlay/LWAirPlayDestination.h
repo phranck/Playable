@@ -1,26 +1,11 @@
 @import AVFoundation;
+#import "LWAirPlaySpeakerSearch.h"
 
 NS_ASSUME_NONNULL_BEGIN
 @class LWAirPlayBrowser, LWAirPlayOutput, LWAirPlayReceiver;
 
 /// Posted on the main thread with the destination as object after any change the sheet can show.
 FOUNDATION_EXPORT NSNotificationName const LWAirPlayDestinationDidChangeNotification;
-
-/// What the search for speakers has found so far.
-typedef NS_ENUM(NSInteger, LWAirPlaySearch) {
-    /// The sheet is closed and nothing touches the local network.
-    LWAirPlaySearchIdle,
-    /// The search has just begun and nothing has answered yet.
-    LWAirPlaySearchRunning,
-    /// Nothing answered in the usual time. The search continues.
-    LWAirPlaySearchEmpty,
-    /// At least one speaker is visible.
-    LWAirPlaySearchFound,
-    /// iOS withholds the local network. Only the listener can change that in Settings.
-    LWAirPlaySearchDenied,
-    /// The search ended for another reason and can be retried.
-    LWAirPlaySearchFailed
-};
 
 /// Why the listener is not hearing the speaker they expected.
 typedef NS_ENUM(NSInteger, LWAirPlayFailure) {
