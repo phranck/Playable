@@ -33,6 +33,8 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
 @property (nonatomic, weak) LWArtworkView *view;
 /// Both attempts use the same immutable URL snapshot.
 @property (nonatomic, copy) NSArray<NSURL *> *sources;
+/// A locally available fallback goes first for this attempt. Keep the original URL order for binding identity.
+@property (nonatomic) BOOL fallbackFirst;
 /// The resolution stays fixed throughout the binding.
 @property (nonatomic) NSUInteger pixels;
 /// A retry is allowed when a newer catalog arrives after exhaustion.
@@ -87,10 +89,15 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
         self.failed = YES;
         return;
     }
-    /// A visible destination can provide an alternate transport for an individual URL.
-    NSURL *url = self.sources[index];
-    /// Join an active fallback before the controller cancels its speculative subscription.
-    if (self.view && [self.loader failedURL:url revision:self.revision]) {
+    /// Both prefetch and display prefer a successful local fallback over retrying the original after refresh.
+    if (index == 0) {
+        self.fallbackFirst = self.sources.count > 1 && ![self.loader hasThumbnailForURL:self.sources.firstObject pixels:self.pixels]
+            && [self.loader hasThumbnailForURL:self.sources.lastObject pixels:self.pixels];
+    }
+    /// Freeze the order until exhaustion so eviction cannot cause a second attempt at the same source.
+    NSURL *url = self.sources[self.fallbackFirst ? self.sources.count - 1 - index : index];
+    /// A failure at a different size must not hide a local thumbnail.
+    if (self.view && [self.loader failedURL:url revision:self.revision] && ![self.loader hasThumbnailForURL:url pixels:self.pixels]) {
         [self loadSourceAtIndex:index + 1];
         return;
     }
@@ -103,13 +110,18 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
             /// Hold the binding through the identity check and the UI update.
             LWArtworkBinding *binding = weakSelf;
             if (!binding || binding.canceled || (binding.view && binding.view.binding != binding)) return;
+            /// Replacing the same compact cover with its decoded frame needs no transition.
+            BOOL animate = !binding.request.thumbnailPreview;
             binding.request = nil;
-            if (image) [binding.view displayImage:image animated:YES];
+            if (image) [binding.view displayImage:image animated:animate];
             else if (binding.revision != deliveredRevision) [binding loadSourceAtIndex:0];
             else [binding loadSourceAtIndex:index + 1];
         });
     };
     self.request = self.view ? [self.view requestImageAtURL:url completion:completion] : [self requestImageAtURL:url completion:completion];
+    /// The request identifies the selected source and size, including a locally available fallback.
+    UIImage *preview = self.request.thumbnailPreview;
+    if (preview) [self.view displayImage:preview animated:NO];
 }
 @end
 
@@ -170,6 +182,9 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
         [self displayImage:cached animated:NO];
         return;
     }
+    /// Resolve the exact compact hit before assigning a different size or a placeholder.
+    if (sources.count) [self.binding loadSourceAtIndex:0];
+    if (self.binding.request.thumbnailPreview) return;
     /// Details can start with the visible tile while the larger frame decodes.
     UIImage *preview = [self.binding.loader previewForSources:sources];
     if (preview) [self displayImage:preview animated:NO];
@@ -179,7 +194,6 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
         self.tintColor = UIColor.secondaryLabelColor;
         self.image = [UIImage systemImageNamed:@"mic.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWPlaceholderSize]];
     }
-    if (sources.count) [self.binding loadSourceAtIndex:0];
 }
 
 - (LWArtworkRequest *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {

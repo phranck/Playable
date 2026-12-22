@@ -23,7 +23,7 @@ static NSString *const LWImageMediaType = @"image/";
     /// At most one delayed snapshot is pending.
     BOOL _scheduled;
     /// All counters start at zero for each process.
-    NSUInteger _hits, _decodes, _prefetches, _joins, _diskHits, _network, _downloads, _repeats, _validators;
+    NSUInteger _hits, _thumbnailHits, _decodes, _prefetches, _joins, _diskHits, _network, _downloads, _repeats, _validators;
 }
 
 /// Reset the debug snapshot at launch even if the catalog stays empty.
@@ -61,7 +61,7 @@ static NSString *const LWImageMediaType = @"image/";
 - (void)publish {
     _scheduled = NO;
     /// A ratio is derived from these integer counts, including between snapshots.
-    NSDictionary *counters = @{@"memoryHits": @(_hits), @"decodes": @(_decodes), @"prefetches": @(_prefetches),
+    NSDictionary *counters = @{@"memoryHits": @(_hits), @"thumbnailHits": @(_thumbnailHits), @"decodes": @(_decodes), @"prefetches": @(_prefetches),
                                @"coalesced": @(_joins), @"diskHits": @(_diskHits), @"networkTransactions": @(_network),
                                @"imageDownloads": @(_downloads), @"repeatImageDownloads": @(_repeats), @"notModified304": @(_validators)};
     /// A failed diagnostic write must never block the UI or change the artwork request.
@@ -85,6 +85,7 @@ static NSString *const LWImageMediaType = @"image/";
 }
 
 - (void)hit { [self record:^{ self->_hits++; }]; }
+- (void)thumbnailHit { [self record:^{ self->_thumbnailHits++; }]; }
 - (void)decode { [self record:^{ self->_decodes++; }]; }
 - (void)prefetch { [self record:^{ self->_prefetches++; }]; }
 - (void)join { [self record:^{ self->_joins++; }]; }

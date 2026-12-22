@@ -4,7 +4,17 @@
 
 /// The decoded working set is charged by actual row stride, including padding.
 static const NSUInteger LWArtworkBytes = 32 * 1024 * 1024;
-/// Encoded originals share one disk budget across thumbnail sizes. Only decoded covers use the RAM cache.
+/// Compact payloads have a hard byte limit independent of decoded image eviction.
+static const NSUInteger LWThumbnailBytes = 24 * 1024 * 1024;
+/// Large detail images must not displace many small tiles in one insertion.
+static const NSUInteger LWThumbnailEntryBytes = 128 * 1024;
+/// Bound key overhead even for nearly empty images.
+static const NSUInteger LWThumbnailCount = 1024;
+/// Use one lossy generation for opaque covers. Images with alpha keep their transparency.
+static const CGFloat LWThumbnailQuality = 0.8;
+/// Local restores share a CPU budget with downsampling but never wait for an HTTP slot.
+static const NSInteger LWArtworkWorkers = 3;
+/// Encoded originals share one disk budget across thumbnail sizes.
 static const NSUInteger LWArtworkDiskBytes = 128 * 1024 * 1024;
 /// Keep HTTP responses separate from the shared app cache and the debug counter file.
 static NSString *const LWArtworkCacheFolder = @"PlayableArtwork";
@@ -19,7 +29,7 @@ static const NSInteger LWArtworkOK = 200;
 
 /**
  Downsamples on a worker queue without retaining a full-size bitmap.
- @param data Encoded response from a successful request.
+ @param data Encoded HTTP response or compact thumbnail. Missing bytes count as a miss.
  @param pixels Longest permitted edge after applying image orientation.
  @returns A display-ready first frame, or `nil` for invalid data.
  */
@@ -47,7 +57,17 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
     return image;
 }
 
-/// A source has one transfer, even if a detail view joins a pending thumbnail.
+/// Evict the lazy image and its compressed backing bytes together under one budget.
+@interface LWArtworkThumbnail : NSObject
+/// Only this downsampled representation contributes to the compressed payload total.
+@property (nonatomic, strong) NSData *data;
+/// Image I/O must not cache a second bitmap when a view draws this image.
+@property (nonatomic, strong) UIImage *preview;
+@end
+@implementation LWArtworkThumbnail
+@end
+
+/// A transfer shares an HTTP response across sizes or one compact restore across matching bindings.
 @interface LWArtworkTransfer : NSObject
 /// Original URL is stable across redirects and cell reuse.
 @property (nonatomic, strong) NSURL *url;
@@ -55,6 +75,12 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
 @property (nonatomic, strong) NSMutableArray<LWArtworkRequest *> *requests;
 /// Absent until a transfer slot becomes available.
 @property (nonatomic, strong) NSURLSessionDataTask *task;
+/// The worker queue retains the operation. A joining visible consumer can raise its priority.
+@property (nonatomic, weak) NSOperation *operation;
+/// The session sets this before handing a complete response to the main queue.
+@property (atomic) BOOL receivedBody;
+/// If the last prefetch leaves after receipt, keep only its target size for compact storage.
+@property (nonatomic) NSUInteger detachedPixels;
 /// A started visible transfer may finish warming the cache after its view leaves.
 @property (nonatomic) BOOL visible;
 /// Once decoding starts, the worker owns the slot through the last requested size.
@@ -65,14 +91,29 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
 
 /// Only the loader changes subscriptions, on the main queue.
 @interface LWArtworkRequest ()
+/// The compact cache owns the image until the receiving view picks it up.
+@property (nonatomic, weak, readwrite, nullable) UIImage *thumbnailPreview;
 /// Requested size determines which consumers share one decode.
 @property (nonatomic) NSUInteger pixels;
+/// Retain the scheduling priority if a local restore needs to fall through to HTTP.
+@property (nonatomic) BOOL prefetch;
 /// Clearing delivery disconnects the view without losing a started decode.
 @property (nonatomic, copy) void (^delivery)(UIImage *);
 /// Detaches this subscription at most once. Never retains the transfer.
 @property (nonatomic, copy) dispatch_block_t detach;
 @end
 @implementation LWArtworkRequest
+/**
+ Ends the subscription before calling out to a binding that may immediately request more work.
+ @param image Displayable cover or `nil` on failure. Canceled subscriptions receive no callback.
+ */
+- (void)finishWithImage:(UIImage *)image {
+    /// Clear both callbacks even when the owner keeps the subscription alive.
+    void (^delivery)(UIImage *) = self.delivery;
+    self.detach = nil;
+    self.delivery = nil;
+    if (delivery) delivery(image);
+}
 - (void)cancel {
     self.delivery = nil;
     if (self.detach) self.detach();
@@ -84,6 +125,16 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
 @implementation LWArtworkLoader {
     /// Keys contain both the original URL and the requested pixel limit.
     NSCache<NSArray *, UIImage *> *_images;
+    /// Only freshly encoded thumbnails enter this RAM cache. Keys match the decoded cache.
+    NSMutableDictionary<NSArray *, LWArtworkThumbnail *> *_thumbnails;
+    /// Oldest first. The main queue updates the order and byte total together.
+    NSMutableOrderedSet<NSArray *> *_recency;
+    /// Sum of the stored data lengths, initially zero.
+    NSUInteger _thumbnailBytes;
+    /// A grid restore can run while the same URL is loading at detail size.
+    NSMutableDictionary<NSArray *, LWArtworkTransfer *> *_restores;
+    /// Bounds simultaneous image processing across both paths.
+    NSOperationQueue *_workers;
     /// Other sizes can be displayed immediately without retaining a second cache of bitmaps.
     NSMapTable<NSURL *, UIImage *> *_previews;
     /// Only the last failed generation matters for each source.
@@ -114,12 +165,119 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
     if (!self) return nil;
     _images = NSCache.new;
     _images.totalCostLimit = LWArtworkBytes;
+    _thumbnails = NSMutableDictionary.new;
+    _recency = NSMutableOrderedSet.new;
+    _restores = NSMutableDictionary.new;
+    _workers = NSOperationQueue.new;
+    _workers.maxConcurrentOperationCount = LWArtworkWorkers;
+    _workers.qualityOfService = NSQualityOfServiceUserInitiated;
     _previews = NSMapTable.strongToWeakObjectsMapTable;
     _failures = NSCache.new;
     _failures.countLimit = LWFailureLimit;
     _transfers = NSMutableDictionary.new;
     _waiting = NSMutableArray.new;
     return self;
+}
+
+/**
+ Compresses a downsampled frame once on a worker. The original response never enters compact storage.
+ @param image The display image for one pixel limit.
+ @returns JPEG for an opaque frame, PNG for alpha, or `nil` if encoding fails.
+ */
+- (NSData *)encodeThumbnail:(UIImage *)image {
+    switch (CGImageGetAlphaInfo(image.CGImage)) {
+        case kCGImageAlphaNone:
+        case kCGImageAlphaNoneSkipFirst:
+        case kCGImageAlphaNoneSkipLast:
+            return UIImageJPEGRepresentation(image, LWThumbnailQuality);
+        default:
+            return UIImagePNGRepresentation(image);
+    }
+}
+
+/**
+ Builds the temporary display image on the encoding worker using only the compact bytes.
+ @param data Newly compressed frame for one pixel limit.
+ @returns A lazy image with decoded caching disabled, or `nil` for invalid or oversized bytes.
+ */
+- (UIImage *)previewForThumbnail:(NSData *)data {
+    if (!data.length || data.length > LWThumbnailEntryBytes) return nil;
+    /// Defer rendering and keep the decoded working set in the separate image cache.
+    NSDictionary *options = @{(__bridge NSString *)kCGImageSourceShouldCache: @NO,
+                              (__bridge NSString *)kCGImageSourceShouldCacheImmediately: @NO};
+    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, (__bridge CFDictionaryRef)options);
+    if (!source) return nil;
+    CGImageRef frame = CGImageSourceCreateImageAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+    CFRelease(source);
+    if (!frame) return nil;
+    UIImage *preview = [UIImage imageWithCGImage:frame];
+    CGImageRelease(frame);
+    return preview;
+}
+
+/**
+ Removes an evicted or unreadable entry from both indexes.
+ @param key Source URL and physical pixel limit. A missing entry costs zero bytes.
+ */
+- (void)removeThumbnailForKey:(NSArray *)key {
+    _thumbnailBytes -= _thumbnails[key].data.length;
+    [_thumbnails removeObjectForKey:key];
+    [_recency removeObject:key];
+}
+
+/**
+ Makes room before inserting a thumbnail so even transient cache contents fit the payload budget.
+ @param data Newly encoded image. Empty and oversized results are skipped.
+ @param preview Lazy image backed by these bytes, absent for synthetic payloads.
+ @param key Source URL and physical pixel limit.
+ */
+- (void)storeThumbnail:(NSData *)data preview:(UIImage *)preview forKey:(NSArray *)key {
+    if (!data.length || data.length > LWThumbnailEntryBytes) return;
+    [self removeThumbnailForKey:key];
+    while (_thumbnailBytes + data.length > LWThumbnailBytes || _recency.count >= LWThumbnailCount) {
+        [self removeThumbnailForKey:_recency.firstObject];
+    }
+    /// The preview must always describe the exact bytes used for restoration.
+    LWArtworkThumbnail *thumbnail = LWArtworkThumbnail.new;
+    thumbnail.data = data;
+    thumbnail.preview = preview;
+    _thumbnails[key] = thumbnail;
+    [_recency addObject:key];
+    _thumbnailBytes += data.length;
+}
+
+/**
+ Promotes a compact entry only when a consumer requests its bytes.
+ @param key Source URL and physical pixel limit.
+ @returns The encoded thumbnail or `nil` after eviction.
+ */
+- (NSData *)thumbnailForKey:(NSArray *)key {
+    /// A candidate probe alone must not change eviction order.
+    NSData *data = _thumbnails[key].data;
+    if (data) {
+        [_recency removeObject:key];
+        [_recency addObject:key];
+    }
+    return data;
+}
+
+- (BOOL)hasThumbnailForURL:(NSURL *)url pixels:(NSUInteger)pixels {
+    /// A running restore may still own the bytes after eviction.
+    NSArray *key = @[url, @(pixels)];
+    return _thumbnails[key] || _restores[key];
+}
+
+/**
+ Publishes an exact hit and a weak preview together on the main queue.
+ @param image Decoded thumbnail from either the original or compact bytes.
+ @param url Source shared by all sizes.
+ @param pixels Requested edge, which may exceed the original dimensions.
+ */
+- (void)cacheImage:(UIImage *)image url:(NSURL *)url pixels:(NSUInteger)pixels {
+    /// Row alignment contributes to the actual decoded cost.
+    NSUInteger cost = CGImageGetBytesPerRow(image.CGImage) * CGImageGetHeight(image.CGImage);
+    [_images setObject:image forKey:@[url, @(pixels)] cost:cost];
+    [_previews setObject:image forKey:url];
 }
 
 - (UIImage *)imageForSources:(NSArray<NSURL *> *)sources pixels:(NSUInteger)pixels {
@@ -157,12 +315,27 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
     request.revision = revision;
     request.pixels = pixels;
     request.delivery = completion;
+    request.prefetch = prefetch;
+    [self enqueueRequest:request forURL:url];
+    return request;
+}
+
+/**
+ Resolves an exact size before joining the HTTP scheduler. A damaged thumbnail is a local miss.
+ @param request Active subscription, including its latest catalog revision.
+ @param url Original or fallback selected by the binding.
+ */
+- (void)enqueueRequest:(LWArtworkRequest *)request forURL:(NSURL *)url {
     /// A fallback may have completed while the primary was pending.
-    UIImage *cached = [self imageForSources:@[url] pixels:pixels];
-    if (cached || [self failedURL:url revision:revision]) {
-        completion(cached);
-        request.delivery = nil;
-        return request;
+    UIImage *cached = [self imageForSources:@[url] pixels:request.pixels];
+    if (cached) {
+        [request finishWithImage:cached];
+        return;
+    }
+    if ([self restoreRequest:request forURL:url]) return;
+    if ([self failedURL:url revision:request.revision]) {
+        [request finishWithImage:nil];
+        return;
     }
     /// A URL identifies encoded bytes independently of output size.
     LWArtworkTransfer *transfer = _transfers[url];
@@ -176,8 +349,9 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
         [_waiting addObject:transfer];
     }
     [transfer.requests addObject:request];
-    if (!prefetch && !transfer.visible) {
+    if (!request.prefetch && !transfer.visible) {
         transfer.visible = YES;
+        transfer.operation.queuePriority = NSOperationQueuePriorityNormal;
         if (transfer.task) transfer.task.priority = NSURLSessionTaskPriorityHigh;
         else {
             [_waiting removeObjectIdenticalTo:transfer];
@@ -190,7 +364,70 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
     __weak typeof(self) weakSelf = self;
     request.detach = ^{ [weakSelf detach:weakRequest from:weakTransfer]; };
     [self schedule];
-    return request;
+}
+
+/**
+ Coalesces compact decodes independently of HTTP work for other sizes.
+ @param request Consumer to attach to the local operation.
+ @param url Source selected by the binding.
+ @returns Whether a pending or new restore owns the subscription.
+ */
+- (BOOL)restoreRequest:(LWArtworkRequest *)request forURL:(NSURL *)url {
+    /// Only the exact size can replace a full source request.
+    NSUInteger pixels = request.pixels;
+    NSArray *key = @[url, @(pixels)];
+    LWArtworkTransfer *restore = _restores[key];
+    if (restore) {
+        LWArtworkCount(join);
+        if (!request.prefetch) restore.operation.queuePriority = NSOperationQueuePriorityHigh;
+    } else {
+        /// Waiting operations must not keep evicted entries alive outside the byte budget.
+        __weak NSData *bytes = [self thumbnailForKey:key];
+        if (!bytes) return NO;
+        restore = LWArtworkTransfer.new;
+        restore.url = url;
+        restore.requests = NSMutableArray.new;
+        _restores[key] = restore;
+        /// A local hit needs only one decode, even when a visible cell joins its prefetch.
+        NSBlockOperation *operation = [NSBlockOperation blockOperationWithBlock:^{
+            UIImage *image = LWDecodeArtwork(bytes, pixels);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (self->_restores[key] != restore) return;
+                [self->_restores removeObjectForKey:key];
+                if (image) {
+                    [self cacheImage:image url:url pixels:pixels];
+                    LWArtworkCount(thumbnailHit);
+                } else {
+                    [self removeThumbnailForKey:key];
+                }
+                for (LWArtworkRequest *consumer in restore.requests) {
+                    if (!consumer.delivery) continue;
+                    if (image) [consumer finishWithImage:image];
+                    else [self enqueueRequest:consumer forURL:url];
+                }
+            });
+        }];
+        operation.queuePriority = request.prefetch ? NSOperationQueuePriorityLow : NSOperationQueuePriorityHigh;
+        restore.operation = operation;
+        [_workers addOperation:operation];
+    }
+    /// A visible subscriber can also join a restore that began as a prefetch.
+    if (!request.prefetch) request.thumbnailPreview = _thumbnails[key].preview;
+    [restore.requests addObject:request];
+    /// The final cancellation invalidates even a result already queued for publication.
+    __weak typeof(self) weakSelf = self;
+    __weak LWArtworkRequest *weakRequest = request;
+    __weak LWArtworkTransfer *weakRestore = restore;
+    request.detach = ^{
+        LWArtworkLoader *loader = weakSelf;
+        LWArtworkTransfer *current = weakRestore;
+        if (!loader || !current || loader->_restores[key] != current) return;
+        [current.requests removeObjectIdenticalTo:weakRequest];
+        if (current.requests.count) return;
+        [loader->_restores removeObjectForKey:key];
+        [current.operation cancel];
+    };
+    return YES;
 }
 
 /**
@@ -203,9 +440,14 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
     if (transfer.task && transfer.visible) return;
     [transfer.requests removeObjectIdenticalTo:request];
     if (transfer.requests.count) return;
+    if (transfer.receivedBody) {
+        /// The complete response keeps its slot and remains available to a new subscriber.
+        transfer.detachedPixels = request.pixels;
+        return;
+    }
     [_transfers removeObjectForKey:transfer.url];
     [_waiting removeObjectIdenticalTo:transfer];
-    /// Detach the URL immediately so a replacement cannot join the canceled decode.
+    /// A canceled task without a complete body cannot supply a later subscription.
     if (transfer.decoding) return;
     if (transfer.task) {
         [transfer.task cancel];
@@ -285,7 +527,11 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
         /// Cancellation can release the transfer before its session acknowledges it.
         __weak LWArtworkTransfer *weakTransfer = transfer;
         transfer.task = [self taskForURL:transfer.url completion:^(NSData *data) {
-            dispatch_async(dispatch_get_main_queue(), ^{ [self decode:data forTransfer:weakTransfer]; });
+            /// Mark completion before UIKit can withdraw the prefetch during the main queue handoff.
+            LWArtworkTransfer *completed = weakTransfer;
+            if (!completed) return;
+            completed.receivedBody = data != nil;
+            dispatch_async(dispatch_get_main_queue(), ^{ [self decode:data forTransfer:completed]; });
         }];
         transfer.task.priority = transfer.visible ? NSURLSessionTaskPriorityHigh : NSURLSessionTaskPriorityLow;
         [transfer.task resume];
@@ -303,44 +549,67 @@ static UIImage *LWDecodeArtwork(NSData *data, NSUInteger pixels) {
 }
 
 /**
+ Delivers one size before compression and picks up late subscribers if the decoded entry disappears during encoding.
+ @param image Displayable image, or `nil` if the response failed for all sizes.
+ @param pixels Physical edge of the current decode.
+ @param transfer Current HTTP transfer on the main queue.
+ */
+- (void)finishRequestsForTransfer:(LWArtworkTransfer *)transfer image:(UIImage *)image pixels:(NSUInteger)pixels {
+    /// With no matching subscriber, only the compact copy may survive. A join during encoding can still publish.
+    BOOL published = NO;
+    for (LWArtworkRequest *request in transfer.requests.copy) {
+        if (image && request.pixels != pixels) continue;
+        if (image && !published) {
+            [self cacheImage:image url:transfer.url pixels:pixels];
+            [_failures removeObjectForKey:transfer.url];
+            published = YES;
+        }
+        if (!image) [_failures setObject:@(request.revision) forKey:transfer.url];
+        [transfer.requests removeObjectIdenticalTo:request];
+        [request finishWithImage:image];
+    }
+}
+
+/**
  Decodes one size at a time so consumers joining during a decode can reuse the same bytes.
  @param data Encoded response, absent on failure.
- @param transfer Still-current transfer, or `nil` after cancellation.
+ @param transfer A completed task can lose its final subscriber before this handoff.
  */
 - (void)decode:(NSData *)data forTransfer:(LWArtworkTransfer *)transfer {
-    if (!transfer || _transfers[transfer.url] != transfer) return;
+    if (_transfers[transfer.url] != transfer) return;
     transfer.decoding = YES;
-    /// Capture the size on the main queue before starting background work.
-    NSUInteger pixels = transfer.requests.firstObject.pixels;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        /// No view state crosses the queue boundary.
+    /// A new subscriber takes precedence over the detached prefetch's size.
+    NSUInteger pixels = transfer.requests.firstObject.pixels ?: transfer.detachedPixels;
+    NSBlockOperation *operation = [NSBlockOperation blockOperationWithBlock:^{
+        /// Only the downsampled image reaches the encoder. Compression shares the transfer's bounded lifetime.
         UIImage *image = LWDecodeArtwork(data, pixels);
+        if (image) {
+            /// A visible cover can appear while its compact copy is still being encoded.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (self->_transfers[transfer.url] != transfer) return;
+                [self finishRequestsForTransfer:transfer image:image pixels:pixels];
+            });
+        }
+        /// The slot stays occupied until both publications finish in order on the main queue.
+        NSData *thumbnail = image ? [self encodeThumbnail:image] : nil;
+        UIImage *preview = [self previewForThumbnail:thumbnail];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self->_transfers[transfer.url] != transfer) {
                 [self finishDecodeForTransfer:transfer];
                 return;
             }
-            if (image) {
-                /// Include row alignment in the decoded memory estimate.
-                NSUInteger cost = CGImageGetBytesPerRow(image.CGImage) * CGImageGetHeight(image.CGImage);
-                [self->_images setObject:image forKey:@[transfer.url, @(pixels)] cost:cost];
-                [self->_previews setObject:image forKey:transfer.url];
-                [self->_failures removeObjectForKey:transfer.url];
-            }
-            for (LWArtworkRequest *request in transfer.requests.copy) {
-                if (image && request.pixels != pixels) continue;
-                if (!image) [self->_failures setObject:@(request.revision) forKey:transfer.url];
-                [transfer.requests removeObjectIdenticalTo:request];
-                request.detach = nil;
-                if (request.delivery) request.delivery(image);
-                request.delivery = nil;
-            }
+            if (preview) [self storeThumbnail:thumbnail preview:preview forKey:@[transfer.url, @(pixels)]];
+            /// A failed response or a late arrival may still have subscribers for this size.
+            if (transfer.requests.count) [self finishRequestsForTransfer:transfer image:image pixels:pixels];
             if (transfer.requests.count) {
                 [self decode:data forTransfer:transfer];
                 return;
             }
             [self finishDecodeForTransfer:transfer];
         });
-    });
+    }];
+    operation.queuePriority = transfer.visible ? NSOperationQueuePriorityNormal : NSOperationQueuePriorityLow;
+    transfer.operation = operation;
+    [_workers addOperation:operation];
 }
 @end

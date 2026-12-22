@@ -7,6 +7,8 @@
 @property (class, nonatomic, readonly, nullable) LWArtworkMetrics *shared;
 /// Records one decoded cache hit on the main queue.
 - (void)hit;
+/// Records one successful compact decode shared by all subscribers of that size.
+- (void)thumbnailHit;
 /// Records one call to Image I/O, independently of response origin.
 - (void)decode;
 /// Records one speculative binding, including a cache hit.

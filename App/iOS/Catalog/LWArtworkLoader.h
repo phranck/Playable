@@ -6,6 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWArtworkRequest : NSObject
 /// Catalog generation at the last binding. A failed transfer belongs to this revision.
 @property (nonatomic) NSUInteger revision;
+/// An exact compact hit supplies a lazy cover immediately while the worker prepares the final bitmap.
+@property (nonatomic, weak, readonly, nullable) UIImage *thumbnailPreview;
 /// Stops delivery and releases any pending speculative work. Safe to repeat on the main queue.
 - (void)cancel;
 @end
@@ -31,6 +33,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable UIImage *)previewForSources:(NSArray<NSURL *> *)sources;
 
 /**
+ Checks for a compact thumbnail or a pending restore before choosing the first source.
+ @param url Original or fallback URL.
+ @param pixels Exact requested edge in physical pixels.
+ @returns Whether this size can use the local restore path on the main queue.
+ */
+- (BOOL)hasThumbnailForURL:(NSURL *)url pixels:(NSUInteger)pixels;
+
+/**
  Allows a visible cell to join a prefetched fallback synchronously.
  @param url Validated source whose most recent failure may be cached.
  @param revision Current catalog generation, initially zero.
@@ -39,13 +49,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)failedURL:(NSURL *)url revision:(NSUInteger)revision;
 
 /**
- Joins or starts a transfer for one source. Call on the main queue.
+ Restores a compact thumbnail or shares a transfer for one source. Call on the main queue.
  @param url Validated HTTPS URL for the original or its fallback.
  @param pixels Positive maximum edge in physical pixels.
  @param revision Current successful catalog load, starting at zero.
  @param prefetch Speculative consumers have lower priority than visible images.
  @param completion Receives a decoded image or `nil` on failure on the main queue.
- @returns A cancellable subscription. Known failures skip the transfer for this revision.
+ @returns A cancellable subscription. Known failures skip HTTP for this revision.
  */
 - (LWArtworkRequest *)loadURL:(NSURL *)url pixels:(NSUInteger)pixels revision:(NSUInteger)revision
                      prefetch:(BOOL)prefetch completion:(void (^)(UIImage * _Nullable image))completion;
