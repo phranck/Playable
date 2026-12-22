@@ -506,6 +506,7 @@
 				Links/LWLocalAnnouncer.m,
 				Links/LWNotificationResponder.m,
 				LWApplicationSession.m,
+				LWSceneDelegate.m,
 				NowPlaying/LWNowPlaying.m,
 				NowPlaying/LWPlaybackAudioSession.m,
 				Player/LWFullPlayerViewController.m,

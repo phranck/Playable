@@ -1621,6 +1621,32 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     XCTAssertEqual(reopened.spectrumStyle, LWSpectrumStyleFromTheMiddle);
 }
 
+/// An update keeps the analyzer off across podcasts. Turning it on brings back the style chosen before the update.
+- (void)testStoredAnalyzerChoicesSurviveAnUpdateInBothPlayers {
+    /// Use the keys on disk so an incompatible change to the storage format fails here.
+    [self.defaults setBool:NO forKey:@"ShowsSpectrumAnalyzer"];
+    [self.defaults setInteger:LWSpectrumStyleFromTheMiddle forKey:@"SpectrumStyle"];
+    self.second.address = [NSURL URLWithString:kResolvedStream];
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    XCTAssertNil(self.player.latest.spectrumHandler);
+    LWOfflineStream *previous = self.player.latest;
+    [self.player requestIdentifier:self.second.channelId];
+    [self.player.latest startAudio];
+    XCTAssertNotEqual(self.player.latest, previous);
+    XCTAssertNil(self.player.latest.spectrumHandler);
+    for (LWPlayerPanel *panel in players) {
+        XCTAssertTrue(panel.spectrum.hidden);
+        XCTAssertNil(panel.spectrum.updateLink);
+    }
+    self.defaults.showsSpectrumAnalyzer = YES;
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
+    for (LWPlayerPanel *panel in players) {
+        XCTAssertFalse(panel.spectrum.hidden);
+        XCTAssertNotNil(panel.spectrum.updateLink);
+        XCTAssertEqualObjects([panel.spectrum valueForKey:@"style"], @(LWSpectrumStyleFromTheMiddle));
+    }
+}
+
 /// Peak decay is independent of sample cadence. Resizing resets unrelated peak histories.
 - (void)testGroupedPeaksAndDecay {
     NSArray *bands = [LWSpectrumLevels bands:@[@0.25, @1, @0.5, @0] groupedInto:2];
