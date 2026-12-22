@@ -287,14 +287,22 @@ static CGFloat LWAdvanceBar(LWBarMotion *motion, CGFloat level, NSNumber *sample
  @param dirtyRect Invalidated region in the control's coordinate system.
  */
 - (void)drawRect:(CGRect)dirtyRect {
-    BOOL middle = self.style == LWSpectrumStyleFromTheMiddle;
+    if (!self.bands.count || CGRectIsEmpty(self.bounds)) return;
+    /// Both styles use the same tint at maximum excursion, resolved on each redraw.
+    UIColor *barColor = [self.tintColor colorWithAlphaComponent:LWBarAlpha];
+    /// All centered bars share one clip so their heights only reveal more of the gradient.
+    UIBezierPath *centeredBars = self.style == LWSpectrumStyleFromTheMiddle ? UIBezierPath.bezierPath : nil;
     for (NSUInteger index = 0; index < self.bands.count; index++) {
         /// The bar and its mark share the same horizontal edges even at fractional widths.
         CGRect column = [self columnAtIndex:index];
         CGRect bar = [self barRectForLevel:self.bands[index].doubleValue inColumn:column];
-        [[self.tintColor colorWithAlphaComponent:middle ? 1 : LWBarAlpha] setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:bar cornerRadius:MIN(bar.size.width, bar.size.height) * LWCornerShare] fill];
-        if (middle) continue;
+        UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:bar cornerRadius:MIN(bar.size.width, bar.size.height) * LWCornerShare];
+        if (centeredBars) {
+            [centeredBars appendPath:path];
+            continue;
+        }
+        [barColor setFill];
+        [path fill];
         /// Keep the entire mark inside the meter even at maximum amplitude.
         CGFloat mark = self.compact ? 1 : LWMinimumBar;
         CGFloat peak = MAX(CGRectGetMinY(column), CGRectGetMaxY(column) - self.levels.peaks[index].doubleValue * CGRectGetHeight(column) - mark);
@@ -302,5 +310,20 @@ static CGFloat LWAdvanceBar(LWBarMotion *motion, CGFloat level, NSNumber *sample
         [self.tintColor setFill];
         [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(column.origin.x, peak, column.size.width, mark) cornerRadius:mark / 2] fill];
     }
+    if (!centeredBars || centeredBars.empty) return;
+    /// The full column excludes the mini player touch padding and stays fixed between frames.
+    CGRect column = [self columnAtIndex:0];
+    CGContextRef context = UIGraphicsGetCurrentContext();
+    if (!context || CGRectIsEmpty(column)) return;
+    /// Three equally spaced stops mirror the linear fade around the opaque center.
+    UIColor *center = [self.tintColor colorWithAlphaComponent:1];
+    NSArray *colors = @[(__bridge id)barColor.CGColor, (__bridge id)center.CGColor, (__bridge id)barColor.CGColor];
+    CGGradientRef gradient = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)colors, NULL);
+    if (!gradient) return;
+    CGContextSaveGState(context);
+    [centeredBars addClip];
+    CGContextDrawLinearGradient(context, gradient, CGPointMake(0, CGRectGetMinY(column)), CGPointMake(0, CGRectGetMaxY(column)), 0);
+    CGContextRestoreGState(context);
+    CGGradientRelease(gradient);
 }
 @end
