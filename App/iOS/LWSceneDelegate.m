@@ -3,6 +3,7 @@
 #import "LWChannelManager.h"
 #import "LWCatalogViewController.h"
 #import "LWLivePlayer.h"
+#import "LWNowPlaying.h"
 
 /// Owns the root navigation stack for the connected iPhone scene.
 @interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -11,6 +12,8 @@
 @property (nonatomic, strong, nullable) UIWindow *window;
 /// Absent in offline previews and when this installation cannot configure Parse.
 @property (nonatomic, strong, nullable) LWLivePlayer *player;
+/// The system controls follow the same player across background and foreground transitions.
+@property (nonatomic, strong, nullable) LWNowPlaying *nowPlaying;
 @property (nonatomic) BOOL foreground;
 @property (nonatomic) BOOL preparingSession;
 
@@ -41,6 +44,7 @@
         /// Only the unfiltered catalog supplies playback addresses, including in staging.
         LWChannelManager *catalog = LWChannelManager.sharedManager;
         self.player = [LWLivePlayer scenePlayerWithCatalog:catalog];
+        if (self.player) self.nowPlaying = [[LWNowPlaying alloc] initWithPlayer:self.player];
         root = [[LWCatalogViewController alloc] initWithCatalog:catalog
                                                   userManager:LWUserManager.sharedManager
                                                       refresh:^{ [weakSelf loadCatalog]; }];
@@ -98,6 +102,7 @@
 - (void)sceneDidDisconnect:(UIScene *)scene {
     [self sceneDidEnterBackground:scene];
     [self.player stop];
+    self.nowPlaying = nil;
     self.player = nil;
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }

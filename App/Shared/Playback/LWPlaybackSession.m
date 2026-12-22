@@ -63,12 +63,16 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     [self startChannel:channel atURL:channel.streamURL];
 }
 
-- (void)startChannel:(LWChannel *)channel atURL:(NSURL *)url {
+- (void)prepareChannel:(LWChannel *)channel {
     [self closeStream];
     self.currentChannel = channel;
     self.status = LWPlayerStatusWaiting;
     self.elapsed = 0;
     self.lastError = nil;
+}
+
+- (void)startChannel:(LWChannel *)channel atURL:(NSURL *)url {
+    [self prepareChannel:channel];
     /// A weak identity also distinguishes a retry of the same podcast from its previous attempt.
     let stream = [self streamForURL:url];
     self.stream = stream;
@@ -129,12 +133,16 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
             [self publishPlayback];
             return;
         case LWAudioStreamStatusFailed:
-            [self closeStream];
-            self.lastError = error;
-            self.status = LWPlayerStatusEnded;
-            [self playbackFailed:error];
+            [self failPlaybackWithError:error];
             return;
     }
+}
+
+- (void)failPlaybackWithError:(NSError *)error {
+    [self closeStream];
+    self.lastError = error;
+    self.status = LWPlayerStatusEnded;
+    [self playbackFailed:error];
 }
 
 - (void)playbackFailed:(NSError *)error { [self publishPlayback]; }

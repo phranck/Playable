@@ -162,6 +162,12 @@ static MPMediaItemArtwork *LWMediaArtwork(UIImage *image) {
  */
 - (MPRemoteCommandHandlerStatus)performCommand:(LWRemoteCommands)command {
     if (![_identifier isEqual:_player.currentChannel.channelId]) return MPRemoteCommandHandlerStatusNoActionableNowPlayingItem;
+    /// A queued Pause can arrive on either side of the recommendation. It can still cancel
+    /// automatic activation, even though the only advertised command while waiting is Stop.
+    if (command == LWRemotePause && (_player.status == LWPlayerStatusPaused || _player.isReactivatingAfterInterruption)) {
+        [_player pause];
+        return MPRemoteCommandHandlerStatusSuccess;
+    }
     /// Toggle selects the same live action that is currently available to the player views.
     LWRemoteCommands available = [self availableCommands];
     if (!(available & command)) return MPRemoteCommandHandlerStatusCommandFailed;

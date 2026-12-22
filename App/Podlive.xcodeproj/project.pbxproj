@@ -473,6 +473,7 @@
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
 				NowPlaying/LWNowPlaying.m,
+				NowPlaying/LWPlaybackAudioSession.m,
 				Player/LWFullPlayerViewController.m,
 				Player/LWLivePlayer.m,
 				Player/LWPlayerPanel.m,
