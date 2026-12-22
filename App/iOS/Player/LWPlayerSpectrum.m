@@ -9,8 +9,10 @@ static const NSUInteger LWCompactBands = 20;
 static const NSUInteger LWFullBands = 32;
 /// Reserve `52%` of each slot for the gap so both meters keep their spacing at double density.
 static const CGFloat LWBarShare = 0.48;
-/// A full-scale transient falls to zero in `125 ms` when silent windows follow.
-static const CGFloat LWBarFallPerSecond = 8;
+/// Both styles release a full-scale transient in about `83 ms` when silent windows follow.
+static const CGFloat LWBarFallPerSecond = 12;
+/// Extend both ends of a centered bar without changing the measured level or peak history.
+static const CGFloat LWCenterScale = 1.2;
 /// Allow a sustained tone to span the nominal `100 ms` tap interval plus scheduling jitter.
 static const NSTimeInterval LWReadingLifetime = 0.15;
 /// A quarter-width radius leaves half the end flat even on the shortest bar.
@@ -204,6 +206,21 @@ static const CGFloat LWPeakGap = 2;
 }
 
 /**
+ Scales the visible excursion before applying the silent baseline and the column limit.
+ @param level Normalized bar level after release, from `0` to `1`.
+ @param column Full drawing area for one frequency group, excluding touch padding.
+ @returns A centered or bottom-aligned bar within the column, in points.
+ */
+- (CGRect)barRectForLevel:(CGFloat)level inColumn:(CGRect)column {
+    /// Both ends of a centered bar move by the same distance from the midpoint.
+    BOOL middle = self.style == LWSpectrumStyleFromTheMiddle;
+    CGFloat height = CGRectGetHeight(column);
+    CGFloat length = MIN(height, MAX(LWMinimumBar, level * height * (middle ? LWCenterScale : 1)));
+    CGFloat top = middle ? CGRectGetMidY(column) - length / 2 : CGRectGetMaxY(column) - length;
+    return CGRectMake(column.origin.x, top, column.size.width, length);
+}
+
+/**
  Paints centered bars or bottom-aligned bars with independent falling marks.
  @param dirtyRect Invalidated region in the control's coordinate system.
  */
@@ -212,17 +229,14 @@ static const CGFloat LWPeakGap = 2;
     for (NSUInteger index = 0; index < self.bands.count; index++) {
         /// The bar and its mark share the same horizontal edges even at fractional widths.
         CGRect column = [self columnAtIndex:index];
-        CGFloat height = CGRectGetHeight(column);
-        CGFloat length = MIN(height, MAX(LWMinimumBar, self.bands[index].doubleValue * height));
-        CGFloat top = middle ? CGRectGetMidY(column) - length / 2 : CGRectGetMaxY(column) - length;
-        CGRect bar = CGRectMake(column.origin.x, top, column.size.width, length);
+        CGRect bar = [self barRectForLevel:self.bands[index].doubleValue inColumn:column];
         [[self.tintColor colorWithAlphaComponent:middle ? 1 : LWBarAlpha] setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:bar cornerRadius:MIN(column.size.width, length) * LWCornerShare] fill];
+        [[UIBezierPath bezierPathWithRoundedRect:bar cornerRadius:MIN(bar.size.width, bar.size.height) * LWCornerShare] fill];
         if (middle) continue;
         /// Keep the entire mark inside the meter even at maximum amplitude.
         CGFloat mark = self.compact ? 1 : LWMinimumBar;
-        CGFloat peak = MAX(CGRectGetMinY(column), CGRectGetMaxY(column) - self.levels.peaks[index].doubleValue * height - mark);
-        if (peak + mark + LWPeakGap > top) continue;
+        CGFloat peak = MAX(CGRectGetMinY(column), CGRectGetMaxY(column) - self.levels.peaks[index].doubleValue * CGRectGetHeight(column) - mark);
+        if (peak + mark + LWPeakGap > CGRectGetMinY(bar)) continue;
         [self.tintColor setFill];
         [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(column.origin.x, peak, column.size.width, mark) cornerRadius:mark / 2] fill];
     }

@@ -259,6 +259,8 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 - (void)updateWithSamples:(NSArray<NSNumber *> *)samples atTime:(NSTimeInterval)now;
 /// Inspect the same column used to paint each bar and its mark.
 - (CGRect)columnAtIndex:(NSUInteger)index;
+/// Inspect the painted extent for a normalized level inside a measured column.
+- (CGRect)barRectForLevel:(CGFloat)level inColumn:(CGRect)column;
 /// Deliver a lifecycle transition to one meter without posting a global notification.
 - (void)sceneChanged:(NSNotification *)note;
 @end
@@ -1021,6 +1023,23 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
                 XCTAssertEqualWithAccuracy(CGRectGetMidX(column), index * slot + slot / 2, tolerance);
                 XCTAssertEqualWithAccuracy(CGRectGetMidY(column), touch.height / 2, tolerance);
             }
+            if (!meter.bands.count) continue;
+            /// Half scale reaches `30%` of the column height on either side of the center.
+            CGRect column = [meter columnAtIndex:0];
+            const CGFloat halfScale = 0.5;
+            const CGFloat minimumHeight = 2;
+            CGRect bar = [meter barRectForLevel:halfScale inColumn:column];
+            if (style.integerValue == LWSpectrumStyleFromTheMiddle) {
+                /// The symmetric edges also pin the center in the padded mini player.
+                CGFloat excursion = CGRectGetHeight(column) * 0.3;
+                XCTAssertEqualWithAccuracy(CGRectGetMinY(bar), CGRectGetMidY(column) - excursion, tolerance);
+                XCTAssertEqualWithAccuracy(CGRectGetMaxY(bar), CGRectGetMidY(column) + excursion, tolerance);
+            } else {
+                XCTAssertEqualWithAccuracy(CGRectGetHeight(bar), CGRectGetHeight(column) * halfScale, tolerance);
+                XCTAssertEqualWithAccuracy(CGRectGetMaxY(bar), CGRectGetMaxY(column), tolerance);
+            }
+            XCTAssertTrue(CGRectEqualToRect([meter barRectForLevel:1 inColumn:column], column));
+            XCTAssertEqualWithAccuracy(CGRectGetHeight([meter barRectForLevel:0 inColumn:column]), minimumHeight, tolerance);
         }
     }
 }
@@ -1052,7 +1071,7 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
             /// Different frame counts must produce the same release after `50 ms`.
             if (panel == players.firstObject) [meter updateWithSamples:nil atTime:start + halfway / 2];
             [meter updateWithSamples:nil atTime:start + halfway];
-            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.6, tolerance);
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.4, tolerance);
             if (style.integerValue == LWSpectrumStyleFromTheFloor) {
                 XCTAssertEqualWithAccuracy(meter.levels.peaks.firstObject.doubleValue, 0.975, tolerance);
             }
