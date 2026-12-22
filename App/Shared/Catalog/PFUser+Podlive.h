@@ -48,6 +48,8 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastFavoritesDidChangeNotificati
 @property (nonatomic, readonly, nullable) NSError *saveError;
 /// True while at least one selection still needs confirmation. Initially false.
 @property (nonatomic, readonly) BOOL hasPendingChanges;
+/// Called after `toggleChannel:` adds a podcast. Removing, loading and saving never call it. `nil` by default.
+@property (nonatomic, copy, nullable) dispatch_block_t didAddFavorite;
 
 /// Reads the current listener, overlays local edits and resumes interrupted work after launch.
 - (void)reload;

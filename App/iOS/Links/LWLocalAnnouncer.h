@@ -1,0 +1,51 @@
+#import <UserNotifications/UserNotifications.h>
+
+NS_ASSUME_NONNULL_BEGIN
+@class LWChannelManager, LWLiveAnnouncementPolicy, LWPodcastFavorites, LWUserManager;
+
+/// The two calls the announcer makes on the notification center, so that tests never reach the system.
+@protocol LWNotificationRequesting <NSObject>
+/**
+ Asks for permission. The system shows its question only while the listener has not decided.
+ @param options Kinds of notification to allow.
+ @param completionHandler Receives the decision on any thread.
+ */
+- (void)requestAuthorizationWithOptions:(UNAuthorizationOptions)options
+                      completionHandler:(void (^)(BOOL granted, NSError *_Nullable error))completionHandler;
+/**
+ Delivers a notification. Without permission the system rejects it.
+ @param request Content under an identifier. A repeated identifier replaces the earlier notification.
+ @param completionHandler Receives a rejection on any thread, or `nil` to ignore it.
+ */
+- (void)addNotificationRequest:(UNNotificationRequest *)request
+         withCompletionHandler:(nullable void (^)(NSError *_Nullable error))completionHandler;
+@end
+
+/// The system's center already implements both calls.
+@interface UNUserNotificationCenter (LWNotificationRequesting) <LWNotificationRequesting>
+@end
+
+/**
+ Announces broadcasts the catalog reports while the app runs, and asks for permission when the listener
+ adds a favorite. Main thread only.
+
+ The first catalog after launch or a return from the background is only a starting point. Nothing in it
+ and no earlier report is announced.
+ */
+@interface LWLocalAnnouncer : NSObject
+/**
+ Starts observing without asking for permission.
+ @param catalog Source of the state reports and podcast titles.
+ @param users Owner of the listener. Without one the subscriptions are unknown.
+ @param favorites Selection shared by every display. Its `didAddFavorite` belongs to this object from now on.
+ @param policy Decides what is announced, fresh and without broadcasts.
+ @param center Receives the permission request and the announcements.
+ */
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users
+                      favorites:(LWPodcastFavorites *)favorites policy:(LWLiveAnnouncementPolicy *)policy
+                         center:(id<LWNotificationRequesting>)center;
+- (instancetype)init NS_UNAVAILABLE;
+/// Takes the next loaded catalog as a new starting point. Call it when the app becomes visible.
+- (void)awaitCatalog;
+@end
+NS_ASSUME_NONNULL_END

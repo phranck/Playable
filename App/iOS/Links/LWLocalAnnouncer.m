@@ -1,0 +1,106 @@
+#import "LWLocalAnnouncer.h"
+#import "LWLiveAnnouncementPolicy.h"
+#import "LWChannel+Convenience.h"
+#import "LWChannelManager.h"
+#import "LWUserManager.h"
+#import "PFUser+Podlive.h"
+
+/// Podcast and state, the same form as on the Mac.
+static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
+
+@interface LWLocalAnnouncer ()
+@property (nonatomic, strong) LWChannelManager *catalog;
+@property (nonatomic, strong) LWUserManager *users;
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+@property (nonatomic, strong) LWLiveAnnouncementPolicy *policy;
+@property (nonatomic, strong) id<LWNotificationRequesting> center;
+/// A successful load has told which broadcasts were already running.
+@property (nonatomic) BOOL started;
+/// The system remembers the answer across launches. This only covers further favorites in this one.
+@property (nonatomic) BOOL asked;
+@end
+
+@implementation LWLocalAnnouncer
+
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users
+                      favorites:(LWPodcastFavorites *)favorites policy:(LWLiveAnnouncementPolicy *)policy
+                         center:(id<LWNotificationRequesting>)center {
+    self = [super init];
+    if (!self) return nil;
+    _catalog = catalog;
+    _users = users;
+    _favorites = favorites;
+    _policy = policy;
+    _center = center;
+    __weak typeof(self) announcer = self;
+    favorites.didAddFavorite = ^{ [announcer askForPermission]; };
+    NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
+    [notifications addObserver:self selector:@selector(catalogLoaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
+    [notifications addObserver:self selector:@selector(stateReported:) name:LWPushNotificationChannelStateUpdated object:catalog];
+    [notifications addObserver:self selector:@selector(favoritesChanged:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
+    return self;
+}
+
+/// Called only after a tap, so the question never appears at launch or on the car's display.
+- (void)askForPermission {
+    if (self.asked) return;
+    self.asked = YES;
+    [self.center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
+                               completionHandler:^(BOOL granted, NSError *error) {}];
+}
+
+- (void)awaitCatalog { self.started = NO; }
+
+/**
+ Hands the states nobody saw change to the policy.
+ @param note Completed request, which may have failed without publishing a catalog.
+ */
+- (void)catalogLoaded:(NSNotification *)note {
+    if (self.started || self.catalog.lastError || !self.catalog.liveChannels) return;
+    self.started = YES;
+    [self.policy forgetBroadcasts];
+    for (LWChannel *channel in self.catalog.liveChannels) [self.policy adoptState:channel.state identifier:channel.channelId];
+}
+
+/**
+ Follows the listener's selection. It is empty both for a listener without favorites and without a
+ listener, and only the first of these is an answer.
+ @param note Published selection, never posted before the first one was read.
+ */
+- (void)favoritesChanged:(NSNotification *)note {
+    __weak typeof(self) announcer = self;
+    [self.policy setFollowedIdentifiers:self.users.currentUser ? self.favorites.channelIDs : nil
+                                handler:^(NSString *identifier, LWChannelState state, LWAudioAnnouncement mode) {
+        [announcer announceIdentifier:identifier state:state mode:mode];
+    }];
+}
+
+/**
+ Passes a reported change to the policy.
+ @param note Names the podcast and its new state, which the loaded podcast may not have yet.
+ */
+- (void)stateReported:(NSNotification *)note {
+    NSString *identifier = note.userInfo[kUserInfoChannelIdKey];
+    NSString *name = note.userInfo[kUserInfoChannelStateKey];
+    if (!self.started || ![identifier isKindOfClass:NSString.class] || ![name isKindOfClass:NSString.class]) return;
+    LWChannelState state = [LWChannel channelStateForStateString:name];
+    LWAudioAnnouncement mode = [self.policy announcementForState:state identifier:identifier source:LWAnnouncementSourceLocal];
+    if (mode != LWAudioAnnouncementNone) [self announceIdentifier:identifier state:state mode:mode];
+}
+
+/**
+ Delivers an announcement as soon as the podcast's title is known.
+ @param identifier Podcast to name. A new one is missing from the catalog until the next result.
+ @param state Preshow or live.
+ @param mode Decision of the policy.
+ */
+- (void)announceIdentifier:(NSString *)identifier state:(LWChannelState)state mode:(LWAudioAnnouncement)mode {
+    [self.catalog loadChannelWithId:identifier completion:^(LWChannel *channel) {
+        if (!channel) return;
+        UNNotificationContent *content = [LWLiveAnnouncementPolicy contentForChannel:channel state:state mode:mode];
+        NSString *request = [NSString stringWithFormat:LWAnnouncementIdentifierFormat, identifier, (long)state];
+        [self.center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:request content:content trigger:nil]
+                      withCompletionHandler:nil];
+    }];
+}
+@end

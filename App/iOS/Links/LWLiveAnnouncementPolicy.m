@@ -51,6 +51,29 @@
     return mode;
 }
 
+- (void)forgetBroadcasts {
+    [self.announced removeAllObjects];
+    [self.held removeAllObjects];
+    [self.live removeAllObjects];
+}
+
+- (void)adoptState:(LWChannelState)state identifier:(NSString *)identifier {
+    switch (state) {
+        case LWChannelStatePreshow:
+            self.announced[identifier] = [NSMutableSet setWithObject:@(state)];
+            break;
+        case LWChannelStateLive:
+        case LWChannelStateBreak:
+        case LWChannelStatePostShow:
+            self.announced[identifier] = [NSMutableSet setWithObjects:@(LWChannelStatePreshow), @(LWChannelStateLive), nil];
+            [self.live addObject:identifier];
+            break;
+        default:
+            /// Neither phase has been reached.
+            break;
+    }
+}
+
 - (void)setFollowedIdentifiers:(NSSet<NSString *> *)identifiers handler:(LWAnnouncementHandler)handler {
     self.followed = identifiers;
     if (!identifiers) return;

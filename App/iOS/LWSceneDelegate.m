@@ -3,6 +3,7 @@
 #import "LWApplicationSession.h"
 #import "LWCatalogViewController.h"
 #import "LWLinkRouter.h"
+#import "LWNotificationResponder.h"
 #import "LWSettingsPreferences.h"
 #import "LWUserManager.h"
 
@@ -54,12 +55,13 @@
         }];
     }
     [self.window makeKeyAndVisible];
-    /// A cold launch delivers its link or notification here and nowhere else.
+    /// A cold launch delivers its link here and nowhere else.
     for (NSUserActivity *activity in connectionOptions.userActivities) [self scene:scene continueUserActivity:activity];
-    UNNotificationResponse *response = connectionOptions.notificationResponse;
-    if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
-        [self.links openNotificationUserInfo:response.notification.request.content.userInfo];
-    }
+    if (!self.links) return;
+    /// The notification center may deliver the same response before or after this scene, so one object opens both.
+    LWNotificationResponder *responder = LWNotificationResponder.sharedResponder;
+    responder.links = self.links;
+    if (connectionOptions.notificationResponse) [responder openResponse:connectionOptions.notificationResponse];
 }
 
 /**
@@ -83,9 +85,10 @@
     self.window.overrideUserInterfaceStyle = style;
 }
 
-/// A second visible scene shares any pending guest preparation.
+/// A second visible scene shares any pending guest preparation. Selected notifications open in the latest window.
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     [self.applicationSession setVisible:YES forDisplay:self];
+    if (self.links) LWNotificationResponder.sharedResponder.links = self.links;
 }
 
 /// Screen lock leaves the player and system controls attached.

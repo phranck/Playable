@@ -499,6 +499,8 @@
 				Links/Links.xcstrings,
 				Links/LWLinkRouter.m,
 				Links/LWLiveAnnouncementPolicy.m,
+				Links/LWLocalAnnouncer.m,
+				Links/LWNotificationResponder.m,
 				LWApplicationSession.m,
 				NowPlaying/LWNowPlaying.m,
 				NowPlaying/LWPlaybackAudioSession.m,

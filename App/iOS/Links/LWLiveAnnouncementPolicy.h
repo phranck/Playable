@@ -38,6 +38,16 @@ typedef void (^LWAnnouncementHandler)(NSString *identifier, LWChannelState state
  locally, which is left to its push, and a report held until the subscriptions are known.
  */
 - (LWAudioAnnouncement)announcementForState:(LWChannelState)state identifier:(NSString *)identifier source:(LWAnnouncementSource)source;
+/// Drops every known phase before a new starting point. Some broadcasts may have ended unnoticed.
+- (void)forgetBroadcasts;
+
+/**
+ Takes a state that nobody reported as it happened, at launch or after a time in the background. Phases
+ already reached stay silent.
+ @param state State in the loaded catalog. A preshow still allows the announcement for going live.
+ @param identifier Podcast concerned.
+ */
+- (void)adoptState:(LWChannelState)state identifier:(NSString *)identifier;
 /**
  Adopts the listener's subscriptions and settles the reports held for them.
  @param identifiers Followed podcasts, or `nil` while they are unknown, such as after signing out.

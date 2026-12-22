@@ -1,6 +1,9 @@
 #import "LWApplicationSession.h"
 #import "LWAccountLiveService.h"
+#import "LWAudioSettingsPreferences.h"
+#import "LWLiveAnnouncementPolicy.h"
 #import "LWLivePlayer.h"
+#import "LWLocalAnnouncer.h"
 #import "LWNowPlaying.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
@@ -13,6 +16,8 @@
     BOOL _preparing;
     /// Created once for a configured app. Isolated sessions never register system controls.
     LWNowPlaying *_nowPlaying;
+    /// Announces broadcasts for a configured app. Isolated sessions never reach the notification center.
+    LWLocalAnnouncer *_announcer;
     /// A car-only launch never creates account forms or touches the phone's session adapter.
     LWAccountSession *_accountSession;
 }
@@ -28,7 +33,13 @@ LW_SINGLETON(sharedSession)
     /// A missing configuration leaves the app offline.
     LWLivePlayer *player = [users configureBackend] ? [LWLivePlayer scenePlayerWithCatalog:catalog] : nil;
     self = [self initWithCatalog:catalog userManager:users player:player defaults:NSUserDefaults.standardUserDefaults];
-    if (self && player) _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player];
+    if (!self || !player) return self;
+    _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player];
+    /// The policy reads the saved modes again for every report, so the settings need no connection to it.
+    LWAudioSettingsPreferences *preferences = [[LWAudioSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults preview:nil];
+    _announcer = [[LWLocalAnnouncer alloc] initWithCatalog:catalog userManager:users favorites:_favorites
+                                                    policy:[[LWLiveAnnouncementPolicy alloc] initWithPreferences:preferences]
+                                                    center:UNUserNotificationCenter.currentNotificationCenter];
     return self;
 }
 
@@ -63,6 +74,8 @@ LW_SINGLETON(sharedSession)
         return;
     }
     [_displays addObject:display];
+    /// Nothing was reported while every display was hidden.
+    if (_displays.count == 1) [_announcer awaitCatalog];
     if (_preparing || self.users.isRecoveringSession) return;
     if (self.users.sessionRecoveryError) {
         [self.users retrySessionRecovery];

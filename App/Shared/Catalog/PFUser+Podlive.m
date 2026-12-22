@@ -147,8 +147,10 @@ static NSString *const LWPendingPrefix = @"LWPendingFavorites.";
 - (void)toggleChannel:(LWChannel *)channel {
     if (self.listener != self.users.currentUser) [self reload];
     if (!self.listener || !channel.channelId.length) return;
-    self.pending[channel.channelId] = @(![self.channelIDs containsObject:channel.channelId]);
+    BOOL added = ![self.channelIDs containsObject:channel.channelId];
+    self.pending[channel.channelId] = @(added);
     [self publishAndSave];
+    if (added && self.didAddFavorite) self.didAddFavorite();
 }
 
 - (void)retry {
