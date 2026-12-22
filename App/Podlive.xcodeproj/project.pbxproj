@@ -465,6 +465,8 @@
 		DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				"/Localized: About/AboutProjects.md",
+				"/Localized: About/AboutStory.md",
 				About/About.xcstrings,
 				About/Bolts-LICENSE.txt,
 				About/LWAboutContent.m,
@@ -1273,6 +1275,7 @@
 				en,
 				de,
 				Base,
+				es,
 			);
 			mainGroup = FDF6427C1E5CC4870005EA72;
 			packageReferences = (

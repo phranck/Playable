@@ -2,7 +2,7 @@
 #import "LWAboutContent.h"
 #import "LWAboutViewController.h"
 
-/// The two localized Mac documents must ship in the same bundle as the iPhone controllers.
+/// The localized documents must ship in the same bundle as the iPhone controllers.
 @interface LWAboutTests : XCTestCase
 @end
 
@@ -68,18 +68,23 @@
     return targets.copy;
 }
 
+/// Distinct openings detect fallback to another language in either document lookup.
+- (NSDictionary<NSString *, NSString *> *)storyOpenings {
+    return @{@"en": @"Podlive first took shape", @"de": @"Gedanklich entstand Podlive", @"es": @"La idea de Podlive se me ocurrió"};
+}
+
 /// Check both ends of each localized story and every linked phrase in between.
-- (void)testBothStoriesPreserveParagraphsAndInlineLinks {
+- (void)testLocalizedStoriesPreserveParagraphsAndInlineLinks {
     /// The author's original source has six paragraphs separated by blank lines.
     const NSUInteger paragraphCount = 6;
-    /// The link destinations are the same in both translations.
+    /// The link destinations are the same in every translation.
     NSDictionary *expected = @{
         @"Radio Fritz": @"https://www.fritz.de", @"Holgi": @"https://chaos.social/@holgi#.",
         @"Tim Pritlove": @"https://mastodon.social/@timpritlove#.", @"Stefan Trauth": @"https://stefantrauth.de",
         @"Studio Link": @"https://studio-link.de", @"Heiko": @"https://www.wurst-wasser.net"
     };
-    /// These distinct opening words detect accidental fallback to the other language.
-    NSDictionary *openings = @{@"en": @"Podlive first took shape", @"de": @"Gedanklich entstand Podlive"};
+    /// Use the same language set for the story and project list.
+    NSDictionary *openings = self.storyOpenings;
     for (NSString *language in openings) {
         /// Read the actual resource included in this localization.
         NSBundle *resources = [self resourcesForLanguage:language];
@@ -92,17 +97,21 @@
     }
 }
 
-/// Both localized pages must offer the same five projects without the Mac descriptions.
+/// Every localization must offer the same five projects without the Mac descriptions.
 - (void)testLocalizedProjectDestinations {
-    /// The Mac documents are separate translations, so compare actual addresses across both.
+    /// The English document defines the order and spelling of the project names.
     NSArray<LWAboutLink *> *english = [LWAboutContent projectsInBundle:[self resourcesForLanguage:@"en"]];
-    NSArray<LWAboutLink *> *german = [LWAboutContent projectsInBundle:[self resourcesForLanguage:@"de"]];
     /// Each mockup row is an external link and has no library license.
     NSSet *names = [NSSet setWithArray:@[@"TUIkit", @"PlayableAirplay", @"musiccloud", @"Previously", @"Velvet"]];
     XCTAssertEqualObjects([NSSet setWithArray:[english valueForKey:@"name"]], names);
     XCTAssertEqual(english.count, names.count);
-    XCTAssertEqualObjects([english valueForKey:@"name"], [german valueForKey:@"name"]);
-    XCTAssertEqualObjects([english valueForKey:@"URL"], [german valueForKey:@"URL"]);
+    for (NSString *language in self.storyOpenings) {
+        if ([language isEqualToString:@"en"]) continue;
+        /// Resolve the file inside each language directory to prevent English fallback.
+        NSArray<LWAboutLink *> *projects = [LWAboutContent projectsInBundle:[self resourcesForLanguage:language]];
+        XCTAssertEqualObjects([english valueForKey:@"name"], [projects valueForKey:@"name"], @"%@", language);
+        XCTAssertEqualObjects([english valueForKey:@"URL"], [projects valueForKey:@"URL"], @"%@", language);
+    }
     XCTAssertEqual([NSSet setWithArray:[english valueForKey:@"URL"]].count, names.count);
     for (LWAboutLink *project in english) {
         XCTAssertEqualObjects(project.URL.scheme, @"https");

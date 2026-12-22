@@ -9,6 +9,12 @@
             "state" : "machine_translated",
             "value" : "„%@“ enthält keinen abspielbaren Stream."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "«%@» no contiene ninguna emisión que se pueda reproducir."
+          }
         }
       }
     },
@@ -19,6 +25,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Analyzer-Stil wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Cambiar el estilo del analizador"
           }
         }
       }
@@ -31,6 +43,12 @@
             "state" : "machine_translated",
             "value" : "Verbindung wird aufgebaut …"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Conectando…"
+          }
         }
       }
     },
@@ -41,6 +59,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Verbindung unterbrochen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Conexión interrumpida"
           }
         }
       }
@@ -53,6 +77,12 @@
             "state" : "machine_translated",
             "value" : "Player vergrößern"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ampliar reproductor"
+          }
         }
       }
     },
@@ -60,6 +90,12 @@
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Exterminate"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Exterminate"
@@ -75,6 +111,12 @@
             "state" : "machine_translated",
             "value" : "Von unten"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Desde abajo"
+          }
         }
       }
     },
@@ -85,6 +127,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Von der Mitte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Desde el centro"
           }
         }
       }
@@ -97,6 +145,12 @@
             "state" : "machine_translated",
             "value" : "Live hören"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Escuchar en vivo"
+          }
         }
       }
     },
@@ -107,6 +161,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Player verkleinern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Minimizar reproductor"
           }
         }
       }
@@ -119,6 +179,12 @@
             "state" : "machine_translated",
             "value" : "Pause"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pausar"
+          }
         }
       }
     },
@@ -129,6 +195,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Pausiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En pausa"
           }
         }
       }
@@ -141,6 +213,12 @@
             "state" : "machine_translated",
             "value" : "Wiedergabe"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Reproducir"
+          }
         }
       }
     },
@@ -151,6 +229,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Stopp"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Detener"
           }
         }
       }
@@ -163,6 +247,12 @@
             "state" : "machine_translated",
             "value" : "Erneut versuchen"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Reintentar"
+          }
         }
       }
     },
@@ -173,6 +263,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Lautstärke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Volumen"
           }
         }
       }

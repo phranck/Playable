@@ -12,10 +12,10 @@ static NSString *const LWTintedControlsKey = @"TintsPlayerDecorations";
 static NSString *const LWPreferredLanguageKey = @"PreferredAppLanguage";
 /// The override lives in the same defaults domain as the choice.
 static NSString *const LWLanguagesKey = @"AppleLanguages";
-/// The bundle localization identifiers also serve as persistent values.
-static NSString *const LWGerman = @"de";
-/// English remains an explicit choice even on an English device.
-static NSString *const LWEnglish = @"en";
+/// The indices match LWSettingsLanguage. System has no stored language code.
+static NSArray<NSString *> *LWLanguageCodes(void) {
+    return @[@"", @"de", @"en", @"es"];
+}
 
 @implementation LWSettingsPreferences
 
@@ -65,10 +65,11 @@ static NSString *const LWEnglish = @"en";
 }
 
 - (LWSettingsLanguage)language {
+    /// An absent or unsupported override leaves the device language order in effect.
     NSString *code = [self.defaults stringForKey:LWPreferredLanguageKey];
-    if ([code isEqualToString:LWGerman]) return LWSettingsLanguageGerman;
-    if ([code isEqualToString:LWEnglish]) return LWSettingsLanguageEnglish;
-    return LWSettingsLanguageSystem;
+    /// Keep persisted identifiers independent of row numbers.
+    NSUInteger row = [LWLanguageCodes() indexOfObject:code ?: @""];
+    return row == NSNotFound ? LWSettingsLanguageSystem : (LWSettingsLanguage)row;
 }
 
 - (void)setLanguage:(LWSettingsLanguage)language {
@@ -77,8 +78,11 @@ static NSString *const LWEnglish = @"en";
         [self.defaults removeObjectForKey:LWPreferredLanguageKey];
         return;
     }
-    if (language != LWSettingsLanguageGerman && language != LWSettingsLanguageEnglish) return;
-    NSString *code = language == LWSettingsLanguageGerman ? LWGerman : LWEnglish;
+    /// Only explicit rows may replace the override, including on a device with the same language.
+    NSArray<NSString *> *codes = LWLanguageCodes();
+    if (language < LWSettingsLanguageSystem || (NSUInteger)language >= codes.count) return;
+    /// Use the same identifier for the launch request and the checkmark after relaunch.
+    NSString *code = codes[language];
     [self.defaults setObject:@[code] forKey:LWLanguagesKey];
     [self.defaults setObject:code forKey:LWPreferredLanguageKey];
 }

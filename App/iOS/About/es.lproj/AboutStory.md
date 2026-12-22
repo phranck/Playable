@@ -1,0 +1,11 @@
+La idea de Podlive se me ocurrió mucho antes, cuando los pódcast apenas existían. Por aquel entonces escuchaba Chaosradio en [Radio Fritz](https://www.fritz.de). Lo presentaba [Holgi](https://chaos.social/@holgi#.) y tenía como invitado a [Tim Pritlove](https://mastodon.social/@timpritlove#.). Grababan los programas y poco después los publicaban en la web como archivos de audio que se podían descargar. Yo los guardaba en mi HomePod mini y los escuchaba cuando tenía tiempo.
+
+Desde entonces no dejaba de darle vueltas a una idea. ¿Y si pudiera escuchar los programas en vivo en mi HomePod antes de que se pudieran descargar? Unos años más tarde, los pódcast vivían su primer auge. Fue entonces cuando oí hablar de un servicio llamado Xenim (¡hola, Cato!). Xenim ofrecía una interfaz que daba acceso a las emisiones en vivo de los pódcast. Ahí empezó a tomar forma la idea de Podlive, aunque el nombre «Podlive» llegó mucho después.
+
+Por aquel entonces daba mis primeros pasos con Objective-C en el Mac. ¿Y qué mejor manera de aprender un lenguaje de programación que trabajar en un proyecto concreto? El desarrollo se prolongó durante años y más de una vez lo dejé aparcado.
+
+Unos años después conocí a [Stefan Trauth](https://stefantrauth.de). Había publicado la primera versión de una app para iOS que hacía exactamente lo mismo que el programa que yo estaba desarrollando para el Mac. Así que unimos fuerzas. Stefan también usaba Xenim.
+
+Por desgracia, con el tiempo Xenim se volvió cada vez menos fiable y las interrupciones eran frecuentes. Además, Cato tenía cada vez menos tiempo para dedicarle al proyecto. Al fin y al cabo, las prioridades cambian. Y un buen día, por casualidad, dimos con [Studio Link](https://studio-link.de). Sebastian, el desarrollador que hay detrás del universo de Studio Link, nos propuso colaborar. Dejamos atrás Xenim y nos pusimos a trabajar en algo nuevo.
+
+Así fue, a grandes rasgos, la historia de Podlive para Mac. Detrás de este proyecto hay incontables horas de desarrollo y muchas cosas que aprendí por el camino. Mientras el proyecto crecía poco a poco, pasé muchas noches durmiendo poco, bebí litros y litros de Club-Mate y comí un montón de pizzas (¡hola, [Heiko](https://www.wurst-wasser.net)!).

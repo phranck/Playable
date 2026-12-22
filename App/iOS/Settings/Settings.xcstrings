@@ -10,6 +10,12 @@
             "state" : "machine_translated",
             "value" : "Über Playable"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Acerca de Playable"
+          }
         }
       }
     },
@@ -21,6 +27,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Konto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Cuenta"
           }
         }
       }
@@ -34,6 +46,12 @@
             "state" : "machine_translated",
             "value" : "Danksagungen"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Agradecimientos"
+          }
         }
       }
     },
@@ -45,6 +63,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Analyzer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Analizador"
           }
         }
       }
@@ -58,6 +82,12 @@
             "state" : "machine_translated",
             "value" : "Darstellung"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aspecto"
+          }
         }
       }
     },
@@ -66,6 +96,12 @@
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Audio"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Audio"
@@ -82,6 +118,12 @@
             "state" : "machine_translated",
             "value" : "Auto"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Auto"
+          }
         }
       }
     },
@@ -93,6 +135,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Auto folgt der Einstellung von iOS."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "La opción Auto usa el aspecto de iOS."
           }
         }
       }
@@ -106,6 +154,12 @@
             "state" : "machine_translated",
             "value" : "Bedienelemente"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Controles"
+          }
         }
       }
     },
@@ -118,6 +172,12 @@
             "state" : "machine_translated",
             "value" : "Dunkel"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Oscuro"
+          }
         }
       }
     },
@@ -126,6 +186,12 @@
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Deutsch"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Deutsch"
@@ -142,6 +208,12 @@
             "state" : "machine_translated",
             "value" : "Dynamisch"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dinámico"
+          }
         }
       }
     },
@@ -153,6 +225,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Dynamisch übernimmt die Farbe des Covers."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "La opción Dinámico usa el color de la portada."
           }
         }
       }
@@ -166,6 +244,30 @@
             "state" : "machine_translated",
             "value" : "English"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "English"
+          }
+        }
+      }
+    },
+    "Español" : {
+      "comment" : "Spanish in its own language",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Español"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Español"
+          }
         }
       }
     },
@@ -177,6 +279,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Sprache"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Idioma"
           }
         }
       }
@@ -190,6 +298,12 @@
             "state" : "machine_translated",
             "value" : "Hell"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Claro"
+          }
         }
       }
     },
@@ -201,6 +315,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Neutral"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Neutros"
           }
         }
       }
@@ -214,6 +334,12 @@
             "state" : "machine_translated",
             "value" : "Neutral zeigt Text und Symbole in Schwarz oder Weiß."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "La opción Neutros muestra el texto y los símbolos en blanco o negro."
+          }
         }
       }
     },
@@ -225,6 +351,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Keine"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ninguno"
           }
         }
       }
@@ -238,6 +370,12 @@
             "state" : "machine_translated",
             "value" : "Player-Farbe"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Color del reproductor"
+          }
         }
       }
     },
@@ -249,6 +387,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Einstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ajustes"
           }
         }
       }
@@ -262,6 +406,12 @@
             "state" : "machine_translated",
             "value" : "Spektrum im Player anzeigen"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mostrar el espectro en el reproductor"
+          }
         }
       }
     },
@@ -273,6 +423,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Iniciar sesión"
           }
         }
       }
@@ -286,6 +442,12 @@
             "state" : "machine_translated",
             "value" : "System"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sistema"
+          }
         }
       }
     },
@@ -297,6 +459,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Die Änderung gilt ab dem nächsten Start."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "El cambio se aplicará la próxima vez que abras la app."
           }
         }
       }
@@ -310,6 +478,12 @@
             "state" : "machine_translated",
             "value" : "Erscheinungsbild"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tema"
+          }
         }
       }
     },
@@ -322,6 +496,12 @@
             "state" : "machine_translated",
             "value" : "Eingefärbt"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tintados"
+          }
         }
       }
     },
@@ -333,6 +513,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ausgeschaltet wird kein Spektrum berechnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Si desactivas esta opción, el reproductor deja de calcular el espectro."
           }
         }
       }

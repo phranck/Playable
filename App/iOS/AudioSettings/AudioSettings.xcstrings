@@ -9,6 +9,12 @@
             "state" : "machine_translated",
             "value" : "Eine Mitteilung"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Una notificación"
+          }
         }
       }
     },
@@ -20,6 +26,12 @@
             "state" : "machine_translated",
             "value" : "Eine Mitteilung mit Ton"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Una notificación con sonido"
+          }
         }
       }
     },
@@ -27,6 +39,12 @@
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Audio"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Audio"
@@ -42,6 +60,12 @@
             "state" : "machine_translated",
             "value" : "Alle anderen Podcasts"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Los demás pódcast"
+          }
         }
       }
     },
@@ -53,6 +77,12 @@
             "state" : "machine_translated",
             "value" : "Gefolgte Podcasts"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pódcast que sigues"
+          }
         }
       }
     },
@@ -60,6 +90,12 @@
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Global"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Global"
@@ -75,6 +111,12 @@
             "state" : "machine_translated",
             "value" : "Nichts"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nada"
+          }
         }
       }
     },
@@ -85,6 +127,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Mitteilungston"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sonido de notificación"
           }
         }
       }
@@ -97,6 +145,12 @@
             "state" : "machine_translated",
             "value" : "Andere Podcasts"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Otros pódcast"
+          }
         }
       }
     },
@@ -107,6 +161,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Pro Podcast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Por pódcast"
           }
         }
       }
@@ -119,6 +179,12 @@
             "state" : "machine_translated",
             "value" : "Podcasts, denen Du folgst"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pódcast que sigues"
+          }
         }
       }
     },
@@ -129,6 +195,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "%@ anhören"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Escuchar una muestra de %@"
           }
         }
       }
@@ -141,6 +213,12 @@
             "state" : "machine_translated",
             "value" : "Lautstärke speichern"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Guardar el volumen"
+          }
         }
       }
     },
@@ -151,6 +229,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ton"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sonido"
           }
         }
       }
@@ -163,6 +247,12 @@
             "state" : "machine_translated",
             "value" : "Für alle Podcasts gilt dieselbe Lautstärke."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Todos los pódcast usan el mismo volumen."
+          }
         }
       }
     },
@@ -173,6 +263,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Beim Wechsel wird die zuletzt gespeicherte Lautstärke des Podcasts eingestellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Al cambiar de pódcast, se recupera el último volumen guardado para ese pódcast."
           }
         }
       }

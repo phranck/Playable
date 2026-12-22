@@ -1,11 +1,12 @@
 #import "LWLanguageViewController.h"
 #import "LWSettingsUI.h"
 
-/// Language names stay in their own language in both localizations.
+/// Each language keeps its own name regardless of the current app language.
 static NSArray<NSString *> *LWLanguageNames(void) {
     return @[LWSettingsText(@"System", @"Follow the system language or use the system player color"),
              LWSettingsText(@"Deutsch", @"German in its own language"),
-             LWSettingsText(@"English", @"English in its own language")];
+             LWSettingsText(@"English", @"English in its own language"),
+             LWSettingsText(@"Español", @"Spanish in its own language")];
 }
 
 @interface LWLanguageViewController ()

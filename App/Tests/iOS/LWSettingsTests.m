@@ -149,21 +149,19 @@ static const NSUInteger LWPreviewCount = 8;
 - (void)testLanguageSelectionAndSystemFallbackAfterRelaunch {
     LWLanguageViewController *page = [[LWLanguageViewController alloc] initWithPreferences:self.preferences];
     UITableView *table = page.tableView;
-    NSArray *names = @[@"System", @"Deutsch", @"English"];
+    NSArray *names = @[@"System", @"Deutsch", @"English", @"Español"];
+    /// System has no entry because it removes the override.
+    NSDictionary *codes = @{@(LWSettingsLanguageGerman): @"de", @(LWSettingsLanguageEnglish): @"en", @(LWSettingsLanguageSpanish): @"es"};
     XCTAssertEqual([table numberOfRowsInSection:0], (NSInteger)names.count);
     XCTAssertTrue([page tableView:table titleForFooterInSection:0].length > 0);
-    for (NSNumber *choice in @[@(LWSettingsLanguageGerman), @(LWSettingsLanguageEnglish), @(LWSettingsLanguageSystem)]) {
+    for (NSNumber *choice in @[@(LWSettingsLanguageGerman), @(LWSettingsLanguageEnglish), @(LWSettingsLanguageSpanish), @(LWSettingsLanguageSystem)]) {
         NSIndexPath *path = [NSIndexPath indexPathForRow:choice.integerValue inSection:0];
         [page tableView:table didSelectRowAtIndexPath:path];
         LWSettingsPreferences *fresh = [self reopen];
         XCTAssertEqual(fresh.language, choice.integerValue);
         NSDictionary *domain = [fresh.defaults persistentDomainForName:self.suite];
-        if (fresh.language == LWSettingsLanguageSystem) {
-            XCTAssertNil(domain[LWLanguageOverride]);
-        } else {
-            NSString *identifier = fresh.language == LWSettingsLanguageGerman ? @"de" : @"en";
-            XCTAssertEqualObjects(domain[LWLanguageOverride], @[identifier]);
-        }
+        NSString *identifier = codes[choice];
+        XCTAssertEqualObjects(domain[LWLanguageOverride], identifier ? @[identifier] : nil);
         LWLanguageViewController *reopened = [[LWLanguageViewController alloc] initWithPreferences:fresh];
         for (NSUInteger index = 0; index < names.count; index++) {
             NSIndexPath *row = [NSIndexPath indexPathForRow:index inSection:0];
@@ -433,6 +431,29 @@ static const NSUInteger LWPreviewCount = 8;
     XCTAssertEqualObjects([german localizedStringForKey:table value:nil table:table], @"Einstellungen");
     XCTAssertEqualObjects([german localizedStringForKey:@"Appearance" value:nil table:table], @"Darstellung");
     XCTAssertEqualObjects([german localizedStringForKey:@"Language" value:nil table:table], @"Sprache");
+}
+
+/// Compare the built tables because a missing Spanish value would silently show English.
+- (void)testSpanishCatalogsCoverEveryGermanKey {
+    NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
+    /// Counts are compiled into a separate plural table.
+    NSDictionary<NSString *, NSArray<NSString *> *> *tables = @{
+        @"strings": @[@"Localizable", @"Playback", @"Settings", @"About", @"Account", @"AudioSettings"],
+        @"stringsdict": @[@"Localizable"]
+    };
+    for (NSString *extension in tables) {
+        for (NSString *table in tables[extension]) {
+            NSURL *german = [bundle URLForResource:table withExtension:extension subdirectory:nil localization:@"de"];
+            NSURL *spanish = [bundle URLForResource:table withExtension:extension subdirectory:nil localization:@"es"];
+            XCTAssertNotNil(german, @"%@.%@", table, extension);
+            XCTAssertNotNil(spanish, @"%@.%@", table, extension);
+            if (!german || !spanish) continue;
+            NSDictionary *expected = [NSDictionary dictionaryWithContentsOfURL:german error:nil];
+            NSDictionary *translated = [NSDictionary dictionaryWithContentsOfURL:spanish error:nil];
+            XCTAssertTrue(expected.count > 0, @"%@.%@", table, extension);
+            XCTAssertEqualObjects([NSSet setWithArray:translated.allKeys], [NSSet setWithArray:expected.allKeys], @"%@.%@", table, extension);
+        }
+    }
 }
 
 @end
