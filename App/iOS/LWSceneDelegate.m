@@ -40,7 +40,8 @@
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(appearanceChanged:)
                                                   name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
         root = [[LWCatalogViewController alloc] initWithCatalog:app.catalog userManager:app.users refresh:^{ [app refreshCatalog]; }];
-        self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites account:app.accountSession];
+        /// Registration cannot yet preserve a guest safely. Pass `app.accountSession` once it can to show the account actions.
+        self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites account:nil];
     }
     [self.window makeKeyAndVisible];
 }
