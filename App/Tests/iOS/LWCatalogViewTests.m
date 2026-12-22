@@ -80,7 +80,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) LWCatalogMessageView *message;
 @property (nonatomic, readonly) NSArray<LWChannel *> *rows;
 - (BOOL)follows:(LWChannel *)channel;
-- (UIMenu *)favoriteMenuForChannel:(LWChannel *)channel;
+- (UIMenu *)menuForChannel:(LWChannel *)channel;
 @end
 
 /**
@@ -1612,7 +1612,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
         XCTAssertNotNil([page.grid.delegate collectionView:page.grid contextMenuConfigurationForItemsAtIndexPaths:@[path] point:CGPointZero]);
         XCTAssertNil([page.grid.delegate collectionView:page.grid contextMenuConfigurationForItemsAtIndexPaths:@[] point:CGPointZero]);
 
-        UIMenu *menu = [page favoriteMenuForChannel:show];
+        UIMenu *menu = [page menuForChannel:show];
         UIAction *remove = (UIAction *)menu.children.firstObject;
         XCTAssertEqual(menu.children.count, 1u);
         XCTAssertEqualObjects(remove.title, [LWPodcastCover actionTitleForFavorite:YES]);
@@ -1622,12 +1622,34 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
         [remove performWithSender:nil target:nil];
         XCTAssertFalse([page follows:show]);
 
-        UIAction *add = (UIAction *)[page favoriteMenuForChannel:show].children.firstObject;
+        UIAction *add = (UIAction *)[page menuForChannel:show].children.firstObject;
         XCTAssertEqualObjects(add.title, [LWPodcastCover actionTitleForFavorite:NO]);
         [add performWithSender:nil target:nil];
         XCTAssertTrue([page follows:show]);
         [page switchLayoutWithMotion:LWViewMotionFade];
     }
+}
+
+/// Only a podcast on air can be started from its menu, above the favorite action.
+- (void)testHoldingALivePodcastOffersPlayback {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    XCTAssertNotNil(page.catalogTabs);
+    __block NSString *started = nil;
+    page.listenAction = ^UIAction *(LWChannel *channel) {
+        return [UIAction actionWithTitle:@"Listen Live" image:nil identifier:nil handler:^(UIAction *action) { started = channel.channelId; }];
+    };
+    NSUInteger live = 0;
+    for (LWChannel *show in page.rows) {
+        NSArray<UIMenuElement *> *actions = [page menuForChannel:show].children;
+        XCTAssertEqual(actions.count, show.isLive ? 2u : 1u);
+        XCTAssertEqualObjects(actions.lastObject.title, [LWPodcastCover actionTitleForFavorite:[page follows:show]]);
+        if (!show.isLive || actions.count != 2) continue;
+        live++;
+        [(UIAction *)actions.firstObject performWithSender:nil target:nil];
+        XCTAssertEqualObjects(started, show.channelId);
+    }
+    XCTAssertGreaterThan(live, 0u);
+    XCTAssertLessThan(live, page.rows.count);
 }
 
 - (void)testDetailsStayBoundAsShowLeavesTheLiveFilter {

@@ -1368,7 +1368,7 @@ static const CGFloat LWBadgeOverhang = 12;
     __weak typeof(self) weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:channel.channelId previewProvider:nil
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
-        return [weakSelf favoriteMenuForChannel:channel];
+        return [weakSelf menuForChannel:channel];
     }];
 }
 
@@ -1399,11 +1399,11 @@ static const CGFloat LWBadgeOverhang = 12;
 }
 
 /**
- Offers the one action that reverses the podcast's current state.
+ Starts a podcast that is on air and offers the one action that reverses its favorite state.
  @param channel Podcast under the finger.
  @returns A menu without a title of its own.
  */
-- (UIMenu *)favoriteMenuForChannel:(LWChannel *)channel {
+- (UIMenu *)menuForChannel:(LWChannel *)channel {
     BOOL favorite = [self follows:channel];
     __weak typeof(self) weakSelf = self;
     UIAction *action = [UIAction actionWithTitle:[LWPodcastCover actionTitleForFavorite:favorite] image:[LWPodcastCover thumbForFavorite:favorite]
@@ -1411,7 +1411,8 @@ static const CGFloat LWBadgeOverhang = 12;
         /// Another device can make the same change while the menu is open. Toggling then would undo it.
         if ([weakSelf follows:channel] == favorite) [weakSelf.favorites toggleChannel:channel];
     }];
-    return [UIMenu menuWithChildren:@[action]];
+    UIAction *playback = channel.isLive && self.listenAction ? self.listenAction(channel) : nil;
+    return [UIMenu menuWithChildren:playback ? @[playback, action] : @[action]];
 }
 
 - (void)showDetailsForChannel:(LWChannel *)channel animated:(BOOL)animated {
