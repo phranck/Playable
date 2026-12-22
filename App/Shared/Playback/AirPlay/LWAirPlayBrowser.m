@@ -240,13 +240,10 @@ static void LWAirPlayBrowserResolvedProductName(void *context, const char *name)
         if ([self.requestedProductNames containsObject:receiver.identifier]) continue;
         [self.requestedProductNames addObject:receiver.identifier];
 
-        char published[PA_MAX_NAME];
-        pa_product_name(receiver.manufacturer.UTF8String, receiver.model.UTF8String,
-                        published, sizeof(published));
         let request = LWAirPlayProductNameRequest.new;
         request.browser = self;
         request.identifier = receiver.identifier;
-        request.publishedName = @(published);
+        request.publishedName = receiver.productName ?: @"";
         pa_resolve_product_name(receiver.host.UTF8String, receiver.manufacturer.UTF8String,
                                 receiver.model.UTF8String, LWAirPlayBrowserResolvedProductName,
                                 (__bridge_retained void *)request);

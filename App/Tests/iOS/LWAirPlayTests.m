@@ -544,6 +544,19 @@
     [player stop];
 }
 
+- (void)testSpeakersCarryTheirDeviceSymbolAndProductName {
+    LWAirPlayReceiver *sonos = [[LWAirPlayReceiver alloc] initWithIdentifier:@"office" name:@"Office" host:@"example.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    LWAirPlayReceiver *mini = [[LWAirPlayReceiver alloc] initWithIdentifier:@"kitchen" name:@"Kitchen" host:@"example.invalid" port:7000 model:@"AudioAccessory5,1" manufacturer:@""];
+    XCTAssertEqualObjects(sonos.symbolName, @"hifispeaker.fill");
+    XCTAssertEqualObjects(mini.symbolName, @"homepod.mini.fill");
+    XCTAssertNotNil([UIImage systemImageNamed:sonos.symbolName]);
+    XCTAssertNotNil([UIImage systemImageNamed:mini.symbolName]);
+    XCTAssertEqualObjects([sonos productNameFromResolvedNames:nil], @"Sonos One");
+    XCTAssertEqualObjects([sonos productNameFromResolvedNames:@{@"office": @"SYMFONISK Bookshelf"}], @"SYMFONISK Bookshelf");
+    XCTAssertEqualObjects([mini productNameFromResolvedNames:@{}], @"HomePod mini");
+    XCTAssertNil([self receiver:@"Unknown"].productName);
+}
+
 - (void)testSheetShowsVolumesForConfirmedSpeakersOnly {
     LWSilentPlayer *player = self.silentPlayer;
     LWSilentDestination *destination = (LWSilentDestination *)player.airPlay;

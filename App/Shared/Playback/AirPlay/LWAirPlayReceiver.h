@@ -59,6 +59,27 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the AirPlay service carrying the manufacturer has been resolved.
 @property (nonatomic, readonly, getter=isFullyDescribed) BOOL fullyDescribed;
 
+/// The SF Symbol that draws it, such as `homepod.mini.fill`.
+@property (nonatomic, readonly) NSString *symbolName;
+
+/// What its service record says it is, such as "Sonos One". `nil` where it said nothing.
+@property (nonatomic, readonly, nullable) NSString *productName;
+
+/**
+ What to show under its name: the resolved description where there is one, otherwise `productName`.
+ @param productNames The browser's resolved descriptions, keyed by receiver identifier.
+ */
+- (nullable NSString *)productNameFromResolvedNames:(nullable NSDictionary<NSString *, NSString *> *)productNames;
+
+/**
+ The symbol for a device that is not a receiver, such as the Mac this runs on.
+ @param manufacturer Empty for Apple's own devices.
+ @param model Model identifier, such as `Mac16,11`.
+ */
++ (NSString *)symbolNameForManufacturer:(NSString *)manufacturer model:(NSString *)model;
+/// The product name for the same two fields, or `nil` where they say nothing.
++ (nullable NSString *)productNameForManufacturer:(NSString *)manufacturer model:(NSString *)model;
+
 @end
 
 NS_ASSUME_NONNULL_END

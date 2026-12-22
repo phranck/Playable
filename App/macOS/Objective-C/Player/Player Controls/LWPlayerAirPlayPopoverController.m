@@ -11,8 +11,6 @@
 #import <QuartzCore/QuartzCore.h>
 #import <sys/sysctl.h>
 
-#import "PlayableAirplay.h"
-
 #import "NSFont+Podlive.h"
 #import "NSImage+Podlive.h"
 
@@ -963,13 +961,9 @@ static const NSInteger kFirstReceiverRow = 1;
 /// What the library says to draw for a row, as a symbol set to the row's size.
 - (NSImage *)symbolForRow:(NSInteger)row {
     let receiver = [self receiverForRow:row];
-    let manufacturer = receiver.manufacturer ?: @"";
-    let model = (receiver ? receiver.model : [self.class modelIdentifierOfThisMac]);
-
-    char name[64];
-    pa_symbol_name(manufacturer.UTF8String, model.UTF8String, name, sizeof(name));
-
-    let symbol = [NSImage imageWithSystemSymbolName:@(name) accessibilityDescription:nil];
+    let name = receiver ? receiver.symbolName
+             : [LWAirPlayReceiver symbolNameForManufacturer:@"" model:[self.class modelIdentifierOfThisMac]];
+    let symbol = [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil];
     let size = [NSImageSymbolConfiguration configurationWithPointSize:kRowSymbolPointSize
                                                               weight:NSFontWeightRegular];
 
@@ -979,17 +973,8 @@ static const NSInteger kFirstReceiverRow = 1;
 /// What the row says under the name: the product, such as "Sonos One".
 - (nullable NSString *)productNameForRow:(NSInteger)row {
     let receiver = [self receiverForRow:row];
-    let resolved = receiver ? self.browser.productNames[receiver.identifier] : nil;
-    if (resolved.length) return resolved;
-    let manufacturer = receiver.manufacturer ?: @"";
-    let model = (receiver ? receiver.model : [self.class modelIdentifierOfThisMac]);
-
-    char product[128];
-    pa_product_name(manufacturer.UTF8String, model.UTF8String, product, sizeof(product));
-
-    let name = @(product);
-
-    return (name.length > 0 ? name : nil);
+    return receiver ? [receiver productNameFromResolvedNames:self.browser.productNames]
+                    : [LWAirPlayReceiver productNameForManufacturer:@"" model:[self.class modelIdentifierOfThisMac]];
 }
 
 @end

@@ -100,6 +100,10 @@ static NSString *const LWGroupKey = @"";
     }];
 }
 
+- (NSString *)productNameForReceiver:(LWAirPlayReceiver *)receiver {
+    return [receiver productNameFromResolvedNames:self.browser.productNames];
+}
+
 - (void)startDiscovery {
     if (self.browser && self.search != LWAirPlaySearchDenied && self.search != LWAirPlaySearchFailed) return;
     [self endSearch];

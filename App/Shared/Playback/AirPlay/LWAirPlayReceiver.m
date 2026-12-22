@@ -4,6 +4,7 @@
 //
 
 #import "LWAirPlayReceiver.h"
+#import "PlayableAirplay.h"
 
 @implementation LWAirPlayReceiver
 
@@ -36,6 +37,34 @@
     _fullyDescribed = fullyDescribed;
 
     return self;
+}
+
+// MARK: - Appearance
+
+- (NSString *)symbolName {
+    return [self.class symbolNameForManufacturer:self.manufacturer model:self.model];
+}
+
+- (NSString *)productName {
+    return [self.class productNameForManufacturer:self.manufacturer model:self.model];
+}
+
+- (NSString *)productNameFromResolvedNames:(NSDictionary<NSString *, NSString *> *)productNames {
+    NSString *resolved = productNames[self.identifier];
+    return resolved.length > 0 ? resolved : self.productName;
+}
+
++ (NSString *)symbolNameForManufacturer:(NSString *)manufacturer model:(NSString *)model {
+    char name[64];
+    pa_symbol_name(manufacturer.UTF8String, model.UTF8String, name, sizeof(name));
+    return @(name);
+}
+
++ (NSString *)productNameForManufacturer:(NSString *)manufacturer model:(NSString *)model {
+    char product[PA_MAX_NAME];
+    pa_product_name(manufacturer.UTF8String, model.UTF8String, product, sizeof(product));
+    NSString *name = @(product);
+    return name.length > 0 ? name : nil;
 }
 
 // MARK: - NSObject

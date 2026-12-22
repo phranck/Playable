@@ -57,6 +57,8 @@ typedef NS_ENUM(NSInteger, LWAirPlayFailure) {
 @property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *receivers;
 /// The confirmed group. Empty while the sound comes from this iPhone.
 @property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *selected;
+/// What a speaker is, such as "Sonos One", for the line under its name. `nil` where nothing says so.
+- (nullable NSString *)productNameForReceiver:(LWAirPlayReceiver *)receiver;
 /// The speaker being connected or removed. Further speaker taps wait until it is settled.
 @property (nonatomic, readonly, nullable) LWAirPlayReceiver *pending;
 /// Current result of the search.

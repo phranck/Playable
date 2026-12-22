@@ -288,13 +288,14 @@ static NSString *const LWStatusPrefix = @"status:";
     if ([cell.item hasPrefix:LWVolumePrefix]) {
         [self updateVolumeCell:cell];
     } else if ([cell.item isEqualToString:LWPhoneItem]) {
-        [self updateCell:cell title:LWAirPlayText(@"This iPhone", @"Output row for the phone's own sound") symbol:@"iphone"
+        [self updateCell:cell title:LWAirPlayText(@"This iPhone", @"Output row for the phone's own sound") detail:nil symbol:@"iphone"
                     mark:destination.isActive ? @"circle" : @"checkmark"];
     } else if ([cell.item hasPrefix:LWReceiverPrefix]) {
         LWAirPlayReceiver *receiver = [self receiverForItem:cell.item prefix:LWReceiverPrefix];
         if (!receiver) return;
         BOOL pending = [destination.pending isEqual:receiver], selected = [destination.selected containsObject:receiver];
-        [self updateCell:cell title:receiver.name symbol:@"hifispeaker" mark:pending ? @"" : selected ? @"checkmark" : @"circle"];
+        [self updateCell:cell title:receiver.name detail:[destination productNameForReceiver:receiver] symbol:receiver.symbolName
+                    mark:pending ? @"" : selected ? @"checkmark" : @"circle"];
         cell.accessibilityValue = !pending ? nil : selected ? LWAirPlayText(@"Disconnecting…", @"A speaker is leaving the group")
                                                             : LWAirPlayText(@"Connecting…", @"A speaker is being connected");
         if (destination.pending && !pending) cell.accessibilityTraits |= UIAccessibilityTraitNotEnabled;
@@ -307,11 +308,12 @@ static NSString *const LWStatusPrefix = @"status:";
  Shows an output with its state at the trailing edge.
  @param cell Row to update.
  @param title Name of the output.
+ @param detail What the output is, below its name.
  @param symbol SF Symbol of the output.
  @param mark SF Symbol of the state. An empty string stands for a spinner.
  */
-- (void)updateCell:(LWAirPlayCell *)cell title:(NSString *)title symbol:(NSString *)symbol mark:(NSString *)mark {
-    [self setTitle:title detail:nil symbol:symbol inCell:cell];
+- (void)updateCell:(LWAirPlayCell *)cell title:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol mark:(NSString *)mark {
+    [self setTitle:title detail:detail symbol:symbol inCell:cell];
     cell.accessibilityTraits = UIAccessibilityTraitButton | ([mark isEqualToString:@"checkmark"] ? UIAccessibilityTraitSelected : 0);
     if ([cell.mark isEqualToString:mark]) return;
     if (cell.mark) LWCrossfade(cell);
