@@ -40,6 +40,9 @@ typedef NS_ENUM(NSInteger, LWAccountResult) {
     LWAccountFailure
 };
 
+/// Largest decoded edge of a profile image. The toolbar and the account page share this one size.
+static const NSUInteger LWAccountAvatarPixels = 256;
+
 /// An immutable profile identifies the account to which a confirmation belongs.
 @interface LWAccountProfile : NSObject
 /// Stable service identifier. A guest has no profile.
@@ -48,17 +51,17 @@ typedef NS_ENUM(NSInteger, LWAccountResult) {
 @property (nonatomic, copy, readonly) NSString *username;
 /// Address displayed in the profile, never inferred from the login field.
 @property (nonatomic, copy, readonly) NSString *email;
-/// Optional local image bytes. Missing or invalid data selects the system placeholder.
-@property (nonatomic, copy, readonly, nullable) NSData *avatarData;
+/// Address of the profile image. Without one, or if it has no image, the system placeholder stays.
+@property (nonatomic, copy, readonly, nullable) NSURL *avatarURL;
 /**
  Creates a profile after authentication, without storing credentials.
  @param identifier Nonempty identity from the service.
  @param username Account name as returned by the service.
  @param email Account address as returned by the service.
- @param avatarData Encoded profile image, or `nil` if unavailable.
+ @param avatarURL HTTPS address of the profile image, or `nil` without an email address.
  @returns A detached snapshot safe to retain across asynchronous updates.
  */
-- (instancetype)initWithIdentifier:(NSString *)identifier username:(NSString *)username email:(NSString *)email avatarData:(nullable NSData *)avatarData;
+- (instancetype)initWithIdentifier:(NSString *)identifier username:(NSString *)username email:(NSString *)email avatarURL:(nullable NSURL *)avatarURL;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

@@ -50,7 +50,8 @@ static LWAccountResult LWAccountError(NSError *error, LWAccountOperation operati
  */
 static LWAccountProfile *LWProfileForListener(PFUser *user) {
     if (!user.objectId.length || [PFAnonymousUtils isLinkedWithUser:user] || !user.username.length) return nil;
-    return [[LWAccountProfile alloc] initWithIdentifier:user.objectId username:user.username email:user.email ?: @"" avatarData:nil];
+    return [[LWAccountProfile alloc] initWithIdentifier:user.objectId username:user.username email:user.email ?: @""
+                                           avatarURL:[user avatarURLWithPixels:LWAccountAvatarPixels]];
 }
 
 /// The manager serializes writes. Immediate cleanup steps share their predecessor's queue entry.

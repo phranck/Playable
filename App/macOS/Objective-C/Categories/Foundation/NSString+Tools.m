@@ -51,13 +51,6 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     return ![self isEmptyString];
 }
 
-- (NSString *)sha256HEX {
-    const char *cStr = [self UTF8String];
-    unsigned char result[CC_SHA256_DIGEST_LENGTH];
-    CC_SHA256(cStr, (CC_LONG)strlen(cStr), result);
-    return HEXStringOfCArray(result, CC_SHA256_DIGEST_LENGTH);
-}
-
 - (NSString*)SHA1String {
     unsigned char digest[CC_SHA1_DIGEST_LENGTH];
     NSData *stringBytes = [self dataUsingEncoding:NSUTF8StringEncoding];

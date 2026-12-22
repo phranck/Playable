@@ -32,13 +32,13 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 }
 
 @implementation LWAccountProfile
-- (instancetype)initWithIdentifier:(NSString *)identifier username:(NSString *)username email:(NSString *)email avatarData:(NSData *)avatarData {
+- (instancetype)initWithIdentifier:(NSString *)identifier username:(NSString *)username email:(NSString *)email avatarURL:(NSURL *)avatarURL {
     self = [super init];
     if (!self) return nil;
     _identifier = identifier.copy;
     _username = username.copy;
     _email = email.copy;
-    _avatarData = avatarData.copy;
+    _avatarURL = avatarURL.copy;
     return self;
 }
 @end

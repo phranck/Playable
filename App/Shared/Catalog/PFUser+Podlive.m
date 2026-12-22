@@ -4,6 +4,7 @@
 //
 
 #import "PFUser+Podlive.h"
+#import <CommonCrypto/CommonDigest.h>
 #import "LWChannel.h"
 #import "LWCatalogNotifications.h"
 #import "Macros.h"
@@ -48,6 +49,16 @@
     // save simply fails and leaves the screen saying something the server never heard.
     [self saveEventually];
     [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
+}
+
+- (NSURL *)avatarURLWithPixels:(NSUInteger)pixels {
+    NSData *email = [self.email.lowercaseString dataUsingEncoding:NSUTF8StringEncoding];
+    if (!email.length) return nil;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(email.bytes, (CC_LONG)email.length, digest);
+    NSMutableString *hash = NSMutableString.new;
+    for (NSUInteger index = 0; index < sizeof(digest); index++) [hash appendFormat:@"%02x", digest[index]];
+    return [NSURL URLWithString:[NSString stringWithFormat:@"https://www.gravatar.com/avatar/%@?s=%lu&d=404", hash, (unsigned long)pixels]];
 }
 
 @end

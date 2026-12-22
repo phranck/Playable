@@ -7,6 +7,7 @@
 #import "LWSettingsUI.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
+#import "LWArtworkLoader.h"
 #import "LWArtworkView.h"
 #import "LWPodcastDetailsViewController.h"
 #import "LWFullPlayerViewController.h"
@@ -17,6 +18,26 @@
 #import "LWChannel.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
+
+/// The portrait fills the space of the neighboring toolbar symbols.
+static const CGFloat LWToolbarPortraitEdge = 28;
+
+/**
+ Crops a photo to a circle and keeps its colors, which a toolbar would otherwise tint.
+ @param photo Decoded profile image of any aspect ratio.
+ @returns A centered portrait at toolbar size.
+ */
+static UIImage *LWToolbarPortrait(UIImage *photo) {
+    CGRect bounds = CGRectMake(0, 0, LWToolbarPortraitEdge, LWToolbarPortraitEdge);
+    CGFloat scale = LWToolbarPortraitEdge / MIN(photo.size.width, photo.size.height);
+    CGSize size = CGSizeMake(photo.size.width * scale, photo.size.height * scale);
+    CGRect target = CGRectMake((LWToolbarPortraitEdge - size.width) / 2, (LWToolbarPortraitEdge - size.height) / 2, size.width, size.height);
+    UIImage *portrait = [[[UIGraphicsImageRenderer alloc] initWithSize:bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [[UIBezierPath bezierPathWithOvalInRect:bounds] addClip];
+        [photo drawInRect:target];
+    }];
+    return [portrait imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+}
 
 /// Outgoing content clears before moving covers settle into their new rows.
 static const NSTimeInterval LWFadeDuration = 0.18;
@@ -225,6 +246,12 @@ static const CGFloat LWAccessoryGap = 8;
 @property (nonatomic, copy) dispatch_block_t accountRefresh;
 /// Name last supplied to Settings, or `nil` for a guest. Progress updates leave the row untouched.
 @property (nonatomic, copy) NSString *accountName;
+/// Shows the listener's photo or a symbol for the session state. Absent without an account.
+@property (nonatomic, strong) UIBarButtonItem *accountButton;
+/// Identity shown by the button. Progress updates of the same identity leave it untouched.
+@property (nonatomic, strong) LWAccountProfile *shownProfile;
+/// Pending photo of the shown identity. Canceled when another identity replaces it.
+@property (nonatomic, strong) LWArtworkRequest *avatarRequest;
 /// Only the Search tab creates a text field. Its query survives navigation and tab switches.
 @property (nonatomic, strong) UISearchTextField *searchField;
 /// The empty Favorites view supplies its own heading.
@@ -424,11 +451,40 @@ static const CGFloat LWAccessoryGap = 8;
     return self.filter;
 }
 
+/// Match the Mac toolbar. A question mark stands for a guest, a plain person for an account without a photo.
+- (void)updateAccountButton {
+    if (!self.accountButton) return;
+    LWAccountProfile *profile = self.account.profile;
+    self.shownProfile = profile;
+    LWCrossfade(self.navigationController.navigationBar);
+    self.accountButton.image = [UIImage systemImageNamed:profile ? @"person.circle" : @"person.crop.circle.badge.questionmark"];
+    self.accountButton.accessibilityLabel = profile ? LWSettingsText(@"Account", @"Opens the account sheet")
+                                                    : LWSettingsText(@"Sign In", @"Account detail when signed out");
+    [self loadAvatar];
+}
+
+/// A previous failure is retried only after a new catalog has arrived.
+- (void)loadAvatar {
+    [self.avatarRequest cancel];
+    self.avatarRequest = nil;
+    NSURL *url = self.shownProfile.avatarURL;
+    if (!url) return;
+    /// The loader can outlive this page.
+    __weak typeof(self) weakSelf = self;
+    self.avatarRequest = [LWArtworkLoader.shared loadURL:url pixels:LWAccountAvatarPixels revision:self.artworkRevision
+                                                prefetch:NO completion:^(UIImage *photo) {
+        if (!photo) return;
+        LWCrossfade(weakSelf.navigationController.navigationBar);
+        weakSelf.accountButton.image = LWToolbarPortrait(photo);
+    }];
+}
+
 /**
  Settings keeps its row while the account sheet reports progress. Only another name redraws it.
  @param note Main queue transition of the shared account.
  */
 - (void)accountChanged:(NSNotification *)note {
+    if (self.shownProfile != self.account.profile) [self updateAccountButton];
     NSString *name = self.account.profile.username;
     if (self.accountName == name || [self.accountName isEqual:name]) return;
     self.accountName = name;
@@ -488,10 +544,9 @@ static const CGFloat LWAccessoryGap = 8;
         settings.accessibilityLabel = LWSettingsText(@"Settings", @"Settings sheet title");
         NSMutableArray<UIBarButtonItem *> *items = @[layoutButton, settings].mutableCopy;
         if (self.account) {
-            UIBarButtonItem *account = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"person.crop.circle"]
-                style:UIBarButtonItemStylePlain target:self action:@selector(showAccount)];
-            account.accessibilityLabel = LWSettingsText(@"Account", @"Opens the account sheet");
-            [items addObject:account];
+            self.accountButton = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(showAccount)];
+            [items addObject:self.accountButton];
+            [self updateAccountButton];
         }
         self.navigationItem.rightBarButtonItems = items;
     } else {
@@ -815,6 +870,7 @@ static const CGFloat LWAccessoryGap = 8;
     self.retrying = NO;
     if (fresh) self.artworkRevision++;
     if (!self.isViewLoaded) return;
+    if (fresh && self.accountButton.image.isSymbolImage) [self loadAvatar];
     [self.grid.refreshControl endRefreshing];
     if (!self.warning.enabled) LWCrossfade(self.warning);
     self.warning.enabled = YES;

@@ -13,7 +13,6 @@
 - (BOOL)isEmptyString;
 - (BOOL)isNotEmptyString;
 
-- (NSString *)sha256HEX;
 - (NSString *)SHA1String;
 
 + (NSString *)stringFromTimeInterval:(NSTimeInterval)interval;

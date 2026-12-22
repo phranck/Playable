@@ -336,6 +336,9 @@
     XCTAssertEqual(self.users.currentUser, self.guest);
     XCTAssertEqualObjects(self.session.profile.identifier, @"guest");
     XCTAssertEqualObjects(self.session.profile.username, self.account.username);
+    /// SHA-256 of `listener@example.test`, independent of the implementation.
+    XCTAssertEqualObjects(self.session.profile.avatarURL.absoluteString,
+                          @"https://www.gravatar.com/avatar/bd2681d6fb78c2199ebe1f6b47e30b47c80744cb0e2d5ab045109e5ee90f15d9?s=256&d=404");
     XCTAssertEqualObjects(self.session.favorites, ([NSSet setWithObjects:@"guest-show", channel.channelId, nil]));
     XCTAssertEqualObjects(self.users.installation.storedID, @"guest");
     XCTAssertEqualObjects(self.users.installation.storedChannels, @[@"old"]);

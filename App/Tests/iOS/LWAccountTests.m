@@ -1,6 +1,7 @@
 #import <XCTest/XCTest.h>
 #import "../../iOS/Account/LWAccountViewController.h"
 #import "../../iOS/Account/LWAccountForm.h"
+#import "../../iOS/Catalog/LWArtworkLoader.h"
 
 /// The fixture holds only the latest reply. Tests may retain and replay any earlier one.
 @interface LWOfflineAccountService : NSObject <LWAccountService>
@@ -107,7 +108,7 @@
     self.service = LWOfflineAccountService.new;
     self.guest = [NSSet setWithObject:@"guest-podcast"];
     self.account = [NSSet setWithObject:@"member-podcast"];
-    self.member = [[LWAccountProfile alloc] initWithIdentifier:@"member" username:@"listener" email:@"listener@example.org" avatarData:nil];
+    self.member = [[LWAccountProfile alloc] initWithIdentifier:@"member" username:@"listener" email:@"listener@example.org" avatarURL:nil];
     self.session = [[LWAccountSession alloc] initWithService:self.service profile:nil favorites:self.guest];
 }
 
@@ -407,7 +408,7 @@
     XCTAssertGreaterThan(page.form.feedback.text.length, 0u);
     XCTAssertTrue(page.form.primary.enabled);
     /// A replacement must never inherit an error, even if the old callback fires again.
-    LWAccountProfile *other = [[LWAccountProfile alloc] initWithIdentifier:@"other" username:@"second" email:@"second@example.org" avatarData:nil];
+    LWAccountProfile *other = [[LWAccountProfile alloc] initWithIdentifier:@"other" username:@"second" email:@"second@example.org" avatarURL:nil];
     [self.session replaceProfile:other favorites:NSSet.set];
     [self reply:LWAccountNetworkFailure profile:nil favorites:nil];
     XCTAssertEqual(page.form.profile, other);
@@ -608,7 +609,7 @@
     [page secondaryAction];
     alert = page.confirmation;
     /// Even a refreshed snapshot with the same identifier needs its own confirmation.
-    LWAccountProfile *updated = [[LWAccountProfile alloc] initWithIdentifier:self.member.identifier username:@"changed" email:self.member.email avatarData:nil];
+    LWAccountProfile *updated = [[LWAccountProfile alloc] initWithIdentifier:self.member.identifier username:@"changed" email:self.member.email avatarURL:nil];
     [self.session replaceProfile:updated favorites:NSSet.set];
     [page finishDeletionAlert:alert confirmedProfile:self.member];
     [self.session deleteConfirmedProfile:self.member];
@@ -700,7 +701,7 @@
 /// A saved guest still needs the deletion error on reopening. The next account must not inherit it.
 - (void)testExpiredDeletionReopensOnGuestUntilAnotherAccountSignsIn {
     /// Keep the original account distinct from the one used by the login fixture.
-    LWAccountProfile *original = [[LWAccountProfile alloc] initWithIdentifier:@"original" username:@"first" email:@"first@example.org" avatarData:nil];
+    LWAccountProfile *original = [[LWAccountProfile alloc] initWithIdentifier:@"original" username:@"first" email:@"first@example.org" avatarURL:nil];
     [self.session replaceProfile:original favorites:NSSet.set];
     /// Close the sheet before the service rejects the confirmed deletion.
     LWAccountViewController *page = self.openSheet;
@@ -734,7 +735,7 @@
 /// A deletion error that arrives during dismissal survives reopening until the listener changes forms.
 - (void)testExpiredDeletionSurvivesCompletedSwipeUntilNavigationAndAccountChange {
     /// The account used for the later login must differ from the one selected for deletion.
-    LWAccountProfile *original = [[LWAccountProfile alloc] initWithIdentifier:@"original" username:@"first" email:@"first@example.org" avatarData:nil];
+    LWAccountProfile *original = [[LWAccountProfile alloc] initWithIdentifier:@"original" username:@"first" email:@"first@example.org" avatarURL:nil];
     [self.session replaceProfile:original favorites:NSSet.set];
     /// Keep the original sheet in transition until guest persistence finishes.
     LWAccountSwipePage *page = self.openSwipePage;
@@ -779,26 +780,23 @@
     XCTAssertEqual(self.service.attempts, 3u);
 }
 
-/// A corrupt replacement avatar must never leave the previous account's image visible.
+/// A replacement account without an image must never leave the previous account's image visible.
 - (void)testProfileImageFallbackAndReplacement {
+    /// A cached image keeps the page off the network.
+    NSURL *url = [NSURL URLWithString:@"https://avatar.invalid/account"];
+    UIImage *photo = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(8, 8)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.blueColor setFill];
+        [context fillRect:CGRectMake(0, 0, 8, 8)];
+    }];
+    [[LWArtworkLoader.shared valueForKey:@"images"] setObject:photo forKey:@[url, @(LWAccountAvatarPixels)]];
     [self.session replaceProfile:self.member favorites:self.account];
-    /// The missing image path uses a symbol.
     LWAccountViewController *page = self.openSheet;
     XCTAssertTrue(page.form.portrait.image.isSymbolImage);
-    /// Render a private raster in memory so decoding cannot depend on application assets.
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(8, 8)];
-    /// A solid square is sufficient to distinguish real image data from a symbol.
-    NSData *image = [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *context) {
-        [UIColor.blueColor setFill];
-        [context fillRect:renderer.format.bounds];
-    }];
-    for (NSData *bytes in @[image, [@"broken" dataUsingEncoding:NSUTF8StringEncoding]]) {
-        /// Every update replaces the visible identity and its image together.
-        LWAccountProfile *profile = [[LWAccountProfile alloc] initWithIdentifier:@"replacement" username:@"other" email:@"other@example.org" avatarData:bytes];
-        [self.session replaceProfile:profile favorites:NSSet.set];
-        XCTAssertNotNil(page.form.portrait.image);
-        XCTAssertEqual(page.form.portrait.image.isSymbolImage, bytes != image);
-    }
+    LWAccountProfile *other = [[LWAccountProfile alloc] initWithIdentifier:@"replacement" username:@"other" email:@"other@example.org" avatarURL:url];
+    [self.session replaceProfile:other favorites:NSSet.set];
+    XCTAssertEqual(page.form.portrait.image, photo);
+    [self.session replaceProfile:self.member favorites:self.account];
+    XCTAssertTrue(page.form.portrait.image.isSymbolImage);
 }
 
 /// The hostless test target must carry its own localized account table in both languages.

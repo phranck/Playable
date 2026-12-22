@@ -4,6 +4,7 @@
 #import "LWAppearanceViewController.h"
 #import "LWLanguageViewController.h"
 #import "LWCatalogViewController.h"
+#import "LWArtworkLoader.h"
 #import "LWAudioSettingsViewController.h"
 #import "LWUserManager.h"
 #import "LWAccountSession.h"
@@ -398,13 +399,45 @@ static const NSUInteger LWPreviewCount = 8;
         XCTAssertNotNil(refresh);
         __block NSUInteger refreshes = 0;
         [page setValue:^{ refreshes++; refresh(); } forKey:@"accountRefresh"];
-        LWAccountProfile *profile = [[LWAccountProfile alloc] initWithIdentifier:@"id" username:@"listener" email:@"listener@example.com" avatarData:nil];
+        LWAccountProfile *profile = [[LWAccountProfile alloc] initWithIdentifier:@"id" username:@"listener" email:@"listener@example.com" avatarURL:nil];
         [session replaceProfile:profile favorites:NSSet.set];
         [session replaceProfile:profile favorites:NSSet.set];
         XCTAssertEqual(refreshes, 1U);
         UITableViewCell *cell = [settings tableView:settings.tableView cellForRowAtIndexPath:row];
         XCTAssertEqualObjects(((UIListContentConfiguration *)cell.contentConfiguration).secondaryText, profile.username);
     }
+}
+
+/// The toolbar follows the identity through a guest, a photo and an account without one.
+- (void)testToolbarShowsAvatarOfSignedInListener {
+    LWSettingsUsers *users = [[LWSettingsUsers alloc] initSingleton];
+    LWSettingsCatalog *root = [[LWSettingsCatalog alloc] initWithCatalog:[[LWChannelManager alloc] initSingleton]
+        userManager:users defaults:self.preferences.defaults refresh:^{}];
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:users defaults:self.preferences.defaults];
+    LWAccountSession *session = [[LWAccountSession alloc] initWithService:LWSettingsAccountService.new profile:nil favorites:NSSet.set];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:nil favorites:favorites account:session];
+    XCTAssertEqual(tabs.viewControllers.count, 3U);
+    [root loadViewIfNeeded];
+    UIBarButtonItem *button = root.navigationItem.rightBarButtonItems.lastObject;
+    UIImage *guest = [UIImage systemImageNamed:@"person.crop.circle.badge.questionmark"];
+    XCTAssertEqualObjects(button.image, guest);
+
+    /// A cached image keeps the toolbar off the network.
+    NSURL *url = [NSURL URLWithString:@"https://avatar.invalid/toolbar"];
+    UIImage *photo = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(16, 8)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.blueColor setFill];
+        [context fillRect:CGRectMake(0, 0, 16, 8)];
+    }];
+    [[LWArtworkLoader.shared valueForKey:@"images"] setObject:photo forKey:@[url, @(LWAccountAvatarPixels)]];
+    [session replaceProfile:[[LWAccountProfile alloc] initWithIdentifier:@"id" username:@"listener" email:@"listener@example.com" avatarURL:url] favorites:NSSet.set];
+    XCTAssertFalse(button.image.isSymbolImage);
+    XCTAssertEqual(button.image.renderingMode, UIImageRenderingModeAlwaysOriginal);
+    XCTAssertEqual(button.image.size.width, button.image.size.height);
+
+    [session replaceProfile:[[LWAccountProfile alloc] initWithIdentifier:@"other" username:@"other" email:@"" avatarURL:nil] favorites:NSSet.set];
+    XCTAssertEqualObjects(button.image, [UIImage systemImageNamed:@"person.circle"]);
+    [session replaceProfile:nil favorites:NSSet.set];
+    XCTAssertEqualObjects(button.image, guest);
 }
 
 /// The catalog's Audio row edits the domain that supplies the player's volume.

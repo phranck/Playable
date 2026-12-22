@@ -1,4 +1,5 @@
 #import "LWAccountForm.h"
+#import "../Catalog/LWArtworkLoader.h"
 #import "../Catalog/LWCatalogViewController.h"
 
 UIImage *LWAccountSymbol(NSString *name, UIColor *color) {
@@ -194,13 +195,11 @@ static UIButton *LWAccountButton(NSString *title, BOOL primary) {
  @param appIcon App artwork supplied by the presenter for the credential forms.
  */
 - (void)addHeaderTo:(UIStackView *)column appIcon:(UIImage *)appIcon {
-    /// Only a profile can have a user image. Corrupt image data also uses the fallback.
-    UIImage *photo = self.profile.avatarData.length ? [UIImage imageWithData:self.profile.avatarData] : nil;
     /// An empty container centers the artwork without stretching it to the width of the stack.
     UIView *holder = UIView.new;
-    _portrait = [[UIImageView alloc] initWithImage:self.profile ? (photo ?: LWAccountSymbol(@"person.circle", UIColor.secondaryLabelColor)) : appIcon];
+    _portrait = [[UIImageView alloc] initWithImage:self.profile ? LWAccountSymbol(@"person.circle", UIColor.secondaryLabelColor) : appIcon];
     _portrait.translatesAutoresizingMaskIntoConstraints = NO;
-    _portrait.contentMode = self.profile && !photo ? UIViewContentModeScaleAspectFit : UIViewContentModeScaleAspectFill;
+    _portrait.contentMode = self.profile ? UIViewContentModeScaleAspectFit : UIViewContentModeScaleAspectFill;
     _portrait.tintColor = UIColor.secondaryLabelColor;
     _portrait.clipsToBounds = YES;
     _portrait.layer.cornerRadius = self.profile ? LWPortraitEdge / 2 : LWGroupMargin;
@@ -215,6 +214,7 @@ static UIButton *LWAccountButton(NSString *title, BOOL primary) {
     ]];
     [column addArrangedSubview:holder];
     [column setCustomSpacing:24 afterView:holder];
+    [self loadPortrait];
     /// Profile pages show the account name and omit the explanation.
     NSString *heading = self.profile.username;
     /// Only guest forms require instructions.
@@ -248,6 +248,21 @@ static UIButton *LWAccountButton(NSString *title, BOOL primary) {
         [column addArrangedSubview:instructions];
         [column setCustomSpacing:27 afterView:instructions];
     }
+}
+
+/// Keep the symbol until the image arrives, and for an account without one.
+- (void)loadPortrait {
+    if (!self.profile.avatarURL) return;
+    /// Opening the page is a new attempt. Counting down stays clear of the catalog's revisions.
+    static NSUInteger attempt = NSUIntegerMax;
+    /// The page can close before the image arrives.
+    __weak UIImageView *portrait = self.portrait;
+    [LWArtworkLoader.shared loadURL:self.profile.avatarURL pixels:LWAccountAvatarPixels revision:attempt-- prefetch:NO completion:^(UIImage *photo) {
+        if (!photo || !portrait) return;
+        LWCrossfade(portrait);
+        portrait.contentMode = UIViewContentModeScaleAspectFill;
+        portrait.image = photo;
+    }];
 }
 
 /**

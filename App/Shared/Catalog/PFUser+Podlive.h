@@ -16,6 +16,13 @@
 - (BOOL)isSubscribedToChannel:(LWChannel *_Nonnull)channel;
 - (void)toggleSubscriptionForChannel:(LWChannel *_Nonnull)channel;
 
+/**
+ The listener's Gravatar, addressed by the SHA-256 of the lowercased email.
+ @param pixels Requested edge of the square image.
+ @returns An address that answers 404 without an image, or `nil` without an email address.
+ */
+- (nullable NSURL *)avatarURLWithPixels:(NSUInteger)pixels;
+
 @end
 
 NS_ASSUME_NONNULL_BEGIN
