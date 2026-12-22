@@ -10,6 +10,18 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL timesConnection;
 /// Restores the gain for a new connection without persisting an intermediate slider value.
 - (float)initialLocalVolumeForChannel:(LWChannel *)channel;
+/**
+ Select a channel without opening a decoder while the platform prepares output.
+ @param channel Validated live selection. The caller publishes the waiting state after installing cancellation.
+ */
+- (void)prepareChannel:(LWChannel *)channel;
+/**
+ End an attempt through the same retry path for output and decoder failures.
+ @param error The original failure, or `nil` for a clean end of a live connection.
+ */
+- (void)failPlaybackWithError:(nullable NSError *)error;
+/// Detach the stream and stop I/O before the platform relinquishes its output during teardown.
+- (void)closeStream;
 /// Replaces any previous attempt with a new connection to the validated channel.
 - (void)startChannel:(LWChannel *)channel;
 /**

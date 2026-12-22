@@ -41,6 +41,9 @@ FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNo
 - (BOOL)requestIdentifier:(NSString *)identifier;
 /// Rejoins the current broadcast only from pause or an explicit retry of an interruption.
 - (void)resumeLive;
+/// True only while a recommended live return awaits audio activation. A queued Pause may still
+/// cancel it. Explicit starts and decoder buffering keep this false.
+@property (nonatomic, readonly) BOOL isReactivatingAfterInterruption;
 /// Shared analyzer preference. Turning it off synchronously releases both displays' subscriptions.
 @property (nonatomic) BOOL showsSpectrumAnalyzer;
 /// Persisted independently of analyzer visibility.
