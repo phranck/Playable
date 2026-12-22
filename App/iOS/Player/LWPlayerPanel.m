@@ -9,11 +9,13 @@
 #import <limits.h>
 #import <math.h>
 
-/// Mockup 54 uses a 61 point capsule around a 42 point cover.
+/// Mockup 54 defines the capsule height.
 static const CGFloat LWCompactHeight = 61;
-/// Cover edge inside the compact capsule.
-static const CGFloat LWCompactCover = 42;
-/// Half the two gaps on each side of the small cover.
+/// Gap around the cover, equal to the one around the selected tab in the glass tab bar.
+static const CGFloat LWCompactCoverInset = 4;
+/// Cover edge that leaves this gap above, below and before the cover.
+static const CGFloat LWCompactCover = LWCompactHeight - 2 * LWCompactCoverInset;
+/// Gap between the cover and title, around the analyzer and after the last button.
 static const CGFloat LWCompactInset = 10;
 /// Mockup 01 reserves this width for the mini player analyzer.
 static const CGFloat LWCompactMeter = 66;
@@ -586,9 +588,9 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.stopButton.frame = CGRectMake(trailing - (failed ? 1 : 2) * LWCompactSlot, 0, LWCompactSlot, height);
     CGFloat end = CGRectGetMinX(self.stopButton.frame);
     self.spectrum.frame = CGRectMake(end - LWCompactMeter - LWCompactInset, 0, LWCompactMeter, height);
-    CGFloat titleStart = LWCompactCover + 2 * LWCompactInset;
+    CGFloat titleStart = LWCompactCoverInset + LWCompactCover + LWCompactInset;
     self.open.frame = CGRectMake(0, 0, failed ? titleStart : self.spectrum.hidden ? end : CGRectGetMinX(self.spectrum.frame), height);
-    self.art.frame = CGRectMake(LWCompactInset, (height - LWCompactCover) / 2, LWCompactCover, LWCompactCover);
+    self.art.frame = CGRectMake(LWCompactCoverInset, (height - LWCompactCover) / 2, LWCompactCover, LWCompactCover);
     self.title.frame = CGRectMake(titleStart, 0, MAX(0, self.open.bounds.size.width - titleStart), height);
     self.message.frame = CGRectMake(titleStart, 0, end - titleStart, height / 2);
     self.primary.frame = failed ? CGRectMake(titleStart, 0, end - titleStart, height) : CGRectMake(trailing - LWCompactSlot, 0, LWCompactSlot, height);
