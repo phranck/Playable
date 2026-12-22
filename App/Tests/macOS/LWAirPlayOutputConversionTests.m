@@ -463,15 +463,17 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     XCTAssertEqual(sysctlbyname("hw.model", model, &length, NULL, 0), 0);
     let type = [UTType typeWithTag:@(model) tagClass:@"com.apple.device-model-code" conformingToType:nil];
     XCTAssertTrue(type.isDeclared);
-    let expected = [NSWorkspace.sharedWorkspace iconForContentType:type];
-    XCTAssertNotNil(expected);
+    XCTAssertNotNil([NSWorkspace.sharedWorkspace iconForContentType:type]);
 
     let popover = LWPlayerAirPlayPopoverController.new;
     (void)popover.view;
     let pinned = (NSTableView *)[self viewOfClass:NSTableView.class outsideScrollView:popover.view];
-    let mac = (NSTableCellView *)[popover tableView:pinned viewForTableColumn:nil row:0];
-    XCTAssertNil(mac.imageView.contentTintColor, @"a model image keeps its original colours");
-    XCTAssertEqualObjects(mac.imageView.image.TIFFRepresentation, expected.TIFFRepresentation);
+    /// macOS loads the sizes of a system icon over time, so two early requests can differ.
+    [self waitUntil:^BOOL {
+        let mac = (NSTableCellView *)[popover tableView:pinned viewForTableColumn:nil row:0];
+        let expected = [NSWorkspace.sharedWorkspace iconForContentType:type];
+        return !mac.imageView.contentTintColor && [mac.imageView.image.TIFFRepresentation isEqual:expected.TIFFRepresentation];
+    } description:@"this Mac shows the untinted system image for its model"];
 }
 
 - (void)testOnlyEightSpeakerRowsFitAndHiddenGroupVolumeTakesNoSpace {
