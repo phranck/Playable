@@ -1,4 +1,5 @@
 #import <XCTest/XCTest.h>
+#import <objc/runtime.h>
 #import "../../iOS/Account/LWAccountViewController.h"
 #import "../../iOS/Account/LWAccountForm.h"
 #import "../../iOS/Catalog/LWArtworkLoader.h"
@@ -179,6 +180,33 @@
     LWAccountReply reply = self.service.reply;
     if (!reply) { XCTFail(@"No pending account request"); return; }
     reply(result, profile, favorites);
+}
+
+/**
+ Record keyboard focus without raising a keyboard. A disabled field refuses focus as UIKit does.
+ @returns The fields in the order they received focus, growing until the test ends.
+ */
+- (NSMutableArray<UITextField *> *)recordFocus {
+    /// The replacement writes here for the rest of the test.
+    NSMutableArray<UITextField *> *focused = NSMutableArray.new;
+    /// Production creates its own fields, so only the class can be observed.
+    Method method = class_getInstanceMethod(UITextField.class, @selector(becomeFirstResponder));
+    /// Teardown restores this implementation for every later test.
+    IMP original = method_setImplementation(method, imp_implementationWithBlock(^BOOL(UITextField *field) {
+        if (!field.enabled) return NO;
+        [focused addObject:field];
+        return YES;
+    }));
+    [self addTeardownBlock:^{ imp_removeBlock(method_setImplementation(method, original)); }];
+    return focused;
+}
+
+/**
+ Press Return in a field through its production delegate.
+ @param field Mounted field that currently holds the cursor.
+ */
+- (void)pressReturn:(UITextField *)field {
+    XCTAssertFalse([field.delegate textFieldShouldReturn:field]);
 }
 
 /// The dispatch boundary applies the same rules as the fields, including pasted whitespace.
@@ -778,6 +806,113 @@
     XCTAssertEqual(next.form.profile, self.member);
     XCTAssertEqual(next.form.feedback.text.length, 0u);
     XCTAssertEqual(self.service.attempts, 3u);
+}
+
+/// Focus starts on the first field, follows Return, and lands on the field that a rejection names.
+- (void)testKeyboardFocusFollowsReturnNavigationAndRejections {
+    NSMutableArray<UITextField *> *focused = self.recordFocus;
+    /// A hidden window satisfies the production check without showing anything.
+    UIWindow *host = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 414, 896)];
+    LWAccountViewController *page = self.openSheet;
+    self.sheet.view.frame = host.bounds;
+    [host addSubview:self.sheet.view];
+    [self.sheet.view layoutIfNeeded];
+    XCTAssertEqual(page.view.window, host);
+    XCTAssertTrue(host.hidden);
+    [page viewDidAppear:NO];
+    XCTAssertEqual(focused.lastObject, page.form.username);
+    [self fill:page];
+    [self pressReturn:page.form.username];
+    XCTAssertEqual(focused.lastObject, page.form.password);
+    XCTAssertEqual(self.service.attempts, 0u);
+    [self pressReturn:page.form.password];
+    XCTAssertEqual(self.service.attempts, 1u);
+    /// Neither Return nor a second appearance may move the cursor while a request is pending.
+    NSUInteger moves = focused.count;
+    [self pressReturn:page.form.username];
+    [page viewDidAppear:NO];
+    XCTAssertEqual(focused.count, moves);
+    [self reply:LWAccountInvalidCredentials profile:nil favorites:nil];
+    XCTAssertEqual(focused.count, moves + 1);
+    XCTAssertEqual(focused.lastObject, page.form.password);
+    [page secondaryAction];
+    XCTAssertEqual(page.form.operation, LWAccountSignup);
+    XCTAssertEqual(focused.lastObject, page.form.username);
+    [self fill:page];
+    [self pressReturn:page.form.username];
+    XCTAssertEqual(focused.lastObject, page.form.password);
+    [self pressReturn:page.form.password];
+    XCTAssertEqual(focused.lastObject, page.form.email);
+    XCTAssertEqual(self.service.attempts, 1u);
+    [self pressReturn:page.form.email];
+    XCTAssertEqual(self.service.request.operation, LWAccountSignup);
+    [self reply:LWAccountUsernameTaken profile:nil favorites:nil];
+    XCTAssertEqual(focused.lastObject, page.form.username);
+    [page submit];
+    [self reply:LWAccountEmailTaken profile:nil favorites:nil];
+    XCTAssertEqual(focused.lastObject, page.form.email);
+    /// A connection failure names no field.
+    moves = focused.count;
+    [page submit];
+    [self reply:LWAccountNetworkFailure profile:nil favorites:nil];
+    XCTAssertEqual(focused.count, moves);
+    [page resetPassword];
+    XCTAssertEqual(focused.count, moves + 1);
+    XCTAssertEqual(focused.lastObject, page.form.email);
+    [self fill:page];
+    [self pressReturn:page.form.email];
+    XCTAssertEqual(self.service.request.operation, LWAccountReset);
+    [self reply:LWAccountUnknownEmail profile:nil favorites:nil];
+    XCTAssertEqual(focused.count, moves + 2);
+    XCTAssertEqual(focused.lastObject, page.form.email);
+    /// A profile has no field to focus.
+    [self.session replaceProfile:self.member favorites:self.account];
+    [page viewDidAppear:NO];
+    XCTAssertEqual(page.form.profile, self.member);
+    XCTAssertEqual(focused.count, moves + 2);
+    [self.sheet.view removeFromSuperview];
+}
+
+/// A signup that has reached the server cannot be canceled. Its outcome belongs to whichever sheet is open.
+- (void)testSentSignupIgnoresNavigationAndReportsOnReopenedSheet {
+    LWAccountViewController *page = self.openSheet;
+    for (NSNumber *outcome in @[@(LWAccountUsernameTaken), @(LWAccountSuccess)]) {
+        [page secondaryAction];
+        XCTAssertEqual(page.form.operation, LWAccountSignup);
+        XCTAssertEqual(page.form.feedback.text.length, 0u);
+        [self fill:page];
+        [page submit];
+        /// Only the adapter's acceptance marks the point of no return.
+        LWAccountRequest *sent = self.service.request;
+        __block BOOL accepted = NO;
+        [sent resolveIdentityWithDecision:^(BOOL decision) { accepted = decision; }];
+        XCTAssertTrue(accepted);
+        XCTAssertEqual(sent.password.length, 0u);
+        /// Both ways back and the close action leave the request alone.
+        LWAccountForm *signup = page.form;
+        NSUInteger attempts = self.service.attempts;
+        [page secondaryAction];
+        [page resetPassword];
+        XCTAssertEqual(page.form, signup);
+        [page close];
+        XCTAssertEqual(signup.password.text.length, 0u);
+        XCTAssertEqual(self.session.pending, LWAccountSignup);
+        XCTAssertFalse(sent.isCancelled);
+        page = self.openSheet;
+        XCTAssertTrue(page.form.primary.configuration.showsActivityIndicator);
+        XCTAssertFalse(page.form.username.enabled);
+        [page submit];
+        [self.session submit:LWAccountLogin username:@"ab" password:@"pw" email:@""];
+        XCTAssertEqual(self.service.attempts, attempts);
+        /// The rejection leaves the guest able to register again in the next pass.
+        BOOL registered = outcome.integerValue == LWAccountSuccess;
+        [self reply:outcome.integerValue profile:registered ? self.member : nil favorites:nil];
+        XCTAssertEqual(self.session.profile, registered ? self.member : nil);
+        XCTAssertEqualObjects(self.session.favorites, self.guest);
+        XCTAssertEqual(page.confirmation != nil, registered);
+        XCTAssertEqual(page.form.feedback.text.length > 0, !registered);
+        XCTAssertFalse(page.form.primary.configuration.showsActivityIndicator);
+    }
 }
 
 /// A replacement account without an image must never leave the previous account's image visible.

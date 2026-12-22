@@ -1,6 +1,7 @@
 #import <XCTest/XCTest.h>
 #import "../../iOS/Account/LWAccountLiveService.h"
 #import "PFUser+Podlive.h"
+#import "LWCatalogNotifications.h"
 #import "LWChannel.h"
 
 /// Construct a detached manager without invoking its singleton accessor.
@@ -222,6 +223,11 @@
     [super tearDown];
 }
 
+/// Build the error Parse returns for a revoked or expired token.
+- (NSError *)expiredToken {
+    return [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
+}
+
 /// Exercise form validation with synthetic inputs only.
 - (void)submit:(LWAccountOperation)operation {
     XCTAssertTrue(LWAccountCanSubmit(operation, self.account.username, @"fixture", self.account.email));
@@ -433,7 +439,7 @@
 /// An expired delete recovers the actual replacement guest without confirming deletion.
 - (void)testExpiredDeleteWaitsForConfirmedReplacementGuest {
     [self selectAccount];
-    self.account.deletionError = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
+    self.account.deletionError = self.expiredToken;
     self.users.replacement.delaySave = YES;
     [self.session deleteConfirmedProfile:self.session.profile];
     XCTAssertEqual(self.session.pending, LWAccountSaveGuest);
@@ -448,6 +454,115 @@
     XCTAssertEqualObjects(self.users.installation.storedID, self.guest.objectId);
     XCTAssertEqual(self.account.deletes, 1u);
     XCTAssertEqual(self.users.logouts, 1u);
+}
+
+/// A token rejected by the catalog ends the account everywhere. The old deletion consent dies with it.
+- (void)testSessionExpiredOutsideAccountPageLeavesOnlyNewGuest {
+    [self selectAccount];
+    LWAccountProfile *confirmed = self.session.profile;
+    XCTestExpectation *recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    XCTAssertTrue([self.users recoverFromInvalidSessionError:self.expiredToken]);
+    /// The page loses the profile before the new guest has finished saving.
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.session.favorites.count, 0u);
+    [self waitForExpectations:@[recovered] timeout:5];
+    [self.session deleteConfirmedProfile:confirmed];
+    XCTAssertEqual(self.session.pending, LWAccountIdle);
+    XCTAssertEqual(self.account.deletes, 0u);
+    XCTAssertEqual(self.users.logouts, 1u);
+    XCTAssertEqual(self.users.currentUser, self.users.replacement);
+    XCTAssertEqual(self.users.replacement.saves, 1u);
+    XCTAssertEqualObjects(self.users.installation.storedID, @"replacement");
+    XCTAssertEqualObjects(self.users.installation.storedChannels, @[]);
+}
+
+/// A guest saved by the foreground retry also finishes the logout that was waiting for it.
+- (void)testForegroundGuestRetryCompletesPendingLogout {
+    [self selectAccount];
+    self.users.replacement.saveError = self.offline;
+    [self.session logout];
+    XCTAssertEqual(self.session.recovery, LWAccountSaveGuest);
+    XCTAssertEqual(self.users.sessionRecoveryError, self.offline);
+    self.users.replacement.saveError = nil;
+    XCTestExpectation *recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    [self.users retrySessionRecovery];
+    [self waitForExpectations:@[recovered] timeout:5];
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    XCTAssertEqual(self.session.pending, LWAccountIdle);
+    XCTAssertEqual(self.session.completed, LWAccountSaveGuest);
+    XCTAssertEqual(self.session.result, LWAccountSuccess);
+    XCTAssertEqual(self.users.logouts, 1u);
+    XCTAssertEqual(self.users.replacement.saves, 2u);
+    XCTAssertEqualObjects(self.users.installation.storedID, @"replacement");
+}
+
+/// A name or favorite changed on another device reaches the session. Consent for the old name does not carry over.
+- (void)testRefreshedAccountUpdatesProfileAndFavorites {
+    [self selectAccount];
+    LWAccountProfile *previous = self.session.profile;
+    self.account[kChannelsKeyPath] = @[@"own", @"elsewhere"];
+    [self.favorites reload];
+    XCTAssertEqual(self.session.profile, previous);
+    XCTAssertEqualObjects(self.session.favorites, ([NSSet setWithObjects:@"own", @"elsewhere", nil]));
+    self.account.username = @"renamed";
+    [self.favorites reload];
+    XCTAssertEqualObjects(self.session.profile.identifier, previous.identifier);
+    XCTAssertEqualObjects(self.session.profile.username, @"renamed");
+    XCTAssertEqualObjects(self.session.favorites, ([NSSet setWithObjects:@"own", @"elsewhere", nil]));
+    [self.session deleteConfirmedProfile:previous];
+    XCTAssertEqual(self.account.deletes, 0u);
+}
+
+/// A logout or deletion that never reached the server changes nothing. Each can be repeated.
+- (void)testOfflineLogoutAndDeletionKeepAccountUntilRetry {
+    [self selectAccount];
+    LWAccountFixtureUser *guest = self.users.replacement;
+    self.users.replacement = nil;
+    self.users.logoutError = self.offline;
+    [self.session logout];
+    XCTAssertEqual(self.session.completed, LWAccountLogout);
+    XCTAssertEqual(self.session.result, LWAccountNetworkFailure);
+    XCTAssertEqual(self.users.logouts, 1u);
+    self.account.deletionError = self.offline;
+    [self.session deleteConfirmedProfile:self.session.profile];
+    XCTAssertEqual(self.session.completed, LWAccountDelete);
+    XCTAssertEqual(self.session.result, LWAccountNetworkFailure);
+    XCTAssertEqual(self.users.logouts, 1u);
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    XCTAssertEqualObjects(self.session.profile.identifier, self.account.objectId);
+    XCTAssertEqualObjects(self.session.favorites, [NSSet setWithObject:@"own"]);
+    XCTAssertEqual(self.users.currentUser, self.account);
+    XCTAssertEqual(self.users.installation.writes, 0u);
+    self.users.replacement = guest;
+    self.users.logoutError = nil;
+    self.account.deletionError = nil;
+    [self.session deleteConfirmedProfile:self.session.profile];
+    XCTAssertEqual(self.account.deletes, 2u);
+    XCTAssertEqual(self.users.logouts, 2u);
+    XCTAssertEqual(self.session.result, LWAccountSuccess);
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.users.currentUser, guest);
+}
+
+/// An expired guest cannot be registered. The failure stays visible and the replacement guest can register.
+- (void)testExpiredGuestSignupReportsFailureAndAllowsRetry {
+    [self submit:LWAccountSignup];
+    [self answerSignup:self.expiredToken];
+    XCTAssertEqual(self.session.completed, LWAccountSignup);
+    XCTAssertEqual(self.session.result, LWAccountSessionExpired);
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    XCTAssertNil(self.session.profile);
+    LWAccountFixtureUser *guest = self.users.replacement;
+    XCTAssertEqual(self.users.currentUser, guest);
+    XCTAssertEqual(guest.saves, 1u);
+    [self submit:LWAccountSignup];
+    XCTAssertEqual(self.guest.signups, 1u);
+    XCTAssertEqual(guest.signups, 1u);
+    PFBooleanResultBlock response = guest.signupReply;
+    guest.signupReply = nil;
+    if (response) response(YES, nil);
+    XCTAssertEqual(self.session.result, LWAccountSuccess);
+    XCTAssertEqualObjects(self.session.profile.identifier, @"replacement");
 }
 
 /// A queued deletion can never inherit a new listener, even if its display name matches.
