@@ -168,6 +168,7 @@
 /// Read the page without rendering it.
 @interface LWAirPlayViewController (AirPlayFixture)
 @property (nonatomic, readonly) UITableViewDiffableDataSource<NSString *, NSString *> *rows;
+@property (nonatomic, readonly) UIVisualEffectView *groupBar;
 @end
 
 /// Read the slider without extending the public panel.
@@ -573,10 +574,17 @@
     XCTAssertFalse([page.rows.snapshot.itemIdentifiers containsObject:@"volume:kitchen"]);
     [destination.outputs.lastObject answer:nil];
     XCTAssertTrue([page.rows.snapshot.itemIdentifiers containsObject:@"volume:kitchen"]);
-    XCTAssertFalse([page.rows.snapshot.sectionIdentifiers containsObject:@"group"]);
+    XCTAssertTrue(page.groupBar.hidden);
+    XCTAssertEqual(page.additionalSafeAreaInsets.bottom, 0);
     [destination toggleReceiver:self.office];
     [destination.outputs.lastObject answer:nil];
-    XCTAssertTrue([page.rows.snapshot.sectionIdentifiers containsObject:@"group"]);
+    /// The group volume stays in place while the speakers scroll, so the list keeps its space free.
+    XCTAssertFalse(page.groupBar.hidden);
+    XCTAssertGreaterThan(page.additionalSafeAreaInsets.bottom, 44);
+    [destination toggleReceiver:self.office];
+    [destination.outputs.lastObject answer:nil];
+    XCTAssertTrue(page.groupBar.hidden);
+    XCTAssertEqual(page.additionalSafeAreaInsets.bottom, 0);
     [page beginAppearanceTransition:NO animated:NO];
     [page endAppearanceTransition];
 }

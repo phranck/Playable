@@ -18,11 +18,13 @@ static const CGFloat LWSheetCoverRadius = 5;
 static const CGFloat LWCardGap = 8;
 /// Space above a section title.
 static const CGFloat LWTitleGap = 26;
+/// Space above the title of the group volume.
+static const CGFloat LWGroupGap = 12;
+/// The group volume slides in at the pace of a system sheet.
+static const NSTimeInterval LWGroupDuration = 0.3;
 
 /// Section above the speakers. It also holds their rows while none of them is in use.
 static NSString *const LWSpeakerSection = @"speakers";
-/// Section with one slider for the whole group.
-static NSString *const LWGroupSection = @"group";
 /// Row and section for this iPhone.
 static NSString *const LWPhoneItem = @"phone";
 /// Row that opens the app's page in Settings.
@@ -31,13 +33,33 @@ static NSString *const LWSettingsItem = @"settings";
 static NSString *const LWRetryItem = @"retry";
 /// Prefix of a speaker's row, followed by its identifier.
 static NSString *const LWReceiverPrefix = @"receiver:";
-/// Prefix of a slider row. Without an identifier it moves the group.
+/// Prefix of a slider row, followed by the speaker's identifier.
 static NSString *const LWVolumePrefix = @"volume:";
 /// Prefix of a message about the search, followed by its state.
 static NSString *const LWStatusPrefix = @"status:";
 
 /// Every text on this page lives in the same catalog.
 #define LWAirPlayText(key, comment) NSLocalizedStringFromTableInBundle(key, @"AirPlay", [NSBundle bundleForClass:LWAirPlayDestination.class], comment)
+
+/**
+ Builds the slider used for one speaker and for the group.
+ @param target Receives both actions.
+ @param action Called while the level changes.
+ @param ended Called when the finger lifts.
+ */
+static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
+    UISlider *slider = UISlider.new;
+    slider.minimumValueImage = [UIImage systemImageNamed:@"speaker.fill"];
+    slider.maximumValueImage = [UIImage systemImageNamed:@"speaker.wave.3.fill"];
+    slider.tintColor = UIColor.labelColor;
+    slider.minimumTrackTintColor = UIColor.labelColor;
+    slider.thumbTintColor = UIColor.labelColor;
+    slider.translatesAutoresizingMaskIntoConstraints = NO;
+    [slider addTarget:target action:action forControlEvents:UIControlEventValueChanged];
+    [slider addTarget:target action:ended forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [slider.heightAnchor constraintGreaterThanOrEqualToConstant:LWSettingsRowHeight].active = YES;
+    return slider;
+}
 
 /// A cell remembers its row so a change can update it in place.
 @interface LWAirPlayCell : UITableViewCell
@@ -54,15 +76,7 @@ static NSString *const LWStatusPrefix = @"status:";
 /// Build the slider once. A drag must survive every update of the page.
 - (void)installSliderWithTarget:(id)target action:(SEL)action ended:(SEL)ended {
     if (self.slider) return;
-    UISlider *slider = UISlider.new;
-    slider.minimumValueImage = [UIImage systemImageNamed:@"speaker.fill"];
-    slider.maximumValueImage = [UIImage systemImageNamed:@"speaker.wave.3.fill"];
-    slider.tintColor = UIColor.labelColor;
-    slider.minimumTrackTintColor = UIColor.labelColor;
-    slider.thumbTintColor = UIColor.labelColor;
-    slider.translatesAutoresizingMaskIntoConstraints = NO;
-    [slider addTarget:target action:action forControlEvents:UIControlEventValueChanged];
-    [slider addTarget:target action:ended forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    UISlider *slider = LWVolumeSlider(target, action, ended);
     [self.contentView addSubview:slider];
     self.selectionStyle = UITableViewCellSelectionStyleNone;
     /// Sliders lie on the page, not on a card.
@@ -72,17 +86,24 @@ static NSString *const LWStatusPrefix = @"status:";
         [slider.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
         [slider.trailingAnchor constraintEqualToAnchor:margins.trailingAnchor],
         [slider.topAnchor constraintEqualToAnchor:self.contentView.topAnchor],
-        [slider.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor],
-        [slider.heightAnchor constraintGreaterThanOrEqualToConstant:LWSettingsRowHeight]
+        [slider.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor]
     ]];
     self.slider = slider;
 }
 @end
 
 /// Reads every state from the destination and keeps none of its own.
-@interface LWAirPlayViewController ()
+@interface LWAirPlayViewController () <UITableViewDelegate>
 /// Owns the destination, which outlives this page.
 @property (nonatomic, strong) LWLivePlayer *player;
+/// Fills the page and scrolls behind the group volume.
+@property (nonatomic, strong) UITableView *tableView;
+/// Stays at the bottom edge. Hidden unless several speakers play.
+@property (nonatomic, strong) UIVisualEffectView *groupBar;
+/// Title and slider inside `groupBar`. Its height is what the list keeps free.
+@property (nonatomic, strong) UIStackView *groupContent;
+/// Moves every connected speaker.
+@property (nonatomic, strong) UISlider *groupSlider;
 /// Animates speakers and sliders as they come and go.
 @property (nonatomic, strong) UITableViewDiffableDataSource<NSString *, NSString *> *rows;
 /// Shares the decoded cover with the player.
@@ -96,7 +117,7 @@ static NSString *const LWStatusPrefix = @"status:";
 @implementation LWAirPlayViewController
 
 - (instancetype)initWithPlayer:(LWLivePlayer *)player {
-    self = [super initWithStyle:UITableViewStyleInsetGrouped];
+    self = [super initWithNibName:nil bundle:nil];
     if (!self) return nil;
     _player = player;
     self.title = LWAirPlayText(@"AirPlay", @"Title of the output page and its messages");
@@ -120,7 +141,13 @@ static NSString *const LWStatusPrefix = @"status:";
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStyleInsetGrouped];
+    self.tableView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.tableView.delegate = self;
+    [self.view addSubview:self.tableView];
+    [self setContentScrollView:self.tableView forEdge:NSDirectionalRectEdgeTop];
     [self installHeader];
+    [self installGroupBar];
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = LWSettingsRowHeight;
     self.tableView.sectionFooterHeight = 0;
@@ -212,6 +239,8 @@ static NSString *const LWStatusPrefix = @"status:";
     CGFloat height = LWSheetGap + LWSheetCover + LWSheetGap + title + LWSheetGap;
     self.cover.frame = CGRectMake((width - LWSheetCover) / 2, LWSheetGap, LWSheetCover, LWSheetCover);
     self.name.frame = CGRectMake(LWSheetGap, CGRectGetMaxY(self.cover.frame) + LWSheetGap, content, title);
+    /// Rotation and text size change the height of the group volume.
+    [self reserveGroupSpace];
     if (header.frame.size.width == width && header.frame.size.height == height) return;
     header.frame = CGRectMake(0, 0, width, height);
     self.tableView.tableHeaderView = header;
@@ -242,10 +271,6 @@ static NSString *const LWStatusPrefix = @"status:";
         if (receivers.count) [snapshot appendSectionsWithIdentifiers:@[LWStatusPrefix]];
         [snapshot appendItemsWithIdentifiers:status intoSectionWithIdentifier:receivers.count ? LWStatusPrefix : LWSpeakerSection];
     }
-    if (destination.selected.count > 1) {
-        [snapshot appendSectionsWithIdentifiers:@[LWGroupSection]];
-        [snapshot appendItemsWithIdentifiers:@[LWVolumePrefix] intoSectionWithIdentifier:LWGroupSection];
-    }
     return snapshot;
 }
 
@@ -273,6 +298,7 @@ static NSString *const LWStatusPrefix = @"status:";
     }
     /// Update in place. Reloading a row would interrupt a drag and move the VoiceOver focus.
     for (LWAirPlayCell *cell in self.tableView.visibleCells) [self updateCell:cell];
+    [self refreshGroupBar];
 }
 
 - (LWAirPlayReceiver *)receiverForItem:(NSString *)item prefix:(NSString *)prefix {
@@ -395,33 +421,115 @@ static NSString *const LWStatusPrefix = @"status:";
 
 // MARK: - Volume
 
-/// The slider follows the confirmed level unless a finger or an unanswered request is ahead of it.
+/// A slider on its way out keeps its last level until the animation ends.
 - (void)updateVolumeCell:(LWAirPlayCell *)cell {
     [cell installSliderWithTarget:self action:@selector(changeVolume:) ended:@selector(refresh)];
-    NSString *identifier = [self volumeIdentifierForItem:cell.item];
     LWAirPlayReceiver *receiver = [self receiverForItem:cell.item prefix:LWVolumePrefix];
-    if (identifier && !receiver) return;
-    UISlider *slider = cell.slider;
+    if (!receiver) return;
+    cell.slider.accessibilityLabel = [NSString localizedStringWithFormat:LWAirPlayText(@"Volume of %@", @"Slider for one speaker"), receiver.name];
+    [self updateSlider:cell.slider identifier:receiver.identifier];
+}
+
+/**
+ Follows the confirmed level unless a finger or an unanswered request is ahead of it.
+ @param slider Slider to update.
+ @param identifier Speaker it belongs to. `nil` stands for the group.
+ */
+- (void)updateSlider:(UISlider *)slider identifier:(NSString *)identifier {
     NSNumber *level = [self.destination volumeForIdentifier:identifier];
-    if (slider.enabled != (level != nil)) LWCrossfade(cell);
+    if (slider.enabled != (level != nil)) LWCrossfade(slider);
     slider.enabled = level != nil;
-    slider.accessibilityLabel = receiver ? [NSString localizedStringWithFormat:LWAirPlayText(@"Volume of %@", @"Slider for one speaker"), receiver.name]
-                                         : LWAirPlayText(@"Group Volume", @"Header and slider for all connected speakers");
     slider.accessibilityValue = level ? nil : LWAirPlayText(@"Not available", @"The speaker does not report its volume");
     if (slider.tracking || [self.destination isAdjustingIdentifier:identifier]) return;
     [slider setValue:level.floatValue animated:LWMotionForView(slider) == LWViewMotionMove];
 }
 
-/// The group has no identifier of its own.
-- (NSString *)volumeIdentifierForItem:(NSString *)item {
-    NSString *identifier = [item substringFromIndex:LWVolumePrefix.length];
-    return identifier.length ? identifier : nil;
-}
-
 - (void)changeVolume:(UISlider *)slider {
     for (LWAirPlayCell *cell in self.tableView.visibleCells) {
-        if (cell.slider == slider) [self.destination setVolume:slider.value forIdentifier:[self volumeIdentifierForItem:cell.item]];
+        if (cell.slider == slider) [self.destination setVolume:slider.value forIdentifier:[cell.item substringFromIndex:LWVolumePrefix.length]];
     }
+}
+
+- (void)changeGroupVolume:(UISlider *)slider { [self.destination setVolume:slider.value forIdentifier:nil]; }
+
+// MARK: - Group volume
+
+/// The bar hangs below the safe area. Raising the safe area by its height brings it in and shortens the list.
+- (void)installGroupBar {
+    self.groupBar = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterial]];
+    self.groupBar.translatesAutoresizingMaskIntoConstraints = NO;
+    self.groupBar.hidden = YES;
+    UILabel *title = UILabel.new;
+    title.text = LWAirPlayText(@"Group Volume", @"Header and slider for all connected speakers");
+    title.font = [self titleFont];
+    title.textColor = UIColor.secondaryLabelColor;
+    title.adjustsFontForContentSizeCategory = YES;
+    title.numberOfLines = 0;
+    /// The slider carries the same text.
+    title.isAccessibilityElement = NO;
+    self.groupSlider = LWVolumeSlider(self, @selector(changeGroupVolume:), @selector(refresh));
+    self.groupSlider.accessibilityLabel = title.text;
+    self.groupContent = [[UIStackView alloc] initWithArrangedSubviews:@[title, self.groupSlider]];
+    self.groupContent.axis = UILayoutConstraintAxisVertical;
+    self.groupContent.layoutMarginsRelativeArrangement = YES;
+    self.groupContent.insetsLayoutMarginsFromSafeArea = NO;
+    self.groupContent.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(LWGroupGap, 0, 0, 0);
+    self.groupContent.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.groupBar.contentView addSubview:self.groupContent];
+    [self.view addSubview:self.groupBar];
+    /// Twice the page margin lines the slider up with those in the list.
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.groupBar.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.groupBar.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [self.groupBar.topAnchor constraintEqualToAnchor:safe.bottomAnchor],
+        [self.groupBar.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [self.groupContent.topAnchor constraintEqualToAnchor:self.groupBar.contentView.topAnchor],
+        [self.groupContent.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:2 * LWSheetGap],
+        [self.groupContent.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-2 * LWSheetGap]
+    ]];
+}
+
+- (UIFont *)titleFont {
+    UIFontDescriptor *font = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleSubheadline];
+    return [UIFont fontWithDescriptor:[font fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
+}
+
+- (BOOL)showsGroupBar { return self.destination.selected.count > 1; }
+
+/// Keeps the last row reachable above the bar.
+- (void)reserveGroupSpace {
+    CGFloat width = MAX(1, self.view.safeAreaLayoutGuide.layoutFrame.size.width - 4 * LWSheetGap);
+    CGFloat height = !self.showsGroupBar ? 0 : ceil([self.groupContent systemLayoutSizeFittingSize:CGSizeMake(width, 0)
+        withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height);
+    if (self.additionalSafeAreaInsets.bottom != height) self.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, height, 0);
+}
+
+- (void)refreshGroupBar {
+    BOOL shows = self.showsGroupBar;
+    if (shows) [self updateSlider:self.groupSlider identifier:nil];
+    if (shows == (self.additionalSafeAreaInsets.bottom > 0)) return;
+    LWViewMotion motion = LWMotionForView(self.view);
+    if (motion != LWViewMotionMove) {
+        if (motion == LWViewMotionFade) LWCrossfade(self.view);
+        self.groupBar.alpha = 1;
+        self.groupBar.hidden = !shows;
+        [self reserveGroupSpace];
+        return;
+    }
+    if (self.groupBar.hidden) {
+        self.groupBar.alpha = 0;
+        self.groupBar.hidden = NO;
+        [self.view layoutIfNeeded];
+    }
+    [UIView animateWithDuration:LWGroupDuration delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+        self.groupBar.alpha = shows ? 1 : 0;
+        [self reserveGroupSpace];
+        [self.view layoutIfNeeded];
+    } completion:^(BOOL finished) {
+        /// The group may have changed again meanwhile.
+        self.groupBar.hidden = !self.showsGroupBar;
+    }];
 }
 
 // MARK: - Table
@@ -429,7 +537,6 @@ static NSString *const LWStatusPrefix = @"status:";
 - (NSString *)titleForSection:(NSInteger)section {
     NSString *identifier = [self.rows sectionIdentifierForIndex:section];
     if ([identifier isEqualToString:LWSpeakerSection]) return LWAirPlayText(@"AirPlay Speakers", @"Header above the speakers");
-    if ([identifier isEqualToString:LWGroupSection]) return LWAirPlayText(@"Group Volume", @"Header and slider for all connected speakers");
     return nil;
 }
 
@@ -440,8 +547,7 @@ static NSString *const LWStatusPrefix = @"status:";
     UIListContentConfiguration *content = UIListContentConfiguration.headerConfiguration;
     content.text = title;
     content.textProperties.transform = UIListContentTextTransformNone;
-    UIFontDescriptor *font = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleSubheadline];
-    content.textProperties.font = [UIFont fontWithDescriptor:[font fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
+    content.textProperties.font = [self titleFont];
     content.textProperties.numberOfLines = 0;
     NSDirectionalEdgeInsets margins = content.directionalLayoutMargins;
     margins.top = LWTitleGap;
