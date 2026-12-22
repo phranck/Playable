@@ -20,7 +20,7 @@
  replaced rather than only the one Podlive reaches today, so the rule holds for any caller.
 
  This goes when the SDK carries the hop itself, which is tracked in
- https://github.com/phranck/Podlive-MacOS/issues/35.
+ https://github.com/phranck/Playable/issues/35.
  */
 
 // PFApplication is not in the SDK's public headers, so the two accessors are declared here. The class
