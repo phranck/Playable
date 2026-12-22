@@ -10,11 +10,6 @@
 #import "LWAudioStream.h"
 #import "Macros.h"
 #import "EXTScope.h"
-#if TARGET_OS_OSX
-#import "Podlive-Swift.h"
-#else
-#import "Playable-Swift.h"
-#endif
 
 // How many packets are gathered before the sound starts. An MP3 packet is 1152 frames, so at the usual
 // rate this is a little over a second: enough that a hiccup on the way does not stop the sound at once,
@@ -67,7 +62,6 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 @property (nonatomic, strong) AVAudioFormat *streamFormat;
 @property (nonatomic, strong) AVAudioFormat *playbackFormat;
 @property (nonatomic, strong) AVAudioConverter *converter;
-@property (atomic, strong) LWSpeechRepair *speechRepair;
 
 @property (nonatomic, assign) AudioFileStreamID streamID;
 @property (nonatomic, assign) NSUInteger scheduledPackets;
@@ -532,7 +526,6 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         return;
     }
 
-    self.speechRepair = LWSpeechRepair.new;
     self.converter = [[AVAudioConverter alloc] initFromFormat:self.streamFormat toFormat:self.playbackFormat];
     if (!self.converter) {
         self.decoderError = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotDecodeContentData userInfo:nil];
@@ -570,7 +563,8 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.tapLock unlock];
 }
 
-// Repair decoded PCM before scheduling so the speaker, AirPlay and spectrum share one signal.
+// Each batch of packets is turned into samples and handed to the node straight away. Nothing is kept
+// back beyond what the node has not played yet, which is what keeps a live stream live.
 - (void)playPackets:(const void *)inputData count:(UInt32)numberPackets bytes:(UInt32)numberBytes
        descriptions:(AudioStreamPacketDescription *)packetDescriptions {
     if (self.decoderError || !self.converter || numberPackets == 0) {
@@ -613,12 +607,8 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     // `InputRanDry` may still provide valid frames. An empty buffer waits for more packets.
     if (!samples.frameLength) return;
 
-    let playback = [self.speechRepair process:samples enabled:self.exterminateEnabled];
+    [self.playerNode scheduleBuffer:samples completionHandler:nil];
     self.scheduledPackets += numberPackets;
-    if (!playback) {
-        return;
-    }
-    [self.playerNode scheduleBuffer:playback completionHandler:nil];
 
     // Only ever out of buffering, which is the one state that has not started yet. Asking the node
     // whether it is playing answers yes to a different question: a node that was paused a moment ago is
@@ -663,7 +653,6 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.tapLock unlock];
 
     self.converter = nil;
-    self.speechRepair = nil;
     self.streamFormat = nil;
     self.playbackFormat = nil;
     self.scheduledPackets = 0;

@@ -37,7 +37,6 @@
 		169000000000000000000012 /* LWAirPlayOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = 162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */; };
 		169000000000000000000013 /* LWAirPlayReceiver.m in Sources */ = {isa = PBXBuildFile; fileRef = 66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */; };
 		169000000000000000000019 /* CAirplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CAirplayKit */; };
-		172DC3C36C125EC98EF56D62 /* SpeechRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */; };
 		176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = 19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */; };
 		1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */; };
 		1D65F6D573E02BE47B9A6235 /* LWToolbarSearchControlTests.m in Sources */ = {isa = PBXBuildFile; fileRef = B4BB027A4B520846999A3651 /* LWToolbarSearchControlTests.m */; };
@@ -80,7 +79,6 @@
 		AC283C5353AC0BD7805E19C6 /* LWImageCacheTests.m in Sources */ = {isa = PBXBuildFile; fileRef = AA451DB785798E568D81BFD8 /* LWImageCacheTests.m */; };
 		B66ED64B9A1AF512C2494739 /* AboutTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE3EE0D8A654965D7979042E /* AboutTokens.swift */; };
 		BA0F5C760DFFE3A283E61A61 /* LWAudioStreamTapTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 9FD5AA084CBF6B5C4720F7C4 /* LWAudioStreamTapTests.m */; };
-		BA63FEF8CB0015F755AA0022 /* SpeechRepairTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA63FEF8CB0015F755AA0012 /* SpeechRepairTests.swift */; };
 		C38645BF4C8261CF55597229 /* AboutSectionHeading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD51CBA3679069442658882 /* AboutSectionHeading.swift */; };
 		C5207B3DD07B851818C9E620 /* LWAirPlayOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = 162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */; };
 		C55FA471DAFFFD44CC4F444C /* NSUserDefaults+Playback.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */; };
@@ -102,7 +100,6 @@
 		E27271226B4D9898BA4777FC /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* AppIcon.icon */; };
 		E4088C0908EE2DEBE8A2E062 /* AboutBackgroundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887769D1F47110E1FD9933B6 /* AboutBackgroundPlayer.swift */; };
 		ECCB0694A0D2CAAAB3898B76 /* LWPreferencesAppearance.m in Sources */ = {isa = PBXBuildFile; fileRef = 168B789D7A0A61CA6849F170 /* LWPreferencesAppearance.m */; };
-		F2905283B7A933324D8654FE /* SpeechPrediction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFD30DA0F1E0070E529 /* SpeechPrediction.swift */; };
 		FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */ = {isa = PBXBuildFile; fileRef = FD76CF62205B347000F55442 /* quite-impressed.caf */; };
 		FD1BAC6E1EF04EE700FC7F1B /* LWPlayerImageView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD1BAC6D1EF04EE700FC7F1B /* LWPlayerImageView.m */; };
 		FD34550F21D6770900014909 /* LWNavigationController.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34550E21D6770900014909 /* LWNavigationController.m */; };
@@ -185,10 +182,6 @@
 		FDECAEBB30DA0ED30070E529 /* LWSpectrumLevels.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEB930DA0ED30070E529 /* LWSpectrumLevels.m */; };
 		FDECAEF830DA0F110070E529 /* LWAudioStream.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEF730DA0F110070E529 /* LWAudioStream.m */; };
 		FDECAEF930DA0F110070E529 /* LWAudioStream.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEF730DA0F110070E529 /* LWAudioStream.m */; };
-		FDECAEFB30DA0F1E0070E529 /* SpeechRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */; };
-		FDECAEFC30DA0F1E0070E529 /* SpeechRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */; };
-		FDECAEFE30DA0F1E0070E529 /* SpeechPrediction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFD30DA0F1E0070E529 /* SpeechPrediction.swift */; };
-		FDECAEFF30DA0F1E0070E529 /* SpeechPrediction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFD30DA0F1E0070E529 /* SpeechPrediction.swift */; };
 		FDECAF0230DA0F580070E529 /* NSUserDefaults+Playback.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */; };
 		FDECAF0330DA0F580070E529 /* NSUserDefaults+Playback.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */; };
 		FDECAF0730DA0F950070E529 /* LWPlaybackSession.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0630DA0F950070E529 /* LWPlaybackSession.m */; };
@@ -282,7 +275,6 @@
 		B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = "Notification Sounds"; sourceTree = "<group>"; };
 		B9DA4CFCB387166CF9CE03AC /* LICENSE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = LICENSE.md; sourceTree = "<group>"; };
 		BA28E1D16D0E70B50F60E5B4 /* LWContentUnavailableView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWContentUnavailableView.h; sourceTree = "<group>"; };
-		BA63FEF8CB0015F755AA0012 /* SpeechRepairTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpeechRepairTests.swift; sourceTree = "<group>"; };
 		BA69D32C20B1811952A79EAA /* FeedCoverResolver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeedCoverResolver.swift; sourceTree = "<group>"; };
 		BF6C34FB13D9E36E0AB1371F /* LWGridItemBadgeView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWGridItemBadgeView.h; sourceTree = "<group>"; };
 		C0A32558AF6FD9C2F3C9D79D /* AboutBackgroundView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutBackgroundView.swift; sourceTree = "<group>"; };
@@ -459,8 +451,6 @@
 		FDECAEB830DA0ED30070E529 /* LWSpectrumLevels.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWSpectrumLevels.h; sourceTree = "<group>"; };
 		FDECAEB930DA0ED30070E529 /* LWSpectrumLevels.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWSpectrumLevels.m; sourceTree = "<group>"; };
 		FDECAEF730DA0F110070E529 /* LWAudioStream.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWAudioStream.m; sourceTree = "<group>"; };
-		FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRepair.swift; sourceTree = "<group>"; };
-		FDECAEFD30DA0F1E0070E529 /* SpeechPrediction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPrediction.swift; sourceTree = "<group>"; };
 		FDECAF0030DA0F580070E529 /* NSUserDefaults+Playback.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSUserDefaults+Playback.h"; sourceTree = "<group>"; };
 		FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSUserDefaults+Playback.m"; sourceTree = "<group>"; };
 		FDECAF0430DA0F950070E529 /* LWPlaybackSession.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPlaybackSession.h; sourceTree = "<group>"; };
@@ -676,7 +666,6 @@
 				6FD05D396056EC3E922E30AF /* LWAirPlayOutputTimingTests.m */,
 				A5F8CF9F5558400895CCAB50 /* FeedCoverTests.swift */,
 				429F11F12D02DC577A033918 /* CoverTransparencyTests.swift */,
-				BA63FEF8CB0015F755AA0012 /* SpeechRepairTests.swift */,
 				B4BB027A4B520846999A3651 /* LWToolbarSearchControlTests.m */,
 				AA451DB785798E568D81BFD8 /* LWImageCacheTests.m */,
 				8451132366B1DB89C190B6B1 /* LWChannelGridFlowLayoutTests.m */,
@@ -1025,8 +1014,6 @@
 				66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */,
 				FDECAEB830DA0ED30070E529 /* LWSpectrumLevels.h */,
 				FDECAEF730DA0F110070E529 /* LWAudioStream.m */,
-				FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */,
-				FDECAEFD30DA0F1E0070E529 /* SpeechPrediction.swift */,
 				FDECAF0030DA0F580070E529 /* NSUserDefaults+Playback.h */,
 				FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */,
 				FDECAF0430DA0F950070E529 /* LWPlaybackSession.h */,
@@ -1379,7 +1366,6 @@
 				FEA483E3B8EABA53401CF1F7 /* LWAirPlayOutputTimingTests.m in Sources */,
 				D4300D0AA38176EAA93F1461 /* FeedCoverTests.swift in Sources */,
 				589A8BD8C3D963CD386EFA95 /* CoverTransparencyTests.swift in Sources */,
-				BA63FEF8CB0015F755AA0022 /* SpeechRepairTests.swift in Sources */,
 				1D65F6D573E02BE47B9A6235 /* LWToolbarSearchControlTests.m in Sources */,
 				AC283C5353AC0BD7805E19C6 /* LWImageCacheTests.m in Sources */,
 				9F7B7E138472AD7EFC7C35C9 /* LWChannelGridFlowLayoutTests.m in Sources */,
@@ -1453,7 +1439,6 @@
 				FD4BF8071EDC1E9B00BC15E9 /* LWPlayerView.m in Sources */,
 				FDD41EB621D64194007F4C8D /* NSView+Podlive.m in Sources */,
 				FD4BF8081EDC1E9B00BC15E9 /* main.m in Sources */,
-				FDECAEFC30DA0F1E0070E529 /* SpeechRepair.swift in Sources */,
 				FD88DB3D1F02A4B300B0215A /* LWChannelGridItemView.m in Sources */,
 				FDD1D6791F0647A200DED89C /* NSSlider+Podlive.m in Sources */,
 				CAA63E1888E6C1FC80E1589B /* LWSpectrumView.m in Sources */,
@@ -1477,7 +1462,6 @@
 				C5207B3DD07B851818C9E620 /* LWAirPlayOutput.m in Sources */,
 				4D8588296672F647F76B8C8D /* LWPlayerAirPlayControl.m in Sources */,
 				176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */,
-				FDECAEFE30DA0F1E0070E529 /* SpeechPrediction.swift in Sources */,
 				92861C571A2E89390199A6F0 /* LWShareLink.m in Sources */,
 				6DE05215DF36EA7D0159EF5E /* PodliveFont.swift in Sources */,
 				B66ED64B9A1AF512C2494739 /* AboutTokens.swift in Sources */,
@@ -1513,10 +1497,8 @@
 				169000000000000000000003 /* LWAirPlayReceiver.m in Sources */,
 				162000000000000000000001 /* LWChannel.m in Sources */,
 				FDECAF0330DA0F580070E529 /* NSUserDefaults+Playback.m in Sources */,
-				FDECAEFF30DA0F1E0070E529 /* SpeechPrediction.swift in Sources */,
 				FDECAEBA30DA0ED30070E529 /* LWSpectrumLevels.m in Sources */,
 				FDECAEF930DA0F110070E529 /* LWAudioStream.m in Sources */,
-				FDECAEFB30DA0F1E0070E529 /* SpeechRepair.swift in Sources */,
 				162000000000000000000002 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000003 /* LWChannelManager.m in Sources */,
 				162000000000000000000004 /* LWUserManager.m in Sources */,
@@ -1546,8 +1528,6 @@
 				162000000000000000000018 /* LWCatalogNotifications.m in Sources */,
 				16200000000000000000001A /* LWShareLink.m in Sources */,
 				5C5CC3EEEFB352D3B4C7CD94 /* LWAudioStream.m in Sources */,
-				172DC3C36C125EC98EF56D62 /* SpeechRepair.swift in Sources */,
-				F2905283B7A933324D8654FE /* SpeechPrediction.swift in Sources */,
 				C55FA471DAFFFD44CC4F444C /* NSUserDefaults+Playback.m in Sources */,
 				D9D6D4359F0D14925D4311F0 /* LWPlaybackSession.m in Sources */,
 				34EEB53110F900A8C3323178 /* LWSpectrumLevels.m in Sources */,

@@ -29,8 +29,6 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nonatomic, readonly) NSTimeInterval elapsed;
 /// Local mixer gain independent of any receiver levels.
 @property (nonatomic) float localVolume;
-/// Repairs decoded samples before either output or the analyzer sees them.
-@property (nonatomic) BOOL exterminateEnabled;
 
 /// Closes the connection while retaining the channel and its clock reading.
 - (void)pause;

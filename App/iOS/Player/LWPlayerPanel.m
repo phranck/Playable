@@ -25,8 +25,8 @@ static const CGFloat LWTouch = 44;
 static const CGFloat LWPrimary = 58;
 /// Stop is one step to the left of the center. AirPlay mirrors it on the right.
 static const CGFloat LWStopOffset = 69;
-/// Exterminate sits farther out on the same row.
-static const CGFloat LWRepairOffset = 127;
+/// The thumb sits farther out on the same row.
+static const CGFloat LWThumbOffset = 127;
 /// Distance between the bottom of the full panel and the main transport center.
 static const CGFloat LWTransportBottom = 104;
 /// Distance to the center of the slider.
@@ -214,8 +214,6 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 /// The meter owns its subscription, never the audio connection.
 @property (nonatomic, strong) LWPlayerSpectrum *spectrum;
-/// Independent speech repair toggle in the full layout.
-@property (nonatomic, strong) UIButton *repair;
 /// Local gain, or the group's level while AirPlay speakers play.
 @property (nonatomic, strong) UISlider *volume;
 /// The previous status distinguishes a transport change from a slider update.
@@ -393,9 +391,6 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.clock = [self label];
     self.clock.font = [UIFont monospacedDigitSystemFontOfSize:self.clock.font.pointSize weight:UIFontWeightSemibold];
     self.message.numberOfLines = 0;
-    self.repair = [self button:@"waveform.circle" action:@selector(toggleRepair)];
-    [self.repair setPreferredSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:26] forImageInState:UIControlStateNormal];
-    self.repair.accessibilityLabel = NSLocalizedStringFromTable(@"Exterminate", @"Playback", @"Repair speech");
     self.volume = UISlider.new;
     self.volume.minimumValueImage = [UIImage systemImageNamed:@"speaker.fill"];
     self.volume.maximumValueImage = [UIImage systemImageNamed:@"speaker.wave.3.fill"];
@@ -439,8 +434,6 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     if (self.player.status == LWPlayerStatusPlaying) [self.player pause];
     else [self.player resumeLive];
 }
-/// Speech repair runs before the analyzer and remains independent of its visibility.
-- (void)toggleRepair { self.player.exterminateEnabled = !self.player.exterminateEnabled; }
 /// Either owner persists its own level, so the phone's setting survives time spent on speakers.
 - (void)changeVolume {
     if (self.player.airPlay.isActive) [self.player.airPlay setVolume:self.volume.value forIdentifier:nil];
@@ -521,10 +514,6 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
         self.title.hidden = self.player.status == LWPlayerStatusEnded;
     } else if (!self.expand) {
         [self updateClock:note];
-        if (self.repair.selected != self.player.exterminateEnabled) LWCrossfade(self.repair);
-        self.repair.symbolAnimationEnabled = LWMotionForView(self) == LWViewMotionMove;
-        self.repair.selected = self.player.exterminateEnabled;
-        [self.repair setImage:[UIImage systemImageNamed:self.repair.selected ? @"waveform.circle.fill" : @"waveform.circle"] forState:UIControlStateNormal];
         [self updateOutput];
     }
     [self setNeedsLayout];
@@ -581,16 +570,15 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     CGFloat height = self.bounds.size.height;
     CGFloat center = width / 2;
     CGFloat row = height - LWTransportBottom;
-    CGFloat scale = MIN(1, (center - LWTouch / 2) / LWRepairOffset);
+    CGFloat scale = MIN(1, (center - LWTouch / 2) / LWThumbOffset);
     BOOL failed = self.player.status == LWPlayerStatusEnded;
     self.layer.cornerRadius = LWPanelRadius;
     self.spectrum.frame = CGRectMake(LWMeterInset, LWMeterTop, width - 2 * LWMeterInset, LWStatusHeight - LWMeterTop);
     self.message.frame = CGRectMake(LWVolumeInset, LWMeterTop, width - 2 * LWVolumeInset, LWStatusHeight - LWMeterTop);
     self.clock.frame = CGRectMake(0, height - LWClockBottom - LWTouch / 2, width, LWTouch);
-    self.repair.frame = CGRectMake(center - LWRepairOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
     self.stopButton.frame = CGRectMake(center - LWStopOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
-    /// The thumb mirrors Exterminate and stays reachable during an interruption.
-    self.favoriteButton.frame = CGRectMake(center + LWRepairOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
+    /// The thumb stays reachable during an interruption.
+    self.favoriteButton.frame = CGRectMake(center + LWThumbOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
     self.outputs.frame = CGRectMake(center + LWStopOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
     CGFloat end = self.outputs ? CGRectGetMinX(self.outputs.frame) : self.favoriteButton ? CGRectGetMinX(self.favoriteButton.frame) : width - LWVolumeInset;
     CGFloat start = CGRectGetMaxX(self.stopButton.frame);

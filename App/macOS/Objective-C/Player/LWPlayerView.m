@@ -47,30 +47,6 @@ static const CGFloat kSpectrumHeight = 30.0;
 static const BOOL kPlayerOffersAirPlay = YES;
 
 
-@interface LWExterminateButton : LWBaseButton
-@end
-
-@implementation LWExterminateButton
-
-- (void)drawRect:(NSRect)dirtyRect {
-    [self drawSymbolNamed:(self.state == NSControlStateValueOn ? @"waveform.circle.fill" : @"waveform.circle")
-              description:@"Exterminate"];
-}
-
-- (id)accessibilityValue {
-    return @(self.state);
-}
-
-- (BOOL)accessibilityPerformPress {
-    if (!self.actionHandler) {
-        return NO;
-    }
-    self.actionHandler(self);
-    return YES;
-}
-
-@end
-
 @interface LWPlayerView ()
 @property (nonatomic) NSView *contentContainer;
 @property (nonatomic) NSImageView *coverart;
@@ -258,14 +234,6 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [self.contentContainer addSubview:_timeIcon];
 
 
-    _exterminateButton = [LWExterminateButton buttonWithSize:NSMakeSize(32.0, 32.0) actionHandler:nil];
-    _exterminateButton.style = LWBaseButtonStyleRound;
-    _exterminateButton.toolTip = @"Exterminate";
-    _exterminateButton.accessibilityElement = YES;
-    _exterminateButton.accessibilityRole = NSAccessibilityCheckBoxRole;
-    _exterminateButton.accessibilityLabel = @"Exterminate";
-    [self.contentContainer addSubview:_exterminateButton];
-
     _playPauseButton = [LWPlayerPlayPauseButton buttonWithSize:NSMakeSize(32.0, 32.0) actionHandler:nil];
     _playPauseButton.borderWidth = 2.0;
     [self.contentContainer addSubview:_playPauseButton];
@@ -357,11 +325,6 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.stopButton.widthAnchor constraintEqualToConstant:self.stopButton.buttonSize.width],
         [self.stopButton.heightAnchor constraintEqualToAnchor:self.stopButton.widthAnchor],
 
-        [self.exterminateButton.centerYAnchor constraintEqualToAnchor:self.playPauseButton.centerYAnchor],
-        [self.exterminateButton.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kInnerEdgeMargin],
-        [self.exterminateButton.widthAnchor constraintEqualToAnchor:self.playPauseButton.widthAnchor],
-        [self.exterminateButton.heightAnchor constraintEqualToAnchor:self.playPauseButton.heightAnchor],
-
         [self.playPauseButton.centerYAnchor constraintEqualToAnchor:self.playPauseButton.superview.centerYAnchor],
         [self.playPauseButton.rightAnchor constraintEqualToAnchor:self.stopButton.leftAnchor constant:-kInnerEdgeMargin],
         [self.playPauseButton.widthAnchor constraintEqualToConstant:self.playPauseButton.buttonSize.width],
@@ -390,7 +353,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         // The room left beside what is being counted, between it and the buttons, and in the middle of
         // the bar rather than in its upper half.
         [self.spectrumView.leftAnchor constraintEqualToAnchor:self.listenerTextField.rightAnchor constant:kOuterEdgeMargin],
-        [self.spectrumView.rightAnchor constraintEqualToAnchor:self.exterminateButton.leftAnchor constant:-kOuterEdgeMargin],
+        [self.spectrumView.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kOuterEdgeMargin],
         [self.spectrumView.centerYAnchor constraintEqualToAnchor:self.spectrumView.superview.centerYAnchor],
         [self.spectrumView.heightAnchor constraintEqualToConstant:kSpectrumHeight],
     ]];
@@ -408,7 +371,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
     // Held apart from the rest, because which of the two is in force changes whilst the bar is standing.
     self.titleEndsAtSpectrum = [self.titleLabel.rightAnchor constraintEqualToAnchor:self.spectrumView.leftAnchor constant:-kInnerEdgeMargin];
-    self.titleEndsAtButtons = [self.titleLabel.rightAnchor constraintEqualToAnchor:self.exterminateButton.leftAnchor constant:-kInnerEdgeMargin];
+    self.titleEndsAtButtons = [self.titleLabel.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kInnerEdgeMargin];
 
     [self setSpectrumVisible:!self.spectrumView.isHidden];
 }
@@ -554,9 +517,6 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     self.titleLabel.textColor               = foregroundColor;
     self.listenerTextField.textColor        = foregroundColor;
     self.timeTextField.textColor            = foregroundColor;
-
-    self.exterminateButton.tintColor        = foregroundColor;
-    self.exterminateButton.tintHighlightColor = hoverColor;
 
     self.playPauseButton.tintColor          = foregroundColor;
     self.playPauseButton.tintHighlightColor = hoverColor;

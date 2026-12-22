@@ -78,7 +78,6 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     self.stream = stream;
     _localVolume = MIN(MAX([self initialLocalVolumeForChannel:channel], 0), 1);
     stream.volume = self.localVolume;
-    stream.exterminateEnabled = self.exterminateEnabled;
     @weakify(self);
     @weakify(stream);
     stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
@@ -166,12 +165,6 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 - (void)setLocalVolume:(float)localVolume {
     _localVolume = MIN(MAX(localVolume, 0), 1);
     self.stream.volume = _localVolume;
-    [self publishPlayback];
-}
-
-- (void)setExterminateEnabled:(BOOL)enabled {
-    _exterminateEnabled = enabled;
-    self.stream.exterminateEnabled = enabled;
     [self publishPlayback];
 }
 

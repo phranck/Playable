@@ -14,7 +14,6 @@
 @interface LWPlayerView : NSView
 
 @property (nonatomic, readonly) LWSpectrumView *spectrumView;
-@property (nonatomic, readonly) LWBaseButton *exterminateButton;
 @property (nonatomic, readonly) LWPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic, readonly) LWPlayerStopButton *stopButton;
 @property (nonatomic, readonly) LWPlayerVolumeControl *volumeControl;

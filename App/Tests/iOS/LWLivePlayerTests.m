@@ -240,7 +240,6 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 @interface LWPlayerPanel (PanelFixture)
 @property (nonatomic, readonly) UIButton *primary;
 @property (nonatomic, readonly) UIButton *stopButton;
-@property (nonatomic, readonly) UIButton *repair;
 @property (nonatomic, readonly) UISlider *volume;
 @property (nonatomic, readonly) UIButton *open;
 @property (nonatomic, readonly) LWArtworkView *art;
@@ -885,13 +884,11 @@ static const NSInteger kPlaylistOK = 200;
     self.first.address = [NSURL URLWithString:@"https://example.invalid/replacement?live=1"];
     [self.catalog publish];
     XCTAssertTrue(full.primary.enabled);
-    [self activate:full.repair target:full event:UIControlEventTouchUpInside];
     full.volume.value = 0.25f;
     [self activate:full.volume target:full event:UIControlEventValueChanged];
     [self activate:full.primary target:full event:UIControlEventTouchUpInside];
     XCTAssertEqualObjects(self.player.latest.url, self.first.address);
     XCTAssertEqual(self.player.latest.volume, 0.25f);
-    XCTAssertTrue(self.player.latest.exterminateEnabled);
     [self.player.latest startAudio];
     [self activate:full.primary target:full event:UIControlEventTouchUpInside];
     XCTAssertEqual(self.player.status, LWPlayerStatusPaused);
@@ -1027,7 +1024,6 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertEqualObjects(full.primary.backgroundColor, ink);
     XCTAssertEqualObjects(full.primary.tintColor, cover);
     XCTAssertEqualObjects(full.volume.minimumTrackTintColor, ink);
-    XCTAssertEqualObjects(full.repair.tintColor, ink);
     for (LWPlayerPanel *panel in players) {
         XCTAssertEqualObjects(panel.backgroundColor, cover);
         XCTAssertEqualObjects(panel.stopButton.tintColor, ink);
@@ -1423,7 +1419,7 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
 }
 
 /// The detached host never becomes key or visible. It exercises attachment and hiding independently.
-- (void)testAnalyzerSwitchReleasesBothWatchersAndPreservesRepair {
+- (void)testAnalyzerSwitchReleasesBothWatchersAndPreservesStream {
     NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
     LWPlayerPanel *mini = players.firstObject;
     LWPlayerPanel *full = players.lastObject;
@@ -1448,8 +1444,6 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
         [panel.spectrum updateWithSamples:nil atTime:panel.spectrum.lastSampleTime + LWAnalyzerRise];
         XCTAssertEqualObjects(panel.spectrum.bands.lastObject, @1);
     }
-    [self activate:full.repair target:full event:UIControlEventTouchUpInside];
-    XCTAssertTrue(self.player.latest.exterminateEnabled);
     /// Use the same property as the appearance switch with both subscriptions still active.
     LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
     settings.defaults.showsSpectrumAnalyzer = NO;
@@ -1462,12 +1456,10 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     XCTAssertNil(mini.spectrum.updateLink);
     XCTAssertNil(full.spectrum.updateLink);
     XCTAssertFalse(self.player.latest.closed);
-    XCTAssertTrue(self.player.latest.exterminateEnabled);
     XCTAssertLessThan(full.intrinsicContentSize.height, LWPlayerPanel.expandedHeight);
     settings.defaults.showsSpectrumAnalyzer = YES;
     XCTAssertNotNil(self.player.latest.spectrumHandler);
     XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheMiddle);
-    XCTAssertTrue(self.player.latest.exterminateEnabled);
     for (LWPlayerPanel *panel in players) {
         XCTAssertFalse(panel.spectrum.hidden);
         XCTAssertNotNil(panel.spectrum.updateLink);

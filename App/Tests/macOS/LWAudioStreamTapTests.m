@@ -276,7 +276,6 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     let stream = [self readyStream];
     let session = LWPlaybackSession.new;
     session.stream = stream;
-    session.exterminateEnabled = YES;
     __block NSUInteger forwarded = 0;
     stream.audioHandler = ^(AVAudioPCMBuffer *buffer) { forwarded++; };
     let row = LWStatusMenuPlayerRow.new;
@@ -327,7 +326,6 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     XCTAssertEqual(forwarded, 5U);
     XCTAssertEqual(stream.graph.installations, 1U);
     XCTAssertEqual(stream.graph.removals, 0U);
-    XCTAssertTrue(stream.exterminateEnabled);
     [menu viewWillDisappear];
     stream.audioHandler = nil;
     XCTAssertFalse(stream.tapInstalled);

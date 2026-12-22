@@ -146,35 +146,6 @@
         }
       }
     },
-    "Exterminate" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Exterminate"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Exterminate"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Exterminate"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Exterminate"
-          }
-        }
-      }
-    },
     "From the Bottom" : {
       "extractionState" : "manual",
       "localizations" : {

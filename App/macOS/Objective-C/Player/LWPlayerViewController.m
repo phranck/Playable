@@ -74,14 +74,6 @@
 
     @weakify(self);
 
-    self.contentView.exterminateButton.state = self.player.exterminateEnabled;
-    self.contentView.exterminateButton.actionHandler = ^(__kindof LWBaseButton *actionButton) {
-        @strongify(self);
-        self.player.exterminateEnabled = !self.player.exterminateEnabled;
-        actionButton.state = self.player.exterminateEnabled;
-        NSAccessibilityPostNotification(actionButton, NSAccessibilityValueChangedNotification);
-    };
-
     self.contentView.playPauseButton.actionHandler = ^(__kindof LWBaseButton *actionButton) {
         @strongify(self);
         [self.player togglePlayback];
