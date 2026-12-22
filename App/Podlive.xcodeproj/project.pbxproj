@@ -461,6 +461,7 @@
 		DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				CarPlay/LWCarPlayController.m,
 				Catalog/Localizable.xcstrings,
 				Catalog/LWArtworkLoader.m,
 				Catalog/LWArtworkMetrics.m,
@@ -472,6 +473,9 @@
 				Catalog/LWPodcastCover.m,
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
+				LWApplicationSession.m,
+				NowPlaying/LWNowPlaying.m,
+				NowPlaying/LWPlaybackAudioSession.m,
 				Player/LWFullPlayerViewController.m,
 				Player/LWLivePlayer.m,
 				Player/LWPlayerPanel.m,

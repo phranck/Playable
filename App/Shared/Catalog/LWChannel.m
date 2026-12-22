@@ -47,6 +47,13 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 @interface LWChannel ()
 @property (atomic, strong) PFObject *parseObject;
+#if TARGET_OS_IOS
+/// The latest explicit broadcast state survives a failed refresh without changing any Parse field.
+@property (nullable, nonatomic, strong) NSNumber *announcedState;
+/// Each count can arrive independently. A missing value still comes from the last publication.
+@property (nullable, nonatomic, strong) NSNumber *announcedListeners;
+@property (nullable, nonatomic, strong) NSNumber *announcedFollowers;
+#endif
 @end
 
 @implementation LWChannel
@@ -74,6 +81,11 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
     NSParameterAssert([object.objectId isEqualToString:self.channelId]);
 
     self.parseObject = object;
+#if TARGET_OS_IOS
+    self.announcedState = nil;
+    self.announcedListeners = nil;
+    self.announcedFollowers = nil;
+#endif
 }
 
 - (BOOL)isEqual:(id)object {
@@ -160,6 +172,9 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (LWChannelState)state {
+#if TARGET_OS_IOS
+    if (self.announcedState) return self.announcedState.integerValue;
+#endif
     return [LWChannel channelStateForStateString:self.parseObject[LWChannelFieldState]];
 }
 
@@ -180,21 +195,38 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (NSInteger)listenerCount {
+#if TARGET_OS_IOS
+    if (self.announcedListeners) return self.announcedListeners.integerValue;
+#endif
     return [self.parseObject[LWChannelFieldListenerCount] integerValue];
 }
 
-// A count that arrives over the live connection is written back into the object it was read from, so
-// everything asking the channel afterwards gets the new figure rather than the one it was fetched with.
-// The object is never saved from here, so nothing of this reaches the backend.
+// While a broadcast state is provisional, later counts belong to that same broadcast.
+// Keep them separate from the published object until the manager adopts a fresh result.
 - (void)setListenerCount:(NSInteger)listenerCount {
+#if TARGET_OS_IOS
+    if (self.announcedState) {
+        self.announcedListeners = @(listenerCount);
+        return;
+    }
+#endif
     self.parseObject[LWChannelFieldListenerCount] = @(listenerCount);
 }
 
 - (NSInteger)followerCount {
+#if TARGET_OS_IOS
+    if (self.announcedFollowers) return self.announcedFollowers.integerValue;
+#endif
     return [self.parseObject[LWChannelFieldFollowerCount] integerValue];
 }
 
 - (void)setFollowerCount:(NSInteger)followerCount {
+#if TARGET_OS_IOS
+    if (self.announcedState) {
+        self.announcedFollowers = @(followerCount);
+        return;
+    }
+#endif
     self.parseObject[LWChannelFieldFollowerCount] = @(followerCount);
 }
 

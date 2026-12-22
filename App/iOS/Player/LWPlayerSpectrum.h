@@ -8,7 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Creates a detached meter, which requests no samples until visible.
  @param player Shared owner of the stream and persisted style.
- @param compact YES for the ten bars in the mini player.
+ @param compact Use `YES` for the mini player and `NO` for the full player.
  @returns A meter with an accessible style switch.
  */
 - (instancetype)initWithPlayer:(LWLivePlayer *)player compact:(BOOL)compact;

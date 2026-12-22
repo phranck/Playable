@@ -11,6 +11,8 @@ static const CGFloat LWDetailEdge = 195;
 static const CGFloat LWDetailInset = 16;
 /// The circular follow action in mockup 25 measures 144 pixels at threefold scale.
 static const CGFloat LWFollowEdge = 48;
+/// The live capsule in mockup 06 spans 573 pixels at threefold scale.
+static const CGFloat LWListenWidth = 191;
 /// Sections have more separation than adjacent metadata fields.
 static const CGFloat LWSectionGap = 20;
 /// Closely grouped text fields remain independently selectable.
@@ -80,6 +82,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, weak) PFObject *actionSource;
 /// Current podcast, kept across count updates and replaced when the details change identity.
 @property (nonatomic, strong) LWChannel *channel;
+/// A live event can revoke the action before the next publication replaces the Parse object.
+@property (nonatomic) BOOL offersPlayback;
 /// The subscription state that supplied the current action, initially false.
 @property (nonatomic) BOOL followed;
 @end
@@ -203,13 +207,12 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
     config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     config.contentInsets = NSDirectionalEdgeInsetsZero;
-    config.image = [UIImage systemImageNamed:self.followed ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
     config.baseForegroundColor = self.followed ? UIColor.whiteColor : UIColor.labelColor;
     config.baseBackgroundColor = self.followed ? LWPodcastCover.favoriteColor : UIColor.secondarySystemGroupedBackgroundColor;
     /// The action carries no visible text. VoiceOver announces the next operation.
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
     [button addTarget:self action:@selector(toggleFavorite) forControlEvents:UIControlEventTouchUpInside];
-    button.accessibilityLabel = self.followed ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
+    [LWPodcastCover configureThumb:button favorite:self.followed];
     [button.widthAnchor constraintEqualToConstant:LWFollowEdge].active = YES;
     [button.heightAnchor constraintEqualToAnchor:button.widthAnchor].active = YES;
     return button;
@@ -221,7 +224,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [self loadViewIfNeeded];
     /// A changed field can alter the height of every row below it. A count alone stays local.
     NSString *audience = channel.audienceText;
-    BOOL rebuild = self.actionSource != channel.parseObject || self.followed != favorite || self.favorites != favorites;
+    /// The player can already know that this otherwise live catalog entry is unavailable.
+    UIAction *playback = channel.isLive && listen ? listen(channel) : nil;
+    BOOL rebuild = self.actionSource != channel.parseObject || self.followed != favorite || self.favorites != favorites ||
+                   self.offersPlayback != (playback != nil);
     self.favorites = favorites;
     BOOL hideRetry = !favorites.saveError;
     if (rebuild || self.retry.hidden != hideRetry || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
@@ -244,11 +250,20 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.actionSource = channel.parseObject;
     self.followed = favorite;
     for (UIView *view in self.actions.arrangedSubviews) [view removeFromSuperview];
-    /// Availability comes from the same predicate as the section and the audience count.
-    UIAction *playback = channel.isLive && listen ? listen(channel) : nil;
+    self.offersPlayback = playback != nil;
     if (playback) {
         /// Both actions share the same target height.
-        UIButton *listenButton = [UIButton buttonWithConfiguration:UIButtonConfiguration.filledButtonConfiguration primaryAction:playback];
+        UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
+        config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        config.baseBackgroundColor = UIColor.labelColor;
+        config.baseForegroundColor = UIColor.systemBackgroundColor;
+        config.imagePadding = LWSectionGap;
+        config.titleLineBreakMode = NSLineBreakByWordWrapping;
+        /// The title can wrap when the preferred text size needs more than the available width.
+        UIButton *listenButton = [UIButton buttonWithConfiguration:config primaryAction:playback];
+        NSLayoutConstraint *width = [listenButton.widthAnchor constraintEqualToConstant:LWListenWidth];
+        width.priority = UILayoutPriorityDefaultHigh;
+        width.active = YES;
         [listenButton.heightAnchor constraintGreaterThanOrEqualToConstant:LWFollowEdge].active = YES;
         [self.actions addArrangedSubview:listenButton];
     }

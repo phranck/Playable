@@ -11,7 +11,7 @@ static const CGFloat LWCompactHeight = 61;
 static const CGFloat LWCompactCover = 42;
 /// Half the two gaps on each side of the small cover.
 static const CGFloat LWCompactInset = 10;
-/// Mockup 01 reserves this width for ten bars.
+/// Mockup 01 reserves this width for the mini player analyzer.
 static const CGFloat LWCompactMeter = 66;
 /// Each trailing transport in the mini player gets an independent touch region.
 static const CGFloat LWCompactSlot = 51;
@@ -33,7 +33,7 @@ static const CGFloat LWClockBottom = 156;
 static const CGFloat LWBaseHeight = 184;
 /// Extra height for the live meter or connection state.
 static const CGFloat LWStatusHeight = 70;
-/// The sixteen bars leave even space on the left and right.
+/// The full player leaves equal insets on both sides of the analyzer.
 static const CGFloat LWMeterInset = 32;
 /// The meter leaves headroom for marks above a loud band.
 static const CGFloat LWMeterTop = 13;
@@ -41,6 +41,37 @@ static const CGFloat LWMeterTop = 13;
 static const CGFloat LWPanelRadius = 32;
 /// The full panel leaves a smaller margin beside the endpoint speakers.
 static const CGFloat LWVolumeInset = 16;
+
+/// Maximum square edge in points in mockup 05. Both presentations share this decode.
+static const CGFloat LWReferenceCover = 303;
+
+/// The mini player owns one full-resolution binding through expansion and collapse.
+@interface LWPlayerArtwork : LWArtworkView
+/// The latest full screen presentation can disappear while a request is pending.
+@property (nonatomic, weak) UIImageView *mirror;
+@end
+
+@implementation LWPlayerArtwork
+
+/// Copy the complete presentation, including fallback and placeholder styling.
+- (void)updateMirror {
+    if (!self.mirror) return;
+    if (self.mirror.image != self.image) LWCrossfade(self.mirror);
+    self.mirror.contentMode = self.contentMode;
+    self.mirror.backgroundColor = self.backgroundColor;
+    self.mirror.tintColor = self.tintColor;
+    self.mirror.image = self.image;
+}
+
+/**
+ Sends even a late fallback to the current presentation after the binding checks identity.
+ @param image Decoded cover or placeholder chosen by `LWArtworkView`.
+ */
+- (void)setImage:(UIImage *)image {
+    [super setImage:image];
+    [self updateMirror];
+}
+@end
 
 /// State transitions update existing controls so assistive focus and slider tracking survive updates.
 @interface LWPlayerPanel ()
@@ -53,7 +84,9 @@ static const CGFloat LWVolumeInset = 16;
 /// Dedicated label avoids UIButton replacing a custom title frame during layout.
 @property (nonatomic, strong) UILabel *title;
 /// Miniature image with the same cancellation behavior as catalog cells.
-@property (nonatomic, strong) LWArtworkView *art;
+@property (nonatomic, strong) LWPlayerArtwork *art;
+/// The full controller supplies this action when a favorites selection is available.
+@property (nonatomic, strong) UIButton *favoriteButton;
 /// The full layout displays elapsed time even with its spectrum switched off.
 @property (nonatomic, strong) UILabel *clock;
 /// Waiting, paused or interrupted status, replacing the spectrum.
@@ -79,7 +112,16 @@ static const CGFloat LWVolumeInset = 16;
 @implementation LWPlayerPanel
 
 - (instancetype)initWithPlayer:(LWLivePlayer *)player {
-    return [self initWithPlayer:player compactAction:nil];
+    return [self initWithPlayer:player favoriteButton:nil];
+}
+
+- (instancetype)initWithPlayer:(LWLivePlayer *)player favoriteButton:(UIButton *)favoriteButton {
+    self = [self initWithPlayer:player compactAction:nil];
+    if (self && favoriteButton) {
+        _favoriteButton = favoriteButton;
+        [self addSubview:favoriteButton];
+    }
+    return self;
 }
 
 - (instancetype)initWithPlayer:(LWLivePlayer *)player expand:(dispatch_block_t)expand {
@@ -142,7 +184,7 @@ static const CGFloat LWVolumeInset = 16;
     self.title.textAlignment = NSTextAlignmentNatural;
     self.title.isAccessibilityElement = NO;
     self.open.accessibilityLabel = NSLocalizedStringFromTable(@"Expand Player", @"Playback", @"Open full player");
-    self.art = LWArtworkView.new;
+    self.art = LWPlayerArtwork.new;
     self.art.clipsToBounds = YES;
     self.art.layer.cornerRadius = LWCompactInset / 2;
     [self.open addSubview:self.art];
@@ -150,7 +192,14 @@ static const CGFloat LWVolumeInset = 16;
     self.message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
 }
 
-/// The receiver and subscription actions belong to their respective owners. Only local controls are installed here.
++ (CGFloat)coverEdge { return LWReferenceCover; }
+
+- (void)mirrorArtworkIn:(UIImageView *)destination {
+    self.art.mirror = destination;
+    [self.art updateMirror];
+}
+
+/// The full controller installs the subscription action separately.
 - (void)installFullControls {
     self.clock = [self label];
     self.clock.font = [UIFont monospacedDigitSystemFontOfSize:self.clock.font.pointSize weight:UIFontWeightSemibold];
@@ -199,12 +248,18 @@ static const CGFloat LWVolumeInset = 16;
     NSString *reason = NSLocalizedStringFromTable(@"Connection interrupted", @"Playback", @"Live stream disconnected");
     self.message.text = failed ? reason : waiting ? self.spinner.accessibilityLabel : NSLocalizedStringFromTable(@"Paused", @"Playback", @"Paused state");
     self.message.hidden = playing || (self.expand && !failed);
-    self.primary.enabled = !waiting && (playing || [self.player canPlayIdentifier:self.player.currentChannel.channelId]);
+    /// A new catalog can change retry eligibility without changing the transport state.
+    BOOL enabled = !waiting && (playing || [self.player canPlayIdentifier:self.player.currentChannel.channelId]);
+    if (enabled != self.primary.enabled) LWCrossfade(self.primary);
+    self.primary.enabled = enabled;
     self.primary.isAccessibilityElement = !waiting;
     self.primary.accessibilityLabel = failed ? retry : playing ? NSLocalizedStringFromTable(@"Pause", @"Playback", @"Pause live playback")
                                                             : NSLocalizedStringFromTable(@"Play", @"Playback", @"Resume live playback");
     self.primary.accessibilityHint = failed ? reason : nil;
+    self.primary.symbolAnimationEnabled = LWMotionForView(self) == LWViewMotionMove;
     [self.primary setTitle:failed ? retry : nil forState:UIControlStateNormal];
+    self.primary.titleLabel.numberOfLines = 0;
+    self.primary.titleLabel.textAlignment = NSTextAlignmentCenter;
     [self.primary setImage:waiting || failed ? nil : [UIImage systemImageNamed:playing ? @"pause.fill" : @"play.fill"] forState:UIControlStateNormal];
     BOOL circle = !self.expand && !failed;
     self.primary.backgroundColor = circle ? UIColor.labelColor : UIColor.clearColor;
@@ -235,19 +290,25 @@ static const CGFloat LWVolumeInset = 16;
         return;
     }
     if (transition || self.player.status == LWPlayerStatusEnded || self.player.status == LWPlayerStatusPaused) [self updateTransport];
+    if (self.expand) {
+        self.open.accessibilityValue = [@[channel.podcastTitle, channel.audienceText] componentsJoinedByString:@", "];
+    }
     if (self.expand && (transition || self.art.revision != self.player.artworkRevision)) {
         self.art.revision = self.player.artworkRevision;
         if (transition || self.art.pixelLimit == 0) {
-            self.art.pixelLimit = [LWArtworkView pixelsForEdge:LWCompactCover scale:self.traitCollection.displayScale];
+            self.art.pixelLimit = [LWArtworkView pixelsForEdge:LWPlayerPanel.coverEdge scale:self.traitCollection.displayScale];
         }
+        /// A synchronous cache hit on a new publication can change the cover without a status change.
+        UIImage *previous = self.art.image;
         [self.art showArtworkForChannel:channel];
-        self.open.accessibilityValue = channel.podcastTitle;
+        if (!transition && previous != self.art.image) LWCrossfade(self.art);
         if (!transition && ![self.title.text isEqual:channel.podcastTitle]) LWCrossfade(self.title);
         self.title.text = channel.podcastTitle;
         self.title.hidden = self.player.status == LWPlayerStatusEnded;
     } else if (!self.expand) {
         [self updateClock:note];
         if (self.repair.selected != self.player.exterminateEnabled) LWCrossfade(self.repair);
+        self.repair.symbolAnimationEnabled = LWMotionForView(self) == LWViewMotionMove;
         self.repair.selected = self.player.exterminateEnabled;
         [self.repair setImage:[UIImage systemImageNamed:self.repair.selected ? @"waveform.circle.fill" : @"waveform.circle"] forState:UIControlStateNormal];
         if (!self.volume.tracking) [self.volume setValue:self.player.localVolume animated:LWMotionForView(self) == LWViewMotionMove];
@@ -314,8 +375,11 @@ static const CGFloat LWVolumeInset = 16;
     self.clock.frame = CGRectMake(0, height - LWClockBottom - LWTouch / 2, width, LWTouch);
     self.repair.frame = CGRectMake(center - LWRepairOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
     self.stopButton.frame = CGRectMake(center - LWStopOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
+    /// The thumb mirrors Exterminate and stays reachable during an interruption.
+    self.favoriteButton.frame = CGRectMake(center + LWRepairOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
+    CGFloat end = self.favoriteButton ? CGRectGetMinX(self.favoriteButton.frame) : width - LWVolumeInset;
     CGFloat start = CGRectGetMaxX(self.stopButton.frame);
-    self.primary.frame = failed ? CGRectMake(start, row - LWPrimary / 2, width - start - LWVolumeInset, LWPrimary)
+    self.primary.frame = failed ? CGRectMake(start, row - LWPrimary / 2, MAX(0, end - start), LWPrimary)
                                 : CGRectMake(center - LWPrimary / 2, row - LWPrimary / 2, LWPrimary, LWPrimary);
     self.volume.frame = CGRectMake(LWVolumeInset, height - LWSliderBottom - LWTouch / 2, width - 2 * LWVolumeInset, LWTouch);
 }
