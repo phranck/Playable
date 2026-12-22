@@ -22,6 +22,16 @@ typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
  */
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager refresh:(dispatch_block_t)refresh;
 
+/**
+ Creates a catalog with an explicit layout preference store.
+ @param catalog Source of the same ordered rows in both layouts.
+ @param userManager Owner of the current listener's subscriptions.
+ @param defaults Layout preferences, or `nil` for a transient preview.
+ @param refresh Starts a manual retry through the scene.
+ @returns A catalog that defaults to the grid when no choice is stored.
+ */
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager defaults:(nullable NSUserDefaults *)defaults refresh:(dispatch_block_t)refresh;
+
 /// Optional playback action for playable channels. Defaults to `nil` until the scene supplies a player.
 @property (nonatomic, copy, nullable) LWPodcastActionProvider listenAction;
 /// Optional subscription action. Defaults to `nil` while favorites are read-only.

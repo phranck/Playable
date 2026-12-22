@@ -1,9 +1,10 @@
 #import <XCTest/XCTest.h>
 
-#if DEBUG && TARGET_OS_SIMULATOR
+#if DEBUG
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
 #import "LWPodcastCell.h"
+#import "LWPodcastPresentation.h"
 #import "LWPodcastCover.h"
 #import "LWPodcastDetailsViewController.h"
 #import "LWChannel.h"
@@ -11,7 +12,7 @@
 #import "LWUserManager.h"
 #import "LWArtworkView.h"
 
-/// Exercise real views in the hostless test bundle, with no window, network or persisted state.
+/// Exercise real views in the hostless test bundle without a window or network.
 @interface LWCatalogViewController (ViewTesting)
 + (instancetype)previewForMode:(NSString *)mode;
 @property (nonatomic, readonly) LWChannelManager *catalog;
@@ -38,10 +39,20 @@
 @end
 
 @interface LWPodcastCover (ViewTesting)
+/// Replace the image view before the first binding so the test cannot open a URL session.
+- (void)setArtwork:(LWArtworkView *)artwork;
 @property (nonatomic, readonly) UIView *disc;
 @property (nonatomic, readonly) UIView *capsule;
 @property (nonatomic, readonly) UILabel *word;
-@property (nonatomic, readonly) LWArtworkView *artwork;
+@end
+
+/// Inspect the actual reusable cell, including views that can collapse on a layout change.
+@interface LWPodcastCell (ViewTesting)
+@property (nonatomic, readonly) LWPodcastCover *cover;
+@property (nonatomic, readonly) UILabel *name;
+@property (nonatomic, readonly) UILabel *creator;
+@property (nonatomic, readonly) UILabel *status;
+@property (nonatomic, readonly) UILabel *audience;
 @end
 
 /// Give the real artwork loader two local identities without constructing a remote Parse file.
@@ -57,13 +68,44 @@
 @interface LWDeferredArtwork : LWArtworkView
 @property (nonatomic, copy) void (^reply)(UIImage *);
 @property (nonatomic, strong) NSURL *requested;
+/// Count actual attempts, including requests repeated for the very same URL.
+@property (nonatomic) NSUInteger attempts;
 @end
 
 @implementation LWDeferredArtwork
+/**
+ Supply local URL identities for the catalog fixtures, which have no Parse files.
+ @param channel The current fixture, or `nil` when the collection recycles the cell.
+ */
+- (void)showArtworkForChannel:(LWChannel *)channel {
+    [super showArtworkForChannel:channel ? [LWArtworkChannel channelWithObject:channel.parseObject] : nil];
+}
+
 - (NSURLSessionDataTask *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
+    self.attempts++;
     self.requested = url;
     self.reply = completion;
     return nil;
+}
+@end
+
+/// Exercise the real cell and cover with a controlled image response for every dequeued item.
+@interface LWArtworkFixtureCell : LWPodcastCell
+@end
+
+@implementation LWArtworkFixtureCell
+/**
+ Install the offline loader in the same position as the original artwork.
+ @param frame Cell bounds supplied by the collection layout.
+ @returns A reusable cell that records requests without contacting a server.
+ */
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    [self.cover.artwork removeFromSuperview];
+    [self.cover setArtwork:LWDeferredArtwork.new];
+    [self.cover insertSubview:self.cover.artwork atIndex:0];
+    return self;
 }
 @end
 
@@ -126,7 +168,24 @@
     [page.view layoutIfNeeded];
 }
 
-- (void)testTwoColumnsAndSharedOrderWithAnOddLiveCount {
+/**
+ Invokes the actual navigation item without an application host.
+ @param page Mounted catalog whose layout should change.
+ */
+- (void)toggle:(LWCatalogViewController *)page {
+    UIBarButtonItem *button = page.navigationItem.rightBarButtonItem;
+    XCTAssertEqual(button.target, page);
+    XCTAssertNotNil(button.image);
+    XCTAssertGreaterThan(button.accessibilityLabel.length, 0u);
+    if (!button.action) { XCTFail(@"Missing layout action"); return; }
+    NSInvocation *call = [NSInvocation invocationWithMethodSignature:[page methodSignatureForSelector:button.action]];
+    call.selector = button.action;
+    [call invokeWithTarget:page];
+    [page.view layoutIfNeeded];
+}
+
+/// The two sorted groups flow across a row without leaving a gap after the fifth live item.
+- (void)testThreeColumnsAndSharedOrderWithAnOddLiveCount {
     LWCatalogViewController *page = [self catalog:@"grid"];
     XCTAssertEqualObjects([page.rows valueForKey:@"channelId"], (@[@"bravo", @"charlie", @"echo", @"golf", @"alpha", @"foxtrot", @"delta", @"zebra"]));
     XCTAssertTrue([[page.filter titleForSegmentAtIndex:1] containsString:@"(8)"]);
@@ -137,18 +196,126 @@
     XCTAssertEqualWithAccuracy(page.filter.frame.size.width, 367, 0.5);
     for (NSInteger i = 0; i < 4; i++) {
         CGRect frame = [page.grid layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]].frame;
-        XCTAssertEqualWithAccuracy(frame.origin.x * 3, i % 2 ? 616 : 34, 1);
-        XCTAssertEqualWithAccuracy(frame.size.width * 3, 529, 0.5);
-        XCTAssertEqualWithAccuracy(frame.origin.y * 3, i < 2 ? 78 : 774, 2);
+        XCTAssertEqualWithAccuracy(frame.origin.x * 3, 36 + (i % 3) * 381, 0.5);
+        XCTAssertEqualWithAccuracy(frame.size.width * 3, 345, 0.5);
+        XCTAssertEqualWithAccuracy(frame.origin.y * 3, i < 3 ? 78 : 591, 1);
     }
     [self selectLive:page];
     XCTAssertEqualObjects([page.rows valueForKey:@"channelId"], (@[@"bravo", @"charlie", @"echo", @"golf", @"alpha"]));
     XCTAssertTrue([[page.filter titleForSegmentAtIndex:1] containsString:@"(8)"]);
 }
 
+/// Recreate the controller with the same isolated preferences to simulate relaunch in both modes.
+- (void)testLayoutChoicePersistsAndSwitchingPreservesTheLiveAnchorWithoutReloading {
+    NSString *suite = [@"LWCatalogViewTests." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    LWCatalogViewController *fixture = [self catalog:@"grid"];
+    __block NSUInteger refreshes = 0;
+    LWCatalogViewController *(^makePage)(void) = ^{
+        LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:fixture.users
+                                                                             defaults:[[NSUserDefaults alloc] initWithSuiteName:suite]
+                                                                              refresh:^{ refreshes++; }];
+        page.view.frame = CGRectMake(0, 0, 414, 180);
+        page.view.traitOverrides.displayScale = 2;
+        page.view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryLarge;
+        [page.view layoutIfNeeded];
+        return page;
+    };
+    LWCatalogViewController *page = makePage();
+    [self selectLive:page];
+    NSArray *rows = page.rows;
+    UICollectionView *collection = page.grid;
+    NSIndexPath *anchor = [NSIndexPath indexPathForItem:3 inSection:0];
+    CGRect frame = [collection layoutAttributesForItemAtIndexPath:anchor].frame;
+    XCTAssertEqualWithAccuracy(frame.size.width, 122, 0.1);
+    collection.contentOffset = CGPointMake(0, frame.origin.y + 16);
+    [collection layoutIfNeeded];
+    XCTAssertTrue([collection.indexPathsForVisibleItems containsObject:anchor]);
+    NSString *showList = page.navigationItem.rightBarButtonItem.accessibilityLabel;
+    [self toggle:page];
+    XCTAssertEqual(page.grid, collection);
+    XCTAssertEqual(page.rows, rows);
+    XCTAssertEqual(page.filter.selectedSegmentIndex, 0);
+    XCTAssertTrue([collection.indexPathsForVisibleItems containsObject:anchor]);
+    XCTAssertEqualWithAccuracy([collection layoutAttributesForItemAtIndexPath:anchor].frame.size.width, 390, 0.1);
+    NSString *showGrid = page.navigationItem.rightBarButtonItem.accessibilityLabel;
+    XCTAssertNotEqualObjects(showGrid, showList);
+    LWCatalogViewController *reopened = makePage();
+    XCTAssertEqualObjects(reopened.navigationItem.rightBarButtonItem.accessibilityLabel, showGrid);
+    XCTAssertEqualWithAccuracy([reopened.grid layoutAttributesForItemAtIndexPath:anchor].frame.size.width, 390, 0.1);
+    [self toggle:page];
+    XCTAssertEqual(page.filter.selectedSegmentIndex, 0);
+    XCTAssertTrue([collection.indexPathsForVisibleItems containsObject:anchor]);
+    XCTAssertEqualObjects(makePage().navigationItem.rightBarButtonItem.accessibilityLabel, showList);
+    XCTAssertEqual(refreshes, 0u);
+}
+
+/// The prepared cell is deliberately detached so visible-only updates cannot reach it.
+- (void)testPreparedCellRebindsOnDisplayAfterALiveChange {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    NSIndexPath *path = [NSIndexPath indexPathForItem:0 inSection:0];
+    LWPodcastCell *cell = [[LWPodcastCell alloc] initWithFrame:CGRectMake(0, 0, 115, 159)];
+    [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:path];
+    XCTAssertEqualObjects(cell.audience.text, page.rows.firstObject.audienceText);
+    page.rows.firstObject.listenerCount = 42;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil userInfo:@{kUserInfoChannelIdKey:@"bravo"}];
+    XCTAssertFalse([cell.audience.text containsString:@"42"]);
+    [self toggle:page];
+    [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:path];
+    XCTAssertTrue([cell.audience.text containsString:@"42"]);
+    XCTAssertTrue([cell.accessibilityValue containsString:@"42"]);
+    XCTAssertFalse(cell.creator.hidden);
+    XCTAssertEqualObjects(cell.creator.text, @"Bravo Studio");
+    XCTAssertFalse(cell.cover.disc.hidden);
+}
+
+/// List rows share selection and both action providers with the grid and fit larger text beside the art.
+- (void)testListMetadataDynamicTypeAndSelection {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    [self toggle:page];
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    for (UIContentSizeCategory category in @[UIContentSizeCategoryLarge, UIContentSizeCategoryAccessibilityExtraExtraExtraLarge]) {
+        page.view.traitOverrides.preferredContentSizeCategory = category;
+        [page.view updateTraitsIfNeeded];
+        [page.view layoutIfNeeded];
+        LWPodcastCell *cell = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:first];
+        [cell layoutIfNeeded];
+        XCTAssertEqualObjects(cell.name.text, @"Bravo");
+        XCTAssertEqualObjects(cell.creator.text, @"Bravo Studio");
+        XCTAssertEqualObjects(cell.status.text, page.rows.firstObject.badgeText);
+        XCTAssertEqualObjects(cell.audience.text, page.rows.firstObject.audienceText);
+        XCTAssertGreaterThan(CGRectGetMinX(cell.name.frame), CGRectGetMaxX(cell.cover.frame));
+        XCTAssertLessThanOrEqual(CGRectGetMaxY(cell.name.frame), CGRectGetMinY(cell.creator.frame));
+        XCTAssertLessThanOrEqual(CGRectGetMaxY(cell.creator.frame), CGRectGetMinY(cell.status.frame));
+        XCTAssertLessThanOrEqual(CGRectGetMaxY(cell.status.frame), CGRectGetMinY(cell.audience.frame));
+        XCTAssertLessThanOrEqual(CGRectGetMaxY(cell.audience.frame), CGRectGetHeight(cell.bounds));
+    }
+    LWPodcastCell *other = LWPodcastCell.new;
+    for (NSUInteger i = 5; i < page.rows.count; i++) {
+        [page.grid.delegate collectionView:page.grid willDisplayCell:other forItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]];
+        XCTAssertTrue(other.creator.hidden);
+        XCTAssertFalse(other.status.hidden);
+        XCTAssertGreaterThan(other.status.text.length, 0u);
+        XCTAssertEqualObjects(other.audience.text, page.rows[i].audienceText);
+        XCTAssertEqual(other.cover.capsule.hidden, !page.rows[i].badgeText.length);
+    }
+    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:page];
+    page.listenAction = ^UIAction *(LWChannel *channel) {
+        return [UIAction actionWithTitle:channel.name image:nil identifier:nil handler:^(UIAction *action) {}];
+    };
+    page.favoriteAction = page.listenAction;
+    [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:first];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)navigation.topViewController;
+    XCTAssertEqualObjects(details.channelID, @"bravo");
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+    [self toggle:page];
+    XCTAssertEqual(navigation.topViewController, details);
+}
+
 - (void)testAllMarksAndReuseInBothAppearances {
     LWCatalogViewController *page = [self catalog:@"grid"];
-    LWPodcastCover *cover = [[LWPodcastCover alloc] initWithFrame:CGRectMake(0, 0, 176, 176)];
+    LWPodcastCover *cover = [[LWPodcastCover alloc] initWithFrame:CGRectMake(0, 0, 115, 115)];
     NSArray *expected = @[@"LIVE", @"PRESHOW", @"BREAK", @"POSTSHOW", @"TEST", @"", @"", @"ONLINE"];
     for (NSNumber *style in @[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark)]) {
         cover.traitOverrides.userInterfaceStyle = style.integerValue;
@@ -160,11 +327,12 @@
             XCTAssertEqualObjects(cover.word.text ?: @"", expected[i]);
             XCTAssertEqual(cover.capsule.hidden, ![expected[i] length]);
             XCTAssertFalse(cover.disc.hidden);
-            XCTAssertEqualWithAccuracy(CGRectGetMaxX(cover.disc.frame), 182.77, 0.1);
-            XCTAssertEqualWithAccuracy(CGRectGetMinY(cover.disc.frame), -6.77, 0.1);
+            XCTAssertEqualWithAccuracy(CGRectGetMaxX(cover.disc.frame), 120.08, 0.1);
+            XCTAssertEqualWithAccuracy(CGRectGetMinY(cover.disc.frame), -5.08, 0.1);
             if (!cover.capsule.hidden) {
                 XCTAssertLessThan(CGRectGetMaxX(cover.capsule.frame), CGRectGetMinX(cover.disc.frame));
-                XCTAssertEqualWithAccuracy(CGColorGetAlpha(cover.word.layer.borderColor), style.integerValue == UIUserInterfaceStyleDark ? 1 : 0.4, 0.01);
+                XCTAssertGreaterThanOrEqual(CGRectGetMinX(cover.capsule.frame), 0);
+                XCTAssertEqualWithAccuracy(CGColorGetAlpha(cover.word.superview.layer.borderColor), style.integerValue == UIUserInterfaceStyleDark ? 1 : 0.4, 0.01);
             }
         }
         [cover showChannel:nil favorite:NO];
@@ -172,6 +340,82 @@
         XCTAssertNotNil(cover.artwork.image);
         XCTAssertEqual(cover.artwork.contentMode, UIViewContentModeCenter);
     }
+}
+
+/// Exercise an unusually wide status without adding it to the translation catalog.
+- (void)testLongStatusFitsBesideFavoriteWithTheActualBadgeFont {
+    LWChannel *channel = [self catalog:@"grid"].rows[3];
+    for (NSNumber *width in @[@108, @109, @115, @122]) {
+        CGFloat edge = width.doubleValue;
+        LWPodcastCover *cover = [[LWPodcastCover alloc] initWithFrame:CGRectMake(0, 0, edge, edge)];
+        [cover showChannel:channel favorite:YES];
+        cover.word.text = @"YAYIN SONRASI";
+        [cover layoutIfNeeded];
+        CGRect marks = CGRectUnion(cover.capsule.frame, cover.disc.frame);
+        XCTAssertGreaterThanOrEqual(CGRectGetMinX(marks), 0);
+        XCTAssertLessThan(CGRectGetMaxX(marks), edge + 12);
+        XCTAssertLessThan(CGRectGetMaxY(marks), edge);
+        XCTAssertLessThan(CGRectGetMaxX(cover.capsule.frame), CGRectGetMinX(cover.disc.frame));
+        XCTAssertGreaterThanOrEqual(cover.word.font.pointSize, 11);
+        CGFloat widthNeeded = [cover.word.text sizeWithAttributes:@{NSFontAttributeName:cover.word.font}].width;
+        XCTAssertGreaterThan(widthNeeded, CGRectGetWidth(cover.word.bounds));
+        CGSize wrapped = [cover.word sizeThatFits:CGSizeMake(CGRectGetWidth(cover.word.bounds), CGFLOAT_MAX)];
+        XCTAssertLessThanOrEqual(wrapped.height, CGRectGetHeight(cover.word.bounds));
+        XCTAssertLessThanOrEqual(wrapped.width, CGRectGetWidth(cover.word.bounds));
+    }
+}
+
+/// Switching from a single visible list row to three tiles starts uncached covers immediately.
+- (void)testSwitchingToGridRequestsNewlyVisibleArtworkWithoutDraggingOrRefreshing {
+    /// Start empty so no grid cell can request artwork before the first list layout.
+    LWCatalogViewController *fixture = [self catalog:@"loading"];
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:fixture.users defaults:nil
+                                                                             refresh:^{ XCTFail(@"Layout changes must not fetch the catalog"); }];
+    [page loadViewIfNeeded];
+    page.grid.prefetchingEnabled = NO;
+    [page.grid registerClass:LWArtworkFixtureCell.class forCellWithReuseIdentifier:NSStringFromClass(LWPodcastCell.class)];
+    page.view.frame = CGRectMake(0, 0, 414, 180);
+    [self toggle:page];
+    [fixture.catalog takeFetchedObjects:[[self catalog:@"grid"].rows valueForKey:@"parseObject"] error:nil];
+    [page.view layoutIfNeeded];
+    /// This item has no cached image or pending request when it enters the grid.
+    NSIndexPath *third = [NSIndexPath indexPathForItem:2 inSection:0];
+    XCTAssertFalse([page.grid.indexPathsForVisibleItems containsObject:third]);
+    [self toggle:page];
+    XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:third]);
+    LWPodcastCell *cell = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:third];
+    LWDeferredArtwork *art = (LWDeferredArtwork *)cell.cover.artwork;
+    XCTAssertEqualObjects(art.requested.lastPathComponent, page.rows[third.item].channelId);
+    XCTAssertEqual(art.attempts, 1u);
+}
+
+/// Counters cannot restart failed or pending transfers. A fresh catalog allows one retry.
+- (void)testExhaustedSourcesRetryOnceOnTheNextCatalogRevision {
+    LWDeferredArtwork *art = LWDeferredArtwork.new;
+    LWArtworkChannel *channel = [LWArtworkChannel channelWithObject:[PFObject objectWithClassName:kLWChannelClassName]];
+    channel.parseObject.objectId = NSUUID.UUID.UUIDString;
+    [art showArtworkForChannel:channel];
+    art.revision++;
+    [art showArtworkForChannel:channel];
+    XCTAssertEqual(art.attempts, 1u);
+    XCTestExpectation *finished = [self expectationWithDescription:@"Retry the same cover after both transfers fail"];
+    art.reply(nil);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        XCTAssertEqualObjects(art.requested, channel.coverartThumbnail200URL);
+        art.reply(nil);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [art showArtworkForChannel:channel];
+            [art showArtworkForChannel:channel];
+            XCTAssertEqual(art.attempts, 2u);
+            art.revision++;
+            [art showArtworkForChannel:channel];
+            [art showArtworkForChannel:channel];
+            XCTAssertEqual(art.attempts, 3u);
+            XCTAssertEqualObjects(art.requested, channel.coverartURL);
+            [finished fulfill];
+        });
+    });
+    [self waitForExpectations:@[finished] timeout:3];
 }
 
 - (void)testLateArtworkCannotReplaceTheNextPodcastOrItsFallback {
@@ -195,6 +439,11 @@
         art.reply(cover);
         dispatch_async(dispatch_get_main_queue(), ^{
             XCTAssertEqual(art.image, cover);
+            /// Rebinding after a refresh must keep a loaded fallback without restarting the primary.
+            art.revision++;
+            [art showArtworkForChannel:second];
+            XCTAssertEqual(art.image, cover);
+            XCTAssertEqual(art.attempts, 3u);
             [art showArtworkForChannel:nil];
             XCTAssertNotEqual(art.image, cover);
             [finished fulfill];
@@ -235,7 +484,7 @@
 
 - (void)testRecoveryFailureBeforeViewLoadAndAfterFirstResult {
     LWCatalogViewController *fixture = [self catalog:@"loading"];
-    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:fixture.users refresh:^{}];
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:fixture.users defaults:nil refresh:^{}];
     NSError *error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
     [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveryFailedNotification object:error];
     [page loadViewIfNeeded];
@@ -258,7 +507,7 @@
     LWRecoveryUsers *users = [[LWRecoveryUsers alloc] initSingleton];
     users.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
     __block NSInteger refreshes = 0;
-    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:users refresh:^{ refreshes++; }];
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:users defaults:nil refresh:^{ refreshes++; }];
     [page loadViewIfNeeded];
     UIStackView *stack = (UIStackView *)page.message.subviews.firstObject;
     UIButton *retry = (UIButton *)stack.arrangedSubviews.lastObject;
@@ -292,6 +541,9 @@
 
 - (void)testFailedRefreshKeepsPositionAndRetryClearsWarning {
     LWCatalogViewController *page = [self catalog:@"grid"];
+    /// A short viewport keeps 240 points within the three-row content extent.
+    page.view.frame = CGRectMake(0, 0, 393, 260);
+    [page.view layoutIfNeeded];
     page.grid.contentOffset = CGPointMake(0, 240);
     [page.grid layoutIfNeeded];
     NSArray *rows = page.rows;

@@ -1,6 +1,7 @@
 #import "LWCatalogViewController.h"
 
-#if DEBUG && TARGET_OS_SIMULATOR
+// Device test bundles also compile the detached fixtures. Device apps never include XCTest.
+#if DEBUG && (TARGET_OS_SIMULATOR || __has_include(<XCTest/XCTest.h>))
 #import "LWChannel+Convenience.h"
 #import "LWChannelManager.h"
 #import "LWUserManager.h"
@@ -91,6 +92,7 @@ static NSArray<PFObject *> *LWPreviewRows(BOOL offline) {
 
 @implementation LWCatalogViewController (Preview)
 
+#if TARGET_OS_SIMULATOR
 + (instancetype)previewIfRequested {
     /// Read only the current invocation. No preference survives a relaunch.
     NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
@@ -99,9 +101,10 @@ static NSArray<PFObject *> *LWPreviewRows(BOOL offline) {
     if (index == NSNotFound || index + 1 >= arguments.count) return nil;
     return [self previewForMode:arguments[index + 1]];
 }
+#endif
 
 /**
- Shares deterministic initial states with the hostless simulator tests.
+ Shares deterministic initial states with the hostless tests.
  @param mode Name of the requested fixture.
  @returns A detached controller, or `nil` for an unknown mode.
  */
@@ -117,7 +120,7 @@ static NSArray<PFObject *> *LWPreviewRows(BOOL offline) {
     /// Retrying succeeds with a populated local catalog, including after a simulated first failure.
     NSArray *rows = LWPreviewRows([mode isEqual:@"offline"]);
     /// Local publication goes through the actual manager, including refresh error retention.
-    LWCatalogViewController *controller = [[LWPreviewController alloc] initWithCatalog:catalog userManager:users refresh:^{
+    LWCatalogViewController *controller = [[LWPreviewController alloc] initWithCatalog:catalog userManager:users defaults:nil refresh:^{
         [catalog takeFetchedObjects:rows error:nil];
     }];
     if ([mode isEqual:@"loading"]) return controller;
