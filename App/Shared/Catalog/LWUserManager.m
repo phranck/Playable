@@ -9,10 +9,27 @@
 #import "Macros.h"
 
 #if TARGET_OS_IOS
-/// Parse 6.1.1 keeps provider IDs outside PFObject fields. Only the identity check reads this SDK getter.
+/// The part of Parse's current user storage that writes a restored guest back to disk.
+@protocol LWCurrentUserStorage <NSObject>
+/**
+ Replaces the stored copy of the current user, including its provider in the keychain.
+ @param user The unchanged current user.
+ @return Parse's own task, which nobody has to wait for.
+ */
+- (id)saveCurrentObjectAsync:(PFObject *)user;
+@end
+
+/// Parse 6.1.1 keeps provider IDs outside PFObject fields. Only guest identity checks and a rejected signup use these SDK methods.
 @interface PFUser (LWGuestIdentity)
 /// Provider data stays in Parse and never enters preferences or notifications.
 @property (nonatomic, readonly) NSMutableDictionary<NSString *, id> *authData;
+/**
+ Links the anonymous provider again after setting a username removed it.
+ @param provider Data read before the username was set.
+ */
+- (void)restoreAnonymity:(id)provider;
+/// Storage of the current user, or `nil` before Parse is configured.
++ (id<LWCurrentUserStorage>)currentUserController;
 @end
 
 /**
@@ -441,6 +458,49 @@ LW_SINGLETON(sharedManager)
 #endif
 }
 
+/**
+ Upgrades the guest through the ordinary Parse signup. Setting the username removes the anonymous provider.
+ @param guest Current user, resolved after all earlier session operations.
+ @param username Requested account name.
+ @param password Account password.
+ @param email Address for account recovery.
+ @param completion Receives the same instance after success, otherwise only the error.
+ */
+- (void)registerGuest:(PFUser *)guest username:(NSString *)username password:(NSString *)password email:(NSString *)email completion:(PFUserResultBlock)completion {
+#if TARGET_OS_IOS
+    /// Read the provider before the username removes it.
+    BOOL anonymous = [PFAnonymousUtils isLinkedWithUser:guest] && [guest respondsToSelector:@selector(authData)];
+    id provider = anonymous ? guest.authData[@"anonymous"] : nil;
+#endif
+    guest.username = [username copy];
+    guest.password = [password copy];
+    guest.email = [email copy];
+    [guest signUpInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+#if TARGET_OS_IOS
+        if (!succeeded) [self restoreGuest:guest provider:provider];
+#endif
+        completion(succeeded ? guest : nil, error);
+    }];
+}
+
+#if TARGET_OS_IOS
+/**
+ Parse 6.1.1 saves a guest with a server ID instead of signing it up, and a failed save keeps the
+ submitted fields but not the provider. The next favorite would send them, and a retry would fail locally.
+ @param guest The rejected guest, still inside its session operation.
+ @param provider Anonymous data from before the attempt, or `nil` if there was none.
+ */
+- (void)restoreGuest:(PFUser *)guest provider:(id)provider {
+    for (NSString *key in @[@"username", @"password", @"email"]) [guest revertObjectForKey:key];
+    if (!provider || ![guest respondsToSelector:@selector(restoreAnonymity:)]) return;
+    [guest restoreAnonymity:provider];
+    /// Parse has already stored the guest without its provider. A relaunch would show it as an account.
+    if (guest.objectId.length && guest == self.currentUser && [PFUser respondsToSelector:@selector(currentUserController)]) {
+        [[PFUser currentUserController] saveCurrentObjectAsync:guest];
+    }
+}
+#endif
+
 - (void)signupInBackgroundWithUsername:(NSString *)username password:(NSString *)password email:(NSString *)email success:(LWSignUpSuccessHandler)success failure:(LWSignUpFailureHandler)failure {
     let nc = NSNotificationCenter.defaultCenter;
 
@@ -466,11 +526,8 @@ LW_SINGLETON(sharedManager)
     };
     /// Setting username removes the anonymous provider. Defer even this mutation until the guest is ready.
     void (^registerGuest)(PFUser *, dispatch_block_t) = ^(PFUser *user, dispatch_block_t done) {
-        user.username = [username copy];
-        user.password = [password copy];
-        user.email = [email copy];
-        [user signUpInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
-            result(succeeded ? user : nil, error);
+        [self registerGuest:user username:username password:password email:email completion:^(PFUser *account, NSError *error) {
+            result(account, error);
             done();
         }];
     };

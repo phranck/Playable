@@ -17,6 +17,7 @@
 		162000000000000000000006 /* LWBackendSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = 533CCE39E685366D560BF093 /* LWBackendSwitch.m */; };
 		162000000000000000000007 /* LWLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */; };
 		162000000000000000000008 /* LWCatalogNotifications.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */; };
+		16200000000000000000000A /* LWShareLink.m in Sources */ = {isa = PBXBuildFile; fileRef = 16BF39C3468B497E7681B091 /* LWShareLink.m */; };
 		162000000000000000000009 /* ParseObjC in Frameworks */ = {isa = PBXBuildFile; productRef = 31B98C7D6501C2E4CC106A4A /* ParseObjC */; };
 		162000000000000000000011 /* LWChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F27A1E8582E500F5B394 /* LWChannel.m */; };
 		162000000000000000000012 /* LWChannel+Convenience.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */; };
@@ -26,6 +27,7 @@
 		162000000000000000000016 /* LWBackendSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = 533CCE39E685366D560BF093 /* LWBackendSwitch.m */; };
 		162000000000000000000017 /* LWLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */; };
 		162000000000000000000018 /* LWCatalogNotifications.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */; };
+		16200000000000000000001A /* LWShareLink.m in Sources */ = {isa = PBXBuildFile; fileRef = 16BF39C3468B497E7681B091 /* LWShareLink.m */; };
 		162000000000000000000019 /* ParseObjC in Frameworks */ = {isa = PBXBuildFile; productRef = 31B98C7D6501C2E4CC106A4A /* ParseObjC */; };
 		172DC3C36C125EC98EF56D62 /* SpeechRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */; };
 		176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = 19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */; };
@@ -494,6 +496,9 @@
 				Catalog/LWPodcastCover.m,
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
+				Links/Links.xcstrings,
+				Links/LWLinkRouter.m,
+				Links/LWLiveAnnouncementPolicy.m,
 				LWApplicationSession.m,
 				NowPlaying/LWNowPlaying.m,
 				NowPlaying/LWPlaybackAudioSession.m,
@@ -939,17 +944,10 @@
 				FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */,
 				FD888AAE30D9F05D000F2225 /* LWCatalogNotifications.h */,
 				FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */,
-			);
-			path = Catalog;
-			sourceTree = "<group>";
-		};
-		FD95F2781E8582E500F5B394 /* Model */ = {
-			isa = PBXGroup;
-			children = (
 				0BA33E5A23FCE72FB9CE9CF2 /* LWShareLink.h */,
 				16BF39C3468B497E7681B091 /* LWShareLink.m */,
 			);
-			path = Model;
+			path = Catalog;
 			sourceTree = "<group>";
 		};
 		FDAE07051EDF0DDE009E5A2D /* Foundation */ = {
@@ -1057,7 +1055,6 @@
 				FDF6429A1E5CC4DA0005EA72 /* Categories */,
 				FDF642B11E5CCCF50005EA72 /* Channel Grid */,
 				FD6C8A8721D6476400EAF6DD /* Classes */,
-				FD95F2781E8582E500F5B394 /* Model */,
 				FDE9F01E1E79E15500D27FF6 /* Player */,
 				FD3385221E6B750F007D0D74 /* Preferences */,
 				56479F034E9C012B81E45F9E /* Status Item */,
@@ -1502,6 +1499,7 @@
 				162000000000000000000006 /* LWBackendSwitch.m in Sources */,
 				162000000000000000000007 /* LWLiveQueryClient.m in Sources */,
 				162000000000000000000008 /* LWCatalogNotifications.m in Sources */,
+				16200000000000000000000A /* LWShareLink.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1517,6 +1515,7 @@
 				162000000000000000000016 /* LWBackendSwitch.m in Sources */,
 				162000000000000000000017 /* LWLiveQueryClient.m in Sources */,
 				162000000000000000000018 /* LWCatalogNotifications.m in Sources */,
+				16200000000000000000001A /* LWShareLink.m in Sources */,
 				5C5CC3EEEFB352D3B4C7CD94 /* LWAudioStream.m in Sources */,
 				172DC3C36C125EC98EF56D62 /* SpeechRepair.swift in Sources */,
 				F2905283B7A933324D8654FE /* SpeechPrediction.swift in Sources */,

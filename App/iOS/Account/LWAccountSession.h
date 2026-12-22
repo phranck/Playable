@@ -79,8 +79,9 @@ typedef NS_ENUM(NSInteger, LWAccountResult) {
 /// Initially false. Check on the main queue before committing an asynchronous result.
 @property (nonatomic, readonly, getter=isCancelled) BOOL cancelled;
 /**
- Resolve a prepared login or registration exactly once on the main queue. A reversible dismissal
- delays this decision. Once accepted, installing the identity continues through form dismissal.
+ Resolve a prepared login, or a registration about to be sent, exactly once on the main queue. A
+ reversible dismissal delays this decision. Once accepted, the identity change continues through
+ form dismissal. The password is cleared first.
  @param decision Receives `NO` on cancellation, including cancellation before preparation finishes.
  No SDK identity may change before this block receives `YES`.
  */
@@ -170,7 +171,7 @@ FOUNDATION_EXPORT BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString
  @param deferred `YES` to wait for a decision, `NO` to deliver any held reply synchronously.
  */
 - (void)deferFormReply:(BOOL)deferred;
-/// Cancel credential requests on dismissal and preserve profile failures for the next presentation.
+/// Cancel credential requests on dismissal, except an accepted login or a sent signup, and preserve profile failures for the next presentation.
 - (void)leaveForm;
 /// Cancel credential requests and clear guest form errors on navigation. Pending cleanup continues.
 - (void)discardGuestForm;

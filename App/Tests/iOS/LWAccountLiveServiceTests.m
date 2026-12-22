@@ -11,12 +11,18 @@
 
 /// Local fields model the anonymous link, irreversible username mutation and separate server outcomes.
 @interface LWAccountFixtureUser : PFUser
-/// Anonymous until the accepted registration sets a username.
+/// Anonymous until a signup sets the username, and again after its failure.
 @property (nonatomic) BOOL anonymous;
 /// Detached display fields bypass Parse's dynamic property forwarding.
 @property (nonatomic, strong) NSString *username;
-/// Absent for the guest, populated only on successful registration or login.
+/// Absent for the guest, populated by a signup or login.
 @property (nonatomic, strong) NSString *email;
+/// Submitted by a signup only, absent again after its failure.
+@property (nonatomic, strong) NSString *password;
+/// Number of signups that reached the SDK, initially zero.
+@property (nonatomic) NSUInteger signups;
+/// Outstanding SDK signup. Tests consume it once.
+@property (nonatomic, copy) PFBooleanResultBlock signupReply;
 /// Number of attempted deletes. Cleanup retries must leave this count unchanged.
 @property (nonatomic) NSUInteger deletes;
 /// Optional server rejection for deletion.
@@ -32,7 +38,7 @@
 @end
 
 @implementation LWAccountFixtureUser
-@synthesize anonymous, username, email, deletes, deletionError, saves, saveError, delaySave, saved;
+@synthesize anonymous, username, email, password, signups, signupReply, deletes, deletionError, saves, saveError, delaySave, saved;
 /// Avoid Parse initialization and keep every identity local to this test.
 - (BOOL)isLinkedWithAuthType:(NSString *)type { return self.anonymous && [type isEqual:@"anonymous"]; }
 /// A premature assignment destroys the guest's link, as in the pinned SDK.
@@ -41,6 +47,20 @@
 - (NSMutableDictionary *)authData {
     return self.anonymous ? [@{@"anonymous":@{@"id":@"local-guest"}} mutableCopy] : NSMutableDictionary.new;
 }
+/// The signup is irrevocable once it gets here. Tests decide its outcome later.
+- (void)signUpInBackgroundWithBlock:(PFBooleanResultBlock)block {
+    self.signups++;
+    self.signupReply = block;
+}
+/// Drop a submitted field as Parse does, without restoring the anonymous link.
+- (void)revertObjectForKey:(NSString *)key {
+    if ([key isEqual:@"username"]) username = nil;
+    else if ([key isEqual:@"email"]) self.email = nil;
+    else if ([key isEqual:@"password"]) self.password = nil;
+    else [super revertObjectForKey:key];
+}
+/// Only the provider read before the signup can link the guest again.
+- (void)restoreAnonymity:(id)provider { self.anonymous = [provider[@"id"] isEqual:@"local-guest"]; }
 /// Count the confirmed operation without deleting any stored object.
 - (void)deleteInBackgroundWithBlock:(PFBooleanResultBlock)block {
     self.deletes++;
@@ -143,30 +163,6 @@
 - (void)installToken:(NSString *)token completion:(PFUserResultBlock)completion { self.installationReply = completion; }
 @end
 
-/// Simulate a reversible server reservation without mutating the SDK user during preparation.
-@interface LWAccountFixtureRegistration : NSObject <LWAccountRegistration>
-/// Optional failure before acceptance.
-@property (nonatomic, strong) NSError *failure;
-/// All choices seen when the queue reaches registration.
-@property (nonatomic, copy) NSSet *selection;
-/// Number of committed registrations, initially zero.
-@property (nonatomic) NSUInteger commits;
-@end
-@implementation LWAccountFixtureRegistration
-- (void)prepareRegistration:(LWAccountRequest *)request guest:(PFUser *)guest favorites:(NSSet *)favorites prepared:(LWAccountPrepared)prepared {
-    self.selection = favorites;
-    if (self.failure) { prepared(nil, self.failure); return; }
-    prepared(^(BOOL accepted, PFUserResultBlock completion) {
-        if (accepted) {
-            self.commits++;
-            guest.username = request.username;
-            guest.email = request.email;
-        }
-        completion(accepted ? guest : nil, nil);
-    }, nil);
-}
-@end
-
 /// All accounts, callbacks, installation fields and pending favorites belong to one test.
 @interface LWAccountLiveServiceTests : XCTestCase
 /// Real serialized manager with detached SDK dependencies.
@@ -179,8 +175,6 @@
 @property (nonatomic, strong) LWPodcastFavorites *favorites;
 /// Real live service with offline transport overrides.
 @property (nonatomic, strong) LWAccountFixtureService *service;
-/// Registration reservation with no actual account creation.
-@property (nonatomic, strong) LWAccountFixtureRegistration *registration;
 /// Session shared across simulated presentations.
 @property (nonatomic, strong) LWAccountSession *session;
 /// Connection error independent of Parse business errors.
@@ -207,8 +201,7 @@
     self.users.replacement = [[LWAccountFixtureUser alloc] initWithClassName:PFUser.parseClassName];
     self.users.replacement.anonymous = YES;
     self.favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:nil];
-    self.registration = LWAccountFixtureRegistration.new;
-    self.service = [[LWAccountFixtureService alloc] initWithUsers:self.users favorites:self.favorites registration:self.registration];
+    self.service = [[LWAccountFixtureService alloc] initWithUsers:self.users favorites:self.favorites];
     self.session = self.service.accountSession;
     self.offline = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
 }
@@ -218,13 +211,13 @@
     self.service.login = nil;
     self.service.installationReply = nil;
     self.users.replacement.saved = nil;
+    self.guest.signupReply = nil;
     self.session = nil;
     self.service = nil;
     self.favorites = nil;
     self.users = nil;
     self.guest = nil;
     self.account = nil;
-    self.registration = nil;
     self.offline = nil;
     [super tearDown];
 }
@@ -241,6 +234,28 @@
     self.service.login = nil;
     XCTAssertNotNil(response);
     if (response) response(@"provisional", nil);
+}
+
+/**
+ Consume the signup before its result can start the next attempt.
+ @param error Rejection or connection failure, or `nil` for a registered guest.
+ */
+- (void)answerSignup:(NSError *)error {
+    PFBooleanResultBlock response = self.guest.signupReply;
+    self.guest.signupReply = nil;
+    XCTAssertNotNil(response);
+    if (response) response(!error, error);
+}
+
+/**
+ Create a catalog entry that exists only in memory.
+ @param identifier Channel ID to follow.
+ @returns A channel accepted by the shared selection.
+ */
+- (LWChannel *)channel:(NSString *)identifier {
+    PFObject *podcast = [[PFObject alloc] initWithClassName:kLWChannelClassName];
+    podcast.objectId = identifier;
+    return [LWChannel channelWithObject:podcast];
 }
 
 /// Replace the guest through the same selection that the catalog publishes.
@@ -307,33 +322,66 @@
     XCTAssertEqual(self.users.installation.writes, 0u);
 }
 
-/// A failed or canceled upgrade cannot strip the provider or leave submitted fields on the guest.
-- (void)testRegistrationOnlyMutatesGuestAfterAcceptance {
-    self.registration.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorUsernameTaken userInfo:nil];
+/// The guest keeps its identity, choices and push channels, including a choice made while Parse is working.
+- (void)testSignupKeepsGuestIdentityFavoritesAndInstallation {
+    LWChannel *channel = [self channel:@"during-signup"];
     [self submit:LWAccountSignup];
-    XCTAssertEqual(self.session.result, LWAccountUsernameTaken);
-    self.registration.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorUserEmailTaken userInfo:nil];
-    [self submit:LWAccountSignup];
-    XCTAssertEqual(self.session.result, LWAccountEmailTaken);
-    self.registration.failure = nil;
-    [self.users performSessionOperation:^(dispatch_block_t done) {
-        [self submit:LWAccountSignup];
-        [self.session deferFormReply:YES];
-        done();
-    }];
-    [self.session leaveForm];
-    XCTAssertEqual(self.registration.commits, 0u);
-    XCTAssertTrue(self.guest.anonymous);
-    XCTAssertNil(self.guest.username);
-    XCTAssertNil(self.guest.email);
-    XCTAssertEqual(self.users.installation.writes, 0u);
-    XCTAssertEqualObjects(self.session.favorites, [NSSet setWithObject:@"guest-show"]);
-    [self submit:LWAccountSignup];
-    XCTAssertEqual(self.registration.commits, 1u);
+    XCTAssertEqualObjects(self.guest.password, @"fixture");
+    [self.favorites toggleChannel:channel];
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.guest.saves, 0u);
+    [self answerSignup:nil];
+    XCTAssertEqual(self.session.result, LWAccountSuccess);
+    XCTAssertEqual(self.session.completed, LWAccountSignup);
     XCTAssertEqual(self.users.currentUser, self.guest);
-    XCTAssertEqualObjects(self.session.profile.identifier, self.guest.objectId);
-    XCTAssertEqualObjects(self.session.favorites, self.registration.selection);
-    XCTAssertEqualObjects(self.users.installation.storedID, self.guest.objectId);
+    XCTAssertEqualObjects(self.session.profile.identifier, @"guest");
+    XCTAssertEqualObjects(self.session.profile.username, self.account.username);
+    XCTAssertEqualObjects(self.session.favorites, ([NSSet setWithObjects:@"guest-show", channel.channelId, nil]));
+    XCTAssertEqualObjects(self.users.installation.storedID, @"guest");
+    XCTAssertEqualObjects(self.users.installation.storedChannels, @[@"old"]);
+    XCTAssertEqual(self.guest.saves, 1u);
+    XCTAssertFalse(self.favorites.hasPendingChanges);
+}
+
+/// Parse does not restore a saved guest. Without that, a favorite would send the rejected name and a retry would fail.
+- (void)testFailedSignupRestoresGuestForFavoritesAndRetry {
+    NSArray<NSError *> *failures = @[[NSError errorWithDomain:PFParseErrorDomain code:kPFErrorUsernameTaken userInfo:nil],
+                                    [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorUserEmailTaken userInfo:nil], self.offline];
+    NSArray<NSNumber *> *results = @[@(LWAccountUsernameTaken), @(LWAccountEmailTaken), @(LWAccountNetworkFailure)];
+    [failures enumerateObjectsUsingBlock:^(NSError *failure, NSUInteger index, BOOL *stop) {
+        [self submit:LWAccountSignup];
+        [self answerSignup:failure];
+        XCTAssertEqual(self.session.result, results[index].integerValue);
+        XCTAssertNil(self.session.profile);
+        XCTAssertTrue(self.guest.anonymous);
+        XCTAssertNil(self.guest.username);
+        XCTAssertNil(self.guest.email);
+        XCTAssertNil(self.guest.password);
+    }];
+    XCTAssertEqual(self.users.installation.writes, 0u);
+    XCTAssertEqual(self.users.logouts, 0u);
+    LWChannel *channel = [self channel:@"after-failure"];
+    [self.favorites toggleChannel:channel];
+    XCTAssertEqual(self.guest.saves, 1u);
+    [self submit:LWAccountSignup];
+    [self answerSignup:nil];
+    XCTAssertEqual(self.guest.signups, 4u);
+    XCTAssertEqualObjects(self.session.profile.identifier, @"guest");
+    XCTAssertEqualObjects(self.session.favorites, ([NSSet setWithObjects:@"guest-show", channel.channelId, nil]));
+}
+
+/// A sent signup ignores the dismissal and still reaches the session that the next form opens with.
+- (void)testSignupFinishesAfterFormCloses {
+    [self submit:LWAccountSignup];
+    [self.session deferFormReply:YES];
+    [self.session leaveForm];
+    XCTAssertEqual(self.session.pending, LWAccountSignup);
+    XCTAssertEqual(self.guest.signups, 1u);
+    [self answerSignup:nil];
+    XCTAssertEqual(self.session.pending, LWAccountIdle);
+    XCTAssertEqualObjects(self.service.accountSession.profile.identifier, @"guest");
+    XCTAssertEqualObjects(self.session.favorites, [NSSet setWithObject:@"guest-show"]);
+    XCTAssertEqualObjects(self.users.installation.storedID, @"guest");
 }
 
 /// A late rejection of remote revocation cannot resurrect a detached account or its push channels.
@@ -432,46 +480,9 @@
     XCTAssertEqual(self.users.installation.writes, 0u);
 }
 
-/// Even an expiration reply must wait for the dismissal decision before it replaces the guest.
-- (void)testCanceledSignupDiscardsBufferedExpiration {
-    self.registration.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
-    [self.users performSessionOperation:^(dispatch_block_t done) {
-        [self submit:LWAccountSignup];
-        [self.session deferFormReply:YES];
-        done();
-    }];
-    XCTAssertEqual(self.session.pending, LWAccountSignup);
-    XCTAssertEqual(self.users.currentUser, self.guest);
-    [self.session leaveForm];
-    XCTAssertEqual(self.users.logouts, 0u);
-    XCTAssertEqual(self.users.installation.writes, 0u);
-    XCTAssertEqualObjects(self.session.favorites, [NSSet setWithObject:@"guest-show"]);
-    [self submit:LWAccountSignup];
-    XCTAssertEqual(self.users.logouts, 1u);
-    XCTAssertEqual(self.users.currentUser, self.users.replacement);
-    XCTAssertEqual(self.session.result, LWAccountSessionExpired);
-    XCTAssertEqual(self.session.completed, LWAccountSignup);
-}
-
-/// An absent reservation provider must never fall back to mutating the live guest.
-- (void)testUnavailableRegistrationLeavesSavedGuestUntouched {
-    self.service = [[LWAccountFixtureService alloc] initWithUsers:self.users favorites:self.favorites registration:nil];
-    self.session = self.service.accountSession;
-    [self submit:LWAccountSignup];
-    XCTAssertEqual(self.session.result, LWAccountFailure);
-    XCTAssertTrue(self.guest.anonymous);
-    XCTAssertNil(self.guest.username);
-    XCTAssertNil(self.guest.email);
-    XCTAssertEqual(self.guest.saves, 0u);
-    XCTAssertEqual(self.users.installation.writes, 0u);
-    XCTAssertEqualObjects(self.session.favorites, [NSSet setWithObject:@"guest-show"]);
-}
-
-/// The guest's queued edit survives a canceled upgrade. A later login cannot write it to the account.
+/// The guest's queued edit survives a signup canceled before it was sent. A later login cannot write it to the account.
 - (void)testPendingFavoriteSurvivesCanceledSignupAndStaysOffOtherAccount {
-    PFObject *podcast = [[PFObject alloc] initWithClassName:kLWChannelClassName];
-    podcast.objectId = @"pending";
-    LWChannel *channel = [LWChannel channelWithObject:podcast];
+    LWChannel *channel = [self channel:@"pending"];
     [self.users performSessionOperation:^(dispatch_block_t done) {
         [self submit:LWAccountSignup];
         [self.session deferFormReply:YES];
@@ -479,10 +490,9 @@
         done();
     }];
     XCTAssertTrue(self.favorites.hasPendingChanges);
-    XCTAssertTrue([self.registration.selection containsObject:channel.channelId]);
     XCTAssertEqual(self.guest.saves, 0u);
     [self.session leaveForm];
-    XCTAssertEqual(self.registration.commits, 0u);
+    XCTAssertEqual(self.guest.signups, 0u);
     XCTAssertTrue(self.guest.anonymous);
     XCTAssertEqual(self.guest.saves, 1u);
     XCTAssertTrue([self.session.favorites containsObject:channel.channelId]);

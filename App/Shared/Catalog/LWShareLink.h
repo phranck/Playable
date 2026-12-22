@@ -3,6 +3,8 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Foundation/Foundation.h>
+
 @class LWChannel;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -41,6 +43,14 @@ NS_ASSUME_NONNULL_BEGIN
  @return The identifier, ready to be looked up.
  */
 + (nullable NSString *)channelIdFromURL:(nullable NSURL *)url;
+
+/**
+ The channel identifier inside a notification, held to the same rules as one inside a link.
+
+ @param userInfo The notification's content, shaped like the backend's own.
+ @return The identifier, or nil for a missing or malformed one.
+ */
++ (nullable NSString *)channelIdFromNotificationUserInfo:(nullable NSDictionary *)userInfo;
 
 @end
 

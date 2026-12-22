@@ -48,8 +48,8 @@ LW_SINGLETON(sharedSession)
 
 - (LWAccountSession *)accountSession {
     if (!_accountSession && self.player) {
-        /// The session retains its service. Only a reversible guest upgrade can enable registration.
-        LWAccountLiveService *service = [[LWAccountLiveService alloc] initWithUsers:self.users favorites:self.favorites registration:nil];
+        /// The session retains its service.
+        LWAccountLiveService *service = [[LWAccountLiveService alloc] initWithUsers:self.users favorites:self.favorites];
         _accountSession = service.accountSession;
     }
     return _accountSession;

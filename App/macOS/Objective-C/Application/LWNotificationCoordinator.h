@@ -3,6 +3,8 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+#import "LWCatalogNotifications.h"
+
 @interface LWNotificationCoordinator : NSObject
 
 + (instancetype)coordinatorWithRemoteNotification:(NSDictionary<NSString *, id> *)remoteNotification;
@@ -15,5 +17,4 @@
 FOUNDATION_EXPORT NSString *const kRemoteNotificationApsKey;
 FOUNDATION_EXPORT NSString *const kRemoteNotificationAlertKey;
 FOUNDATION_EXPORT NSString *const kRemoteNotificationSoundKey;
-FOUNDATION_EXPORT NSString *const kRemoteNotificationPayloadKey;
 FOUNDATION_EXPORT NSString *const kRemoteNotificationCategoryKey;

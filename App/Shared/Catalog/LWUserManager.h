@@ -59,8 +59,8 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
 #if TARGET_OS_IOS
 /**
  Serializes writes to the current Parse user with guest creation and account changes on the main queue.
- The legacy login, signup and logout methods enter this queue themselves. Cancelable forms prepare
- credentials separately and use the steps below inside one operation. Check the intended listener
+ The legacy login, signup and logout methods enter this queue themselves. The account form uses
+ the steps below inside one operation. Check the intended listener
  at entry and never wait for another queued operation inside this block.
  @param operation Starts when the previous SDK operation has delivered its final callback.
  */
@@ -68,6 +68,16 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
 
 /// The exact SDK owner, including a removed account available only for cleanup. Read within the queue.
 @property (nullable, nonatomic, readonly) PFUser *accountSessionUser;
+/**
+ Send the ordinary Parse signup for the current guest within the caller's queue entry. It cannot be
+ canceled. A failure restores the guest, so another attempt and its favorites keep working.
+ @param guest The current user, normally anonymous.
+ @param username Requested account name.
+ @param password Account password.
+ @param email Address for account recovery.
+ @param completion Receives the same user on success. Publish it with `adoptAccount:registration:`.
+ */
+- (void)registerGuest:(PFUser *)guest username:(NSString *)username password:(NSString *)password email:(NSString *)email completion:(PFUserResultBlock)completion;
 /**
  Publish an accepted SDK identity inside the current operation and associate its installation.
  @param user The confirmed, active account.

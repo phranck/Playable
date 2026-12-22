@@ -1,0 +1,102 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "'%@' has started live stream." : {
+      "comment" : "Text of an announcement",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ist jetzt live."
+          }
+        }
+      }
+    },
+    "'%@' has started preshow." : {
+      "comment" : "Text of an announcement",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' hat die Preshow gestartet."
+          }
+        }
+      }
+    },
+    "New Live Stream" : {
+      "comment" : "Title of an announcement",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Live-Stream"
+          }
+        }
+      }
+    },
+    "New Preshow" : {
+      "comment" : "Title of an announcement",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Preshow"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "comment" : "Closes a message about a link",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "This podcast isn’t available." : {
+      "comment" : "A link or notification names no podcast in the catalog",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Podcast ist nicht verfügbar."
+          }
+        }
+      }
+    },
+    "“%@” couldn’t be started." : {
+      "comment" : "The current podcast keeps playing because the requested one failed",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ konnte nicht gestartet werden."
+          }
+        }
+      }
+    },
+    "“%@” isn’t live right now." : {
+      "comment" : "A link or notification names a podcast that is not broadcasting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist gerade nicht live."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

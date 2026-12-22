@@ -12,6 +12,7 @@
 #import "LWFullPlayerViewController.h"
 #import "LWPlayerPanel.h"
 #import "LWLivePlayer.h"
+#import "LWLinkRouter.h"
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWUserManager.h"
@@ -82,13 +83,19 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 static const CGFloat LWAccessoryGap = 8;
 
 /// One accessory stays above the navigation stacks, including pushed detail pages.
-@interface LWCatalogTabs : UITabBarController
+@interface LWCatalogTabs : UITabBarController <LWLinkPresenting>
 /// The session survives tab changes and modal transitions. Absent for offline previews.
 @property (nonatomic, strong) LWLivePlayer *player;
 /// The same pending choices and retry queue as every catalog page.
 @property (nonatomic, strong) LWPodcastFavorites *favorites;
 /// This single capsule also supplies the current artwork to the full presentation.
 @property (nonatomic, strong) LWPlayerPanel *mini;
+/// A later message replaces the text of one still on screen.
+@property (nonatomic, weak) UIAlertController *notice;
+/// Held only while a sheet above the details is leaving.
+@property (nonatomic, copy) NSString *waitingNotice;
+/// UIKit rejects a new presentation until the dismissal has finished.
+@property (nonatomic) BOOL uncovering;
 /**
  Attaches both layouts to an existing session without starting playback.
  @param player Scene owner of connections and playback changes.
@@ -97,7 +104,52 @@ static const CGFloat LWAccessoryGap = 8;
 - (void)attachPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites;
 @end
 
+/// The tabs reach their root pages without knowing the filter, query or layout.
+@interface LWCatalogViewController (Links)
+/**
+ Opens details above this page. Filter, query and scroll position stay as they are.
+ @param channel Podcast from the complete catalog, whether or not this page lists it.
+ @param animated UIKit's navigation policy.
+ */
+- (void)showDetailsForChannel:(LWChannel *)channel animated:(BOOL)animated;
+@end
+
 @implementation LWCatalogTabs
+
+- (void)showPodcast:(LWChannel *)channel {
+    BOOL animated = LWMotionForView(self.view) != LWViewMotionNone;
+    UINavigationController *stack = (UINavigationController *)self.selectedViewController;
+    [(LWCatalogViewController *)stack.viewControllers.firstObject showDetailsForChannel:channel animated:animated];
+    if (!self.presentedViewController || self.presentedViewController.isBeingDismissed || self.uncovering) return;
+    self.uncovering = YES;
+    [self dismissViewControllerAnimated:animated completion:^{
+        self.uncovering = NO;
+        /// Taking the text first keeps a repeated completion from presenting it again.
+        NSString *text = self.waitingNotice;
+        self.waitingNotice = nil;
+        if (text) [self showNotice:text];
+    }];
+}
+
+- (void)showNotice:(NSString *)text {
+    if (self.uncovering) {
+        self.waitingNotice = text;
+        return;
+    }
+    if (self.notice && !self.notice.isBeingDismissed) {
+        LWCrossfade(self.notice.view);
+        self.notice.message = text;
+        return;
+    }
+    /// A target without details leaves an open sheet in place and speaks above it.
+    UIViewController *top = self;
+    while (top.presentedViewController && !top.presentedViewController.isBeingDismissed) top = top.presentedViewController;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:nil message:text preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedStringFromTable(@"OK", @"Links", @"Closes a message about a link")
+                                              style:UIAlertActionStyleDefault handler:nil]];
+    self.notice = alert;
+    [top presentViewController:alert animated:LWMotionForView(top.view) != LWViewMotionNone completion:nil];
+}
 
 - (void)attachPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites {
     self.player = player;
@@ -1089,15 +1141,23 @@ static const CGFloat LWAccessoryGap = 8;
 
 /// Keep selection transient. Returning from details restores the same collection and filter.
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
-    [self.searchField resignFirstResponder];
     [collectionView deselectItemAtIndexPath:indexPath animated:NO];
-    /// Keep the selected object independent of later index changes.
-    LWChannel *channel = self.rows[indexPath.item];
+    [self showDetailsForChannel:self.rows[indexPath.item] animated:YES];
+}
+
+- (void)showDetailsForChannel:(LWChannel *)channel animated:(BOOL)animated {
+    /// A link can reach a tab whose page has never been displayed.
+    [self loadViewIfNeeded];
+    [self.searchField resignFirstResponder];
+    if (self.details && self.navigationController.topViewController == self.details &&
+        [self.details.channelID isEqual:channel.channelId]) return;
     /// The navigation stack owns the page while visible.
     LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
     self.details = details;
     [self configureDetails:details channel:channel];
-    [self.navigationController pushViewController:details animated:YES];
+    /// Details of another podcast give way, so Back always returns to the catalog.
+    if (self.navigationController.topViewController == self) [self.navigationController pushViewController:details animated:animated];
+    else [self.navigationController setViewControllers:@[self, details] animated:animated];
 }
 
 @end
