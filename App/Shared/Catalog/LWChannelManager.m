@@ -7,6 +7,8 @@
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
 #import "LWLiveQueryClient.h"
+#import "LWPodcastCard.h"
+#import "LWPodcastGrouping.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 #import "EXTScope.h"
@@ -18,6 +20,9 @@ NSString *const LWDidChangeChannelFilterCriteriaNotification = @"LWDidChangeChan
 NSString *const LWDidChangeChannelSearchTermNotification     = @"LWDidChangeChannelSearchTermNotification";
 
 static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch);
+
+/// The Mac app can run for weeks. Corrections older than a day are fetched again with the next catalog.
+static const NSTimeInterval kCorrectionsLifetime = 24 * 60 * 60;
 
 
 #if TARGET_OS_IOS
@@ -51,6 +56,19 @@ static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSe
 
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *liveChannels;
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *offlineChannels;
+
+/// Untrusted config value. `nil` until it arrives, which leaves the rule alone.
+@property (nullable, nonatomic, strong) id corrections;
+/// Last successful config fetch in this launch.
+@property (nullable, nonatomic, strong) NSDate *correctionsDate;
+/// Only one config request runs at a time.
+@property (nonatomic) BOOL fetchingCorrections;
+/// Normalized fields by registration. An unchanged registration is never normalized again.
+@property (nonatomic, copy) NSDictionary<NSString *, LWPodcastIdentity *> *identities;
+/// Every registration of a podcast with several, by each of their identifiers. `nil` requires a new grouping.
+@property (nullable, nonatomic, copy) NSDictionary<NSString *, NSArray<NSString *> *> *groups;
+/// A removed registration that a list was showing, with a remaining one of the same podcast.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *heirs;
 @end
 
 @implementation LWChannelManager
@@ -63,6 +81,7 @@ LW_SINGLETON(sharedManager)
 
     _pendingFetchCompletions = NSMutableArray.new;
     _pendingUpdates = NSMutableDictionary.new;
+    _heirs = NSMutableDictionary.new;
 
     return self;
 }
@@ -124,7 +143,7 @@ LW_SINGLETON(sharedManager)
  @param objects The channels as the query of -newChannelQuery returns them.
  */
 - (void)catchUpWithFetchedObjects:(NSArray<PFObject *> *)objects {
-    let loadedChannels = [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])];
+    let loadedChannels = self.loadedChannels;
     if (!self.liveChannels) {
         return;
     }
@@ -214,17 +233,18 @@ LW_SINGLETON(sharedManager)
 #if TARGET_OS_IOS
             if (hasExplicitState) {
                 /// Observers read the channel and both sections synchronously on the state notification.
-                BOOL wasLive = knownChannel.isLive;
-                NSInteger previousFollowers = knownChannel.followerCount;
+                LWChannel *podcast = [self podcastWithId:channelId];
+                BOOL wasLive = podcast.isLive;
+                NSInteger previousFollowers = podcast.followerCount;
                 [knownChannel setAnnouncedState:@(newState)];
                 NSNumber *listeners = object[LWChannelFieldListenerCount];
                 NSNumber *followers = object[LWChannelFieldFollowerCount];
                 if ([listeners isKindOfClass:NSNumber.class]) knownChannel.listenerCount = listeners.integerValue;
                 if ([followers isKindOfClass:NSNumber.class]) knownChannel.followerCount = followers.integerValue;
-                if (knownChannel.isLive != wasLive || knownChannel.followerCount != previousFollowers) {
+                [self refreshPodcast:podcast];
+                if (podcast.isLive != wasLive || podcast.followerCount != previousFollowers) {
                     /// Reuse the published identities so no channel adopts a different Parse object.
-                    NSArray *channels = [self.liveChannels arrayByAddingObjectsFromArray:self.offlineChannels];
-                    [self publishChannels:[self sortedChannels:channels]];
+                    [self publishChannels:[self sortedChannels:self.loadedChannels]];
                 }
             }
 #endif
@@ -261,6 +281,7 @@ LW_SINGLETON(sharedManager)
     let newFollowerCount = [followers isKindOfClass:NSNumber.class] ? [followers integerValue] : knownChannel.followerCount;
     if (knownChannel.followerCount != newFollowerCount) {
         knownChannel.followerCount = newFollowerCount;
+        [self refreshPodcast:[self podcastWithId:channelId]];
 
         self.liveChannels = [self sortedChannels:self.liveChannels];
         self.offlineChannels = [self sortedChannels:self.offlineChannels];
@@ -308,13 +329,46 @@ LW_SINGLETON(sharedManager)
 // search field is currently hiding. A live update is about the channel itself and has to find it
 // whether or not it happens to be on screen.
 - (LWChannel *)loadedChannelWithId:(NSString *)channelId {
-    for (LWChannel *theChannel in [self.liveChannels arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])]) {
-        if ([theChannel.channelId isEqualToString:channelId]) {
-            return theChannel;
-        }
-    }
+    return [[self loadedPodcastWithId:channelId] memberWithId:channelId];
+}
 
+- (LWChannel *)podcastWithId:(NSString *)channelId {
+    let podcast = [self loadedPodcastWithId:channelId];
+    if (podcast || !channelId) return podcast;
+    NSString *heir = self.heirs[channelId];
+    return heir ? [self loadedPodcastWithId:heir] : nil;
+}
+
+/**
+ Searches both sections without the filters.
+ @param channelId Identifier of any registration, or `nil`.
+ @returns The podcast that still has this registration.
+ */
+- (LWChannel *)loadedPodcastWithId:(NSString *)channelId {
+    for (LWChannel *podcast in self.liveChannels) {
+        if ([podcast memberWithId:channelId]) return podcast;
+    }
+    for (LWChannel *podcast in self.offlineChannels) {
+        if ([podcast memberWithId:channelId]) return podcast;
+    }
     return nil;
+}
+
+/// Every loaded registration, in the order of the podcasts.
+- (NSArray<LWChannel *> *)loadedChannels {
+    NSMutableArray<LWChannel *> *channels = NSMutableArray.new;
+    for (NSArray<LWChannel *> *section in @[self.liveChannels ?: @[], self.offlineChannels ?: @[]]) {
+        for (LWChannel *podcast in section) [channels addObjectsFromArray:podcast.members];
+    }
+    return channels;
+}
+
+/**
+ Lets a podcast with several registrations choose again after one of them changed.
+ @param podcast A published channel, or `nil`.
+ */
+- (void)refreshPodcast:(LWChannel *)podcast {
+    if ([podcast isKindOfClass:LWPodcastCard.class]) [(LWPodcastCard *)podcast membersDidChange];
 }
 
 // MARK: - API
@@ -365,10 +419,12 @@ static NSString *LWSearchText(NSString *text) {
     }
     /// Match the two fields a podcast can identify itself by. Parse can return null for either.
     NSPredicate *matches = [NSPredicate predicateWithBlock:^BOOL(LWChannel *channel, NSDictionary *bindings) {
-        if (favoriteIDs && ![favoriteIDs containsObject:channel.channelId]) return NO;
+        if (favoriteIDs && ![channel isFollowedInChannelIds:favoriteIDs]) return NO;
         if (!fragment) return YES;
-        for (id field in @[channel.name ?: NSNull.null, channel.creator ?: NSNull.null]) {
-            if ([field isKindOfClass:NSString.class] && [LWSearchText(field) rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
+        for (LWChannel *member in channel.members) {
+            for (id field in @[member.name ?: NSNull.null, member.creator ?: NSNull.null]) {
+                if ([field isKindOfClass:NSString.class] && [LWSearchText(field) rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
+            }
         }
         return NO;
     }];
@@ -411,7 +467,7 @@ static NSString *LWSearchText(NSString *text) {
     }
 
     for (LWChannel *theChannel in _flattenedChannels) {
-        if ([theChannel.channelId isEqualToString:channelId]) {
+        if ([theChannel memberWithId:channelId]) {
             return theChannel;
         }
     }
@@ -489,6 +545,38 @@ static NSString *LWSearchText(NSString *text) {
 
 - (void)fetchChannels:(PFQueryArrayResultBlock)completion {
     [[self newChannelQuery] findObjectsInBackgroundWithBlock:completion];
+    [self fetchCorrections];
+}
+
+/// Runs beside the catalog request. The first list never waits for it, and a failure keeps what is known.
+- (void)fetchCorrections {
+    if (self.fetchingCorrections || (self.correctionsDate && -self.correctionsDate.timeIntervalSinceNow < kCorrectionsLifetime)) return;
+    self.fetchingCorrections = YES;
+    @weakify(self);
+    [PFConfig getConfigInBackgroundWithBlock:^(PFConfig *config, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
+            self.fetchingCorrections = NO;
+            if (!config || error) return;
+            self.correctionsDate = NSDate.date;
+            [self takeCorrections:config[LWPodcastGroupingParameter]];
+        });
+    }];
+}
+
+/**
+ Regroups the loaded catalog once when new corrections change it.
+ @param corrections Untrusted config value, or `nil` when the config has none.
+ */
+- (void)takeCorrections:(id)corrections {
+    if (corrections == self.corrections || [corrections isEqual:self.corrections]) return;
+    self.corrections = corrections;
+    NSDictionary *previous = self.groups;
+    self.groups = nil;
+    if (!self.liveChannels) return;
+    [self publishChannels:[self sortedChannels:self.loadedChannels]];
+    if ([self.groups isEqual:previous]) return;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:self];
 }
 
 - (void)takeFetchedObjects:(NSArray *)objects error:(NSError *)error {
@@ -537,31 +625,129 @@ static NSString *LWSearchText(NSString *text) {
     let liveChannels = NSMutableArray.new;
     let offlineChannels = NSMutableArray.new;
 
-    // One channel per podcast for as long as the app runs, handed each fetch rather than replaced by it.
+    // One channel per registration for as long as the app runs, handed each fetch rather than replaced by it.
     // A grid item keeps the channel it was built with for as long as its podcast stays where it is, and
     // -handleLiveQueryEvent:forChannelObject: writes a new listener count into the channel held here.
-    // With two channels for one podcast, the count goes into one while the grid reads the other.
+    // With two channels for one registration, the count goes into one while the grid reads the other.
     NSMutableDictionary<NSString *, LWChannel *> *knownChannels = NSMutableDictionary.new;
-    for (LWChannel *theChannel in [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])]) {
+    for (LWChannel *theChannel in self.loadedChannels) {
         knownChannels[theChannel.channelId] = theChannel;
     }
 
+    NSMutableArray<LWChannel *> *registrations = NSMutableArray.new;
     for (LWChannel *fetched in channels) {
         let theChannel = knownChannels[fetched.channelId] ?: fetched;
         if (theChannel != fetched) {
             [theChannel adoptObject:fetched.parseObject];
         }
+        [registrations addObject:theChannel];
+    }
 
-        if (theChannel.isLive) {
-            [liveChannels addObject:theChannel];
-        }
-        else {
-            [offlineChannels addObject:theChannel];
-        }
+    for (LWChannel *podcast in [self podcastsForChannels:registrations]) {
+        [(podcast.isLive ? liveChannels : offlineChannels) addObject:podcast];
     }
 
     self.liveChannels = liveChannels.copy;
     self.offlineChannels = offlineChannels.copy;
+}
+
+// MARK: - Registrations of One Podcast
+
+/**
+ Updates `groups` only when a registration joined, left or changed a field that identifies its podcast.
+ States and counts change all the time and never reach the rule.
+ @param channels Every registration about to be published.
+ */
+- (void)groupChannels:(NSArray<LWChannel *> *)channels {
+    NSMutableDictionary<NSString *, LWPodcastIdentity *> *identities = NSMutableDictionary.new;
+    BOOL changed = !self.groups || channels.count != self.identities.count;
+    for (LWChannel *channel in channels) {
+        NSString *website = channel.websiteURL.absoluteString, *feed = channel.feedURL.absoluteString;
+        LWPodcastIdentity *identity = self.identities[channel.channelId];
+        if (![identity matchesName:channel.name website:website feed:feed]) {
+            identity = [[LWPodcastIdentity alloc] initWithIdentifier:channel.channelId name:channel.name website:website feed:feed];
+            changed = YES;
+        }
+        identities[channel.channelId] = identity;
+    }
+    if (!changed) return;
+    self.identities = identities;
+    NSMutableDictionary<NSString *, NSArray<NSString *> *> *groups = NSMutableDictionary.new;
+    for (NSArray<NSString *> *group in [LWPodcastGrouping groupsForIdentities:identities.allValues corrections:self.corrections]) {
+        if (group.count < 2) continue;
+        for (NSString *identifier in group) groups[identifier] = group;
+    }
+    self.groups = groups;
+}
+
+/**
+ Combines the registrations of each podcast. A single one stands for itself.
+ @param channels Registrations in the order of the lists, before the current sections are replaced.
+ @returns One channel per podcast in the order of the lists.
+ */
+- (NSArray<LWChannel *> *)podcastsForChannels:(NSArray<LWChannel *> *)channels {
+    [self groupChannels:channels];
+    NSMutableDictionary<NSString *, LWChannel *> *registrations = NSMutableDictionary.new;
+    for (LWChannel *channel in channels) registrations[channel.channelId] = channel;
+
+    /// A podcast keeps the identifier it is shown under, and its card, for as long as that registration exists.
+    NSMutableDictionary<NSString *, LWChannel *> *shown = NSMutableDictionary.new;
+    for (NSArray<LWChannel *> *section in @[self.liveChannels ?: @[], self.offlineChannels ?: @[]]) {
+        for (LWChannel *podcast in section) {
+            shown[podcast.channelId] = podcast;
+            if (!registrations[podcast.channelId]) [self keepHeirOfPodcast:podcast among:registrations];
+        }
+    }
+
+    NSMutableArray<LWChannel *> *podcasts = NSMutableArray.new;
+    NSMutableSet<NSString *> *combined = NSMutableSet.new;
+    for (LWChannel *channel in channels) {
+        NSArray<NSString *> *group = self.groups[channel.channelId];
+        if (!group) {
+            [podcasts addObject:channel];
+            continue;
+        }
+        if ([combined containsObject:channel.channelId]) continue;
+        [combined addObjectsFromArray:group];
+        NSMutableArray<LWChannel *> *members = NSMutableArray.new;
+        for (NSString *identifier in group) [members addObject:registrations[identifier]];
+        [podcasts addObject:[self cardForMembers:members shown:shown]];
+    }
+    return combined.count ? [self sortedChannels:podcasts] : podcasts;
+}
+
+/**
+ Reuses the card that already shows one of these registrations.
+ @param members At least two registrations of one podcast.
+ @param shown Published channels by the identifier they are shown under.
+ @returns The updated card. Its identifier only changes when the registration behind it is gone.
+ */
+- (LWPodcastCard *)cardForMembers:(NSArray<LWChannel *> *)members shown:(NSDictionary<NSString *, LWChannel *> *)shown {
+    /// The leader names a new card. Of several that become one, the most followed keeps its place.
+    LWChannel *leader = nil, *kept = nil;
+    for (LWChannel *member in members) {
+        if (!leader || member.followerCount > leader.followerCount) leader = member;
+        if (shown[member.channelId] && (!kept || member.followerCount > kept.followerCount)) kept = member;
+    }
+    NSString *identifier = (kept ?: leader).channelId;
+    LWChannel *card = shown[identifier];
+    if (![card isKindOfClass:LWPodcastCard.class]) return [[LWPodcastCard alloc] initWithMembers:members identifier:identifier];
+    [(LWPodcastCard *)card takeMembers:members];
+    return (LWPodcastCard *)card;
+}
+
+/**
+ Remembers where a podcast went whose shown registration was removed.
+ @param podcast Channel from the current sections, before its members change.
+ @param registrations The new catalog by identifier.
+ */
+- (void)keepHeirOfPodcast:(LWChannel *)podcast among:(NSDictionary<NSString *, LWChannel *> *)registrations {
+    for (LWChannel *member in podcast.members) {
+        if (!registrations[member.channelId]) continue;
+        for (NSString *identifier in [self.heirs allKeysForObject:podcast.channelId]) self.heirs[identifier] = member.channelId;
+        self.heirs[podcast.channelId] = member.channelId;
+        return;
+    }
 }
 
 #if TARGET_OS_IOS

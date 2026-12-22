@@ -24,6 +24,14 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
     LWChannelFilterCriteriaSubscribed = 1
 };
 
+/**
+ Holds the catalog as podcasts and keeps it current.
+
+ A podcast can have several registrations. Every list here holds one channel per podcast: a plain channel
+ for a single registration and an `LWPodcastCard` for several. Notifications about a state or a count carry
+ the identifier and the count of the registration that changed, so observers ask `-[LWChannel memberWithId:]`
+ whether it concerns them.
+ */
 @interface LWChannelManager : NSObject
 
 + (instancetype)sharedManager;
@@ -31,7 +39,7 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 @property (nonatomic, assign) LWChannelFilterCriteria channelFilterCriteria;
 
 /**
- Narrows the channel list to those whose name or creator contains this text.
+ Narrows the channel list to those where the name or creator of any registration contains this text.
 
  Matching ignores case and diacritics. Setting nil or whitespace only clears the search, which is how
  closing the search field puts the grid back. A change posts
@@ -73,17 +81,33 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 - (NSDictionary<NSNumber *,NSArray<LWChannel *> *> *_Nullable)channelsForCurrentFilterCriteria;
 /**
  Filters the published sections without changing another view's search or scope.
- @param term Name or creator fragment. Blank text and `nil` include every podcast.
- @param favoriteIDs Restrict both sections to these channel IDs. `nil` includes nonfavorites.
+ @param term Name or creator fragment of any registration. Blank text and `nil` include every podcast.
+ @param favoriteIDs Restrict both sections to podcasts with one of these registrations. `nil` includes nonfavorites.
  @returns The same ordered catalog identities, with empty arrays before the first publication.
  */
 - (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)channelsMatchingSearchTerm:(nullable NSString *)term
                                                                    favoriteIDs:(nullable NSSet<NSString *> *)favoriteIDs;
+
+/**
+ The podcast with this registration, where the toolbar segment and the search field leave it visible.
+ @param channelId Identifier of any registration.
+ @returns The channel as the visible lists hold it, or `nil`.
+ */
 - (LWChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;
 
 /**
- The channel `channelId` names, as it stands in the loaded list, past the toolbar segment and the
- search field.
+ The podcast with this registration, past the toolbar segment and the search field.
+
+ A podcast whose registration was removed while another one remains is still found under the removed identifier,
+ so details that are open for it stay open.
+ @param channelId Identifier of any registration, or `nil`.
+ @returns The channel as the lists hold it, or `nil` where nothing is loaded or nothing matches.
+ */
+- (nullable LWChannel *)podcastWithId:(nullable NSString *)channelId;
+
+/**
+ The single registration `channelId` names, as it stands in the loaded list, past the toolbar segment and
+ the search field. Playback needs exactly this one, whilst everything on screen asks `podcastWithId:`.
 
  Answers straight away and fetches nothing, so it is the one to ask from something that has to decide
  now. Nil where the list has not been loaded yet or holds no such channel.
@@ -91,7 +115,7 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 - (LWChannel *_Nullable)loadedChannelWithId:(NSString *_Nonnull)channelId;
 
 /**
- Hands over the channel `channelId` names, fetching the list first when nothing is loaded yet.
+ Hands over the registration `channelId` names, fetching the list first when nothing is loaded yet.
 
  Where -channelWithId: answers from what the toolbar segment and the search field currently leave
  visible, this one looks past both and waits for a fetch where it has to. Somebody clicking a

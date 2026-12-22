@@ -13,7 +13,17 @@
 
 @property (nonatomic, readonly) BOOL hasSubscribedChannels;
 
+/**
+ Tells whether the listener follows a podcast through any of its registrations.
+ @param channel Channel from the catalog.
+ @returns `YES` when one registration is stored.
+ */
 - (BOOL)isSubscribedToChannel:(LWChannel *_Nonnull)channel;
+
+/**
+ Follows a podcast through its leading registration, or stops following it through all of them.
+ @param channel Channel from the catalog. The change is stored even without a connection.
+ */
 - (void)toggleSubscriptionForChannel:(LWChannel *_Nonnull)channel;
 
 /**
@@ -42,7 +52,8 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastFavoritesDidChangeNotificati
 - (instancetype)initWithUsers:(LWUserManager *)users defaults:(nullable NSUserDefaults *)defaults;
 - (instancetype)init NS_UNAVAILABLE;
 
-/// Latest selection, including unsaved edits. An empty set means no current favorites.
+/// Latest selection of registrations, including unsaved edits. An empty set means no current favorites.
+/// Ask `-[LWChannel isFollowedInChannelIds:]` about a podcast, because any of its registrations can be stored.
 @property (nonatomic, copy, readonly) NSSet<NSString *> *channelIDs;
 /// Failure awaiting retry, including failure to obtain a guest ID. Otherwise `nil`.
 @property (nonatomic, readonly, nullable) NSError *saveError;
@@ -55,6 +66,7 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastFavoritesDidChangeNotificati
 - (void)reload;
 /**
  Reverses the latest choice immediately and sends changes in order as soon as the listener has an ID.
+ Following stores the leading registration. Unfollowing removes every stored registration of the podcast.
  @param channel Podcast from any catalog surface. Missing identifiers and absent listeners are ignored.
  */
 - (void)toggleChannel:(LWChannel *)channel;

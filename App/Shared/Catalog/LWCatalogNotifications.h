@@ -3,6 +3,8 @@
 /// Posted for each published result. A discarded response for a previous listener has no publication.
 /// Read liveChannels and lastError together.
 FOUNDATION_EXPORT NSNotificationName const LWCatalogDidFinishLoadingNotification;
+/// Posted by the manager after new corrections changed which registrations form one podcast.
+FOUNDATION_EXPORT NSNotificationName const LWCatalogDidRegroupNotification;
 FOUNDATION_EXPORT NSNotificationName const LWUserUpdatedNotification;
 FOUNDATION_EXPORT NSNotificationName const LWPushNotificationChannelStateUpdated;
 FOUNDATION_EXPORT NSNotificationName const LWChannelSubscriptionUpdatedNotification;

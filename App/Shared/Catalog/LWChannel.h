@@ -68,6 +68,31 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
 @property (nullable, nonatomic, readonly) NSURL *twitterURL;
 @property (nonatomic, readonly) BOOL isLive;
 
+// MARK: - Registrations of One Podcast
+
+/// Every registration behind this podcast. A plain channel is its own and only one, see `LWPodcastCard`.
+@property (nonnull, nonatomic, readonly) NSArray<LWChannel *> *members;
+
+/// The registration with the most followers. It supplies name, text and artwork, and a follow is stored under it.
+@property (nonnull, nonatomic, readonly) LWChannel *leader;
+
+/// The registration to listen to, which is the one on air or else the most recently active one.
+@property (nonnull, nonatomic, readonly) LWChannel *playbackChannel;
+
+/**
+ Finds the registration an identifier names. Links, notifications and a running stream can carry any of them.
+ @param channelId Identifier of a registration, or `nil`.
+ @returns The member of this podcast, or `nil` when the identifier belongs to another one.
+ */
+- (nullable LWChannel *)memberWithId:(nullable NSString *)channelId;
+
+/**
+ Tells whether a listener follows this podcast. One followed registration is enough.
+ @param channelIds Followed identifiers, or `nil` for none.
+ @returns `YES` when any registration is among them.
+ */
+- (BOOL)isFollowedInChannelIds:(nullable NSSet<NSString *> *)channelIds;
+
 @end
 
 

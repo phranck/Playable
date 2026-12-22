@@ -23,7 +23,7 @@
 }
 
 - (BOOL)isSubscribedToChannel:(LWChannel *)channel {
-    return [self.channelIds containsObject:channel.channelId];
+    return [channel isFollowedInChannelIds:[NSSet setWithArray:self.channelIds ?: @[]]];
 }
 
 /**
@@ -42,7 +42,13 @@
 }
 
 - (void)toggleSubscriptionForChannel:(LWChannel *)channel {
-    [self applySubscription:![self isSubscribedToChannel:channel] identifier:channel.channelId];
+    if (![self isSubscribedToChannel:channel]) {
+        [self applySubscription:YES identifier:channel.leader.channelId];
+    } else {
+        for (LWChannel *member in channel.members) {
+            if ([self.channelIds containsObject:member.channelId]) [self applySubscription:NO identifier:member.channelId];
+        }
+    }
     // The interface shows the subscription the moment it is toggled, so the save has to keep that
     // promise on a connection that is slow or gone. This one is written to disk and sent when the
     // network allows, including after the app has been quit and opened again, whereas a background
@@ -147,8 +153,15 @@ static NSString *const LWPendingPrefix = @"LWPendingFavorites.";
 - (void)toggleChannel:(LWChannel *)channel {
     if (self.listener != self.users.currentUser) [self reload];
     if (!self.listener || !channel.channelId.length) return;
-    BOOL added = ![self.channelIDs containsObject:channel.channelId];
-    self.pending[channel.channelId] = @(added);
+    BOOL added = ![channel isFollowedInChannelIds:self.channelIDs];
+    if (added) {
+        self.pending[channel.leader.channelId] = @YES;
+    } else {
+        /// The selection already includes unsaved additions, so none of them can bring the podcast back.
+        for (LWChannel *member in channel.members) {
+            if ([self.channelIDs containsObject:member.channelId]) self.pending[member.channelId] = @NO;
+        }
+    }
     [self publishAndSave];
     if (added && self.didAddFavorite) self.didAddFavorite();
 }

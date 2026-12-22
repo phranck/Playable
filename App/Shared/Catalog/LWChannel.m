@@ -104,6 +104,11 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
     return NO;
 }
 
+/// Equal channels need equal hashes. An identifier also equals its channel, so its hash serves both.
+- (NSUInteger)hash {
+    return self.channelId.hash;
+}
+
 // MARK: - Field Access
 
 // A Parse field is absent, NSNull, or a string that the backend may have left blank, so every URL
@@ -249,6 +254,28 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 - (BOOL)isLive {
     return (self.state != LWChannelStateUndefined && self.state != LWChannelStateOffline && self.state != LWChannelStateOnline);
+}
+
+// MARK: - Registrations of One Podcast
+
+- (NSArray<LWChannel *> *)members {
+    return @[self];
+}
+
+- (LWChannel *)leader {
+    return self;
+}
+
+- (LWChannel *)playbackChannel {
+    return self;
+}
+
+- (LWChannel *)memberWithId:(NSString *)channelId {
+    return channelId && [self.channelId isEqualToString:channelId] ? self : nil;
+}
+
+- (BOOL)isFollowedInChannelIds:(NSSet<NSString *> *)channelIds {
+    return self.channelId && [channelIds containsObject:self.channelId];
 }
 
 // MARK: - Debugging

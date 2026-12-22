@@ -2,6 +2,7 @@
 #import "Macros.h"
 
 NSSTRING_CONSTANT(LWCatalogDidFinishLoadingNotification);
+NSSTRING_CONSTANT(LWCatalogDidRegroupNotification);
 NSSTRING_CONSTANT(LWUserUpdatedNotification);
 NSSTRING_CONSTANT(LWPushNotificationChannelStateUpdated);
 NSSTRING_CONSTANT(LWChannelSubscriptionUpdatedNotification);

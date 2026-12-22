@@ -9,6 +9,8 @@
 
 @interface LWChannelManager (CatalogTesting)
 - (instancetype)initSingleton;
+/// Delivers a config value the way a finished fetch does.
+- (void)takeCorrections:(nullable id)corrections;
 @end
 
 @interface LWUserManager (CatalogTesting)
@@ -1361,6 +1363,239 @@
 #else
     XCTAssertEqualObjects(LWTwoBackendFixture.applicationId, LWBackendSwitch.isStaging ? @"fixture-staging" : @"fixture-second");
 #endif
+}
+
+// MARK: - Several Registrations of One Podcast
+
+/**
+ Builds a registration whose identifier differs from its name.
+ @param identifier Invented `objectId`.
+ @param name Podcast name, shared between registrations of one podcast.
+ @param state Parse state.
+ @param followers Follower count of this registration alone.
+ @returns A local object without a website or feed.
+ */
+- (PFObject *)registration:(NSString *)identifier name:(NSString *)name state:(NSString *)state followers:(NSInteger)followers {
+    PFObject *object = [self podcast:name state:state followers:followers];
+    object.objectId = identifier;
+    return object;
+}
+
+/**
+ Publishes a catalog through the normal fetch.
+ @param objects Every registration of the new catalog.
+ */
+- (void)publish:(NSArray<PFObject *> *)objects {
+    [self.catalog refreshWithCompletion:nil];
+    [self answer:objects error:nil];
+}
+
+/**
+ Reads the visible order.
+ @param section Live or offline.
+ @returns The identifier of each card.
+ */
+- (NSArray<NSString *> *)cardsInSection:(LWChannelListSection)section {
+    return [self.catalog.channelsForCurrentFilterCriteria[@(section)] valueForKey:@"channelId"];
+}
+
+/// One card adds up the followers, reads its text from the leader and its broadcast from the member on air.
+- (void)testRegistrationsOfOnePodcastShareOneCard {
+    PFObject *small = [self registration:@"small" name:@"Evening Talk Live" state:@"live" followers:5];
+    small[LWChannelFieldListenerCount] = @42;
+    small[LWChannelFieldStreamUrl] = @"https://stream.invalid/small";
+    small[LWChannelFieldDescription] = @"Small";
+    PFObject *large = [self registration:@"large" name:@"Evening Talk" state:@"offline" followers:20];
+    large[LWChannelFieldStreamUrl] = @"https://stream.invalid/large";
+    large[LWChannelFieldDescription] = @"Large";
+    [self publish:@[[self podcast:@"Other" state:@"live" followers:22], large, small]];
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionLive], (@[@"large", @"other"]));
+    XCTAssertEqual(self.catalog.channelsForCurrentFilterCriteria[@(LWChannelSectionOffline)].count, 0u);
+    LWChannel *card = self.catalog.liveChannels.firstObject;
+    XCTAssertEqual(card.followerCount, 25);
+    XCTAssertEqual(card.listenerCount, 42);
+    XCTAssertEqual(card.state, LWChannelStateLive);
+    XCTAssertEqualObjects(card.name, @"Evening Talk");
+    XCTAssertEqualObjects(card.channelDescription, @"Large");
+    XCTAssertEqualObjects(card.streamURL.lastPathComponent, @"small");
+    XCTAssertEqual(card.playbackChannel, [self.catalog loadedChannelWithId:@"small"]);
+    XCTAssertEqual(card.leader, [self.catalog loadedChannelWithId:@"large"]);
+    for (NSString *identifier in @[@"small", @"large"]) {
+        XCTAssertEqual([self.catalog podcastWithId:identifier], card);
+        XCTAssertEqual([self.catalog channelWithId:identifier], card);
+    }
+    XCTAssertNil([self.catalog podcastWithId:@"missing"]);
+    XCTAssertNil([self.catalog podcastWithId:nil]);
+}
+
+/// Another leader changes the text and nothing that lists, details or selections hold on to.
+- (void)testCardKeepsItsIdentityWhenAnotherRegistrationLeads {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:19],
+                    [self podcast:@"Other" state:@"offline" followers:40]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], (@[@"other", @"a"]));
+    [self.catalog startListening];
+    [self.catalog.client deliver:@"{\"op\":\"connected\"}"];
+    [self.catalog.client deliver:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"b\",\"followerCount\":21}}"];
+    XCTAssertEqual(card.leader.channelId, [self.catalog loadedChannelWithId:@"b"].channelId);
+    XCTAssertEqualObjects(card.name, @"Evening Talk Live");
+    XCTAssertEqualObjects(card.channelId, @"a");
+    XCTAssertEqual(card.followerCount, 41);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], (@[@"a", @"other"]));
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"live" followers:2],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:30]]];
+    XCTAssertEqual(self.catalog.liveChannels.firstObject, card);
+    XCTAssertEqualObjects(card.channelId, @"a");
+}
+
+/// Registrations appear, change their name and disappear whilst the app runs.
+- (void)testCatalogRegroupsWhenRegistrationsChange {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5]]];
+    LWChannel *single = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqual(single, [self.catalog loadedChannelWithId:@"a"]);
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Evening Talk Podcast" state:@"offline" followers:9]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects(card.channelId, @"a");
+    XCTAssertEqual(card.members.count, 2u);
+    XCTAssertEqual([self.catalog loadedChannelWithId:@"a"], single);
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Morning Talk" state:@"offline" followers:9]]];
+    XCTAssertEqual([self.catalog podcastWithId:@"a"], single);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], (@[@"b", @"a"]));
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Evening Talk" state:@"offline" followers:9]]];
+    NSString *shown = [self.catalog podcastWithId:@"a"].channelId, *other = [shown isEqual:@"a"] ? @"b" : @"a";
+    [self publish:@[[self registration:other name:@"Evening Talk" state:@"offline" followers:5]]];
+    XCTAssertNil([self.catalog loadedChannelWithId:shown]);
+    XCTAssertEqualObjects([self.catalog podcastWithId:shown].channelId, other);
+}
+
+/// Two registrations can broadcast at once. The card stays with the first until it ends, and afterward with the last.
+- (void)testCardStaysWithTheBroadcastItShows {
+    PFObject *(^talk)(NSString *, NSString *, NSInteger) = ^(NSString *identifier, NSString *state, NSInteger listeners) {
+        PFObject *object = [self registration:identifier name:@"Evening Talk" state:state followers:[identifier isEqual:@"a"] ? 9 : 5];
+        object[LWChannelFieldListenerCount] = @(listeners);
+        return object;
+    };
+    [self publish:@[talk(@"a", @"offline", 0), talk(@"b", @"live", 3)]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"b");
+    [self publish:@[talk(@"a", @"live", 80), talk(@"b", @"live", 3)]];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"b");
+    [self publish:@[talk(@"a", @"live", 80), talk(@"b", @"postshow", 3)]];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"a");
+    [self publish:@[talk(@"a", @"offline", 0), talk(@"b", @"preshow", 3)]];
+    XCTAssertEqual(card.state, LWChannelStatePreshow);
+    [self publish:@[talk(@"a", @"offline", 0), talk(@"b", @"offline", 0)]];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"b");
+    XCTAssertEqual(self.catalog.channelsForCurrentFilterCriteria[@(LWChannelSectionOffline)].firstObject, card);
+}
+
+/// The first list stands without the config. Its arrival regroups once, and a repeated or broken value does nothing.
+- (void)testCorrectionsRegroupTheLoadedCatalogOnce {
+    __block NSInteger regroups = 0;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWCatalogDidRegroupNotification object:self.catalog queue:nil
+                                                          usingBlock:^(NSNotification *note) { regroups++; }];
+    [self addTeardownBlock:^{ [NSNotificationCenter.defaultCenter removeObserver:token]; }];
+    [self.catalog takeCorrections:@"broken"];
+    [self publish:@[[self registration:@"a" name:@"Alpha" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Bravo" state:@"live" followers:9],
+                    [self registration:@"c" name:@"Bravo Live" state:@"offline" followers:1]]];
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionLive], @[@"b"]);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"a"]);
+    [self.catalog takeCorrections:@{@"merge": @7}];
+    XCTAssertEqual(regroups, 0);
+    NSDictionary *corrections = @{@"merge": @[@[@"a", @"b"]], @"split": @[@"c"]};
+    [self.catalog takeCorrections:corrections];
+    [self.catalog takeCorrections:corrections.copy];
+    XCTAssertEqual(regroups, 1);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionLive], @[@"b"]);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"c"]);
+    XCTAssertEqual([self.catalog podcastWithId:@"a"], self.catalog.liveChannels.firstObject);
+    [self.catalog takeCorrections:nil];
+    XCTAssertEqual(regroups, 2);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"a"]);
+}
+
+/// The name of a small registration and a follow stored under it both find the card.
+- (void)testSearchAndFavoritesFindCardsThroughAnyRegistration {
+    PFObject *first = [self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20];
+    PFObject *second = [self registration:@"b" name:@"Studio Seven" state:@"offline" followers:3];
+    first[LWChannelFieldWebsiteUrl] = second[LWChannelFieldWebsiteUrl] = @"https://talk.invalid/";
+    [self publish:@[first, second, [self podcast:@"Other" state:@"offline" followers:1]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects([self.catalog channelsMatchingSearchTerm:@"seven" favoriteIDs:nil][@(LWChannelSectionOffline)], @[card]);
+    XCTAssertEqualObjects([self.catalog channelsMatchingSearchTerm:nil favoriteIDs:[NSSet setWithObject:@"b"]][@(LWChannelSectionOffline)], @[card]);
+    self.catalog.session.guest[kChannelsKeyPath] = @[@"b"];
+    self.catalog.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"a"]);
+    XCTAssertTrue([self.catalog.session.guest isSubscribedToChannel:card]);
+    [self.catalog.session.guest toggleSubscriptionForChannel:card];
+    XCTAssertEqualObjects(self.catalog.session.guest.channelIds, @[]);
+    [self.catalog.session.guest toggleSubscriptionForChannel:card];
+    XCTAssertEqualObjects(self.catalog.session.guest.channelIds, @[@"a"]);
+}
+
+/// Following writes one identifier. Unfollowing removes all of them, also after a failed save and a retry.
+- (void)testFavoritesFollowTheLeaderAndRemoveEveryRegistration {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:3],
+                    [self registration:@"c" name:@"Evening Talk Stream" state:@"offline" followers:2]]];
+    LWChannel *card = [self.catalog podcastWithId:@"c"];
+    LWFixtureUser *guest = self.catalog.session.guest;
+    guest.objectId = @"saved-guest";
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.catalog.session defaults:nil];
+    [favorites toggleChannel:card];
+    XCTAssertEqual(guest.saves, 1);
+    XCTAssertEqualObjects(guest.channelIds, @[@"a"]);
+
+    /// A fresh object has no unsaved operation left from the follow above.
+    LWFixtureUser *returning = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    returning.objectId = guest.objectId;
+    returning[kChannelsKeyPath] = @[@"b", @"other", @"c"];
+    returning.saveError = self.offline;
+    self.catalog.session.guest = returning;
+    [favorites reload];
+    XCTAssertTrue([card isFollowedInChannelIds:favorites.channelIDs]);
+    [favorites toggleChannel:card];
+    XCTAssertFalse([card isFollowedInChannelIds:favorites.channelIDs]);
+    XCTAssertEqualObjects(favorites.saveError, self.offline);
+    XCTAssertEqual(returning.saves, 1);
+    /// The server still has both registrations when the listener comes back.
+    [returning setObject:@[@"b", @"other", @"c"] forKey:kChannelsKeyPath];
+    [favorites reload];
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:@"other"]);
+    returning.saveError = nil;
+    [favorites retry];
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqual(returning.saves, 3);
+    XCTAssertEqualObjects(returning.channelIds, @[@"other"]);
+}
+
+/// A follow that is still waiting for its save cannot bring the podcast back after it was removed.
+- (void)testUnfollowingAlsoRemovesUnsavedFollows {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:19]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    LWFixtureUser *guest = self.catalog.session.guest;
+    guest.objectId = @"saved-guest";
+    guest[kChannelsKeyPath] = @[@"b"];
+    guest.deferSave = YES;
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.catalog.session defaults:nil];
+    [favorites toggleChannel:card];
+    [favorites toggleChannel:card];
+    XCTAssertTrue([favorites.channelIDs containsObject:@"a"]);
+    [favorites toggleChannel:card];
+    XCTAssertEqual(favorites.channelIDs.count, 0u);
+    for (NSInteger attempt = 0; favorites.hasPendingChanges && attempt < 5; attempt++) {
+        PFBooleanResultBlock reply = guest.reply;
+        guest.reply = nil;
+        reply(YES, nil);
+    }
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqual(guest.channelIds.count, 0u);
 }
 
 @end
