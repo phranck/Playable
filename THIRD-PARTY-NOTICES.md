@@ -17,7 +17,7 @@ Facebook, Inc. · BSD
 [Parse SDK for iOS and macOS](https://github.com/parse-community/Parse-SDK-iOS-OSX)
 Parse, LLC. · BSD
 
-[PlayableAirplay](https://github.com/phranck/PlayableAirplay)
+[PlayableAirplay](https://github.com/phranck/AirplayKit)
 phranck · MIT
 
   [swift-crypto](https://github.com/apple/swift-crypto)

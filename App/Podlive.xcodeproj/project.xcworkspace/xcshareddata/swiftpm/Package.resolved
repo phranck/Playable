@@ -1,6 +1,15 @@
 {
-  "originHash" : "fd4ae9669294c8e85d01b234fdc3b01b349547ee4c37e06491aa6a2aa7d95783",
+  "originHash" : "655e245d8790ce48deeef0530c4ede6dd096cf6ac678f86939193cd52dc61377",
   "pins" : [
+    {
+      "identity" : "airplaykit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/phranck/AirplayKit.git",
+      "state" : {
+        "revision" : "17f1cb61db84e337bec2282ae21fd76de721a881",
+        "version" : "0.1.0"
+      }
+    },
     {
       "identity" : "bigint",
       "kind" : "remoteSourceControl",
@@ -35,15 +44,6 @@
       "state" : {
         "revision" : "af5d63cc38dc614f7017029c6f3f586a8d737ec7",
         "version" : "6.1.1"
-      }
-    },
-    {
-      "identity" : "playableairplay",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/phranck/PlayableAirplay.git",
-      "state" : {
-        "revision" : "17f1cb61db84e337bec2282ae21fd76de721a881",
-        "version" : "0.1.0"
       }
     },
     {

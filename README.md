@@ -46,7 +46,7 @@ git clone https://github.com/YOURACCOUNT/podlive-macos.git
 open podlive-macos/App/Podlive.xcodeproj
 ```
 
-Choose the `Podlive` scheme for macOS 15 or later. Podlive uses Swift Package Manager for the Parse SDK and [PlayableAirplay](https://github.com/phranck/PlayableAirplay) 0.1.0. Place the local backend configuration in `App/macOS/Supporting Files/Parse.plist`. Git ignores this file. Use Debug for the test backend. `Scripts/run-tests.sh` runs the Mac unit tests in a separate sandbox and excludes `Parse.plist`.
+Choose the `Podlive` scheme for macOS 15 or later. Podlive uses Swift Package Manager for the Parse SDK and [PlayableAirplay](https://github.com/phranck/AirplayKit) 0.1.0. Place the local backend configuration in `App/macOS/Supporting Files/Parse.plist`. Git ignores this file. Use Debug for the test backend. `Scripts/run-tests.sh` runs the Mac unit tests in a separate sandbox and excludes `Parse.plist`.
 
 Choose the `Playable` scheme for iOS 18 or later. Simulator previews and automated tests stay offline. The `PlayableTests` bundle uses isolated fixtures and runs without launching the app.
 
