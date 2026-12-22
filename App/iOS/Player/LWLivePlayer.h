@@ -6,6 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The posting player's selection changed without necessarily changing the audible broadcast.
 FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackSelectionDidChangeNotification;
+/// Identifier of a replacement that failed while the current podcast was kept. Absent when the
+/// listener canceled or superseded it.
+FOUNDATION_EXPORT NSString *const LWLivePlaybackFailedIdentifierKey;
 
 /// The posting player has changed its live eligibility before a catalog publication reaches details.
 FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification;

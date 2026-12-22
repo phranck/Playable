@@ -1,7 +1,10 @@
 #import <UIKit/UIKit.h>
+#import <UserNotifications/UserNotifications.h>
 #import "LWApplicationSession.h"
 #import "LWCatalogViewController.h"
+#import "LWLinkRouter.h"
 #import "LWSettingsPreferences.h"
+#import "LWUserManager.h"
 
 /// Each phone scene owns its navigation and shares playback with the other displays.
 @interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -11,6 +14,8 @@
 @property (nonatomic, strong, nullable) LWApplicationSession *applicationSession;
 /// Phone windows follow the same preferences without changing CarPlay or an offline preview.
 @property (nonatomic, strong, nullable) LWSettingsPreferences *appearance;
+/// Opens links and notifications in this window. Absent for an offline preview.
+@property (nonatomic, strong, nullable) LWLinkRouter *links;
 @end
 
 @implementation LWSceneDelegate
@@ -42,8 +47,29 @@
         root = [[LWCatalogViewController alloc] initWithCatalog:app.catalog userManager:app.users refresh:^{ [app refreshCatalog]; }];
         /// Registration cannot yet preserve a guest safely. Pass `app.accountSession` once it can to show the account actions.
         self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites account:nil];
+        self.links = [[LWLinkRouter alloc] initWithCatalog:app.catalog player:app.player
+                                                presenter:(id<LWLinkPresenting>)self.window.rootViewController refresh:^{
+            /// A failed guest save blocks every refresh until it is retried.
+            if (app.users.sessionRecoveryError) [app.users retrySessionRecovery];
+            else [app refreshCatalog];
+        }];
     }
     [self.window makeKeyAndVisible];
+    /// A cold launch delivers its link or notification here and nowhere else.
+    for (NSUserActivity *activity in connectionOptions.userActivities) [self scene:scene continueUserActivity:activity];
+    UNNotificationResponse *response = connectionOptions.notificationResponse;
+    if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
+        [self.links openNotificationUserInfo:response.notification.request.content.userInfo];
+    }
+}
+
+/**
+ Opens a web link the system assigned to this app, at launch or while it is running.
+ @param scene Window chosen by UIKit.
+ @param userActivity Only web browsing carries a podcast link.
+ */
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
+    if ([userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) [self.links openURL:userActivity.webpageURL];
 }
 
 /**
@@ -73,6 +99,7 @@
     [self.applicationSession setVisible:NO forDisplay:self];
     [NSNotificationCenter.defaultCenter removeObserver:self name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
     self.appearance = nil;
+    self.links = nil;
     self.window = nil;
     self.applicationSession = nil;
 }
