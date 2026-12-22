@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		008000000000000000000013 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
+		008000000000000000000014 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
+		008000000000000000000015 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
 		034000000000000000000011 /* LWNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000002 /* LWNowPlaying.m */; };
 		034000000000000000000012 /* LWSystemNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000005 /* LWSystemNowPlaying.m */; };
 		034000000000000000000013 /* LWChannel+PodcastText.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000007 /* LWChannel+PodcastText.m */; };
@@ -220,6 +223,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		008000000000000000000011 /* LWPodcastGrouping.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPodcastGrouping.h; sourceTree = "<group>"; };
+		008000000000000000000012 /* LWPodcastGrouping.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWPodcastGrouping.m; sourceTree = "<group>"; };
 		034000000000000000000001 /* LWNowPlaying.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWNowPlaying.h; sourceTree = "<group>"; };
 		034000000000000000000002 /* LWNowPlaying.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWNowPlaying.m; sourceTree = "<group>"; };
 		034000000000000000000003 /* LWNowPlayingOutput.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWNowPlayingOutput.h; sourceTree = "<group>"; };
@@ -1006,6 +1011,8 @@
 				FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */,
 				0BA33E5A23FCE72FB9CE9CF2 /* LWShareLink.h */,
 				16BF39C3468B497E7681B091 /* LWShareLink.m */,
+				008000000000000000000011 /* LWPodcastGrouping.h */,
+				008000000000000000000012 /* LWPodcastGrouping.m */,
 			);
 			path = Catalog;
 			sourceTree = "<group>";
@@ -1466,6 +1473,7 @@
 				FD4BF7F31EDC1E9B00BC15E9 /* LWPlayerPlayPauseButton.m in Sources */,
 				FD7792F61FD5E105006D2D62 /* NSApplication+MainMenu.m in Sources */,
 				FDAE07171EDF0E23009E5A2D /* LWChannelManager.m in Sources */,
+				008000000000000000000013 /* LWPodcastGrouping.m in Sources */,
 				FD4BF7F41EDC1E9B00BC15E9 /* LWApplicationViewController.m in Sources */,
 				FD6C8A8D21D6489500EAF6DD /* NSButton+Tools.m in Sources */,
 				FD4BF7F51EDC1E9B00BC15E9 /* NSImage+Podlive.m in Sources */,
@@ -1568,6 +1576,7 @@
 				FDECAEF930DA0F110070E529 /* LWAudioStream.m in Sources */,
 				162000000000000000000002 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000003 /* LWChannelManager.m in Sources */,
+				008000000000000000000014 /* LWPodcastGrouping.m in Sources */,
 				162000000000000000000004 /* LWUserManager.m in Sources */,
 				162000000000000000000005 /* PFUser+Podlive.m in Sources */,
 				FDECAF0830DA0F950070E529 /* LWPlaybackSession.m in Sources */,
@@ -1592,6 +1601,7 @@
 				162000000000000000000011 /* LWChannel.m in Sources */,
 				162000000000000000000012 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000013 /* LWChannelManager.m in Sources */,
+				008000000000000000000015 /* LWPodcastGrouping.m in Sources */,
 				162000000000000000000014 /* LWUserManager.m in Sources */,
 				162000000000000000000015 /* PFUser+Podlive.m in Sources */,
 				162000000000000000000016 /* LWBackendSwitch.m in Sources */,
