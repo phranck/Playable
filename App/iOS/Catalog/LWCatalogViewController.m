@@ -63,6 +63,30 @@ void LWCrossfade(UIView *view) {
     if (LWMotionForView(view) != LWViewMotionNone) LWApplyFade(view);
 }
 
+/**
+ Lets a control float above scrolling covers on systems whose own bars are made of glass.
+ @param control Filter or search field that keeps its size and accessibility.
+ @returns A glass capsule around the control, or the control itself before iOS 26.
+ */
+static UIView *LWFloatingControl(UIView *control) {
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        effect.interactive = YES;
+        UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
+        glass.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
+        control.translatesAutoresizingMaskIntoConstraints = NO;
+        [glass.contentView addSubview:control];
+        [NSLayoutConstraint activateConstraints:@[
+            [control.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
+            [control.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
+            [control.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
+            [control.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor]
+        ]];
+        return glass;
+    }
+    return control;
+}
+
 /// Positions in the filter follow mockup 01b. All podcasts is the launch selection.
 typedef NS_ENUM(NSInteger, LWCatalogScope) {
     /// Only the shared manager's playable section.
@@ -272,6 +296,8 @@ static const CGFloat LWAccessoryGap = 8;
 @property (nonatomic, strong) UISegmentedControl *filter;
 /// A persistent retry action between the filter and existing content, hidden until a refresh fails.
 @property (nonatomic, strong) UIButton *warning;
+/// Filter, search field or heading with the warning below. It floats above the grid from iOS 26 on.
+@property (nonatomic, strong) UIStackView *header;
 /// The same collection remains mounted while a refresh is pending or fails.
 @property (nonatomic, strong) UICollectionView *grid;
 /// Index paths identify speculative subscriptions only until the next publication or layout change.
@@ -431,7 +457,12 @@ static const CGFloat LWAccessoryGap = 8;
         self.searchField.delegate = self;
         [self.searchField.heightAnchor constraintGreaterThanOrEqualToConstant:LWSearchHeight].active = YES;
         [self.searchField addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventEditingChanged];
-        return self.searchField;
+        if (@available(iOS 26.0, *)) {
+            /// The surrounding glass replaces the field's own fill.
+            self.searchField.borderStyle = UITextBorderStyleNone;
+            self.searchField.backgroundColor = UIColor.clearColor;
+        }
+        return LWFloatingControl(self.searchField);
     }
     if (self.catalogTab == LWCatalogTabFavorites) {
         self.favoriteHeading = UILabel.new;
@@ -448,7 +479,7 @@ static const CGFloat LWAccessoryGap = 8;
     self.filter.selectedSegmentIndex = LWCatalogScopeAll;
     [self.filter.heightAnchor constraintEqualToConstant:LWFilterHeight].active = YES;
     [self.filter addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventValueChanged];
-    return self.filter;
+    return LWFloatingControl(self.filter);
 }
 
 /// Match the Mac toolbar. A question mark stands for a guest, a plain person for an account without a photo.
@@ -554,11 +585,21 @@ static const CGFloat LWAccessoryGap = 8;
     }
     [self updateLayoutButtonWithMotion:LWViewMotionNone];
     self.warning = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retryWarning)];
+    if (@available(iOS 26.0, *)) {
+        /// Text alone would be unreadable above a cover.
+        UIButtonConfiguration *plain = self.warning.configuration;
+        UIButtonConfiguration *glass = UIButtonConfiguration.glassButtonConfiguration;
+        glass.title = plain.title;
+        glass.subtitle = plain.subtitle;
+        glass.subtitleLineBreakMode = plain.subtitleLineBreakMode;
+        glass.titleAlignment = plain.titleAlignment;
+        self.warning.configuration = glass;
+    }
     /// The stack collapses the warning cleanly without modifying any row or its content offset.
     UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:@[self.scopeHeader, self.warning]];
     header.translatesAutoresizingMaskIntoConstraints = NO;
     header.axis = UILayoutConstraintAxisVertical;
-    [self.view addSubview:header];
+    self.header = header;
     /// Both groups feed this continuous flow layout.
     UICollectionViewFlowLayout *layout = UICollectionViewFlowLayout.new;
     layout.sectionInset = UIEdgeInsetsMake(LWGridTop, LWGridInset, LWGridGap, LWGridInset);
@@ -567,7 +608,8 @@ static const CGFloat LWAccessoryGap = 8;
     self.grid = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:layout];
     self.grid.translatesAutoresizingMaskIntoConstraints = NO;
     self.grid.backgroundColor = UIColor.clearColor;
-    self.grid.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    /// Covers scroll behind the system bar and the mini player. The inset keeps the last row reachable.
+    self.grid.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAlways;
     self.grid.alwaysBounceVertical = YES;
     self.grid.delegate = self;
     self.grid.dataSource = self;
@@ -577,22 +619,38 @@ static const CGFloat LWAccessoryGap = 8;
     [self.grid.refreshControl addTarget:self action:@selector(requestRefresh) forControlEvents:UIControlEventValueChanged];
     [self.grid registerClass:LWPodcastCell.class forCellWithReuseIdentifier:NSStringFromClass(LWPodcastCell.class)];
     [self.view addSubview:self.grid];
-    /// The system navigation bar and any future tab or playback bars determine available space.
+    [self.view addSubview:header];
+    /// The tab bar draws the background of its iOS version over this content.
+    [self setContentScrollView:self.grid forEdge:NSDirectionalRectEdgeBottom];
+    /// Earlier systems keep the filter on a plain surface above the grid.
+    NSLayoutYAxisAnchor *top = header.bottomAnchor;
+    if (@available(iOS 26.0, *)) {
+        top = self.view.topAnchor;
+        [self setContentScrollView:self.grid forEdge:NSDirectionalRectEdgeTop];
+        /// UIKit extends the soft edge below the navigation bar to the floating header.
+        UIScrollEdgeElementContainerInteraction *edge = UIScrollEdgeElementContainerInteraction.new;
+        edge.scrollView = self.grid;
+        edge.edge = UIRectEdgeTop;
+        [header addInteraction:edge];
+    }
+    /// Landscape margins limit the remaining edges.
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     /// The search keyboard can temporarily shorten the viewport in either orientation.
-    NSLayoutConstraint *bottom = [self.grid.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor];
+    NSLayoutConstraint *bottom = [self.grid.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor];
     if (self.searchField) bottom.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
         [header.topAnchor constraintEqualToAnchor:safe.topAnchor],
         [header.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:LWFilterInset],
         [header.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-LWFilterInset],
-        [self.grid.topAnchor constraintEqualToAnchor:header.bottomAnchor],
+        [self.grid.topAnchor constraintEqualToAnchor:top],
         bottom,
         [self.grid.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [self.grid.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor]
     ]];
     if (self.searchField) {
         self.grid.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+        /// Without a keyboard the results continue behind the tab bar.
+        self.view.keyboardLayoutGuide.usesBottomSafeArea = NO;
         /// Both results and the empty state's button remain reachable with the keyboard up.
         [self.grid.bottomAnchor constraintLessThanOrEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor].active = YES;
     }
@@ -708,6 +766,25 @@ static const CGFloat LWAccessoryGap = 8;
     }];
 }
 
+/// Returns the content position directly below the floating header. Zero is the start of the catalog.
+- (CGFloat)readingOffset {
+    return self.grid.contentOffset.y + self.grid.adjustedContentInset.top;
+}
+
+/// The header's height can change with the warning or text size. The covers below it move along.
+- (void)updateHeaderInset {
+    if (@available(iOS 26.0, *)) {
+        CGFloat height = CGRectGetHeight(self.header.frame);
+        UIEdgeInsets insets = self.grid.contentInset;
+        CGFloat change = height - insets.top;
+        if (change == 0) return;
+        CGFloat offset = self.grid.contentOffset.y;
+        insets.top = height;
+        self.grid.contentInset = insets;
+        self.grid.contentOffset = CGPointMake(0, offset - change);
+    }
+}
+
 /**
  A list item can share its grid row with two earlier podcasts, even across a reorder.
  @returns Visible paths in reading order with the current layout anchor first when still visible.
@@ -716,6 +793,12 @@ static const CGFloat LWAccessoryGap = 8;
     /// A removed anchor falls through to the next surviving visible item.
     NSMutableArray<NSIndexPath *> *visible = self.grid.indexPathsForVisibleItems.mutableCopy;
     [visible sortUsingSelector:@selector(compare:)];
+    /// Covers that merely shine through the header are no reading position.
+    CGFloat top = self.readingOffset;
+    NSIndexSet *readable = [visible indexesOfObjectsPassingTest:^BOOL(NSIndexPath *path, NSUInteger index, BOOL *stop) {
+        return CGRectGetMaxY([self.grid layoutAttributesForItemAtIndexPath:path].frame) > top;
+    }];
+    if (readable.count) visible = [visible objectsAtIndexes:readable].mutableCopy;
     if (self.layoutAnchor && [visible containsObject:self.layoutAnchor]) {
         [visible removeObject:self.layoutAnchor];
         [visible insertObject:self.layoutAnchor atIndex:0];
@@ -728,7 +811,7 @@ static const CGFloat LWAccessoryGap = 8;
     /// Consecutive taps keep the same podcast until the user scrolls or filters.
     NSIndexPath *anchor = self.anchorCandidates.firstObject;
     self.layoutAnchor = anchor;
-    CGFloat offset = self.grid.contentOffset.y;
+    CGFloat offset = self.readingOffset;
     CGFloat displacement = anchor ? [self.grid layoutAttributesForItemAtIndexPath:anchor].frame.origin.y - offset : 0;
     self.showsList = !self.showsList;
     [self.defaults setBool:self.showsList forKey:LWListPreference];
@@ -958,7 +1041,7 @@ static const CGFloat LWAccessoryGap = 8;
     self.warning.enabled = saveFailed ? !self.users.isRecoveringSession : !self.retrying;
     if (reset) {
         self.layoutAnchor = nil;
-        self.grid.contentOffset = CGPointZero;
+        self.grid.contentOffset = CGPointMake(0, -self.grid.adjustedContentInset.top);
     }
     if (sameOrder) {
         self.rows = rows;
@@ -983,9 +1066,13 @@ static const CGFloat LWAccessoryGap = 8;
     self.message = [[LWCatalogMessageView alloc] initWithMessage:reason target:self action:action];
     self.message.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.message];
+    /// Centered text and its button stay above the bars. The keyboard shortens the grid further.
+    NSLayoutConstraint *bottom = [self.message.bottomAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.bottomAnchor];
+    bottom.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
-        [self.message.topAnchor constraintEqualToAnchor:self.grid.topAnchor],
-        [self.message.bottomAnchor constraintEqualToAnchor:self.grid.bottomAnchor],
+        bottom,
+        [self.message.topAnchor constraintEqualToAnchor:self.header.bottomAnchor],
+        [self.message.bottomAnchor constraintLessThanOrEqualToAnchor:self.grid.bottomAnchor],
         [self.message.leadingAnchor constraintEqualToAnchor:self.grid.leadingAnchor],
         [self.message.trailingAnchor constraintEqualToAnchor:self.grid.trailingAnchor]
     ]];
@@ -997,7 +1084,7 @@ static const CGFloat LWAccessoryGap = 8;
  */
 - (void)replaceRows:(NSArray<LWChannel *> *)rows {
     /// A short grid can fit entirely at the top while keeping a list anchor.
-    CGFloat offset = self.grid.contentOffset.y;
+    CGFloat offset = self.readingOffset;
     /// A removed first item falls through to the next surviving visible podcast.
     NSUInteger destination = NSNotFound;
     /// Preserve fractional scrolling through the top row.
@@ -1021,15 +1108,16 @@ static const CGFloat LWAccessoryGap = 8;
 /**
  Keeps the anchor visible even if the new row is shorter than the clipped part of the old one.
  @param path Surviving item in the new layout.
- @param displacement Previous row top relative to the visible viewport.
+ @param displacement Previous row top relative to the lower edge of the header.
  */
 - (void)restoreAnchor:(NSIndexPath *)path displacement:(CGFloat)displacement {
     CGRect frame = [self.grid layoutAttributesForItemAtIndexPath:path].frame;
     if (-displacement >= CGRectGetHeight(frame)) displacement = 0;
-    CGFloat target = CGRectGetMinY(frame) - displacement;
+    CGFloat start = -self.grid.adjustedContentInset.top;
+    CGFloat target = CGRectGetMinY(frame) - displacement + start;
     /// Never manufacture overscroll for short lists.
-    CGFloat limit = self.grid.contentSize.height - CGRectGetHeight(self.grid.bounds);
-    self.grid.contentOffset = CGPointMake(0, MAX(0, MIN(limit, target)));
+    CGFloat limit = self.grid.contentSize.height + self.grid.adjustedContentInset.bottom - CGRectGetHeight(self.grid.bounds);
+    self.grid.contentOffset = CGPointMake(0, MAX(start, MIN(limit, target)));
 }
 
 /**
@@ -1094,6 +1182,7 @@ static const CGFloat LWAccessoryGap = 8;
 /// A rotation can resize a visible cover without dequeuing its cell again.
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    [self updateHeaderInset];
     NSUInteger pixels = self.artworkPixels;
     if (pixels == self.lastArtworkPixels) return;
     self.lastArtworkPixels = pixels;

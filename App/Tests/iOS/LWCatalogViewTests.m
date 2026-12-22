@@ -67,6 +67,8 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) LWChannelManager *catalog;
 @property (nonatomic, readonly) LWUserManager *users;
 @property (nonatomic, readonly) UICollectionView *grid;
+/// Content position directly below the header, independent of the system version.
+@property (nonatomic, readonly) CGFloat readingOffset;
 /// Retain a token across cancellation to distinguish cancellation from dictionary removal.
 @property (nonatomic, readonly) NSDictionary<NSIndexPath *, id<LWObservedPrefetch>> *prefetches;
 @property (nonatomic, readonly) UISegmentedControl *filter;
@@ -76,6 +78,15 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) LWCatalogMessageView *message;
 @property (nonatomic, readonly) NSArray<LWChannel *> *rows;
 @end
+
+/**
+ Moves the catalog without a gesture.
+ @param page Catalog with a finished layout.
+ @param offset Content position to place directly below the header.
+ */
+static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
+    page.grid.contentOffset = CGPointMake(0, offset - page.grid.adjustedContentInset.top);
+}
 
 @interface LWChannelManager (ViewTesting)
 - (instancetype)initSingleton;
@@ -309,7 +320,9 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     XCTAssertEqual(page.grid.numberOfSections, 1);
     XCTAssertEqual([page.grid numberOfItemsInSection:0], 8);
     XCTAssertEqualWithAccuracy([page.filter alignmentRectForFrame:page.filter.frame].size.height, 41, 0.5);
-    XCTAssertEqualWithAccuracy(page.grid.frame.origin.y, 41, 0.5);
+    /// Covers start below the filter. From iOS 26 on they can also scroll behind it.
+    XCTAssertEqualWithAccuracy(page.grid.frame.origin.y + page.grid.adjustedContentInset.top, 41, 0.5);
+    if (@available(iOS 26.0, *)) XCTAssertEqual(page.grid.frame.origin.y, 0);
     XCTAssertEqualWithAccuracy(page.filter.frame.size.width, 367, 0.5);
     for (NSInteger i = 0; i < 4; i++) {
         CGRect frame = [page.grid layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]].frame;
@@ -346,7 +359,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     NSIndexPath *anchor = [NSIndexPath indexPathForItem:3 inSection:0];
     CGRect frame = [collection layoutAttributesForItemAtIndexPath:anchor].frame;
     XCTAssertEqualWithAccuracy(frame.size.width, 122, 0.1);
-    collection.contentOffset = CGPointMake(0, frame.origin.y + 16);
+    LWScroll(page, frame.origin.y + 16);
     [collection layoutIfNeeded];
     XCTAssertTrue([collection.indexPathsForVisibleItems containsObject:anchor]);
     NSString *showList = page.navigationItem.rightBarButtonItem.accessibilityLabel;
@@ -448,8 +461,8 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     XCTAssertNotEqual(mask.path, NULL);
     BOOL evenOdd = [mask.fillRule isEqual:kCAFillRuleEvenOdd];
     /// Sample each cover alone, their intersection and the empty corner between them.
-    CGRect second = [page.grid convertRect:origins[page.rows[1].channelId].CGRectValue fromView:page.view];
-    CGRect third = [page.grid convertRect:origins[page.rows[2].channelId].CGRectValue fromView:page.view];
+    CGRect second = CGRectOffset(origins[page.rows[1].channelId].CGRectValue, -CGRectGetMinX(page.grid.frame), -CGRectGetMinY(page.grid.frame));
+    CGRect third = CGRectOffset(origins[page.rows[2].channelId].CGRectValue, -CGRectGetMinX(page.grid.frame), -CGRectGetMinY(page.grid.frame));
     CGRect overlap = CGRectIntersection(second, third);
     XCTAssertFalse(CGRectIsEmpty(overlap));
     XCTAssertFalse(CGPathContainsPoint(mask.path, NULL, CGPointMake(CGRectGetMidX(second), CGRectGetMidY(second)), evenOdd));
@@ -466,17 +479,17 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [self toggle:page];
     NSIndexPath *anchor = [NSIndexPath indexPathForItem:1 inSection:0];
     CGFloat top = CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:anchor].frame);
-    page.grid.contentOffset = CGPointMake(0, top);
+    LWScroll(page, top);
     [page.grid layoutIfNeeded];
     [page switchLayoutWithMotion:LWViewMotionMove];
     XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:anchor]);
     [page switchLayoutWithMotion:LWViewMotionMove];
-    XCTAssertEqualWithAccuracy(page.grid.contentOffset.y, top, 0.1);
+    XCTAssertEqualWithAccuracy(page.readingOffset, top, 0.1);
     LWPodcastCell *row = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:anchor];
     XCTAssertNotNil([self animationOn:row.cover property:@"transform"]);
     [self selectLive:page];
     XCTAssertNil([self animationOn:row.cover property:@"transform"]);
-    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    XCTAssertEqual(page.readingOffset, 0);
     XCTAssertEqual(page.rows.count, 5u);
 }
 
@@ -488,7 +501,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     /// Alpha starts in the middle column of the second grid row.
     NSIndexPath *anchor = [NSIndexPath indexPathForItem:4 inSection:0];
     LWChannel *podcast = page.rows[anchor.item];
-    page.grid.contentOffset = CGPointMake(0, CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:anchor].frame));
+    LWScroll(page, CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:anchor].frame));
     [page.grid layoutIfNeeded];
     [page switchLayoutWithMotion:LWViewMotionMove];
     XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:anchor]);
@@ -530,13 +543,13 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     NSIndexPath *second = [NSIndexPath indexPathForItem:1 inSection:0];
     LWChannel *podcast = page.rows[second.item];
     XCTAssertEqualObjects(podcast.channelId, @"charlie");
-    page.grid.contentOffset = CGPointMake(0, CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:second].frame));
+    LWScroll(page, CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:second].frame));
     [page.grid layoutIfNeeded];
     [page switchLayoutWithMotion:LWViewMotionMove];
-    XCTAssertLessThanOrEqual(page.grid.contentSize.height, CGRectGetHeight(page.grid.bounds));
-    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    XCTAssertLessThanOrEqual(page.grid.contentSize.height, CGRectGetHeight(UIEdgeInsetsInsetRect(page.grid.bounds, page.grid.adjustedContentInset)));
+    XCTAssertEqual(page.readingOffset, 0);
     [self moveToEndOfLiveList:podcast onPage:page];
-    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    XCTAssertEqual(page.readingOffset, 0);
     [self toggle:page];
     /// A prepared cell may exist offscreen, so check visibility as well as identity.
     NSIndexPath *last = [NSIndexPath indexPathForItem:page.rows.count - 1 inSection:0];
@@ -551,7 +564,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [self toggle:page];
     [self selectLive:page];
     [self moveToEndOfLiveList:page.rows.firstObject onPage:page];
-    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    XCTAssertEqual(page.readingOffset, 0);
     XCTAssertEqualObjects([page.grid cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].accessibilityIdentifier,
                           page.rows.firstObject.channelId);
 }
@@ -954,7 +967,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     /// A short viewport keeps 240 points within the three-row content extent.
     page.view.frame = CGRectMake(0, 0, 393, 260);
     [page.view layoutIfNeeded];
-    page.grid.contentOffset = CGPointMake(0, 240);
+    LWScroll(page, 240);
     [page.grid layoutIfNeeded];
     NSArray *rows = page.rows;
     NSError *offline = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
@@ -962,11 +975,11 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [page.view layoutIfNeeded];
     XCTAssertEqual(page.rows, rows);
     XCTAssertFalse(page.warning.hidden);
-    XCTAssertEqual(page.grid.contentOffset.y, 240);
+    XCTAssertEqual(page.readingOffset, 240);
     [self activate:page.warning page:page event:UIControlEventTouchUpInside];
     [page.view layoutIfNeeded];
     XCTAssertTrue(page.warning.hidden);
-    XCTAssertEqual(page.grid.contentOffset.y, 240);
+    XCTAssertEqual(page.readingOffset, 240);
 }
 
 /// Each tab keeps its own query and viewport. No system window or keyboard is required.
@@ -978,7 +991,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [self selectLive:page];
     page.view.frame = CGRectMake(0, 0, 393, 210);
     [page.view layoutIfNeeded];
-    page.grid.contentOffset = CGPointMake(0, 61);
+    LWScroll(page, 61);
     tabs.selectedIndex = 2;
     search.view.frame = page.view.frame;
     [search.view layoutIfNeeded];
@@ -1006,14 +1019,14 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     search.searchField.text = @"a";
     [self activate:search.searchField page:search event:UIControlEventEditingChanged];
     [search.view layoutIfNeeded];
-    search.grid.contentOffset = CGPointMake(0, 39);
+    LWScroll(search, 39);
     tabs.selectedIndex = 0;
     XCTAssertEqual(page.filter.selectedSegmentIndex, 0);
     XCTAssertEqual(page.rows.count, 5u);
-    XCTAssertEqual(page.grid.contentOffset.y, 61);
+    XCTAssertEqual(page.readingOffset, 61);
     tabs.selectedIndex = 2;
     XCTAssertEqualObjects(search.searchField.text, @"a");
-    XCTAssertEqual(search.grid.contentOffset.y, 39);
+    XCTAssertEqual(search.readingOffset, 39);
 }
 
 /**
@@ -1433,7 +1446,9 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [tabs.view layoutIfNeeded];
     [page loadViewIfNeeded];
     [page.view layoutIfNeeded];
-    CGFloat original = CGRectGetHeight(page.grid.bounds);
+    CGFloat original = page.grid.adjustedContentInset.bottom;
+    /// Covers continue behind the system bar to the edge of the screen.
+    XCTAssertEqualWithAccuracy(CGRectGetMaxY(page.grid.frame), CGRectGetHeight(page.view.bounds), 0.5);
     XCTAssertTrue(host.hidden);
     XCTAssertGreaterThan(original, 0);
     XCTAssertTrue(tabs.mini.hidden);
@@ -1446,7 +1461,8 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [grid scrollToItemAtIndexPath:last atScrollPosition:UICollectionViewScrollPositionBottom animated:NO];
     [grid layoutIfNeeded];
     CGRect tile = [grid convertRect:[grid layoutAttributesForItemAtIndexPath:last].frame toView:tabs.view];
-    CGRect gridViewport = [grid convertRect:grid.bounds toView:tabs.view];
+    /// Only the part above the mini player counts as readable.
+    CGRect gridViewport = [grid convertRect:UIEdgeInsetsInsetRect(grid.bounds, grid.adjustedContentInset) toView:tabs.view];
     NSLog(@"XR lastTile=%@ gridViewport=%@ gridContent=%@", NSStringFromCGRect(tile), NSStringFromCGRect(gridViewport), NSStringFromCGSize(grid.contentSize));
     XCTAssertTrue([grid.indexPathsForVisibleItems containsObject:last]);
     XCTAssertLessThanOrEqual(CGRectGetMaxY(gridViewport), CGRectGetMinY(tabs.mini.frame) + 0.5);
@@ -1456,10 +1472,10 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [grid layoutIfNeeded];
     /// All four frames use tab controller coordinates. Record them even on successful runs.
     CGRect row = [grid convertRect:[grid layoutAttributesForItemAtIndexPath:last].frame toView:tabs.view];
-    CGRect viewport = [grid convertRect:grid.bounds toView:tabs.view];
+    CGRect viewport = [grid convertRect:UIEdgeInsetsInsetRect(grid.bounds, grid.adjustedContentInset) toView:tabs.view];
     CGRect mini = [tabs.mini convertRect:tabs.mini.bounds toView:tabs.view];
     CGRect bar = [tabs.tabBar convertRect:tabs.tabBar.bounds toView:tabs.view];
-    NSLog(@"XR mini=%@ tabBar=%@ lastRow=%@ viewport=%@ content=%@ idleHeight=%.1f", NSStringFromCGRect(mini), NSStringFromCGRect(bar),
+    NSLog(@"XR mini=%@ tabBar=%@ lastRow=%@ viewport=%@ content=%@ idleInset=%.1f", NSStringFromCGRect(mini), NSStringFromCGRect(bar),
           NSStringFromCGRect(row), NSStringFromCGRect(viewport), NSStringFromCGSize(grid.contentSize), original);
     XCTAssertFalse(tabs.mini.hidden);
     XCTAssertEqualWithAccuracy(CGRectGetWidth(mini), 390, 0.5);
@@ -1476,7 +1492,7 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     [tabs.view layoutIfNeeded];
     [page.view layoutIfNeeded];
     XCTAssertTrue(tabs.mini.hidden);
-    XCTAssertEqualWithAccuracy(CGRectGetHeight(grid.bounds), original, 0.5);
+    XCTAssertEqualWithAccuracy(grid.adjustedContentInset.bottom, original, 0.5);
     for (UIViewController *stack in tabs.viewControllers) XCTAssertEqual(stack.additionalSafeAreaInsets.bottom, 0);
 }
 

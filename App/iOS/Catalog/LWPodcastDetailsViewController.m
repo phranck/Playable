@@ -95,11 +95,12 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [super viewDidLoad];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    /// The safe area keeps the badge away from the back button and any bottom accessory.
+    /// Content passes behind the system bars. The safe area insets keep both ends reachable.
     UIScrollView *scroll = UIScrollView.new;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
-    scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAlways;
     [self.view addSubview:scroll];
+    [self setContentScrollView:scroll forEdge:NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom];
     /// The cover sits centered in its own row, while text uses the entire available width.
     UIView *artRow = UIView.new;
     self.cover = LWPodcastCover.new;
@@ -145,8 +146,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     /// The content guide defines scroll extent. The frame guide fixes line wrapping.
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [scroll.topAnchor constraintEqualToAnchor:safe.topAnchor],
-        [scroll.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+        [scroll.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [scroll.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [scroll.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
         [content.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:LWDetailInset],
