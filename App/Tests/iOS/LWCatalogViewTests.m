@@ -1383,6 +1383,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue([player requestIdentifier:show.channelId]);
     LWFullPlayerViewController *full = tabs.fullPlayer;
     [full loadViewIfNeeded];
+    UIView *listen = details.actions.arrangedSubviews.firstObject;
     XCTAssertFalse(full.followed);
     XCTAssertEqualObjects(full.thumb.configuration.image, [UIImage systemImageNamed:@"hand.thumbsup"]);
     [self activate:full.thumb page:full event:UIControlEventTouchUpInside];
@@ -1417,6 +1418,10 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"0");
     UIButton *add = (UIButton *)details.actions.arrangedSubviews.lastObject;
     XCTAssertEqualObjects(full.thumb.accessibilityLabel, add.accessibilityLabel);
+    /// A new choice updates the thumb in place, so the listen button beside it never flickers.
+    XCTAssertEqual(add, remove);
+    XCTAssertEqual(details.actions.arrangedSubviews.firstObject, listen);
+    XCTAssertEqualObjects(add.configuration.image, [UIImage systemImageNamed:@"hand.thumbsup"]);
     users.guest.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
     [self activate:add page:details event:UIControlEventTouchUpInside];
     XCTAssertFalse(full.retry.hidden);

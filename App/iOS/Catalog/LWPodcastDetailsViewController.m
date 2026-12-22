@@ -80,6 +80,14 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, strong) UITextView *creator;
 /// The current audience or follower count.
 @property (nonatomic, strong) UILabel *audience;
+/// Starts this podcast. Absent while it cannot be played.
+@property (nonatomic, strong) UIButton *listenButton;
+/// Changes on its own when the subscription does. Absent on a read-only page.
+@property (nonatomic, strong) UIButton *thumb;
+/// Action of the listen button, replaced with every fetched podcast.
+@property (nonatomic, strong) UIAction *playback;
+/// Visible link titles, so a refresh without changes stays invisible.
+@property (nonatomic, copy) NSArray<NSString *> *linkTitles;
 /// Optional real controls supplied by the player and subscription owners.
 @property (nonatomic, strong) UIStackView *actions;
 /// A failed write is recoverable even after the podcast leaves Favorites.
@@ -96,7 +104,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, strong) LWChannel *channel;
 /// A live event can revoke the action before the next publication replaces the Parse object.
 @property (nonatomic) BOOL offersPlayback;
-/// The subscription state that supplied the current action, initially false.
+/// The subscription state shown by the thumb, initially false.
 @property (nonatomic) BOOL followed;
 @end
 
@@ -311,11 +319,13 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     NSString *audience = channel.audienceText;
     /// The player can already know that this otherwise live catalog entry is unavailable.
     UIAction *playback = channel.isLive && listen ? listen(channel) : nil;
-    BOOL rebuild = self.actionSource != channel.parseObject || self.followed != favorite || self.favorites != favorites ||
-                   self.offersPlayback != (playback != nil);
+    BOOL fetched = self.actionSource != channel.parseObject;
+    BOOL newActions = !self.actionSource || self.favorites != favorites || self.offersPlayback != (playback != nil);
+    NSArray<UIAction *> *links = fetched ? channel.podcastLinks : nil;
+    NSArray<NSString *> *linkTitles = fetched ? [links valueForKey:@"title"] : self.linkTitles;
     self.favorites = favorites;
     BOOL hideRetry = !favorites.saveError;
-    if (rebuild || self.retry.hidden != hideRetry || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
+    if (newActions || ![self.linkTitles isEqual:linkTitles] || self.retry.hidden != hideRetry || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
         ![self.summary.text isEqual:channel.podcastSummary ?: @""]) {
         LWCrossfade(self.view);
     } else if (![self.audience.text isEqual:audience]) {
@@ -330,11 +340,37 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     LWUpdateText(self.summary, channel.podcastSummary);
     self.audience.text = audience;
     self.retry.hidden = hideRetry;
-    if (!rebuild) return;
-    self.actionSource = channel.parseObject;
+    BOOL thumbChanged = self.followed != favorite;
     self.followed = favorite;
+    if (newActions) {
+        [self rebuildActions:playback];
+    } else {
+        /// Only the thumb shows the subscription. The listen button beside it must not flicker.
+        if (thumbChanged && self.thumb) {
+            LWCrossfade(self.thumb);
+            [LWPodcastCover configureThumb:self.thumb favorite:favorite];
+        }
+        if (fetched && self.playback) {
+            [self.listenButton removeAction:self.playback forControlEvents:UIControlEventPrimaryActionTriggered];
+            [self.listenButton addAction:playback forControlEvents:UIControlEventPrimaryActionTriggered];
+            self.playback = playback;
+        }
+    }
+    if (!fetched) return;
+    self.actionSource = channel.parseObject;
+    self.linkTitles = linkTitles;
+    [self rebuildLinks:links];
+}
+
+/**
+ Replaces both buttons after one of them appeared or disappeared.
+ @param playback Action of the listen button, or `nil` without a playable stream.
+ */
+- (void)rebuildActions:(UIAction *)playback {
     for (UIView *view in self.actions.arrangedSubviews) [view removeFromSuperview];
     self.offersPlayback = playback != nil;
+    self.playback = playback;
+    self.listenButton = self.thumb = nil;
     if (playback) {
         /// Both actions share the same target height.
         UIButtonConfiguration *config = self.actionConfiguration;
@@ -347,12 +383,23 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         width.active = YES;
         [listenButton.heightAnchor constraintGreaterThanOrEqualToConstant:LWFollowEdge].active = YES;
         [self.actions addArrangedSubview:listenButton];
+        self.listenButton = listenButton;
     }
-    if (favorites) [self.actions addArrangedSubview:self.followButton];
+    if (self.favorites) {
+        self.thumb = self.followButton;
+        [self.actions addArrangedSubview:self.thumb];
+    }
     [self updateButtonColors];
     self.actions.hidden = self.actions.superview.hidden = !self.actions.arrangedSubviews.count;
+}
+
+/**
+ Fills the group with the destinations of the fetched podcast.
+ @param links Web actions in display order. The group disappears without any.
+ */
+- (void)rebuildLinks:(NSArray<UIAction *> *)links {
     for (UIView *view in self.links.arrangedSubviews) [view removeFromSuperview];
-    for (UIAction *link in channel.podcastLinks) {
+    for (UIAction *link in links) {
         if (self.links.arrangedSubviews.count) {
             /// Use a physical pixel for the divider on all display scales.
             UIView *separator = UIView.new;
