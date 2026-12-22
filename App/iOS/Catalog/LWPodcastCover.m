@@ -20,6 +20,8 @@ static const CGFloat LWGap = LWRing;
 static const CGFloat LWWordInset = 8;
 /// Type and symbol sizes follow the cover rather than determining the height of the marks.
 static const CGFloat LWWordSize = 13;
+/// Keep the lettering legible on the smaller list and three-column covers.
+static const CGFloat LWMinimumWordSize = 11;
 /// The thumb remains smaller than the colored disc.
 static const CGFloat LWThumbSize = 16;
 /// The cover corners match the inset Mac artwork.
@@ -92,7 +94,11 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     _word = UILabel.new;
     _word.textAlignment = NSTextAlignmentCenter;
     _word.textColor = UIColor.whiteColor;
-    [_capsule addSubview:_word];
+    _word.numberOfLines = 0;
+    _word.lineBreakMode = NSLineBreakByWordWrapping;
+    UIView *fill = UIView.new;
+    [_capsule addSubview:fill];
+    [fill addSubview:_word];
     [self addSubview:_capsule];
     _disc = UIView.new;
     _thumb = UIImageView.new;
@@ -130,12 +136,13 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
  */
 - (void)placeRing:(UIView *)ring frame:(CGRect)rect fill:(UIColor *)fill scale:(CGFloat)scale {
     ring.frame = rect;
-    ring.layer.cornerRadius = rect.size.height / 2;
+    /// Wrapped words grow vertically while keeping the original end radii.
+    ring.layer.cornerRadius = (LWShapeHeight / 2 + LWRing) * scale;
     ring.backgroundColor = self.superview.backgroundColor ?: UIColor.systemGroupedBackgroundColor;
     /// The mark is inset equally on all sides, leaving the backdrop visible.
     UIView *mark = ring.subviews.firstObject;
     mark.frame = CGRectInset(ring.bounds, LWRing * scale, LWRing * scale);
-    mark.layer.cornerRadius = CGRectGetHeight(mark.bounds) / 2;
+    mark.layer.cornerRadius = LWShapeHeight * scale / 2;
     mark.clipsToBounds = YES;
     mark.backgroundColor = fill;
     mark.layer.borderWidth = LWOutline * scale;
@@ -148,8 +155,9 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     /// A larger detail cover keeps the same mark size as the catalog.
-    CGFloat scale = MIN(CGRectGetWidth(self.bounds), LWMaximumBadgeEdge) / LWReferenceEdge;
-    if (scale <= 0) return;
+    CGFloat edge = CGRectGetWidth(self.bounds);
+    if (edge <= 0) return;
+    CGFloat scale = MAX(LWMinimumWordSize / LWWordSize, MIN(edge, LWMaximumBadgeEdge) / LWReferenceEdge);
     self.artwork.frame = self.bounds;
     self.artwork.layer.cornerRadius = LWCornerRadius * scale;
     /// Both shapes share the outer diameter and top coordinate.
@@ -165,11 +173,19 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     }
     if (!self.capsule.hidden) {
         self.word.font = [UIFont boldSystemFontOfSize:LWWordSize * scale];
-        /// Text determines the capsule's width only.
-        CGFloat width = ceil(self.word.intrinsicContentSize.width) + 2 * (LWWordInset + LWRing) * scale;
-        /// Changing appearance replaces both the rim and fill.
+        /// Measure the actual localized capitals after reserving the thumb, gap, ring and padding.
+        CGFloat padding = LWWordInset * scale;
+        CGFloat inset = padding + LWRing * scale;
+        CGFloat available = MAX(1, floor(right - 2 * inset));
+        CGFloat textWidth = MIN(available, ceil([self.word.text sizeWithAttributes:@{NSFontAttributeName: self.word.font}].width));
+        CGSize text = [self.word sizeThatFits:CGSizeMake(textWidth, CGFLOAT_MAX)];
+        CGFloat width = textWidth + 2 * inset;
+        CGFloat height = MAX(diameter, MIN(edge - top, ceil(text.height) + 4 * LWRing * scale));
         UIColor *fill = LWStateFill(self.state, self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
-        [self placeRing:self.capsule frame:CGRectMake(right - width, top, width, diameter) fill:fill scale:scale];
+        [self placeRing:self.capsule frame:CGRectMake(right - width, top, width, height) fill:fill scale:scale];
+        CGFloat innerHeight = CGRectGetHeight(self.word.superview.bounds);
+        CGFloat textHeight = MIN(ceil(text.height), innerHeight - 2 * LWOutline * scale);
+        self.word.frame = CGRectMake(padding, (innerHeight - textHeight) / 2, textWidth, textHeight);
     }
 }
 

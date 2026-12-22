@@ -5,6 +5,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Scrollable podcast metadata and available actions for one persistent catalog identity.
 @interface LWPodcastDetailsViewController : UIViewController
 
+/// The presenting catalog advances this value when fresh artwork can be retried.
+@property (nonatomic) NSUInteger artworkRevision;
+
 /// The selected identifier survives filtering and reordering in the presenting grid.
 @property (nonatomic, readonly) NSString *channelID;
 

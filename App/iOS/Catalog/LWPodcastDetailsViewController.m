@@ -1,6 +1,7 @@
 #import "LWPodcastDetailsViewController.h"
 #import "LWPodcastPresentation.h"
 #import "LWPodcastCover.h"
+#import "LWArtworkView.h"
 
 /// Layout measurements from the 393 point sheet in mockups 06 and 25.
 static const CGFloat LWDetailEdge = 195;
@@ -173,6 +174,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 - (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite listen:(LWPodcastActionProvider)listen follow:(LWPodcastActionProvider)follow {
     self.channelID = channel.channelId;
     [self loadViewIfNeeded];
+    self.cover.artwork.revision = self.artworkRevision;
     [self.cover showChannel:channel favorite:favorite];
     self.cover.isAccessibilityElement = self.cover.marks.length > 0;
     self.cover.accessibilityLabel = self.cover.marks;

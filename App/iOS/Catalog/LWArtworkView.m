@@ -13,6 +13,8 @@ static const CGFloat LWPlaceholderSize = 44;
 @interface LWArtworkView ()
 /// Current sources in quality order. Empty on reuse or for a missing image.
 @property (nonatomic, copy) NSArray<NSURL *> *sources;
+/// The revision that exhausted all sources, absent while loading or showing a cover.
+@property (nonatomic, strong) NSNumber *failedRevision;
 /// Identity of this binding, including when a cell cycles back to the same URL.
 @property (nonatomic, strong) NSObject *binding;
 /// The current transfer or `nil` after completion or reuse.
@@ -72,7 +74,11 @@ static const CGFloat LWPlaceholderSize = 44;
             [sources addObject:url];
         }
     }
-    if (channel && [self.sources isEqualToArray:sources]) return;
+    if (channel && [self.sources isEqualToArray:sources]) {
+        /// An active or successful binding survives every counter change and refresh.
+        if (!self.failedRevision || self.failedRevision.unsignedIntegerValue == self.revision) return;
+    }
+    self.failedRevision = nil;
     [self.transfer cancel];
     self.transfer = nil;
     self.binding = NSObject.new;
@@ -81,6 +87,7 @@ static const CGFloat LWPlaceholderSize = 44;
     self.backgroundColor = UIColor.tertiarySystemFillColor;
     self.tintColor = UIColor.secondaryLabelColor;
     self.image = [UIImage systemImageNamed:@"mic.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWPlaceholderSize]];
+    if (!sources.count) return;
     [self loadSourceAtIndex:0];
 }
 
@@ -89,7 +96,10 @@ static const CGFloat LWPlaceholderSize = 44;
  @param index Zero-based source position. Exhaustion leaves the placeholder in place.
  */
 - (void)loadSourceAtIndex:(NSUInteger)index {
-    if (index >= self.sources.count) return;
+    if (index >= self.sources.count) {
+        self.failedRevision = @(self.revision);
+        return;
+    }
     /// This URL is immutable even if a refresh replaces the underlying Parse object.
     NSURL *url = self.sources[index];
     /// Cached images can be displayed in the same layout pass.

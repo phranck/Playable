@@ -19,25 +19,33 @@ typedef NS_ENUM(NSInteger, LWCatalogScope) {
 static const CGFloat LWFilterInset = 13;
 /// The reference segmented control is 123 pixels tall at threefold scale.
 static const CGFloat LWFilterHeight = 41;
-/// At threefold scale, mockup 01b leaves 34 pixels on either side of two 529 pixel covers.
-static const CGFloat LWGridInset = 34.0 / 3;
-/// The right cover begins at pixel 616, leaving 53 pixels for the gutter and badge overhang.
-static const CGFloat LWGridGap = 53.0 / 3;
+/// Equal margins and gutters leave three 115 point covers in the 393 point reference.
+static const CGFloat LWGridInset = 12;
+/// Each gutter clears the neighboring cover's outer favorite mark.
+static const CGFloat LWGridGap = LWGridInset;
 /// Top breathing room above the first row accommodates the badge overhang.
 static const CGFloat LWGridTop = 26;
-/// The caption plus this gap gives the reference row pitch of 232 points.
+/// Keep the next row's badge away from the previous caption.
 static const CGFloat LWRowGap = 12;
-/// The grid keeps two columns in both orientations.
-static const NSInteger LWColumns = 2;
+/// The grid keeps three columns in both orientations.
+static const NSInteger LWColumns = 3;
+/// A missing preference or `NO` selects the grid. `YES` selects one row per podcast.
+static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// A single UIKit section preserves the shared ordering without introducing headings or empty slots.
 @interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
 /// Only this manager's published results may replace the displayed rows.
 @property (nonatomic, strong) LWChannelManager *catalog;
-/// Source for the passive favorite mark. Never consulted before a successful list arrives.
+/// The scene supplies its session owner. Offline previews supply a detached one.
 @property (nonatomic, strong) LWUserManager *users;
 /// The scene handles retries through its existing session path.
 @property (nonatomic, copy) dispatch_block_t refresh;
+/// Only explicit layout changes write to this store. Previews leave it unset.
+@property (nonatomic, strong) NSUserDefaults *defaults;
+/// Both presentations share the same collection, ordered rows and filter.
+@property (nonatomic) BOOL showsList;
+/// Only fresh catalog publications allow failed artwork to try the same sources again.
+@property (nonatomic) NSUInteger artworkRevision;
 /// Local scope selection, independent of any future tab's scroll position.
 @property (nonatomic, strong) UISegmentedControl *filter;
 /// A persistent retry action between the filter and existing content, hidden until a refresh fails.
@@ -59,12 +67,18 @@ static const NSInteger LWColumns = 2;
 @implementation LWCatalogViewController
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager refresh:(dispatch_block_t)refresh {
+    return [self initWithCatalog:catalog userManager:userManager defaults:NSUserDefaults.standardUserDefaults refresh:refresh];
+}
+
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager defaults:(NSUserDefaults *)defaults refresh:(dispatch_block_t)refresh {
     self = [super initWithNibName:nil bundle:nil];
     if (!self) return nil;
+    _defaults = defaults;
+    _showsList = [defaults boolForKey:LWListPreference];
     _catalog = catalog;
     _users = userManager;
     _refresh = [refresh copy];
-    _failed = catalog.lastError != nil;
+    _failed = catalog.lastError != nil || userManager.sessionRecoveryError != nil;
     _rows = @[];
     self.title = [NSBundle.mainBundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
@@ -84,6 +98,8 @@ static const NSInteger LWColumns = 2;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
+    [self updateLayoutButton];
     self.filter = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"On Air", @"Playable podcasts"), NSLocalizedString(@"All Podcasts", @"Complete catalog")]];
     self.filter.selectedSegmentIndex = LWCatalogScopeAll;
     [self.filter addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventValueChanged];
@@ -132,6 +148,30 @@ static const NSInteger LWColumns = 2;
     [self render];
 }
 
+/// The symbol and VoiceOver label always describe the destination of the next tap.
+- (void)updateLayoutButton {
+    UIBarButtonItem *button = self.navigationItem.rightBarButtonItem;
+    button.image = [UIImage systemImageNamed:self.showsList ? @"square.grid.3x3" : @"list.bullet"];
+    button.accessibilityLabel = self.showsList ? NSLocalizedString(@"Show Grid", @"Switch the podcast list to a grid")
+                                               : NSLocalizedString(@"Show List", @"Switch the podcast grid to a list");
+}
+
+/// Change only the layout metrics. Preserve the current scope, playback actions and detail identity.
+- (void)toggleLayout {
+    [self.view layoutIfNeeded];
+    NSIndexPath *anchor = [self.grid.indexPathsForVisibleItems sortedArrayUsingSelector:@selector(compare:)].firstObject;
+    CGFloat offset = self.grid.contentOffset.y;
+    CGFloat displacement = anchor ? [self.grid layoutAttributesForItemAtIndexPath:anchor].frame.origin.y - offset : 0;
+    self.showsList = !self.showsList;
+    [self.defaults setBool:self.showsList forKey:LWListPreference];
+    [self updateLayoutButton];
+    [self.grid.collectionViewLayout invalidateLayout];
+    [self.grid layoutIfNeeded];
+    if (anchor && offset > 0) [self restoreAnchor:anchor displacement:displacement];
+    [self.grid layoutIfNeeded];
+    [self bindVisibleCellsForIdentifier:nil];
+}
+
 /// Recompute cell height when Dynamic Type changes while this view is mounted.
 - (void)textSizeChanged {
     [self.grid.collectionViewLayout invalidateLayout];
@@ -153,9 +193,18 @@ static const NSInteger LWColumns = 2;
 /// The first retry replaces the empty view with progress. A refresh retains its warning until success.
 - (void)requestRefresh {
     if (self.retrying) return;
+    if (self.users.isRecoveringSession) {
+        [self.grid.refreshControl endRefreshing];
+        return;
+    }
     self.retrying = YES;
     self.warning.enabled = NO;
     if (!self.catalog.liveChannels) [self render];
+    if (self.users.sessionRecoveryError) {
+        // The scene loads the catalog after the replacement guest is accepted.
+        [self.users retrySessionRecovery];
+        return;
+    }
     self.refresh();
 }
 
@@ -164,8 +213,8 @@ static const NSInteger LWColumns = 2;
  @param note Publication from this controller's catalog only.
  */
 - (void)loaded:(NSNotification *)note {
-    self.failed = self.catalog.lastError != nil;
-    [self finishAttempt];
+    self.failed = self.catalog.lastError != nil || self.users.sessionRecoveryError != nil;
+    [self finishAttemptWithFreshCatalog:self.catalog.lastError == nil];
 }
 
 /**
@@ -178,16 +227,20 @@ static const NSInteger LWColumns = 2;
 
 - (void)loadingFailed {
     self.failed = YES;
-    [self finishAttempt];
+    [self finishAttemptWithFreshCatalog:NO];
 }
 
-/// Never invalidate the current grid for a failed fetch. The header alone changes height.
-- (void)finishAttempt {
+/**
+ A failed request changes the header alone if a catalog is already visible.
+ @param fresh Whether new rows arrived, even if an independent session failure is still pending.
+ */
+- (void)finishAttemptWithFreshCatalog:(BOOL)fresh {
     self.retrying = NO;
+    if (fresh) self.artworkRevision++;
     if (!self.isViewLoaded) return;
     [self.grid.refreshControl endRefreshing];
     self.warning.enabled = YES;
-    if (self.failed && self.catalog.liveChannels) {
+    if (!fresh && self.catalog.liveChannels) {
         self.warning.hidden = NO;
         return;
     }
@@ -206,13 +259,21 @@ static const NSInteger LWColumns = 2;
     }
     /// An absent identifier means the current user's subscriptions changed together.
     NSString *identifier = note.userInfo[kUserInfoChannelIdKey];
+    [self bindVisibleCellsForIdentifier:identifier];
+    if (!identifier || [identifier isEqual:self.details.channelID]) [self updateDetails];
+}
+
+/**
+ Refreshes on-screen metadata without replacing cells or changing their positions.
+ @param identifier Updated podcast, or `nil` to update the entire viewport.
+ */
+- (void)bindVisibleCellsForIdentifier:(NSString *)identifier {
     for (LWPodcastCell *cell in self.grid.visibleCells) {
         if (identifier && ![identifier isEqual:cell.accessibilityIdentifier]) continue;
         /// The cell can have moved since its last dequeue.
         NSIndexPath *path = [self.grid indexPathForCell:cell];
         if (path && path.item < self.rows.count) [self configureCell:cell channel:self.rows[path.item]];
     }
-    if (!identifier || [identifier isEqual:self.details.channelID]) [self updateDetails];
 }
 
 /// Read the published sections together. A missing result is distinct from a successful empty catalog.
@@ -279,8 +340,18 @@ static const NSInteger LWColumns = 2;
     [self.view layoutIfNeeded];
     /// Clamp a moved anchor near the bottom to the new scrollable extent.
     NSIndexPath *path = [NSIndexPath indexPathForItem:destination inSection:0];
-    /// A moved item can belong to either column in the destination row.
-    CGFloat target = [self.grid layoutAttributesForItemAtIndexPath:path].frame.origin.y - displacement;
+    [self restoreAnchor:path displacement:displacement];
+}
+
+/**
+ Keeps the anchor visible even if the new row is shorter than the clipped part of the old one.
+ @param path Surviving item in the new layout.
+ @param displacement Previous row top relative to the visible viewport.
+ */
+- (void)restoreAnchor:(NSIndexPath *)path displacement:(CGFloat)displacement {
+    CGRect frame = [self.grid layoutAttributesForItemAtIndexPath:path].frame;
+    if (-displacement >= CGRectGetHeight(frame)) displacement = 0;
+    CGFloat target = CGRectGetMinY(frame) - displacement;
     /// Never manufacture overscroll for short lists.
     CGFloat limit = self.grid.contentSize.height - CGRectGetHeight(self.grid.bounds);
     self.grid.contentOffset = CGPointMake(0, MAX(0, MIN(limit, target)));
@@ -292,6 +363,7 @@ static const NSInteger LWColumns = 2;
     /// Lookup ignores the current filter and follows the original catalog identity.
     LWChannel *channel = [self.catalog loadedChannelWithId:self.details.channelID];
     if (channel) {
+        self.details.artworkRevision = self.artworkRevision;
         [self.details showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel] listen:self.listenAction follow:self.favoriteAction];
     } else if (self.navigationController.topViewController == self.details) {
         [self.navigationController popViewControllerAnimated:YES];
@@ -304,7 +376,8 @@ static const NSInteger LWColumns = 2;
  @param channel Published podcast at the cell's current position.
  */
 - (void)configureCell:(LWPodcastCell *)cell channel:(LWChannel *)channel {
-    [cell showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel]];
+    [cell showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel]
+                 list:self.showsList revision:self.artworkRevision];
 }
 
 /// The single section contains exactly the current filter's rows.
@@ -314,11 +387,12 @@ static const NSInteger LWColumns = 2;
 
 /// Width comes from the safe viewport after rotation. Height includes both scalable captions.
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
-    /// Round down to a physical pixel so UIKit always fits the second item.
-    CGFloat scale = MAX(1, collectionView.traitCollection.displayScale);
     /// The safe area already excludes any landscape sensor housing.
-    CGFloat available = CGRectGetWidth(collectionView.bounds) * scale - (2 * LWGridInset + LWGridGap) * scale;
-    CGFloat edge = MAX(1, floor(available / LWColumns) / scale);
+    CGFloat available = MAX(1, CGRectGetWidth(collectionView.bounds) - 2 * LWGridInset);
+    if (self.showsList) return CGSizeMake(available, [LWPodcastCell listHeightForTraits:collectionView.traitCollection]);
+    /// Round down to a physical pixel so the last column always fits.
+    CGFloat scale = MAX(1, collectionView.traitCollection.displayScale);
+    CGFloat edge = MAX(1, floor((available - (LWColumns - 1) * LWGridGap) * scale / LWColumns) / scale);
     return CGSizeMake(edge, edge + [LWPodcastCell captionHeightForTraits:collectionView.traitCollection]);
 }
 
@@ -330,7 +404,12 @@ static const NSInteger LWColumns = 2;
     return cell;
 }
 
-/// Keep selection transient. Returning from details restores the same grid instance and filter.
+/// UIKit may prepare a cell before a live count, subscription or layout changes.
+- (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.item < self.rows.count) [self configureCell:(LWPodcastCell *)cell channel:self.rows[indexPath.item]];
+}
+
+/// Keep selection transient. Returning from details restores the same collection and filter.
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [collectionView deselectItemAtIndexPath:indexPath animated:NO];
     /// Keep the selected object independent of later index changes.
@@ -338,6 +417,7 @@ static const NSInteger LWColumns = 2;
     /// The navigation stack owns the page while visible.
     LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
     self.details = details;
+    details.artworkRevision = self.artworkRevision;
     [details showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel] listen:self.listenAction follow:self.favoriteAction];
     [self.navigationController pushViewController:details animated:YES];
 }
