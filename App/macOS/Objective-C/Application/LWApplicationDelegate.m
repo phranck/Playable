@@ -146,6 +146,7 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 
     [self setupParse];
     [self setupNotifications];
+    [self setupCatalog];
 
     [NSApp populateMainMenu];
 
@@ -781,18 +782,24 @@ continueUserActivity:(NSUserActivity *)userActivity
     }
 }
 
-- (void)setupParse {
-    let parseConfiguration = [ParseClientConfiguration configurationWithBlock:^(id<ParseMutableClientConfiguration> configuration) {
-        configuration.applicationId = LWBackendSwitch.applicationId;
-        configuration.clientKey     = LWBackendSwitch.clientKey;
-        configuration.server        = LWBackendSwitch.serverUrl;
-        LWLog(@"using parse server: %@", configuration.server);
+// Only the Mac remembers the toolbar selection and preloads covers at the grid's display size.
+- (void)setupCatalog {
+    let manager = LWChannelManager.sharedManager;
+    manager.channelFilterCriteria = NSUserDefaults.standardUserDefaults.channelFilterCriteria;
+    let center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:LWDidChangeChannelFilterCriteriaNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        NSUserDefaults.standardUserDefaults.channelFilterCriteria = manager.channelFilterCriteria;
     }];
-    [Parse initializeWithConfiguration:parseConfiguration];
+    [center addObserverForName:LWCatalogDidFinishLoadingNotification object:manager queue:nil usingBlock:^(NSNotification *note) {
+        if (manager.lastError) return;
+        for (LWChannel *channel in manager.liveChannels) {
+            [NSImage cacheCoverOfChannelInBackground:channel drawnAt:kGridItemWidth];
+        }
+    }];
+}
 
-    if (!PFUser.currentUser) {
-        [PFUser enableAutomaticUser];
-    }
+- (void)setupParse {
+    if (![LWUserManager.sharedManager configureBackend]) return;
 
     if ([PFAnonymousUtils isLinkedWithUser:[PFUser currentUser]]) {
         [PFUser.currentUser fetchInBackground];

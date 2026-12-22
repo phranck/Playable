@@ -992,9 +992,6 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 
 - (void)handleSubscribeActionForGridItem:(LWChannelGridItem *)gridItem {
     [PFUser.currentUser toggleSubscriptionForChannel:gridItem.channel];
-
-    let nc = NSNotificationCenter.defaultCenter;
-    [nc postNotificationName:LWChannelSubscriptionUpdatedNotification object:gridItem.channel];
 }
 
 // MARK: - LWChannelGridItemDetailViewDelegate

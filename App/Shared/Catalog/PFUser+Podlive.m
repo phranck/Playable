@@ -5,6 +5,8 @@
 
 #import "PFUser+Podlive.h"
 #import "LWChannel.h"
+#import "LWCatalogNotifications.h"
+#import "Macros.h"
 
 @implementation PFUser (Podlive)
 
@@ -34,6 +36,7 @@
     // network allows, including after the app has been quit and opened again, whereas a background
     // save simply fails and leaves the screen saying something the server never heard.
     [self saveEventually];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
 }
 
 @end

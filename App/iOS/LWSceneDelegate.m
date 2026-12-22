@@ -1,10 +1,14 @@
 #import <UIKit/UIKit.h>
+#import "LWUserManager.h"
+#import "LWChannelManager.h"
 
 /// Owns the root navigation stack for the connected iPhone scene.
 @interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
 
 /// The scene retains its window through this delegate. It is `nil` until connection.
 @property (nonatomic, strong, nullable) UIWindow *window;
+@property (nonatomic) BOOL foreground;
+@property (nonatomic) BOOL preparingSession;
 
 @end
 
@@ -34,6 +38,47 @@
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = navigation;
     [self.window makeKeyAndVisible];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionRecovered:)
+                                              name:LWUserSessionRecoveredNotification object:nil];
+}
+
+// The app supports one scene. Parse keeps the current user across scene disconnections.
+- (void)sceneWillEnterForeground:(UIScene *)scene {
+    self.foreground = YES;
+    static dispatch_once_t onceToken;
+    static BOOL configured;
+    dispatch_once(&onceToken, ^{
+        configured = [LWUserManager.sharedManager configureBackend];
+    });
+    if (!configured || self.preparingSession) return;
+
+    self.preparingSession = YES;
+    [LWUserManager.sharedManager prepareSessionWithCompletion:^(NSError *error) {
+        self.preparingSession = NO;
+        if (!self.foreground) return;
+        if (error && [LWUserManager.sharedManager recoverFromInvalidSessionError:error]) return;
+        // The public list is still useful if a guest save or subscription refresh failed offline.
+        [self loadCatalog];
+    }];
+}
+
+- (void)sessionRecovered:(NSNotification *)note {
+    if (self.foreground) [self loadCatalog];
+}
+
+- (void)loadCatalog {
+    [LWChannelManager.sharedManager startListening];
+    [LWChannelManager.sharedManager refreshWithCompletion:nil];
+}
+
+- (void)sceneDidEnterBackground:(UIScene *)scene {
+    self.foreground = NO;
+    [LWChannelManager.sharedManager stopListening];
+}
+
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    [self sceneDidEnterBackground:scene];
+    [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
 @end

@@ -9,6 +9,24 @@
 /* Begin PBXBuildFile section */
 		04AA6E748C6E9134A9A4E252 /* LWStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = 27749F07BD7C7061326E6822 /* LWStatusItemController.m */; };
 		14007EC7596BFFEF6B4405CB /* LWPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* LWPlayerTint.m */; };
+		162000000000000000000001 /* LWChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F27A1E8582E500F5B394 /* LWChannel.m */; };
+		162000000000000000000002 /* LWChannel+Convenience.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */; };
+		162000000000000000000003 /* LWChannelManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958801EAA4C5200B564CB /* LWChannelManager.m */; };
+		162000000000000000000004 /* LWUserManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FDEFB89D1E858EB9000AD128 /* LWUserManager.m */; };
+		162000000000000000000005 /* PFUser+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAE07141EDF0DE6009E5A2D /* PFUser+Podlive.m */; };
+		162000000000000000000006 /* LWBackendSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = 533CCE39E685366D560BF093 /* LWBackendSwitch.m */; };
+		162000000000000000000007 /* LWLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */; };
+		162000000000000000000008 /* LWCatalogNotifications.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */; };
+		162000000000000000000009 /* ParseObjC in Frameworks */ = {isa = PBXBuildFile; productRef = 31B98C7D6501C2E4CC106A4A /* ParseObjC */; };
+		162000000000000000000011 /* LWChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F27A1E8582E500F5B394 /* LWChannel.m */; };
+		162000000000000000000012 /* LWChannel+Convenience.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */; };
+		162000000000000000000013 /* LWChannelManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958801EAA4C5200B564CB /* LWChannelManager.m */; };
+		162000000000000000000014 /* LWUserManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FDEFB89D1E858EB9000AD128 /* LWUserManager.m */; };
+		162000000000000000000015 /* PFUser+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAE07141EDF0DE6009E5A2D /* PFUser+Podlive.m */; };
+		162000000000000000000016 /* LWBackendSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = 533CCE39E685366D560BF093 /* LWBackendSwitch.m */; };
+		162000000000000000000017 /* LWLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */; };
+		162000000000000000000018 /* LWCatalogNotifications.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */; };
+		162000000000000000000019 /* ParseObjC in Frameworks */ = {isa = PBXBuildFile; productRef = 31B98C7D6501C2E4CC106A4A /* ParseObjC */; };
 		176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = 19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */; };
 		1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */; };
 		1D65F6D573E02BE47B9A6235 /* LWToolbarSearchControlTests.m in Sources */ = {isa = PBXBuildFile; fileRef = B4BB027A4B520846999A3651 /* LWToolbarSearchControlTests.m */; };
@@ -126,6 +144,8 @@
 		FD7792F61FD5E105006D2D62 /* NSApplication+MainMenu.m in Sources */ = {isa = PBXBuildFile; fileRef = FD7792F51FD5E105006D2D62 /* NSApplication+MainMenu.m */; };
 		FD7E632B1EDF57D20011BE89 /* NSFont+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FD7E63291EDF57D20011BE89 /* NSFont+Podlive.m */; };
 		FD888AA130D9EE20000F2225 /* LWSpectrumStyleTests.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */; };
+		FD888AB030D9F05D000F2225 /* LWCatalogNotifications.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */; };
+		FD888AB330D9F085000F2225 /* LWUserManager+Avatar.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AB230D9F085000F2225 /* LWUserManager+Avatar.m */; };
 		FD88D1411EE80CCF00875AD5 /* LWApplicationDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = FD88D1401EE80CCF00875AD5 /* LWApplicationDelegate.m */; };
 		FD88DB3D1F02A4B300B0215A /* LWChannelGridItemView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD88DB3C1F02A4B300B0215A /* LWChannelGridItemView.m */; };
 		FDA1B0031EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = FDA1B0021EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m */; };
@@ -351,6 +371,11 @@
 		FD859FED1E9410420089CD34 /* LWPlayerVolumeControl.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWPlayerVolumeControl.m; sourceTree = "<group>"; };
 		FD888A6B30D9E662000F2225 /* Playable.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Playable.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWSpectrumStyleTests.m; sourceTree = "<group>"; };
+		FD888AA730D9EFF1000F2225 /* PlayableTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlayableTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FD888AAE30D9F05D000F2225 /* LWCatalogNotifications.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWCatalogNotifications.h; sourceTree = "<group>"; };
+		FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWCatalogNotifications.m; sourceTree = "<group>"; };
+		FD888AB130D9F085000F2225 /* LWUserManager+Avatar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LWUserManager+Avatar.h"; sourceTree = "<group>"; };
+		FD888AB230D9F085000F2225 /* LWUserManager+Avatar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "LWUserManager+Avatar.m"; sourceTree = "<group>"; };
 		FD88D13F1EE80CCF00875AD5 /* LWApplicationDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWApplicationDelegate.h; sourceTree = "<group>"; };
 		FD88D1401EE80CCF00875AD5 /* LWApplicationDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWApplicationDelegate.m; sourceTree = "<group>"; };
 		FD88DB3B1F02A4B300B0215A /* LWChannelGridItemView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWChannelGridItemView.h; sourceTree = "<group>"; };
@@ -422,6 +447,7 @@
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
+		FD888AA830D9EFF1000F2225 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -450,6 +476,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				162000000000000000000009 /* ParseObjC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FD888AA430D9EFF1000F2225 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				162000000000000000000019 /* ParseObjC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -593,8 +628,7 @@
 				47954791A5F49BDB7B6CCDF1 /* EXTScope.h */,
 				4B744150989E414D1893B8B8 /* metamacros.h */,
 			);
-			name = libextobjc;
-			path = Vendor/libextobjc;
+			path = libextobjc;
 			sourceTree = "<group>";
 		};
 		CFEED1272E0C53525AA8DF82 /* Design */ = {
@@ -630,6 +664,8 @@
 				FD5FEE7A1E83B716002AC2A7 /* LWUserInfoView.m */,
 				FD5FEE751E83B251002AC2A7 /* LWUserInfoViewController.h */,
 				FD5FEE761E83B251002AC2A7 /* LWUserInfoViewController.m */,
+				FD888AB130D9F085000F2225 /* LWUserManager+Avatar.h */,
+				FD888AB230D9F085000F2225 /* LWUserManager+Avatar.m */,
 			);
 			path = Authentication;
 			sourceTree = "<group>";
@@ -695,15 +731,6 @@
 			path = LWPreferencesWindowController;
 			sourceTree = "<group>";
 		};
-		FD4D695E305BF2C900330847 /* LWLiveQueryClient */ = {
-			isa = PBXGroup;
-			children = (
-				FD4D695C305BF2C900330847 /* LWLiveQueryClient.h */,
-				FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */,
-			);
-			path = LWLiveQueryClient;
-			sourceTree = "<group>";
-		};
 		FD634CCB1EF1EDA6006243A4 /* Fonts */ = {
 			isa = PBXGroup;
 			children = (
@@ -718,20 +745,11 @@
 			path = Fonts;
 			sourceTree = "<group>";
 		};
-		FD6C8A8221D6448F00EAF6DD /* Macros */ = {
-			isa = PBXGroup;
-			children = (
-				FD6C8A8321D644A100EAF6DD /* Macros.h */,
-			);
-			path = Macros;
-			sourceTree = "<group>";
-		};
 		FD6C8A8721D6476400EAF6DD /* Classes */ = {
 			isa = PBXGroup;
 			children = (
 				DDFA5CE5E9B2407FAE9266EF /* LWToolbarActionButton */,
 				FD34550B21D676FB00014909 /* LWImageCache */,
-				FD4D695E305BF2C900330847 /* LWLiveQueryClient */,
 				FD34550C21D6770900014909 /* LWNavigationController */,
 				FD34551021D6771800014909 /* LWPreferencesWindowController */,
 				1DB3894754739E0BADA8CEBE /* LWContentUnavailableView */,
@@ -801,6 +819,9 @@
 			isa = PBXGroup;
 			children = (
 				139397E2ED8FFACEF8DF20EC /* AppIcon.icon */,
+				FD888AA230D9EFC6000F2225 /* Catalog */,
+				FD6C8A8321D644A100EAF6DD /* Macros.h */,
+				CA11426F84B7C4751689BA6A /* libextobjc */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -819,17 +840,37 @@
 			isa = PBXGroup;
 			children = (
 				AD2749B586E7DFEE66B6E9E8 /* macOS */,
+				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		FD888AA230D9EFC6000F2225 /* Catalog */ = {
+			isa = PBXGroup;
+			children = (
+				FD95F2791E8582E500F5B394 /* LWChannel.h */,
+				FD95F27A1E8582E500F5B394 /* LWChannel.m */,
+				FD2958781EAA2ACF00B564CB /* LWChannel+Convenience.h */,
+				FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */,
+				FD29587F1EAA4C5200B564CB /* LWChannelManager.h */,
+				FD2958801EAA4C5200B564CB /* LWChannelManager.m */,
+				FDEFB89C1E858EB9000AD128 /* LWUserManager.h */,
+				FDEFB89D1E858EB9000AD128 /* LWUserManager.m */,
+				FDAE07131EDF0DE6009E5A2D /* PFUser+Podlive.h */,
+				FDAE07141EDF0DE6009E5A2D /* PFUser+Podlive.m */,
+				35A9C9DE41FFBB6A5B2FB153 /* LWBackendSwitch.h */,
+				533CCE39E685366D560BF093 /* LWBackendSwitch.m */,
+				FD4D695C305BF2C900330847 /* LWLiveQueryClient.h */,
+				FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */,
+				FD888AAE30D9F05D000F2225 /* LWCatalogNotifications.h */,
+				FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */,
+			);
+			path = Catalog;
 			sourceTree = "<group>";
 		};
 		FD95F2781E8582E500F5B394 /* Model */ = {
 			isa = PBXGroup;
 			children = (
-				FD2958781EAA2ACF00B564CB /* LWChannel+Convenience.h */,
-				FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */,
-				FD95F2791E8582E500F5B394 /* LWChannel.h */,
-				FD95F27A1E8582E500F5B394 /* LWChannel.m */,
 				0BA33E5A23FCE72FB9CE9CF2 /* LWShareLink.h */,
 				16BF39C3468B497E7681B091 /* LWShareLink.m */,
 			);
@@ -858,8 +899,6 @@
 		FDAE07121EDF0DE6009E5A2D /* Parse */ = {
 			isa = PBXGroup;
 			children = (
-				FDAE07131EDF0DE6009E5A2D /* PFUser+Podlive.h */,
-				FDAE07141EDF0DE6009E5A2D /* PFUser+Podlive.m */,
 				7A3E7E53F38D8299F57B9A79 /* PFApplication+MainThreadDockTile.m */,
 			);
 			path = Parse;
@@ -870,8 +909,6 @@
 			children = (
 				FDAE07231EDF0F9D009E5A2D /* LWConstants.h */,
 				FDAE07241EDF0F9D009E5A2D /* LWConstants.m */,
-				35A9C9DE41FFBB6A5B2FB153 /* LWBackendSwitch.h */,
-				533CCE39E685366D560BF093 /* LWBackendSwitch.m */,
 			);
 			path = Constants;
 			sourceTree = "<group>";
@@ -892,17 +929,6 @@
 				B7BE1B20E6FF3C14396A7E2C /* AirPlay */,
 			);
 			path = Player;
-			sourceTree = "<group>";
-		};
-		FDEFB89B1E858EB9000AD128 /* Manager Area */ = {
-			isa = PBXGroup;
-			children = (
-				FD29587F1EAA4C5200B564CB /* LWChannelManager.h */,
-				FD2958801EAA4C5200B564CB /* LWChannelManager.m */,
-				FDEFB89C1E858EB9000AD128 /* LWUserManager.h */,
-				FDEFB89D1E858EB9000AD128 /* LWUserManager.m */,
-			);
-			path = "Manager Area";
 			sourceTree = "<group>";
 		};
 		FDF6427C1E5CC4870005EA72 = {
@@ -927,6 +953,7 @@
 				5899B2BAB773C17958563859 /* PodliveNotificationService.appex */,
 				CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */,
 				FD888A6B30D9E662000F2225 /* Playable.app */,
+				FD888AA730D9EFF1000F2225 /* PlayableTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -939,13 +966,10 @@
 				FDF6429A1E5CC4DA0005EA72 /* Categories */,
 				FDF642B11E5CCCF50005EA72 /* Channel Grid */,
 				FD6C8A8721D6476400EAF6DD /* Classes */,
-				FD6C8A8221D6448F00EAF6DD /* Macros */,
-				FDEFB89B1E858EB9000AD128 /* Manager Area */,
 				FD95F2781E8582E500F5B394 /* Model */,
 				FDE9F01E1E79E15500D27FF6 /* Player */,
 				FD3385221E6B750F007D0D74 /* Preferences */,
 				56479F034E9C012B81E45F9E /* Status Item */,
-				CA11426F84B7C4751689BA6A /* libextobjc */,
 			);
 			path = "Objective-C";
 			sourceTree = "<group>";
@@ -1050,6 +1074,9 @@
 			dependencies = (
 				0461E28BFBC4E25A953F3AC5 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				FD888AA830D9EFF1000F2225 /* Shared */,
+			);
 			name = PodliveTests;
 			productName = PodliveTests;
 			productReference = CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */;
@@ -1093,10 +1120,34 @@
 			);
 			name = Playable;
 			packageProductDependencies = (
+				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 			);
 			productName = Playable;
 			productReference = FD888A6B30D9E662000F2225 /* Playable.app */;
 			productType = "com.apple.product-type.application";
+		};
+		FD888AA630D9EFF1000F2225 /* PlayableTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FD888AAB30D9EFF1000F2225 /* Build configuration list for PBXNativeTarget "PlayableTests" */;
+			buildPhases = (
+				FD888AA330D9EFF1000F2225 /* Sources */,
+				FD888AA430D9EFF1000F2225 /* Frameworks */,
+				FD888AA530D9EFF1000F2225 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				FD888AA830D9EFF1000F2225 /* Shared */,
+			);
+			name = PlayableTests;
+			packageProductDependencies = (
+				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
+			);
+			productName = PlayableTests;
+			productReference = FD888AA730D9EFF1000F2225 /* PlayableTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -1117,6 +1168,9 @@
 						};
 					};
 					FD888A6A30D9E662000F2225 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					FD888AA630D9EFF1000F2225 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -1142,6 +1196,7 @@
 				FD4BF7E01EDC1E9B00BC15E9 /* Podlive */,
 				B6AA36690EB69A87BFDC9FF1 /* PodliveTests */,
 				FD888A6A30D9E662000F2225 /* Playable */,
+				FD888AA630D9EFF1000F2225 /* PlayableTests */,
 			);
 		};
 /* End PBXProject section */
@@ -1184,6 +1239,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				E27271226B4D9898BA4777FC /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FD888AA530D9EFF1000F2225 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1302,9 +1364,11 @@
 				B66ED64B9A1AF512C2494739 /* AboutTokens.swift in Sources */,
 				945425EB13868F7663F1C40E /* AboutContent.swift in Sources */,
 				E4088C0908EE2DEBE8A2E062 /* AboutBackgroundPlayer.swift in Sources */,
+				FD888AB330D9F085000F2225 /* LWUserManager+Avatar.m in Sources */,
 				7D916A3A60B75F582EFF993B /* AboutBackgroundView.swift in Sources */,
 				C38645BF4C8261CF55597229 /* AboutSectionHeading.swift in Sources */,
 				D703F3B0552001C96FE71DE7 /* AboutAcknowledgementsPage.swift in Sources */,
+				FD888AB030D9F05D000F2225 /* LWCatalogNotifications.m in Sources */,
 				7E1E049EC0215E2D7E9FD9F4 /* AboutScene.swift in Sources */,
 				84CBEC08D8B1C2E73C7FF34B /* AboutWindowController.swift in Sources */,
 				7ADBBF4951B829BC59991AF0 /* AboutSidebar.swift in Sources */,
@@ -1324,6 +1388,29 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				162000000000000000000001 /* LWChannel.m in Sources */,
+				162000000000000000000002 /* LWChannel+Convenience.m in Sources */,
+				162000000000000000000003 /* LWChannelManager.m in Sources */,
+				162000000000000000000004 /* LWUserManager.m in Sources */,
+				162000000000000000000005 /* PFUser+Podlive.m in Sources */,
+				162000000000000000000006 /* LWBackendSwitch.m in Sources */,
+				162000000000000000000007 /* LWLiveQueryClient.m in Sources */,
+				162000000000000000000008 /* LWCatalogNotifications.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FD888AA330D9EFF1000F2225 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				162000000000000000000011 /* LWChannel.m in Sources */,
+				162000000000000000000012 /* LWChannel+Convenience.m in Sources */,
+				162000000000000000000013 /* LWChannelManager.m in Sources */,
+				162000000000000000000014 /* LWUserManager.m in Sources */,
+				162000000000000000000015 /* PFUser+Podlive.m in Sources */,
+				162000000000000000000016 /* LWBackendSwitch.m in Sources */,
+				162000000000000000000017 /* LWLiveQueryClient.m in Sources */,
+				162000000000000000000018 /* LWCatalogNotifications.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1648,6 +1735,60 @@
 			};
 			name = Release;
 		};
+		FD888AAC30D9EFF1000F2225 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FD888AAD30D9EFF1000F2225 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		FDF642941E5CC4870005EA72 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1791,6 +1932,15 @@
 			buildConfigurations = (
 				FD888A8130D9E662000F2225 /* Debug */,
 				FD888A8230D9E662000F2225 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FD888AAB30D9EFF1000F2225 /* Build configuration list for PBXNativeTarget "PlayableTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FD888AAC30D9EFF1000F2225 /* Debug */,
+				FD888AAD30D9EFF1000F2225 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

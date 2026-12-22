@@ -17,7 +17,7 @@
 
 #import "LWConstants.h"
 #import "LWChannelManager.h"
-#import "LWUserManager.h"
+#import "LWUserManager+Avatar.h"
 
 #import "LWNotificationCoordinator.h"
 #import "LWPlayer.h"

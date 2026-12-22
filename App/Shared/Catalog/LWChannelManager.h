@@ -3,11 +3,15 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+#import <Foundation/Foundation.h>
+#import "LWCatalogNotifications.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 @class LWChannel;
 
 typedef void(^LWEmptyHandler)(void);
+typedef void(^LWCatalogResultHandler)(NSError *_Nullable error);
 typedef void(^LWChannelHandler)(LWChannel *_Nullable channel);
 
 typedef NS_ENUM(NSInteger, LWChannelListSection) {
@@ -59,6 +63,11 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 /** Closes the LiveQuery connection. */
 - (void)stopListening;
 
+/// Nil liveChannels means the first successful load is still pending. A failed refresh keeps both sections.
+@property (nullable, nonatomic, readonly) NSError *lastError;
+
+/// Fetches once for concurrent callers and delivers the result on the main queue.
+- (void)refreshWithCompletion:(nullable LWCatalogResultHandler)completion;
 - (void)updateWithCompletion:(LWEmptyHandler)completion;
 - (NSDictionary<NSNumber *,NSArray<LWChannel *> *> *_Nullable)channelsForCurrentFilterCriteria;
 - (LWChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;

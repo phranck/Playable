@@ -3,18 +3,20 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Foundation/Foundation.h>
+
 NS_ASSUME_NONNULL_BEGIN
 
 /**
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
- The compiler decides which of the two it is, and there is no setting anywhere that changes either. A
- Debug build talks to staging and anything that ships talks to production. An optimised build meant
+ Playable requires a single staging entry in every configuration. The Mac uses two entries.
+ On the Mac, Debug talks to staging and Release talks to production. An optimized build meant
  for trying the app out is the third case, and `Scripts/install-staging-build.sh` makes it: it builds
  the Release configuration with `PODLIVE_STAGING` defined, which points that one build at staging and
  leaves everything else as it was.
 
- `Parse.plist` carries the credentials for both:
+ The iPhone file contains only the staging entry. The Mac `Parse.plist` has this structure:
 
      <dict>
          <key>Backends</key>
@@ -30,7 +32,7 @@ NS_ASSUME_NONNULL_BEGIN
 
  A build without the file answers nil to all three and says so in the log rather than failing quietly.
  A file still carrying the older shape, where the root is the array of backends alone, is read the
- same way, because the two entries are in the same order either way.
+ same way. The entry count check on iPhone applies to both formats.
  */
 @interface LWBackendSwitch : NSObject
 

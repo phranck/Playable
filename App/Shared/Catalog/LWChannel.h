@@ -27,8 +27,7 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
 - (nullable instancetype)initWithObject:(__kindof PFObject*_Nullable)inParseObject NS_DESIGNATED_INITIALIZER;
 - (nullable instancetype)init NS_UNAVAILABLE;
 
-/// What was fetched for this podcast last. Atomic, because a fetch hands over the next one off the main
-/// thread while the interface reads this one on it.
+/// The manager adopts the latest successful result on the main queue. Cover loaders can read it in the background.
 @property (atomic, readonly) PFObject *_Nonnull parseObject;
 
 /**

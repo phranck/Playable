@@ -15,6 +15,10 @@
  */
 + (nonnull instancetype)podliveRoundedImageView;
 
+/// Invalidates earlier loads and animations, even when the podcast has the same identifier.
+- (nonnull NSObject *)beginCoverRequest;
+/// Checks the identity of the load before applying a cover or a color derived from it.
+- (BOOL)isCurrentCoverRequest:(nonnull NSObject *)request;
 - (void)crossfadeToImage:(nonnull NSImage *)toImage completion:(nullable void (^)(void))completion;
 
 /**

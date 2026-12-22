@@ -287,23 +287,6 @@ const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
 
 
 
-// Push Notifications
-NSString *const LWPushNotificationChannelStateUpdated         = @"LWPushNotificationChannelStateUpdated";
-NSString *const LWPushNotificationChannelListenerCountUpdated = @"LWPushNotificationChannelListenerCountUpdated";
-
-
-// Internal Notifications
-NSString *const LWUserUpdatedNotification                     = @"LWUserUpdatedNotification";
-NSString *const LWChannelSubscriptionUpdatedNotification      = @"LWChannelSubscriptionUpdatedNotification";
-NSString *const LWChannelFollowerCountUpdatedNotification     = @"LWChannelFollowerCountUpdatedNotification";
-
-NSString *const LWLogInSuccessNotification                    = @"LWLogInSuccessNotification";
-NSString *const LWLogInFailureNotification                    = @"LWLogInFailureNotification";
-NSString *const LWSignUpSuccessNotification                   = @"LWSignUpSuccessNotification";
-NSString *const LWSignUpFailureNotification                   = @"LWSignUpFailureNotification";
-NSString *const LWLogOutNotification                          = @"LWLogOutNotification";
-NSString *const LWUserSessionRecoveredNotification          = @"LWUserSessionRecoveredNotification";
-
 
 // Parse Notifications
 NSString *const LWParseRealtimeNotifications                       = @"realtimeNotifications";
@@ -322,20 +305,12 @@ NSString *const LWPlayerErrorPlayingNotification          = @"LWPlayerErrorPlayi
 NSString *const LWPlayerDidChangeAirPlayDestinationNotification = @"LWPlayerDidChangeAirPlayDestinationNotification";
 
 
-// Parse field names
-NSString *const kChannelsKeyPath                           = @"channels";
-NSString *const kUserKeyPath                               = @"user";
-
 
 // userInfo Dictionary Keys
 NSString *const kUserInfoPlayingChannelKey                 = @"playingChannel";
 NSString *const kUserInfoReplacedChannelKey                = @"replacedChannel";
 
-NSString *const kUserInfoChannelIdKey                      = @"channelId";
-// The same name the silent push gives it, so one key means one thing on both routes.
-NSString *const kUserInfoChannelStateKey                   = @"newState";
-NSString *const kUserInfoListenerCountKey                  = @"listenerCount";
-NSString *const kUserInfoFollowerCountKey                  = @"followerCount";
+
 
 
 // main window toolbar item identifiers

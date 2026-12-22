@@ -3,6 +3,8 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Foundation/Foundation.h>
+
 NS_ASSUME_NONNULL_BEGIN
 
 /** What happened to an object that a subscription watches. */
@@ -82,7 +84,7 @@ typedef void (^LWLiveQueryEventHandler)(LWLiveQueryEvent event, NSDictionary<NSS
                     that moment is reported, so this is where a caller catches up. May be nil, and is
                     held like the handler.
  @param handler     Called on the main queue for every change. Held for as long as the subscription
-                    lives, which is until -disconnect, so it must not capture its owner strongly.
+                    lives, including across disconnects, so it must not capture its owner strongly.
  */
 - (void)subscribeToClassName:(NSString *)className
                        where:(nullable NSDictionary<NSString *, id> *)whereClause

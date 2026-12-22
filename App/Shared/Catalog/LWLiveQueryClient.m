@@ -5,6 +5,8 @@
 
 #import "LWLiveQueryClient.h"
 #import "LWBackendSwitch.h"
+#import "EXTScope.h"
+#import "Macros.h"
 
 // The server puts its LiveQuery endpoint on the same host and port as the REST API, so the address is
 // the configured server URL with the scheme swapped for its WebSocket counterpart.

@@ -8,6 +8,29 @@
 #import <XCTest/XCTest.h>
 
 #import "LWPrivateInterfaces.h"
+#import "LWChannel.h"
+#import "NSImageView+Podlive.h"
+
+/// The test controls when the cache, download and fade finish. No window or URL is needed.
+@interface LWDeferredCoverView : NSImageView
+@property (nonatomic, copy) LWImageAsyncPrefetchHandler prefetch;
+@property (nonatomic, copy) LWImageAsyncLoadCompletion download;
+@property (nonatomic, copy) dispatch_block_t finishFade;
+@end
+
+@implementation LWDeferredCoverView
+- (void)loadCover:(LWChannel *)channel drawnAt:(CGFloat)edge placeholder:(NSImage *)placeholder
+         prefetch:(LWImageAsyncPrefetchHandler)prefetch completion:(LWImageAsyncLoadCompletion)completion {
+    self.prefetch = prefetch;
+    self.download = completion;
+    prefetch(placeholder);
+}
+
+- (void)fadeCoverToAlpha:(CGFloat)alpha completion:(dispatch_block_t)completion {
+    self.alphaValue = alpha;
+    self.finishFade = completion;
+}
+@end
 
 /**
  The decoded covers against the grid they are drawn in.
@@ -70,6 +93,42 @@ static const size_t kArrivingEdge = 1400;
     }
 
     XCTAssertEqual(kept, keys.count, @"scrolling back to the covers that fell out shows the placeholder");
+}
+
+- (LWChannel *)channelWithId:(NSString *)identifier {
+    let object = [PFObject objectWithClassName:kLWChannelClassName];
+    object.objectId = identifier;
+    return [LWChannel channelWithObject:object];
+}
+
+- (void)testLateCacheAndDownloadCannotReplaceANewerCoverForTheSamePodcast {
+    let view = LWDeferredCoverView.new;
+    let channel = [self channelWithId:@"fixture-a"];
+    [view setCoverOfChannel:channel drawnAt:156 placeholder:NSImage.new animated:YES];
+    let prefetch = view.prefetch;
+    let download = view.download;
+    [view setCoverOfChannel:channel drawnAt:156 placeholder:NSImage.new animated:NO];
+    let current = [self coverWithEdge:32];
+    view.download(current, YES);
+    prefetch([self coverWithEdge:24]);
+    download([self coverWithEdge:16], NO);
+    XCTAssertEqual(view.image, current);
+    XCTAssertNil(view.finishFade);
+}
+
+- (void)testReuseDuringFadeKeepsTheNewCoverVisible {
+    let view = LWDeferredCoverView.new;
+    [view setCoverOfChannel:[self channelWithId:@"fixture-a"] drawnAt:156 placeholder:NSImage.new animated:YES];
+    view.download([self coverWithEdge:16], NO);
+    let finish = view.finishFade;
+    XCTAssertNotNil(finish);
+    XCTAssertEqual(view.alphaValue, 0);
+    [view setCoverOfChannel:[self channelWithId:@"fixture-b"] drawnAt:156 placeholder:NSImage.new animated:NO];
+    let current = [self coverWithEdge:32];
+    view.download(current, NO);
+    if (finish) finish();
+    XCTAssertEqual(view.image, current);
+    XCTAssertEqual(view.alphaValue, 1);
 }
 
 // MARK: - Helpers

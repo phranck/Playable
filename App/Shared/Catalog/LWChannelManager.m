@@ -6,15 +6,14 @@
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
-#import "LWChannelGridFlowLayout.h"
-#import "LWImageCache.h"
 #import "LWLiveQueryClient.h"
-
+#import "LWUserManager.h"
 #import "PFUser+Podlive.h"
-#import "NSUserDefaults+Podlive.h"
+#import "EXTScope.h"
+#import "Macros.h"
 
 
-typedef void (^LWChannelManagerFetchObjectsCompletion)(NSArray *_Nullable objects, NSError *_Nullable error);
+
 NSString *const LWDidChangeChannelFilterCriteriaNotification = @"LWDidChangeChannelFilterCriteriaNotification";
 NSString *const LWDidChangeChannelSearchTermNotification     = @"LWDidChangeChannelSearchTermNotification";
 
@@ -23,7 +22,13 @@ static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSe
 
 @interface LWChannelManager ()
 @property (nonatomic, assign, getter=isFetching) BOOL fetching;
-@property (nonatomic, strong) NSMutableArray<LWChannelManagerFetchObjectsCompletion> *pendingFetchCompletions;
+@property (nonatomic, strong) NSMutableArray<LWCatalogResultHandler> *pendingFetchCompletions;
+@property (nullable, nonatomic, strong) NSError *lastError;
+@property (nonatomic) BOOL subscribed;
+@property (nonatomic) BOOL catchingUp;
+@property (nonatomic) BOOL needsCatchUp;
+/// Live counts received after the current request started, keyed by podcast and field.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, NSNumber *> *> *pendingCounts;
 
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *liveChannels;
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *offlineChannels;
@@ -37,50 +42,57 @@ LW_SINGLETON(sharedManager)
     self = [super init];
     if (!self) return nil;
 
-    _channelFilterCriteria = NSUserDefaults.standardUserDefaults.channelFilterCriteria;
     _pendingFetchCompletions = NSMutableArray.new;
+    _pendingCounts = NSMutableDictionary.new;
 
     return self;
 }
 
 // MARK: - Live Updates
 
+- (LWLiveQueryClient *)liveClient {
+    return LWLiveQueryClient.sharedClient;
+}
+
 - (void)startListening {
+    if (!self.subscribed) {
+        self.subscribed = YES;
+        [self subscribeToChannels];
+    }
+    [self.liveClient connect];
+}
+
+- (void)subscribeToChannels {
     @weakify(self);
-    [LWLiveQueryClient.sharedClient subscribeToClassName:kLWChannelClassName
-                                                    where:@{ LWChannelFieldIsEnabled: @(YES) }
-                                               subscribed:^{
+    [self.liveClient subscribeToClassName:kLWChannelClassName
+                                   where:@{ LWChannelFieldIsEnabled: @YES }
+                              subscribed:^{
         @strongify(self);
         [self catchUp];
     }
-                                                  handler:^(LWLiveQueryEvent event, NSDictionary<NSString *, id> *object) {
+                                 handler:^(LWLiveQueryEvent event, NSDictionary<NSString *, id> *object) {
         @strongify(self);
         [self handleLiveQueryEvent:event forChannelObject:object];
     }];
-
-    [LWLiveQueryClient.sharedClient connect];
 }
 
 // LiveQuery reports what changes from the moment the subscription stands and nothing from before it, so
 // whatever happened while there was none, before the app started listening or while the connection was
 // down, is fetched here once it stands again.
 - (void)catchUp {
-    @weakify(self);
-    [[self newChannelQuery] findObjectsInBackgroundWithBlock:^(NSArray *objects, NSError *error) {
-        @strongify(self);
-        if (error) {
-            LWLogError(@"could not catch up on the channel list: %@", error.localizedDescription);
-            return;
-        }
-
-        [self catchUpWithFetchedObjects:objects];
-    }];
+    // A request sent before the subscription stood can miss the last change during the gap.
+    if (self.isFetching) {
+        self.needsCatchUp = YES;
+        return;
+    }
+    self.catchingUp = YES;
+    [self refreshWithCompletion:nil];
 }
 
 /**
  Takes a fetched list the way the LiveQuery events it stands in for would have been taken.
 
- Each podcast in it goes to -handleLiveQueryEvent:forChannelObject: as an update, which reports a changed
+ Each podcast in it goes to -applyEvent:object:fromFetch: as an update, which reports a changed
  state, listener count or follower count exactly as a live event does and leaves alone what has not
  changed. A loaded podcast missing from the list has been switched off or removed, which a live event
  reports as leaving.
@@ -91,19 +103,19 @@ LW_SINGLETON(sharedManager)
  */
 - (void)catchUpWithFetchedObjects:(NSArray<PFObject *> *)objects {
     let loadedChannels = [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])];
-    if (loadedChannels.count == 0) {
+    if (!self.liveChannels) {
         return;
     }
 
     NSMutableSet<NSString *> *fetchedChannelIds = NSMutableSet.new;
     for (PFObject *theObject in objects) {
         [fetchedChannelIds addObject:theObject.objectId];
-        [self handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:[self liveQueryObjectForObject:theObject]];
+        [self applyEvent:LWLiveQueryEventUpdate object:[self liveQueryObjectForObject:theObject] fromFetch:YES];
     }
 
     for (LWChannel *theChannel in loadedChannels) {
         if (![fetchedChannelIds containsObject:theChannel.channelId]) {
-            [self handleLiveQueryEvent:LWLiveQueryEventLeave forChannelObject:@{ kLWChannelObjectIdKey: theChannel.channelId }];
+            [self applyEvent:LWLiveQueryEventLeave object:@{ kLWChannelObjectIdKey: theChannel.channelId } fromFetch:YES];
         }
     }
 }
@@ -120,37 +132,50 @@ LW_SINGLETON(sharedManager)
 }
 
 - (void)stopListening {
-    [LWLiveQueryClient.sharedClient disconnect];
+    self.needsCatchUp = NO;
+    [self.liveClient disconnect];
 }
 
 // The two notifications below cost very different amounts: a state change reshuffles the sections and
 // refetches the list, whilst a listener count only rewrites a label. Telling them apart here keeps a
 // channel that merely gained a listener from moving the whole grid about.
 - (void)handleLiveQueryEvent:(LWLiveQueryEvent)event forChannelObject:(NSDictionary<NSString *, id> *)object {
-    let channelId = (NSString *)object[kLWChannelObjectIdKey];
+    [self applyEvent:event object:object fromFetch:NO];
+}
+
+- (void)applyEvent:(LWLiveQueryEvent)event object:(NSDictionary<NSString *, id> *)object fromFetch:(BOOL)fromFetch {
+    NSString *channelId = object[kLWChannelObjectIdKey];
     if (![channelId isKindOfClass:NSString.class]) {
         return;
     }
 
-    // Anything other than an update moves the channel in or out of the list altogether, so it takes
-    // the same route as a state change.
-    if (event != LWLiveQueryEventUpdate) {
-        [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]];
-        return;
+    // Partial updates can arrive separately while a previous snapshot is still being sorted.
+    if (!fromFetch && self.isFetching && event == LWLiveQueryEventUpdate) {
+        for (NSString *field in @[ LWChannelFieldListenerCount, LWChannelFieldFollowerCount ]) {
+            if (![object[field] isKindOfClass:NSNumber.class]) continue;
+            if (!self.pendingCounts[channelId]) self.pendingCounts[channelId] = NSMutableDictionary.new;
+            self.pendingCounts[channelId][field] = object[field];
+        }
     }
 
     let knownChannel = [self loadedChannelWithId:channelId];
-    let newState = [LWChannel channelStateForStateString:(object[LWChannelFieldState] ?: @"")];
+    NSString *state = object[LWChannelFieldState];
+    let newState = [state isKindOfClass:NSString.class] ? [LWChannel channelStateForStateString:state] : knownChannel.state;
 
-    // A channel the manager has not loaded yet is worth a full refresh either way.
-    if (!knownChannel || knownChannel.state != newState) {
+    // A state change needs a full Parse object, including its files. Mac observers join this request.
+    if (event != LWLiveQueryEventUpdate || !knownChannel || knownChannel.state != newState) {
+        if (!fromFetch) {
+            if (self.isFetching) self.needsCatchUp = YES;
+            [self refreshWithCompletion:nil];
+        }
         [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]];
         return;
     }
 
     // Into the channel first, in both cases. Whoever hears the notification and asks the channel rather
     // than reading the number out of it would otherwise be told the figure it was fetched with.
-    let newListenerCount = [object[LWChannelFieldListenerCount] integerValue];
+    NSNumber *listeners = object[LWChannelFieldListenerCount];
+    let newListenerCount = [listeners isKindOfClass:NSNumber.class] ? [listeners integerValue] : knownChannel.listenerCount;
     if (knownChannel.listenerCount != newListenerCount) {
         knownChannel.listenerCount = newListenerCount;
 
@@ -164,7 +189,8 @@ LW_SINGLETON(sharedManager)
 
     // Both lists are ordered by this, so a change to it can move a podcast past its neighbour. The order
     // is therefore kept here as well rather than waiting for the list to be fetched again.
-    let newFollowerCount = [object[LWChannelFieldFollowerCount] integerValue];
+    NSNumber *followers = object[LWChannelFieldFollowerCount];
+    let newFollowerCount = [followers isKindOfClass:NSNumber.class] ? [followers integerValue] : knownChannel.followerCount;
     if (knownChannel.followerCount != newFollowerCount) {
         knownChannel.followerCount = newFollowerCount;
 
@@ -225,7 +251,7 @@ LW_SINGLETON(sharedManager)
 // MARK: - API
 
 - (void)updateWithCompletion:(LWEmptyHandler)completion {
-    [self _fetchChannelsWithCompletion:^(NSArray *objects, NSError *error) {
+    [self refreshWithCompletion:^(NSError *error) {
         completion();
     }];
 }
@@ -237,13 +263,15 @@ LW_SINGLETON(sharedManager)
     };
 }
 
-// The segment in the toolbar and the search field narrow the same list, so both are applied here and
-// every caller sees the result of the two together rather than having to combine them again.
+- (LWUserManager *)userManager {
+    return LWUserManager.sharedManager;
+}
+
 - (NSArray<LWChannel *> *)visibleChannelsFrom:(NSArray<LWChannel *> *)channels {
     let visibleChannels = NSMutableArray.new;
 
     for (LWChannel *theChannel in channels) {
-        if (self.channelFilterCriteria == LWChannelFilterCriteriaSubscribed && ![PFUser.currentUser isSubscribedToChannel:theChannel]) {
+        if (self.channelFilterCriteria == LWChannelFilterCriteriaSubscribed && ![self.userManager.currentUser isSubscribedToChannel:theChannel]) {
             continue;
         }
 
@@ -318,7 +346,7 @@ LW_SINGLETON(sharedManager)
 
 - (void)setChannelFilterCriteria:(LWChannelFilterCriteria)channelFilterCriteria {
     _channelFilterCriteria = channelFilterCriteria;
-    NSUserDefaults.standardUserDefaults.channelFilterCriteria = _channelFilterCriteria;
+
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeChannelFilterCriteriaNotification object:nil];
 }
 
@@ -357,34 +385,62 @@ LW_SINGLETON(sharedManager)
 // first live update arriving, and a clicked notification looking a podcast up. They share one request,
 // and every one of them is answered when it returns, because a caller whose completion never runs sits
 // there holding an empty list with nothing to say why.
-- (void)_fetchChannelsWithCompletion:(LWChannelManagerFetchObjectsCompletion)completion {
-    @synchronized (self) {
-        if (completion) {
-            [self.pendingFetchCompletions addObject:[completion copy]];
-        }
-
-        if (self.isFetching) {
-            return;
-        }
-
-        self.fetching = YES;
+- (void)refreshWithCompletion:(LWCatalogResultHandler)completion {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self refreshWithCompletion:completion]; });
+        return;
     }
+    if (completion) [self.pendingFetchCompletions addObject:[completion copy]];
+    if (self.isFetching) return;
+    self.fetching = YES;
 
     // Parse answers on the main thread, and turning several hundred objects into channels there stalls
     // the interface, so the work moves off it and the completions are called where the callers already
     // expect them.
-    let parsingQueue = dispatch_queue_create("com.cocoanaut.channel-parsing", DISPATCH_QUEUE_SERIAL);
-
-    @weakify(self);
-    [[self newChannelQuery] findObjectsInBackgroundWithBlock:^(NSArray *objects, NSError *error) {
-        dispatch_async(parsingQueue, ^{
-            @strongify(self);
+    [self fetchChannels:^(NSArray *objects, NSError *error) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             [self takeFetchedObjects:objects error:error];
         });
     }];
 }
 
+- (void)fetchChannels:(PFQueryArrayResultBlock)completion {
+    [[self newChannelQuery] findObjectsInBackgroundWithBlock:completion];
+}
+
 - (void)takeFetchedObjects:(NSArray *)objects error:(NSError *)error {
+    // Sort detached objects. Until the entire response succeeds, no displayed channel changes.
+    let channels = NSMutableArray.new;
+    if (!error) {
+        for (PFObject *object in objects) {
+            [channels addObject:[LWChannel channelWithObject:object]];
+        }
+    }
+    let sorted = [self sortedChannels:channels];
+    dispatch_block_t publish = ^{
+        if (!error) {
+            // Merge before comparing the snapshot so observers never see a count move back in time.
+            BOOL reorder = NO;
+            if (self.pendingCounts.count) {
+                for (LWChannel *channel in sorted) {
+                    let counts = self.pendingCounts[channel.channelId];
+                    for (NSString *field in counts) {
+                        if ([counts[field] isEqual:channel.parseObject[field]]) continue;
+                        channel.parseObject[field] = counts[field];
+                        if ([field isEqualToString:LWChannelFieldFollowerCount]) reorder = YES;
+                    }
+                }
+            }
+            if (self.catchingUp) [self catchUpWithFetchedObjects:objects];
+            [self publishChannels:reorder ? [self sortedChannels:sorted] : sorted];
+        }
+        [self finishLoadingWithError:error];
+    };
+    if (NSThread.isMainThread) publish();
+    else dispatch_async(dispatch_get_main_queue(), publish);
+}
+
+- (void)publishChannels:(NSArray<LWChannel *> *)channels {
     let liveChannels = NSMutableArray.new;
     let offlineChannels = NSMutableArray.new;
 
@@ -397,13 +453,10 @@ LW_SINGLETON(sharedManager)
         knownChannels[theChannel.channelId] = theChannel;
     }
 
-    for (PFObject *theObject in objects) {
-        var theChannel = knownChannels[theObject.objectId];
-        if (theChannel) {
-            [theChannel adoptObject:theObject];
-        }
-        else {
-            theChannel = [LWChannel channelWithObject:theObject];
+    for (LWChannel *fetched in channels) {
+        let theChannel = knownChannels[fetched.channelId] ?: fetched;
+        if (theChannel != fetched) {
+            [theChannel adoptObject:fetched.parseObject];
         }
 
         if (theChannel.isLive) {
@@ -414,38 +467,25 @@ LW_SINGLETON(sharedManager)
         }
     }
 
-    // Only the covers of what is live are fetched ahead, because that is the row the grid draws at the
-    // top and the one the menu bar panel shows. They are decoded at the grid's size, and the panel decodes
-    // its smaller ones from what this leaves in the HTTP cache. Everything else is fetched when it is
-    // drawn, which for a list of several hundred podcasts is the difference between a handful of requests
-    // and all of them on every refresh.
-    for (LWChannel *liveChannel in liveChannels) {
-        [NSImage cacheCoverOfChannelInBackground:liveChannel drawnAt:kGridItemWidth];
-    }
+    self.liveChannels = liveChannels.copy;
+    self.offlineChannels = offlineChannels.copy;
+}
 
-    // A failed request leaves the previous lists standing, because an empty grid says "there are no
-    // podcasts" where the truth is that the network did not answer.
-    if (!error) {
-        self.liveChannels    = [NSArray arrayWithArray:liveChannels];
-        self.offlineChannels = [NSArray arrayWithArray:offlineChannels];
+- (void)finishLoadingWithError:(NSError *)error {
+    NSArray<LWCatalogResultHandler> *waiting = self.pendingFetchCompletions.copy;
+    [self.pendingFetchCompletions removeAllObjects];
+    [self.pendingCounts removeAllObjects];
+    self.fetching = NO;
+    self.catchingUp = NO;
+    self.lastError = error;
+    let recovering = error && [self.userManager recoverFromInvalidSessionError:error];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self];
+    for (LWCatalogResultHandler completion in waiting) {
+        completion(error);
     }
-    else {
-        LWLogError(@"could not fetch the channel list: %@", error.localizedDescription);
-
-        // A session the server has stopped accepting fails this request and every other one, so it is
-        // replaced rather than reported. LWUserSessionRecoveredNotification brings the list back.
-        [LWUserManager.sharedManager recoverFromInvalidSessionError:error];
-    }
-
-    NSArray<LWChannelManagerFetchObjectsCompletion> *waitingCompletions = nil;
-    @synchronized (self) {
-        waitingCompletions = [self.pendingFetchCompletions copy];
-        [self.pendingFetchCompletions removeAllObjects];
-        self.fetching = NO;
-    }
-
-    for (LWChannelManagerFetchObjectsCompletion theCompletion in waitingCompletions) {
-        theCompletion(objects, error);
+    if (self.needsCatchUp) {
+        self.needsCatchUp = NO;
+        if (!recovering) [self catchUp];
     }
 }
 

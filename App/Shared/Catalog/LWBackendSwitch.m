@@ -4,6 +4,7 @@
 //
 
 #import "LWBackendSwitch.h"
+#import "Macros.h"
 
 // The position in the Backends array, which carries staging first and production second.
 typedef NS_ENUM(NSInteger, LWBackendType) {
@@ -39,12 +40,11 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
  and a setting that can say otherwise is a setting that will, quietly, on the one machine where
  nobody looks.
 
- `PODLIVE_STAGING` is what lets an optimised build talk to staging, and `Scripts/install-staging-build.sh`
- is the only thing that defines it. It is deliberately absent from the Xcode project, so a build made
- from Xcode or from a release workflow cannot carry it however the configuration is chosen.
+ Playable always uses staging. On the Mac, `Scripts/install-staging-build.sh` defines `PODLIVE_STAGING`
+ to select staging for an optimized build.
  */
 + (BOOL)isStaging {
-#if DEBUG || PODLIVE_STAGING
+#if TARGET_OS_IOS || DEBUG || PODLIVE_STAGING
     return YES;
 #else
     return NO;
@@ -60,11 +60,7 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 }
 
 /**
- The two backends, staging first.
-
- Answers the older shape too, where the array of backends was the whole file. It holds the same two
- entries in the same order, so it reaches the same backend, and it is said out loud once so that a
- machine still carrying it gets tidied up rather than going unnoticed.
+ Reads the backend list in staging first order. Older files use the array as their root.
  */
 + (nullable NSArray *)backends {
     let path = [self path];
@@ -96,6 +92,10 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 
 + (NSString *)backendValueForKey:(NSString *)key {
     let backends = [self backends];
+#if TARGET_OS_IOS
+    // A Mac configuration also contains production credentials. Refuse it on the phone.
+    if (![backends isKindOfClass:NSArray.class] || backends.count != 1) return nil;
+#endif
     let backendType = (self.isStaging ? LWBackendTypeStaging : LWBackendTypeProduction);
 
     // Parse.plist is the only source of the server credentials, so a wrong shape here means the app
@@ -112,7 +112,8 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
         return nil;
     }
 
-    return ((NSDictionary *)backend)[key];
+    id value = ((NSDictionary *)backend)[key];
+    return [value isKindOfClass:NSString.class] && [value length] ? value : nil;
 }
 
 @end

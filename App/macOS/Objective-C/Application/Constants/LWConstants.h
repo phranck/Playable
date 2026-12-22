@@ -269,24 +269,7 @@ FOUNDATION_EXPORT NSString *const kLWGridItemPopAnimationKey;
 FOUNDATION_EXPORT CATransform3D LWScaleAboutCentre(NSSize size, CGFloat scale);
 
 
-// Notifications
-FOUNDATION_EXPORT NSString *const LWUserUpdatedNotification;
-FOUNDATION_EXPORT NSString *const LWPushNotificationChannelStateUpdated;
-FOUNDATION_EXPORT NSString *const LWChannelSubscriptionUpdatedNotification;
-
-/// Posted when a podcast gains or loses a follower, with its identifier and the new count.
-FOUNDATION_EXPORT NSString *const LWChannelFollowerCountUpdatedNotification;
-FOUNDATION_EXPORT NSString *const LWPushNotificationChannelListenerCountUpdated;
-
-FOUNDATION_EXPORT NSString *const LWLogInSuccessNotification;
-FOUNDATION_EXPORT NSString *const LWLogInFailureNotification;
-FOUNDATION_EXPORT NSString *const LWSignUpSuccessNotification;
-FOUNDATION_EXPORT NSString *const LWSignUpFailureNotification;
-FOUNDATION_EXPORT NSString *const LWLogOutNotification;
-
-// Posted once a session the server had rejected has been replaced by a working one. Anything that
-// failed whilst the old one was in place is worth trying again.
-FOUNDATION_EXPORT NSString *const LWUserSessionRecoveredNotification;
+#import "LWCatalogNotifications.h"
 
 
 // Parse Notifications
@@ -353,29 +336,11 @@ typedef NS_ENUM(NSInteger, LWLiveAnnouncement) {
 };
 
 
-// Parse field names
-FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
-FOUNDATION_EXPORT NSString *const kUserKeyPath;
-
 
 // userInfo Dictionary Keys
 FOUNDATION_EXPORT NSString *const kUserInfoPlayingChannelKey;
 FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 
-// The identifier of the channel an update is about, and its listener count. A push payload names
-// them the same way, so a notification built from either source reads alike.
-FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
-
-/**
- The state a channel has changed into, as the backend words it.
-
- Carried by LWPushNotificationChannelStateUpdated, from either route, because the channel itself is
- not given the new state until the list is fetched again and whoever hears the notification has to
- know now.
- */
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateKey;
-FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
-FOUNDATION_EXPORT NSString *const kUserInfoFollowerCountKey;
 
 
 // main window toolbar item identifiers

@@ -26,10 +26,34 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
     return imageView;
 }
 
+static const void *kCoverRequestKey = &kCoverRequestKey;
+static const void *kCoverOverlayKey = &kCoverOverlayKey;
+
+- (NSObject *)beginCoverRequest {
+    let request = NSObject.new;
+    objc_setAssociatedObject(self, kCoverRequestKey, request, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [self removeCoverOverlay];
+    [self.layer removeAnimationForKey:@"opacity"];
+    self.alphaValue = 1;
+    return request;
+}
+
+- (BOOL)isCurrentCoverRequest:(NSObject *)request {
+    return objc_getAssociatedObject(self, kCoverRequestKey) == request;
+}
+
+- (void)removeCoverOverlay {
+    NSImageView *overlay = objc_getAssociatedObject(self, kCoverOverlayKey);
+    objc_setAssociatedObject(self, kCoverOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [overlay removeFromSuperview];
+}
+
 - (void)crossfadeToImage:(nonnull NSImage *)toImage completion:(nullable void (^)(void))completion {
     NSParameterAssert(toImage != nil);
 
-    __block NSImageView *_overlay = [NSImageView new];
+    [self removeCoverOverlay];
+    NSImageView *_overlay = [NSImageView new];
+    objc_setAssociatedObject(self, kCoverOverlayKey, _overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _overlay.imageScaling     = NSImageScaleProportionallyUpOrDown;
     _overlay.autoresizingMask = self.autoresizingMask;
     _overlay.wantsLayer       = YES;
@@ -52,12 +76,14 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
         _overlay.animator.alphaValue = 1.0;
 
     } completionHandler:^{
-        weakSelf.image = [toImage copy];
-        weakSelf.alphaValue = 1.0;
-
-        _overlay.alphaValue = 0.0;
-        [_overlay removeFromSuperview];
-        _overlay = nil;
+        let view = weakSelf;
+        if (objc_getAssociatedObject(view, kCoverOverlayKey) != _overlay) {
+            [_overlay removeFromSuperview];
+            return;
+        }
+        view.image = [toImage copy];
+        view.alphaValue = 1.0;
+        [view removeCoverOverlay];
 
         if (completion) {
             completion();
@@ -65,42 +91,38 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
     }];
 }
 
-// Which podcast this view was last asked to show. A grid reuses its views, so a request that comes
-// back late belongs to whatever podcast stood here before, and putting its cover up now would show the
-// wrong one.
-static const void *kRequestedChannelKey = &kRequestedChannelKey;
+- (void)loadCover:(LWChannel *)channel drawnAt:(CGFloat)edge placeholder:(NSImage *)placeholder
+         prefetch:(LWImageAsyncPrefetchHandler)prefetch completion:(LWImageAsyncLoadCompletion)completion {
+    [NSImage loadCoverOfChannel:channel drawnAt:edge placeholderImage:placeholder prefetchHandler:prefetch fetchCompletion:completion];
+}
 
 - (void)setCoverOfChannel:(LWChannel *)channel drawnAt:(CGFloat)pointEdge placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
-    objc_setAssociatedObject(self, kRequestedChannelKey, channel.channelId, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    let requested = [self beginCoverRequest];
 
     if (!channel) {
         self.image = placeholderImage;
         return;
     }
 
-    let requested = channel.channelId;
-
     @weakify(self);
-    [NSImage loadCoverOfChannel:channel
-                        drawnAt:pointEdge
-               placeholderImage:placeholderImage
-                prefetchHandler:^(NSImage *cachedImage) {
+    [self loadCover:channel drawnAt:pointEdge placeholder:placeholderImage
+           prefetch:^(NSImage *cachedImage) {
                     @strongify(self);
-                    if (![self isStillWaitingFor:requested]) {
+                    if (![self isCurrentCoverRequest:requested]) {
                         return;
                     }
                     self.image = cachedImage;
                 }
-                fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
+         completion:^(NSImage *fetchedImage, BOOL isCached) {
                     @strongify(self);
-                    if (![self isStillWaitingFor:requested]) {
+                    if (![self isCurrentCoverRequest:requested]) {
                         return;
                     }
 
                     // Only what arrives over the network fades in. A cover out of the HTTP cache is there
                     // within a frame, and fading it would look like a download on every launch.
                     if (animated && !isCached) {
-                        [self ccn_fadeToImage:fetchedImage];
+                        [self fadeToImage:fetchedImage request:requested];
                     }
                     else {
                         self.image = fetchedImage;
@@ -108,35 +130,22 @@ static const void *kRequestedChannelKey = &kRequestedChannelKey;
                 }];
 }
 
-- (BOOL)isStillWaitingFor:(NSString *)channelId {
-    return [objc_getAssociatedObject(self, kRequestedChannelKey) isEqualToString:channelId];
-}
-
-// Swapping the image in place would pop, so the view fades out, takes the new image whilst it is
-// invisible, and fades back in.
-- (void)ccn_fadeToImage:(NSImage *)image {
-    let timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-
-    @weakify(self);
+- (void)fadeCoverToAlpha:(CGFloat)alpha completion:(dispatch_block_t)completion {
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
         context.duration = kImageFadeDuration;
-        context.timingFunction = timingFunction;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        self.animator.alphaValue = alpha;
+    } completionHandler:completion];
+}
 
+// Reuse can happen between the download and the moment the view becomes transparent.
+- (void)fadeToImage:(NSImage *)image request:(NSObject *)request {
+    @weakify(self);
+    [self fadeCoverToAlpha:0 completion:^{
         @strongify(self);
-        self.animator.alphaValue = 0;
-
-    } completionHandler:^{
-        @strongify(self);
+        if (![self isCurrentCoverRequest:request]) return;
         self.image = image;
-
-        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-            context.duration = kImageFadeDuration;
-            context.timingFunction = timingFunction;
-
-            @strongify(self);
-            self.animator.alphaValue = 1;
-
-        } completionHandler:nil];
+        [self fadeCoverToAlpha:1 completion:nil];
     }];
 }
 

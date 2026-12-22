@@ -18,6 +18,7 @@
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
+#import "NSImageView+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSString+Podlive.h"
 #import "PFUser+Podlive.h"
@@ -73,6 +74,7 @@
     self.selected = NO;
     self.highlightState = NSCollectionViewItemHighlightNone;
     self.channel = nil;
+    [self.imageView beginCoverRequest];
     [self presentOverlay:NO];
 
     // Live scrolling switches this off for every item on screen. An item that is recycled whilst it

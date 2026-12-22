@@ -4,6 +4,7 @@
 //
 
 #import "LWChannel+Convenience.h"
+#import "Macros.h"
 
 @implementation LWChannel (Convenience)
 

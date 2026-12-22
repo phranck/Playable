@@ -1,0 +1,26 @@
+#import <Foundation/Foundation.h>
+
+/// The manager posts this after each attempt. Read liveChannels and lastError together.
+FOUNDATION_EXPORT NSNotificationName const LWCatalogDidFinishLoadingNotification;
+FOUNDATION_EXPORT NSNotificationName const LWUserUpdatedNotification;
+FOUNDATION_EXPORT NSNotificationName const LWPushNotificationChannelStateUpdated;
+FOUNDATION_EXPORT NSNotificationName const LWChannelSubscriptionUpdatedNotification;
+FOUNDATION_EXPORT NSNotificationName const LWChannelFollowerCountUpdatedNotification;
+FOUNDATION_EXPORT NSNotificationName const LWPushNotificationChannelListenerCountUpdated;
+FOUNDATION_EXPORT NSNotificationName const LWLogInSuccessNotification;
+FOUNDATION_EXPORT NSNotificationName const LWLogInFailureNotification;
+FOUNDATION_EXPORT NSNotificationName const LWSignUpSuccessNotification;
+FOUNDATION_EXPORT NSNotificationName const LWSignUpFailureNotification;
+FOUNDATION_EXPORT NSNotificationName const LWLogOutNotification;
+/// Posted only after Parse accepts the replacement guest.
+FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveredNotification;
+/// The notification object is the error that prevented recovery.
+FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveryFailedNotification;
+
+FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
+FOUNDATION_EXPORT NSString *const kUserKeyPath;
+FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
+/// Push and LiveQuery carry the new state before the next fetch updates the channel.
+FOUNDATION_EXPORT NSString *const kUserInfoChannelStateKey;
+FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
+FOUNDATION_EXPORT NSString *const kUserInfoFollowerCountKey;

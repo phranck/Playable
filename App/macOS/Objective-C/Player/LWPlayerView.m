@@ -514,18 +514,20 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     let coverEdge = kLWPlayerViewHeight - 2 * kPlayerCoverartMargin;
 
     @weakify(self);
+    let request = [self.coverart beginCoverRequest];
     [NSImage loadCoverOfChannel:self.channel
                         drawnAt:coverEdge
                placeholderImage:NSImage.channelPlaceholder
                 prefetchHandler:^(NSImage *cachedImage) {
                     @strongify(self);
-                    if (cachedImage) {
+                    if (cachedImage && [self.coverart isCurrentCoverRequest:request]) {
                         [self.coverart crossfadeToImage:cachedImage completion:nil];
                         [LWPlayerTint.sharedTint takeColorFromCover:cachedImage];
                     }
                 }
                 fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
                     @strongify(self);
+                    if (![self.coverart isCurrentCoverRequest:request]) return;
                     [self.coverart crossfadeToImage:fetchedImage completion:nil];
                     [LWPlayerTint.sharedTint takeColorFromCover:fetchedImage];
                 }];

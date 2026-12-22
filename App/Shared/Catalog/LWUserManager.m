@@ -4,8 +4,9 @@
 //
 
 #import "LWUserManager.h"
-#import "NSString+Tools.h"
-#import "LWImageCache.h"
+#import "LWBackendSwitch.h"
+#import "LWCatalogNotifications.h"
+#import "Macros.h"
 
 @interface LWUserManager ()
 @property id notificationObserver;
@@ -67,6 +68,56 @@ LW_SINGLETON(sharedManager)
     }];
 
     [PFInstallation.currentInstallation fetchInBackground];
+}
+
+- (BOOL)configureBackend {
+    let applicationId = LWBackendSwitch.applicationId;
+    if (!applicationId) return NO;
+    let clientKey = LWBackendSwitch.clientKey;
+    let server = LWBackendSwitch.serverUrl;
+    let url = [NSURL URLWithString:server ?: @""];
+    if (!clientKey || !url.host.length || ![@[ @"https", @"http" ] containsObject:url.scheme.lowercaseString]) {
+        return NO;
+    }
+
+    let configuration = [ParseClientConfiguration configurationWithBlock:^(id<ParseMutableClientConfiguration> config) {
+        config.applicationId = applicationId;
+        config.clientKey = clientKey;
+        config.server = server;
+    }];
+    [Parse initializeWithConfiguration:configuration];
+    if (!PFUser.currentUser) {
+        [PFUser enableAutomaticUser];
+    }
+    return YES;
+}
+
+- (PFUser *)currentUser {
+    return PFUser.currentUser;
+}
+
+- (void)prepareSessionWithCompletion:(LWSessionHandler)completion {
+    let user = self.currentUser;
+    if (user.objectId) {
+        [user fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
+            completion(error);
+        }];
+        return;
+    }
+
+    [self saveGuest:user completion:completion];
+}
+
+// A fresh automatic user has no server identity until the first save succeeds.
+- (void)saveGuest:(PFUser *)user completion:(LWSessionHandler)completion {
+    let missingGuest = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
+    if (!user) {
+        completion(missingGuest);
+        return;
+    }
+    [user saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+        completion(succeeded && user.objectId.length ? nil : (error ?: missingGuest));
+    }];
 }
 
 - (void)saveAnonymousUser {
@@ -218,50 +269,40 @@ LW_SINGLETON(sharedManager)
     // -logOutInBackground clears the rejected token from the local store. The anonymous user that
     // replaces it is saved straight away, because everything waiting on this needs a session it can
     // actually use.
-    [PFUser logOutInBackgroundWithBlock:^(NSError *logOutError) {
-        [PFUser enableAutomaticUser];
-
-        [PFUser.currentUser saveInBackgroundWithBlock:^(BOOL succeeded, NSError *saveError) {
-            if (!succeeded) {
-                LWLogError(@"could not start a fresh session: %@", saveError.localizedDescription);
+    [self replaceSessionWithCompletion:^(NSError *saveError) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @synchronized (self) {
+                self.recoveringSession = NO;
             }
-
-            self.recoveringSession = NO;
-
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
-            });
-        }];
+            let name = saveError ? LWUserSessionRecoveryFailedNotification : LWUserSessionRecoveredNotification;
+            [NSNotificationCenter.defaultCenter postNotificationName:name object:saveError];
+        });
     }];
 
     return YES;
 }
 
+- (void)resetAutomaticUser:(LWSessionHandler)completion {
+    [PFUser logOutInBackgroundWithBlock:^(NSError *error) {
+        [PFUser enableAutomaticUser];
+        completion(error);
+    }];
+}
+
+- (void)replaceSessionWithCompletion:(LWSessionHandler)completion {
+    [self resetAutomaticUser:^(NSError *logOutError) {
+        // Parse can report the rejected token again while revoking it. Only a new guest may replace it.
+        let guest = self.currentUser;
+        if (guest.objectId || !guest) {
+            completion(logOutError ?: [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil]);
+            return;
+        }
+        [self saveGuest:guest completion:completion];
+    }];
+}
+
 // MARK: - User Content
 
-// Info's found here: https://docs.gravatar.com/api/avatars/images/
-- (void)avatarImageForUser:(PFUser *)inUser withPlaceholderImage:(NSImage *)placeholderImage completion:(LWAvatarImageHandler)completion {
-    let avatarSize = 96.0;
-    if (inUser.email) {
-        // Gravatar keys avatars by the SHA256 of the lower-cased email and resolves the same account
-        // whether addressed by its MD5 or SHA256 hash, so existing avatars keep working.
-        let imageURLString = [NSString stringWithFormat:@"https://www.gravatar.com/avatar/%@?s=%@&d=404", [inUser.email.lowercaseString sha256HEX], @(avatarSize)];
-        [NSImage loadFromURL:[NSURL URLWithString:imageURLString]
-            placeholderImage:placeholderImage
-             prefetchHandler:^(NSImage *cachedImage) {
-                 if (completion) {
-                     cachedImage.size = placeholderImage.size;
-                     completion(cachedImage);
-                 }
-             }
-             fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-                 if (completion) {
-                     fetchedImage.size = placeholderImage.size;
-                     completion(fetchedImage);
-                 }
-             }];
-    }
-}
 
 - (BOOL)userIsAuthenticated {
     return PFUser.currentUser.email != nil && PFUser.currentUser.isAuthenticated;

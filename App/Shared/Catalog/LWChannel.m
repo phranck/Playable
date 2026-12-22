@@ -5,7 +5,7 @@
 
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
-#import "NSString+Tools.h"
+#import "Macros.h"
 
 NSString *const kLWChannelClassName                = @"Channel";
 NSString *const kLWChannelObjectIdKey              = @"objectId";
@@ -103,7 +103,7 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
     }
 
     let trimmedValue = [(NSString *)value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if (![trimmedValue isNotEmptyString]) {
+    if (trimmedValue.length == 0) {
         return nil;
     }
 
@@ -143,7 +143,8 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (NSString *)name {
-    return self.parseObject[LWChannelFieldName];
+    id name = self.parseObject[LWChannelFieldName];
+    return [name isKindOfClass:NSString.class] ? name : nil;
 }
 
 - (NSString *)email {
@@ -206,7 +207,7 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 - (NSURL *)twitterURL {
     if (self.twitterUsername && self.twitterUsername != (id)NSNull.null) {
-        if (self.twitterUsername.isNotEmptyString) {
+        if (self.twitterUsername.length > 0) {
             let twitterURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://twitter.com/%@", self.twitterUsername]];
             return twitterURL;
         }

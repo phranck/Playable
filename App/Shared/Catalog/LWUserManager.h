@@ -3,15 +3,21 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+@import ParseCore;
+#import "LWChannelManager.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
 typedef void (^LWSignUpSuccessHandler)(PFUser *user);
 typedef void (^LWSignUpFailureHandler)(NSError *error);
 typedef void (^LWLoginSuccessHandler)(PFUser *user);
 typedef void (^LWLoginFailureHandler)(NSError *error);
 typedef void (^LWDeleteAccountResultHandler)(Boolean deleteExecuted);
-typedef void (^LWLogoutHandler)(NSError *error);
+typedef void (^LWSessionHandler)(NSError *_Nullable error);
+typedef LWSessionHandler LWLogoutHandler;
 typedef void (^LWResetPasswordSuccessHandler)(void);
 typedef void (^LWResetPasswordFailureHandler)(NSError *error);
-typedef void (^LWAvatarImageHandler)(NSImage *fetchedImage);
+
 
 @interface LWUserManager : NSObject
 
@@ -22,6 +28,10 @@ typedef void (^LWAvatarImageHandler)(NSImage *fetchedImage);
 // MARK: - User Authentication
 
 - (void)updateUserWithCompletion:(LWEmptyHandler)completion;
+/// Initializes Parse once at launch. Returns NO if the bundle has no usable configuration.
+- (BOOL)configureBackend;
+/// Saves a new automatic guest or refreshes the existing user's subscriptions before loading.
+- (void)prepareSessionWithCompletion:(LWSessionHandler)completion;
 - (void)saveAnonymousUser;
 - (void)signupInBackgroundWithUsername:(NSString *)username password:(NSString *)password email:(NSString *)email success:(LWSignUpSuccessHandler)success failure:(LWSignUpFailureHandler)failure;
 - (void)loginInBackgroundWithUsername:(NSString *)username password:(NSString *)password success:(LWLoginSuccessHandler)success failure:(LWLoginFailureHandler)failure;
@@ -42,15 +52,18 @@ typedef void (^LWAvatarImageHandler)(NSImage *fetchedImage);
 
  @param error The error a Parse request came back with, or nil.
  @return YES when this was a rejected session, so the caller knows not to treat it as an ordinary
-         failure and to expect LWUserSessionRecoveredNotification.
+         failure. Recovery posts LWUserSessionRecoveredNotification or LWUserSessionRecoveryFailedNotification.
  */
-- (BOOL)recoverFromInvalidSessionError:(NSError *)error;
+- (BOOL)recoverFromInvalidSessionError:(nullable NSError *)error;
 
 // MARK: - User Content
 
-- (void)avatarImageForUser:(PFUser *)inUser withPlaceholderImage:(NSImage *)placeholderImage completion:(LWAvatarImageHandler)completion;
 
+/// The user whose subscriptions the catalog currently shows, including an automatic guest.
+@property (nullable, nonatomic, readonly) PFUser *currentUser;
 @property (nonatomic, readonly) BOOL userIsAuthenticated;
-@property (nonatomic, readonly) NSString *userEmail;
+@property (nullable, nonatomic, readonly) NSString *userEmail;
 
 @end
+
+NS_ASSUME_NONNULL_END
