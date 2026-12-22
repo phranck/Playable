@@ -66,10 +66,19 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 /// Nil liveChannels means the first successful load is still pending. A failed refresh keeps both sections.
 @property (nullable, nonatomic, readonly) NSError *lastError;
 
-/// Fetches once for concurrent callers and delivers the result on the main queue.
+/// Concurrent callers share a fetch. On iPhone a new listener's refresh waits for a fresh result.
+/// The main queue completion receives no error for a discarded request without a queued refresh.
 - (void)refreshWithCompletion:(nullable LWCatalogResultHandler)completion;
 - (void)updateWithCompletion:(LWEmptyHandler)completion;
 - (NSDictionary<NSNumber *,NSArray<LWChannel *> *> *_Nullable)channelsForCurrentFilterCriteria;
+/**
+ Filters the published sections without changing another view's search or scope.
+ @param term Name or creator fragment. Blank text and `nil` include every podcast.
+ @param favoriteIDs Restrict both sections to these channel IDs. `nil` includes nonfavorites.
+ @returns The same ordered catalog identities, with empty arrays before the first publication.
+ */
+- (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)channelsMatchingSearchTerm:(nullable NSString *)term
+                                                                   favoriteIDs:(nullable NSSet<NSString *> *)favoriteIDs;
 - (LWChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;
 
 /**

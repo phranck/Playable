@@ -13,6 +13,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)showChannel:(nullable LWChannel *)channel favorite:(BOOL)favorite;
 
+/// Returns the subscription blue shared by cover badges and the selected follow control.
++ (UIColor *)favoriteColor;
+
 /// The image binding keeps its request when only the marks or counters change.
 @property (nonatomic, readonly) LWArtworkView *artwork;
 

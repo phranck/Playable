@@ -1,5 +1,7 @@
 #import "LWPodcastDetailsViewController.h"
 #import "LWPodcastPresentation.h"
+#import "LWCatalogMessageView.h"
+#import "PFUser+Podlive.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkView.h"
 
@@ -7,6 +9,8 @@
 static const CGFloat LWDetailEdge = 195;
 /// Allow the full badge to project above the cover beneath the navigation bar.
 static const CGFloat LWDetailInset = 16;
+/// The circular follow action in mockup 25 measures 144 pixels at threefold scale.
+static const CGFloat LWFollowEdge = 48;
 /// Sections have more separation than adjacent metadata fields.
 static const CGFloat LWSectionGap = 20;
 /// Closely grouped text fields remain independently selectable.
@@ -64,12 +68,18 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, strong) UILabel *audience;
 /// Optional real controls supplied by the player and subscription owners.
 @property (nonatomic, strong) UIStackView *actions;
+/// A failed write is recoverable even after the podcast leaves Favorites.
+@property (nonatomic, strong) UIButton *retry;
+/// Shared queue for both the follow action and retries. Absent for a read-only page.
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
 /// Untruncated, selectable podcast description.
 @property (nonatomic, strong) UITextView *summary;
 /// A group containing just the links provided by this podcast.
 @property (nonatomic, strong) UIStackView *links;
 /// The last published object for which actions were built, initially absent.
 @property (nonatomic, weak) PFObject *actionSource;
+/// Current podcast, kept across count updates and replaced when the details change identity.
+@property (nonatomic, strong) LWChannel *channel;
 /// The subscription state that supplied the current action, initially false.
 @property (nonatomic) BOOL followed;
 @end
@@ -104,7 +114,13 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.audience.numberOfLines = 0;
     self.actions = UIStackView.new;
     self.actions.spacing = LWLinkGap;
-    self.actions.distribution = UIStackViewDistributionFillEqually;
+    self.actions.alignment = UIStackViewAlignmentCenter;
+    self.retry = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retrySave)];
+    self.retry.hidden = YES;
+    /// Center the thumb by itself or alongside playback, without stretching the circular target.
+    UIStackView *controls = [[UIStackView alloc] initWithArrangedSubviews:@[self.actions]];
+    controls.axis = UILayoutConstraintAxisVertical;
+    controls.alignment = UIStackViewAlignmentCenter;
     self.summary = LWSelectableText(self.creator.font, UIColor.labelColor);
     self.links = UIStackView.new;
     self.links.axis = UILayoutConstraintAxisVertical;
@@ -117,7 +133,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     fields.axis = UILayoutConstraintAxisVertical;
     fields.spacing = LWFieldGap;
     /// Hidden groups occupy no space, including when a live show goes offline.
-    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[artRow, fields, self.actions, self.summary, self.links]];
+    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[artRow, fields, controls, self.retry, self.summary, self.links]];
     content.axis = UILayoutConstraintAxisVertical;
     content.spacing = LWSectionGap;
     content.translatesAutoresizingMaskIntoConstraints = NO;
@@ -171,13 +187,44 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     return row;
 }
 
-- (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite listen:(LWPodcastActionProvider)listen follow:(LWPodcastActionProvider)follow {
+/// Retry the original choice without toggling it a second time.
+- (void)retrySave {
+    [self.favorites retry];
+}
+
+/// Resolve the current selection at tap time, even after an update from another surface.
+- (void)toggleFavorite {
+    [self.favorites toggleChannel:self.channel];
+}
+
+/// Returns a circular thumb using the same color as the favorite badge.
+- (UIButton *)followButton {
+    /// The outlined thumb uses the grouped surface in both appearances.
+    UIButtonConfiguration *config = UIButtonConfiguration.filledButtonConfiguration;
+    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    config.contentInsets = NSDirectionalEdgeInsetsZero;
+    config.image = [UIImage systemImageNamed:self.followed ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
+    config.baseForegroundColor = self.followed ? UIColor.whiteColor : UIColor.labelColor;
+    config.baseBackgroundColor = self.followed ? LWPodcastCover.favoriteColor : UIColor.secondarySystemGroupedBackgroundColor;
+    /// The action carries no visible text. VoiceOver announces the next operation.
+    UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    [button addTarget:self action:@selector(toggleFavorite) forControlEvents:UIControlEventTouchUpInside];
+    button.accessibilityLabel = self.followed ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
+    [button.widthAnchor constraintEqualToConstant:LWFollowEdge].active = YES;
+    [button.heightAnchor constraintEqualToAnchor:button.widthAnchor].active = YES;
+    return button;
+}
+
+- (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite listen:(LWPodcastActionProvider)listen favorites:(LWPodcastFavorites *)favorites {
+    self.channel = channel;
     self.channelID = channel.channelId;
     [self loadViewIfNeeded];
     /// A changed field can alter the height of every row below it. A count alone stays local.
     NSString *audience = channel.audienceText;
-    BOOL rebuild = self.actionSource != channel.parseObject || self.followed != favorite;
-    if (rebuild || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
+    BOOL rebuild = self.actionSource != channel.parseObject || self.followed != favorite || self.favorites != favorites;
+    self.favorites = favorites;
+    BOOL hideRetry = !favorites.saveError;
+    if (rebuild || self.retry.hidden != hideRetry || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
         ![self.summary.text isEqual:channel.podcastSummary ?: @""]) {
         LWCrossfade(self.view);
     } else if (![self.audience.text isEqual:audience]) {
@@ -192,17 +239,21 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     LWUpdateText(self.creator, channel.podcastCreator);
     LWUpdateText(self.summary, channel.podcastSummary);
     self.audience.text = audience;
+    self.retry.hidden = hideRetry;
     if (!rebuild) return;
     self.actionSource = channel.parseObject;
     self.followed = favorite;
     for (UIView *view in self.actions.arrangedSubviews) [view removeFromSuperview];
     /// Availability comes from the same predicate as the section and the audience count.
     UIAction *playback = channel.isLive && listen ? listen(channel) : nil;
-    /// There is no inactive control when the app lacks a subscription handler.
-    UIAction *subscription = follow ? follow(channel) : nil;
-    if (playback) [self.actions addArrangedSubview:[UIButton buttonWithConfiguration:UIButtonConfiguration.filledButtonConfiguration primaryAction:playback]];
-    if (subscription) [self.actions addArrangedSubview:[UIButton buttonWithConfiguration:UIButtonConfiguration.tintedButtonConfiguration primaryAction:subscription]];
-    self.actions.hidden = !self.actions.arrangedSubviews.count;
+    if (playback) {
+        /// Both actions share the same target height.
+        UIButton *listenButton = [UIButton buttonWithConfiguration:UIButtonConfiguration.filledButtonConfiguration primaryAction:playback];
+        [listenButton.heightAnchor constraintGreaterThanOrEqualToConstant:LWFollowEdge].active = YES;
+        [self.actions addArrangedSubview:listenButton];
+    }
+    if (favorites) [self.actions addArrangedSubview:self.followButton];
+    self.actions.hidden = self.actions.superview.hidden = !self.actions.arrangedSubviews.count;
     for (UIView *view in self.links.arrangedSubviews) [view removeFromSuperview];
     for (UIAction *link in channel.podcastLinks) {
         if (self.links.arrangedSubviews.count) {

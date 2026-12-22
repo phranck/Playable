@@ -82,6 +82,8 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 
 @implementation LWPodcastCover
 
++ (UIColor *)favoriteColor { return LWFill(LWFavoriteBlue); }
+
 /** Creates the reusable layers once.
  @param frame Initial bounds supplied by the containing view.
  @returns An unmarked cover.
@@ -180,7 +182,7 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     CGFloat right = CGRectGetMaxX(self.bounds) - top;
     if (!self.disc.hidden) {
         self.thumb.image = [UIImage systemImageNamed:@"hand.thumbsup.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWThumbSize * scale]];
-        [self placeRing:self.disc frame:CGRectMake(right - diameter, top, diameter, diameter) fill:LWFill(LWFavoriteBlue) scale:scale];
+        [self placeRing:self.disc frame:CGRectMake(right - diameter, top, diameter, diameter) fill:LWPodcastCover.favoriteColor scale:scale];
         right -= diameter + LWGap * scale;
     }
     if (!self.capsule.hidden) {

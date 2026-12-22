@@ -8,9 +8,44 @@
 #import "LWCatalogNotifications.h"
 #import "Macros.h"
 
+#if TARGET_OS_IOS
+/// Parse 6.1.1 keeps provider IDs outside PFObject fields. Only the identity check reads this SDK getter.
+@interface PFUser (LWGuestIdentity)
+/// Provider data stays in Parse and never enters preferences or notifications.
+@property (nonatomic, readonly) NSMutableDictionary<NSString *, id> *authData;
+@end
+
+/**
+ Reads the anonymous provider ID only when the installed SDK exposes it.
+ @param user Local automatic guest or the user returned by its save.
+ @return The nonempty anonymous ID, or `nil` when continuity cannot be established.
+ */
+static NSString *LWAnonymousID(PFUser *user) {
+    if (![PFAnonymousUtils isLinkedWithUser:user] || ![user respondsToSelector:@selector(authData)]) return nil;
+    /// A removed link can be represented by NSNull until the next save.
+    id provider = user.authData[@"anonymous"];
+    id identifier = [provider isKindOfClass:NSDictionary.class] ? provider[@"id"] : nil;
+    return [identifier isKindOfClass:NSString.class] && [identifier length] ? identifier : nil;
+}
+#endif
+
 @interface LWUserManager ()
 @property id notificationObserver;
 @property (nonatomic, readwrite, getter=isRecoveringSession) BOOL recoveringSession;
+/// A login or a new guest invalidates an older retry, even after its callback reaches the main queue.
+@property (nonatomic) NSUInteger recoveryGeneration;
+#if TARGET_OS_IOS
+/// The first entry owns Parse until its last callback. Account requests wait in submission order.
+@property (nonatomic, strong) NSMutableArray<LWSessionOperation> *sessionOperations;
+/// Only explicit installation updates need a write. Ordinary foreground preparation leaves push state alone.
+@property (nonatomic, weak) PFUser *installationListener;
+/// Original guest while the save is pending and until observers adopt a confirmed replacement.
+@property (nonatomic, weak) PFUser *localGuest;
+/// Only the active instance is guaranteed to expose its linked providers. Clear the ID at completion.
+@property (nonatomic, copy) NSString *pendingAnonymousID;
+/// The result of the same anonymous save, cleared at every account boundary.
+@property (nonatomic, weak) PFUser *savedGuest;
+#endif
 /// Keep the failure available to observers that attach after the notification.
 @property (nullable, nonatomic, strong, readwrite) NSError *sessionRecoveryError;
 @end
@@ -24,6 +59,9 @@ LW_SINGLETON(sharedManager)
     if (!self) return nil;
 
     _notificationObserver = nil;
+#if TARGET_OS_IOS
+    _sessionOperations = NSMutableArray.new;
+#endif
 
     return self;
 }
@@ -98,22 +136,70 @@ LW_SINGLETON(sharedManager)
     return PFUser.currentUser;
 }
 
+#if TARGET_OS_IOS
+- (void)performSessionOperation:(LWSessionOperation)operation {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self performSessionOperation:operation]; });
+        return;
+    }
+    [self.sessionOperations addObject:[operation copy]];
+    if (self.sessionOperations.count == 1) [self startNextSessionOperation];
+}
+
+/// Parse can replace currentUser before calling back. Keep the queue occupied through synchronous notifications too.
+- (void)startNextSessionOperation {
+    /// A callback can submit another operation before releasing this one.
+    LWSessionOperation operation = self.sessionOperations.firstObject;
+    if (!operation) return;
+    operation(^{
+        [self.sessionOperations removeObjectAtIndex:0];
+        [self startNextSessionOperation];
+    });
+}
+
+#endif
+
 - (void)prepareSessionWithCompletion:(LWSessionHandler)completion {
+#if TARGET_OS_IOS
+    [self performSessionOperation:^(dispatch_block_t done) {
+        [self prepareCurrentListener:^(NSError *error) {
+            completion(error);
+            done();
+        }];
+    }];
+#else
+    [self prepareCurrentListener:completion];
+#endif
+}
+
+/**
+ Resolves the listener when the foreground request reaches the front of the queue.
+ @param completion Receives the result before the next account request starts.
+ */
+- (void)prepareCurrentListener:(LWSessionHandler)completion {
     let user = self.currentUser;
     if (user.objectId.length) {
+#if TARGET_OS_IOS
+        if (user == self.installationListener) [self persistInstallationForListener:user];
+#endif
         [user fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
-            completion(error);
+            // The previous listener's rejected token must never sign out the next one.
+            completion(user == self.currentUser ? error : nil);
         }];
         return;
     }
 
     [self saveGuest:user completion:^(NSError *error) {
+        if (user != self.currentUser) {
+            completion(nil);
+            return;
+        }
         if (error && !user.objectId.length && ![self isInvalidSessionError:error]) {
             // No catalog request can retry this save. Publish the failure before the scene decides
             // whether to load, preserving the automatic guest and its pending changes.
             dispatch_async(dispatch_get_main_queue(), ^{
-                [self finishSessionRecoveryWithError:error];
-                completion(error);
+                if (user == self.currentUser) [self finishSessionRecoveryWithError:error];
+                completion(user == self.currentUser ? error : nil);
             });
             return;
         }
@@ -121,19 +207,135 @@ LW_SINGLETON(sharedManager)
     }];
 }
 
-// A fresh automatic user has no server identity until the first save succeeds.
+#if TARGET_OS_IOS
+- (LWGuestContinuation)continuationFromGuest:(PFUser *)local toUser:(PFUser *)current {
+    if (!local || local != self.localGuest || !current.objectId.length) return LWGuestContinuationNone;
+    if (self.savedGuest == current && [PFAnonymousUtils isLinkedWithUser:current]) return LWGuestContinuationConfirmed;
+    return [self.pendingAnonymousID isEqualToString:LWAnonymousID(current)] ? LWGuestContinuationPending : LWGuestContinuationNone;
+}
+
+/// Invalidate guest callbacks and any previous handoff before publishing a different listener.
+- (void)invalidateGuestRecovery {
+    self.recoveryGeneration++;
+    self.installationListener = nil;
+    self.pendingAnonymousID = nil;
+    self.localGuest = nil;
+    self.savedGuest = nil;
+    self.sessionRecoveryError = nil;
+    self.recoveringSession = NO;
+}
+#endif
+
+/**
+ Accepts a replacement only after Parse confirms the same anonymous credentials.
+ @param user Automatic guest waiting for a server ID.
+ @param completion Receives the first save error, or `nil` after success or a superseding login.
+ */
 - (void)saveGuest:(PFUser *)user completion:(LWSessionHandler)completion {
     let missingGuest = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
     if (!user) {
         completion(missingGuest);
         return;
     }
+#if TARGET_OS_IOS
+    /// Keep the identity proof in this attempt only. The original instance can lose its session.
+    self.pendingAnonymousID = user.objectId.length ? nil : LWAnonymousID(user);
+    self.localGuest = self.pendingAnonymousID ? user : nil;
+    self.savedGuest = nil;
+    NSUInteger generation = self.recoveryGeneration;
+#endif
     [user saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+#if TARGET_OS_IOS
+        if (generation != self.recoveryGeneration) {
+            completion(nil);
+            return;
+        }
+        /// A lost creation response can make the retry return an existing guest on a new instance.
+        PFUser *active = self.currentUser;
+        if (active != user) {
+            if (succeeded && !error && [self continuationFromGuest:user toUser:active] == LWGuestContinuationPending) {
+                self.pendingAnonymousID = nil;
+                self.savedGuest = active;
+                if (self.installationListener == user) [self persistInstallationForListener:active];
+            } else {
+                [self invalidateGuestRecovery];
+                [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:nil];
+            }
+            completion(nil);
+            return;
+        }
+        self.pendingAnonymousID = nil;
+        self.localGuest = nil;
+        if (self.installationListener == user) {
+            if (succeeded && !error && user.objectId.length) [self persistInstallationForListener:user];
+            else if (!user.objectId.length) [self persistInstallationForListener:nil];
+        }
+#endif
         completion(succeeded && user.objectId.length ? nil : (error ?: missingGuest));
     }];
 }
 
+#if TARGET_OS_IOS
+/// The detached test session supplies an in-memory installation without initializing Parse.
+- (PFInstallation *)currentInstallation {
+    return PFInstallation.currentInstallation;
+}
+
+/**
+ Keeps pending listener edits out of the installation save. Parse resolves `_User` through its subclass registry.
+ @param objectID The confirmed listener's nonempty server ID.
+ @return A `PFUser` reference without listener data.
+ */
+- (PFUser *)installationUserReferenceWithID:(NSString *)objectID {
+    return [PFUser objectWithoutDataWithObjectId:objectID];
+}
+
+/**
+ Saves the installation independently of guest recovery. A failed guest save still clears the old
+ account and channels. The same guest retains the association request until it receives an ID.
+ @param listener Confirmed active listener, or `nil` to persist only the local logout.
+ */
+- (void)persistInstallationForListener:(PFUser *)listener {
+    if (listener && (listener != self.currentUser || !listener.objectId.length)) return;
+    PFInstallation *installation = self.currentInstallation;
+    if (listener) {
+        self.installationListener = installation ? nil : listener;
+        installation[kUserKeyPath] = [self installationUserReferenceWithID:listener.objectId];
+    }
+    [installation saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+        // Retry only for the same listener on the next foreground transition.
+        if ((!succeeded || error) && listener && listener == self.currentUser) self.installationListener = listener;
+    }];
+}
+
+/**
+ Publishes the local logout immediately. The next guest can receive push subscriptions after its first save.
+ @param guest The new local guest whose first save may need a retry.
+ */
+- (void)publishLogoutWithGuest:(PFUser *)guest {
+    self.installationListener = guest;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLogOutNotification object:nil];
+    /// Clear both fields together so a failed guest save cannot leave the old user attached.
+    PFInstallation *installation = self.currentInstallation;
+    installation.channels = @[];
+    [installation removeObjectForKey:kUserKeyPath];
+    if (!guest) [self persistInstallationForListener:nil];
+}
+#endif
+
 - (void)saveAnonymousUser {
+#if TARGET_OS_IOS
+    [self performSessionOperation:^(dispatch_block_t done) {
+        /// An earlier account request may have replaced the guest while this call was waiting.
+        PFUser *guest = self.currentUser;
+        if (![PFAnonymousUtils isLinkedWithUser:guest]) {
+            done();
+            return;
+        }
+        self.installationListener = guest;
+        [self saveGuest:guest completion:^(NSError *error) { done(); }];
+    }];
+#else
     let currentUser = PFUser.currentUser;
     let installation = PFInstallation.currentInstallation;
 
@@ -152,18 +354,19 @@ LW_SINGLETON(sharedManager)
             }
         }];
     }
+#endif
 }
 
 - (void)signupInBackgroundWithUsername:(NSString *)username password:(NSString *)password email:(NSString *)email success:(LWSignUpSuccessHandler)success failure:(LWSignUpFailureHandler)failure {
     let nc = NSNotificationCenter.defaultCenter;
 
-    let user = PFUser.currentUser;
-    user.username = [username copy];
-    user.password = [password copy];
-    user.email    = [email copy];
-
-    [user signUpInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
-        if (succeeded) {
+    /// Notify the account form and the catalog about the same registration result.
+    PFUserResultBlock result = ^(PFUser *user, NSError *error) {
+        if (user) {
+#if TARGET_OS_IOS
+            [self invalidateGuestRecovery];
+            [self persistInstallationForListener:user];
+#endif
             if (success) {
                 success(user);
             }
@@ -176,17 +379,60 @@ LW_SINGLETON(sharedManager)
             }
             [nc postNotificationName:LWSignUpFailureNotification object:error];
         }
+    };
+    /// Setting username removes the anonymous provider. Defer even this mutation until the guest is ready.
+    void (^registerGuest)(PFUser *, dispatch_block_t) = ^(PFUser *user, dispatch_block_t done) {
+        user.username = [username copy];
+        user.password = [password copy];
+        user.email = [email copy];
+        [user signUpInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+            result(succeeded ? user : nil, error);
+            done();
+        }];
+    };
+#if TARGET_OS_IOS
+    /// An intervening login or logout must never receive credentials intended for the previous guest.
+    NSUInteger generation = self.recoveryGeneration;
+    [self performSessionOperation:^(dispatch_block_t done) {
+        /// A confirmed retry may have replaced the instance without changing the guest.
+        PFUser *guest = self.currentUser;
+        if (!guest || generation != self.recoveryGeneration) {
+            result(nil, [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorOperationForbidden userInfo:nil]);
+            done();
+            return;
+        }
+        registerGuest(guest, done);
     }];
+#else
+    registerGuest(PFUser.currentUser, ^{});
+#endif
 }
+
+#if TARGET_OS_IOS
+/**
+ Starts the Parse login only after the preceding guest save has delivered its callback.
+ @param username Account name from the sign-in form.
+ @param password Password from the same submission.
+ @param completion Receives Parse's active listener or the login error on the main queue.
+ */
+- (void)authenticateUsername:(NSString *)username password:(NSString *)password completion:(PFUserResultBlock)completion {
+    [PFUser logInWithUsernameInBackground:username password:password block:completion];
+}
+#endif
 
 - (void)loginInBackgroundWithUsername:(NSString *)username password:(NSString *)password success:(LWLoginSuccessHandler)success failure:(LWLoginFailureHandler)failure {
     let nc = NSNotificationCenter.defaultCenter;
 
-    [PFUser logInWithUsernameInBackground:username password:password block:^(PFUser *currentUser, NSError *error) {
+    /// Publish the new listener before releasing any pending favorite writes.
+    PFUserResultBlock result = ^(PFUser *currentUser, NSError *error) {
         if (currentUser) {
+#if TARGET_OS_IOS
+            [self invalidateGuestRecovery];
+            [self persistInstallationForListener:currentUser];
+#else
             let installation = PFInstallation.currentInstallation;
             installation[kUserKeyPath] = currentUser;
-            
+#endif
             if (success) {
                 success(currentUser);
             }
@@ -198,31 +444,67 @@ LW_SINGLETON(sharedManager)
             }
             [nc postNotificationName:LWLogInFailureNotification object:error];
         }
+    };
+#if TARGET_OS_IOS
+    [self performSessionOperation:^(dispatch_block_t done) {
+        [self authenticateUsername:username password:password completion:^(PFUser *user, NSError *error) {
+            result(user, error);
+            done();
+        }];
     }];
+#else
+    [PFUser logInWithUsernameInBackground:username password:password block:result];
+#endif
 }
 
+#if TARGET_OS_IOS
+/**
+ Publishes the local logout and starts the new guest within the same session operation.
+ @param guest The automatic guest Parse exposes after the local logout.
+ @param signedOut Releases the account form before the guest needs a network response.
+ @param done Releases the session once Parse finishes saving the guest.
+ */
+- (void)startGuestAfterLogout:(PFUser *)guest signedOut:(dispatch_block_t)signedOut completion:(dispatch_block_t)done {
+    [self invalidateGuestRecovery];
+    self.recoveringSession = YES;
+    [self publishLogoutWithGuest:guest];
+    signedOut();
+    [self saveGuest:guest completion:^(NSError *guestError) {
+        if (self.isRecoveringSession) [self finishSessionRecoveryWithError:guestError];
+        done();
+    }];
+}
+#endif
+
 - (void)logOutInBackgroundWithCompletion:(PFUserLogoutResultBlock)completion {
+#if TARGET_OS_IOS
+    [self performSessionOperation:^(dispatch_block_t done) {
+        /// Local sign-out and remote revocation finish independently in Parse.
+        PFUser *previous = self.currentUser;
+        [self resetAutomaticUser:^(NSError *error) {
+            /// An account still present after failure must retain its subscriptions.
+            PFUser *guest = self.currentUser;
+            if (!guest || (guest != previous && !guest.objectId.length && [PFAnonymousUtils isLinkedWithUser:guest])) {
+                [self startGuestAfterLogout:guest signedOut:^{
+                    if (completion) completion(error);
+                } completion:done];
+                return;
+            }
+            if (completion) completion(error);
+            done();
+        }];
+    }];
+#else
     [PFUser logOutInBackgroundWithBlock:^(NSError *error) {
         if (!error) {
-            if (PFUser.currentUser == nil) {
-                [PFUser enableAutomaticUser];
-            }
-
+            if (!PFUser.currentUser) [PFUser enableAutomaticUser];
             PFInstallation.currentInstallation.channels = NSArray.new;
             [self saveAnonymousUser];
-
             [NSNotificationCenter.defaultCenter postNotificationName:LWLogOutNotification object:nil];
-
-            if (completion) {
-                completion(nil);
-            }
         }
-        else {
-            if (completion) {
-                completion(error);
-            }
-        }
+        if (completion) completion(error);
     }];
+#endif
 }
 
 - (void)resetPasswordForEmail:(NSString *)email success:(LWResetPasswordSuccessHandler)success failure:(LWResetPasswordFailureHandler)failure {
@@ -295,13 +577,41 @@ LW_SINGLETON(sharedManager)
         self.recoveringSession = YES;
     }
 
-    /// Observers can read the final state or retry immediately when the notification arrives.
-    LWSessionHandler finish = ^(NSError *error) {
+    /// A later login or logout owns the recovery status after a listener change.
+    NSUInteger generation = self.recoveryGeneration;
+#if TARGET_OS_IOS
+    [self performSessionOperation:^(dispatch_block_t done) {
+        if (generation != self.recoveryGeneration) {
+            done();
+            return;
+        }
+        [self recoverSessionRetry:retry completion:^(NSError *error) {
+            if (generation != self.recoveryGeneration) {
+                done();
+                return;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self finishSessionRecoveryWithError:error];
+                done();
+            });
+        }];
+    }];
+#else
+    [self recoverSessionRetry:retry completion:^(NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (generation != self.recoveryGeneration) return;
             [self finishSessionRecoveryWithError:error];
         });
-    };
+    }];
+#endif
+}
 
+/**
+ Resolves the guest after earlier account requests finish.
+ @param retry Reuse a guest whose first save failed.
+ @param finish Receives the result of the retry or full session replacement.
+ */
+- (void)recoverSessionRetry:(BOOL)retry completion:(LWSessionHandler)finish {
     /// A failed logout can leave the rejected identity in place. Only retry a save for a fresh guest.
     let guest = retry ? self.currentUser : nil;
     if (guest && !guest.objectId.length) {
@@ -326,7 +636,11 @@ LW_SINGLETON(sharedManager)
 
 - (void)resetAutomaticUser:(LWSessionHandler)completion {
     [PFUser logOutInBackgroundWithBlock:^(NSError *error) {
+#if TARGET_OS_IOS
+        if (!self.currentUser) [PFUser enableAutomaticUser];
+#else
         [PFUser enableAutomaticUser];
+#endif
         completion(error);
     }];
 }
@@ -339,6 +653,9 @@ LW_SINGLETON(sharedManager)
             completion(logOutError ?: [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil]);
             return;
         }
+#if TARGET_OS_IOS
+        [self publishLogoutWithGuest:guest];
+#endif
         [self saveGuest:guest completion:completion];
     }];
 }

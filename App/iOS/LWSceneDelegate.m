@@ -40,13 +40,8 @@
                                                       refresh:^{ [weakSelf loadCatalog]; }];
     }
 
-    /// UIKit manages the title size and placement across orientations.
-    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:root];
-    navigation.navigationBar.prefersLargeTitles = YES;
-    navigation.navigationBar.tintColor = UIColor.labelColor;
-
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = navigation;
+    self.window.rootViewController = root.catalogTabs;
     [self.window makeKeyAndVisible];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionRecovered:)
                                               name:LWUserSessionRecoveredNotification object:nil];
@@ -74,6 +69,8 @@
         // A saved guest can load the public list after a subscription refresh fails. An unsaved
         // guest must wait for `sessionRecovered:` so retry saves that same guest first.
         if (LWUserManager.sharedManager.sessionRecoveryError) return;
+        // Refresh favorites even when the subsequent public catalog request fails.
+        [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:nil];
         [self loadCatalog];
     }];
 }
