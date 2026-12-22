@@ -1,6 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
-#import "Manager Area/LWChannelManager.h"
+#import "LWChannelManager.h"
 #import "Authentication/LWLoginLogoutButton.h"
 #import "Categories/Appkit/NSImage+Podlive.h"
 #import "Application/LWApplicationViewController.h"

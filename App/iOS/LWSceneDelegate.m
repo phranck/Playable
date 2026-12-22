@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "LWUserManager.h"
 #import "LWChannelManager.h"
+#import "LWCatalogViewController.h"
 
 /// Owns the root navigation stack for the connected iPhone scene.
 @interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -26,14 +27,23 @@
         return;
     }
 
-    /// The root title follows the product name in the iPhone bundle.
-    UIViewController *root = UIViewController.new;
-    root.title = [NSBundle.mainBundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
-    root.view.backgroundColor = UIColor.systemBackgroundColor;
+    /// A preview has its own catalog and retry handler, independent of the scene's session.
+    LWCatalogViewController *root = nil;
+#if DEBUG && TARGET_OS_SIMULATOR
+    root = [LWCatalogViewController previewIfRequested];
+#endif
+    if (!root) {
+        /// The scene owns the window and must not be retained by the root's retry action.
+        __weak typeof(self) weakSelf = self;
+        root = [[LWCatalogViewController alloc] initWithCatalog:LWChannelManager.sharedManager
+                                                  userManager:LWUserManager.sharedManager
+                                                      refresh:^{ [weakSelf loadCatalog]; }];
+    }
 
     /// UIKit manages the title size and placement across orientations.
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:root];
     navigation.navigationBar.prefersLargeTitles = YES;
+    navigation.navigationBar.tintColor = UIColor.labelColor;
 
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = navigation;
@@ -50,14 +60,20 @@
     dispatch_once(&onceToken, ^{
         configured = [LWUserManager.sharedManager configureBackend];
     });
-    if (!configured || self.preparingSession) return;
+    if (!configured || self.preparingSession || LWUserManager.sharedManager.isRecoveringSession) return;
+    if (LWUserManager.sharedManager.sessionRecoveryError) {
+        [LWUserManager.sharedManager retrySessionRecovery];
+        return;
+    }
 
     self.preparingSession = YES;
     [LWUserManager.sharedManager prepareSessionWithCompletion:^(NSError *error) {
         self.preparingSession = NO;
         if (!self.foreground) return;
         if (error && [LWUserManager.sharedManager recoverFromInvalidSessionError:error]) return;
-        // The public list is still useful if a guest save or subscription refresh failed offline.
+        // A saved guest can load the public list after a subscription refresh fails. An unsaved
+        // guest must wait for `sessionRecovered:` so retry saves that same guest first.
+        if (LWUserManager.sharedManager.sessionRecoveryError) return;
         [self loadCatalog];
     }];
 }

@@ -27,8 +27,8 @@ static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSe
 @property (nonatomic) BOOL subscribed;
 @property (nonatomic) BOOL catchingUp;
 @property (nonatomic) BOOL needsCatchUp;
-/// Live counts received after the current request started, keyed by podcast and field.
-@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, NSNumber *> *> *pendingCounts;
+/// Partial LiveQuery updates received during this request. Each field keeps its latest value.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, id> *> *pendingUpdates;
 
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *liveChannels;
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *offlineChannels;
@@ -43,7 +43,7 @@ LW_SINGLETON(sharedManager)
     if (!self) return nil;
 
     _pendingFetchCompletions = NSMutableArray.new;
-    _pendingCounts = NSMutableDictionary.new;
+    _pendingUpdates = NSMutableDictionary.new;
 
     return self;
 }
@@ -149,21 +149,30 @@ LW_SINGLETON(sharedManager)
         return;
     }
 
-    // Partial updates can arrive separately while a previous snapshot is still being sorted.
-    if (!fromFetch && self.isFetching && event == LWLiveQueryEventUpdate) {
-        for (NSString *field in @[ LWChannelFieldListenerCount, LWChannelFieldFollowerCount ]) {
-            if (![object[field] isKindOfClass:NSNumber.class]) continue;
-            if (!self.pendingCounts[channelId]) self.pendingCounts[channelId] = NSMutableDictionary.new;
-            self.pendingCounts[channelId][field] = object[field];
+    let knownChannel = [self loadedChannelWithId:channelId];
+    NSString *state = object[LWChannelFieldState];
+    // The displayed channel still has its old state until publication. Compare a reversal with
+    // the last announced state, including the event that started this request.
+    NSString *pendingState = self.pendingUpdates[channelId][LWChannelFieldState];
+    let previousState = pendingState ? [LWChannel channelStateForStateString:pendingState] : knownChannel.state;
+    let newState = [state isKindOfClass:NSString.class] ? [LWChannel channelStateForStateString:state] : previousState;
+
+    if (!fromFetch && event == LWLiveQueryEventUpdate) {
+        if (previousState != newState) {
+            if (!self.pendingUpdates[channelId]) self.pendingUpdates[channelId] = NSMutableDictionary.new;
+            self.pendingUpdates[channelId][LWChannelFieldState] = state;
+        }
+        if (self.isFetching) {
+            for (NSString *field in @[ LWChannelFieldListenerCount, LWChannelFieldFollowerCount ]) {
+                if (![object[field] isKindOfClass:NSNumber.class]) continue;
+                if (!self.pendingUpdates[channelId]) self.pendingUpdates[channelId] = NSMutableDictionary.new;
+                self.pendingUpdates[channelId][field] = object[field];
+            }
         }
     }
 
-    let knownChannel = [self loadedChannelWithId:channelId];
-    NSString *state = object[LWChannelFieldState];
-    let newState = [state isKindOfClass:NSString.class] ? [LWChannel channelStateForStateString:state] : knownChannel.state;
-
     // A state change needs a full Parse object, including its files. Mac observers join this request.
-    if (event != LWLiveQueryEventUpdate || !knownChannel || knownChannel.state != newState) {
+    if (event != LWLiveQueryEventUpdate || !knownChannel || previousState != newState) {
         if (!fromFetch) {
             if (self.isFetching) self.needsCatchUp = YES;
             [self refreshWithCompletion:nil];
@@ -419,14 +428,16 @@ LW_SINGLETON(sharedManager)
     let sorted = [self sortedChannels:channels];
     dispatch_block_t publish = ^{
         if (!error) {
-            // Merge before comparing the snapshot so observers never see a count move back in time.
+            // Preserve a newer state until the queued catch-up obtains the complete object.
+            // Without a follow-up request, the fetch already covers its triggering event.
             BOOL reorder = NO;
-            if (self.pendingCounts.count) {
+            if (self.pendingUpdates.count) {
                 for (LWChannel *channel in sorted) {
-                    let counts = self.pendingCounts[channel.channelId];
-                    for (NSString *field in counts) {
-                        if ([counts[field] isEqual:channel.parseObject[field]]) continue;
-                        channel.parseObject[field] = counts[field];
+                    let updates = self.pendingUpdates[channel.channelId];
+                    for (NSString *field in updates) {
+                        if ([field isEqualToString:LWChannelFieldState] && !self.needsCatchUp) continue;
+                        if ([updates[field] isEqual:channel.parseObject[field]]) continue;
+                        channel.parseObject[field] = updates[field];
                         if ([field isEqualToString:LWChannelFieldFollowerCount]) reorder = YES;
                     }
                 }
@@ -474,7 +485,7 @@ LW_SINGLETON(sharedManager)
 - (void)finishLoadingWithError:(NSError *)error {
     NSArray<LWCatalogResultHandler> *waiting = self.pendingFetchCompletions.copy;
     [self.pendingFetchCompletions removeAllObjects];
-    [self.pendingCounts removeAllObjects];
+    [self.pendingUpdates removeAllObjects];
     self.fetching = NO;
     self.catchingUp = NO;
     self.lastError = error;

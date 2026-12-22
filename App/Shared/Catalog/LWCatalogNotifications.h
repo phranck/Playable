@@ -12,9 +12,9 @@ FOUNDATION_EXPORT NSNotificationName const LWLogInFailureNotification;
 FOUNDATION_EXPORT NSNotificationName const LWSignUpSuccessNotification;
 FOUNDATION_EXPORT NSNotificationName const LWSignUpFailureNotification;
 FOUNDATION_EXPORT NSNotificationName const LWLogOutNotification;
-/// Posted only after Parse accepts the replacement guest.
+/// Posted after a successful retry or session replacement gives the guest a server ID.
 FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveredNotification;
-/// The notification object is the error that prevented recovery.
+/// The notification object is the error that prevented the first guest save or session recovery.
 FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveryFailedNotification;
 
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;

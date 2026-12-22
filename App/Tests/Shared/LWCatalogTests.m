@@ -27,10 +27,12 @@
 @property (nonatomic) NSInteger fetches;
 @property (nonatomic) NSInteger queuedSaves;
 @property (nonatomic, strong) NSError *saveError;
+/// Simulates an unavailable subscription refresh for a guest with a server ID. Defaults to `nil`.
+@property (nonatomic, strong) NSError *fetchError;
 @end
 
 @implementation LWFixtureUser
-@synthesize saves, fetches, queuedSaves, saveError;
+@synthesize saves, fetches, queuedSaves, saveError, fetchError;
 
 
 - (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
@@ -40,7 +42,7 @@
 }
 - (void)fetchInBackgroundWithBlock:(PFObjectResultBlock)block {
     self.fetches++;
-    block(self, nil);
+    block(self.fetchError ? nil : self, self.fetchError);
 }
 - (BFTask<NSNumber *> *)saveEventually {
     self.queuedSaves++;
@@ -91,6 +93,11 @@
     self.requests++;
     self.reply = completion;
 }
+@end
+
+/// Exercise production configuration validation with local dictionaries on both platforms.
+@interface LWBackendSwitch (CatalogTesting)
++ (NSDictionary *)previewBackendForConfiguration:(NSDictionary *)configuration;
 @end
 
 /// A bundle with staging alone, and a Mac bundle with a second entry.
@@ -230,6 +237,64 @@
     XCTAssertEqual(session.guest.fetches, 1);
 }
 
+/// An offline first save must offer a retry even though the server never rejected a token.
+- (void)testOfflineFirstGuestSaveRetriesTheSameGuestBeforeCatalogLoading {
+    let session = self.catalog.session;
+    let guest = session.guest;
+    guest.saveError = self.offline;
+    let failed = [self expectationForNotification:LWUserSessionRecoveryFailedNotification object:self.offline handler:^BOOL(NSNotification *note) {
+        XCTAssertTrue(NSThread.isMainThread);
+        XCTAssertEqualObjects(session.sessionRecoveryError, note.object);
+        return YES;
+    }];
+    [session prepareSessionWithCompletion:^(NSError *error) {
+        XCTAssertEqualObjects(error, self.offline);
+        XCTAssertEqualObjects(session.sessionRecoveryError, error);
+    }];
+    [self waitForExpectations:@[failed] timeout:3];
+    XCTAssertNil(guest.objectId);
+    XCTAssertEqual(guest.saves, 1);
+    XCTAssertEqual(self.catalog.requests, 0);
+    XCTAssertEqualObjects(session.sessionRecoveryError, self.offline);
+
+    guest.saveError = nil;
+    /// The foreground scene starts loading only when the guest has a server identity.
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:^BOOL(NSNotification *note) {
+        XCTAssertTrue(NSThread.isMainThread);
+        XCTAssertNil(session.sessionRecoveryError);
+        XCTAssertEqual(session.currentUser, guest);
+        XCTAssertGreaterThan(guest.objectId.length, 0u);
+        [self.catalog refreshWithCompletion:nil];
+        return YES;
+    }];
+    [session retrySessionRecovery];
+    [session retrySessionRecovery];
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertEqual(session.resets, 0);
+    XCTAssertEqual(guest.saves, 2);
+    XCTAssertEqual(guest.fetches, 0);
+    XCTAssertEqual(self.catalog.requests, 1);
+    [self answer:@[] error:nil];
+}
+
+/// A failed subscription refresh leaves the stored identity usable for the public catalog.
+- (void)testOfflineReturningGuestDoesNotRequireRecovery {
+    let session = self.catalog.session;
+    session.guest.objectId = @"returning-guest";
+    session.guest.fetchError = self.offline;
+    [session prepareSessionWithCompletion:^(NSError *error) {
+        XCTAssertEqualObjects(error, self.offline);
+        XCTAssertFalse([session recoverFromInvalidSessionError:error]);
+        XCTAssertNil(session.sessionRecoveryError);
+    }];
+    [session retrySessionRecovery];
+    XCTAssertFalse(session.isRecoveringSession);
+    XCTAssertEqual(session.resets, 0);
+    XCTAssertEqual(session.guest.saves, 0);
+    XCTAssertEqual(session.guest.fetches, 1);
+    XCTAssertEqualObjects(session.guest.objectId, @"returning-guest");
+}
+
 - (void)testFailedGuestRecoveryKeepsTheListAndAllowsAnotherAttempt {
     let session = self.catalog.session;
     session.guest.saveError = self.offline;
@@ -255,6 +320,33 @@
     XCTAssertEqual(successes, 1);
     XCTAssertEqual(session.resets, 2);
     [NSNotificationCenter.defaultCenter removeObserver:token];
+}
+
+/// A rejected startup session has no catalog request to report a failed guest save.
+- (void)testStartupRecoveryCanRetryTheSameGuestWithoutAnotherForegroundTransition {
+    let session = self.catalog.session;
+    let rejected = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
+    session.guest.saveError = self.offline;
+    let failed = [self expectationForNotification:LWUserSessionRecoveryFailedNotification object:self.offline handler:nil];
+    XCTAssertTrue([session recoverFromInvalidSessionError:rejected]);
+    [self waitForExpectations:@[failed] timeout:3];
+    XCTAssertNil(self.catalog.liveChannels);
+    XCTAssertEqual(self.catalog.requests, 0);
+    XCTAssertEqualObjects(session.sessionRecoveryError, self.offline);
+    session.guest.saveError = nil;
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    [session retrySessionRecovery];
+    XCTAssertTrue(session.isRecoveringSession);
+    [session retrySessionRecovery];
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertFalse(session.isRecoveringSession);
+    XCTAssertNil(session.sessionRecoveryError);
+    XCTAssertEqual(session.resets, 1);
+    XCTAssertEqual(session.guest.saves, 2);
+    XCTAssertNotNil(session.guest.objectId);
+    [session retrySessionRecovery];
+    XCTAssertEqual(session.guest.saves, 2);
+    XCTAssertEqual(session.guest.fetches, 0);
 }
 
 - (void)testReconnectCatchesUpAndLiveEventsWorkWithoutViews {
@@ -302,6 +394,32 @@
     XCTAssertEqual(alpha.listenerCount, 3);
 }
 
+/// The second event matches the displayed state while the first request still has an older snapshot.
+- (void)testLiveReversalDuringFetchNeedsNoNewSubscription {
+    let client = self.catalog.client;
+    [self.catalog startListening];
+    [client deliver:@"{\"op\":\"subscribed\",\"requestId\":1}"];
+    [self answer:@[ [self podcast:@"Alpha" state:@"live" followers:5] ] error:nil];
+    let alpha = self.catalog.liveChannels.firstObject;
+    /// A listener must see both changes even when the final state matches the displayed one.
+    let states = NSMutableArray.new;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWPushNotificationChannelStateUpdated object:nil queue:nil usingBlock:^(NSNotification *note) {
+        [states addObject:note.userInfo[kUserInfoChannelStateKey]];
+    }];
+    [client deliver:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"alpha\",\"state\":\"offline\"}}"];
+    [client deliver:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"alpha\",\"state\":\"live\"}}"];
+    XCTAssertEqual(self.catalog.requests, 2);
+    [self answer:@[ [self podcast:@"Alpha" state:@"offline" followers:5] ] error:nil];
+    XCTAssertEqual(self.catalog.requests, 3);
+    XCTAssertTrue(alpha.isLive);
+    [self answer:@[ [self podcast:@"Alpha" state:@"live" followers:5] ] error:nil];
+    XCTAssertEqual(self.catalog.liveChannels.firstObject, alpha);
+    XCTAssertTrue(alpha.isLive);
+    XCTAssertNil(self.catalog.reply);
+    [NSNotificationCenter.defaultCenter removeObserver:token];
+    XCTAssertEqualObjects(states, (@[ @"offline", @"live" ]));
+}
+
 - (void)testStateChangeDuringRefreshTriggersOneCatchUp {
     let client = self.catalog.client;
     [self.catalog startListening];
@@ -319,12 +437,32 @@
     XCTAssertNil(self.catalog.reply);
 }
 
+/// Only a single complete entry with the exact production endpoint passes validation.
+- (void)testPreviewBackendRequiresOneProductionConfiguration {
+    NSMutableDictionary *entry = [LWStagingFixture.backends.firstObject mutableCopy];
+    let configuration = @{ @"Backends": @[ entry ] };
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration]);
+    entry[@"ParseServerUrl"] = @"https://parse-server.podlive.eu/parse";
+    XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration], entry);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{}]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[] }]);
+    XCTAssertNil(([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[ entry, entry ] }]));
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[ NSNull.null ] }]);
+    entry[@"ParseClientKey"] = @"";
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration]);
+    entry[@"ParseClientKey"] = @"fixture-key";
+    entry[@"ParseServerUrl"] = @"https://parse-server.podlive.eu/parse/";
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration]);
+}
+
 - (void)testBackendSelection {
+    XCTAssertNil(LWBackendSwitch.applicationId);
+    XCTAssertNil(LWBackendSwitch.clientKey);
+    XCTAssertNil(LWBackendSwitch.serverUrl);
+    XCTAssertFalse([self.catalog.session configureBackend]);
 #if TARGET_OS_IOS
-    XCTAssertTrue(LWBackendSwitch.isStaging);
-    XCTAssertEqualObjects(LWStagingFixture.applicationId, @"fixture-staging");
-    XCTAssertEqualObjects(LWStagingFixture.clientKey, @"fixture-key");
-    XCTAssertEqualObjects(LWStagingFixture.serverUrl, @"https://fixture.invalid/parse");
+    XCTAssertFalse(LWBackendSwitch.isStaging);
+    XCTAssertNil(LWStagingFixture.applicationId);
     XCTAssertNil(LWTwoBackendFixture.applicationId);
 #else
     XCTAssertEqualObjects(LWTwoBackendFixture.applicationId, LWBackendSwitch.isStaging ? @"fixture-staging" : @"fixture-second");

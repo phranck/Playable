@@ -10,7 +10,9 @@
 
 @interface LWUserManager ()
 @property id notificationObserver;
-@property (nonatomic, assign, getter=isRecoveringSession) BOOL recoveringSession;
+@property (nonatomic, readwrite, getter=isRecoveringSession) BOOL recoveringSession;
+/// Keep the failure available to observers that attach after the notification.
+@property (nullable, nonatomic, strong, readwrite) NSError *sessionRecoveryError;
 @end
 
 @implementation LWUserManager
@@ -98,14 +100,25 @@ LW_SINGLETON(sharedManager)
 
 - (void)prepareSessionWithCompletion:(LWSessionHandler)completion {
     let user = self.currentUser;
-    if (user.objectId) {
+    if (user.objectId.length) {
         [user fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
             completion(error);
         }];
         return;
     }
 
-    [self saveGuest:user completion:completion];
+    [self saveGuest:user completion:^(NSError *error) {
+        if (error && !user.objectId.length && ![self isInvalidSessionError:error]) {
+            // No catalog request can retry this save. Publish the failure before the scene decides
+            // whether to load, preserving the automatic guest and its pending changes.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self finishSessionRecoveryWithError:error];
+                completion(error);
+            });
+            return;
+        }
+        completion(error);
+    }];
 }
 
 // A fresh automatic user has no server identity until the first save succeeds.
@@ -251,35 +264,64 @@ LW_SINGLETON(sharedManager)
 
 // MARK: - Session Recovery
 
+/**
+ Distinguishes a rejected token from a failed first save that can reuse the same guest.
+ @param error The request failure, or `nil` after success.
+ @return `YES` only for Parse's invalid session token error.
+ */
+- (BOOL)isInvalidSessionError:(NSError *)error {
+    return [error.domain isEqualToString:PFParseErrorDomain] && error.code == kPFErrorInvalidSessionToken;
+}
+
 - (BOOL)recoverFromInvalidSessionError:(NSError *)error {
-    if (![error.domain isEqualToString:PFParseErrorDomain] || error.code != kPFErrorInvalidSessionToken) {
-        return NO;
-    }
+    if (![self isInvalidSessionError:error]) return NO;
 
+    [self beginSessionRecoveryRetry:NO];
+    return YES;
+}
+
+- (void)retrySessionRecovery {
+    [self beginSessionRecoveryRetry:YES];
+}
+
+/**
+ Serializes replacement and retry so concurrent failures share one result.
+ @param retry `YES` requires a previous failure and preserves an unsaved guest.
+ `NO` starts recovery after a rejected token. Both paths publish the result on the main queue.
+ */
+- (void)beginSessionRecoveryRetry:(BOOL)retry {
     @synchronized (self) {
-        if (self.isRecoveringSession) {
-            return YES;
-        }
-
+        if (self.isRecoveringSession || (retry && !self.sessionRecoveryError)) return;
         self.recoveringSession = YES;
     }
 
-    LWLogError(@"the server no longer accepts the stored session, starting a fresh anonymous one");
-
-    // -logOutInBackground clears the rejected token from the local store. The anonymous user that
-    // replaces it is saved straight away, because everything waiting on this needs a session it can
-    // actually use.
-    [self replaceSessionWithCompletion:^(NSError *saveError) {
+    /// Observers can read the final state or retry immediately when the notification arrives.
+    LWSessionHandler finish = ^(NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            @synchronized (self) {
-                self.recoveringSession = NO;
-            }
-            let name = saveError ? LWUserSessionRecoveryFailedNotification : LWUserSessionRecoveredNotification;
-            [NSNotificationCenter.defaultCenter postNotificationName:name object:saveError];
+            [self finishSessionRecoveryWithError:error];
         });
-    }];
+    };
 
-    return YES;
+    /// A failed logout can leave the rejected identity in place. Only retry a save for a fresh guest.
+    let guest = retry ? self.currentUser : nil;
+    if (guest && !guest.objectId.length) {
+        [self saveGuest:guest completion:finish];
+    } else {
+        [self replaceSessionWithCompletion:finish];
+    }
+}
+
+/**
+ Updates the retry state before notifying observers on the main queue.
+ @param error The first save or recovery failure, or `nil` when recovery obtains a server ID.
+ */
+- (void)finishSessionRecoveryWithError:(NSError *)error {
+    @synchronized (self) {
+        self.sessionRecoveryError = error;
+        self.recoveringSession = NO;
+    }
+    let name = error ? LWUserSessionRecoveryFailedNotification : LWUserSessionRecoveredNotification;
+    [NSNotificationCenter.defaultCenter postNotificationName:name object:error];
 }
 
 - (void)resetAutomaticUser:(LWSessionHandler)completion {

@@ -1,0 +1,176 @@
+#import "LWPodcastCover.h"
+#import "LWArtworkView.h"
+#import "LWPodcastPresentation.h"
+
+/// Scale the geometry from the Mac's `LWConstants.m` and `LWChannelGridFlowLayout.m` together.
+static const CGFloat LWReferenceEdge = 156;
+/// Details use the same marks as the first row in mockups 01 and 06.
+static const CGFloat LWMaximumBadgeEdge = 176;
+/// Both the capsule and the circle have this inner height on the reference cover.
+static const CGFloat LWShapeHeight = 26;
+/// The backdrop separates the marks from busy artwork.
+static const CGFloat LWRing = 4;
+/// The rim follows the appearance even when the artwork stays unchanged.
+static const CGFloat LWOutline = 2;
+/// One and a half rings project beyond both edges of the cover.
+static const CGFloat LWOverhang = 1.5 * LWRing;
+/// The separation between rings is one ring width on the Mac.
+static const CGFloat LWGap = LWRing;
+/// Padding on each side of the capitals.
+static const CGFloat LWWordInset = 8;
+/// Type and symbol sizes follow the cover rather than determining the height of the marks.
+static const CGFloat LWWordSize = 13;
+/// The thumb remains smaller than the colored disc.
+static const CGFloat LWThumbSize = 16;
+/// The cover corners match the inset Mac artwork.
+static const CGFloat LWCornerRadius = 6;
+/// The light rim adds the same share of white as the Mac badge.
+static const CGFloat LWRimWhite = 0.4;
+/// Podlive subscription blue from `NSColor+Podlive.m`.
+static const NSUInteger LWFavoriteBlue = 0x007fcf;
+
+/**
+ Converts an sRGB sample from the paired mockups to a UIKit color.
+ @param rgb Packed red, green and blue components, eight bits each.
+ @returns An opaque fill behind the white lettering.
+ */
+static UIColor *LWFill(NSUInteger rgb) {
+    /// Each packed component covers the entire byte range.
+    const CGFloat maximum = UINT8_MAX;
+    return [UIColor colorWithRed:(rgb >> 16) / maximum green:((rgb >> 8) & UINT8_MAX) / maximum blue:(rgb & UINT8_MAX) / maximum alpha:1];
+}
+
+/**
+ Uses the sRGB samples from mockups 01 and 02. Darken red and purple to keep white text above 4.5:1.
+ @param state Actual channel state, independent of playback and filter choice.
+ @param dark True for a dark surface, false by default.
+ @returns The state fill, or `nil` for either hidden state.
+ */
+static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
+    switch (state) {
+        case LWChannelStatePreshow:  return LWFill(dark ? 0x897400 : 0x8f7200);
+        case LWChannelStateLive:     return LWFill(dark ? 0xe82103 : 0xe82105);
+        case LWChannelStateBreak:    return LWFill(dark ? 0xbc5900 : 0xbd5900);
+        case LWChannelStatePostShow: return LWFill(dark ? 0x00828b : 0x008089);
+        case LWChannelStateOnline:   return LWFill(dark ? 0x1d8737 : 0x24873c);
+        case LWChannelStateTest:     return LWFill(0xbf32d6);
+        case LWChannelStateOffline:
+        case LWChannelStateUndefined: return nil;
+    }
+}
+
+/// Both badges are siblings of the clipped image, so their overhang remains visible.
+@interface LWPodcastCover ()
+/// The only layer that clips the artwork.
+@property (nonatomic, strong) LWArtworkView *artwork;
+/// Backdrop around the state word, hidden when absent.
+@property (nonatomic, strong) UIView *capsule;
+/// White capitals on the state fill.
+@property (nonatomic, strong) UILabel *word;
+/// Backdrop around the favorite mark, hidden by default.
+@property (nonatomic, strong) UIView *disc;
+/// A passive symbol that does not intercept cell selection.
+@property (nonatomic, strong) UIImageView *thumb;
+/// The state displayed on this binding, undefined after reuse.
+@property (nonatomic) LWChannelState state;
+@end
+
+@implementation LWPodcastCover
+
+/** Creates the reusable layers once.
+ @param frame Initial bounds supplied by the containing view.
+ @returns An unmarked cover.
+ */
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.userInteractionEnabled = NO;
+    _artwork = LWArtworkView.new;
+    _artwork.clipsToBounds = YES;
+    [self addSubview:_artwork];
+    _capsule = UIView.new;
+    _word = UILabel.new;
+    _word.textAlignment = NSTextAlignmentCenter;
+    _word.textColor = UIColor.whiteColor;
+    [_capsule addSubview:_word];
+    [self addSubview:_capsule];
+    _disc = UIView.new;
+    _thumb = UIImageView.new;
+    _thumb.contentMode = UIViewContentModeCenter;
+    _thumb.tintColor = UIColor.whiteColor;
+    [_disc addSubview:_thumb];
+    [self addSubview:_disc];
+    [self showChannel:nil favorite:NO];
+    return self;
+}
+
+- (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite {
+    self.state = channel ? channel.state : LWChannelStateUndefined;
+    self.word.text = channel.badgeText.localizedUppercaseString;
+    self.capsule.hidden = !self.word.text.length;
+    self.disc.hidden = !favorite;
+    [self.artwork showArtworkForChannel:channel];
+    [self setNeedsLayout];
+}
+
+- (NSString *)marks {
+    /// VoiceOver reads the two marks in the same order as the artwork.
+    NSMutableArray *labels = NSMutableArray.new;
+    if (!self.capsule.hidden) [labels addObject:self.word.text.localizedCapitalizedString];
+    if (!self.disc.hidden) [labels addObject:NSLocalizedString(@"Favorite", @"Followed podcast")];
+    return [labels componentsJoinedByString:@", "];
+}
+
+/**
+ Draws the same ring and rim around a word and a thumb.
+ @param ring Outer backdrop view containing a single colored subview.
+ @param rect Outer bounds including the overhang.
+ @param fill Resolved appearance color for the mark.
+ @param scale Ratio to the reference artwork edge.
+ */
+- (void)placeRing:(UIView *)ring frame:(CGRect)rect fill:(UIColor *)fill scale:(CGFloat)scale {
+    ring.frame = rect;
+    ring.layer.cornerRadius = rect.size.height / 2;
+    ring.backgroundColor = self.superview.backgroundColor ?: UIColor.systemGroupedBackgroundColor;
+    /// The mark is inset equally on all sides, leaving the backdrop visible.
+    UIView *mark = ring.subviews.firstObject;
+    mark.frame = CGRectInset(ring.bounds, LWRing * scale, LWRing * scale);
+    mark.layer.cornerRadius = CGRectGetHeight(mark.bounds) / 2;
+    mark.clipsToBounds = YES;
+    mark.backgroundColor = fill;
+    mark.layer.borderWidth = LWOutline * scale;
+    /// The translucent white stroke blends with the opaque fill underneath it.
+    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    mark.layer.borderColor = [UIColor.whiteColor colorWithAlphaComponent:dark ? 1 : LWRimWhite].CGColor;
+}
+
+/// UIKit tracks the appearance read during layout on iOS 18 and later.
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    /// A larger detail cover keeps the same mark size as the catalog.
+    CGFloat scale = MIN(CGRectGetWidth(self.bounds), LWMaximumBadgeEdge) / LWReferenceEdge;
+    if (scale <= 0) return;
+    self.artwork.frame = self.bounds;
+    self.artwork.layer.cornerRadius = LWCornerRadius * scale;
+    /// Both shapes share the outer diameter and top coordinate.
+    CGFloat diameter = (LWShapeHeight + 2 * LWRing) * scale;
+    /// The top and right edges project equally beyond the artwork.
+    CGFloat top = -LWOverhang * scale;
+    /// The thumb always gets the corner when present.
+    CGFloat right = CGRectGetMaxX(self.bounds) - top;
+    if (!self.disc.hidden) {
+        self.thumb.image = [UIImage systemImageNamed:@"hand.thumbsup.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWThumbSize * scale]];
+        [self placeRing:self.disc frame:CGRectMake(right - diameter, top, diameter, diameter) fill:LWFill(LWFavoriteBlue) scale:scale];
+        right -= diameter + LWGap * scale;
+    }
+    if (!self.capsule.hidden) {
+        self.word.font = [UIFont boldSystemFontOfSize:LWWordSize * scale];
+        /// Text determines the capsule's width only.
+        CGFloat width = ceil(self.word.intrinsicContentSize.width) + 2 * (LWWordInset + LWRing) * scale;
+        /// Changing appearance replaces both the rim and fill.
+        UIColor *fill = LWStateFill(self.state, self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+        [self placeRing:self.capsule frame:CGRectMake(right - width, top, width, diameter) fill:fill scale:scale];
+    }
+}
+
+@end
