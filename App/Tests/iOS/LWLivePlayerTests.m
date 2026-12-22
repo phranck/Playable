@@ -1051,6 +1051,64 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     }
 }
 
+/// Equal distances from the center must have equal opacity across amplitudes and player layouts.
+- (void)testCenteredAnalyzerShadingUsesFullColumnHeight {
+    /// Four pixels per point keep each sample inside even the narrow mini player bars.
+    const CGFloat scale = 4;
+    /// Allow for pixel centers and rounding in the eight-bit alpha channel.
+    const CGFloat tolerance = 4;
+    CGFloat referenceTip = 0;
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    self.player.spectrumStyle = LWSpectrumStyleFromTheMiddle;
+    for (LWPlayerPanel *panel in players) {
+        /// Vary the tallest bar too, so scaling the gradient to the combined path also fails.
+        LWPlayerSpectrum *meter = panel.spectrum;
+        NSNumber *peak = panel == players.firstObject ? @1 : @0.75;
+        [meter updateWithSamples:LWAnalyzerWindow(peak, @0.5) atTime:1];
+        [meter updateWithSamples:nil atTime:1 + LWAnalyzerRise];
+        XCTAssertGreaterThan(meter.bands.count, 1U);
+        if (meter.bands.count < 2) continue;
+        CGRect tall = [meter columnAtIndex:0];
+        CGRect shortColumn = [meter columnAtIndex:meter.bands.count - 1];
+        /// Render the actual paths into transparent RGBA pixels without a window snapshot.
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGContextRef bitmap = CGBitmapContextCreate(NULL, (size_t)(meter.bounds.size.width * scale), (size_t)(meter.bounds.size.height * scale),
+                                                   8, 0, space, kCGBitmapByteOrder32Big | (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(space);
+        XCTAssertTrue(bitmap != NULL);
+        if (!bitmap) continue;
+        CGContextScaleCTM(bitmap, scale, scale);
+        CGContextClearRect(bitmap, meter.bounds);
+        UIGraphicsPushContext(bitmap);
+        [meter drawRect:meter.bounds];
+        UIGraphicsPopContext();
+        /// Sample the centerline of each bar away from antialiased corners.
+        const uint8_t *pixels = CGBitmapContextGetData(bitmap);
+        size_t stride = CGBitmapContextGetBytesPerRow(bitmap);
+        CGFloat (^opacity)(CGRect, CGFloat) = ^CGFloat(CGRect column, CGFloat offset) {
+            size_t row = (size_t)((CGRectGetMidY(column) + offset) * scale);
+            size_t pixel = (size_t)(CGRectGetMidX(column) * scale);
+            return pixels[row * stride + 4 * pixel + 3];
+        };
+        /// Equal steps stay inside the tall bar but the second step clears the short bar.
+        CGFloat step = CGRectGetHeight(tall) / 5;
+        CGFloat center = opacity(tall, 0);
+        CGFloat inner = opacity(tall, step);
+        CGFloat outer = opacity(tall, 2 * step);
+        XCTAssertGreaterThan(center, inner);
+        XCTAssertGreaterThan(inner, outer);
+        XCTAssertGreaterThan(outer, 0);
+        XCTAssertEqualWithAccuracy(center - inner, inner - outer, tolerance);
+        XCTAssertEqualWithAccuracy(opacity(tall, -2 * step), outer, tolerance);
+        XCTAssertEqualWithAccuracy(opacity(shortColumn, step), inner, tolerance);
+        XCTAssertEqualWithAccuracy(opacity(shortColumn, -step), inner, tolerance);
+        XCTAssertEqual(opacity(shortColumn, 2 * step), 0);
+        if (referenceTip) XCTAssertEqualWithAccuracy(outer, referenceTip, tolerance);
+        referenceTip = outer;
+        CGContextRelease(bitmap);
+    }
+}
+
 /// A short peak survives several windows in one turn. Quiet groups never borrow another group's peak.
 - (void)testAnalyzerBurstPeaksAndTimedRelease {
     /// The strongest window is inside the burst. The two groups settle toward different levels.
