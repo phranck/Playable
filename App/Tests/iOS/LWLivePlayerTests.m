@@ -515,6 +515,24 @@ static const NSInteger kPlaylistOK = 200;
     XCTAssertEqual(self.player.replies.count, 1U);
 }
 
+/// StudioLink names its streams with `http` and port 80 inside a playlist it serves over HTTPS.
+- (void)testPlaylistEntryUsesSecureConnectionOfItsServer {
+    NSURL *playlist = [NSURL URLWithString:@"https://stream.example.invalid/show.mp3.m3u"];
+    NSDictionary<NSString *, NSString *> *entries = @{
+        @"http://stream.example.invalid:80/show.mp3\n": @"https://stream.example.invalid/show.mp3",
+        @"[playlist]\nFile1=HTTP://Stream.example.invalid/show.mp3?a=b": @"https://Stream.example.invalid/show.mp3?a=b"
+    };
+    [entries enumerateKeysAndObjectsUsingBlock:^(NSString *body, NSString *expected, BOOL *stop) {
+        NSData *data = [body dataUsingEncoding:NSUTF8StringEncoding];
+        NSHTTPURLResponse *secure = [[NSHTTPURLResponse alloc] initWithURL:playlist statusCode:kPlaylistOK HTTPVersion:nil headerFields:nil];
+        XCTAssertEqualObjects([LWAudioStream streamAddressInPlaylistData:data response:secure].absoluteString, expected);
+        /// A server that has not proven HTTPS stays blocked.
+        NSURL *plain = [NSURL URLWithString:@"http://stream.example.invalid/show.mp3.m3u"];
+        NSHTTPURLResponse *insecure = [[NSHTTPURLResponse alloc] initWithURL:plain statusCode:kPlaylistOK HTTPVersion:nil headerFields:nil];
+        XCTAssertNil([LWAudioStream streamAddressInPlaylistData:data response:insecure]);
+    }];
+}
+
 /// Empty, blocked, malformed and failed responses never replace the current stream.
 - (void)testPlaylistFailurePreservesStreamAndClock {
     [self.player requestIdentifier:self.first.channelId];
@@ -522,8 +540,8 @@ static const NSInteger kPlaylistOK = 200;
     [original startAudio];
     NSTimer *clock = self.player.playingTimeTimer;
     for (NSString *body in @[@"", @"#EXTM3U\n;no address", @"File1=relative", @"https:///missing-host",
-                            @"http://example.invalid/audio", @"File1=http://example.invalid/audio", @"https://example.invalid/nested.m3u",
-                            @"http://example.invalid/blocked\nhttps://example.invalid/other"]) {
+                            @"http://elsewhere.invalid/audio", @"File1=http://elsewhere.invalid/audio", @"http://example.invalid:8000/audio", @"https://example.invalid/nested.m3u",
+                            @"http://elsewhere.invalid/blocked\nhttps://example.invalid/other"]) {
         XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
         [self.player answer:body status:kPlaylistOK];
         XCTAssertFalse(original.closed);

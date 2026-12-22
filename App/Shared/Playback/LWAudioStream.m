@@ -269,6 +269,30 @@ NSErrorDomain const LWAudioStreamErrorDomain = @"LWAudioStreamErrorDomain";
 }
 #endif
 
+#if !TARGET_OS_OSX
+/**
+ StudioLink serves its playlists over HTTPS but still names the stream with `http` and port 80.
+ The playlist has just proven that the same host answers over HTTPS, so ask there instead.
+ @param address Entry read from the playlist.
+ @param playlist Final address of the playlist after redirects.
+ @returns The secure address on the same host, or `address` unchanged.
+ */
++ (NSURL *)securedAddress:(NSURL *)address fromPlaylist:(NSURL *)playlist {
+    let plainPort = @80;
+    let securePort = @443;
+    if ([address.scheme caseInsensitiveCompare:@"http"] != NSOrderedSame ||
+        [playlist.scheme caseInsensitiveCompare:@"https"] != NSOrderedSame ||
+        !address.host.length || [address.host caseInsensitiveCompare:playlist.host ?: @""] != NSOrderedSame ||
+        (address.port && ![address.port isEqualToNumber:plainPort]) ||
+        (playlist.port && ![playlist.port isEqualToNumber:securePort])) return address;
+
+    let components = [NSURLComponents componentsWithURL:address resolvingAgainstBaseURL:NO];
+    components.scheme = @"https";
+    components.port = nil;
+    return components.URL;
+}
+#endif
+
 + (BOOL)acceptsURL:(NSURL *)url {
     /// Reject malformed hosts even when Foundation has escaped the original whitespace.
     let host = url.host.stringByRemovingPercentEncoding;
@@ -330,8 +354,9 @@ NSErrorDomain const LWAudioStreamErrorDomain = @"LWAudioStreamErrorDomain";
             continue;
         }
 
-        let address = [NSURL URLWithString:line];
+        var address = [NSURL URLWithString:line];
 #if !TARGET_OS_OSX
+        address = [self securedAddress:address fromPlaylist:response.URL];
         // A later entry cannot override a blocked or unsupported first destination.
         if ([address.scheme.lowercaseString isEqualToString:@"http"] || [self namesHLSManifest:address]) return nil;
 #endif
