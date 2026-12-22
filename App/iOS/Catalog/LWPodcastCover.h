@@ -20,6 +20,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (void)configureThumb:(UIButton *)button favorite:(BOOL)favorite;
 
+/// Returns the thumb for the current state, filled for a followed podcast.
++ (UIImage *)thumbForFavorite:(BOOL)favorite;
+
+/// Returns the localized name of the action that reverses the current state.
++ (NSString *)actionTitleForFavorite:(BOOL)favorite;
+
 /// Returns the subscription blue of the cover badges.
 + (UIColor *)favoriteColor;
 

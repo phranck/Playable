@@ -79,6 +79,8 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) UIButton *warning;
 @property (nonatomic, readonly) LWCatalogMessageView *message;
 @property (nonatomic, readonly) NSArray<LWChannel *> *rows;
+- (BOOL)follows:(LWChannel *)channel;
+- (UIMenu *)favoriteMenuForChannel:(LWChannel *)channel;
 @end
 
 /**
@@ -1598,6 +1600,34 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [self activate:(UIButton *)empty.arrangedSubviews.lastObject page:saved event:UIControlEventTouchUpInside];
     XCTAssertEqual(tabs.selectedIndex, 0u);
     XCTAssertEqual(page.rows.count, 8u);
+}
+
+/// Holding a podcast offers the reverse of its current state, in the grid and in the list.
+- (void)testHoldingAPodcastChangesItsFavorite {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    XCTAssertNotNil(page.catalogTabs);
+    for (NSUInteger layout = 0; layout < 2; layout++) {
+        LWChannel *show = [page.catalog loadedChannelWithId:@"bravo"];
+        NSIndexPath *path = [NSIndexPath indexPathForItem:[page.rows indexOfObject:show] inSection:0];
+        XCTAssertNotNil([page.grid.delegate collectionView:page.grid contextMenuConfigurationForItemsAtIndexPaths:@[path] point:CGPointZero]);
+        XCTAssertNil([page.grid.delegate collectionView:page.grid contextMenuConfigurationForItemsAtIndexPaths:@[] point:CGPointZero]);
+
+        UIMenu *menu = [page favoriteMenuForChannel:show];
+        UIAction *remove = (UIAction *)menu.children.firstObject;
+        XCTAssertEqual(menu.children.count, 1u);
+        XCTAssertEqualObjects(remove.title, [LWPodcastCover actionTitleForFavorite:YES]);
+        [remove performWithSender:nil target:nil];
+        XCTAssertFalse([page follows:show]);
+        /// A menu that is out of date leaves the newer state alone.
+        [remove performWithSender:nil target:nil];
+        XCTAssertFalse([page follows:show]);
+
+        UIAction *add = (UIAction *)[page favoriteMenuForChannel:show].children.firstObject;
+        XCTAssertEqualObjects(add.title, [LWPodcastCover actionTitleForFavorite:NO]);
+        [add performWithSender:nil target:nil];
+        XCTAssertTrue([page follows:show]);
+        [page switchLayoutWithMotion:LWViewMotionFade];
+    }
 }
 
 - (void)testDetailsStayBoundAsShowLeavesTheLiveFilter {

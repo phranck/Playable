@@ -1357,6 +1357,35 @@ static const CGFloat LWAccessoryGap = 8;
     [self showDetailsForChannel:self.rows[indexPath.item] animated:YES];
 }
 
+/// Only a page with a shared selection can change favorites.
+- (UIContextMenuConfiguration *)collectionView:(UICollectionView *)collectionView
+    contextMenuConfigurationForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths point:(CGPoint)point {
+    NSIndexPath *path = indexPaths.firstObject;
+    if (indexPaths.count != 1 || path.item >= self.rows.count || !self.favorites) return nil;
+    LWChannel *channel = self.rows[path.item];
+    __weak typeof(self) weakSelf = self;
+    return [UIContextMenuConfiguration configurationWithIdentifier:channel.channelId previewProvider:nil
+                                                    actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
+        return [weakSelf favoriteMenuForChannel:channel];
+    }];
+}
+
+/**
+ Offers the one action that reverses the podcast's current state.
+ @param channel Podcast under the finger.
+ @returns A menu without a title of its own.
+ */
+- (UIMenu *)favoriteMenuForChannel:(LWChannel *)channel {
+    BOOL favorite = [self follows:channel];
+    __weak typeof(self) weakSelf = self;
+    UIAction *action = [UIAction actionWithTitle:[LWPodcastCover actionTitleForFavorite:favorite] image:[LWPodcastCover thumbForFavorite:favorite]
+                                      identifier:nil handler:^(UIAction *sender) {
+        /// Another device can make the same change while the menu is open. Toggling then would undo it.
+        if ([weakSelf follows:channel] == favorite) [weakSelf.favorites toggleChannel:channel];
+    }];
+    return [UIMenu menuWithChildren:@[action]];
+}
+
 - (void)showDetailsForChannel:(LWChannel *)channel animated:(BOOL)animated {
     /// A link can reach a tab whose page has never been displayed.
     [self loadViewIfNeeded];

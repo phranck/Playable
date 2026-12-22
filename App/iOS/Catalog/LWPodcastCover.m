@@ -127,10 +127,18 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 + (void)configureThumb:(UIButton *)button favorite:(BOOL)favorite {
     /// A configuration update keeps the button and VoiceOver focus in place.
     UIButtonConfiguration *config = button.configuration;
-    config.image = [UIImage systemImageNamed:favorite ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
+    config.image = [self thumbForFavorite:favorite];
     button.symbolAnimationEnabled = LWMotionForView(button) == LWViewMotionMove;
     button.configuration = config;
-    button.accessibilityLabel = favorite ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
+    button.accessibilityLabel = [self actionTitleForFavorite:favorite];
+}
+
++ (UIImage *)thumbForFavorite:(BOOL)favorite {
+    return [UIImage systemImageNamed:favorite ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
+}
+
++ (NSString *)actionTitleForFavorite:(BOOL)favorite {
+    return favorite ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
 }
 
 /**
