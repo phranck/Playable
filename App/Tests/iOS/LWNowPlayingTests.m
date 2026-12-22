@@ -250,7 +250,7 @@ static UIImage *LWTestCover(CGFloat edge) {
     /// Capture the first attempt so its closure and late callback remain observable.
     LWNowPlayingStream *original = self.player.latest;
     original.statusHandler(LWAudioStreamStatusPlaying, nil);
-    XCTAssertEqual(self.output.enabledCommands, LWRemoteStop | LWRemotePause | LWRemoteToggle);
+    XCTAssertEqual(self.output.enabledCommands, LWRemotePause | LWRemoteToggle);
     XCTAssertEqualObjects(self.output.nowPlayingInfo[MPNowPlayingInfoPropertyPlaybackRate], @1);
     XCTAssertEqual([self send:LWRemotePlay], MPRemoteCommandHandlerStatusCommandFailed);
     XCTAssertEqual(self.player.attempts, 1U);
@@ -260,7 +260,7 @@ static UIImage *LWTestCover(CGFloat edge) {
     XCTAssertEqual(self.player.currentChannel, self.first);
     XCTAssertEqual(self.player.status, LWPlayerStatusPaused);
     XCTAssertEqualObjects(self.output.nowPlayingInfo[MPNowPlayingInfoPropertyPlaybackRate], @0);
-    XCTAssertEqual(self.output.enabledCommands, LWRemoteStop | LWRemotePlay | LWRemoteToggle);
+    XCTAssertEqual(self.output.enabledCommands, LWRemotePlay | LWRemoteToggle);
     self.first.address = [NSURL URLWithString:LWReplacementStream];
     XCTAssertEqual([self send:LWRemotePlay], MPRemoteCommandHandlerStatusSuccess);
     XCTAssertEqual([self send:LWRemotePlay], MPRemoteCommandHandlerStatusCommandFailed);
@@ -291,7 +291,7 @@ static UIImage *LWTestCover(CGFloat edge) {
     XCTAssertEqual(self.player.attempts, 2U);
     self.first.address = [NSURL URLWithString:LWReplacementStream];
     [self.catalog publish];
-    XCTAssertEqual(self.output.enabledCommands, LWRemoteStop | LWRemotePlay | LWRemoteToggle);
+    XCTAssertEqual(self.output.enabledCommands, LWRemotePlay | LWRemoteToggle);
     XCTAssertEqual([self send:LWRemotePlay], MPRemoteCommandHandlerStatusSuccess);
     XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
     XCTAssertEqual(self.player.attempts, 3U);
