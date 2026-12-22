@@ -5,6 +5,8 @@
 #import "LWLanguageViewController.h"
 #import "LWCatalogViewController.h"
 #import "LWArtworkLoader.h"
+#import "LWArtworkView.h"
+#import "LWPlayerPanel.h"
 #import "LWAudioSettingsViewController.h"
 #import "LWUserManager.h"
 #import "LWAccountSession.h"
@@ -49,6 +51,19 @@
 @end
 @implementation LWSettingsAccountService
 - (void)performRequest:(LWAccountRequest *)request reply:(LWAccountReply)reply { XCTFail(@"Unexpected account request"); }
+@end
+
+/// Reach the phone window's delegate without connecting a scene or creating the application session.
+@interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
+/// A hidden window owned by the test.
+@property (nonatomic, strong) UIWindow *window;
+/// Preferences of the isolated suite instead of the standard domain.
+@property (nonatomic, strong) LWSettingsPreferences *appearance;
+/**
+ The handler that production registers for appearance changes.
+ @param note Publication from the settings sheet.
+ */
+- (void)appearanceChanged:(NSNotification *)note;
 @end
 
 /// Capture the modal request without attaching a host application or a window.
@@ -144,6 +159,79 @@ static const NSUInteger LWPreviewCount = 8;
     self.preferences.playerColor = LWSettingsPlayerColorSystem;
     self.preferences.playerColor = LWSettingsPlayerColorSystem;
     XCTAssertEqual(changes, 1U);
+}
+
+/**
+ Connects the production delegate to the isolated suite. The window never becomes visible.
+ @returns A delegate without an application session, so no account or audio service starts.
+ */
+- (LWSceneDelegate *)detachedScene {
+    LWSceneDelegate *scene = LWSceneDelegate.new;
+    scene.appearance = self.preferences;
+    scene.window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+    return scene;
+}
+
+/// The window behind the settings sheet follows each theme, and Auto removes the override again.
+- (void)testPhoneWindowFollowsLightDarkAndAuto {
+    LWSceneDelegate *scene = self.detachedScene;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:scene selector:@selector(appearanceChanged:) name:LWSettingsAppearanceDidChangeNotification object:self.preferences.defaults];
+    [self addTeardownBlock:^{ [center removeObserver:scene]; }];
+    for (NSNumber *style in @[@(UIUserInterfaceStyleDark), @(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleUnspecified)]) {
+        self.preferences.interfaceStyle = style.integerValue;
+        XCTAssertEqual(scene.window.overrideUserInterfaceStyle, style.integerValue);
+        self.preferences.playerColor = LWSettingsPlayerColorSystem;
+        self.preferences.playerColor = LWSettingsPlayerColorNone;
+        XCTAssertEqual(scene.window.overrideUserInterfaceStyle, style.integerValue);
+    }
+}
+
+/// Without a cover color, tinted controls stay neutral in both themes.
+- (void)testTintedControlsNeedACoverColorInBothThemes {
+    for (NSNumber *style in @[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark)]) {
+        UITraitCollection *traits = [UITraitCollection traitCollectionWithUserInterfaceStyle:style.integerValue];
+        for (NSNumber *tinted in @[@NO, @YES]) {
+            self.preferences.tintsPlayerDecorations = tinted.boolValue;
+            UIColor *ink = nil;
+            self.preferences.playerColor = LWSettingsPlayerColorSystem;
+            UIColor *surface = [LWPlayerPanel surfaceForCover:nil preferences:self.preferences traits:traits foreground:&ink];
+            XCTAssertEqualObjects(surface, UIColor.systemBlueColor);
+            XCTAssertTrue([ink isEqual:UIColor.whiteColor] || [ink isEqual:UIColor.blackColor]);
+            for (NSNumber *color in @[@(LWSettingsPlayerColorNone), @(LWSettingsPlayerColorDynamic)]) {
+                self.preferences.playerColor = color.integerValue;
+                surface = [LWPlayerPanel surfaceForCover:nil preferences:self.preferences traits:traits foreground:&ink];
+                XCTAssertEqualObjects(surface, UIColor.secondarySystemGroupedBackgroundColor);
+                XCTAssertEqualObjects(ink, UIColor.labelColor);
+            }
+        }
+    }
+}
+
+/// An earlier build stored this flag and covered the artwork with a gray copy before the app switcher appeared.
+- (void)testStoredGrayscaleChoiceLeavesCoversUnchanged {
+    NSDictionary *stored = @{@"GrayscaleCoversInAppSwitcher": @YES, @"InterfaceStyle": @(UIUserInterfaceStyleDark), @"PlayerTintMode": @1};
+    [self.preferences.defaults setPersistentDomain:stored forName:self.suite];
+    self.preferences = [self reopen];
+    /// The other choices of the same installation survive the update.
+    XCTAssertEqual(self.preferences.interfaceStyle, UIUserInterfaceStyleDark);
+    XCTAssertEqual(self.preferences.playerColor, LWSettingsPlayerColorDynamic);
+
+    LWSceneDelegate *delegate = self.detachedScene;
+    LWArtworkView *cover = [[LWArtworkView alloc] initWithFrame:delegate.window.bounds];
+    UIImage *image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.redColor setFill];
+        [context fillRect:CGRectMake(0, 0, 1, 1)];
+    }];
+    cover.image = image;
+    [delegate.window addSubview:cover];
+    /// The delegate ignores the scene argument in both callbacks.
+    UIScene *scene = (id)NSNull.null;
+    if ([delegate respondsToSelector:@selector(sceneWillResignActive:)]) [delegate sceneWillResignActive:scene];
+    [delegate sceneDidEnterBackground:scene];
+    XCTAssertEqual(cover.image, image);
+    XCTAssertEqual(cover.subviews.count, 0U);
+    XCTAssertEqual(delegate.window.subviews.lastObject, cover);
 }
 
 /// Check the exact array that the app requests at launch and the absence of an override for System.
@@ -467,6 +555,33 @@ static const NSUInteger LWPreviewCount = 8;
     XCTAssertEqualObjects([german localizedStringForKey:table value:nil table:table], @"Einstellungen");
     XCTAssertEqualObjects([german localizedStringForKey:@"Appearance" value:nil table:table], @"Darstellung");
     XCTAssertEqualObjects([german localizedStringForKey:@"Language" value:nil table:table], @"Sprache");
+}
+
+/// Resolve the stored override against the built languages, as the system does at the next launch.
+- (void)testStoredLanguageLoadsItsOwnCatalogAfterRelaunch {
+    NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *expected = @{@(LWSettingsLanguageGerman): @[@"de", @"Sprache"],
+                                                                 @(LWSettingsLanguageEnglish): @[@"en", @"Language"]};
+    for (NSNumber *choice in expected) {
+        self.preferences.language = choice.integerValue;
+        NSArray *override = [[self reopen].defaults persistentDomainForName:self.suite][LWLanguageOverride];
+        XCTAssertNotNil(override);
+        if (!override) continue;
+        NSString *language = [NSBundle preferredLocalizationsFromArray:bundle.localizations forPreferences:override].firstObject;
+        XCTAssertEqualObjects(language, expected[choice].firstObject);
+        NSURL *resource = [bundle URLForResource:@"Settings" withExtension:@"strings" subdirectory:nil localization:language];
+        XCTAssertNotNil(resource);
+        if (!resource) continue;
+        NSDictionary *strings = [NSDictionary dictionaryWithContentsOfURL:resource error:nil];
+        XCTAssertEqualObjects(strings[@"Language"], expected[choice].lastObject);
+    }
+    /// System has no override, so the device order decides, including regional variants.
+    self.preferences.language = LWSettingsLanguageSystem;
+    XCTAssertNil([[self reopen].defaults persistentDomainForName:self.suite][LWLanguageOverride]);
+    NSDictionary<NSString *, NSString *> *devices = @{@"de-AT": @"de", @"en-GB": @"en"};
+    for (NSString *device in devices) {
+        XCTAssertEqualObjects([NSBundle preferredLocalizationsFromArray:bundle.localizations forPreferences:@[device]].firstObject, devices[device]);
+    }
 }
 
 /// Compare the built tables because a missing translation would silently show English.
