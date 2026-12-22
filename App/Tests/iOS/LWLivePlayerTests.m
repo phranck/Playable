@@ -964,9 +964,9 @@ static const NSInteger kPlaylistOK = 200;
 /// Each synthetic window supplies the full FFT input to both players.
 static const NSUInteger LWAnalyzerBandCount = 64;
 /// The mini player groups three or four adjacent input bands per column.
-static const NSUInteger LWMiniGroupCount = 20;
-/// Each full player column represents a pair of adjacent input bands.
-static const NSUInteger LWFullGroupCount = 32;
+static const NSUInteger LWMiniGroupCount = 21;
+/// Each full player column represents one input band or two adjacent bands.
+static const NSUInteger LWFullGroupCount = 34;
 
 /**
  Builds a complete FFT window with isolated readings at opposite ends of the spectrum.
@@ -991,7 +991,7 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
     XCTAssertNotNil(self.player.latest.spectrumHandler);
     if (!self.player.latest.spectrumHandler) return;
-    /// A rising ramp identifies each group by its loudest input, including uneven groups in the mini player.
+    /// A rising ramp identifies each group by its loudest input even when group sizes vary in both players.
     NSMutableArray<NSNumber *> *ramp = [NSMutableArray arrayWithCapacity:LWAnalyzerBandCount];
     for (NSUInteger band = 1; band <= LWAnalyzerBandCount; band++) [ramp addObject:@((double)band / LWAnalyzerBandCount)];
     self.player.latest.spectrumHandler(ramp);
@@ -1004,7 +1004,7 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
             CGSize touch = mini ? miniTouch : fullTouch;
             NSUInteger groups = mini ? LWMiniGroupCount : LWFullGroupCount;
             /// XR dimensions in points, independent of the drawing constants.
-            CGFloat width = mini ? 1.584 : 4.71;
+            CGFloat width = mini ? 1.426857142857 : 4.132794117647;
             CGFloat gap = mini ? 1.716 : 5.1025;
             CGFloat slot = touch.width / groups;
             XCTAssertTrue(CGSizeEqualToSize(meter.bounds.size, touch));

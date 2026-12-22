@@ -4,11 +4,13 @@
 #import "LWCatalogViewController.h"
 
 /// The mini player groups three or four adjacent FFT bands per bar.
-static const NSUInteger LWCompactBands = 20;
-/// The full player groups each pair of FFT bands into one bar.
-static const NSUInteger LWFullBands = 32;
-/// Reserve `52%` of each slot for the gap so both meters keep their spacing at double density.
-static const CGFloat LWBarShare = 0.48;
+static const NSUInteger LWCompactBands = 21;
+/// The full player shows one FFT band or two adjacent bands per bar.
+static const NSUInteger LWFullBands = 34;
+/// Each gap spans `2.6%` of the mini analyzer width.
+static const CGFloat LWCompactBarShare = 0.454;
+/// Each gap spans `1.625%` of the full analyzer width.
+static const CGFloat LWFullBarShare = 0.4475;
 /// Both styles release a full-scale transient in about `83 ms` when silent windows follow.
 static const CGFloat LWBarFallPerSecond = 12;
 /// Extend both ends of a centered bar without changing the measured level or peak history.
@@ -200,7 +202,7 @@ static const CGFloat LWPeakGap = 2;
     CGFloat height = self.compact ? MIN(LWCompactHeight, self.bounds.size.height) : self.bounds.size.height;
     /// Equal slots leave half a gap at each outer edge.
     CGFloat slot = self.bounds.size.width / self.bands.count;
-    CGFloat width = slot * LWBarShare;
+    CGFloat width = slot * (self.compact ? LWCompactBarShare : LWFullBarShare);
     CGFloat left = index * slot + (slot - width) / 2;
     return CGRectMake(left, CGRectGetMidY(self.bounds) - height / 2, width, height);
 }
