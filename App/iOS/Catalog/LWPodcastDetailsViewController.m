@@ -101,6 +101,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, strong) UIVisualEffectView *linkPanel;
 /// The last published object for which actions were built, initially absent.
 @property (nonatomic, weak) PFObject *actionSource;
+/// Object of the registration that supplies the chat, initially absent. It changes with the one on air.
+@property (nonatomic, weak) PFObject *playbackSource;
 /// Current podcast, kept across count updates and replaced when the details change identity.
 @property (nonatomic, strong) LWChannel *channel;
 /// A live event can revoke the action before the next publication replaces the Parse object.
@@ -318,7 +320,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     NSString *audience = channel.audienceText;
     /// The player can already know that this otherwise live catalog entry is unavailable.
     UIAction *playback = channel.isLive && listen ? listen(channel) : nil;
-    BOOL fetched = self.actionSource != channel.parseObject;
+    BOOL fetched = self.actionSource != channel.parseObject || self.playbackSource != channel.playbackChannel.parseObject;
     BOOL newActions = !self.actionSource || self.favorites != favorites || self.offersPlayback != (playback != nil);
     NSArray<UIAction *> *links = fetched ? channel.podcastLinks : nil;
     NSArray<NSString *> *linkTitles = fetched ? [links valueForKey:@"title"] : self.linkTitles;
@@ -357,6 +359,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     }
     if (!fetched) return;
     self.actionSource = channel.parseObject;
+    self.playbackSource = channel.playbackChannel.parseObject;
     self.linkTitles = linkTitles;
     [self rebuildLinks:links];
 }

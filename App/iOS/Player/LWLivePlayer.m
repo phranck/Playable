@@ -47,6 +47,8 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
 @property (nonatomic, strong, nullable) LWPlaybackAudioSession *audioSession;
 /// Belongs to the player because every stream is made afresh while the speakers stay chosen.
 @property (nonatomic, strong) LWAirPlayDestination *airPlay;
+/// Registration whose name and cover the players show. Initially `nil`.
+@property (nonatomic, weak, nullable) LWChannel *shownLeader;
 @end
 
 @implementation LWLivePlayer
@@ -94,6 +96,8 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
     [center addObserver:self selector:@selector(loaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(stateChanged:) name:LWPushNotificationChannelStateUpdated object:nil];
     [center addObserver:self selector:@selector(listenersChanged:) name:LWPushNotificationChannelListenerCountUpdated object:nil];
+    [center addObserver:self selector:@selector(podcastChanged:) name:LWCatalogDidRegroupNotification object:catalog];
+    [center addObserver:self selector:@selector(podcastChanged:) name:LWChannelFollowerCountUpdatedNotification object:nil];
     for (NSNotificationName name in @[LWDidChangeSpectrumSettingNotification, LWDidChangeSpectrumStyleNotification]) {
         [center addObserver:self selector:@selector(preferenceChanged:) name:name object:nil];
     }
@@ -116,6 +120,21 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
 
 - (BOOL)canPlayIdentifier:(NSString *)identifier {
     return [LWAudioStream acceptsURL:[self liveChannel:identifier].streamURL];
+}
+
+- (NSString *)playableIdentifierForPodcast:(LWChannel *)podcast {
+    NSMutableArray<LWChannel *> *candidates = [podcast.members mutableCopy] ?: NSMutableArray.new;
+    if (podcast.playbackChannel) [candidates insertObject:podcast.playbackChannel atIndex:0];
+    LWChannel *connected = [podcast memberWithId:self.currentChannel.channelId];
+    if (connected) [candidates insertObject:connected atIndex:0];
+    for (LWChannel *candidate in candidates) {
+        if ([self canPlayIdentifier:candidate.channelId]) return candidate.channelId;
+    }
+    return nil;
+}
+
+- (LWChannel *)currentPodcast {
+    return [self.catalog podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
 }
 
 /// A playlist decision can leave the old stream, its clock and its metadata unchanged.
@@ -422,6 +441,15 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
     if (wasOffline != [self.offline containsObject:identifier]) [self publishAvailability];
 }
 
+/// Another registration can take the lead during playback. Both players then show its name and cover like the catalog.
+- (void)podcastChanged:(NSNotification *)note {
+    LWChannel *leader = self.currentPodcast.leader;
+    if (!leader || leader == self.shownLeader) return;
+    self.shownLeader = leader;
+    self.artworkRevision++;
+    [self publishPlayback];
+}
+
 /// Deliver only after the new predicate is readable, independent of catalog observer order.
 - (void)publishAvailability {
     [NSNotificationCenter.defaultCenter postNotificationName:LWLivePlaybackAvailabilityDidChangeNotification object:self];
@@ -440,6 +468,7 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
         else [self releaseUnusedAudio];
     }
     self.artworkRevision++;
+    self.shownLeader = self.currentPodcast.leader;
     if (!self.currentChannel) return;
     if (![self liveChannel:self.currentChannel.channelId]) [self stop];
     else [self publishPlayback];
@@ -454,6 +483,7 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
 /// The speakers stay connected. Only their saved levels can differ between podcasts.
 - (void)prepareChannel:(LWChannel *)channel {
     [super prepareChannel:channel];
+    self.shownLeader = self.currentPodcast.leader;
     [self.airPlay adoptChannel:channel.channelId];
 }
 

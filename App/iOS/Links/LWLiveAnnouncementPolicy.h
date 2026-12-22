@@ -29,13 +29,21 @@ typedef void (^LWAnnouncementHandler)(NSString *identifier, LWChannelState state
  */
 - (instancetype)initWithPreferences:(LWAudioSettingsPreferences *)preferences;
 - (instancetype)init NS_UNAVAILABLE;
+
+/**
+ Names every registration of the podcast behind an identifier, including the identifier itself. A podcast on air
+ through several of them is announced once. Without an answer the identifier stands for itself.
+ */
+@property (nonatomic, copy, nullable) NSArray<NSString *> *_Nullable (^registrations)(NSString *identifier);
+
 /**
  Takes one report of a state.
  @param state New state named by the report, which can be ahead of the catalog.
- @param identifier Podcast concerned.
+ @param identifier Registration concerned.
  @param source Origin of the report.
- @returns How to announce it now. `LWAudioAnnouncementNone` also covers a followed podcast reported
- locally, which is left to its push, and a report held until the subscriptions are known.
+ @returns How to announce it now. `LWAudioAnnouncementNone` also covers a followed registration reported
+ locally, which is left to its push, and a report held until the subscriptions are known. No push arrives
+ for another registration of a followed podcast, so that one is announced here like any favorite.
  */
 - (LWAudioAnnouncement)announcementForState:(LWChannelState)state identifier:(NSString *)identifier source:(LWAnnouncementSource)source;
 /// Drops every known phase before a new starting point. Some broadcasts may have ended unnoticed.
@@ -50,7 +58,7 @@ typedef void (^LWAnnouncementHandler)(NSString *identifier, LWChannelState state
 - (void)adoptState:(LWChannelState)state identifier:(NSString *)identifier;
 /**
  Adopts the listener's subscriptions and settles the reports held for them.
- @param identifiers Followed podcasts, or `nil` while they are unknown, such as after signing out.
+ @param identifiers Followed registrations as the backend stores them, or `nil` while they are unknown, such as after signing out.
  @param handler Called before this method returns, once for each held report that is still due.
  */
 - (void)setFollowedIdentifiers:(nullable NSSet<NSString *> *)identifiers handler:(LWAnnouncementHandler)handler;

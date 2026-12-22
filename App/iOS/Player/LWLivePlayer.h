@@ -2,7 +2,7 @@
 #import "NSUserDefaults+Playback.h"
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWAirPlayDestination, LWChannelManager, LWPlaybackSelection;
+@class LWAirPlayDestination, LWChannel, LWChannelManager, LWPlaybackSelection;
 
 /// The posting player's selection changed without necessarily changing the audible broadcast.
 FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackSelectionDidChangeNotification;
@@ -37,6 +37,12 @@ FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNo
  @returns Whether a live connection can be attempted.
  */
 - (BOOL)canPlayIdentifier:(NSString *)identifier;
+/**
+ Chooses the registration to start for a podcast. Ask again at the tap, because another one can go on air.
+ @param podcast Channel from the catalog, or `nil`.
+ @returns The registration already connected, else the one on air, or `nil` when none can be played.
+ */
+- (nullable NSString *)playableIdentifierForPodcast:(nullable LWChannel *)podcast;
 /**
  Handles a requested destination without toggling playback. Repeated requests preserve an
  active or pending connection. A paused broadcast opens live and a failure awaits explicit retry.

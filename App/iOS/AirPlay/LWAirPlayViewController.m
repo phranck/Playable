@@ -213,7 +213,7 @@ static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
 }
 
 - (void)refreshPodcast {
-    LWChannel *channel = self.player.currentChannel;
+    LWChannel *channel = self.player.currentPodcast;
     if (!channel) return;
     BOOL changed = ![self.identifier isEqual:channel.channelId];
     if (changed || self.cover.revision != self.player.artworkRevision) {

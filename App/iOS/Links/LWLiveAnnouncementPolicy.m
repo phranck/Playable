@@ -33,9 +33,16 @@
         [self.live removeObject:identifier];
         return LWAudioAnnouncementNone;
     }
+    NSArray<NSString *> *podcast = (self.registrations ? self.registrations(identifier) : nil) ?: @[identifier];
     if (state == LWChannelStateLive) [self.live addObject:identifier];
-    else if (state != LWChannelStatePreshow || [self.live containsObject:identifier]) return LWAudioAnnouncementNone;
-    if ([self.announced[identifier] containsObject:@(state)]) return LWAudioAnnouncementNone;
+    else if (state != LWChannelStatePreshow || [self.live intersectsSet:[NSSet setWithArray:podcast]]) return LWAudioAnnouncementNone;
+    for (NSString *member in podcast) {
+        if (![self.announced[member] containsObject:@(state)]) continue;
+        /// The other registration can end first. This one must not repeat the announcement then.
+        [self rememberState:state identifier:identifier];
+        return LWAudioAnnouncementNone;
+    }
+    BOOL followed = source == LWAnnouncementSourcePush;
     if (source == LWAnnouncementSourceLocal) {
         if (!self.followed) {
             self.held[identifier] = @(state);
@@ -43,12 +50,22 @@
         }
         /// The system displays a follower's push in the background, where nothing here could withdraw a second one.
         if ([self.followed containsObject:identifier]) return LWAudioAnnouncementNone;
+        /// The backend knows single registrations only and sends nothing for this one.
+        followed = [self.followed intersectsSet:[NSSet setWithArray:podcast]];
     }
-    LWAudioAnnouncement mode = [self.preferences modeForScope:source == LWAnnouncementSourcePush ? LWAudioScopeFollowed : LWAudioScopeOther];
-    if (mode == LWAudioAnnouncementNone) return mode;
+    LWAudioAnnouncement mode = [self.preferences modeForScope:followed ? LWAudioScopeFollowed : LWAudioScopeOther];
+    if (mode != LWAudioAnnouncementNone) [self rememberState:state identifier:identifier];
+    return mode;
+}
+
+/**
+ Keeps an announced phase until this registration goes off air.
+ @param state Preshow or live.
+ @param identifier Registration that reported it.
+ */
+- (void)rememberState:(LWChannelState)state identifier:(NSString *)identifier {
     if (!self.announced[identifier]) self.announced[identifier] = NSMutableSet.new;
     [self.announced[identifier] addObject:@(state)];
-    return mode;
 }
 
 - (void)forgetBroadcasts {

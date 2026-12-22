@@ -82,16 +82,22 @@
 - (void)resolveWithFreshCatalog:(BOOL)fresh {
     NSString *identifier = self.target;
     if (!identifier || !self.catalog.liveChannels) return;
-    LWChannel *channel = [self.catalog loadedChannelWithId:identifier];
+    /// The identifier can name any registration of the podcast.
+    LWChannel *channel = [self.catalog podcastWithId:identifier];
     if (channel && !self.shown) {
         self.shown = YES;
         [self.presenter showPodcast:channel];
     }
     /// The player keeps a running or pending connection to this podcast and resumes a paused one live.
-    BOOL current = [self.player.currentChannel.channelId isEqual:identifier];
-    if (current ? [self.player requestIdentifier:identifier] : [self.player canPlayIdentifier:identifier]) {
+    NSString *connected = self.player.currentChannel.channelId;
+    if (([connected isEqual:identifier] || [channel memberWithId:connected]) && [self.player requestIdentifier:connected]) {
         self.target = nil;
-        if (!current) [self switchToIdentifier:identifier];
+        return;
+    }
+    NSString *playable = [self.player playableIdentifierForPodcast:channel];
+    if (playable) {
+        self.target = nil;
+        [self switchToIdentifier:playable];
         return;
     }
     if (!fresh) {
@@ -104,7 +110,7 @@
 
 /**
  Leaves the current stream in charge until the player has validated the new address.
- @param identifier Playable podcast other than the current one.
+ @param identifier Playable registration other than the current one.
  */
 - (void)switchToIdentifier:(NSString *)identifier {
     self.selection = nil;
@@ -130,7 +136,7 @@
     self.switching = nil;
     self.selection = nil;
     if (!failed && playable) return;
-    LWChannel *channel = [self.catalog loadedChannelWithId:identifier];
+    LWChannel *channel = [self.catalog podcastWithId:identifier];
     if (!channel) [self.presenter showNotice:self.unavailable];
     else if (!playable) [self.presenter showNotice:[self offline:channel]];
     else [self.presenter showNotice:[NSString stringWithFormat:NSLocalizedStringFromTable(@"“%@” couldn’t be started.", @"Links",

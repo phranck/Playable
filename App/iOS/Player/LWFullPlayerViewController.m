@@ -166,7 +166,7 @@ static const CGFloat LWDismissSpeed = 700;
 
 /// The current podcast can change while this presentation stays open.
 - (void)toggleFavorite {
-    LWChannel *channel = self.player.currentChannel;
+    LWChannel *channel = self.player.currentPodcast;
     if (channel) [self.favorites toggleChannel:channel];
 }
 
@@ -280,8 +280,10 @@ static const CGFloat LWDismissSpeed = 700;
         [self minimize];
         return;
     }
+    /// Name and subscription match the catalog. State and audience belong to the connected registration.
+    LWChannel *podcast = self.player.currentPodcast;
     /// Membership and save failures can change independently of playback and of each other.
-    BOOL followed = [self.favorites.channelIDs containsObject:channel.channelId];
+    BOOL followed = [podcast isFollowedInChannelIds:self.favorites.channelIDs];
     BOOL hideRetry = !self.favorites.saveError;
     if (self.retry && self.retry.hidden != hideRetry) {
         LWCrossfade(self.scroll);
@@ -289,7 +291,7 @@ static const CGFloat LWDismissSpeed = 700;
     }
     if (self.followed != followed || self.displayedState != channel.state || ![self.identifier isEqual:channel.channelId] ||
         self.revision != self.player.artworkRevision) {
-        if (![self.name.text isEqual:channel.podcastTitle]) LWCrossfade(self.scroll);
+        if (![self.name.text isEqual:podcast.podcastTitle]) LWCrossfade(self.scroll);
         if (self.thumb && (!self.identifier || self.followed != followed)) {
             LWCrossfade(self.thumb);
             [LWPodcastCover configureThumb:self.thumb favorite:followed];
@@ -299,7 +301,7 @@ static const CGFloat LWDismissSpeed = 700;
         self.identifier = channel.channelId;
         self.revision = self.player.artworkRevision;
         [self.badge showChannel:channel];
-        self.name.text = channel.podcastTitle;
+        self.name.text = podcast.podcastTitle;
     }
     if (![self.listeners.text isEqual:channel.audienceText]) {
         LWCrossfade(self.listeners);

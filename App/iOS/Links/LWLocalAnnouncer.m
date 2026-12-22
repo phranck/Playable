@@ -33,6 +33,9 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
     _policy = policy;
     _center = center;
     __weak typeof(self) announcer = self;
+    policy.registrations = ^NSArray<NSString *> *(NSString *identifier) {
+        return [[announcer.catalog podcastWithId:identifier].members valueForKey:@"channelId"];
+    };
     favorites.didAddFavorite = ^{ [announcer askForPermission]; };
     NSNotificationCenter *notifications = NSNotificationCenter.defaultCenter;
     [notifications addObserver:self selector:@selector(catalogLoaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
@@ -59,7 +62,9 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
     if (self.started || self.catalog.lastError || !self.catalog.liveChannels) return;
     self.started = YES;
     [self.policy forgetBroadcasts];
-    for (LWChannel *channel in self.catalog.liveChannels) [self.policy adoptState:channel.state identifier:channel.channelId];
+    for (LWChannel *podcast in self.catalog.liveChannels) {
+        for (LWChannel *channel in podcast.members) [self.policy adoptState:channel.state identifier:channel.channelId];
+    }
 }
 
 /**
@@ -97,7 +102,9 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
 - (void)announceIdentifier:(NSString *)identifier state:(LWChannelState)state mode:(LWAudioAnnouncement)mode {
     [self.catalog loadChannelWithId:identifier completion:^(LWChannel *channel) {
         if (!channel) return;
-        UNNotificationContent *content = [LWLiveAnnouncementPolicy contentForChannel:channel state:state mode:mode];
+        /// The text names the podcast as the catalog shows it.
+        LWChannel *podcast = [self.catalog podcastWithId:identifier] ?: channel;
+        UNNotificationContent *content = [LWLiveAnnouncementPolicy contentForChannel:podcast state:state mode:mode];
         NSString *request = [NSString stringWithFormat:LWAnnouncementIdentifierFormat, identifier, (long)state];
         [self.center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:request content:content trigger:nil]
                       withCompletionHandler:nil];

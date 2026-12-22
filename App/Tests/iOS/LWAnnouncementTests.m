@@ -6,6 +6,7 @@
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWLocalAnnouncer.h"
 #import "LWNotificationResponder.h"
+#import "LWPodcastCard.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 
@@ -210,6 +211,40 @@
     [self report:LWChannelStatePreshow channel:self.show];
     [self report:LWChannelStateLive channel:self.show];
     XCTAssertEqual(self.center.requests.count, 0U);
+}
+
+/// No push arrives for a registration that is not stored, although the listener follows its podcast.
+- (void)testFollowedPodcastIsAnnouncedOnceThroughAnotherRegistration {
+    self.running.offline = YES;
+    LWPodcastCard *card = [[LWPodcastCard alloc] initWithMembers:@[self.show, self.running] identifier:self.show.channelId];
+    self.users.listener.loaded = @[self.show.channelId];
+    [self.favorites reload];
+    self.catalog.published = @[card];
+    [self.catalog publish];
+    [self report:LWChannelStateLive channel:self.running];
+    XCTAssertEqual(self.center.requests.count, 1U);
+    /// Favorites sound by default and other podcasts do not.
+    XCTAssertNotNil(self.center.requests.firstObject.content.sound);
+    XCTAssertTrue([self.center.requests.firstObject.content.body containsString:card.channelId]);
+    [self report:LWChannelStateLive channel:self.running];
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual(self.center.requests.count, 1U);
+    /// One registration ends while the other stays on air, so the broadcast is still the same.
+    [self report:LWChannelStateOffline channel:self.show];
+    [self report:LWChannelStateLive channel:self.running];
+    XCTAssertEqual(self.center.requests.count, 1U);
+}
+
+/// Two registrations that nobody follows can go live together and are still one podcast.
+- (void)testUnfollowedPodcastWithTwoRegistrationsIsAnnouncedOnce {
+    self.running.offline = YES;
+    [self.favorites reload];
+    self.catalog.published = @[[[LWPodcastCard alloc] initWithMembers:@[self.show, self.running] identifier:self.show.channelId]];
+    [self.catalog publish];
+    [self report:LWChannelStateLive channel:self.running];
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual(self.center.requests.count, 1U);
+    XCTAssertNil(self.center.requests.firstObject.content.sound);
 }
 
 - (void)testBroadcastRunningAtLaunchStaysSilent {

@@ -15,6 +15,7 @@
 #import "LWArtworkView.h"
 #import "LWArtworkLoader.h"
 #import "LWLivePlayer.h"
+#import "LWPlaybackSession_Private.h"
 #import "LWPlayerPanel.h"
 #import "LWFullPlayerViewController.h"
 
@@ -1650,6 +1651,81 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     }
     XCTAssertGreaterThan(live, 0u);
     XCTAssertLessThan(live, page.rows.count);
+}
+
+/**
+ Builds one of several registrations of the same podcast.
+ @param identifier Server identifier.
+ @param name Name whose trailing `Live` the grouping ignores.
+ @param state Current state.
+ @param followers Decides which registration leads.
+ @returns An unsaved object with a stream address that the offline player accepts.
+ */
+- (PFObject *)registration:(NSString *)identifier name:(NSString *)name state:(NSString *)state followers:(NSInteger)followers {
+    PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
+        LWChannelFieldName: name, LWChannelFieldIsEnabled: @YES, LWChannelFieldState: state, LWChannelFieldListenerCount: @3,
+        LWChannelFieldFollowerCount: @(followers), LWChannelFieldStreamUrl: @"https://media.invalid/broadcast"
+    }];
+    object.objectId = identifier;
+    return object;
+}
+
+/// One card stands for two registrations. The listener follows the smaller one, which is also the one on air.
+- (void)testPodcastWithTwoRegistrationsIsOneCardInTabsDetailsAndPlayer {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    LWLivePlayer *player = [self offlinePlayerForPage:page];
+    UITabBarController *tabs = [page catalogTabsWithPlayer:player];
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
+    LWCatalogViewController *saved = (LWCatalogViewController *)((UINavigationController *)tabs.viewControllers[1]).viewControllers.firstObject;
+    [saved loadViewIfNeeded];
+    PFObject *other = [self registration:@"zebra" name:@"Zebra" state:@"offline" followers:50];
+    [page.catalog takeFetchedObjects:@[[self registration:@"large" name:@"Bravo" state:@"offline" followers:40],
+                                       [self registration:@"bravo" name:@"Bravo Live" state:@"live" followers:12], other] error:nil];
+    LWChannel *card = [page.catalog podcastWithId:@"bravo"];
+    XCTAssertEqual([page.catalog podcastWithId:@"large"], card);
+    XCTAssertEqualObjects(page.rows, (@[card, [page.catalog podcastWithId:@"zebra"]]));
+    XCTAssertEqual(card.followerCount, 52);
+    XCTAssertTrue([page follows:card]);
+    XCTAssertEqualObjects(saved.rows, @[card]);
+
+    /// The held card offers what its registrations offer together.
+    NSArray<UIMenuElement *> *actions = [page menuForChannel:card].children;
+    XCTAssertEqual(actions.count, 2u);
+    XCTAssertEqualObjects(actions.lastObject.title, [LWPodcastCover actionTitleForFavorite:YES]);
+    [(UIAction *)actions.firstObject performWithSender:nil target:nil];
+    XCTAssertEqualObjects(player.currentChannel.channelId, @"bravo");
+
+    [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    NSString *shown = details.channelID;
+    XCTAssertEqualObjects(details.name.text, @"Bravo");
+    XCTAssertTrue([details.badge.accessibilityLabel containsString:@"Live"]);
+    XCTAssertTrue(details.followed);
+    [page.listenAction(card) performWithSender:nil target:nil];
+    XCTAssertEqualObjects(player.currentChannel.channelId, @"bravo");
+    XCTAssertEqual(player.currentPodcast, card);
+    XCTAssertEqualObjects(player.currentPodcast.name, details.name.text);
+
+    /// A listener count names the registration and reaches the open details of its podcast.
+    [page.catalog loadedChannelWithId:@"bravo"].listenerCount = 42;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil userInfo:@{kUserInfoChannelIdKey: @"bravo"}];
+    XCTAssertTrue([details.audience.text containsString:@"42"]);
+
+    /// Another registration takes the lead. Only the text changes.
+    LWAudioStream *stream = player.stream;
+    [page.catalog takeFetchedObjects:@[[self registration:@"large" name:@"Bravo" state:@"offline" followers:40],
+                                       [self registration:@"bravo" name:@"Bravo Live" state:@"live" followers:60], other] error:nil];
+    XCTAssertEqual(stack.topViewController, details);
+    XCTAssertEqualObjects(details.channelID, shown);
+    XCTAssertEqualObjects(details.name.text, @"Bravo Live");
+    XCTAssertEqual(page.rows.firstObject, card);
+    XCTAssertEqual(player.stream, stream);
+    XCTAssertEqualObjects(player.currentPodcast.name, @"Bravo Live");
+
+    [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
+    XCTAssertFalse(details.followed);
+    XCTAssertEqual(saved.rows.count, 0u);
+    [player stop];
 }
 
 - (void)testDetailsStayBoundAsShowLeavesTheLiveFilter {

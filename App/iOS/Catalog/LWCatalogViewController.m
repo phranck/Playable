@@ -356,6 +356,7 @@ static const CGFloat LWBadgeOverhang = 12;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(loaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(availabilityChanged:) name:LWPushNotificationChannelStateUpdated object:catalog];
+    [center addObserver:self selector:@selector(availabilityChanged:) name:LWCatalogDidRegroupNotification object:catalog];
     [center addObserver:self selector:@selector(motionChanged:) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(recoveryFailed:) name:LWUserSessionRecoveryFailedNotification object:nil];
     for (NSNotificationName name in @[LWLogOutNotification, LWLogInSuccessNotification]) {
@@ -379,13 +380,15 @@ static const CGFloat LWBadgeOverhang = 12;
 
 - (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player {
     if (!player) return self.catalogTabs;
+    LWChannelManager *catalog = self.catalog;
     self.listenAction = ^UIAction *(LWChannel *channel) {
-        /// The action can outlive a publication. Keep the ID and resolve its current address at the tap.
+        /// The action can outlive a publication. Keep the ID and resolve the registration on air at the tap.
         NSString *identifier = channel.channelId.copy;
-        if (![player canPlayIdentifier:identifier]) return nil;
+        if (![player playableIdentifierForPodcast:channel]) return nil;
         return [UIAction actionWithTitle:NSLocalizedStringFromTable(@"Listen Live", @"Playback", @"Start the live podcast from details")
                                   image:[UIImage systemImageNamed:@"play.fill"] identifier:nil handler:^(UIAction *action) {
-            [player requestIdentifier:identifier];
+            NSString *playable = [player playableIdentifierForPodcast:[catalog podcastWithId:identifier]];
+            if (playable) [player requestIdentifier:playable];
         }];
     };
     /// The root installs the same favorites object on each page while building these stacks.
@@ -474,7 +477,7 @@ static const CGFloat LWBadgeOverhang = 12;
     self.searchField.text = page.searchField.text;
     [self renderFromTop:NO];
     self.restoredOffset = [NSValue valueWithCGPoint:page.grid.contentOffset];
-    LWChannel *open = page.details ? [self.catalog loadedChannelWithId:page.details.channelID] : nil;
+    LWChannel *open = page.details ? [self.catalog podcastWithId:page.details.channelID] : nil;
     if (open) [self showDetailsForChannel:open animated:NO];
 }
 
@@ -1038,6 +1041,8 @@ static const CGFloat LWBadgeOverhang = 12;
     }
     /// An absent identifier invalidates every visible count.
     NSString *identifier = note.userInfo[kUserInfoChannelIdKey];
+    /// The count can belong to any registration of the podcast on screen.
+    identifier = [self.catalog podcastWithId:identifier].channelId ?: identifier;
     [self bindVisibleCellsForIdentifier:identifier];
     if (!identifier || [identifier isEqual:self.details.channelID]) [self updateDetails];
 }
@@ -1192,7 +1197,7 @@ static const CGFloat LWBadgeOverhang = 12;
 - (void)updateDetails {
     if (!self.details) return;
     /// Lookup ignores the current filter and follows the original catalog identity.
-    LWChannel *channel = [self.catalog loadedChannelWithId:self.details.channelID];
+    LWChannel *channel = [self.catalog podcastWithId:self.details.channelID];
     if (channel) {
         [self configureDetails:self.details channel:channel];
     } else if (self.navigationController.topViewController == self.details) {
@@ -1217,7 +1222,7 @@ static const CGFloat LWBadgeOverhang = 12;
  @returns Whether to show and announce the thumb.
  */
 - (BOOL)follows:(LWChannel *)channel {
-    return self.favorites ? [self.favorites.channelIDs containsObject:channel.channelId] : [self.users.currentUser isSubscribedToChannel:channel];
+    return self.favorites ? [channel isFollowedInChannelIds:self.favorites.channelIDs] : [self.users.currentUser isSubscribedToChannel:channel];
 }
 
 /// The collection already excludes the landscape safe area. Returns the row width inside both margins.
@@ -1409,7 +1414,9 @@ static const CGFloat LWBadgeOverhang = 12;
     UIAction *action = [UIAction actionWithTitle:[LWPodcastCover actionTitleForFavorite:favorite] image:[LWPodcastCover thumbForFavorite:favorite]
                                       identifier:nil handler:^(UIAction *sender) {
         /// Another device can make the same change while the menu is open. Toggling then would undo it.
-        if ([weakSelf follows:channel] == favorite) [weakSelf.favorites toggleChannel:channel];
+        /// A registration can join the podcast meanwhile, so the current one decides.
+        LWChannel *podcast = [weakSelf.catalog podcastWithId:channel.channelId] ?: channel;
+        if ([weakSelf follows:podcast] == favorite) [weakSelf.favorites toggleChannel:podcast];
     }];
     UIAction *playback = channel.isLive && self.listenAction ? self.listenAction(channel) : nil;
     return [UIMenu menuWithChildren:playback ? @[playback, action] : @[action]];

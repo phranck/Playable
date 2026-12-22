@@ -78,7 +78,7 @@
         [self bindSelection];
     }
     [_output setEnabledCommands:_player.availableRemoteCommands];
-    [self updateCover:channel];
+    [self updateCover:_player.currentPodcast];
     [self publish];
     [self publishState:[self currentState]];
 }
@@ -152,8 +152,8 @@
 /// The rate describes actual audio. A live stream offers no duration or seek position.
 - (void)publish {
     /// Read current text even when the publication originates from a delayed image.
-    LWChannel *channel = _player.currentChannel;
-    if (![_identifier isEqual:channel.channelId]) return;
+    if (![_identifier isEqual:_player.currentChannel.channelId]) return;
+    LWChannel *channel = _player.currentPodcast;
     /// Rebuild optional fields so a missing creator or cover clears the previous one.
     NSMutableDictionary *info = [@{
         MPMediaItemPropertyTitle: channel.podcastTitle,

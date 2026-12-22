@@ -53,6 +53,9 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 - (LWAudioStream *)streamForURL:(NSURL *)url { return [[LWAudioStream alloc] initWithURL:url]; }
 
+/// The session knows no catalog. Each platform resolves the podcast in its own.
+- (LWChannel *)currentPodcast { return self.currentChannel; }
+
 - (void)routeStreamToDestination {
     self.stream.localOutputSilenced = NO;
 }

@@ -7,6 +7,7 @@
 #import "LWChannelManager.h"
 #import "LWCatalogViewController.h"
 #import "LWPodcastDetailsViewController.h"
+#import "LWPodcastCard.h"
 
 /// The manager's designated setup allocates only local collections.
 @interface LWChannelManager (LinkFixture)
@@ -209,6 +210,26 @@
     XCTAssertEqual(self.player.attempts.count, 1U);
     XCTAssertEqual(self.recorder.shown.count, 1U);
     XCTAssertEqual(self.recorder.notices.count, 0U);
+}
+
+/// A link names any registration. It opens the podcast's card and plays the registration on air.
+- (void)testLinkToAnotherRegistrationOpensTheCardAndPlaysTheBroadcast {
+    self.second.offline = YES;
+    LWPodcastCard *card = [[LWPodcastCard alloc] initWithMembers:@[self.first, self.second] identifier:self.first.channelId];
+    self.catalog.published = @[card];
+    [self.router openURL:[self linkTo:self.second.channelId]];
+    XCTAssertEqualObjects(self.recorder.shown, @[card.channelId]);
+    XCTAssertEqualObjects(self.player.currentChannel.channelId, self.first.channelId);
+    XCTAssertEqual(self.player.currentPodcast, card);
+    [self.player.latest startAudio];
+    /// The other registration goes on air as well. A link to it must not interrupt the running stream.
+    self.second.offline = NO;
+    [self.router openNotificationUserInfo:[self notificationFor:self.second.channelId]];
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertEqualObjects(self.player.currentChannel.channelId, self.first.channelId);
+    XCTAssertEqual(self.recorder.notices.count, 0U);
+    XCTAssertEqual(self.refreshes, 0U);
 }
 
 #if DEBUG

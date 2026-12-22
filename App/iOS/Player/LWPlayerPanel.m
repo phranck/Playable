@@ -571,8 +571,9 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
         return;
     }
     if (transition || self.player.status == LWPlayerStatusEnded || self.player.status == LWPlayerStatusPaused) [self updateTransport];
+    LWChannel *podcast = self.player.currentPodcast;
     if (self.expand) {
-        self.open.accessibilityValue = [@[channel.podcastTitle, channel.audienceText] componentsJoinedByString:@", "];
+        self.open.accessibilityValue = [@[podcast.podcastTitle, channel.audienceText] componentsJoinedByString:@", "];
     }
     if (self.expand && (transition || self.art.revision != self.player.artworkRevision)) {
         self.art.revision = self.player.artworkRevision;
@@ -581,10 +582,10 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
         }
         /// A synchronous cache hit on a new publication can change the cover without a status change.
         UIImage *previous = self.art.image;
-        [self.art showArtworkForChannel:channel];
+        [self.art showArtworkForChannel:podcast];
         if (!transition && previous != self.art.image) LWCrossfade(self.art);
-        if (!transition && ![self.title.text isEqual:channel.podcastTitle]) LWCrossfade(self.title);
-        self.title.text = channel.podcastTitle;
+        if (!transition && ![self.title.text isEqual:podcast.podcastTitle]) LWCrossfade(self.title);
+        self.title.text = podcast.podcastTitle;
         self.title.hidden = self.player.status == LWPlayerStatusEnded;
     } else if (!self.expand) {
         [self updateClock:note];
