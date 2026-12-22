@@ -250,8 +250,13 @@ int main(void) {
                                                                       accountActions++;
                                                                   }];
             account.symbolName = @"person.crop.circle.badge.questionmark";
-            Check(account.image.isTemplate && !account.isBordered && account.contentTintColor == nil,
-                  @"Account symbol uses the native button without a custom tint");
+            Check(account.image.isTemplate,
+                  [NSString stringWithFormat:@"Account symbol is a template image in %@", appearance]);
+            Check(!account.isBordered,
+                  [NSString stringWithFormat:@"Account button is borderless in %@", appearance]);
+            Check([account.contentTintColor isEqual:NSColor.controlTextColor],
+                  [NSString stringWithFormat:@"Account symbol uses the control text color in %@ (actual: %@)",
+                                             appearance, account.contentTintColor]);
             CheckSymbol(account.image, 16);
             Check(account.imageScaling == NSImageScaleNone, @"Account does not enlarge the normalized symbol");
             NSImage *avatar = [[NSImage alloc] initWithSize:NSMakeSize(32, 32)];
