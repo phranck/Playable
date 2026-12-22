@@ -1,7 +1,10 @@
 #import "LWLivePlayer.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWChannelManager.h"
+#import "LWBackendSwitch.h"
 #import "LWChannel+Convenience.h"
+
+NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWLivePlaybackAvailabilityDidChangeNotification";
 
 /// One selection stays distinct even if a later request names the same playlist and channel.
 @interface LWPlaylistSelection : NSObject
@@ -21,7 +24,7 @@
 @property (nonatomic, strong) LWChannelManager *catalog;
 /// Tests use a private defaults domain.
 @property (nonatomic, strong) NSUserDefaults *defaults;
-/// An explicit offline event invalidates even a stale action while the refresh is pending.
+/// A push without a sending catalog can revoke playback before the manager knows the new state.
 @property (nonatomic, strong) NSMutableSet<NSString *> *offline;
 /// A failed publication keeps the same image retry generation.
 @property (nonatomic) NSUInteger artworkRevision;
@@ -30,6 +33,11 @@
 @end
 
 @implementation LWLivePlayer
+
++ (instancetype)scenePlayerWithCatalog:(LWChannelManager *)catalog {
+    if (!LWBackendSwitch.applicationId) return nil;
+    return [[self alloc] initWithCatalog:catalog defaults:NSUserDefaults.standardUserDefaults];
+}
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog defaults:(NSUserDefaults *)defaults {
     self = [super init];
@@ -166,25 +174,39 @@
 
 /// Explicit state precedes the replacement Parse object. Missing state waits for the full publication.
 - (void)stateChanged:(NSNotification *)note {
+    if (note.object && note.object != self.catalog) return;
     NSString *identifier = note.userInfo[kUserInfoChannelIdKey];
     NSString *state = note.userInfo[kUserInfoChannelStateKey];
     if (!identifier.length || !state.length) return;
     /// Online means reachable without broadcasting, just as in LWChannel.isLive.
     LWChannelState value = [LWChannel channelStateForStateString:state];
     if (value == LWChannelStateUndefined) return;
+    /// Catalog events already update the channel. Only a separate push needs a playback restriction.
+    BOOL wasOffline = [self.offline containsObject:identifier];
+    [self.offline removeObject:identifier];
     if (value == LWChannelStateOffline || value == LWChannelStateOnline) {
-        [self.offline addObject:identifier];
+        if (!note.object) [self.offline addObject:identifier];
         if ([identifier isEqual:self.pending.identifier]) [self cancelSelection];
         if ([identifier isEqual:self.currentChannel.channelId]) [self stop];
-    } else {
-        [self.offline removeObject:identifier];
+    } else if ([identifier isEqual:self.currentChannel.channelId]) {
+        /// The broadcast can change its badge without changing the stream or artwork.
+        [self publishPlayback];
     }
+    if (wasOffline != [self.offline containsObject:identifier]) [self publishAvailability];
+}
+
+/// Deliver only after the new predicate is readable, independent of catalog observer order.
+- (void)publishAvailability {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLivePlaybackAvailabilityDidChangeNotification object:self];
 }
 
 /// Reconcile removals even when the podcast is outside the visible filter.
 - (void)loaded:(NSNotification *)note {
     if (self.catalog.lastError || !self.catalog.liveChannels) return;
-    [self.offline removeAllObjects];
+    if (self.offline.count) {
+        [self.offline removeAllObjects];
+        [self publishAvailability];
+    }
     if (self.pending && ![self currentTarget]) [self cancelSelection];
     self.artworkRevision++;
     if (!self.currentChannel) return;

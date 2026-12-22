@@ -5,6 +5,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Shared transport controls with independent compact and full layouts. A stopped panel collapses in a stack.
 @interface LWPlayerPanel : UIView
+/// Shared scene session. Expansion never constructs a second player.
+@property (nonatomic, readonly) LWLivePlayer *player;
+/// Mockup 05 defines the maximum cover edge for both the shared decode and the full layout.
+@property (class, nonatomic, readonly) CGFloat coverEdge;
+/**
+ Mirrors the current and future compact artwork into a full cover without a second request.
+ @param destination Full player's passive image view. Released when that presentation ends.
+ */
+- (void)mirrorArtworkIn:(UIImageView *)destination;
 /// Maximum intrinsic height with the full analyzer in place.
 @property (class, nonatomic, readonly) CGFloat expandedHeight;
 /**
@@ -20,5 +29,12 @@ NS_ASSUME_NONNULL_BEGIN
  @returns A panel whose height follows the analyzer and status message.
  */
 - (instancetype)initWithPlayer:(LWLivePlayer *)player;
+/**
+ Adds the full player's subscription control to the transport row.
+ @param player Scene session shared by both layouts.
+ @param favoriteButton Thumb owned by the full controller, absent in transport-only fixtures.
+ @returns A full transport with separate hit regions for retry and the thumb.
+ */
+- (instancetype)initWithPlayer:(LWLivePlayer *)player favoriteButton:(nullable UIButton *)favoriteButton;
 @end
 NS_ASSUME_NONNULL_END

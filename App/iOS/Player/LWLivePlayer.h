@@ -4,8 +4,18 @@
 NS_ASSUME_NONNULL_BEGIN
 @class LWChannelManager;
 
+/// The posting player has changed its live eligibility before a catalog publication reaches details.
+FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification;
+
 /// The iPhone scene shares one session across playback surfaces and external entry points.
 @interface LWLivePlayer : LWPlaybackSession
+/**
+ Creates the scene session only when the installed backend configuration allows network access.
+ @param catalog The same manager that supplies all three tabs.
+ @returns An idle player, or `nil` for previews, tests and unconfigured devices.
+ */
++ (nullable instancetype)scenePlayerWithCatalog:(LWChannelManager *)catalog;
+
 /**
  Observes the same unfiltered catalog as details. Creating a session performs no network work.
  @param catalog Source of current identities and successful refreshes.

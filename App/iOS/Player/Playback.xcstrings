@@ -89,6 +89,17 @@
         }
       }
     },
+    "Listen Live" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Live hören"
+          }
+        }
+      }
+    },
     "Minimize Player" : {
       "extractionState" : "manual",
       "localizations" : {

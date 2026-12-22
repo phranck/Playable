@@ -5,11 +5,11 @@
 #import "LWPodcastPresentation.h"
 #import "LWArtworkView.h"
 #import "LWCatalogViewController.h"
+#import "LWCatalogMessageView.h"
+#import "PFUser+Podlive.h"
 
 /// The 393 point reference has a 357 point deck and a 303 point cover.
 static const CGFloat LWPanelMargin = 18;
-/// The square cover stays centered as available height changes.
-static const CGFloat LWReferenceCover = 303;
 /// Short screens scroll once shrinking the image further would crowd its badges.
 static const CGFloat LWMinimumCover = 152;
 /// Height and width of the round collapse control.
@@ -27,8 +27,20 @@ static const NSTimeInterval LWPanelDuration = 0.25;
 
 /// Each presentation observes identity and counts; the panel owns transport updates.
 @interface LWFullPlayerViewController ()
-/// Shared session retained for the entire presentation.
-@property (nonatomic, strong) LWLivePlayer *player;
+/// The compact panel owns the active session and its only artwork binding.
+@property (nonatomic, strong) LWPlayerPanel *compactPanel;
+/// Each expansion creates a new controller. Only the completed presentation can dismiss once.
+@property (nonatomic) BOOL readyToDismiss;
+/// Both surfaces receive the same transport publications.
+@property (nonatomic, readonly) LWLivePlayer *player;
+/// Pending choices remain available after dismissal through the catalog root.
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+/// This action follows the current channel across changes in playback identity.
+@property (nonatomic, strong) UIButton *thumb;
+/// An independent retry for pending favorite saves, even when the stream is interrupted.
+@property (nonatomic, strong) UIButton *retry;
+/// Last rendered choice, initially false. Count changes leave the thumb untouched.
+@property (nonatomic) BOOL followed;
 /// The collapse control stays reachable even when large text requires scrolling.
 @property (nonatomic, strong) UIButton *collapse;
 /// One vertical surface for short screens and large text sizes.
@@ -45,14 +57,19 @@ static const NSTimeInterval LWPanelDuration = 0.25;
 @property (nonatomic, copy) NSString *identifier;
 /// A successful publication can update a cover URL without changing the channel.
 @property (nonatomic) NSUInteger revision;
+/// LiveQuery can change the badge between two artwork revisions.
+@property (nonatomic) LWChannelState displayedState;
 @end
 
 @implementation LWFullPlayerViewController
 
-- (instancetype)initWithPlayer:(LWLivePlayer *)player {
+- (LWLivePlayer *)player { return self.compactPanel.player; }
+
+- (instancetype)initWithCompactPanel:(LWPlayerPanel *)compactPanel favorites:(LWPodcastFavorites *)favorites {
     self = [super initWithNibName:nil bundle:nil];
     if (!self) return nil;
-    _player = player;
+    _compactPanel = compactPanel;
+    _favorites = favorites;
     self.modalPresentationStyle = UIModalPresentationFullScreen;
     if (UIAccessibilityIsReduceMotionEnabled()) self.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
     return self;
@@ -90,21 +107,43 @@ static const NSTimeInterval LWPanelDuration = 0.25;
         label.adjustsFontForContentSizeCategory = YES;
         [self.scroll addSubview:label];
     }
-    self.panel = [[LWPlayerPanel alloc] initWithPlayer:self.player];
+    [self.compactPanel mirrorArtworkIn:self.cover.artwork];
+    if (self.favorites) {
+        /// The transport uses neutral symbols. The blue selection badge stays on the cover.
+        UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
+        config.baseForegroundColor = UIColor.labelColor;
+        config.contentInsets = NSDirectionalEdgeInsetsZero;
+        self.thumb = [UIButton buttonWithConfiguration:config primaryAction:nil];
+        [self.thumb addTarget:self action:@selector(toggleFavorite) forControlEvents:UIControlEventTouchUpInside];
+        self.retry = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retrySave)];
+        self.retry.hidden = YES;
+        [self.scroll addSubview:self.retry];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPodcastFavoritesDidChangeNotification object:self.favorites];
+    }
+    self.panel = [[LWPlayerPanel alloc] initWithPlayer:self.player favoriteButton:self.thumb];
     [self.scroll addSubview:self.panel];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:self.player];
     [self refresh:nil];
 }
 
-/// Dismiss on stop even if it arrived during the presentation animation.
-- (void)viewDidAppear:(BOOL)animated {
-    [super viewDidAppear:animated];
+/// The current podcast can change while this presentation stays open.
+- (void)toggleFavorite {
+    LWChannel *channel = self.player.currentChannel;
+    if (channel) [self.favorites toggleChannel:channel];
+}
+
+/// The pending choice can refer to a different podcast after switching streams.
+- (void)retrySave { [self.favorites retry]; }
+
+- (void)presentationDidFinish {
+    self.readyToDismiss = YES;
     if (!self.player.currentChannel) [self minimize];
 }
 
 /// A presentation change has no effect on the stream or clock.
 - (void)minimize {
-    if (!self.presentingViewController || self.isBeingDismissed || self.isBeingPresented) return;
+    if (!self.readyToDismiss || !self.presentingViewController || self.isBeingDismissed) return;
+    self.readyToDismiss = NO;
     self.modalTransitionStyle = UIAccessibilityIsReduceMotionEnabled() ? UIModalTransitionStyleCrossDissolve : UIModalTransitionStyleCoverVertical;
     [self dismissViewControllerAnimated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
 }
@@ -113,18 +152,30 @@ static const NSTimeInterval LWPanelDuration = 0.25;
 - (void)refresh:(NSNotification *)note {
     LWChannel *channel = self.player.currentChannel;
     if (!channel) {
-        [self.cover showChannel:nil favorite:NO];
+        [self.cover showMarksForChannel:nil favorite:NO];
         self.identifier = nil;
         [self minimize];
         return;
     }
-    if (![self.identifier isEqual:channel.channelId] || self.revision != self.player.artworkRevision) {
+    /// Membership and save failures can change independently of playback and of each other.
+    BOOL followed = [self.favorites.channelIDs containsObject:channel.channelId];
+    BOOL hideRetry = !self.favorites.saveError;
+    if (self.retry && self.retry.hidden != hideRetry) {
         LWCrossfade(self.scroll);
+        self.retry.hidden = hideRetry;
+    }
+    if (self.followed != followed || self.displayedState != channel.state || ![self.identifier isEqual:channel.channelId] ||
+        self.revision != self.player.artworkRevision) {
+        if (![self.name.text isEqual:channel.podcastTitle]) LWCrossfade(self.scroll);
+        if (self.thumb && (!self.identifier || self.followed != followed)) {
+            LWCrossfade(self.thumb);
+            [LWPodcastCover configureThumb:self.thumb favorite:followed];
+        }
+        self.followed = followed;
+        self.displayedState = channel.state;
         self.identifier = channel.channelId;
         self.revision = self.player.artworkRevision;
-        self.cover.artwork.revision = self.revision;
-        self.cover.artwork.pixelLimit = [LWArtworkView pixelsForEdge:LWReferenceCover scale:self.traitCollection.displayScale];
-        [self.cover showChannel:channel favorite:NO];
+        [self.cover showMarksForChannel:channel favorite:followed];
         self.cover.isAccessibilityElement = self.cover.marks.length > 0;
         self.cover.accessibilityLabel = self.cover.marks;
         self.name.text = channel.podcastTitle;
@@ -148,16 +199,22 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     CGFloat content = MAX(1, width - 2 * LWPanelMargin);
     CGFloat title = ceil([self.name sizeThatFits:CGSizeMake(content, CGFLOAT_MAX)].height);
     CGFloat audience = ceil([self.listeners sizeThatFits:CGSizeMake(content, CGFLOAT_MAX)].height);
-    CGFloat fixed = LWCoverGap + 2 * LWMetadataGap + title + LWFieldGap + audience + LWPlayerPanel.expandedHeight + LWPanelMargin;
-    CGFloat edge = MIN(content, MIN(LWReferenceCover, MAX(LWMinimumCover, viewport - fixed)));
+    /// Reserve a wrapping save failure between the audience and the deck only while retry is possible.
+    CGFloat retryHeight = self.retry && !self.retry.hidden ? ceil([self.retry sizeThatFits:CGSizeMake(content, CGFLOAT_MAX)].height) : 0;
+    CGFloat fixed = LWCoverGap + 2 * LWMetadataGap + title + LWFieldGap + audience + retryHeight + LWPlayerPanel.expandedHeight + LWPanelMargin;
+    CGFloat edge = MIN(content, MIN(LWPlayerPanel.coverEdge, MAX(LWMinimumCover, viewport - fixed)));
     self.cover.frame = CGRectMake((width - edge) / 2, LWCoverGap, edge, edge);
     self.name.frame = CGRectMake(LWPanelMargin, CGRectGetMaxY(self.cover.frame) + LWMetadataGap, content, title);
     self.listeners.frame = CGRectMake(LWPanelMargin, CGRectGetMaxY(self.name.frame) + LWFieldGap, content, audience);
+    self.retry.frame = CGRectMake(LWPanelMargin, CGRectGetMaxY(self.listeners.frame), content, retryHeight);
     CGFloat controls = self.panel.intrinsicContentSize.height;
-    CGFloat bottom = MAX(viewport - LWPanelMargin, CGRectGetMaxY(self.listeners.frame) + LWMetadataGap + controls);
+    CGFloat bottom = MAX(viewport - LWPanelMargin, CGRectGetMaxY(self.listeners.frame) + retryHeight + LWMetadataGap + controls);
     /// Only changes to the meter's height animate here. UIKit drives the outer rotation.
     CGRect frame = CGRectMake(LWPanelMargin, bottom - controls, content, controls);
-    if (self.panel.bounds.size.height > 0 && self.panel.bounds.size.height != controls && LWMotionForView(self.panel) == LWViewMotionMove) {
+    /// Dissolve the whole footprint in place when a spatial resize is inappropriate.
+    LWViewMotion motion = self.panel.bounds.size.height > 0 && self.panel.bounds.size.height != controls ? LWMotionForView(self.panel) : LWViewMotionNone;
+    if (motion == LWViewMotionFade) LWCrossfade(self.scroll);
+    if (motion == LWViewMotionMove) {
         [UIView animateWithDuration:LWPanelDuration delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                          animations:^{ self.panel.frame = frame; [self.panel layoutIfNeeded]; } completion:nil];
     } else {
