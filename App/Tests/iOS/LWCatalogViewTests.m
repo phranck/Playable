@@ -128,6 +128,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 @property (nonatomic, readonly) UITextView *creator;
 @property (nonatomic, readonly) UITextView *summary;
 @property (nonatomic, readonly) UIStackView *links;
+@property (nonatomic, readonly) UIVisualEffectView *linkPanel;
 @property (nonatomic, readonly) UIStackView *actions;
 @property (nonatomic, readonly) UIButton *retry;
 @property (nonatomic, readonly) UILabel *audience;
@@ -1605,6 +1606,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue([details.badge.accessibilityLabel containsString:@"Live"]);
     XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
     XCTAssertEqual(details.links.arrangedSubviews.count, 5u);
+    XCTAssertFalse(details.linkPanel.hidden);
     XCTAssertGreaterThan(details.summary.text.length, 800u);
     for (UITextView *field in @[details.name, details.creator, details.summary]) {
         XCTAssertTrue(field.selectable);
@@ -1632,7 +1634,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue(details.followed);
     XCTAssertTrue(details.creator.hidden);
     XCTAssertTrue(details.summary.hidden);
-    XCTAssertTrue(details.links.hidden);
+    XCTAssertTrue(details.linkPanel.hidden);
 }
 
 @end

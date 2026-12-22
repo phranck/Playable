@@ -97,6 +97,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, strong) UITextView *summary;
 /// A group containing just the links provided by this podcast.
 @property (nonatomic, strong) UIStackView *links;
+/// Translucent surface of the link group, so the clouds stay visible behind it.
+@property (nonatomic, strong) UIVisualEffectView *linkPanel;
 /// The last published object for which actions were built, initially absent.
 @property (nonatomic, weak) PFObject *actionSource;
 /// Current podcast, kept across count updates and replaced when the details change identity.
@@ -167,16 +169,24 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.summary = LWSelectableText(self.creator.font, UIColor.labelColor);
     self.links = UIStackView.new;
     self.links.axis = UILayoutConstraintAxisVertical;
-    self.links.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
-    self.links.layer.cornerRadius = LWLinkRadius;
-    self.links.layer.cornerCurve = kCACornerCurveContinuous;
-    self.links.clipsToBounds = YES;
+    self.links.translatesAutoresizingMaskIntoConstraints = NO;
+    self.linkPanel = UIVisualEffectView.new;
+    if (@available(iOS 26.0, *)) {
+        self.linkPanel.effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        self.linkPanel.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:LWLinkRadius]];
+    } else {
+        self.linkPanel.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
+        self.linkPanel.layer.cornerRadius = LWLinkRadius;
+        self.linkPanel.layer.cornerCurve = kCACornerCurveContinuous;
+        self.linkPanel.clipsToBounds = YES;
+    }
+    [self.linkPanel.contentView addSubview:self.links];
     /// Consecutive metadata fields collapse naturally if the creator is absent.
     UIStackView *fields = [[UIStackView alloc] initWithArrangedSubviews:@[self.name, self.creator, self.audience]];
     fields.axis = UILayoutConstraintAxisVertical;
     fields.spacing = LWFieldGap;
     /// Hidden groups occupy no space, including when a live show goes offline.
-    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[artRow, fields, controls, self.retry, self.summary, self.links]];
+    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[artRow, fields, controls, self.retry, self.summary, self.linkPanel]];
     content.axis = UILayoutConstraintAxisVertical;
     content.spacing = LWSectionGap;
     content.translatesAutoresizingMaskIntoConstraints = NO;
@@ -197,6 +207,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         [content.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:LWDetailInset],
         [content.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-LWDetailInset],
         [content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-2 * LWDetailInset],
+        [self.links.topAnchor constraintEqualToAnchor:self.linkPanel.contentView.topAnchor],
+        [self.links.bottomAnchor constraintEqualToAnchor:self.linkPanel.contentView.bottomAnchor],
+        [self.links.leadingAnchor constraintEqualToAnchor:self.linkPanel.contentView.leadingAnchor],
+        [self.links.trailingAnchor constraintEqualToAnchor:self.linkPanel.contentView.trailingAnchor],
         [self.cover.centerXAnchor constraintEqualToAnchor:artRow.centerXAnchor],
         [self.cover.topAnchor constraintEqualToAnchor:artRow.topAnchor],
         [self.cover.bottomAnchor constraintEqualToAnchor:artRow.bottomAnchor],
@@ -394,7 +408,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         }
         [self.links addArrangedSubview:[self rowForLink:link]];
     }
-    self.links.hidden = !self.links.arrangedSubviews.count;
+    self.linkPanel.hidden = !self.links.arrangedSubviews.count;
 }
 
 @end
