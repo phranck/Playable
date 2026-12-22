@@ -76,34 +76,33 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     [self setupConstraints];
     [self setupNotifications];
 
-    @weakify(self);
-
-    let channelManager = LWChannelManager.sharedManager;
-    [channelManager updateWithCompletion:^{
-        @strongify(self);
-
-        self.channels = channelManager.channelsForCurrentFilterCriteria;
-
-        dispatch_async(dispatch_get_main_queue(), ^{
-            @strongify(self);
-            self.collectionView.alphaValue = 0;
-            [self.collectionView reloadData];
-            [self updateHeaderViews];
-            [(LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
-
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                    context.duration = 0.75;
-
-                    @strongify(self);
-                    self.collectionView.animator.alphaValue = 1.0;
-
-                } completionHandler:nil];
-            });
-        });
-    }];
-
+    [LWChannelManager.sharedManager refreshWithCompletion:nil];
     [super viewDidLoad];
+}
+
+/**
+ Installs the first usable snapshot, including an empty one. Catch-up emits no individual changes
+ before this point. Later changes use the grid's normal batch updates.
+ @param note A completed load from the shared manager on the main queue.
+ */
+- (void)showFirstCatalog:(NSNotification *)note {
+    LWChannelManager *manager = note.object;
+    if (!manager.liveChannels) return;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:note.name object:manager];
+    self.channels = manager.channelsForCurrentFilterCriteria;
+    self.collectionView.alphaValue = 0;
+    [self.collectionView reloadData];
+    [self updateHeaderViews];
+    [(LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
+
+    @weakify(self);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            @strongify(self);
+            context.duration = 0.75;
+            self.collectionView.animator.alphaValue = 1.0;
+        } completionHandler:nil];
+    });
 }
 
 // The window's corners are rounded, and the grid stops short of the bottom edge whilst reaching the
@@ -141,6 +140,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 
 - (void)setupNotifications {
     let nc = NSNotificationCenter.defaultCenter;
+    [nc addObserver:self selector:@selector(showFirstCatalog:) name:LWCatalogDidFinishLoadingNotification object:LWChannelManager.sharedManager];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:LWPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handleChannelFollowerCountUpdatedNotification:)   name:LWChannelFollowerCountUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:LWDidChangeChannelFilterCriteriaNotification object:nil];
@@ -728,12 +728,18 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     let theChannelId = (NSString *)userInfo[kUserInfoChannelIdKey];
     let channelIndexPathOld = (NSIndexPath *)[self.channels indexPathForChannelWithId:theChannelId];
 
+    let channelManager = LWChannelManager.sharedManager;
     if (!channelIndexPathOld) {
+        // A new podcast can arrive before publication. Join the fetch and respect both filters.
+        if (!channelManager.liveChannels) return;
+        @weakify(self);
+        [channelManager refreshWithCompletion:^(NSError *error) {
+            @strongify(self);
+            if (error || ![channelManager channelWithId:theChannelId]) return;
+            [self handleDidChangeChannelFilterCriteriaNotification:note];
+        }];
         return;
     }
-
-    
-    let channelManager = LWChannelManager.sharedManager;
     let layout         = (LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
     let serialQueue    = dispatch_queue_create("com.cocoanaut.serial-queue", DISPATCH_QUEUE_SERIAL);
 

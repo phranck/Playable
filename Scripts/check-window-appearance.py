@@ -37,6 +37,7 @@ with tempfile.TemporaryDirectory(prefix='podlive-toolbar-check-') as temporary:
     executable = directory / 'check'
     object_file = directory / 'check.o'
     subprocess.run(['xcrun', 'clang', '-mmacosx-version-min=15.0', '-fobjc-arc', '-fmodules',
+                    '-I', str(project / 'App/Shared/Catalog'),
                     '-I', str(mac_sources),
                     '-I', str(mac_sources / 'Categories/Appkit'),
                     '-I', str(mac_sources / 'Classes/LWToolbarActionButton'),

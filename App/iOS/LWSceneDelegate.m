@@ -50,14 +50,20 @@
     dispatch_once(&onceToken, ^{
         configured = [LWUserManager.sharedManager configureBackend];
     });
-    if (!configured || self.preparingSession) return;
+    if (!configured || self.preparingSession || LWUserManager.sharedManager.isRecoveringSession) return;
+    if (LWUserManager.sharedManager.sessionRecoveryError) {
+        [LWUserManager.sharedManager retrySessionRecovery];
+        return;
+    }
 
     self.preparingSession = YES;
     [LWUserManager.sharedManager prepareSessionWithCompletion:^(NSError *error) {
         self.preparingSession = NO;
         if (!self.foreground) return;
         if (error && [LWUserManager.sharedManager recoverFromInvalidSessionError:error]) return;
-        // The public list is still useful if a guest save or subscription refresh failed offline.
+        // A saved guest can load the public list after a subscription refresh fails. An unsaved
+        // guest must wait for `sessionRecovered:` so retry saves that same guest first.
+        if (LWUserManager.sharedManager.sessionRecoveryError) return;
         [self loadCatalog];
     }];
 }

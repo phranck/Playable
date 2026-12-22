@@ -11,6 +11,14 @@
 #import "LWPrivateInterfaces.h"
 #import "LWChannel.h"
 #import "NSString+Podlive.h"
+#import "LWChannelGridViewController.h"
+
+/// Registers the real grid observers without loading a view or starting a network request.
+@interface LWChannelGridViewController (CatalogTesting)
+- (void)setupNotifications;
+@property (nonatomic, readonly) NSArray<LWChannel *> *liveChannels;
+@property (nonatomic, readonly) NSArray<LWChannel *> *offlineChannels;
+@end
 
 /// An identifier no podcast on either backend carries, so nothing the host application shows is touched.
 static NSString *const kTestChannelId = @"podlive-tests-listener-count";
@@ -117,6 +125,42 @@ static NSString *const kTestChannelId = @"podlive-tests-listener-count";
 }
 
 // MARK: - Catching up
+
+/// An initial failure leaves the grid waiting for the first successful publication.
+- (void)testGridShowsTheFirstSuccessfulCatchUpAfterStartupFailure {
+    let manager = LWChannelManager.sharedManager;
+    [manager setValue:nil forKey:@"liveChannels"];
+    [manager setValue:nil forKey:@"offlineChannels"];
+    let grid = LWChannelGridViewController.new;
+    [grid setupNotifications];
+    let offline = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    [manager takeFetchedObjects:nil error:offline];
+    XCTAssertEqual(grid.liveChannels.count, 0u);
+    [manager setValue:@YES forKey:@"catchingUp"];
+    [manager takeFetchedObjects:@[ [self fetchedChannelInState:@"live" listeners:5] ] error:nil];
+    XCTAssertEqual(grid.liveChannels.firstObject, [manager loadedChannelWithId:kTestChannelId]);
+    XCTAssertEqual(self.notifications.count, 0u);
+}
+
+/// A new podcast has no old index. The displayed section must still gain its item.
+- (void)testGridAddsANewChannelDuringCatchUp {
+    let manager = LWChannelManager.sharedManager;
+    let grid = LWChannelGridViewController.new;
+    [grid setupNotifications];
+    let existing = [self fetchedChannelInState:@"offline" listeners:0];
+    existing.objectId = @"existing";
+    [manager takeFetchedObjects:@[ existing ] error:nil];
+    [grid setValue:manager.channelsForCurrentFilterCriteria forKey:@"channels"];
+    let inserted = [self keyValueObservingExpectationForObject:grid keyPath:@"channels" handler:^BOOL(id object, NSDictionary *change) {
+        return grid.liveChannels.count == 1;
+    }];
+    [manager setValue:@YES forKey:@"fetching"];
+    [manager setValue:@YES forKey:@"catchingUp"];
+    [manager takeFetchedObjects:@[ existing, [self fetchedChannelInState:@"live" listeners:5] ] error:nil];
+    [self waitForExpectations:@[inserted] timeout:3];
+    XCTAssertEqual(grid.liveChannels.firstObject, [manager loadedChannelWithId:kTestChannelId]);
+    XCTAssertEqualObjects(grid.offlineChannels.firstObject.channelId, @"existing");
+}
 
 - (void)testCatchingUpReportsAPodcastThatWentOfflineMeanwhile {
     let manager = LWChannelManager.sharedManager;

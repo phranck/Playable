@@ -10,13 +10,17 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
- Playable requires a single staging entry in every configuration. The Mac uses two entries.
+ The physical iPhone preview requires exactly one production entry under `Backends` in both
+ Debug and Release. Its `ParseServerUrl` must be `https://parse-server.podlive.eu/parse`.
+ Simulator previews and automated tests stay offline.
+
+ The Mac uses two entries.
  On the Mac, Debug talks to staging and Release talks to production. An optimized build meant
  for trying the app out is the third case, and `Scripts/install-staging-build.sh` makes it: it builds
  the Release configuration with `PODLIVE_STAGING` defined, which points that one build at staging and
  leaves everything else as it was.
 
- The iPhone file contains only the staging entry. The Mac `Parse.plist` has this structure:
+ The Mac `Parse.plist` has this structure:
 
      <dict>
          <key>Backends</key>
@@ -26,13 +30,9 @@ NS_ASSUME_NONNULL_BEGIN
          </array>
      </dict>
 
- Each backend holds a `ParseApplicationId`, a `ParseClientKey` and a `ParseServerUrl`. Staging comes
- first, production second. The file is not in the repository, because those are credentials for a
- public backend.
-
- A build without the file answers nil to all three and says so in the log rather than failing quietly.
- A file still carrying the older shape, where the root is the array of backends alone, is read the
- same way. The entry count check on iPhone applies to both formats.
+ Each backend holds a `ParseApplicationId`, a `ParseClientKey` and a `ParseServerUrl`.
+ Only the Mac accepts a legacy file with the array at its root. Git ignores the credentials.
+ A build without a usable configuration returns `nil` for all three fields.
  */
 @interface LWBackendSwitch : NSObject
 
@@ -45,7 +45,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its address, with the `/parse` mount on the end, as Parse.plist carries it.
 @property (class, nonatomic, readonly, nullable) NSString *serverUrl;
 
-/// YES whilst this build talks to staging.
+/// Only Mac Debug and Mac builds with `PODLIVE_STAGING` select staging. Offline builds can return `NO`.
 @property (class, nonatomic, readonly) BOOL isStaging;
 
 @end

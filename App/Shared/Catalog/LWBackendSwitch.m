@@ -6,6 +6,9 @@
 #import "LWBackendSwitch.h"
 #import "Macros.h"
 
+/// Match the complete production endpoint, including its scheme and mount path.
+static NSString *const kPreviewServer = @"https://parse-server.podlive.eu/parse";
+
 // The position in the Backends array, which carries staging first and production second.
 typedef NS_ENUM(NSInteger, LWBackendType) {
     LWBackendTypeStaging = 0,
@@ -32,19 +35,9 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     return [self backendValueForKey:kServerUrlKey];
 }
 
-/**
- Which backend this build talks to.
-
- The compiler decides, and nothing at runtime does. A build somebody is developing against must not
- be able to reach the podcasts, the accounts and the installation records that people actually use,
- and a setting that can say otherwise is a setting that will, quietly, on the one machine where
- nobody looks.
-
- Playable always uses staging. On the Mac, `Scripts/install-staging-build.sh` defines `PODLIVE_STAGING`
- to select staging for an optimized build.
- */
+/// Only Mac builds can select the staging entry.
 + (BOOL)isStaging {
-#if TARGET_OS_IOS || DEBUG || PODLIVE_STAGING
+#if !TARGET_OS_IOS && (DEBUG || PODLIVE_STAGING)
     return YES;
 #else
     return NO;
@@ -56,8 +49,29 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 // Read afresh each time rather than held, because this is asked a handful of times at launch and never
 // again, and a copy kept here would be one more thing to be wrong after the file is edited.
 + (NSString *)path {
+    if (NSClassFromString(@"XCTestCase") || getenv("XCTestConfigurationFilePath") || getenv("XCInjectBundleInto")) return nil;
     return [NSBundle.mainBundle pathForResource:@"Parse" ofType:@"plist"];
 }
+
+/**
+ Validates the complete preview entry before exposing any field.
+ @param configuration The root dictionary from `Parse.plist`. Legacy arrays are Mac only.
+ @return The sole production entry, or `nil` for a missing or invalid configuration.
+ */
++ (nullable NSDictionary *)previewBackendForConfiguration:(NSDictionary *)configuration {
+    if (![configuration isKindOfClass:NSDictionary.class]) return nil;
+    NSArray *backends = configuration[kBackendsKey];
+    if (![backends isKindOfClass:NSArray.class] || backends.count != 1) return nil;
+    NSDictionary *entry = backends.firstObject;
+    if (![entry isKindOfClass:NSDictionary.class] || ![kPreviewServer isEqual:entry[kServerUrlKey]]) return nil;
+    for (NSString *key in @[ kApplicationIdKey, kClientKeyKey ]) {
+        NSString *value = entry[key];
+        if (![value isKindOfClass:NSString.class] || ![value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) return nil;
+    }
+    return entry;
+}
+
+#if !TARGET_OS_IOS
 
 /**
  Reads the backend list in staging first order. Older files use the array as their root.
@@ -90,12 +104,18 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     return nil;
 }
 
-+ (NSString *)backendValueForKey:(NSString *)key {
-    let backends = [self backends];
-#if TARGET_OS_IOS
-    // A Mac configuration also contains production credentials. Refuse it on the phone.
-    if (![backends isKindOfClass:NSArray.class] || backends.count != 1) return nil;
 #endif
+
++ (NSString *)backendValueForKey:(NSString *)key {
+#if TARGET_OS_SIMULATOR
+    return nil;
+#elif TARGET_OS_IOS
+    let path = [self path];
+    if (!path) return nil;
+    let file = [NSDictionary dictionaryWithContentsOfFile:path];
+    return [self previewBackendForConfiguration:file][key];
+#else
+    let backends = [self backends];
     let backendType = (self.isStaging ? LWBackendTypeStaging : LWBackendTypeProduction);
 
     // Parse.plist is the only source of the server credentials, so a wrong shape here means the app
@@ -114,6 +134,7 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 
     id value = ((NSDictionary *)backend)[key];
     return [value isKindOfClass:NSString.class] && [value length] ? value : nil;
+#endif
 }
 
 @end
