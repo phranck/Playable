@@ -438,7 +438,7 @@ static const NSUInteger LWPreviewCount = 8;
     NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
     /// Counts are compiled into a separate plural table.
     NSDictionary<NSString *, NSArray<NSString *> *> *tables = @{
-        @"strings": @[@"Localizable", @"Playback", @"Settings", @"About", @"Account", @"AudioSettings"],
+        @"strings": @[@"Localizable", @"Playback", @"Settings", @"About", @"Account", @"AudioSettings", @"Links"],
         @"stringsdict": @[@"Localizable"]
     };
     for (NSString *extension in tables) {
