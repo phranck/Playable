@@ -5,12 +5,12 @@ import PlayableAirplay
 actor Sender {
     /// One requested operation. A connection can take control of a real receiver.
     enum Request: Sendable {
-        /// Start a group or add a receiver. The first connection determines whether to restore levels.
-        case join(AirPlayReceiver, remember: Bool)
+        /// Start or extend a group without consulting saved levels.
+        case join(AirPlayReceiver)
         /// Disconnect one member by its discovery identifier.
         case leave(String)
-        /// Reduce a known member level, or the mean when the identifier is absent.
-        case quieter(String?)
+        /// Apply one explicitly authorized change.
+        case write(VolumeWrite)
         /// Release every connection, including those for receivers missing from discovery.
         case close
     }
@@ -31,22 +31,16 @@ actor Sender {
         var members: [Member] = []
         /// The mean is unavailable until every member reports a level.
         var mean: Float?
-        /// An error from the optional volume store, absent until a write fails.
-        var storageError: String?
-        /// Capture a connection failure before releasing the group's transport.
-        var endedBecause: String?
+        /// The reason recorded before releasing the transport. Only disconnected snapshots carry it.
+        var end: ProbeEvent.Change?
     }
 
     /// No session exists until the operator chooses a receiver.
     private var group: AirPlayGroup?
-    /// A separate file in the probe sandbox is opened only for an explicit restoration test.
-    private var memory: AirPlayVolumeMemory?
-    /// Limit each write test to a downward step of five percentage points on the package scale.
-    private static let decrement: Float = 0.05
+    /// The next serialized snapshot consumes the terminal reason once.
+    private var end: ProbeEvent.Change?
     /// A dedicated name distinguishes the probe from a normal playback session on the receiver.
     private static let source = "Route Probe"
-    /// Store only probe levels across reconnects and launches in this app's sandbox.
-    private static let store = URL.documentsDirectory.appending(path: "probe-levels.json")
 }
 
 // MARK: Sender operations
@@ -56,71 +50,91 @@ extension Sender {
     /// - Parameters:
     ///   - request: One operation on the current group.
     ///   - event: Receives asynchronous membership and volume events on the main queue.
-    /// - Throws: A storage or transport error, including an unavailable level.
+    /// - Throws: A package failure or a rejected preflight when the authorized values no longer match.
     func perform(_ request: Request, event: @escaping @Sendable (AirPlayEvent) -> Void) throws {
         switch request {
-        case .join(let receiver, let remember):
+        case .join(let receiver):
             if let group {
                 try group.add(receiver)
             } else {
-                memory = remember ? try AirPlayVolumeMemory(fileURL: Self.store, enabled: true) : nil
-                group = try AirPlayGroup(receivers: [receiver], senderName: Self.source, volumeMemory: memory)
+                end = nil
+                // A prior run may have saved levels. A reconnect must open a new member without replaying them.
+                group = try AirPlayGroup(receivers: [receiver], senderName: Self.source, volumeMemory: nil)
                 group?.observeChanges(event)
             }
         case .leave(let identifier):
             guard let group else { throw AirPlayError.sessionEnded }
             if group.memberIDs == [identifier] {
-                close()
+                try disconnect()
             } else {
                 try group.remove(identifier)
             }
-        case .quieter(let identifier):
-            guard let group else { throw AirPlayError.sessionEnded }
-            if let identifier {
-                guard let level = try group.volume(of: identifier) else { throw AirPlayError.invalidRequest }
-                try group.setVolume(max(0, level - Self.decrement), for: identifier)
+        case .write(let write):
+            guard
+                let group,
+                group.isRunning,
+                (try? write.matches(group.memberIDs, level: group.volume(of:))) == true
+            else {
+                throw ProbeEvent.Failure.staleReading
+            }
+            if let identifier = write.receiver {
+                try group.setVolume(write.target, for: identifier)
             } else {
-                guard let mean = group.averageVolume else { throw AirPlayError.invalidRequest }
-                try group.setAverageVolume(max(0, mean - Self.decrement))
+                try group.setAverageVolume(write.target)
             }
         case .close:
-            close()
+            try disconnect()
         }
     }
 
     /// Releases an ended group so that a later test can bind the timing ports again.
     /// - Returns: Membership and the package's cached levels, including unavailable readings.
     func snapshot() -> Snapshot {
-        guard let group else { return Snapshot() }
-        guard group.isRunning else {
-            /// Preserve the last diagnostics even if the group ended before observation began.
-            let final = Snapshot(storageError: memory?.lastStorageError, endedBecause: group.endedBecause)
-            close()
-            return final
-        }
+        defer { end = nil }
+        guard let group else { return Snapshot(end: end) }
         /// A member can leave between reading the membership list and reading its volume.
         let members = group.memberIDs.map { identifier in
             do {
-                return Member(id: identifier, level: try group.volume(of: identifier))
+                return Member(id: identifier, level: ProbeEvent.level(try group.volume(of: identifier)))
             } catch {
                 return Member(id: identifier, level: nil, readError: error)
             }
         }
-        return Snapshot(
-            members: members,
-            mean: members.allSatisfy { $0.level != nil } ? group.averageVolume : nil,
-            storageError: memory?.lastStorageError
-        )
+        guard
+            group.isRunning,
+            !members.isEmpty
+        else {
+            release(.groupEnded)
+            return Snapshot(end: end)
+        }
+        /// Calculate the mean from the exact readings exported together.
+        let levels = members.compactMap(\.level)
+        return Snapshot(members: members, mean: levels.count == members.count ? levels.reduce(0, +) / Float(levels.count) : nil)
     }
 }
 
 // MARK: Cleanup
 
 private extension Sender {
-    /// Stops the sender and drops the open store without deleting saved levels.
-    func close() {
+    /// Only a live group can be closed intentionally.
+    /// - Throws: A session failure if the transport has already stopped.
+    func disconnect() throws {
+        guard
+            let group,
+            group.isRunning,
+            !group.memberIDs.isEmpty
+        else {
+            throw AirPlayError.sessionEnded
+        }
+        release(.groupDissolved)
+    }
+
+    /// Detach before cleanup because `dissolve()` can emit a second terminal callback.
+    /// - Parameter reason: Intentional dissolution or an unexpected loss.
+    func release(_ reason: ProbeEvent.Change) {
+        end = reason
+        group?.stopObservingChanges()
         group?.dissolve()
         group = nil
-        memory = nil
     }
 }

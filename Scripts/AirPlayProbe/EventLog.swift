@@ -14,15 +14,15 @@ enum ProbeEvent: Encodable {
         remember: Bool
     )
     /// The current browse result includes the responder's numeric error when one is available.
-    case discovery(browsing: Bool, count: Int, failure: Failure?, code: Int32?)
-    /// Operator intent precedes any attempt to open or change a connection.
-    case requested(action: Action, remember: Bool)
-    /// Completion alone does not establish membership. The next sender reading reports it.
-    case completed(action: Action, failure: Failure?)
+    case discovery(browsing: Bool, count: Int, receivers: [Int], failure: Failure?, code: Int32?)
+    /// Intent and target precede the package call. Restoration is disabled for this run.
+    case requested(operation: Operation, remember: Bool)
+    /// A returned write only describes execution. It provides no independent readback.
+    case completed(operation: Operation, result: Result, failure: Failure?, volumeConfirmed: Bool)
     /// A sender callback reports changes separately from the result of an operator request.
-    case change(kind: Change, volume: Float?)
+    case change(group: Int, kind: Change, receivers: [Int], volume: Float?, volumeConfirmed: Bool)
     /// Each confirmed member contributes one reading, including missing levels and read errors.
-    case sender(confirmedCount: Int, members: [Reading], mean: Float?, failures: [Failure])
+    case sender(group: Int?, confirmedCount: Int, members: [Reading], mean: Float?, volumeConfirmed: Bool, failures: [Failure])
 
     /// System observations distinguish lifecycle, picker presentation and actual route changes.
     enum Trigger: String, Encodable {
@@ -44,12 +44,32 @@ enum ProbeEvent: Encodable {
         case lineOut, headphones, hdmi, usbAudio, carAudio, virtual, pci, fireWire, displayPort, avb, thunderbolt, other
     }
 
-    /// Only the operation is retained, even for requests that target one member.
+    /// The same operation appears before and after each serialized request.
+    struct Operation: Encodable {
+        /// A local counter separates group lifetimes without retaining a group UUID.
+        let group: Int
+        /// The operator's intended action.
+        let action: Action
+        /// Process-local numbers of the affected receivers.
+        let receivers: [Int]
+        /// The requested member level or mean, absent for membership changes.
+        let target: Float?
+        /// Values retained for manual recovery, keyed by anonymous receiver number.
+        let originals: [Int: Float]
+    }
+
+    /// A rejected preflight makes no write. A failed group call may have written some members.
+    enum Result: String, Encodable {
+        /// The package returned normally, threw, or the probe rejected stale inputs.
+        case returned, failed, rejected
+    }
+
+    /// The action describes the target scope without identifying any hardware.
     enum Action: String, Encodable {
         /// Membership operations include an explicit shutdown.
         case join, leave, close
         /// Changes to one level and to the mean are different tests.
-        case lowerMember, lowerMean
+        case lowerMember, lowerMean, restoreMember
     }
 
     /// Sender callbacks describe confirmed transitions without their associated strings.
@@ -61,17 +81,19 @@ enum ProbeEvent: Encodable {
     }
 
     /// Stable error codes exclude arbitrary descriptions, user info and transport details.
-    enum Failure: String, Encodable {
+    enum Failure: String, Encodable, Error {
         /// Discovery can report a refusal, a missing responder or another error.
         case refused, noResponder, discoveryFailed
         /// Public sender errors retain their category.
         case unreachable, pairingRefused, sessionEnded, invalidRequest, senderFailed
         /// Unclassified errors never fall back to their text.
-        case storageFailed, other
+        case staleReading, other
     }
 
     /// A missing level without an error means that the sender has no value yet.
     struct Reading: Encodable {
+        /// The same process-local number follows a receiver across manual reconnects.
+        let receiver: Int
         /// Only finite readings in the unit interval have a value.
         let level: Float?
         /// A failed read has a code even when the sender supplies only text.

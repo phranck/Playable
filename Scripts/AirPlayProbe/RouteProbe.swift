@@ -4,16 +4,19 @@ import SwiftUI
 
 /// A separate device executable. Launching it does not start discovery or playback.
 @main struct RouteProbe: App {
+    /// Receiver numbers and recovery values belong to the entire launch.
+    @State private var probe = Probe()
+
     /// One diagnostic window owns the manual test.
     var body: some Scene {
-        WindowGroup { ProbeScreen() }
+        WindowGroup { ProbeScreen(probe: probe) }
     }
 }
 
 /// Separates system route selection from the direct sender to expose their different results.
 private struct ProbeScreen: View {
-    /// The initial state has no active sender and both kinds of discovery disabled.
-    @State private var probe = Probe()
+    /// All presentations share the same process-local run.
+    @Bindable var probe: Probe
     /// Stop discovery in the background without treating it as loss of a group member.
     @Environment(\.scenePhase) private var phase
     /// Reserve a standard touch target for the system picker.
@@ -51,18 +54,14 @@ private struct ProbeScreen: View {
                     probe.toggleBrowse()
                 }
                 .disabled(probe.detecting)
-                Toggle("Save and restore receiver levels", isOn: $probe.remember)
-                    .disabled(!probe.snapshot.members.isEmpty)
-                if probe.remember {
-                    Text("Reconnecting can overwrite changes made on the receiver.").foregroundStyle(.secondary)
-                }
+                Text("Saved levels are off. Reconnecting ignores previous saves.").foregroundStyle(.secondary)
                 if probe.browsing {
                     Text("Connecting can interrupt another source.").foregroundStyle(.secondary)
                 }
                 ForEach(probe.receivers) { receiver in
-                    if !probe.snapshot.members.contains(where: { $0.id == receiver.id }) {
-                        Button("Connect \(receiver.name) [\(receiver.id)]") {
-                            probe.send(.join(receiver, remember: probe.remember))
+                    if let number = probe.run.numbers[receiver.id], !probe.snapshot.members.contains(where: { $0.id == receiver.id }) {
+                        Button("Connect \(receiver.name) (#\(number))") {
+                            probe.send(.join(receiver))
                         }
                         .disabled(!receiver.supportsAirPlay2)
                     }
@@ -72,20 +71,28 @@ private struct ProbeScreen: View {
             .disabled(probe.busy)
             if !probe.snapshot.members.isEmpty {
                 Section("Confirmed members") {
+                    Text("Levels are unconfirmed. Disconnect all and reconnect manually to compare a fresh reading.")
+                        .foregroundStyle(.secondary)
+                    Toggle("Allow one volume change", isOn: $probe.run.allowWrite)
                     ForEach(probe.snapshot.members) { member in
-                        Button("Remove \(member.id)") { probe.send(.leave(member.id)) }
-                        if let error = member.readError {
-                            Text("Volume read failed: \(String(describing: error))")
-                        } else {
-                            LevelTest(level: member.level) { probe.send(.quieter(member.id)) }
+                        if let number = probe.run.numbers[member.id] {
+                            Button("Remove receiver #\(number)") { probe.send(.leave(member.id)) }
+                            if let error = member.readError {
+                                Text("Volume read failed: \(String(describing: error))")
+                            } else {
+                                LevelTest(level: member.level, allowed: probe.run.allowWrite) { probe.write(member.id) }
+                            }
+                            if let original = probe.run.originals[member.id] {
+                                Button("Reset #\(number) to \(original.formatted())") { probe.write(member.id, restoring: true) }
+                                    .disabled(!probe.run.allowWrite)
+                            }
                         }
                     }
                     if probe.snapshot.members.count > 1 {
                         Text("Group mean")
-                        LevelTest(level: probe.snapshot.mean) { probe.send(.quieter(nil)) }
+                        LevelTest(level: probe.snapshot.mean, allowed: probe.run.allowWrite) { probe.write(nil) }
                     }
-                    if let error = probe.snapshot.storageError { Text(error) }
-                    Button("Read sender state") { Task { await probe.refresh() } }
+                    Button("Read sender cache") { Task { await probe.refresh() } }
                     Button("Disconnect all") { probe.send(.close) }
                 }
                 .disabled(probe.busy)
@@ -95,6 +102,7 @@ private struct ProbeScreen: View {
             }
         }
         .onChange(of: phase, initial: true) {
+            if phase != .active { probe.run.allowWrite = false }
             if phase == .background {
                 if probe.detecting { probe.detect(false) }
                 if probe.browsing { probe.toggleBrowse() }
@@ -125,13 +133,15 @@ private struct ProbeScreen: View {
 private struct LevelTest: View {
     /// A known package level from zero to one, or `nil` for an unavailable reading.
     let level: Float?
+    /// A separate authorization is required for every write.
+    let allowed: Bool
     /// Requests exactly one decrease for the displayed member or group.
     let decrease: () -> Void
 
     /// Display the package scale directly so a reconnect can be compared with the last reading.
     var body: some View {
         if let level {
-            Button("Lower volume from \(level.formatted())", action: decrease).disabled(level <= 0)
+            Button("Lower volume from \(level.formatted())", action: decrease).disabled(!allowed || level <= 0)
         } else {
             Text("Volume unavailable").foregroundStyle(.secondary)
         }

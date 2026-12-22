@@ -16,8 +16,10 @@ import SwiftUI
     private(set) var log = ""
     /// Only structured observations are copied to the sandbox.
     @ObservationIgnored private var export = EventLog()
-    /// Restoration requires explicit opt-in before opening a group.
-    var remember = false
+    /// Process-local receiver numbers, group lifetime and manual recovery levels.
+    var run = ProbeRun()
+    /// A callback during a snapshot requires one more read before accepting another request.
+    private var refreshPending = false
     /// System detection is off until explicitly selected.
     private(set) var detecting = false
     /// The browser exists only during a manual direct discovery test.
@@ -70,7 +72,7 @@ extension Probe {
             multipleRoutes: multiple,
             browsing: browser?.isBrowsing ?? false,
             discoveredCount: receivers.count,
-            remember: remember
+            remember: false
         )
         note("\(trigger.rawValue) \(routeReason.map(String.init) ?? "")\n\(system)", event)
     }
@@ -82,7 +84,7 @@ extension Probe {
             browser.stop()
             self.browser = nil
             receivers = []
-            note("Discovery stopped", .discovery(browsing: false, count: 0, failure: nil, code: nil))
+            note("Discovery stopped", .discovery(browsing: false, count: 0, receivers: [], failure: nil, code: nil))
             return
         }
         browser = AirPlayDiscovery(deliveringOn: .main) { [weak self, generation] found in
@@ -98,43 +100,158 @@ extension Probe {
         recordDiscovery()
     }
 
+    /// Consumes the single write permission before sending a member or group target.
+    /// - Parameters:
+    ///   - receiver: One receiver, or `nil` to reduce the mean.
+    ///   - restoring: Reset that receiver to its first pretest value. Defaults to a reduction.
+    func write(_ receiver: String?, restoring: Bool = false) {
+        guard
+            !busy,
+            let write = run.prepare(receiver, levels: snapshot.members.map { ($0.id, $0.level) }, restoring: restoring)
+        else {
+            return
+        }
+        send(.write(write))
+    }
+
     /// Logs the request before pairing and reads actual membership again after success or failure.
     /// - Parameter request: The only pending action allowed against the direct sender.
     func send(_ request: Sender.Request) {
-        guard !busy else { return }
+        guard
+            !busy,
+            let operation = operation(for: request)
+        else {
+            return
+        }
         busy = true
-        /// Capture the action without its target before the asynchronous operation.
-        let action = ProbeEvent.Action(request)
-        note("Requested \(request)", .requested(action: action, remember: remember))
+        run.allowWrite = false
+        note("Requested \(operation)", .requested(operation: operation, remember: false))
         Task { [self] in
             do {
-                try await sender.perform(request) { [weak self] event in
+                try await sender.perform(request) { [weak self, generation = operation.group] event in
                     Task { @MainActor in
-                        if let change = ProbeEvent(change: event) {
-                            self?.note("Event \(event)", change)
-                        }
-                        await self?.refresh()
+                        await self?.receive(event, generation: generation)
                     }
                 }
-                note("Request completed", .completed(action: action, failure: nil))
+                completed(request, operation, .returned, nil)
             } catch {
-                note("Request failed: \(error)", .completed(action: action, failure: .init(error)))
+                /// A preflight rejection makes no setter call.
+                let failure = error as? ProbeEvent.Failure ?? .init(error)
+                completed(request, operation, failure == .staleReading ? .rejected : .failed, failure)
             }
-            await refresh()
-            busy = false
+            await readSender()
         }
     }
 
     /// Reads the current package state after events or a return from the background.
     func refresh() async {
-        snapshot = await sender.snapshot()
-        note("Sender: \(snapshot)", .init(snapshot: snapshot))
+        if busy {
+            refreshPending = true
+            return
+        }
+        busy = true
+        await readSender()
     }
 }
 
 // MARK: Diagnostics
 
 private extension Probe {
+    /// Keep requests locked out until any terminal snapshot has retired its observer's generation.
+    func readSender() async {
+        repeat {
+            refreshPending = false
+            record(await sender.snapshot())
+        } while refreshPending
+        busy = false
+    }
+
+    /// Records membership and cached readings before another request can open a group.
+    /// - Parameter next: The latest serialized result from the sender.
+    func record(_ next: Sender.Snapshot) {
+        /// Preserve the source lifetime for the terminal snapshot.
+        let generation = run.group
+        if let generation, next.members.isEmpty {
+            if let end = run.finish(generation, end: next.end, members: snapshot.members.map(\.id)) {
+                note("Event \(end)", end)
+            }
+        }
+        snapshot = next
+        /// Report only the cached values for this exact membership.
+        let readings = next.members.map { member in
+            ProbeEvent.Reading(receiver: run.number(member.id), level: member.level, failure: member.readError.map(ProbeEvent.Failure.init))
+        }
+        /// A transport loss can arrive without a reason string.
+        let event = ProbeEvent.sender(
+            group: generation,
+            confirmedCount: readings.count,
+            members: readings,
+            mean: next.mean,
+            volumeConfirmed: false,
+            failures: next.end == .groupEnded ? [.sessionEnded] : []
+        )
+        note("Sender: \(event)", event)
+    }
+
+    /// Captures the same anonymous scope for the request and its eventual outcome.
+    /// - Parameter request: The pending action with its in-memory package identifiers.
+    /// - Returns: The exportable intent, absent if there is no group for this operation.
+    func operation(for request: Sender.Request) -> ProbeEvent.Operation? {
+        /// Preserve the last confirmed scope for group writes and shutdown.
+        let members = snapshot.members.map(\.id)
+        switch request {
+        case .join(let receiver):
+            _ = run.join()
+            return run.operation(.join, [receiver.id])
+        case .leave(let identifier):
+            return run.operation(.leave, [identifier])
+        case .write(let write):
+            /// A reset always targets one member, including after a reconnect.
+            let action: ProbeEvent.Action = write.restoring ? .restoreMember : (write.receiver == nil ? .lowerMean : .lowerMember)
+            return run.operation(action, write.receiver.map { [$0] } ?? members, write: write)
+        case .close:
+            return run.operation(.close, members)
+        }
+    }
+
+    /// Logs the API outcome without inferring that the receiver applied a level.
+    /// - Parameters:
+    ///   - request: In-memory originals for a setter that may have partially succeeded.
+    ///   - operation: The anonymous scope captured before the request.
+    ///   - result: Whether the call returned, threw or failed preflight.
+    ///   - failure: Sanitized category for unsuccessful calls.
+    func completed(
+        _ request: Sender.Request,
+        _ operation: ProbeEvent.Operation,
+        _ result: ProbeEvent.Result,
+        _ failure: ProbeEvent.Failure?
+    ) {
+        if case .write(let write) = request { run.retainOriginals(write, result: result) }
+        /// A later manual reconnect supplies a separate observation.
+        let event = ProbeEvent.completed(operation: operation, result: result, failure: failure, volumeConfirmed: false)
+        note("Execution: \(event)", event)
+    }
+
+    /// Rejects retired observers before logging or asking the sender for state.
+    /// - Parameters:
+    ///   - event: An event delivered by this group's observer.
+    ///   - generation: The observer's original lifetime, even for volume callbacks without a group ID.
+    func receive(_ event: AirPlayEvent, generation: Int) async {
+        guard run.group == generation else { return }
+        /// Terminal callbacks only request a snapshot. The actor records the reason before cleanup.
+        let change: ProbeEvent? = switch event {
+        case .groupCreated(_, let members): run.change(generation, .groupCreated, members)
+        case .memberJoined(_, let member): run.change(generation, .memberJoined, [member])
+        case .memberLeft(_, let member): run.change(generation, .memberLeft, [member])
+        case .memberLost(_, let member, _): run.change(generation, .memberLost, [member])
+        case .volumeChanged(let member, let level): run.change(generation, .volumeChanged, [member], volume: level)
+        case .groupEnded, .groupDissolved: nil
+        default: nil
+        }
+        if let change { note("Event \(change)", change) }
+        await refresh()
+    }
+
     /// Records both the package error and the receiver set because an empty list is ambiguous.
     func recordDiscovery() {
         guard let browser else { return }
@@ -146,8 +263,14 @@ private extension Probe {
         case nil: (nil, nil)
         }
         /// Keep the responder's numeric result separate from the receiver list.
-        let event = ProbeEvent.discovery(browsing: browser.isBrowsing, count: receivers.count, failure: problem.0, code: problem.1)
-        note("Browsing: \(browser.isBrowsing), problem: \(String(describing: browser.problem)), IDs: \(receivers.map(\.id))", event)
+        let event = ProbeEvent.discovery(
+            browsing: browser.isBrowsing,
+            count: receivers.count,
+            receivers: receivers.map { run.number($0.id) },
+            failure: problem.0,
+            code: problem.1
+        )
+        note("Discovery: \(event)", event)
     }
 
     /// Keeps the newest screen entries first and records the corresponding sanitized event.
@@ -195,20 +318,6 @@ private extension ProbeEvent.Port {
     }
 }
 
-private extension ProbeEvent.Action {
-    /// Discards receiver data and retains only the scope of the operator's action.
-    /// - Parameter request: The pending direct sender operation.
-    init(_ request: Sender.Request) {
-        switch request {
-        case .join: self = .join
-        case .leave: self = .leave
-        case .quieter(nil): self = .lowerMean
-        case .quieter: self = .lowerMember
-        case .close: self = .close
-        }
-    }
-}
-
 private extension ProbeEvent.Failure {
     /// Classifies errors without querying their descriptions or metadata.
     /// - Parameter error: A package failure or an unclassified error.
@@ -221,34 +330,5 @@ private extension ProbeEvent.Failure {
         case .senderFailed: self = .senderFailed
         case nil: self = .other
         }
-    }
-}
-
-private extension ProbeEvent {
-    /// Keeps the transition and optional level. Discovery uses a separate count.
-    /// - Parameter change: A package callback that can contain identifiers and failure reasons.
-    init?(change: AirPlayEvent) {
-        switch change {
-        case .groupCreated: self = .change(kind: .groupCreated, volume: nil)
-        case .groupDissolved: self = .change(kind: .groupDissolved, volume: nil)
-        case .groupEnded: self = .change(kind: .groupEnded, volume: nil)
-        case .memberJoined: self = .change(kind: .memberJoined, volume: nil)
-        case .memberLeft: self = .change(kind: .memberLeft, volume: nil)
-        case .memberLost: self = .change(kind: .memberLost, volume: nil)
-        case .volumeChanged(_, let level): self = .change(kind: .volumeChanged, volume: Self.level(level))
-        default: return nil
-        }
-    }
-
-    /// Counts only members reported by the sender, even when discovery ends.
-    /// - Parameter snapshot: The confirmed group state after a request, callback or foreground transition.
-    init(snapshot: Sender.Snapshot) {
-        /// A position in this array identifies no particular device across snapshots.
-        let readings = snapshot.members.map { Reading(level: Self.level($0.level), failure: $0.readError.map(Failure.init)) }
-        /// The package supplies free text for these two failures. Export only their categories.
-        var failures: [Failure] = []
-        if snapshot.storageError != nil { failures.append(.storageFailed) }
-        if snapshot.endedBecause != nil { failures.append(.sessionEnded) }
-        self = .sender(confirmedCount: readings.count, members: readings, mean: Self.level(snapshot.mean), failures: failures)
     }
 }
