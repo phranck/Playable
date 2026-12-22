@@ -8,7 +8,7 @@
 #import "LWPlayer.h"
 #import "LWAirPlayOutput.h"
 #import "LWAirPlayReceiver.h"
-#import "LWAudioStream.h"
+#import "LWPlaybackSession_Private.h"
 #import "LWChannel.h"
 #import "NSUserDefaults+Podlive.h"
 
@@ -17,27 +17,15 @@
 const CGFloat kLWPlayerViewHeight = 73.0;
 NSNotificationName const LWPlayerDidChangeAirPlayVolumeNotification = @"LWPlayerDidChangeAirPlayVolumeNotification";
 
-// How often the playing time is reported. Twice a second is often enough that a clock counting seconds
-// never looks stuck, and seldom enough to be free.
-static const NSTimeInterval kPlayingTimeInterval = 0.5;
-
 @interface LWPlayer ()
-@property (nonatomic, strong) NSMutableDictionary<NSUUID *, void (^)(NSArray<NSNumber *> *)> *spectrumWatchers;
-@property (nonatomic, strong) LWAudioStream *stream;
 @property (nonatomic, strong, nullable) LWAirPlayOutput *airPlayOutput;
 @property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *airPlayReceivers;
 @property (nonatomic, copy) NSDictionary<NSString *, NSNumber *> *airPlaySpeakerVolumes;
 @property (nonatomic, strong, nullable) NSNumber *airPlayGroupVolume;
 @property (nonatomic, assign) PAVolumeMemory *airPlayVolumeMemory;
-@property (nonatomic, strong) LWChannel *currentChannel;
-@property (nonatomic, strong) NSTimer *playingTimeTimer;
-@property (nonatomic, strong) NSDate *startedPlayingAt;
-@property (nonatomic, assign) LWPlayerStatus status;
 @end
 
-@implementation LWPlayer {
-    float _volume;
-}
+@implementation LWPlayer
 
 LW_SINGLETON(sharedInstance)
 
@@ -45,9 +33,6 @@ LW_SINGLETON(sharedInstance)
     self = [super init];
     if (!self) return nil;
 
-    _status = LWPlayerStatusUndefined;
-    _volume = 1.0;
-    _spectrumWatchers = NSMutableDictionary.new;
     _airPlayReceivers = @[];
     _airPlaySpeakerVolumes = @{};
     let support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
@@ -159,10 +144,7 @@ LW_SINGLETON(sharedInstance)
         return;
     }
 
-    [self.stream stop];
-    self.stream = nil;
-    [self stopPlayingTimeTimer];
-    self.status = LWPlayerStatusPaused;
+    [super pause];
 
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidPausePlayingNotification
                                                       object:nil
@@ -177,11 +159,7 @@ LW_SINGLETON(sharedInstance)
 
     let channel = self.currentChannel;
 
-    [self.stream stop];
-    self.stream = nil;
-    [self stopPlayingTimeTimer];
-    self.status = LWPlayerStatusUndefined;
-    self.currentChannel = nil;
+    [super stop];
 
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStopPlayingNotification
                                                       object:nil
@@ -207,16 +185,11 @@ LW_SINGLETON(sharedInstance)
 
 // MARK: - Custom Accessors
 
-- (void)setExterminateEnabled:(BOOL)enabled {
-    _exterminateEnabled = enabled;
-    self.stream.exterminateEnabled = enabled;
-}
-
 - (float)volume {
     if (self.airPlayOutput) {
         return self.airPlayGroupVolume ? self.airPlayGroupVolume.floatValue : self.airPlayOutput.volume;
     }
-    return _volume;
+    return self.localVolume;
 }
 
 - (void)setVolume:(float)volume {
@@ -225,15 +198,6 @@ LW_SINGLETON(sharedInstance)
     } else {
         self.localVolume = volume;
     }
-}
-
-- (float)localVolume {
-    return _volume;
-}
-
-- (void)setLocalVolume:(float)localVolume {
-    _volume = MIN(MAX(localVolume, 0.0f), 1.0f);
-    self.stream.volume = _volume;
 }
 
 // MARK: - Where the audio goes
@@ -413,131 +377,37 @@ LW_SINGLETON(sharedInstance)
     [self adoptAirPlayDestination];
 }
 
-// MARK: - Watching the spectrum
+/// The Mac clock and transport controls include the connection phase.
+- (BOOL)timesConnection { return YES; }
 
-- (id)addSpectrumWatcher:(void (^)(NSArray<NSNumber *> *))handler {
-    let token = NSUUID.UUID;
-    self.spectrumWatchers[token] = [handler copy];
-    [self updateStreamSpectrumHandler];
-
-    return token;
-}
-
-- (void)removeSpectrumWatcher:(id)token {
-    [self.spectrumWatchers removeObjectForKey:token];
-    [self updateStreamSpectrumHandler];
-}
-
-// The stream measures whilst it has a handler and not otherwise, so what decides whether anything is
-// measured at all is whether anybody has asked to watch.
-- (void)updateStreamSpectrumHandler {
-    if (self.spectrumWatchers.count == 0) {
-        self.stream.spectrumHandler = nil;
-        return;
-    }
-
-    @weakify(self);
-    self.stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
-        @strongify(self);
-        for (void (^theWatcher)(NSArray<NSNumber *> *) in self.spectrumWatchers.allValues) {
-            theWatcher(bands);
-        }
-    };
-}
-
-// MARK: - Private
-
-- (void)startChannel:(LWChannel *)channel {
-    [self.stream stop];
-
-    // The group is holding a couple of seconds of the podcast that just stopped, and it would send
-    // that out whilst the new one is still connecting. Worse than the delay, a source that has
-    // stopped leaves the sender's buffer repeatedly almost empty, so it alternates between the
-    // little that is left and silence, which is heard as crackle rather than as an ending.
+/// Drop samples still waiting for the group after the old stream has closed.
+- (LWAudioStream *)streamForURL:(NSURL *)url {
     [self.airPlayOutput discardHeldAudio];
+    return [super streamForURL:url];
+}
 
-    self.currentChannel = channel;
-    self.status = LWPlayerStatusWaiting;
-
-    let stream = [[LWAudioStream alloc] initWithURL:channel.streamURL];
-    stream.volume = self.localVolume;
-    stream.exterminateEnabled = self.exterminateEnabled;
-
-    @weakify(self);
-    stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
-        @strongify(self);
-        [self streamDidReportStatus:status error:error];
-    };
-
-    self.stream = stream;
-
-    // After it is the player's own, because what is handed to it watches through this object.
-    [self updateStreamSpectrumHandler];
-
-    // Speakers chosen earlier keep the audio, because what was picked is where somebody is
-    // listening rather than something about the podcast that was on at the time.
-    [self routeStreamToDestination];
-
-    [stream play];
-
-    [self startPlayingTimeTimer];
-
+/// Preserve the existing Mac observer order and the destination across stream changes.
+- (void)startChannel:(LWChannel *)channel {
+    [super startChannel:channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStartPlayingNotification
                                                       object:nil
                                                     userInfo:@{ kUserInfoPlayingChannelKey: channel }];
 }
 
-// The stream reports what it is doing; the player turns that into what the rest of the app watches.
-- (void)streamDidReportStatus:(LWAudioStreamStatus)status error:(NSError *)error {
-    switch (status) {
-        case LWAudioStreamStatusBuffering:
-            self.status = LWPlayerStatusWaiting;
-            break;
-
-        case LWAudioStreamStatusPlaying:
-            self.status = LWPlayerStatusPlaying;
-            break;
-
-        case LWAudioStreamStatusIdle:
-            // Whoever closed the stream has already said what that means for the player: holding it
-            // leaves the channel in place, stopping it takes everything down. Neither is undone here.
-            break;
-
-        case LWAudioStreamStatusFailed: {
-            self.status = LWPlayerStatusEnded;
-            [self stopPlayingTimeTimer];
-
-            if ([self.delegate respondsToSelector:@selector(playerDidFailWithError:)]) {
-                [self.delegate playerDidFailWithError:error];
-            }
-
-            if (self.currentChannel) {
-                [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerErrorPlayingNotification
-                                                                  object:nil
-                                                                userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
-            }
-            break;
-        }
+/// The Mac delegate closes the player on stream loss.
+- (void)playbackFailed:(NSError *)error {
+    if ([self.delegate respondsToSelector:@selector(playerDidFailWithError:)]) {
+        [self.delegate playerDidFailWithError:error];
+    }
+    if (self.currentChannel) {
+        [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerErrorPlayingNotification
+                                                          object:nil
+                                                        userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
     }
 }
 
-// What is counted is how long this channel has been on, not how far into a recording anybody is: a
-// live stream has no position to report.
-- (void)startPlayingTimeTimer {
-    [self stopPlayingTimeTimer];
-
-    self.startedPlayingAt = NSDate.date;
-
-    @weakify(self);
-    self.playingTimeTimer = [NSTimer scheduledTimerWithTimeInterval:kPlayingTimeInterval repeats:YES block:^(NSTimer *timer) {
-        @strongify(self);
-        [self.delegate playerCurrentPlayingTime:[NSDate.date timeIntervalSinceDate:self.startedPlayingAt]];
-    }];
-}
-
-- (void)stopPlayingTimeTimer {
-    [self.playingTimeTimer invalidate];
-    self.playingTimeTimer = nil;
+- (void)clockTick {
+    [self.delegate playerCurrentPlayingTime:self.elapsed];
 }
 
 @end

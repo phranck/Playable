@@ -11,8 +11,6 @@
 
 NSString *const LWDidChangeApplicationPresenceNotification = @"LWDidChangeApplicationPresenceNotification";
 NSString *const LWDidChangeDesaturationSettingNotification = @"LWDidChangeDesaturationSettingNotification";
-NSString *const LWDidChangeSpectrumSettingNotification = @"LWDidChangeSpectrumSettingNotification";
-NSString *const LWDidChangeSpectrumStyleNotification = @"LWDidChangeSpectrumStyleNotification";
 NSString *const LWDidChangePlayerTintSettingNotification = @"LWDidChangePlayerTintSettingNotification";
 
 

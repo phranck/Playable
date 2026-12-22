@@ -55,6 +55,29 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
 @property (nonatomic, readonly) NSURL *url;
 @property (nonatomic, readonly) LWAudioStreamStatus status;
 
+/**
+ Validates both catalog URLs and addresses inside a playlist before opening the connection.
+ @param url Candidate stream, or nil for missing metadata.
+ @returns Whether the address has a host, an allowed scheme and no credentials. iOS requires HTTPS and rejects `.m3u8` paths.
+ */
++ (BOOL)acceptsURL:(nullable NSURL *)url;
+
+/**
+ Identifies the playlist formats handled by the stream parser.
+ @param url Catalog or playlist address.
+ @returns Whether the path ends in `.m3u` or `.pls`.
+ */
++ (BOOL)namesPlaylist:(NSURL *)url;
+
+/**
+ Resolves a playlist without opening an audio connection.
+ @param playlist Validated catalog URL.
+ @param completion Receives a stream address or an error on the session queue.
+ @returns The running request. Its owner can cancel it when the selection changes.
+ */
++ (NSURLSessionDataTask *)resolvePlaylist:(NSURL *)playlist
+                              completion:(void (^)(NSURL *_Nullable address, NSError *_Nullable error))completion;
+
 /// Between 0 and 1.
 @property (nonatomic, assign) float volume;
 
@@ -84,7 +107,7 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
 @property (nonatomic, copy, nullable) void (^audioHandler)(AVAudioPCMBuffer *buffer);
 
 /**
- Whether the Mac's own output stays silent.
+ Whether the local output stays silent.
 
  Set whilst the audio is going somewhere else, so that it is moved rather than doubled. Everything
  upstream carries on, so -audioHandler and the spectrum are unaffected.

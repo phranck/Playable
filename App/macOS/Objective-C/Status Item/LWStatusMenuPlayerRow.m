@@ -47,6 +47,10 @@ static const CGFloat kSpectrumInset = 6.0;
 @property (nonatomic, strong) LWSpectrumView *spectrumView;
 @property (nonatomic, strong) LWPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic, strong) LWPlayerStopButton *stopButton;
+/// Keep the token with the playback session that issued it.
+@property (nonatomic, strong) LWPlaybackSession *session;
+/// Recheck the shared preference whenever the panel appears or the setting changes.
+@property (nonatomic, strong) NSUserDefaults *defaults;
 @property (nullable, nonatomic, strong) id spectrumWatcherToken;
 @end
 
@@ -55,9 +59,11 @@ static const CGFloat kSpectrumInset = 6.0;
 + (instancetype)rowForChannel:(LWChannel *)channel {
     LWStatusMenuPlayerRow *row = LWStatusMenuPlayerRow.new;
     row.channel = channel;
+    row.session = LWPlayer.sharedInstance;
+    row.defaults = NSUserDefaults.standardUserDefaults;
     [row setupUI];
     [row setupNotifications];
-    [row watchTheSpectrum];
+    [row updateSpectrumWatching];
     [row updatePlayPauseState];
 
     return row;
@@ -77,7 +83,7 @@ static const CGFloat kSpectrumInset = 6.0;
     [NSNotificationCenter.defaultCenter removeObserver:self];
 
     if (self.spectrumWatcherToken) {
-        [LWPlayer.sharedInstance removeSpectrumWatcher:self.spectrumWatcherToken];
+        [_session removeSpectrumWatcher:_spectrumWatcherToken];
     }
 }
 
@@ -109,7 +115,6 @@ static const CGFloat kSpectrumInset = 6.0;
     let spectrumView = LWSpectrumView.new;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
     spectrumView.barWidth = kSpectrumBarWidth;
-    spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
 
     // The same colour the rest of the mini player is drawn in, so the setting that decides whether the
     // player's own colour is carried by what stands on it decides this too. Tinted, that colour comes
@@ -159,36 +164,50 @@ static const CGFloat kSpectrumInset = 6.0;
     ]];
 }
 
-// Every one of these changes what the play button reads, and none of them changes anything else here.
+/// Transport and analyzer preferences can change while the panel stays open.
 - (void)setupNotifications {
     let notificationCenter = NSNotificationCenter.defaultCenter;
     for (NSString *theName in @[ LWPlayerDidStartPlayingNotification,
-                                 LWPlayerDidResumePlayingNotification,
-                                 LWPlayerDidPausePlayingNotification,
-                                 LWPlayerDidStopPlayingNotification ]) {
+                                LWPlayerDidResumePlayingNotification,
+                                LWPlayerDidPausePlayingNotification,
+                                LWPlayerDidStopPlayingNotification ]) {
         [notificationCenter addObserver:self selector:@selector(updatePlayPauseState) name:theName object:nil];
+    }
+    for (NSNotificationName name in @[LWDidChangeSpectrumSettingNotification, LWDidChangeSpectrumStyleNotification]) {
+        [notificationCenter addObserver:self selector:@selector(updateSpectrumWatching) name:name object:nil];
     }
 }
 
-// The same setting the player bar follows, because it is the same analyser and one of them showing bars
-// whilst the other is switched off would read as a fault.
-- (void)watchTheSpectrum {
-    if (!NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer) {
-        self.spectrumView.hidden = YES;
+- (void)setPanelVisible:(BOOL)panelVisible {
+    _panelVisible = panelVisible;
+    [self updateSpectrumWatching];
+}
+
+/// The row owns at most one subscription, independent of the status icon and audio output.
+- (void)updateSpectrumWatching {
+    self.spectrumView.style = self.defaults.spectrumStyle;
+    self.spectrumView.hidden = !self.defaults.showsSpectrumAnalyzer;
+    if (!self.panelVisible || self.spectrumView.hidden) {
+        if (self.spectrumWatcherToken) {
+            [self.session removeSpectrumWatcher:self.spectrumWatcherToken];
+            self.spectrumWatcherToken = nil;
+        }
+        self.spectrumView.bands = @[];
         return;
     }
+    if (self.spectrumWatcherToken) return;
 
     @weakify(self);
-    self.spectrumWatcherToken = [LWPlayer.sharedInstance addSpectrumWatcher:^(NSArray<NSNumber *> *bands) {
+    self.spectrumWatcherToken = [self.session addSpectrumWatcher:^(NSArray<NSNumber *> *bands) {
         @strongify(self);
-        self.spectrumView.bands = bands;
+        if (self.spectrumWatcherToken) self.spectrumView.bands = bands;
     }];
 }
 
 // MARK: - Notifications
 
 - (void)updatePlayPauseState {
-    let player = LWPlayer.sharedInstance;
+    let player = self.session;
     let sounding = (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting);
 
     self.playPauseButton.state = (sounding ? NSControlStateValueOn : NSControlStateValueOff);

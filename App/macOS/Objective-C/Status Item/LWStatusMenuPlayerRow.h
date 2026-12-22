@@ -22,6 +22,9 @@
  */
 + (nonnull instancetype)rowForChannel:(nonnull LWChannel *)channel;
 
+/// The panel retains its content while ordered out. Only a visible row needs spectrum samples.
+@property (nonatomic) BOOL panelVisible;
+
 @end
 
 /// How tall the mini player stands, which is what the card it sits in is measured by.
