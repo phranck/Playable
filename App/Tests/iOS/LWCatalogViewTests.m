@@ -15,6 +15,11 @@
 /// Exercise real views in the hostless test bundle without a window or network.
 @interface LWCatalogViewController (ViewTesting)
 + (instancetype)previewForMode:(NSString *)mode;
+/**
+ Exercise both motion policies without changing device preferences or creating a window.
+ @param motion Policy supplied by the navigation action in the app.
+ */
+- (void)switchLayoutWithMotion:(LWViewMotion)motion;
 @property (nonatomic, readonly) LWChannelManager *catalog;
 @property (nonatomic, readonly) LWUserManager *users;
 @property (nonatomic, readonly) UICollectionView *grid;
@@ -48,7 +53,6 @@
 
 /// Inspect the actual reusable cell, including views that can collapse on a layout change.
 @interface LWPodcastCell (ViewTesting)
-@property (nonatomic, readonly) LWPodcastCover *cover;
 @property (nonatomic, readonly) UILabel *name;
 @property (nonatomic, readonly) UILabel *creator;
 @property (nonatomic, readonly) UILabel *status;
@@ -249,6 +253,124 @@
     XCTAssertTrue([collection.indexPathsForVisibleItems containsObject:anchor]);
     XCTAssertEqualObjects(makePage().navigationItem.rightBarButtonItem.accessibilityLabel, showList);
     XCTAssertEqual(refreshes, 0u);
+}
+
+/**
+ Inspect the animation immediately without relying on a display link or a fixed delay.
+ @param view Surface whose model is already at its destination.
+ @param property Layer key path expected to animate.
+ @returns The matching basic animation or `nil` when that property is stationary.
+ */
+- (CABasicAnimation *)animationOn:(UIView *)view property:(NSString *)property {
+    for (NSString *key in view.layer.animationKeys) {
+        /// Ignore UIKit transitions unrelated to the requested geometry or opacity.
+        CABasicAnimation *animation = (CABasicAnimation *)[view.layer animationForKey:key];
+        if ([animation isKindOfClass:CABasicAnimation.class] && [animation.keyPath isEqual:property]) return animation;
+    }
+    return nil;
+}
+
+/// The second column moves both horizontally and vertically. A publication during travel must stay current.
+- (void)testMovingCoverStartsAtItsGridFrameAndReversesWithTheLatestCount {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    [self selectLive:page];
+    NSIndexPath *path = [NSIndexPath indexPathForItem:1 inSection:0];
+    LWPodcastCell *tile = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:path];
+    CGRect start = [tile.cover convertRect:tile.cover.bounds toView:page.view];
+    [page switchLayoutWithMotion:LWViewMotionMove];
+    LWPodcastCell *row = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:path];
+    CGRect end = [row.cover convertRect:row.cover.bounds toView:page.view];
+    CABasicAnimation *move = [self animationOn:row.cover property:@"transform"];
+    XCTAssertNotNil(move);
+    XCTAssertNotNil([self animationOn:row.name.superview property:@"opacity"]);
+    CATransform3D transform = [move.fromValue CATransform3DValue];
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(end) + transform.m41, CGRectGetMidX(start), 0.1);
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(end) + transform.m42, CGRectGetMidY(start), 0.1);
+    XCTAssertEqualWithAccuracy(CGRectGetWidth(end) * transform.m11, CGRectGetWidth(start), 0.1);
+    XCTAssertTrue(CATransform3DIsIdentity(row.cover.layer.transform));
+    LWChannel *channel = page.rows[path.item];
+    channel.listenerCount++;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil
+                                                    userInfo:@{kUserInfoChannelIdKey:channel.channelId}];
+    XCTAssertEqualObjects(row.audience.text, channel.audienceText);
+    XCTAssertNotNil([self animationOn:row.cover property:@"transform"]);
+    [page switchLayoutWithMotion:LWViewMotionMove];
+    tile = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:path];
+    XCTAssertEqualObjects(tile.accessibilityIdentifier, channel.channelId);
+    XCTAssertEqualObjects(tile.audience.text, channel.audienceText);
+    XCTAssertTrue(CGRectEqualToRect([tile.cover convertRect:tile.cover.bounds toView:page.view], start));
+    XCTAssertEqual(page.filter.selectedSegmentIndex, 0);
+    [page switchLayoutWithMotion:LWViewMotionFade];
+    CATransition *fade = (CATransition *)[page.view.layer animationForKey:kCATransition];
+    XCTAssertEqualObjects(fade.type, kCATransitionFade);
+    for (LWPodcastCell *cell in page.grid.visibleCells) {
+        XCTAssertNil([self animationOn:cell.cover property:@"transform"]);
+        XCTAssertNil([self animationOn:cell.name.superview property:@"opacity"]);
+        XCTAssertTrue(CATransform3DIsIdentity(cell.cover.layer.transform));
+    }
+}
+
+/// A short list can show only one full podcast. The first column is a different podcast after switching.
+- (void)testQuickRoundTripKeepsTheMiddleColumnAnchorAndCancelsTravelOnFilterChange {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    page.view.frame = CGRectMake(0, 0, 414, 180);
+    [self toggle:page];
+    NSIndexPath *anchor = [NSIndexPath indexPathForItem:1 inSection:0];
+    CGFloat top = CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:anchor].frame);
+    page.grid.contentOffset = CGPointMake(0, top);
+    [page.grid layoutIfNeeded];
+    [page switchLayoutWithMotion:LWViewMotionMove];
+    XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:anchor]);
+    [page switchLayoutWithMotion:LWViewMotionMove];
+    XCTAssertEqualWithAccuracy(page.grid.contentOffset.y, top, 0.1);
+    LWPodcastCell *row = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:anchor];
+    XCTAssertNotNil([self animationOn:row.cover property:@"transform"]);
+    [self selectLive:page];
+    XCTAssertNil([self animationOn:row.cover property:@"transform"]);
+    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    XCTAssertEqual(page.rows.count, 5u);
+}
+
+/// A follower change can move the list anchor into a different grid row during the switch.
+- (void)testReorderingDuringTravelKeepsTheAnchoredPodcastAcrossLayouts {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    page.view.frame = CGRectMake(0, 0, 414, 180);
+    [self toggle:page];
+    /// Alpha starts in the middle column of the second grid row.
+    NSIndexPath *anchor = [NSIndexPath indexPathForItem:4 inSection:0];
+    LWChannel *podcast = page.rows[anchor.item];
+    page.grid.contentOffset = CGPointMake(0, CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:anchor].frame));
+    [page.grid layoutIfNeeded];
+    [page switchLayoutWithMotion:LWViewMotionMove];
+    XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:anchor]);
+    /// Publish detached fixtures that promote this podcast above its former neighbors.
+    NSArray<LWChannel *> *fresh = [self catalog:@"grid"].rows;
+    fresh[anchor.item].followerCount = fresh.firstObject.followerCount + 1;
+    [page.catalog takeFetchedObjects:[fresh valueForKey:@"parseObject"] error:nil];
+    [page.view layoutIfNeeded];
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    XCTAssertEqual(page.rows.firstObject, podcast);
+    XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:first]);
+    [page switchLayoutWithMotion:LWViewMotionFade];
+    XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:first]);
+    XCTAssertEqualObjects([page.grid cellForItemAtIndexPath:first].accessibilityIdentifier, podcast.channelId);
+}
+
+/// Arrivals have no previous position. Neither reuse nor an offscreen bind can replay their fade.
+- (void)testReuseClearsArrivalAndDetachedUpdatesStayImmediate {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    XCTAssertEqual(LWMotionForView(page.grid), LWViewMotionNone);
+    LWPodcastCell *cell = [[LWPodcastCell alloc] initWithFrame:CGRectMake(0, 0, 115, 159)];
+    [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    [cell animateFromCoverFrame:CGRectZero];
+    XCTAssertNotNil([self animationOn:cell.cover property:@"opacity"]);
+    XCTAssertNil([self animationOn:cell.cover property:@"transform"]);
+    [cell prepareForReuse];
+    [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]];
+    XCTAssertNil([self animationOn:cell.cover property:@"opacity"]);
+    XCTAssertNil([self animationOn:cell.name.superview property:@"opacity"]);
+    XCTAssertNil([cell.audience.layer animationForKey:kCATransition]);
+    XCTAssertEqualObjects(cell.accessibilityIdentifier, page.rows[1].channelId);
 }
 
 /// The prepared cell is deliberately detached so visible-only updates cannot reach it.

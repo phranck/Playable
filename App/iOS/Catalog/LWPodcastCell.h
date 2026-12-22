@@ -1,10 +1,22 @@
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannel;
+@class LWChannel, LWPodcastCover;
 
 /// One accessible navigation target for a grid tile or list row.
 @interface LWPodcastCell : UICollectionViewCell
+
+/// The controller matches cover positions by podcast identity across layout changes.
+@property (nonatomic, readonly) LWPodcastCover *cover;
+
+/**
+ Moves the bound cover from its previous visible frame and fades in the new captions.
+ @param origin Previous cover frame in the cover's superview, or `CGRectZero` for a new arrival.
+ */
+- (void)animateFromCoverFrame:(CGRect)origin;
+
+/// Ends only layout effects when the cell leaves the screen or the layout changes again.
+- (void)finishLayoutTransition;
 
 /**
  Measures the text area for all three columns so adjacent covers start on the same baseline.

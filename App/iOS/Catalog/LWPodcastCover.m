@@ -1,4 +1,5 @@
 #import "LWPodcastCover.h"
+#import "LWCatalogViewController.h"
 #import "LWArtworkView.h"
 #import "LWPodcastPresentation.h"
 
@@ -65,6 +66,8 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 @interface LWPodcastCover ()
 /// The only layer that clips the artwork.
 @property (nonatomic, strong) LWArtworkView *artwork;
+/// Both marks crossfade together when the favorite changes the capsule position.
+@property (nonatomic, strong) UIView *badges;
 /// Backdrop around the state word, hidden when absent.
 @property (nonatomic, strong) UIView *capsule;
 /// White capitals on the state fill.
@@ -90,6 +93,8 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     _artwork = LWArtworkView.new;
     _artwork.clipsToBounds = YES;
     [self addSubview:_artwork];
+    _badges = UIView.new;
+    [self addSubview:_badges];
     _capsule = UIView.new;
     _word = UILabel.new;
     _word.textAlignment = NSTextAlignmentCenter;
@@ -99,20 +104,27 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     UIView *fill = UIView.new;
     [_capsule addSubview:fill];
     [fill addSubview:_word];
-    [self addSubview:_capsule];
+    [_badges addSubview:_capsule];
     _disc = UIView.new;
     _thumb = UIImageView.new;
     _thumb.contentMode = UIViewContentModeCenter;
     _thumb.tintColor = UIColor.whiteColor;
     [_disc addSubview:_thumb];
-    [self addSubview:_disc];
+    [_badges addSubview:_disc];
     [self showChannel:nil favorite:NO];
     return self;
 }
 
 - (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite {
+    /// Compare the visible marks so changes between two unmarked states remain silent.
+    NSString *word = channel.badgeText.localizedUppercaseString;
+    if (!channel) {
+        [self.badges.layer removeAnimationForKey:kCATransition];
+    } else if (self.disc.hidden == favorite || ![(word ?: @"") isEqual:self.word.text ?: @""]) {
+        LWCrossfade(self.badges);
+    }
     self.state = channel ? channel.state : LWChannelStateUndefined;
-    self.word.text = channel.badgeText.localizedUppercaseString;
+    self.word.text = word;
     self.capsule.hidden = !self.word.text.length;
     self.disc.hidden = !favorite;
     [self.artwork showArtworkForChannel:channel];
@@ -158,7 +170,7 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     CGFloat edge = CGRectGetWidth(self.bounds);
     if (edge <= 0) return;
     CGFloat scale = MAX(LWMinimumWordSize / LWWordSize, MIN(edge, LWMaximumBadgeEdge) / LWReferenceEdge);
-    self.artwork.frame = self.bounds;
+    self.artwork.frame = self.badges.frame = self.bounds;
     self.artwork.layer.cornerRadius = LWCornerRadius * scale;
     /// Both shapes share the outer diameter and top coordinate.
     CGFloat diameter = (LWShapeHeight + 2 * LWRing) * scale;

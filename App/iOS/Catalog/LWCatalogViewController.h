@@ -3,6 +3,29 @@
 NS_ASSUME_NONNULL_BEGIN
 @class LWChannelManager, LWUserManager, LWChannel;
 
+/// Shared iPhone transition policy. The destination is always committed synchronously.
+typedef NS_ENUM(NSInteger, LWViewMotion) {
+    /// Detached views and nonanimated UIKit updates apply immediately.
+    LWViewMotionNone,
+    /// Reduce Motion permits only a short dissolve in place.
+    LWViewMotionFade,
+    /// Visible views may also move to explain a change of layout.
+    LWViewMotionMove
+};
+
+/**
+ Reads the current accessibility preference for each change.
+ @param view Surface about to change.
+ @returns The most motion allowed for this update.
+ */
+FOUNDATION_EXPORT LWViewMotion LWMotionForView(UIView *view);
+
+/**
+ Dissolves the next visible content change in place without delaying interaction.
+ @param view Smallest stable container of the changed content. Detached views update immediately.
+ */
+FOUNDATION_EXPORT void LWCrossfade(UIView *view);
+
 /**
  Supplies only actions the current app can perform. The catalog requests a new action when the podcast changes.
  @param channel The current podcast from the shared catalog.

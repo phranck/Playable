@@ -174,6 +174,15 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 - (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite listen:(LWPodcastActionProvider)listen follow:(LWPodcastActionProvider)follow {
     self.channelID = channel.channelId;
     [self loadViewIfNeeded];
+    /// A changed field can alter the height of every row below it. A count alone stays local.
+    NSString *audience = channel.audienceText;
+    BOOL rebuild = self.actionSource != channel.parseObject || self.followed != favorite;
+    if (rebuild || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
+        ![self.summary.text isEqual:channel.podcastSummary ?: @""]) {
+        LWCrossfade(self.view);
+    } else if (![self.audience.text isEqual:audience]) {
+        LWCrossfade(self.audience);
+    }
     self.cover.artwork.revision = self.artworkRevision;
     [self.cover showChannel:channel favorite:favorite];
     self.cover.isAccessibilityElement = self.cover.marks.length > 0;
@@ -181,8 +190,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     LWUpdateText(self.name, channel.podcastTitle);
     LWUpdateText(self.creator, channel.podcastCreator);
     LWUpdateText(self.summary, channel.podcastSummary);
-    self.audience.text = channel.audienceText;
-    if (self.actionSource == channel.parseObject && self.followed == favorite) return;
+    self.audience.text = audience;
+    if (!rebuild) return;
     self.actionSource = channel.parseObject;
     self.followed = favorite;
     for (UIView *view in self.actions.arrangedSubviews) [view removeFromSuperview];

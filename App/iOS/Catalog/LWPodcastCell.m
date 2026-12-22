@@ -1,7 +1,15 @@
 #import "LWPodcastCell.h"
+#import "LWCatalogViewController.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkView.h"
 #import "LWPodcastPresentation.h"
+
+/// Keep cover travel short enough for consecutive switches to feel continuous.
+static const NSTimeInterval LWLayoutDuration = 0.3;
+/// Dedicated keys leave image loading and badge transitions independent of movement.
+static NSString *const LWCoverMotionKey = @"LWCoverMotion";
+/// Separate opacity changes let newly visible covers and captions appear together.
+static NSString *const LWArrivalKey = @"LWArrival";
 
 /// The two text lines begin just below the image in mockup 01b.
 static const CGFloat LWCaptionInset = 4;
@@ -18,6 +26,8 @@ static const NSInteger LWExpandedLines = 2;
 @interface LWPodcastCell ()
 /// Artwork with marks, unclipped at the top and right.
 @property (nonatomic, strong) LWPodcastCover *cover;
+/// Text and disclosure share one opacity change independent of the moving artwork.
+@property (nonatomic, strong) UIView *metadata;
 /// One line by default, with extra space at large sizes.
 @property (nonatomic, strong) UILabel *name;
 /// List metadata is hidden for tiles and collapses when a creator is missing.
@@ -47,6 +57,9 @@ static const NSInteger LWExpandedLines = 2;
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
     _cover = LWPodcastCover.new;
+    _metadata = UIView.new;
+    _metadata.userInteractionEnabled = NO;
+    [self.contentView addSubview:_metadata];
     [self.contentView addSubview:_cover];
     _name = UILabel.new;
     _creator = UILabel.new;
@@ -55,12 +68,12 @@ static const NSInteger LWExpandedLines = 2;
     _disclosure = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.forward"]];
     _disclosure.tintColor = UIColor.tertiaryLabelColor;
     _disclosure.contentMode = UIViewContentModeScaleAspectFit;
-    [self.contentView addSubview:_disclosure];
+    [_metadata addSubview:_disclosure];
     for (UILabel *label in @[_name, _creator, _status, _audience]) {
         label.textColor = label == _name || label == _status ? UIColor.labelColor : UIColor.secondaryLabelColor;
         label.adjustsFontForContentSizeCategory = YES;
         label.lineBreakMode = NSLineBreakByTruncatingTail;
-        [self.contentView addSubview:label];
+        [_metadata addSubview:label];
     }
     return self;
 }
@@ -99,6 +112,7 @@ static const NSInteger LWExpandedLines = 2;
 /// The label frames follow the actual line count, keeping short names close to their audience.
 - (void)layoutSubviews {
     [super layoutSubviews];
+    self.metadata.frame = self.contentView.bounds;
     CGSize size = self.contentView.bounds.size;
     CGFloat edge = self.showsList ? LWListEdge : size.width;
     self.cover.frame = CGRectMake(0, 0, edge, edge);
@@ -128,16 +142,28 @@ static const NSInteger LWExpandedLines = 2;
 }
 
 - (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite list:(BOOL)list revision:(NSUInteger)revision {
+    /// Compare rendered strings because the manager updates the same channel in place.
+    NSString *title = channel.podcastTitle;
+    NSString *creator = channel.podcastCreator;
+    NSString *status = channel.badgeText ?: (channel.state == LWChannelStateOffline ? NSLocalizedString(@"Offline", @"Podcast is offline")
+                                                                                   : NSLocalizedString(@"Unknown", @"Podcast status is undefined"));
+    NSString *audience = channel.audienceText;
+    if (list == self.showsList && [self.accessibilityIdentifier isEqual:channel.channelId]) {
+        if (![title isEqual:self.name.text] || (list && (![status isEqual:self.status.text] || ![(creator ?: @"") isEqual:self.creator.text ?: @""]))) {
+            LWCrossfade(self.metadata);
+        } else if (![audience isEqual:self.audience.text]) {
+            LWCrossfade(self.audience);
+        }
+    }
     self.showsList = list;
     self.cover.artwork.revision = revision;
     [self.cover showChannel:channel favorite:favorite];
-    self.name.text = channel.podcastTitle;
-    self.creator.text = channel.podcastCreator;
-    self.creator.hidden = !list || !self.creator.text.length;
+    self.name.text = title;
+    self.creator.text = creator;
+    self.creator.hidden = !list || !creator.length;
     self.status.hidden = self.disclosure.hidden = !list;
-    self.status.text = channel.badgeText ?: (channel.state == LWChannelStateOffline ? NSLocalizedString(@"Offline", @"Podcast is offline")
-                                                                                   : NSLocalizedString(@"Unknown", @"Podcast status is undefined"));
-    self.audience.text = channel.audienceText;
+    self.status.text = status;
+    self.audience.text = audience;
     self.accessibilityLabel = self.name.text;
     /// Announce the broadcast state exactly once, including when a favorite has no capsule.
     NSMutableArray *values = NSMutableArray.new;
@@ -150,9 +176,47 @@ static const NSInteger LWExpandedLines = 2;
     [self setNeedsLayout];
 }
 
+- (void)animateFromCoverFrame:(CGRect)origin {
+    /// Only presentation values change. Layout, hit testing and live updates use the final model.
+    CABasicAnimation *arrival = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    arrival.fromValue = @0;
+    arrival.toValue = @1;
+    arrival.duration = LWLayoutDuration;
+    arrival.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [self.metadata.layer addAnimation:arrival forKey:LWArrivalKey];
+    /// A new podcast has no prior location in this viewport.
+    CGRect target = self.cover.frame;
+    if (CGRectIsEmpty(origin) || CGRectIsEmpty(target)) {
+        [self.cover.layer addAnimation:arrival forKey:LWArrivalKey];
+        return;
+    }
+    /// Scale around the center so the marks travel with the square image.
+    CGFloat scale = CGRectGetWidth(origin) / CGRectGetWidth(target);
+    CGAffineTransform start = CGAffineTransformMake(scale, 0, 0, scale, CGRectGetMidX(origin) - CGRectGetMidX(target),
+                                                   CGRectGetMidY(origin) - CGRectGetMidY(target));
+    if (CGAffineTransformIsIdentity(start)) return;
+    /// The model transform stays at identity even if the collection recycles the cell midflight.
+    CABasicAnimation *move = [CABasicAnimation animationWithKeyPath:@"transform"];
+    move.fromValue = [NSValue valueWithCATransform3D:CATransform3DMakeAffineTransform(start)];
+    move.toValue = [NSValue valueWithCATransform3D:CATransform3DIdentity];
+    move.duration = arrival.duration;
+    move.timingFunction = arrival.timingFunction;
+    [self.cover.layer addAnimation:move forKey:LWCoverMotionKey];
+}
+
+- (void)finishLayoutTransition {
+    [self.cover.layer removeAnimationForKey:LWCoverMotionKey];
+    [self.cover.layer removeAnimationForKey:LWArrivalKey];
+    [self.metadata.layer removeAnimationForKey:LWArrivalKey];
+}
+
 /// End the binding even if this cell stays in the reuse pool.
 - (void)prepareForReuse {
     [super prepareForReuse];
+    [self finishLayoutTransition];
+    [self.metadata.layer removeAnimationForKey:kCATransition];
+    [self.audience.layer removeAnimationForKey:kCATransition];
+    self.accessibilityIdentifier = nil;
     [self.cover showChannel:nil favorite:NO];
 }
 
