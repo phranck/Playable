@@ -5,10 +5,14 @@
 
 /// The two reference displays show ten and sixteen groups from the same 64 bands.
 static const NSUInteger LWCompactBands = 10;
-/// Mockup 05 leaves a quarter of each full slot clear between bars.
+/// The full player has room for finer frequency groups.
 static const NSUInteger LWFullBands = 16;
-/// Bar width as a share of the allocated slot.
-static const CGFloat LWBarShare = 0.74;
+/// Equal widths for the bar and gap keep both layouts evenly spaced.
+static const CGFloat LWBarShare = 0.5;
+/// A full-scale transient falls to zero in `125 ms` when silent windows follow.
+static const CGFloat LWBarFallPerSecond = 8;
+/// Allow a sustained tone to span the nominal `100 ms` tap interval plus scheduling jitter.
+static const NSTimeInterval LWReadingLifetime = 0.15;
 /// A quarter-width radius leaves half the end flat even on the shortest bar.
 static const CGFloat LWCornerShare = 0.25;
 /// Peak marks use the stronger foreground, as in the Mac player.
@@ -28,8 +32,18 @@ static const CGFloat LWPeakGap = 2;
 @property (nonatomic, strong) id token;
 /// Local peak history is cleared whenever the meter disappears.
 @property (nonatomic, strong) LWSpectrumLevels *levels;
-/// Latest grouped frame, empty while detached.
-@property (nonatomic, copy) NSArray<NSNumber *> *bands;
+/// Normalized bar heights retain short peaks across windows. Empty until the first reading.
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *bands;
+/// The last measured window sets the release floor until it expires. Initially `nil`.
+@property (nonatomic, copy) NSArray<NSNumber *> *latest;
+/// Arrival time in seconds on the Core Animation clock. Zero before the first window.
+@property (nonatomic) NSTimeInterval lastSampleTime;
+/// Last envelope update in seconds. Zero after a subscription ends.
+@property (nonatomic) NSTimeInterval lastUpdateTime;
+/// Only a subscribed meter can request frames. Initially `nil`.
+@property (nonatomic, strong) UIUpdateLink *updateLink;
+/// A scene entering the background suspends demand until it becomes active again.
+@property (nonatomic) BOOL background;
 /// Fixed by the container at creation.
 @property (nonatomic) BOOL compact;
 /// Last rendered style for transitions and VoiceOver.
@@ -44,7 +58,11 @@ static const CGFloat LWPeakGap = 2;
     _player = player;
     _compact = compact;
     _levels = LWSpectrumLevels.new;
-    _bands = @[];
+    _bands = NSMutableArray.new;
+    /// A scene can leave the foreground without detaching its player views.
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(sceneChanged:) name:UISceneDidEnterBackgroundNotification object:nil];
+    [center addObserver:self selector:@selector(sceneChanged:) name:UISceneDidActivateNotification object:nil];
     self.opaque = NO;
     self.isAccessibilityElement = YES;
     self.accessibilityTraits = UIAccessibilityTraitButton;
@@ -55,12 +73,24 @@ static const CGFloat LWPeakGap = 2;
 }
 
 - (void)dealloc {
+    _updateLink.enabled = NO;
     if (_token) [_player removeSpectrumWatcher:_token];
 }
 
 /// UIKit removes detached surfaces from the audio demand immediately.
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    self.background = self.window.windowScene.activationState == UISceneActivationStateBackground;
+    [self refresh];
+}
+
+/**
+ Stops both analysis and drawing while this scene is offscreen.
+ @param note Background or activation notification from a window scene.
+ */
+- (void)sceneChanged:(NSNotification *)note {
+    if (note.object != self.window.windowScene) return;
+    self.background = [note.name isEqual:UISceneDidEnterBackgroundNotification];
     [self refresh];
 }
 
@@ -79,57 +109,122 @@ static const CGFloat LWPeakGap = 2;
 - (void)refresh {
     /// A disabled analyzer has no tap demand, including while its parent is hidden.
     self.hidden = !self.player.showsSpectrumAnalyzer || self.player.status != LWPlayerStatusPlaying;
-    if (self.style != self.player.spectrumStyle) LWCrossfade(self);
-    self.style = self.player.spectrumStyle;
+    if (self.style != self.player.spectrumStyle) {
+        LWCrossfade(self);
+        self.style = self.player.spectrumStyle;
+        /// The center style has no marks. Switching back starts from the current bars.
+        [self.levels updateWithBands:@[] atTime:0];
+        if (self.style != LWSpectrumStyleFromTheMiddle) [self.levels updateWithBands:self.bands atTime:self.lastUpdateTime];
+    }
     self.accessibilityValue = self.style == LWSpectrumStyleFromTheMiddle
         ? NSLocalizedStringFromTable(@"From the Middle", @"Playback", @"Spectrum style")
         : NSLocalizedStringFromTable(@"From the Bottom", @"Playback", @"Spectrum style");
-    if (self.hidden || !self.window || self.superview.hidden) {
+    if (self.hidden || !self.window || self.superview.hidden || self.background) {
+        self.updateLink.enabled = NO;
+        self.updateLink = nil;
         if (self.token) [self.player removeSpectrumWatcher:self.token];
         self.token = nil;
-        self.bands = @[];
+        self.latest = nil;
+        self.lastSampleTime = self.lastUpdateTime = 0;
+        [self.bands removeAllObjects];
         [self.levels updateWithBands:self.bands atTime:0];
     } else if (!self.token) {
-        /// The session retains subscriptions until removal, so a watcher must not retain its view.
+        /// Neither the session nor the view's update link owns the meter through its callback.
         __weak typeof(self) weakSelf = self;
+        self.updateLink = [UIUpdateLink updateLinkForView:self actionHandler:^(UIUpdateLink *link, UIUpdateInfo *info) {
+            if (weakSelf.updateLink == link) [weakSelf updateWithSamples:nil atTime:CACurrentMediaTime()];
+        }];
+        self.updateLink.enabled = NO;
+        self.updateLink.requiresContinuousUpdates = YES;
         self.token = [self.player addSpectrumWatcher:^(NSArray<NSNumber *> *samples) {
-            [weakSelf displaySamples:samples];
+            [weakSelf updateWithSamples:samples atTime:CACurrentMediaTime()];
         }];
     }
     [self setNeedsDisplay];
 }
 
-/// Group before computing peaks so narrow displays keep the loudest frequency in each slot.
-- (void)displaySamples:(NSArray<NSNumber *> *)samples {
-    self.bands = [LWSpectrumLevels bands:samples groupedInto:self.compact ? LWCompactBands : LWFullBands];
-    [self.levels updateWithBands:self.bands atTime:CACurrentMediaTime()];
-    [self setNeedsDisplay];
+/**
+ Raises each bar immediately and releases it toward the latest reading between tap deliveries.
+ @param samples Normalized FFT bands in frequency order, or `nil` for a display update without new audio.
+ @param now Monotonic seconds from the same clock for audio delivery and display updates.
+ */
+- (void)updateWithSamples:(NSArray<NSNumber *> *)samples atTime:(NSTimeInterval)now {
+    if (!self.token || now < self.lastUpdateTime) return;
+    /// A steady or silent input needs no repeated drawing while waiting for the next window.
+    BOOL changed = NO;
+    if (samples) {
+        self.latest = [LWSpectrumLevels bands:samples groupedInto:self.compact ? LWCompactBands : LWFullBands];
+        self.lastSampleTime = now;
+        changed = self.bands.count != self.latest.count;
+        if (changed) self.bands = self.latest.mutableCopy;
+    }
+    /// With no new audio, the last window also falls once its validity interval ends.
+    CGFloat expiredFall = LWBarFallPerSecond * MAX(0, now - self.lastSampleTime - LWReadingLifetime);
+    /// Elapsed time keeps the release independent of refresh rate and the number of queued windows.
+    CGFloat fall = LWBarFallPerSecond * (now - self.lastUpdateTime);
+    self.lastUpdateTime = now;
+    /// Once every bar and visible mark reaches silence, only fresh samples can restart the link.
+    BOOL moving = NO;
+    for (NSUInteger index = 0; index < self.bands.count; index++) {
+        /// A steady input stays level across display updates within the tap interval.
+        CGFloat floorLevel = MAX(0, self.latest[index].doubleValue - expiredFall);
+        CGFloat previous = self.bands[index].doubleValue;
+        CGFloat level = MAX(floorLevel, previous - fall);
+        if (level != previous) {
+            self.bands[index] = @(level);
+            changed = YES;
+        }
+        moving = moving || level > 0;
+    }
+    if (self.style != LWSpectrumStyleFromTheMiddle) {
+        /// A falling mark can be the only moving part, including on its final frame.
+        for (NSUInteger index = 0; !changed && index < self.bands.count; index++) {
+            changed = self.levels.peaks[index].doubleValue > self.bands[index].doubleValue;
+        }
+        [self.levels updateWithBands:self.bands atTime:now];
+        for (NSNumber *peak in self.levels.peaks) moving = moving || peak.doubleValue > 0;
+    }
+    if (self.updateLink.enabled != moving) self.updateLink.enabled = moving;
+    if (changed) [self setNeedsDisplay];
 }
 
-/// Centered bars grow in both directions. Only the floor style has falling marks.
-- (void)drawRect:(CGRect)dirtyRect {
-    if (!self.bands.count) return;
-    /// Hit area and visible level height are independent in the compact layout.
+/**
+ Centers each painted column within its slot independently of the touch area.
+ @param index Zero-based group in the current nonempty frame.
+ @returns The full-height column shared by the bar and its peak mark, in points.
+ */
+- (CGRect)columnAtIndex:(NSUInteger)index {
+    /// The compact player reserves extra height for taps above and below the bars.
     CGFloat height = self.compact ? MIN(LWCompactHeight, self.bounds.size.height) : self.bounds.size.height;
-    CGFloat bottom = CGRectGetMidY(self.bounds) + height / 2;
+    /// Equal slots leave half a gap at each outer edge.
     CGFloat slot = self.bounds.size.width / self.bands.count;
     CGFloat width = slot * LWBarShare;
+    CGFloat left = index * slot + (slot - width) / 2;
+    return CGRectMake(left, CGRectGetMidY(self.bounds) - height / 2, width, height);
+}
+
+/**
+ Paints centered bars or bottom-aligned bars with independent falling marks.
+ @param dirtyRect Invalidated region in the control's coordinate system.
+ */
+- (void)drawRect:(CGRect)dirtyRect {
     BOOL middle = self.style == LWSpectrumStyleFromTheMiddle;
     for (NSUInteger index = 0; index < self.bands.count; index++) {
-        /// Each group stands in the center of its slot, including the first and last.
-        CGFloat left = index * slot + (slot - width) / 2;
+        /// The bar and its mark share the same horizontal edges even at fractional widths.
+        CGRect column = [self columnAtIndex:index];
+        CGFloat height = CGRectGetHeight(column);
         CGFloat length = MIN(height, MAX(LWMinimumBar, self.bands[index].doubleValue * height));
-        CGFloat top = middle ? CGRectGetMidY(self.bounds) - length / 2 : bottom - length;
+        CGFloat top = middle ? CGRectGetMidY(column) - length / 2 : CGRectGetMaxY(column) - length;
+        CGRect bar = CGRectMake(column.origin.x, top, column.size.width, length);
         [[self.tintColor colorWithAlphaComponent:middle ? 1 : LWBarAlpha] setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(left, top, width, length)
-                                    cornerRadius:MIN(width, length) * LWCornerShare] fill];
+        [[UIBezierPath bezierPathWithRoundedRect:bar cornerRadius:MIN(column.size.width, length) * LWCornerShare] fill];
         if (middle) continue;
         /// Keep the entire mark inside the meter even at maximum amplitude.
         CGFloat mark = self.compact ? 1 : LWMinimumBar;
-        CGFloat peak = MAX(bottom - height, bottom - self.levels.peaks[index].doubleValue * height - mark);
+        CGFloat peak = MAX(CGRectGetMinY(column), CGRectGetMaxY(column) - self.levels.peaks[index].doubleValue * height - mark);
         if (peak + mark + LWPeakGap > top) continue;
         [self.tintColor setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(left, peak, width, mark) cornerRadius:mark / 2] fill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(column.origin.x, peak, column.size.width, mark) cornerRadius:mark / 2] fill];
     }
 }
 @end

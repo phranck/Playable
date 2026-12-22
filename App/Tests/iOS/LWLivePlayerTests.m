@@ -251,6 +251,16 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 /// Inspect demand and grouped samples without rendering or opening an audio device.
 @interface LWPlayerSpectrum (SpectrumFixture)
 @property (nonatomic, readonly) NSArray<NSNumber *> *bands;
+/// Floor marks use a slower clock than the bars.
+@property (nonatomic, readonly) LWSpectrumLevels *levels;
+/// Only a subscribed meter can request display updates.
+@property (nonatomic, readonly) UIUpdateLink *updateLink;
+/// Supply a measured window or a display tick at a controlled time in seconds.
+- (void)updateWithSamples:(NSArray<NSNumber *> *)samples atTime:(NSTimeInterval)now;
+/// Inspect the same column used to paint each bar and its mark.
+- (CGRect)columnAtIndex:(NSUInteger)index;
+/// Deliver a lifecycle transition to one meter without posting a global notification.
+- (void)sceneChanged:(NSNotification *)note;
 @end
 
 /// The full presentation owns exactly one panel.
@@ -268,6 +278,8 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 @property (nonatomic, strong) LWLocalBroadcast *first;
 @property (nonatomic, strong) LWLocalBroadcast *second;
 @property (nonatomic, strong) LWOfflinePlayer *player;
+/// Hidden window retained only for tests that attach real player panels.
+@property (nonatomic, strong) UIWindow *meterHost;
 @end
 
 @implementation LWLivePlayerTests
@@ -292,6 +304,7 @@ static const NSInteger kPlaylistOK = 200;
 
 - (void)tearDown {
     [self.player stop];
+    self.meterHost = nil;
     self.player = nil;
     [super tearDown];
 }
@@ -922,23 +935,173 @@ static const NSInteger kPlaylistOK = 200;
     XCTAssertEqual([self.defaults playerVolumeForChannelId:self.first.channelId], 0.25f);
 }
 
-/// The detached host never becomes key or visible. It exercises attachment and hiding independently.
-- (void)testAnalyzerSwitchReleasesBothWatchersAndPreservesRepair {
+/**
+ Attaches both layouts to a hidden XR-sized window using the offline transport.
+ @returns The mini player followed by the full player, both ready for synthetic FFT readings.
+ */
+- (NSArray<LWPlayerPanel *> *)attachedPlayers {
     [self.player requestIdentifier:self.first.channelId];
     [self.player.latest startAudio];
-    UIWindow *host = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+    /// XR portrait dimensions and panel widths in points, independent of the test runner's display.
+    const CGSize portrait = CGSizeMake(414, 896);
+    const CGFloat miniWidth = 390;
+    const CGFloat fullWidth = 378;
+    self.meterHost = [[UIWindow alloc] initWithFrame:(CGRect){CGPointZero, portrait}];
+    /// Only the mini player has an expansion action.
     LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ XCTFail(@"Unexpected presentation"); }];
     LWPlayerPanel *full = [[LWPlayerPanel alloc] initWithPlayer:self.player];
-    [host addSubview:mini];
-    [host addSubview:full];
-    XCTAssertTrue(host.hidden);
+    for (LWPlayerPanel *panel in @[mini, full]) {
+        [self.meterHost addSubview:panel];
+        panel.frame = CGRectMake(0, 0, panel == mini ? miniWidth : fullWidth, panel.intrinsicContentSize.height);
+        [panel layoutIfNeeded];
+    }
+    XCTAssertTrue(self.meterHost.hidden);
+    return @[mini, full];
+}
+
+/**
+ Builds a complete FFT window with isolated readings at opposite ends of the spectrum.
+ @param low Normalized transient in the lowest band.
+ @param high Normalized reference level in the highest band.
+ @returns A window with silence in every intervening band, including entire display groups.
+ */
+static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
+    /// Both layouts group the same `64` input bands.
+    const NSUInteger bandCount = 64;
+    NSMutableArray<NSNumber *> *samples = [NSMutableArray arrayWithObject:low];
+    while (samples.count < bandCount - 1) [samples addObject:@0];
+    [samples addObject:high];
+    return samples;
+}
+
+/// The painted columns and intervening gaps share each slot equally in both styles.
+- (void)testAnalyzerColumnWidthsAndTouchAreas {
+    /// The hit regions include all gaps and the vertical padding of the mini player.
+    const CGSize miniTouch = CGSizeMake(66, 61);
+    const CGSize fullTouch = CGSizeMake(314, 57);
+    const CGFloat tolerance = 0.0001;
+    /// One window exercises the actual subscription and grouping in both panels.
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
+    if (!self.player.latest.spectrumHandler) return;
+    self.player.latest.spectrumHandler(LWAnalyzerWindow(@1, @1));
+    for (NSNumber *style in @[@(LWSpectrumStyleFromTheFloor), @(LWSpectrumStyleFromTheMiddle)]) {
+        self.player.spectrumStyle = style.integerValue;
+        for (LWPlayerPanel *panel in players) {
+            /// Use the actual grouped frame rather than the number of source bands.
+            LWPlayerSpectrum *meter = panel.spectrum;
+            CGSize touch = panel == players.firstObject ? miniTouch : fullTouch;
+            XCTAssertTrue(CGSizeEqualToSize(meter.bounds.size, touch));
+            XCTAssertGreaterThan(meter.bands.count, 1U);
+            CGFloat slot = touch.width / meter.bands.count;
+            for (NSUInteger index = 0; index < meter.bands.count; index++) {
+                /// Centering every column also checks both outside margins.
+                CGRect column = [meter columnAtIndex:index];
+                XCTAssertEqualWithAccuracy(CGRectGetWidth(column), slot / 2, tolerance);
+                XCTAssertEqualWithAccuracy(CGRectGetMidX(column), index * slot + slot / 2, tolerance);
+                XCTAssertEqualWithAccuracy(CGRectGetMidY(column), touch.height / 2, tolerance);
+            }
+        }
+    }
+}
+
+/// A short peak survives several windows in one turn. Quiet groups never borrow another group's peak.
+- (void)testAnalyzerBurstPeaksAndTimedRelease {
+    /// Four consecutive windows model one tap, including the decoder's fading tail.
+    NSArray<NSNumber *> *burst = @[@1, @0.6, @0.36, @0.216];
+    const NSTimeInterval start = 1;
+    const NSTimeInterval interval = 0.1;
+    const NSTimeInterval halfway = interval / 2;
+    /// Even a full-scale floor mark has reached silence after this gap.
+    const NSTimeInterval idleGap = 3;
+    const CGFloat tolerance = 0.0001;
+    /// A fixed input beside the transient detects pumping between deliveries.
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    for (NSNumber *style in @[@(LWSpectrumStyleFromTheFloor), @(LWSpectrumStyleFromTheMiddle)]) {
+        self.player.spectrumStyle = style.integerValue;
+        for (LWPlayerPanel *panel in players) {
+            /// Each run starts with an empty subscription and uses the same simulated clock.
+            LWPlayerSpectrum *meter = panel.spectrum;
+            panel.hidden = YES;
+            panel.hidden = NO;
+            XCTAssertFalse(meter.updateLink.enabled);
+            for (NSNumber *level in burst) [meter updateWithSamples:LWAnalyzerWindow(level, @0.5) atTime:start];
+            XCTAssertEqualObjects(meter.bands.firstObject, @1);
+            XCTAssertEqualObjects(meter.bands.lastObject, @0.5);
+            XCTAssertTrue(meter.updateLink.enabled);
+            /// Different frame counts must produce the same release after `50 ms`.
+            if (panel == players.firstObject) [meter updateWithSamples:nil atTime:start + halfway / 2];
+            [meter updateWithSamples:nil atTime:start + halfway];
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.6, tolerance);
+            if (style.integerValue == LWSpectrumStyleFromTheFloor) {
+                XCTAssertEqualWithAccuracy(meter.levels.peaks.firstObject.doubleValue, 0.975, tolerance);
+            }
+            [meter updateWithSamples:nil atTime:start + interval];
+            XCTAssertEqualObjects(meter.bands.firstObject, burst.lastObject);
+            XCTAssertEqualObjects(meter.bands.lastObject, @0.5);
+            for (NSUInteger index = 1; index + 1 < meter.bands.count; index++) XCTAssertEqualObjects(meter.bands[index], @0);
+            [meter updateWithSamples:LWAnalyzerWindow(@0.9, @0) atTime:start + interval];
+            [meter updateWithSamples:LWAnalyzerWindow(@0, @1) atTime:start];
+            XCTAssertEqualObjects(meter.bands.firstObject, @0.9);
+            XCTAssertEqualObjects(meter.bands.lastObject, @0.5);
+            /// Without further input even the last sustained reading and its mark expire.
+            [meter updateWithSamples:nil atTime:start + idleGap];
+            for (NSNumber *level in meter.bands) XCTAssertEqualObjects(level, @0);
+            XCTAssertFalse(meter.updateLink.enabled);
+        }
+    }
+}
+
+/// Backgrounding, pausing and detaching discard pending motion without touching audio output.
+- (void)testAnalyzerResetsAcrossScenePauseAndDetach {
+    /// Exercise a single watcher so a missing release is visible on the stream.
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    [players.firstObject removeFromSuperview];
+    LWPlayerSpectrum *meter = players.lastObject.spectrum;
+    void (^deliver)(NSArray<NSNumber *> *) = self.player.latest.spectrumHandler;
+    XCTAssertNotNil(deliver);
+    if (!deliver) return;
+    deliver(@[@1]);
+    UIUpdateLink *link = meter.updateLink;
+    XCTAssertTrue(link.enabled);
+    [meter sceneChanged:[NSNotification notificationWithName:UISceneDidEnterBackgroundNotification object:meter.window.windowScene]];
+    [self.player publishPlayback];
+    deliver(@[@1]);
+    XCTAssertNil(self.player.latest.spectrumHandler);
+    XCTAssertFalse(self.player.latest.closed);
+    XCTAssertFalse(link.enabled);
+    XCTAssertEqual(meter.bands.count, 0U);
+    [meter sceneChanged:[NSNotification notificationWithName:UISceneDidActivateNotification object:meter.window.windowScene]];
+    XCTAssertNotEqual(meter.updateLink, link);
+    XCTAssertEqual(meter.levels.peaks.count, 0U);
+    XCTAssertFalse(meter.updateLink.enabled);
+    [meter updateWithSamples:@[@1] atTime:1];
+    XCTAssertTrue(meter.updateLink.enabled);
+    [self.player pause];
+    XCTAssertNil(meter.updateLink);
+    XCTAssertEqual(meter.bands.count, 0U);
+    [self.player resumeLive];
+    [self.player.latest startAudio];
+    deliver(@[@1]);
+    XCTAssertEqual(meter.bands.count, 0U);
+    [meter updateWithSamples:@[@1] atTime:1];
+    XCTAssertTrue(meter.updateLink.enabled);
+    [players.lastObject removeFromSuperview];
+    XCTAssertNil(meter.updateLink);
+    XCTAssertEqual(meter.bands.count, 0U);
+    XCTAssertNil(self.player.latest.spectrumHandler);
+}
+
+/// The detached host never becomes key or visible. It exercises attachment and hiding independently.
+- (void)testAnalyzerSwitchReleasesBothWatchersAndPreservesRepair {
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    LWPlayerPanel *mini = players.firstObject;
+    LWPlayerPanel *full = players.lastObject;
     void (^deliver)(NSArray<NSNumber *> *) = self.player.latest.spectrumHandler;
     XCTAssertNotNil(deliver);
     if (!deliver) return;
     /// A narrow peak at the last input band must reach both displays.
-    NSMutableArray<NSNumber *> *samples = NSMutableArray.new;
-    while (samples.count < 63) [samples addObject:@0];
-    [samples addObject:@1];
+    NSArray<NSNumber *> *samples = LWAnalyzerWindow(@0, @1);
     deliver(samples);
     XCTAssertEqual(mini.spectrum.bands.count, 10U);
     XCTAssertEqual(full.spectrum.bands.count, 16U);
@@ -959,6 +1122,8 @@ static const NSInteger kPlaylistOK = 200;
     XCTAssertEqual(full.spectrum.bands.count, 0U);
     XCTAssertTrue(mini.spectrum.hidden);
     XCTAssertTrue(full.spectrum.hidden);
+    XCTAssertNil(mini.spectrum.updateLink);
+    XCTAssertNil(full.spectrum.updateLink);
     XCTAssertFalse(self.player.latest.closed);
     XCTAssertTrue(self.player.latest.exterminateEnabled);
     XCTAssertLessThan(full.intrinsicContentSize.height, LWPlayerPanel.expandedHeight);
