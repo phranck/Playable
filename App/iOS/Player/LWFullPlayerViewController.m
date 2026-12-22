@@ -127,7 +127,7 @@ static const CGFloat LWDismissSpeed = 700;
     self.name.accessibilityTraits |= UIAccessibilityTraitHeader;
     self.listeners = UILabel.new;
     self.listeners.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
-    self.listeners.textColor = UIColor.secondaryLabelColor;
+    self.listeners.textColor = LWCoverClouds.secondaryTextColor;
     for (UILabel *label in @[self.name, self.listeners]) {
         label.textAlignment = NSTextAlignmentCenter;
         label.numberOfLines = 0;

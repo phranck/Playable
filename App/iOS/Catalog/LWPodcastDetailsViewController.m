@@ -150,10 +150,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     UIFontDescriptor *descriptor = [[UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleTitle1] fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
     self.name = LWSelectableText([UIFont fontWithDescriptor:[descriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0], UIColor.labelColor);
     self.name.accessibilityTraits |= UIAccessibilityTraitHeader;
-    self.creator = LWSelectableText([UIFont preferredFontForTextStyle:UIFontTextStyleBody], UIColor.secondaryLabelColor);
+    self.creator = LWSelectableText([UIFont preferredFontForTextStyle:UIFontTextStyleBody], LWCoverClouds.secondaryTextColor);
     self.audience = UILabel.new;
     self.audience.adjustsFontForContentSizeCategory = YES;
-    self.audience.textColor = UIColor.secondaryLabelColor;
+    self.audience.textColor = LWCoverClouds.secondaryTextColor;
     self.audience.textAlignment = NSTextAlignmentCenter;
     self.audience.font = self.creator.font;
     self.audience.numberOfLines = 0;
@@ -277,7 +277,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     /// A trailing indicator makes the external destination visible without repeating the URL.
     UIImageView *arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.right"]];
     arrow.translatesAutoresizingMaskIntoConstraints = NO;
-    arrow.tintColor = UIColor.secondaryLabelColor;
+    arrow.tintColor = LWCoverClouds.secondaryTextColor;
     [row addSubview:arrow];
     [NSLayoutConstraint activateConstraints:@[
         [row.heightAnchor constraintGreaterThanOrEqualToConstant:LWLinkHeight],

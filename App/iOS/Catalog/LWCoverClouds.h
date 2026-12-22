@@ -5,6 +5,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWCoverClouds : UIView
 /// Cover colors with the most common first. `nil` or an empty array fades the clouds out.
 @property (nonatomic, copy, nullable) NSArray<UIColor *> *colors;
+/// Secondary text above the clouds. The system's gray is too faint on colored ground.
+@property (class, nonatomic, readonly) UIColor *secondaryTextColor;
 /**
  Finds the main colors of a cover.
  @param image Accepted artwork, a placeholder symbol, or `nil` after clearing the binding.

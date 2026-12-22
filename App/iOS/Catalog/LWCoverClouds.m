@@ -42,6 +42,8 @@ static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness =
 
 + (Class)layerClass { return CAMetalLayer.class; }
 
++ (UIColor *)secondaryTextColor { return [UIColor.labelColor colorWithAlphaComponent:0.75]; }
+
 + (NSArray<UIColor *> *)colorsForCover:(UIImage *)image {
     if (image.isSymbolImage || !image.CGImage) return nil;
     /// A small copy is enough to weigh the colors. Each component falls into one of four ranges.
@@ -185,7 +187,7 @@ static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness =
 /// Keeps the text legible in both appearances and with Increase Contrast.
 - (void)updateStrength {
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    float strength = dark ? 0.55 : 0.3;
+    float strength = dark ? 0.85 : 0.5;
     if (self.traitCollection.accessibilityContrast == UIAccessibilityContrastHigh) strength *= 0.5;
     _wantedStrength = self.colors.count ? strength : 0;
     [self refresh];
