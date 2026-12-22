@@ -6,6 +6,7 @@
 #import "LWChannelManager.h"
 #import "LWLivePlayer.h"
 #import "LWPlaybackSession_Private.h"
+#import "LWPlaybackAudioSession.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 @import CarPlay;
@@ -59,6 +60,10 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 
 /// Only the offline player receives simulated playlist replies.
 @interface LWLivePlayer (CarPlayFixture)
+/// The offline transport retains every resolver callback, even after cancellation.
+@property (nonatomic, readonly) NSArray<void (^)(NSURL *)> *replies;
+/// One entry per decoder created by the shared offline transport.
+@property (nonatomic, readonly) NSArray<LWAudioStream *> *attempts;
 /**
  Delivers a local response through the actual playlist parser.
  @param text Playlist body, empty for an invalid response.
@@ -185,6 +190,68 @@ static const NSInteger LWPlaylistSuccess = 200;
 /// Tests fire this timer explicitly, so it cannot expire during synchronous assertions.
 static const NSTimeInterval LWFixtureDeadline = 60;
 
+/// Subclass the transport in `LWLivePlayerTests.m` only when a test needs inline validation or deferred output.
+@interface LWOfflinePlayer : LWLivePlayer
+/**
+ Records an in-memory playlist lookup without opening a network connection.
+ @param url Catalog playlist address.
+ @param completion Receives the parsed URL or `nil` for a rejected response.
+ @returns `nil` because the fixture retains the reply itself.
+ */
+- (NSURLSessionDataTask *)resolvePlaylist:(NSURL *)url completion:(void (^)(NSURL *))completion;
+@end
+
+/// Hold activation independently of validation. No operation accesses the system audio session.
+@interface LWCarPlayAudio : LWPlaybackAudioSession
+/// The player's own event callback lets the fixture simulate output loss.
+@property (nonatomic, copy) LWPlaybackAudioEventHandler event;
+/// Each explicit activation waits for a test result. Stop discards the outstanding callback.
+@property (nonatomic, copy) LWPlaybackAudioCompletion pendingActivation;
+/// Repeated taps during activation must leave this count unchanged.
+@property (nonatomic) NSUInteger activations;
+@end
+
+@implementation LWCarPlayAudio
+/// The fixture has no device or route observers.
+- (void)monitorPendingPlayback {}
+/// Displacing an activation never changes the fixture's simulated output.
+- (void)releaseForPendingPlayback { self.pendingActivation = nil; }
+/// Keep only the most recent activation, just as the real adapter does.
+- (void)activateForPlayback:(LWPlaybackAudioCompletion)completion {
+    self.activations++;
+    self.pendingActivation = completion;
+}
+/// Release only this fixture's pending work.
+- (void)stopWithCompletion:(LWPlaybackAudioCompletion)completion {
+    self.pendingActivation = nil;
+    if (completion) completion(nil);
+}
+@end
+
+/// The normal offline stream and parser can also deliver the playlist before the row handler returns.
+@interface LWCarPlayControlledPlayer : LWOfflinePlayer
+/// Absent until the parent initializer requests an audio adapter.
+@property (nonatomic, strong) LWCarPlayAudio *output;
+/// `nil` leaves validation outstanding. An empty response rejects the selection synchronously.
+@property (nonatomic, copy) NSString *inlinePlaylist;
+@end
+
+@implementation LWCarPlayControlledPlayer
+/// Bind all audio events to the test player without creating a system device.
+- (LWPlaybackAudioSession *)audioSessionWithHandler:(LWPlaybackAudioEventHandler)handler {
+    _output = [[LWCarPlayAudio alloc] initWithEventHandler:handler];
+    _output.event = handler;
+    return _output;
+}
+/// Use the same parser and recorded lookup for both delivery orders.
+- (NSURLSessionDataTask *)resolvePlaylist:(NSURL *)url completion:(void (^)(NSURL *))completion {
+    /// A synchronous response must be processed before the resolver returns its handle.
+    NSURLSessionDataTask *task = [super resolvePlaylist:url completion:completion];
+    if (self.inlinePlaylist) [self answer:self.inlinePlaylist status:LWPlaylistSuccess];
+    return task;
+}
+@end
+
 /// The test loader never passes either address to the URL loading system.
 static NSString *const LWCarPlayOriginalAddress = @"https://covers.invalid/original";
 /// The second candidate can already be in the decoded cache.
@@ -205,6 +272,8 @@ static const CGFloat LWCarPlayOtherScale = 2;
 @interface LWCarPlayTests : XCTestCase
 /// The detached phone root owns the same favorites object used for each tap.
 @property (nonatomic, strong) LWCatalogViewController *phone;
+/// Both offline transports share this preview's isolated preferences until teardown.
+@property (nonatomic, strong) NSUserDefaults *defaults;
 /// One offline player per test, also used to simulate explicit phone requests.
 @property (nonatomic, strong) LWLivePlayer *player;
 /// The recording outlives the controller to exercise obsolete handlers.
@@ -233,7 +302,7 @@ static const CGFloat LWCarPlayOtherScale = 2;
     /// Only this fixture can write into this domain.
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
     [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
-    self.player = LWOfflineCatalogPlayer(self.phone.catalog, defaults);
+    self.defaults = defaults;
     self.first = [self.phone.catalog loadedChannelWithId:@"bravo"];
     self.second = [self.phone.catalog loadedChannelWithId:@"golf"];
     self.first.parseObject[LWChannelFieldStreamUrl] = LWDirectAddress;
@@ -247,9 +316,30 @@ static const CGFloat LWCarPlayOtherScale = 2;
     self.display.displayScale = LWCarPlayScale;
     self.artwork = LWCarPlayArtworkLoader.new;
     self.artwork.attempts = NSMutableArray.new;
+    [self attachPlayer:LWOfflineCatalogPlayer(self.phone.catalog, self.defaults)];
+}
+
+/**
+ Connect the same controller and recording to either offline transport.
+ @param player Detached player owned by this test, initially idle.
+ */
+- (void)attachPlayer:(LWLivePlayer *)player {
+    [self.controller disconnect];
+    self.player = player;
     self.controller = [[LWCarPlayController alloc] initWithCatalog:self.phone.catalog userManager:self.phone.users favorites:self.phone.favorites
                                                            player:self.player artworkLoader:self.artwork presentation:self.display
                                                  selectionTimeout:LWFixtureDeadline];
+}
+
+/**
+ Use the preview's local catalog with a manually controlled audio adapter.
+ @returns An idle player with no access to the shared audio session or installation preferences.
+ */
+- (LWCarPlayControlledPlayer *)controlledPlayer {
+    /// The detached output lets a late success race Stop or loss without wall time.
+    LWCarPlayControlledPlayer *player = [[LWCarPlayControlledPlayer alloc] initWithCatalog:self.phone.catalog defaults:self.defaults];
+    [self attachPlayer:player];
+    return player;
 }
 
 /// Provide the preview's eligible and ineligible podcasts to each test.
@@ -602,8 +692,8 @@ static const CGFloat LWCarPlayOtherScale = 2;
     [self report:LWAudioStreamStatusPlaying];
     [self tap:self.display.favorites.lastObject];
     [self.player answer:@"" status:LWPlaylistSuccess];
+    XCTAssertNil(self.controller.deadline);
     [self.player publishPlayback];
-    [self.controller.deadline fire];
     XCTAssertEqual(self.player.currentChannel, self.first);
     XCTAssertEqual(self.display.completions, 1U);
     XCTAssertEqual(self.display.presentations, 0U);
@@ -614,6 +704,271 @@ static const CGFloat LWCarPlayOtherScale = 2;
     [self report:LWAudioStreamStatusPlaying];
     XCTAssertEqual(self.display.completions, 2U);
     XCTAssertEqual(self.display.presentations, 1U);
+}
+
+/// A rejected playlist ends the tap immediately. Only the phone requests the same podcast again.
+- (void)testInvalidPlaylistCompletesTapImmediatelyWithoutNowPlayingOnPhoneRetry {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+
+    XCTAssertEqualObjects(self.display.favorites.lastObject.userInfo, self.second.channelId);
+    [self tap:self.display.favorites.lastObject];
+    XCTAssertEqual(self.display.completions, 0U);
+    [self.player answer:@"" status:LWPlaylistSuccess];
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// A phone switch can fail inside the decoder's first publication, before the row handler returns.
+- (void)testInlinePhoneRejectionRetiresBufferingTapAndKeepsDecoder {
+    /// Intercept only this fixture's first buffering publication.
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    /// Even a nested publication must not start another phone switch.
+    __block BOOL requested = NO;
+    /// Deliver both the switch and its rejection before the first selection returns to CarPlay.
+    id observer = [center addObserverForName:LWPlaybackDidChangeNotification object:self.player queue:nil usingBlock:^(NSNotification *note) {
+        if (requested) return;
+        requested = YES;
+        XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+        [self.player answer:@"" status:LWPlaylistSuccess];
+    }];
+    [self tap:self.display.live.firstObject];
+    [center removeObserver:observer];
+    XCTAssertTrue(requested);
+    XCTAssertEqual(self.display.completions, 1U);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.display.presentations, 0U);
+    [self tap:self.display.favorites.firstObject];
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.display.presentations, 1U);
+    XCTAssertEqual(self.display.completions, 2U);
+}
+
+/// The phone leaves a buffering decoder running. Pause still retires the car's pending navigation.
+- (void)testPauseDuringBufferingEndsOnlyNavigation {
+    [self tap:self.display.live.firstObject];
+    [self.player pause];
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    XCTAssertEqual(self.display.completions, 1U);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// A repeated tap joins the phone's lookup and completes only the superseded tap before playback.
+- (void)testRepeatedPlaylistSelectionSharesLookupAndDecoder {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self tap:self.display.live.lastObject];
+    [self tap:self.display.favorites.lastObject];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertEqual(self.player.replies.count, 1U);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.display.completions, 1U);
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.display.presentations, 0U);
+    [self report:LWAudioStreamStatusPlaying];
+    [self.player publishPlayback];
+    XCTAssertEqual(self.player.attempts.count, 2U);
+    XCTAssertEqual(self.display.completions, 2U);
+    XCTAssertEqual(self.display.presentations, 1U);
+}
+
+/// Reselecting the current stream on the phone cancels validation without a playback transition.
+- (void)testPhoneReselectionRetiresPlaylistBeforeIdenticalRetry {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    [self tap:self.display.favorites.lastObject];
+    /// The original reply can arrive after a new lookup for the same catalog URL.
+    void (^late)(NSURL *) = self.player.replies.lastObject;
+    XCTAssertNotNil(late);
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertNil(self.controller.deadline);
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertEqual(self.player.replies.count, 2U);
+    if (late) late([NSURL URLWithString:LWDirectAddress]);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// The phone can supersede a buffering selection while the old decoder still receives callbacks.
+- (void)testPhonePlaylistSupersedesBufferingCarPlaySelection {
+    [self tap:self.display.live.firstObject];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertEqual(self.display.completions, 1U);
+    [self report:LWAudioStreamStatusPlaying];
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// The catalog can replace a pending URL with a different playable URL for the same podcast.
+- (void)testChangedPlaylistAddressCancelsTapBeforePhoneSwitch {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    [self tap:self.display.favorites.lastObject];
+    self.second.parseObject[LWChannelFieldStreamUrl] = LWDirectAddress;
+    [self.phone.catalog takeFetchedObjects:@[self.first.parseObject, self.second.parseObject] error:nil];
+    XCTAssertEqual(self.display.completions, 1U);
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// A decoder failure belongs to the old podcast while a replacement playlist remains eligible.
+- (void)testPreviousStreamFailurePreservesPendingCarPlaySelection {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    [self tap:self.display.favorites.lastObject];
+    [self report:LWAudioStreamStatusFailed];
+    XCTAssertEqual(self.display.completions, 0U);
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.display.presentations, 0U);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertEqual(self.display.presentations, 1U);
+}
+
+/// Neither an inline rejection nor an output failure replaces the playing stream.
+- (void)testInlinePlaylistResultAndActivationFailureFinishEachTapOnce {
+    /// The adapter holds output activation even when the playlist resolves inline.
+    LWCarPlayControlledPlayer *player = [self controlledPlayer];
+    XCTAssertTrue([player requestIdentifier:self.first.channelId]);
+    XCTAssertNotNil(player.output.pendingActivation);
+    if (player.output.pendingActivation) player.output.pendingActivation(nil);
+    [self report:LWAudioStreamStatusPlaying];
+    /// Each rejected switch must leave this exact decoder running.
+    LWAudioStream *original = player.stream;
+    player.inlinePlaylist = @"";
+    [self tap:self.display.favorites.lastObject];
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertNil(self.controller.deadline);
+    XCTAssertEqual(player.output.activations, 1U);
+    player.inlinePlaylist = LWDirectAddress;
+    [self tap:self.display.favorites.lastObject];
+    [self tap:self.display.live.lastObject];
+    XCTAssertEqual(player.replies.count, 2U);
+    XCTAssertEqual(player.output.activations, 2U);
+    XCTAssertEqual(self.display.completions, 2U);
+    /// Replay the same callback to exercise a stale success after failure.
+    LWPlaybackAudioCompletion activation = player.output.pendingActivation;
+    XCTAssertNotNil(activation);
+    if (!activation) return;
+    activation([NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil]);
+    XCTAssertEqual(self.display.completions, 3U);
+    activation(nil);
+    XCTAssertEqual(player.stream, original);
+    XCTAssertEqual(player.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.display.completions, 3U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// Rejection during the resolver call must leave the displaced start resumable without owning output.
+- (void)testInlineRejectionWhileFirstActivationIsPending {
+    /// A has no decoder until its pending activation succeeds.
+    LWCarPlayControlledPlayer *player = [self controlledPlayer];
+    [self tap:self.display.live.firstObject];
+    /// The displaced activation may still finish after a synchronous rejection of B.
+    LWPlaybackAudioCompletion late = player.output.pendingActivation;
+    XCTAssertNotNil(late);
+    player.inlinePlaylist = @"";
+    [self tap:self.display.favorites.lastObject];
+    XCTAssertEqual(self.display.completions, 2U);
+    XCTAssertNil(self.controller.deadline);
+    if (late) late(nil);
+    XCTAssertEqual(player.currentChannel, self.first);
+    XCTAssertEqual(player.status, LWPlayerStatusPaused);
+    XCTAssertEqual(player.attempts.count, 0U);
+    [player resumeLive];
+    if (player.output.pendingActivation) player.output.pendingActivation(nil);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(player.attempts.count, 1U);
+    XCTAssertEqual(self.display.completions, 2U);
+    XCTAssertEqual(self.display.presentations, 0U);
+}
+
+/// The system can withdraw output while validation still has no new playback state to publish.
+- (void)testOutputLossCancelsPlaylistWhileAlreadyPaused {
+    /// Loss reaches the same event handler as a physical disconnect.
+    LWCarPlayControlledPlayer *player = [self controlledPlayer];
+    XCTAssertTrue([player requestIdentifier:self.first.channelId]);
+    if (player.output.pendingActivation) player.output.pendingActivation(nil);
+    [self report:LWAudioStreamStatusPlaying];
+    [player pause];
+    [self tap:self.display.favorites.lastObject];
+    XCTAssertEqual(self.display.completions, 0U);
+    XCTAssertNotNil(player.output.event);
+    if (player.output.event) player.output.event(LWPlaybackAudioOutputLost);
+    XCTAssertEqual(self.display.completions, 1U);
+    [player answer:LWDirectAddress status:LWPlaylistSuccess];
+    XCTAssertEqual(player.output.activations, 1U);
+    XCTAssertEqual(player.status, LWPlayerStatusPaused);
+    XCTAssertEqual(self.display.presentations, 0U);
+    XCTAssertEqual(self.display.completions, 1U);
+}
+
+/// A late activation cannot revive a stopped selection or follow the next phone attempt.
+- (void)testStopDuringActivationRejectsLateSuccess {
+    /// Hold the callback past the stop and a second visit to the same channel.
+    LWCarPlayControlledPlayer *player = [self controlledPlayer];
+    [self tap:self.display.live.firstObject];
+    /// The phone joins this activation without starting a second one.
+    LWPlaybackAudioCompletion late = player.output.pendingActivation;
+    XCTAssertNotNil(late);
+    XCTAssertTrue([player requestIdentifier:self.first.channelId]);
+    XCTAssertEqual(player.output.activations, 1U);
+    [player stop];
+    XCTAssertEqual(self.display.completions, 1U);
+    XCTAssertTrue([player requestIdentifier:self.first.channelId]);
+    if (late) late(nil);
+    XCTAssertEqual(player.attempts.count, 0U);
+    if (player.output.pendingActivation) player.output.pendingActivation(nil);
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(player.attempts.count, 1U);
+    XCTAssertEqual(self.display.presentations, 0U);
+    XCTAssertEqual(self.display.completions, 1U);
+}
+
+/// The deadline ends navigation only. A successful response may still start shared playback.
+- (void)testExpiredPlaylistTapCannotPresentAfterPlaybackStarts {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self report:LWAudioStreamStatusPlaying];
+    [self tap:self.display.favorites.lastObject];
+    [self.controller.deadline fire];
+    XCTAssertEqual(self.display.completions, 1U);
+    [self.player answer:LWDirectAddress status:LWPlaylistSuccess];
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.display.presentations, 0U);
+    XCTAssertEqual(self.display.completions, 1U);
 }
 
 /// Pausing on the phone cancels a pending playlist. A later phone request cannot revive its navigation.

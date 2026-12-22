@@ -33,7 +33,7 @@ NS_ASSUME_NONNULL_BEGIN
  @param player The app's existing live session. Connecting never requests playback.
  @param artworkLoader Shared application loader or an isolated transport for offline tests.
  @param presentation Receives list changes and navigation until disconnection.
- @param selectionTimeout Positive limit in seconds for waiting on a selection that may fail silently.
+ @param selectionTimeout Positive time limit in seconds for navigation while the selected attempt is still waiting.
  @returns A controller that never starts or stops the catalog connection.
  */
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog

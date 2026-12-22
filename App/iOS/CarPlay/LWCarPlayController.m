@@ -123,14 +123,10 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
 @property (nonatomic, copy) NSArray<CPListItem *> *items;
 /// The scene supplies the maximum duration of the system's selection indicator in seconds.
 @property (nonatomic) NSTimeInterval selectionTimeout;
-/// Initially absent. A rejected replacement playlist can leave playback unchanged without a notification.
+/// Each tap owns a separate deadline even when it joins an existing playback attempt.
 @property (nonatomic, strong, nullable) NSTimer *deadline;
-/// The last accepted tap alone can open Now Playing. Initially `nil`.
-@property (nonatomic, copy, nullable) NSString *selectedID;
-/// Player identity still active during playlist validation. Cleared when the replacement starts.
-@property (nonatomic, copy, nullable) NSString *previousID;
-/// A new pause cancels a playlist lookup. A podcast already paused at selection can still be replaced.
-@property (nonatomic) BOOL previouslyPaused;
+/// Only this attempt may open Now Playing. It is absent while the player handles a synchronous request.
+@property (nonatomic, strong, nullable) LWPlaybackSelection *selection;
 /// CarPlay supplies one completion per tap. Release it before calling back into the system.
 @property (nonatomic, copy, nullable) dispatch_block_t selectionCompletion;
 @end
@@ -163,6 +159,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     [center addObserver:self selector:@selector(reload:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
     [center addObserver:self selector:@selector(reload:) name:LWLivePlaybackAvailabilityDidChangeNotification object:player];
     [center addObserver:self selector:@selector(playbackChanged:) name:LWPlaybackDidChangeNotification object:player];
+    [center addObserver:self selector:@selector(playbackChanged:) name:LWLivePlaybackSelectionDidChangeNotification object:player];
     [self reload:nil];
     return self;
 }
@@ -180,7 +177,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     for (LWCarPlayCover *cover in self.covers.allValues) [cover cancel];
     self.covers = @{};
     self.items = @[];
-    [self finishSelection];
+    [self finishSelectionShowingNowPlaying:NO];
 }
 
 /**
@@ -242,7 +239,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     if (channels && !followed.count) empty = NSLocalizedString(@"No Favorites Yet", @"No followed podcasts");
     [self.presentation updateItems:favorites favoritesOnly:YES emptyTitle:empty];
     for (LWCarPlayCover *cover in self.covers.allValues) [cover loadIfNeeded];
-    if (self.selectedID && ![self.player canPlayIdentifier:self.selectedID]) [self finishSelection];
+    [self checkSelection];
 }
 
 /**
@@ -310,59 +307,58 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
  @param completion Ends the system indicator once on readiness, cancellation, failure or expiration.
  */
 - (void)selectIdentifier:(NSString *)identifier completion:(dispatch_block_t)completion {
-    [self finishSelection];
-    /// A replacement playlist leaves the old channel in place until its address is accepted.
-    NSString *previous = self.player.currentChannel.channelId;
-    if ([previous isEqual:identifier] && self.player.status == LWPlayerStatusEnded) {
-        [self.player resumeLive];
-    } else if (![self.player requestIdentifier:identifier]) {
-        completion();
-        return;
-    }
-    if (!self.presentation) {
-        completion();
-        return;
-    }
-    self.selectedID = identifier;
-    self.previousID = previous;
-    self.previouslyPaused = self.player.status == LWPlayerStatusPaused;
+    /// Install this tap before either the previous completion or the player can reenter the list.
+    dispatch_block_t previous = [self takeSelectionCompletion];
     self.selectionCompletion = completion;
-    /// Validation failure can leave the old stream playing without a status change.
+    /// The timer can outlive the connection. Expiration leaves the shared player alone.
     __weak typeof(self) weakSelf = self;
-    self.deadline = [NSTimer scheduledTimerWithTimeInterval:self.selectionTimeout repeats:NO block:^(NSTimer *timer) {
-        if (weakSelf.deadline == timer) [weakSelf finishSelection];
+    /// A second tap can join the same request while replacing this deadline.
+    NSTimer *deadline = [NSTimer scheduledTimerWithTimeInterval:self.selectionTimeout repeats:NO block:^(NSTimer *timer) {
+        if (weakSelf.deadline == timer) [weakSelf finishSelectionShowingNowPlaying:NO];
     }];
-    [self checkSelection];
+    self.deadline = deadline;
+    if (previous) previous();
+    if (self.deadline != deadline) return;
+    /// A synchronous result may already have published, disconnected or triggered another tap.
+    LWPlaybackSelection *selection = [self.player selectIdentifier:identifier];
+    if (self.deadline != deadline) return;
+    self.selection = selection;
+    if (selection) [self checkSelection];
+    else [self finishSelectionShowingNowPlaying:NO];
 }
 
-/// Clear selection state before the system completion can call back into the list.
-- (void)finishSelection {
+/**
+ Detach the tap before navigation or a system callback can reenter the controller.
+ @returns The only remaining completion for this tap, or `nil` if it already finished.
+ */
+- (dispatch_block_t)takeSelectionCompletion {
     [self.deadline invalidate];
     self.deadline = nil;
-    self.selectedID = nil;
-    self.previousID = nil;
-    /// Keep a local copy while clearing the retained block.
+    self.selection = nil;
+    /// The caller invokes this block after installing any replacement state.
     dispatch_block_t completion = self.selectionCompletion;
     self.selectionCompletion = nil;
-    if (completion) completion();
+    return completion;
 }
 
-/// A previous stream may still be playing while the replacement playlist is pending.
+/**
+ Finish a tap without changing playback on the phone.
+ @param playing Only the selected decoder's first playing state authorizes navigation.
+ */
+- (void)finishSelectionShowingNowPlaying:(BOOL)playing {
+    /// Navigation can synchronously disconnect the scene.
+    dispatch_block_t completion = [self takeSelectionCompletion];
+    if (!completion) return;
+    if (playing) [self.presentation showNowPlaying];
+    completion();
+}
+
+/// A later phone request can have the same identifier and URL but a different attempt.
 - (void)checkSelection {
-    if (!self.selectedID) return;
-    /// A stop or a switch to an unrelated podcast retires the pending navigation.
-    NSString *current = self.player.currentChannel.channelId;
-    if (![current isEqual:self.selectedID]) {
-        /// A pause or resume on the phone supersedes an uncommitted playlist switch.
-        BOOL paused = self.player.status == LWPlayerStatusPaused;
-        if (![current isEqual:self.previousID] || paused != self.previouslyPaused) [self finishSelection];
-        return;
-    }
-    self.previousID = nil;
-    if (self.player.status == LWPlayerStatusWaiting) return;
-    /// Apple's CarPlay HIG requires audio readiness before showing Now Playing.
-    if (self.player.status == LWPlayerStatusPlaying) [self.presentation showNowPlaying];
-    [self finishSelection];
+    if (!self.selection) return;
+    /// Validation and activation may still be pending while the previous podcast plays.
+    LWPlayerStatus status = [self.player statusForSelection:self.selection];
+    if (status != LWPlayerStatusWaiting) [self finishSelectionShowingNowPlaying:status == LWPlayerStatusPlaying];
 }
 
 /// Leave the installed lists in place when only the player changes.
