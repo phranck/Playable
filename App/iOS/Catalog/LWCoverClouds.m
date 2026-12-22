@@ -1,4 +1,4 @@
-#import "LWPlayerClouds.h"
+#import "LWCoverClouds.h"
 #import "LWCatalogViewController.h"
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -16,8 +16,10 @@ static const double LWCloudStep = 0.1;
 static const float LWCloudTolerance = 0.004;
 /// Soft clouds need only this many pixels per point.
 static const CGFloat LWCloudScale = 0.5;
+/// The same brightness range as the player panel.
+static const CGFloat LWCloudMinimumBrightness = 0.32, LWCloudMaximumBrightness = 0.58;
 
-@implementation LWPlayerClouds {
+@implementation LWCoverClouds {
     /// Pipeline and queue stay `nil` without Metal, which leaves the plain background.
     id<MTLRenderPipelineState> _pipeline;
     id<MTLCommandQueue> _queue;
@@ -33,6 +35,61 @@ static const CGFloat LWCloudScale = 0.5;
 }
 
 + (Class)layerClass { return CAMetalLayer.class; }
+
++ (NSArray<UIColor *> *)colorsForCover:(UIImage *)image {
+    if (image.isSymbolImage || !image.CGImage) return nil;
+    /// A small copy is enough to weigh the colors. Each component falls into one of four ranges.
+    enum { side = 24, ranges = 4, groups = ranges * ranges * ranges, limit = 4 };
+    struct { uint8_t red, green, blue, alpha; } pixels[side * side] = {0};
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = CGBitmapContextCreate(pixels, side, side, CHAR_BIT, side * sizeof(pixels[0]), space,
+                                               kCGBitmapByteOrder32Big | (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!context) return nil;
+    CGContextDrawImage(context, CGRectMake(0, 0, side, side), image.CGImage);
+    CGContextRelease(context);
+    /// Sums of the components and the number of pixels in each group.
+    double sums[groups][3] = {{0}}, counts[groups] = {0};
+    for (NSUInteger index = 0; index < side * side; index++) {
+        /// Transparent margins are not part of the cover.
+        if (pixels[index].alpha < UINT8_MAX / 2) continue;
+        const NSUInteger width = (UINT8_MAX + 1) / ranges;
+        NSUInteger group = (pixels[index].red / width * ranges + pixels[index].green / width) * ranges + pixels[index].blue / width;
+        sums[group][0] += pixels[index].red;
+        sums[group][1] += pixels[index].green;
+        sums[group][2] += pixels[index].blue;
+        counts[group]++;
+    }
+    /// Fewer pixels than this share are lettering or noise. Vivid colors count more than gray ones.
+    const double minimumShare = 0.02, grayWeight = 0.25, minimumDistance = 0.18;
+    double weights[groups] = {0};
+    for (NSUInteger group = 0; group < groups; group++) {
+        if (counts[group] < minimumShare * (double)(side * side)) continue;
+        for (NSUInteger part = 0; part < 3; part++) sums[group][part] /= counts[group] * UINT8_MAX;
+        double *color = sums[group];
+        double chroma = MAX(color[0], MAX(color[1], color[2])) - MIN(color[0], MIN(color[1], color[2]));
+        weights[group] = counts[group] * (grayWeight + chroma);
+    }
+    NSMutableArray<UIColor *> *palette = NSMutableArray.array;
+    while (palette.count < limit) {
+        NSUInteger best = 0;
+        for (NSUInteger group = 1; group < groups; group++) if (weights[group] > weights[best]) best = group;
+        if (weights[best] <= 0) break;
+        /// Neighbors of a chosen color would only repeat it.
+        for (NSUInteger group = 0; group < groups; group++) {
+            double red = sums[group][0] - sums[best][0], green = sums[group][1] - sums[best][1], blue = sums[group][2] - sums[best][2];
+            if (group != best && sqrt(red * red + green * green + blue * blue) < minimumDistance) weights[group] = 0;
+        }
+        weights[best] = 0;
+        CGFloat hue = 0, saturation = 0, brightness = 0;
+        UIColor *color = [UIColor colorWithRed:sums[best][0] green:sums[best][1] blue:sums[best][2] alpha:1];
+        [color getHue:&hue saturation:&saturation brightness:&brightness alpha:NULL];
+        /// Limited brightness keeps the text above the clouds legible.
+        [palette addObject:[UIColor colorWithHue:hue saturation:saturation
+                                      brightness:MIN(MAX(brightness, LWCloudMinimumBrightness), LWCloudMaximumBrightness) alpha:1]];
+    }
+    return palette.count ? palette : nil;
+}
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
@@ -117,7 +174,7 @@ static const CGFloat LWCloudScale = 0.5;
 /// Keeps the text legible in both appearances and with Increase Contrast.
 - (void)updateStrength {
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    float strength = dark ? 0.75 : 0.42;
+    float strength = dark ? 0.55 : 0.3;
     if (self.traitCollection.accessibilityContrast == UIAccessibilityContrastHigh) strength *= 0.5;
     _wantedStrength = self.colors.count ? strength : 0;
     [self refresh];

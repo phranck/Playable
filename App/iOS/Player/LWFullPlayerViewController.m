@@ -1,7 +1,7 @@
 #import "LWFullPlayerViewController.h"
 #import "LWLivePlayer.h"
 #import "LWPlayerPanel.h"
-#import "LWPlayerClouds.h"
+#import "LWCoverClouds.h"
 #import "LWAirPlayViewController.h"
 #import "LWPodcastCover.h"
 #import "LWPodcastPresentation.h"
@@ -54,7 +54,7 @@ static const CGFloat LWDismissSpeed = 700;
 /// Last rendered choice, initially false. Count changes leave the thumb untouched.
 @property (nonatomic) BOOL followed;
 /// A stationary layer behind every control, initially transparent until real artwork arrives.
-@property (nonatomic, strong) LWPlayerClouds *clouds;
+@property (nonatomic, strong) LWCoverClouds *clouds;
 /// The collapse control stays reachable even when large text requires scrolling.
 @property (nonatomic, strong) UIButton *collapse;
 /// One vertical surface for short screens and large text sizes.
@@ -94,7 +94,7 @@ static const CGFloat LWDismissSpeed = 700;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    self.clouds = [[LWPlayerClouds alloc] initWithFrame:self.view.bounds];
+    self.clouds = [[LWCoverClouds alloc] initWithFrame:self.view.bounds];
     [self.view addSubview:self.clouds];
     self.collapse = [UIButton buttonWithType:UIButtonTypeSystem];
     self.collapse.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
@@ -143,7 +143,7 @@ static const CGFloat LWDismissSpeed = 700;
     }
     self.panel = [[LWPlayerPanel alloc] initWithPlayer:self.player favoriteButton:self.thumb];
     /// Register before mirroring so an already decoded cover lights the first frame.
-    __weak LWPlayerClouds *clouds = self.clouds;
+    __weak LWCoverClouds *clouds = self.clouds;
     self.panel.dynamicBackgroundChanged = ^(NSArray<UIColor *> *colors) { clouds.colors = colors; };
     __weak typeof(self) weakSelf = self;
     self.panel.showOutputs = ^{ [weakSelf showOutputs]; };

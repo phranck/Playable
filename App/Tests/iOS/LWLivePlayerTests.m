@@ -5,7 +5,7 @@
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWFullPlayerViewController.h"
-#import "LWPlayerClouds.h"
+#import "LWCoverClouds.h"
 #import "LWPlayerPanel.h"
 #import "LWPlayerSpectrum.h"
 #import "LWSpectrumLevels.h"
@@ -1134,7 +1134,7 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertTrue(CGRectEqualToRect(full.view.bounds, portrait));
     XCTAssertFalse(CGRectEqualToRect(full.view.safeAreaLayoutGuide.layoutFrame, full.view.bounds));
 
-    LWPlayerClouds *clouds = [full valueForKey:@"clouds"];
+    LWCoverClouds *clouds = [full valueForKey:@"clouds"];
     /// The scroll view contains the transport and must leave the background visible.
     UIScrollView *scroll = [full valueForKey:@"scroll"];
     XCTAssertEqual(scroll.superview, full.view);
@@ -1165,6 +1165,22 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
         XCTAssertEqualObjects(clouds.colors, previous);
     }
     mini.art.image = placeholder;
+    XCTAssertNil(clouds.colors);
+}
+
+/// Details show the clouds before playback and follow the same setting as the player.
+- (void)testDetailsShowCloudsForDynamicColor {
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
+    [details setValue:settings forKey:@"preferences"];
+    [details loadViewIfNeeded];
+    LWCoverClouds *clouds = [details valueForKey:@"clouds"];
+    LWPodcastCover *cover = [details valueForKey:@"cover"];
+    cover.artwork.image = LWPlayerTestCover(UIColor.redColor);
+    XCTAssertNil(clouds.colors);
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    XCTAssertEqual(clouds.colors.count, 1U);
+    cover.artwork.image = [UIImage systemImageNamed:@"mic.fill"];
     XCTAssertNil(clouds.colors);
 }
 

@@ -18,6 +18,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Maximum physical edge at the next binding. Zero uses the default detail resolution.
 @property (nonatomic) NSUInteger pixelLimit;
 
+/// Receives every displayed image, including the placeholder symbol. Optional.
+@property (nonatomic, copy, nullable) void (^imageChanged)(UIImage *_Nullable image);
+
 /**
  Resolves the shared grid and list size from the larger of their two rendered edges.
  @param edge Largest intended cover edge in points. Pass the detail edge for a detail image.

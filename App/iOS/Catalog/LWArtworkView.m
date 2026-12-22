@@ -182,6 +182,11 @@ static NSArray<NSURL *> *LWSources(LWChannel *channel) {
     if (sources.count) [self.binding loadSourceAtIndex:0];
 }
 
+- (void)setImage:(UIImage *)image {
+    [super setImage:image];
+    if (self.imageChanged) self.imageChanged(image);
+}
+
 - (LWArtworkRequest *)requestImageAtURL:(NSURL *)url completion:(void (^)(UIImage *))completion {
     return [self.binding requestImageAtURL:url completion:completion];
 }

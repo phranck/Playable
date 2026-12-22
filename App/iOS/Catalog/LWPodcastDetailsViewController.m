@@ -4,6 +4,8 @@
 #import "PFUser+Podlive.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkView.h"
+#import "LWCoverClouds.h"
+#import "LWSettingsPreferences.h"
 
 /// Layout measurements from the 393 point sheet in mockups 06 and 25.
 static const CGFloat LWDetailEdge = 195;
@@ -60,6 +62,12 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @interface LWPodcastDetailsViewController ()
 /// Bound on first presentation and used to find fresh metadata independently of the filter.
 @property (nonatomic, copy) NSString *channelID;
+/// The same background as in the full player, stationary behind the scrolling content.
+@property (nonatomic, strong) LWCoverClouds *clouds;
+/// Cover colors kept while another player color hides the clouds.
+@property (nonatomic, copy) NSArray<UIColor *> *coverColors;
+/// The player color setting also decides about the clouds here.
+@property (nonatomic, strong) LWSettingsPreferences *preferences;
 /// The same artwork and status presentation as the grid.
 @property (nonatomic, strong) LWPodcastCover *cover;
 /// Selectable podcast name, also the accessibility heading.
@@ -95,6 +103,11 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [super viewDidLoad];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.clouds = LWCoverClouds.new;
+    self.clouds.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.clouds];
+    if (!self.preferences) self.preferences = [[LWSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateClouds) name:LWSettingsAppearanceDidChangeNotification object:self.preferences.defaults];
     /// Content passes behind the system bars. The safe area insets keep both ends reachable.
     UIScrollView *scroll = UIScrollView.new;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -106,6 +119,11 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.cover = LWPodcastCover.new;
     self.cover.translatesAutoresizingMaskIntoConstraints = NO;
     [artRow addSubview:self.cover];
+    __weak typeof(self) weakSelf = self;
+    self.cover.artwork.imageChanged = ^(UIImage *image) {
+        weakSelf.coverColors = [LWCoverClouds colorsForCover:image];
+        [weakSelf updateClouds];
+    };
     /// A rounded, bold title distinguishes the podcast from its creator in mockup 06.
     UIFontDescriptor *descriptor = [[UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleTitle1] fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
     self.name = LWSelectableText([UIFont fontWithDescriptor:[descriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0], UIColor.labelColor);
@@ -146,6 +164,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     /// The content guide defines scroll extent. The frame guide fixes line wrapping.
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
+        [self.clouds.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.clouds.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [self.clouds.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.clouds.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
         [scroll.topAnchor constraintEqualToAnchor:self.view.topAnchor],
         [scroll.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [scroll.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
@@ -161,6 +183,11 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         [self.cover.widthAnchor constraintEqualToConstant:LWDetailEdge],
         [self.cover.heightAnchor constraintEqualToAnchor:self.cover.widthAnchor]
     ]];
+}
+
+/// Follows both the cover and the player color setting.
+- (void)updateClouds {
+    self.clouds.colors = self.preferences.playerColor == LWSettingsPlayerColorDynamic ? self.coverColors : nil;
 }
 
 /**
