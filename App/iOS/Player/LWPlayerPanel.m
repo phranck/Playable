@@ -95,6 +95,66 @@ static UIColor *LWCoverColor(UIImage *image) {
 }
 
 /**
+ Finds the main colors of a cover for the background of the full player.
+ @param image Accepted artwork, a placeholder symbol, or `nil` after clearing the binding.
+ @returns Up to four clearly different colors with the most common first, or `nil` for a placeholder or empty image.
+ */
+static NSArray<UIColor *> *LWCoverPalette(UIImage *image) {
+    if (image.isSymbolImage || !image.CGImage) return nil;
+    /// A small copy is enough to weigh the colors. Each component falls into one of four ranges.
+    enum { side = 24, ranges = 4, groups = ranges * ranges * ranges, limit = 4 };
+    struct { uint8_t red, green, blue, alpha; } pixels[side * side] = {0};
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = CGBitmapContextCreate(pixels, side, side, CHAR_BIT, side * sizeof(pixels[0]), space,
+                                               kCGBitmapByteOrder32Big | (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!context) return nil;
+    CGContextDrawImage(context, CGRectMake(0, 0, side, side), image.CGImage);
+    CGContextRelease(context);
+    /// Sums of the components and the number of pixels in each group.
+    double sums[groups][3] = {{0}}, counts[groups] = {0};
+    for (NSUInteger index = 0; index < side * side; index++) {
+        /// Transparent margins are not part of the cover.
+        if (pixels[index].alpha < UINT8_MAX / 2) continue;
+        const NSUInteger width = (UINT8_MAX + 1) / ranges;
+        NSUInteger group = (pixels[index].red / width * ranges + pixels[index].green / width) * ranges + pixels[index].blue / width;
+        sums[group][0] += pixels[index].red;
+        sums[group][1] += pixels[index].green;
+        sums[group][2] += pixels[index].blue;
+        counts[group]++;
+    }
+    /// Fewer pixels than this share are lettering or noise. Vivid colors count more than gray ones.
+    const double minimumShare = 0.02, grayWeight = 0.25, minimumDistance = 0.18;
+    double weights[groups] = {0};
+    for (NSUInteger group = 0; group < groups; group++) {
+        if (counts[group] < minimumShare * (double)(side * side)) continue;
+        for (NSUInteger part = 0; part < 3; part++) sums[group][part] /= counts[group] * UINT8_MAX;
+        double *color = sums[group];
+        double chroma = MAX(color[0], MAX(color[1], color[2])) - MIN(color[0], MIN(color[1], color[2]));
+        weights[group] = counts[group] * (grayWeight + chroma);
+    }
+    NSMutableArray<UIColor *> *palette = NSMutableArray.array;
+    while (palette.count < limit) {
+        NSUInteger best = 0;
+        for (NSUInteger group = 1; group < groups; group++) if (weights[group] > weights[best]) best = group;
+        if (weights[best] <= 0) break;
+        /// Neighbors of a chosen color would only repeat it.
+        for (NSUInteger group = 0; group < groups; group++) {
+            double red = sums[group][0] - sums[best][0], green = sums[group][1] - sums[best][1], blue = sums[group][2] - sums[best][2];
+            if (group != best && sqrt(red * red + green * green + blue * blue) < minimumDistance) weights[group] = 0;
+        }
+        weights[best] = 0;
+        CGFloat hue = 0, saturation = 0, brightness = 0;
+        UIColor *color = [UIColor colorWithRed:sums[best][0] green:sums[best][1] blue:sums[best][2] alpha:1];
+        [color getHue:&hue saturation:&saturation brightness:&brightness alpha:NULL];
+        /// The panel's brightness limits keep the text above the clouds legible.
+        [palette addObject:[UIColor colorWithHue:hue saturation:saturation
+                                      brightness:MIN(MAX(brightness, LWMinimumBrightness), LWMaximumBrightness) alpha:1]];
+    }
+    return palette.count ? palette : nil;
+}
+
+/**
  Converts a component to linear light for the WCAG relative luminance calculation.
  @param component Encoded sRGB intensity from zero to one.
  @returns Linear intensity in the same interval.
@@ -153,8 +213,8 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 @interface LWPlayerArtwork : LWArtworkView
 /// The latest full screen presentation can disappear while a request is pending.
 @property (nonatomic, weak) UIImageView *mirror;
-/// Only accepted images reach this callback. A placeholder clears the previous tint immediately.
-@property (nonatomic, copy) void (^colorChanged)(UIColor *color);
+/// Only accepted images reach this callback. A placeholder clears the previous colors immediately.
+@property (nonatomic, copy) void (^colorChanged)(UIColor *color, NSArray<UIColor *> *palette);
 @end
 
 @implementation LWPlayerArtwork
@@ -175,7 +235,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
  */
 - (void)setImage:(UIImage *)image {
     [super setImage:image];
-    if (self.colorChanged) self.colorChanged(LWCoverColor(image));
+    if (self.colorChanged) self.colorChanged(LWCoverColor(image), LWCoverPalette(image));
     [self updateMirror];
 }
 @end
@@ -196,6 +256,8 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 @property (nonatomic, weak) LWPlayerPanel *fullPanel;
 /// The latest real cover remains available across preference changes. Initially `nil`.
 @property (nonatomic, strong) UIColor *coverColor;
+/// Main colors of the same cover for the background of the full player.
+@property (nonatomic, copy) NSArray<UIColor *> *coverPalette;
 /// Reads the same domain as the settings sheet and analyzer switch.
 @property (nonatomic, strong) LWSettingsPreferences *preferences;
 /// Cover, system or neutral color chosen in Settings. Glass receives it as a tint.
@@ -308,6 +370,18 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     if (self.preferences.playerColor == LWSettingsPlayerColorDynamic) [self updateColors];
 }
 
+/// Two covers can share an average but not their colors, so the background follows separately.
+- (void)setCoverPalette:(NSArray<UIColor *> *)coverPalette {
+    _coverPalette = [coverPalette copy];
+    [self updateBackground];
+}
+
+/// The listener's color choice also decides whether the full background shows the cover.
+- (void)updateBackground {
+    if (!self.dynamicBackgroundChanged) return;
+    self.dynamicBackgroundChanged(self.preferences.playerColor == LWSettingsPlayerColorDynamic ? self.coverPalette : nil);
+}
+
 /**
  Colors the mini player's glass or fills an opaque panel.
  @param surfaceColor Color that also decides the contrast of all controls.
@@ -342,8 +416,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     /// Missing artwork and a new installation both use the standard grouped surface.
     LWSettingsPlayerColor mode = self.preferences.playerColor;
     UIColor *background = mode == LWSettingsPlayerColorDynamic ? self.coverColor : nil;
-    /// Notify the full background before substituting the neutral or system panel color.
-    if (self.dynamicBackgroundChanged) self.dynamicBackgroundChanged(background);
+    [self updateBackground];
     if (mode == LWSettingsPlayerColorSystem) background = UIColor.systemBlueColor;
     /// Resolve the accent for this view so its controls follow Light, Dark and Increase Contrast.
     UIColor *ink = UIColor.labelColor;
@@ -397,11 +470,13 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.art = LWPlayerArtwork.new;
     /// The binding already rejects stale completions. Forward only its accepted image to both panels.
     __weak typeof(self) weakSelf = self;
-    self.art.colorChanged = ^(UIColor *color) {
+    self.art.colorChanged = ^(UIColor *color, NSArray<UIColor *> *palette) {
         /// The compact panel owns the source throughout this synchronous publication.
         LWPlayerPanel *compact = weakSelf;
         compact.coverColor = color;
         compact.fullPanel.coverColor = color;
+        compact.coverPalette = palette;
+        compact.fullPanel.coverPalette = palette;
     };
     self.art.clipsToBounds = YES;
     /// The round cover follows the end of the capsule, as in the Mac player.
@@ -416,6 +491,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 - (void)mirrorArtworkIn:(UIImageView *)destination panel:(LWPlayerPanel *)panel {
     self.fullPanel = panel;
     panel.coverColor = self.coverColor;
+    panel.coverPalette = self.coverPalette;
     self.art.mirror = destination;
     [self.art updateMirror];
 }

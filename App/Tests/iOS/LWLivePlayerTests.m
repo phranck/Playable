@@ -1,11 +1,11 @@
 #import <XCTest/XCTest.h>
-#import <QuartzCore/CAGradientLayer.h>
 #import "LWLivePlayer.h"
 #import "LWSettingsPreferences.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWFullPlayerViewController.h"
+#import "LWPlayerClouds.h"
 #import "LWPlayerPanel.h"
 #import "LWPlayerSpectrum.h"
 #import "LWSpectrumLevels.h"
@@ -1110,7 +1110,7 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
 }
 
 /// Only real artwork in Dynamic mode lights the entire full player while the same presentation stays open.
-- (void)testOnlyFullPlayerShowsEdgeToEdgeShineForDynamicArtwork {
+- (void)testOnlyFullPlayerShowsEdgeToEdgeCloudsForDynamicArtwork {
     /// Both panels observe changes in the isolated playback suite.
     LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
     XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
@@ -1134,61 +1134,64 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertTrue(CGRectEqualToRect(full.view.bounds, portrait));
     XCTAssertFalse(CGRectEqualToRect(full.view.safeAreaLayoutGuide.layoutFrame, full.view.bounds));
 
-    /// Read the original model layer synchronously so the test needs no animation clock.
-    UIView *shine = [full valueForKey:@"shine"];
-    if (![shine.layer isKindOfClass:CAGradientLayer.class]) {
-        XCTFail(@"Expected a gradient backing layer for the full player shine.");
-        return;
-    }
-    CAGradientLayer *gradient = (CAGradientLayer *)shine.layer;
+    LWPlayerClouds *clouds = [full valueForKey:@"clouds"];
     /// The scroll view contains the transport and must leave the background visible.
     UIScrollView *scroll = [full valueForKey:@"scroll"];
     XCTAssertEqual(scroll.superview, full.view);
     XCTAssertTrue([full.panel isDescendantOfView:scroll]);
     settings.playerColor = LWSettingsPlayerColorDynamic;
-    XCTAssertNil(gradient.colors);
+    XCTAssertNil(clouds.colors);
 
-    /// Distinct bitmaps must change the color even though the channel stays the same.
-    UIColor *previousPanelColor = nil;
+    /// Distinct bitmaps must change the colors even though the channel stays the same.
+    NSArray *previous = nil;
     for (UIColor *sample in @[UIColor.redColor, UIColor.blueColor]) {
         mini.art.image = LWPlayerTestCover(sample);
         [full.view layoutIfNeeded];
         /// Check the visible background behind both the collapse button and the scrolling controls.
-        XCTAssertEqual(full.view.subviews.firstObject, shine);
-        XCTAssertFalse(shine.hidden);
-        XCTAssertGreaterThan(shine.alpha, 0);
-        XCTAssertTrue(CGRectEqualToRect(shine.frame, full.view.bounds));
-        XCTAssertEqualObjects(gradient.type, kCAGradientLayerRadial);
+        XCTAssertEqual(full.view.subviews.firstObject, clouds);
+        XCTAssertTrue(CGRectEqualToRect(clouds.frame, full.view.bounds));
         XCTAssertEqualObjects(scroll.backgroundColor, UIColor.clearColor);
-        /// The panel already applies the cover saturation and brightness limits.
-        UIColor *panelColor = full.panel.surfaceColor;
-        XCTAssertNotEqualObjects(panelColor, previousPanelColor);
-        previousPanelColor = panelColor;
-        XCTAssertEqualObjects(mini.surfaceColor, panelColor);
-        XCTAssertFalse([mini.layer isKindOfClass:CAGradientLayer.class]);
-        for (CALayer *layer in mini.layer.sublayers) XCTAssertFalse([layer isKindOfClass:CAGradientLayer.class]);
-        XCTAssertGreaterThan(gradient.colors.count, 1U);
-        /// Each stop lets more of the system background through while retaining the panel hue at the rim.
-        CGFloat previousAlpha = 1;
-        for (id stop in gradient.colors) {
-            CGColorRef color = (__bridge CGColorRef)stop;
-            CGFloat alpha = CGColorGetAlpha(color);
-            XCTAssertTrue(CGColorEqualToColor(color, [panelColor colorWithAlphaComponent:alpha].CGColor));
-            XCTAssertLessThan(alpha, previousAlpha);
-            XCTAssertGreaterThan(alpha, 0);
-            previousAlpha = alpha;
-        }
+        XCTAssertEqualObjects(mini.surfaceColor, full.panel.surfaceColor);
+        XCTAssertEqual(clouds.colors.count, 1U);
+        XCTAssertNotEqualObjects(clouds.colors, previous);
+        previous = clouds.colors;
     }
 
-    /// Each mode must clear an active shine even with a decoded cover still present.
+    /// Each mode must clear active clouds even with a decoded cover still present.
     for (NSNumber *mode in @[@(LWSettingsPlayerColorNone), @(LWSettingsPlayerColorSystem)]) {
         settings.playerColor = mode.integerValue;
-        XCTAssertNil(gradient.colors);
+        XCTAssertNil(clouds.colors);
         settings.playerColor = LWSettingsPlayerColorDynamic;
-        XCTAssertNotNil(gradient.colors);
+        XCTAssertEqualObjects(clouds.colors, previous);
     }
     mini.art.image = placeholder;
-    XCTAssertNil(gradient.colors);
+    XCTAssertNil(clouds.colors);
+}
+
+/// The larger of two vivid areas comes first. A thin line is too small to become a cloud.
+- (void)testCloudsUseTheMainColorsOfTheCover {
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    [self.player requestIdentifier:self.first.channelId];
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{}];
+    UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.preferredFormat;
+    format.scale = 1;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(240, 240) format:format];
+    mini.art.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.blueColor setFill];
+        [context fillRect:CGRectMake(0, 0, 240, 160)];
+        [UIColor.redColor setFill];
+        [context fillRect:CGRectMake(0, 160, 240, 80)];
+        [UIColor.greenColor setFill];
+        [context fillRect:CGRectMake(0, 0, 20, 20)];
+    }];
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
+    [full loadViewIfNeeded];
+    NSArray<UIColor *> *colors = [[full valueForKey:@"clouds"] colors];
+    XCTAssertEqual(colors.count, 2U);
+    CGFloat hue = 0;
+    [colors.firstObject getHue:&hue saturation:NULL brightness:NULL alpha:NULL];
+    XCTAssertEqualWithAccuracy(hue, 2.0 / 3, 0.01);
 }
 
 /// Each synthetic window supplies the full FFT input to both players.

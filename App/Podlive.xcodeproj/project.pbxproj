@@ -509,6 +509,7 @@
 				NowPlaying/LWPlaybackAudioSession.m,
 				Player/LWFullPlayerViewController.m,
 				Player/LWLivePlayer.m,
+				Player/LWPlayerClouds.m,
 				Player/LWPlayerPanel.m,
 				Player/LWPlayerSpectrum.m,
 				Player/Playback.xcstrings,
