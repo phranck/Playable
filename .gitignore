@@ -52,8 +52,8 @@ fastlane/test_output
 
 /Swift/
 
-# Never commit this. It holds the Parse application id and client key for both the staging and the
-# production backend, and this repository is public. The file is deliberately matched by name alone so
+# Never commit this. It holds the Parse application id and client key for the staging and the
+# production backend. The file is deliberately matched by name alone so
 # it stays ignored wherever it ends up.
 Parse.plist
 
@@ -62,9 +62,16 @@ Parse.plist
 .swiftpm/
 .build/
 
-# Local agent tooling, never shared.
-.serena/
-.claude/
+# Private inputs for this machine: the staging configuration and backups of tool settings.
+/Config/
+
+# Signing certificates with their private keys.
+/Ressources/Certs/
+*.p12
+*.p8
+*.mobileprovision
+
+.DS_Store
 
 # What a language server needs to know how each file is compiled. Written from a build log by
 # xcode-build-server and pointing into DerivedData, so it belongs to one machine and not to the project.
@@ -76,3 +83,14 @@ buildServer.json
 .cache/
 default.profraw
 Screenshots/raw/
+
+# The settings of the coding agents belong to this repository, whatever a global ignore file says.
+!.claude/
+!.pi/
+!.serena/
+
+# What the agents keep for one machine can contain private data.
+/.claude/settings.local.json
+/.claude/worktrees/
+/.serena/cache/
+/.serena/project.local.yml
