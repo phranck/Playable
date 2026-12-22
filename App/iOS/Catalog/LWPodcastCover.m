@@ -13,8 +13,10 @@ static const CGFloat LWShapeHeight = 26;
 static const CGFloat LWRing = 4;
 /// The rim follows the appearance even when the artwork stays unchanged.
 static const CGFloat LWOutline = 2;
-/// One and a half rings project beyond both edges of the cover.
+/// One and a half rings project beyond the right edge of the cover.
 static const CGFloat LWOverhang = 1.5 * LWRing;
+/// Another ring at the top keeps the colored shapes clearly above the edge.
+static const CGFloat LWTopOverhang = LWOverhang + LWRing;
 /// The separation between rings is one ring width on the Mac.
 static const CGFloat LWGap = LWRing;
 /// Padding on each side of the capitals.
@@ -190,10 +192,9 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     self.artwork.layer.cornerRadius = LWCornerRadius * scale;
     /// Both shapes share the outer diameter and top coordinate.
     CGFloat diameter = (LWShapeHeight + 2 * LWRing) * scale;
-    /// The top and right edges project equally beyond the artwork.
-    CGFloat top = -LWOverhang * scale;
+    CGFloat top = -LWTopOverhang * scale;
     /// The thumb always gets the corner when present.
-    CGFloat right = CGRectGetMaxX(self.bounds) - top;
+    CGFloat right = CGRectGetMaxX(self.bounds) + LWOverhang * scale;
     if (!self.disc.hidden) {
         self.thumb.image = [UIImage systemImageNamed:@"hand.thumbsup.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWThumbSize * scale]];
         [self placeRing:self.disc frame:CGRectMake(right - diameter, top, diameter, diameter) fill:LWPodcastCover.favoriteColor scale:scale];

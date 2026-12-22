@@ -663,7 +663,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
             XCTAssertEqual(cover.capsule.hidden, ![expected[i] length]);
             XCTAssertFalse(cover.disc.hidden);
             XCTAssertEqualWithAccuracy(CGRectGetMaxX(cover.disc.frame), 120.08, 0.1);
-            XCTAssertEqualWithAccuracy(CGRectGetMinY(cover.disc.frame), -5.08, 0.1);
+            XCTAssertEqualWithAccuracy(CGRectGetMinY(cover.disc.frame), -8.46, 0.1);
             if (!cover.capsule.hidden) {
                 XCTAssertLessThan(CGRectGetMaxX(cover.capsule.frame), CGRectGetMinX(cover.disc.frame));
                 XCTAssertGreaterThanOrEqual(CGRectGetMinX(cover.capsule.frame), 0);
