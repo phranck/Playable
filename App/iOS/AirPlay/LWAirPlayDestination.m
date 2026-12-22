@@ -213,7 +213,7 @@ static NSString *const LWGroupKey = @"";
         /// Returning to this iPhone has already closed an abandoned connection.
         if (!output || destination.candidate != output) return;
         if (error) {
-            [destination abandonCandidateWithFailure:[destination failureForError:error]];
+            [destination abandonCandidateWithFailure:[destination failureForError:error receiver:receiver]];
             return;
         }
         NSString *scope = destination.scope;
@@ -260,7 +260,7 @@ static NSString *const LWGroupKey = @"";
             [destination restoreReceivers:@[receiver] output:output completion:^{ [weakSelf publish]; }];
         }
         [destination publish];
-        if (error) [destination reportFailure:[destination failureForError:error] names:@[receiver.name]];
+        if (error) [destination reportFailure:[destination failureForError:error receiver:receiver] names:@[receiver.name]];
     }];
 }
 
@@ -290,9 +290,15 @@ static NSString *const LWGroupKey = @"";
     }]];
 }
 
-- (LWAirPlayFailure)failureForError:(NSError *)error {
+/// A refusal names the setting behind it as far as the kind of device tells.
+- (LWAirPlayFailure)failureForError:(NSError *)error receiver:(LWAirPlayReceiver *)receiver {
     BOOL refused = [error.domain isEqualToString:LWAirPlayOutputErrorDomain] && error.code == LWAirPlayOutputErrorPairingRefused;
-    return refused ? LWAirPlayFailureRejected : LWAirPlayFailureConnection;
+    if (!refused) return LWAirPlayFailureConnection;
+    switch (receiver.accessControl) {
+        case LWAirPlayAccessControlMac:     return LWAirPlayFailureRejectedByMac;
+        case LWAirPlayAccessControlHome:    return LWAirPlayFailureRejectedByHome;
+        case LWAirPlayAccessControlUnknown: return LWAirPlayFailureRejected;
+    }
 }
 
 /// Only the attempt disappears. Whatever played before still plays.

@@ -279,6 +279,22 @@
     XCTAssertEqualObjects(self.failures, @[@(LWAirPlayFailureRejected)]);
 }
 
+- (void)testRefusalNamesTheSettingBehindIt {
+    NSDictionary<NSString *, NSNumber *> *expected = @{@"Mac16,11": @(LWAirPlayFailureRejectedByMac), @"iMac21,1": @(LWAirPlayFailureRejectedByMac),
+        @"AudioAccessory5,1": @(LWAirPlayFailureRejectedByHome), @"AppleTV11,1": @(LWAirPlayFailureRejectedByHome), @"": @(LWAirPlayFailureRejected)};
+    [expected enumerateKeysAndObjectsUsingBlock:^(NSString *model, NSNumber *failure, BOOL *stop) {
+        LWAirPlayReceiver *receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:model name:model host:@"example.invalid" port:7000 model:model manufacturer:@""];
+        [self.destination toggleReceiver:receiver];
+        [self.destination.outputs.lastObject answer:[self error:LWAirPlayOutputErrorPairingRefused]];
+        XCTAssertEqualObjects(self.failures.lastObject, failure, @"%@", model);
+    }];
+    /// A member that is refused gets the same answer.
+    LWSilentOutput *output = [self connect:self.kitchen to:self.destination];
+    [self.destination toggleReceiver:[[LWAirPlayReceiver alloc] initWithIdentifier:@"mac" name:@"Mac" host:@"example.invalid" port:7000 model:@"Mac16,11" manufacturer:@""]];
+    [output answer:[self error:LWAirPlayOutputErrorPairingRefused]];
+    XCTAssertEqualObjects(self.failures.lastObject, @(LWAirPlayFailureRejectedByMac));
+}
+
 - (void)testFailedMemberLeavesGroupPlaying {
     LWSilentOutput *output = [self connect:self.kitchen to:self.destination];
     [self.destination toggleReceiver:self.office];

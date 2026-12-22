@@ -24,8 +24,12 @@ typedef NS_ENUM(NSInteger, LWAirPlaySearch) {
 
 /// Why the listener is not hearing the speaker they expected.
 typedef NS_ENUM(NSInteger, LWAirPlayFailure) {
-    /// The speaker answered and refused.
+    /// The speaker answered and refused. Nothing says which of its settings is the cause.
     LWAirPlayFailureRejected,
+    /// A Mac refused. Its AirPlay Receiver settings decide who may connect.
+    LWAirPlayFailureRejectedByMac,
+    /// A HomePod or an Apple TV refused. The Home app decides who may connect.
+    LWAirPlayFailureRejectedByHome,
     /// The speaker could not be reached or the connection could not be completed.
     LWAirPlayFailureConnection,
     /// A group member could not be removed and keeps playing.

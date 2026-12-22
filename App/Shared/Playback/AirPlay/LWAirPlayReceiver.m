@@ -39,6 +39,17 @@
     return self;
 }
 
+// MARK: - Access
+
+// Only Apple's own devices leave the manufacturer empty. Mac models read `Mac16,11`, `MacBookPro18,1`
+// or `iMac21,1`.
+- (LWAirPlayAccessControl)accessControl {
+    if (self.manufacturer.length > 0) return LWAirPlayAccessControlUnknown;
+    if ([self.model containsString:@"Mac"]) return LWAirPlayAccessControlMac;
+    if ([self.model hasPrefix:@"AudioAccessory"] || [self.model hasPrefix:@"AppleTV"]) return LWAirPlayAccessControlHome;
+    return LWAirPlayAccessControlUnknown;
+}
+
 // MARK: - Appearance
 
 - (NSString *)symbolName {

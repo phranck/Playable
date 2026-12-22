@@ -7,6 +7,16 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// What keeps a sender out when a receiver refuses to pair. Each kind has its own setting.
+typedef NS_ENUM(NSInteger, LWAirPlayAccessControl) {
+    /// Not an Apple device, or it did not say what it is.
+    LWAirPlayAccessControlUnknown,
+    /// A Mac, whose AirPlay Receiver starts out open to its own Apple Account only.
+    LWAirPlayAccessControlMac,
+    /// A HomePod or an Apple TV, whose access is set in the Home app.
+    LWAirPlayAccessControlHome
+};
+
 /// One AirPlay speaker, as the browser found it on the network.
 @interface LWAirPlayReceiver : NSObject <NSCopying>
 
@@ -58,6 +68,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Whether the AirPlay service carrying the manufacturer has been resolved.
 @property (nonatomic, readonly, getter=isFullyDescribed) BOOL fullyDescribed;
+
+/// Where its owner decides who may play to it.
+@property (nonatomic, readonly) LWAirPlayAccessControl accessControl;
 
 /// The SF Symbol that draws it, such as `homepod.mini.fill`.
 @property (nonatomic, readonly) NSString *symbolName;

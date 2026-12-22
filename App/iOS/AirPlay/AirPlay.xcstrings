@@ -30,6 +30,93 @@
         }
       }
     },
+    "%@ doesn’t let Playable connect. On that Mac, open System Settings > General > AirDrop & Continuity. Under “AirPlay Receiver”, allow AirPlay for “Anyone on the Same Network” and turn off the password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ lässt Playable nicht zu. Öffne auf dem Mac Systemeinstellungen > Allgemein > AirDrop & Integration. Stell dort unter „AirPlay-Empfänger“ den Punkt „AirPlay erlauben für“ auf „Alle im selben Netzwerk“ und schalte das Passwort aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ no permite que Playable se conecte. En ese Mac, abre Ajustes del Sistema > General > AirDrop y Continuidad. En «Receptor AirPlay», permite AirPlay para «Todas las personas en la misma red» y desactiva la contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ n’autorise pas Playable à se connecter. Sur ce Mac, ouvrez Réglages Système > Général > AirDrop et Continuité. Sous « Récepteur AirPlay », autorisez AirPlay pour « Toute personne sur le même réseau » et désactivez le mot de passe."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@, Playable’ın bağlanmasına izin vermiyor. O Mac’te Sistem Ayarları > Genel > AirDrop ve Süreklilik bölümünü açın. “AirPlay Alıcı” altında AirPlay’e “Aynı Ağda Herhangi Biri” için izin verin ve parolayı kapatın."
+          }
+        }
+      }
+    },
+    "%@ only accepts certain people or asks for a code. You can change this in the Home app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ lässt nur bestimmte Personen zu oder verlangt einen Code. Ändern lässt sich das in der Home-App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ solo acepta a determinadas personas o pide un código. Puedes cambiarlo en la app Casa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ n’accepte que certaines personnes ou demande un code. Vous pouvez modifier ce réglage dans l’app Maison."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ yalnızca belirli kişileri kabul ediyor veya kod istiyor. Bunu Ev uygulamasında değiştirebilirsiniz."
+          }
+        }
+      }
+    },
+    "%@ refused the connection. It may need a password or accept only certain devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ hat die Verbindung abgelehnt. Vielleicht ist ein Passwort nötig, oder es sind nur bestimmte Geräte erlaubt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ ha rechazado la conexión. Puede que necesite una contraseña o que solo acepte determinados dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ a refusé la connexion. Un mot de passe est peut-être nécessaire, ou seuls certains appareils sont acceptés."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%@ bağlantıyı reddetti. Parola gerekiyor veya yalnızca belirli aygıtlar kabul ediliyor olabilir."
+          }
+        }
+      }
+    },
     "AirPlay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -519,35 +606,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Hoparlör araması başarısız oldu."
-          }
-        }
-      }
-    },
-    "The speaker refused the connection." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Der Lautsprecher hat die Verbindung abgelehnt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "El altavoz ha rechazado la conexión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "L’enceinte a refusé la connexion."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Hoparlör bağlantıyı reddetti."
           }
         }
       }
