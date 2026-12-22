@@ -11,7 +11,7 @@ static const CGFloat LWCompactHeight = 61;
 static const CGFloat LWCompactCover = 42;
 /// Half the two gaps on each side of the small cover.
 static const CGFloat LWCompactInset = 10;
-/// Mockup 01 reserves this width for ten bars.
+/// Mockup 01 reserves this width for the mini player analyzer.
 static const CGFloat LWCompactMeter = 66;
 /// Each trailing transport in the mini player gets an independent touch region.
 static const CGFloat LWCompactSlot = 51;
@@ -33,7 +33,7 @@ static const CGFloat LWClockBottom = 156;
 static const CGFloat LWBaseHeight = 184;
 /// Extra height for the live meter or connection state.
 static const CGFloat LWStatusHeight = 70;
-/// The sixteen bars leave even space on the left and right.
+/// The full player leaves equal insets on both sides of the analyzer.
 static const CGFloat LWMeterInset = 32;
 /// The meter leaves headroom for marks above a loud band.
 static const CGFloat LWMeterTop = 13;

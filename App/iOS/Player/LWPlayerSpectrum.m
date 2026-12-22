@@ -3,12 +3,12 @@
 #import "LWSpectrumLevels.h"
 #import "LWCatalogViewController.h"
 
-/// The two reference displays show ten and sixteen groups from the same 64 bands.
-static const NSUInteger LWCompactBands = 10;
-/// The full player has room for finer frequency groups.
-static const NSUInteger LWFullBands = 16;
-/// Equal widths for the bar and gap keep both layouts evenly spaced.
-static const CGFloat LWBarShare = 0.5;
+/// The mini player groups three or four adjacent FFT bands per bar.
+static const NSUInteger LWCompactBands = 20;
+/// The full player groups each pair of FFT bands into one bar.
+static const NSUInteger LWFullBands = 32;
+/// Reserve `52%` of each slot for the gap so both meters keep their spacing at double density.
+static const CGFloat LWBarShare = 0.48;
 /// A full-scale transient falls to zero in `125 ms` when silent windows follow.
 static const CGFloat LWBarFallPerSecond = 8;
 /// Allow a sustained tone to span the nominal `100 ms` tap interval plus scheduling jitter.

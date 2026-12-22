@@ -959,6 +959,13 @@ static const NSInteger kPlaylistOK = 200;
     return @[mini, full];
 }
 
+/// Each synthetic window supplies the full FFT input to both players.
+static const NSUInteger LWAnalyzerBandCount = 64;
+/// The mini player groups three or four adjacent input bands per column.
+static const NSUInteger LWMiniGroupCount = 20;
+/// Each full player column represents a pair of adjacent input bands.
+static const NSUInteger LWFullGroupCount = 32;
+
 /**
  Builds a complete FFT window with isolated readings at opposite ends of the spectrum.
  @param low Normalized transient in the lowest band.
@@ -966,15 +973,13 @@ static const NSInteger kPlaylistOK = 200;
  @returns A window with silence in every intervening band, including entire display groups.
  */
 static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
-    /// Both layouts group the same `64` input bands.
-    const NSUInteger bandCount = 64;
     NSMutableArray<NSNumber *> *samples = [NSMutableArray arrayWithObject:low];
-    while (samples.count < bandCount - 1) [samples addObject:@0];
+    while (samples.count < LWAnalyzerBandCount - 1) [samples addObject:@0];
     [samples addObject:high];
     return samples;
 }
 
-/// The painted columns and intervening gaps share each slot equally in both styles.
+/// Each style preserves the XR gaps and touch areas while showing a distinct peak in every column.
 - (void)testAnalyzerColumnWidthsAndTouchAreas {
     /// The hit regions include all gaps and the vertical padding of the mini player.
     const CGSize miniTouch = CGSizeMake(66, 61);
@@ -984,20 +989,35 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
     XCTAssertNotNil(self.player.latest.spectrumHandler);
     if (!self.player.latest.spectrumHandler) return;
-    self.player.latest.spectrumHandler(LWAnalyzerWindow(@1, @1));
+    /// A rising ramp identifies each group by its loudest input, including uneven groups in the mini player.
+    NSMutableArray<NSNumber *> *ramp = [NSMutableArray arrayWithCapacity:LWAnalyzerBandCount];
+    for (NSUInteger band = 1; band <= LWAnalyzerBandCount; band++) [ramp addObject:@((double)band / LWAnalyzerBandCount)];
+    self.player.latest.spectrumHandler(ramp);
     for (NSNumber *style in @[@(LWSpectrumStyleFromTheFloor), @(LWSpectrumStyleFromTheMiddle)]) {
         self.player.spectrumStyle = style.integerValue;
         for (LWPlayerPanel *panel in players) {
-            /// Use the actual grouped frame rather than the number of source bands.
+            /// Each panel groups the same ramp independently inside its own touch area.
             LWPlayerSpectrum *meter = panel.spectrum;
-            CGSize touch = panel == players.firstObject ? miniTouch : fullTouch;
+            BOOL mini = panel == players.firstObject;
+            CGSize touch = mini ? miniTouch : fullTouch;
+            NSUInteger groups = mini ? LWMiniGroupCount : LWFullGroupCount;
+            /// XR dimensions in points, independent of the drawing constants.
+            CGFloat width = mini ? 1.584 : 4.71;
+            CGFloat gap = mini ? 1.716 : 5.1025;
+            CGFloat slot = touch.width / groups;
             XCTAssertTrue(CGSizeEqualToSize(meter.bounds.size, touch));
-            XCTAssertGreaterThan(meter.bands.count, 1U);
-            CGFloat slot = touch.width / meter.bands.count;
+            XCTAssertEqual(meter.bands.count, groups);
             for (NSUInteger index = 0; index < meter.bands.count; index++) {
+                /// The last input in each group is the only one with the expected peak.
+                NSUInteger lastBand = (index + 1) * LWAnalyzerBandCount / groups;
+                XCTAssertEqualWithAccuracy(meter.bands[index].doubleValue, (double)lastBand / LWAnalyzerBandCount, tolerance);
                 /// Centering every column also checks both outside margins.
                 CGRect column = [meter columnAtIndex:index];
-                XCTAssertEqualWithAccuracy(CGRectGetWidth(column), slot / 2, tolerance);
+                XCTAssertEqualWithAccuracy(CGRectGetWidth(column), width, tolerance);
+                if (index > 0) {
+                    CGRect previous = [meter columnAtIndex:index - 1];
+                    XCTAssertEqualWithAccuracy(CGRectGetMinX(column) - CGRectGetMaxX(previous), gap, tolerance);
+                }
                 XCTAssertEqualWithAccuracy(CGRectGetMidX(column), index * slot + slot / 2, tolerance);
                 XCTAssertEqualWithAccuracy(CGRectGetMidY(column), touch.height / 2, tolerance);
             }
@@ -1103,8 +1123,8 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     /// A narrow peak at the last input band must reach both displays.
     NSArray<NSNumber *> *samples = LWAnalyzerWindow(@0, @1);
     deliver(samples);
-    XCTAssertEqual(mini.spectrum.bands.count, 10U);
-    XCTAssertEqual(full.spectrum.bands.count, 16U);
+    XCTAssertEqual(mini.spectrum.bands.count, LWMiniGroupCount);
+    XCTAssertEqual(full.spectrum.bands.count, LWFullGroupCount);
     XCTAssertEqualObjects(mini.spectrum.bands.lastObject, @1);
     XCTAssertEqualObjects(full.spectrum.bands.lastObject, @1);
     XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheFloor);
