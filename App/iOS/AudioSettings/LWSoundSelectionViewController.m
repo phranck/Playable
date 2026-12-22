@@ -177,7 +177,7 @@ UIView *LWAudioPreviewRow(UIButton *button, LWAudioSettingsPreferences *preferen
         [mark setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [mark setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         /// Choosing a row never starts the preview or dismisses the page.
-        UIButton *choice = LWAudioButton(@[label, mark], sound ? 40 : 54, [UIAction actionWithHandler:^(__kindof UIAction *action) {
+        UIButton *choice = LWAudioButton(@[label, mark], sound ? 44 : 54, [UIAction actionWithHandler:^(__kindof UIAction *action) {
             [owner chooseIndex:index];
         }]);
         choice.accessibilityIdentifier = sound ? sound.fileName : self.modes[index].stringValue;
