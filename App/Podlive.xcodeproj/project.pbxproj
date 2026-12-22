@@ -439,6 +439,10 @@
 		DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Account/Account.xcstrings,
+				Account/LWAccountForm.m,
+				Account/LWAccountSession.m,
+				Account/LWAccountViewController.m,
 				Catalog/Localizable.xcstrings,
 				Catalog/LWArtworkLoader.m,
 				Catalog/LWArtworkMetrics.m,
