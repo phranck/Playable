@@ -13,6 +13,23 @@ static const CGFloat LWMessageSymbolSize = 46;
 
 @implementation LWCatalogMessageView
 
++ (NSString *)favoriteFailure {
+    return NSLocalizedString(@"Couldn’t save favorites.", @"Pending choices remain visible until retry");
+}
+
++ (UIButton *)retryButtonWithTarget:(id)target action:(SEL)action {
+    /// VoiceOver reads the explanation and action as one control.
+    UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
+    config.title = NSLocalizedString(@"Try Again", @"Retry catalog load");
+    config.subtitle = self.favoriteFailure;
+    config.subtitleLineBreakMode = NSLineBreakByWordWrapping;
+    config.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
+    /// A target action lets the caller retry even when the last favorite is gone.
+    UIButton *retry = [UIButton buttonWithConfiguration:config primaryAction:nil];
+    [retry addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+    return retry;
+}
+
 - (instancetype)initWithMessage:(LWCatalogMessage)message target:(id)target action:(SEL)action {
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
@@ -51,6 +68,18 @@ static const CGFloat LWMessageSymbolSize = 46;
         case LWCatalogMessageEmpty:
             symbol = @"square.grid.2x2";
             title.text = NSLocalizedString(@"No Podcasts", @"Empty catalog");
+            break;
+        case LWCatalogMessageNoFavorites:
+            symbol = @"hand.thumbsup";
+            title.text = NSLocalizedString(@"No Favorites Yet", @"Empty favorites tab");
+            detail.text = NSLocalizedString(@"Tap the thumb to follow a podcast.", @"How to add favorites");
+            button.title = NSLocalizedString(@"All Podcasts", @"Switch to the full catalog");
+            break;
+        case LWCatalogMessageNoResults:
+            symbol = @"magnifyingglass";
+            title.text = NSLocalizedString(@"No Results", @"No podcast matches the search");
+            detail.text = NSLocalizedString(@"Try a different search term.", @"Empty search explanation");
+            button.title = NSLocalizedString(@"Clear Search", @"Restore the full catalog");
             break;
         case LWCatalogMessageNoLive:
             symbol = @"dot.radiowaves.left.and.right";

@@ -13,6 +13,10 @@
 
 @interface LWUserManager (CatalogTesting)
 - (instancetype)initSingleton;
+#if TARGET_OS_IOS
+/// Enter immediately after Parse has replaced the old listener with a local guest.
+- (void)startGuestAfterLogout:(PFUser *)guest signedOut:(dispatch_block_t)signedOut completion:(dispatch_block_t)done;
+#endif
 @end
 
 @interface LWLiveQueryClient (CatalogTesting)
@@ -26,22 +30,70 @@
 @property (nonatomic) NSInteger saves;
 @property (nonatomic) NSInteger fetches;
 @property (nonatomic) NSInteger queuedSaves;
+/// Delay a single save until the test supplies an explicit result.
+@property (nonatomic) BOOL deferSave;
+/// Captures only local fixture requests, never a Parse network task.
+@property (nonatomic, copy) PFBooleanResultBlock reply;
 @property (nonatomic, strong) NSError *saveError;
 /// Simulates an unavailable subscription refresh for a guest with a server ID. Defaults to `nil`.
 @property (nonatomic, strong) NSError *fetchError;
+/// A local provider identity shared only by fixtures representing the same automatic guest.
+@property (nonatomic, copy) NSString *anonymousID;
+/// Optional server snapshot returned after Parse replays a removal on a missing field.
+@property (nonatomic, copy) NSArray<NSString *> *fetchedChannels;
+#if TARGET_OS_IOS
+/// Parse forwards these accessors only after initialization. The fixture keeps all three fields in memory.
+@property (nonatomic, strong) NSString *username;
+/// An isolated value supplied by the test and never sent to Parse.
+@property (nonatomic, strong) NSString *password;
+/// An isolated registration address.
+@property (nonatomic, strong) NSString *email;
+/// The test controls when Parse finishes converting a guest to a registered listener.
+@property (nonatomic, copy) PFBooleanResultBlock signupReply;
+#endif
 @end
 
 @implementation LWFixtureUser
-@synthesize saves, fetches, queuedSaves, saveError, fetchError;
+@synthesize saves, fetches, queuedSaves, saveError, fetchError, deferSave, reply, anonymousID, fetchedChannels;
+
+#if TARGET_OS_IOS
+@synthesize signupReply, username, password, email;
+
+/// Parse strips the anonymous link as soon as the registration name is set.
+- (void)setUsername:(NSString *)value {
+    username = value;
+    self.anonymousID = nil;
+}
+
+/// Accept credentials only on the instance that actually reaches the signup call.
+- (void)signUpInBackgroundWithBlock:(PFBooleanResultBlock)block {
+    self.signupReply = block;
+}
+#endif
+
+/// The fixture has no external authentication providers or Parse session.
+- (BOOL)isLinkedWithAuthType:(NSString *)authType {
+    return [authType isEqualToString:@"anonymous"] && self.anonymousID.length > 0;
+}
+
+/// Return the provider shape used by Parse's local automatic user.
+- (NSMutableDictionary *)authData {
+    return self.anonymousID ? [@{@"anonymous": @{@"id": self.anonymousID}} mutableCopy] : NSMutableDictionary.new;
+}
 
 
 - (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
     self.saves++;
-    if (!self.saveError) self.objectId = @"fixture-guest";
+    if (self.deferSave) {
+        self.reply = block;
+        return;
+    }
+    if (!self.saveError && !self.objectId) self.objectId = @"fixture-guest";
     block(!self.saveError, self.saveError);
 }
 - (void)fetchInBackgroundWithBlock:(PFObjectResultBlock)block {
     self.fetches++;
+    if (!self.fetchError && self.fetchedChannels) self[kChannelsKeyPath] = self.fetchedChannels;
     block(self.fetchError ? nil : self, self.fetchError);
 }
 - (BFTask<NSNumber *> *)saveEventually {
@@ -50,17 +102,116 @@
 }
 @end
 
+#if TARGET_OS_IOS
+/// Exercise Parse's local installation fields without consulting the device installation or its transport.
+@interface LWFixtureInstallation : PFInstallation
+/// Number of explicit clears, independent of how often the installation is saved.
+@property (nonatomic) NSInteger clears;
+/// Number of attempted writes to the simulated installation store.
+@property (nonatomic) NSInteger writes;
+/// Owner and channels from the last successful write, independent of later local edits.
+@property (nonatomic, copy) NSString *storedUserID;
+/// A copy distinguishes a persisted empty list from an absent field.
+@property (nonatomic, copy) NSArray<NSString *> *storedChannels;
+/// An injected write failure leaves the prior snapshot untouched.
+@property (nonatomic, strong) NSError *failure;
+@end
+
+@implementation LWFixtureInstallation
+@synthesize clears, writes, storedUserID, storedChannels, failure;
+
+/// Read the SDK field directly because the offline test has no dynamic Parse property forwarding.
+- (NSArray<NSString *> *)channels {
+    return self[kChannelsKeyPath];
+}
+
+/// Count an explicit empty array as a request to drop subscriptions.
+- (void)setChannels:(NSArray<NSString *> *)channels {
+    if (channels && !channels.count) self.clears++;
+    [super setChannels:channels];
+}
+
+/// Capture exactly the fields that the session submits for persistence.
+- (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
+    self.writes++;
+    if (!self.failure) {
+        self.storedUserID = [self[kUserKeyPath] objectId];
+        self.storedChannels = self.channels;
+    }
+    if (block) block(!self.failure, self.failure);
+}
+@end
+#endif
+
 @interface LWFixtureSession : LWUserManager
 @property (nonatomic, strong) LWFixtureUser *guest;
 @property (nonatomic) NSInteger resets;
+/// A local sign-out can succeed before the server rejects token revocation.
+@property (nonatomic, strong) LWFixtureUser *nextGuest;
+/// The result of remote revocation, independent of the local replacement.
+@property (nonatomic, strong) NSError *logoutError;
+#if TARGET_OS_IOS
+/// In-memory push state with its own simulated persistence.
+@property (nonatomic, strong) LWFixtureInstallation *installation;
+/// Counts reads to catch installation access during ordinary foreground initialization.
+@property (nonatomic) NSUInteger installationReads;
+/// A pending login cannot change the active user until the test supplies a response.
+@property (nonatomic, copy) PFUserResultBlock loginReply;
+/// The identity that Parse sees when logout actually starts.
+@property (nonatomic, strong) PFUser *logoutListener;
+#endif
 @end
 
 @implementation LWFixtureSession
 - (PFUser *)currentUser { return self.guest; }
 - (void)resetAutomaticUser:(LWSessionHandler)completion {
     self.resets++;
-    completion(nil);
+#if TARGET_OS_IOS
+    self.logoutListener = self.currentUser;
+#endif
+    if (self.nextGuest) self.guest = self.nextGuest;
+    completion(self.logoutError);
 }
+#if TARGET_OS_IOS
+/// Every installation operation must go through this detached object.
+- (PFInstallation *)currentInstallation {
+    self.installationReads++;
+    if (!self.installation) self.installation = [[LWFixtureInstallation alloc] initWithClassName:PFInstallation.parseClassName];
+    return self.installation;
+}
+
+/**
+ Builds the installation reference directly because the offline session has no Parse subclass registry.
+ @param objectID The confirmed listener's nonempty server ID.
+ @return A separate fixture user with only the supplied ID.
+ */
+- (PFUser *)installationUserReferenceWithID:(NSString *)objectID {
+    /// The installation must never retain the active listener or its pending changes.
+    LWFixtureUser *reference = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    reference.objectId = objectID;
+    return reference;
+}
+
+/// Hold the SDK callback so the test can simulate a login or a rejected password.
+- (void)authenticateUsername:(NSString *)username password:(NSString *)password completion:(PFUserResultBlock)completion {
+    self.loginReply = completion;
+}
+
+/**
+ Models PFCurrentUserController assigning the saved user before Parse delivers the Boolean callback.
+ @param local The guest with the outstanding request.
+ @return The replacement that the SDK has already made current.
+ */
+- (LWFixtureUser *)installSavedGuestBeforeReply:(LWFixtureUser *)local {
+    /// A retry can recover a guest with an existing subscription from an earlier request.
+    LWFixtureUser *saved = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    saved.anonymousID = local.anonymousID;
+    saved.objectId = @"saved-guest";
+    saved[kChannelsKeyPath] = @[@"existing"];
+    self.guest = saved;
+    return saved;
+}
+#endif
 @end
 
 /// Accept protocol messages in memory and leave the socket closed throughout the test.
@@ -84,6 +235,8 @@
 @property (nonatomic, strong) LWFixtureClient *client;
 @property (nonatomic, copy) PFQueryArrayResultBlock reply;
 @property (nonatomic) NSInteger requests;
+/// Signals the start of the queued request before its reply is delivered.
+@property (nonatomic, copy) dispatch_block_t onRequest;
 @end
 
 @implementation LWFixtureCatalog
@@ -92,6 +245,7 @@
 - (void)fetchChannels:(PFQueryArrayResultBlock)completion {
     self.requests++;
     self.reply = completion;
+    if (self.onRequest) self.onRequest();
 }
 @end
 
@@ -195,6 +349,575 @@
     XCTAssertEqual(returning.queuedSaves, 1);
 }
 
+/// Search and Favorites read the same identities without changing a different view's scope.
+- (void)testCatalogSearchIgnoresCaseAccentsAndOtherFilters {
+    let show = [self podcast:@"Música" state:@"live" followers:2];
+    let recording = [self podcast:@"Offline" state:@"offline" followers:10];
+    recording[LWChannelFieldCreator] = @"MÜSICA Studio";
+    [self.catalog refreshWithCompletion:nil];
+    [self answer:@[recording, show] error:nil];
+    self.catalog.session.guest[kChannelsKeyPath] = @[show.objectId];
+    self.catalog.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
+    self.catalog.searchTerm = @" studio ";
+    XCTAssertNil([self.catalog channelWithId:recording.objectId]);
+    let results = [self.catalog channelsMatchingSearchTerm:@"  mUSicA\n" favoriteIDs:nil];
+    XCTAssertEqual(results[@(LWChannelSectionLive)].firstObject, [self.catalog loadedChannelWithId:show.objectId]);
+    XCTAssertEqual(results[@(LWChannelSectionOffline)].firstObject, [self.catalog loadedChannelWithId:recording.objectId]);
+    let cleared = [self.catalog channelsMatchingSearchTerm:@"  " favoriteIDs:nil];
+    XCTAssertEqualObjects(results, cleared);
+    XCTAssertEqualObjects(self.catalog.searchTerm, @"studio");
+    XCTAssertEqual(self.catalog.channelFilterCriteria, LWChannelFilterCriteriaSubscribed);
+    XCTAssertEqual(self.catalog.channelsForCurrentFilterCriteria[@(LWChannelSectionOffline)].count, 0u);
+}
+
+/// Restart from an isolated preference suite with a new instance of the same anonymous listener.
+- (void)testPendingFavoritesSurviveGuestRelaunchAndRetry {
+    let suite = [@"LWPodcastFavoritesTests." stringByAppendingString:NSUUID.UUID.UUIDString];
+    let defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    let session = self.catalog.session;
+    session.guest.objectId = @"saved-guest";
+    session.guest.saveError = self.offline;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"offline" followers:7]];
+    @autoreleasepool {
+        let first = [[LWPodcastFavorites alloc] initWithUsers:session defaults:defaults];
+        [first toggleChannel:show];
+        XCTAssertEqualObjects(first.saveError, self.offline);
+        XCTAssertTrue(first.hasPendingChanges);
+        XCTAssertTrue([first.channelIDs containsObject:show.channelId]);
+    }
+    session.guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    session.guest.objectId = @"saved-guest";
+    session.guest.saveError = self.offline;
+    let restored = [[LWPodcastFavorites alloc] initWithUsers:session defaults:[[NSUserDefaults alloc] initWithSuiteName:suite]];
+    [restored reload];
+    XCTAssertTrue([restored.channelIDs containsObject:show.channelId]);
+    XCTAssertEqualObjects(restored.saveError, self.offline);
+    session.guest.saveError = nil;
+    [restored retry];
+    [restored retry];
+    XCTAssertEqual(session.guest.saves, 2);
+    XCTAssertTrue([session.guest isSubscribedToChannel:show]);
+    XCTAssertFalse(restored.hasPendingChanges);
+    XCTAssertNil(restored.saveError);
+    let returning = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    returning.objectId = session.guest.objectId;
+    returning[kChannelsKeyPath] = session.guest.channelIds.copy;
+    session.guest = returning;
+    let reopened = [[LWPodcastFavorites alloc] initWithUsers:session defaults:defaults];
+    [reopened reload];
+    XCTAssertEqualObjects(reopened.channelIDs, restored.channelIDs);
+    XCTAssertEqual(returning.saves, 0);
+}
+
+/// Only the last tap survives a delayed failure. An observer can read the same result as details.
+- (void)testFavoriteRetrySendsLatestChoiceAfterOppositeTaps {
+    let guest = self.catalog.session.guest;
+    guest.objectId = @"saved-guest";
+    guest.deferSave = YES;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"offline" followers:7]];
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:self.catalog.session defaults:nil];
+    [favorites toggleChannel:show];
+    [favorites toggleChannel:show];
+    XCTAssertEqual(guest.saves, 1);
+    XCTAssertEqual(favorites.channelIDs.count, 0u);
+    XCTAssertTrue(favorites.hasPendingChanges);
+    let failed = [self expectationForNotification:LWPodcastFavoritesDidChangeNotification object:favorites handler:^BOOL(NSNotification *note) {
+        return favorites.saveError == self.offline && !favorites.channelIDs.count;
+    }];
+    guest.deferSave = NO;
+    guest.reply(NO, self.offline);
+    guest.reply = nil;
+    [self waitForExpectations:@[failed] timeout:3];
+    XCTAssertNil(guest[kChannelsKeyPath]);
+    [favorites retry];
+    XCTAssertEqual(guest.saves, 2);
+    XCTAssertEqual(guest.fetches, 0);
+    XCTAssertEqualObjects(guest.channelIds, @[]);
+    XCTAssertEqual(favorites.channelIDs.count, 0u);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertNil(favorites.saveError);
+    XCTAssertFalse([guest isSubscribedToChannel:show]);
+    XCTAssertEqual(show.followerCount, 7);
+}
+
+/// A save response without a channels array can make Parse replay the merged Remove on nil.
+- (void)testFavoriteRemovalReconcilesAReplayedRemoveWithTheSavedGuest {
+    let guest = self.catalog.session.guest;
+    guest.objectId = @"saved-guest";
+    guest.deferSave = YES;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"offline" followers:7]];
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:self.catalog.session defaults:nil];
+    [favorites toggleChannel:show];
+    [favorites toggleChannel:show];
+    let failed = guest.reply;
+    guest.reply = nil;
+    failed(NO, self.offline);
+    [favorites retry];
+    XCTAssertEqualObjects(guest.channelIds, @[]);
+    XCTAssertTrue(favorites.hasPendingChanges);
+    guest[kChannelsKeyPath] = @[show.channelId];
+    guest.fetchedChannels = @[@"other-device"];
+    let saved = guest.reply;
+    guest.reply = nil;
+    saved(YES, nil);
+    XCTAssertEqual(guest.saves, 2);
+    XCTAssertEqual(guest.fetches, 1);
+    XCTAssertEqualObjects(guest.channelIds, guest.fetchedChannels);
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithArray:guest.fetchedChannels]);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertNil(favorites.saveError);
+}
+
+#if TARGET_OS_IOS
+/**
+ Starts a deferred retry after a lost guest creation response.
+ @param show The pending choice made before the first save succeeds.
+ @returns The selection whose owner is still the unsaved guest.
+ */
+- (LWPodcastFavorites *)retryingGuestFollowing:(LWChannel *)show {
+    let session = self.catalog.session;
+    session.guest.anonymousID = NSUUID.UUID.UUIDString;
+    session.guest.saveError = self.offline;
+    [session startGuestAfterLogout:session.guest signedOut:^{} completion:^{}];
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:session defaults:nil];
+    [favorites toggleChannel:show];
+    XCTAssertEqualObjects(favorites.saveError, self.offline);
+    session.guest.saveError = nil;
+    session.guest.deferSave = YES;
+    [favorites retry];
+    XCTAssertTrue(session.isRecoveringSession);
+    XCTAssertEqual(session.guest.saves, 2);
+    XCTAssertTrue(favorites.hasPendingChanges);
+    XCTAssertNotNil(session.guest.reply);
+    return favorites;
+}
+
+/// The retry authenticates the same anonymous ID on another instance. The original stays unsaved.
+- (void)testGuestRetryTransfersPendingChoiceToConfirmedReplacement {
+    let session = self.catalog.session;
+    let local = session.guest;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"live" followers:2]];
+    let favorites = [self retryingGuestFollowing:show];
+    let saved = [session installSavedGuestBeforeReply:local];
+    [favorites reload];
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:show.channelId]);
+    XCTAssertTrue(favorites.hasPendingChanges);
+    XCTAssertEqual(saved.saves, 0);
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    local.reply(YES, nil);
+    local.reply = nil;
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertNil(local.objectId);
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertFalse(session.isRecoveringSession);
+    XCTAssertNil(session.sessionRecoveryError);
+    XCTAssertEqual(saved.saves, 1);
+    XCTAssertEqualObjects(session.installation.storedUserID, saved.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+    XCTAssertEqualObjects(saved.channelIds, (@[@"existing", show.channelId]));
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithArray:saved.channelIds]);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertNil(favorites.saveError);
+}
+
+/// A new account or a different automatic guest never receives a successful late retry's selection.
+- (void)testGuestRetryCannotTransferFavoritesToLoginOrForeignGuest {
+    for (NSNumber *account in @[@YES, @NO]) {
+        let session = self.catalog.session;
+        let local = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+        session.guest = local;
+        let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"offline" followers:2]];
+        let favorites = [self retryingGuestFollowing:show];
+        let other = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+        other.objectId = @"unrelated";
+        if (!account.boolValue) other.anonymousID = NSUUID.UUID.UUIDString;
+        other[kChannelsKeyPath] = @[@"own"];
+        session.guest = other;
+        if (account.boolValue) [NSNotificationCenter.defaultCenter postNotificationName:LWLogInSuccessNotification object:other];
+        local.reply(YES, nil);
+        local.reply = nil;
+        XCTAssertEqual(session.currentUser, other);
+        XCTAssertFalse(session.isRecoveringSession);
+        XCTAssertNil(session.sessionRecoveryError);
+        XCTAssertEqual(other.saves, 0);
+        XCTAssertNil(session.installation.storedUserID);
+        XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:@"own"]);
+        XCTAssertFalse(favorites.hasPendingChanges);
+        XCTAssertNil(favorites.saveError);
+    }
+}
+
+/// Logout must run against the guest Parse installs before delivering its retry callback.
+- (void)testLogoutInvalidatesGuestRetryBeforeItsReply {
+    let session = self.catalog.session;
+    let local = session.guest;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"live" followers:2]];
+    let favorites = [self retryingGuestFollowing:show];
+    let other = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    other.anonymousID = NSUUID.UUID.UUIDString;
+    other.deferSave = YES;
+    session.nextGuest = other;
+    let signedOut = [self expectationWithDescription:@"Local logout precedes the replacement guest save"];
+    [session logOutInBackgroundWithCompletion:^(NSError *error) {
+        XCTAssertNil(error);
+        XCTAssertEqual(favorites.channelIDs.count, 0u);
+        XCTAssertFalse(favorites.hasPendingChanges);
+        XCTAssertEqual(other.saves, 0);
+        [signedOut fulfill];
+    }];
+    XCTAssertEqual(session.resets, 0);
+    let saved = [session installSavedGuestBeforeReply:local];
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertEqual(session.resets, 0);
+    XCTAssertEqual(other.saves, 0);
+    local.reply(YES, nil);
+    local.reply = nil;
+    [self waitForExpectations:@[signedOut] timeout:3];
+    XCTAssertEqual(session.resets, 1);
+    XCTAssertEqual(session.logoutListener, saved);
+    XCTAssertEqual(session.currentUser, other);
+    XCTAssertEqual(saved.saves, 0);
+    XCTAssertTrue(session.isRecoveringSession);
+    XCTAssertEqual(other.saves, 1);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqual(favorites.channelIDs.count, 0u);
+    other.objectId = @"next-guest";
+    XCTAssertNotNil(other.reply);
+    if (other.reply) other.reply(YES, nil);
+    other.reply = nil;
+    XCTAssertFalse(session.isRecoveringSession);
+    XCTAssertEqual(other.saves, 1);
+    XCTAssertFalse([other isSubscribedToChannel:show]);
+    XCTAssertEqualObjects(session.installation.storedUserID, other.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+}
+
+/// An existing account can start login only after the SDK finishes replacing the anonymous listener.
+- (void)testLoginWaitsForGuestRetryAndKeepsOnlyAccountFavorites {
+    let session = self.catalog.session;
+    let local = session.guest;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"live" followers:2]];
+    let favorites = [self retryingGuestFollowing:show];
+    let account = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    account.objectId = @"account";
+    account[kChannelsKeyPath] = @[@"own"];
+    __block NSUInteger callbacks = 0;
+    [session loginInBackgroundWithUsername:@"fixture" password:@"fixture" success:^(PFUser *user) {
+        XCTAssertEqual(user, account);
+        callbacks++;
+    } failure:^(NSError *error) { XCTFail(@"Unexpected login failure: %@", error); }];
+    XCTAssertNil(session.loginReply);
+    let saved = [session installSavedGuestBeforeReply:local];
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertNil(session.loginReply);
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    local.reply(YES, nil);
+    local.reply = nil;
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertNotNil(session.loginReply);
+    XCTAssertEqual(callbacks, 0u);
+    XCTAssertEqual(saved.saves, 0);
+    XCTAssertEqualObjects(session.installation.storedUserID, saved.objectId);
+    session.guest = account;
+    if (session.loginReply) session.loginReply(account, nil);
+    session.loginReply = nil;
+    XCTAssertEqual(callbacks, 1u);
+    XCTAssertEqual(session.currentUser, account);
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:@"own"]);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqual(account.saves, 0);
+    XCTAssertEqual(saved.saves, 0);
+    XCTAssertEqualObjects(session.installation.storedUserID, account.objectId);
+}
+
+/// The guest must keep its anonymous ID until the SDK has confirmed the instance to register.
+- (void)testSignupWaitsForGuestRetryAndRegistersTheConfirmedGuest {
+    let session = self.catalog.session;
+    let local = session.guest;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"live" followers:2]];
+    let favorites = [self retryingGuestFollowing:show];
+    __block NSUInteger callbacks = 0;
+    [session signupInBackgroundWithUsername:@"fixture" password:@"fixture" email:@"guest@example.invalid" success:^(PFUser *user) {
+        XCTAssertEqual(user, session.currentUser);
+        callbacks++;
+    } failure:^(NSError *error) { XCTFail(@"Unexpected signup failure: %@", error); }];
+    XCTAssertNil(local.signupReply);
+    XCTAssertNil(local.username);
+    XCTAssertNil(local.email);
+    let saved = [session installSavedGuestBeforeReply:local];
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertNil(saved.signupReply);
+    XCTAssertNil(saved.username);
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    local.reply(YES, nil);
+    local.reply = nil;
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertNil(local.signupReply);
+    XCTAssertNotNil(saved.signupReply);
+    XCTAssertEqualObjects(saved.username, @"fixture");
+    XCTAssertEqualObjects(saved.email, @"guest@example.invalid");
+    XCTAssertEqual(saved.saves, 0);
+    XCTAssertEqual(callbacks, 0u);
+    XCTAssertNil(saved.anonymousID);
+    if (saved.signupReply) saved.signupReply(YES, nil);
+    saved.signupReply = nil;
+    XCTAssertEqual(callbacks, 1u);
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertEqual(saved.saves, 1);
+    XCTAssertEqualObjects(favorites.channelIDs, ([NSSet setWithArray:@[@"existing", show.channelId]]));
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqualObjects(session.installation.storedUserID, saved.objectId);
+}
+
+/// Foreground preparation queued during login must fetch the account instead of saving the old guest.
+- (void)testGuestPreparationWaitsForLoginAndResolvesTheCurrentListener {
+    let session = self.catalog.session;
+    let guest = session.guest;
+    guest.anonymousID = @"local";
+    let account = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    account.objectId = @"registered";
+    [session loginInBackgroundWithUsername:@"fixture" password:@"fixture" success:^(PFUser *user) {
+        XCTAssertEqual(user, account);
+    } failure:^(NSError *error) { XCTFail(@"Unexpected login failure: %@", error); }];
+    __block NSUInteger callbacks = 0;
+    [session prepareSessionWithCompletion:^(NSError *error) {
+        XCTAssertNil(error);
+        callbacks++;
+    }];
+    XCTAssertEqual(callbacks, 0u);
+    XCTAssertEqual(guest.saves, 0);
+    XCTAssertNotNil(session.loginReply);
+    session.guest = account;
+    if (session.loginReply) session.loginReply(account, nil);
+    session.loginReply = nil;
+    XCTAssertEqual(callbacks, 1u);
+    XCTAssertEqual(guest.saves, 0);
+    XCTAssertEqual(account.fetches, 1);
+    XCTAssertEqual(session.currentUser, account);
+}
+
+/// The logout callback can submit a login before the new guest's first save has even started.
+- (void)testLoginRequestedAtLogoutWaitsForGuestSaveAndReleasesOnFailure {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    session.guest[kChannelsKeyPath] = @[@"previous"];
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:session defaults:nil];
+    [favorites reload];
+    XCTAssertEqual(favorites.channelIDs.count, 1u);
+    let local = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    local.anonymousID = @"new-guest";
+    local.deferSave = YES;
+    session.nextGuest = local;
+    __block NSUInteger failures = 0;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) {
+        XCTAssertNil(error);
+        XCTAssertEqual(favorites.channelIDs.count, 0u);
+        XCTAssertEqual(local.saves, 0);
+        [session loginInBackgroundWithUsername:@"fixture" password:@"fixture" success:^(PFUser *user) {
+            XCTFail(@"The fixture rejects this login.");
+        } failure:^(NSError *failure) {
+            XCTAssertEqual(failure, self.offline);
+            failures++;
+        }];
+    }];
+    XCTAssertEqual(local.saves, 1);
+    XCTAssertNotNil(local.reply);
+    XCTAssertNil(session.loginReply);
+    let saved = [session installSavedGuestBeforeReply:local];
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertNil(session.loginReply);
+    if (local.reply) local.reply(YES, nil);
+    local.reply = nil;
+    XCTAssertNotNil(session.loginReply);
+    XCTAssertEqualObjects(session.installation.storedUserID, saved.objectId);
+    [session prepareSessionWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    XCTAssertEqual(saved.fetches, 0);
+    if (session.loginReply) session.loginReply(nil, self.offline);
+    session.loginReply = nil;
+    XCTAssertEqual(failures, 1u);
+    XCTAssertEqual(saved.fetches, 1);
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:@"existing"]);
+    XCTAssertEqualObjects(session.installation.storedUserID, saved.objectId);
+}
+
+/// A failed revocation still reports the error while publishing a completed local logout immediately.
+- (void)testRevocationErrorAfterLocalLogoutStartsGuestAndPreservesError {
+    let session = self.catalog.session;
+    session.guest.objectId = @"previous";
+    session.guest[kChannelsKeyPath] = @[@"previous-show"];
+    let installation = [session currentInstallation];
+    installation.channels = @[@"previous-show"];
+    installation[kUserKeyPath] = session.guest;
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:session defaults:nil];
+    [favorites reload];
+    XCTAssertEqual(favorites.channelIDs.count, 1u);
+    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    guest.anonymousID = NSUUID.UUID.UUIDString;
+    guest.deferSave = YES;
+    session.nextGuest = guest;
+    session.logoutError = self.offline;
+    let logout = [self expectationForNotification:LWLogOutNotification object:nil handler:nil];
+    __block NSUInteger callbacks = 0;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) {
+        callbacks++;
+        XCTAssertEqual(error, self.offline);
+        XCTAssertEqual(favorites.channelIDs.count, 0u);
+        XCTAssertTrue(session.isRecoveringSession);
+    }];
+    [self waitForExpectations:@[logout] timeout:3];
+    XCTAssertEqual(callbacks, 1u);
+    XCTAssertEqual(session.installation.clears, 1);
+    XCTAssertEqualObjects(installation.channels, @[]);
+    XCTAssertNil(installation[kUserKeyPath]);
+    XCTAssertEqual(session.currentUser, guest);
+    XCTAssertEqual(guest.saves, 1);
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    guest.objectId = @"next-guest";
+    XCTAssertNotNil(guest.reply);
+    if (guest.reply) guest.reply(YES, nil);
+    guest.reply = nil;
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertFalse(session.isRecoveringSession);
+    XCTAssertNil(session.sessionRecoveryError);
+    XCTAssertEqual(callbacks, 1u);
+    XCTAssertEqual(session.installation.writes, 1);
+    XCTAssertEqualObjects(session.installation.storedUserID, guest.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+}
+
+/// A failed first save still detaches the installation. Retry must bind only the confirmed replacement.
+- (void)testLogoutPersistsClearedChannelsAndRebindsInstallationOnGuestRetry {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    let installation = [session currentInstallation];
+    installation.channels = @[@"previous"];
+    installation[kUserKeyPath] = session.guest;
+    [installation saveInBackgroundWithBlock:nil];
+    XCTAssertEqualObjects(session.installation.storedUserID, @"account");
+    XCTAssertEqualObjects(session.installation.storedChannels, @[@"previous"]);
+    let local = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    local.anonymousID = @"replacement";
+    local.saveError = self.offline;
+    session.nextGuest = local;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    XCTAssertEqual(session.sessionRecoveryError, self.offline);
+    XCTAssertEqual(session.installation.writes, 2);
+    XCTAssertNil(session.installation.storedUserID);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+    local.saveError = nil;
+    local.deferSave = YES;
+    [session retrySessionRecovery];
+    XCTAssertNotNil(local.reply);
+    let saved = [session installSavedGuestBeforeReply:local];
+    XCTAssertNil(session.installation.storedUserID);
+    XCTAssertEqual(session.installation.writes, 2);
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    if (local.reply) local.reply(YES, nil);
+    local.reply = nil;
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertEqual(session.currentUser, saved);
+    XCTAssertEqual(session.installation.writes, 3);
+    XCTAssertEqualObjects(session.installation.storedUserID, saved.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+    XCTAssertEqual(session.installation.clears, 1);
+    XCTAssertEqual(local.saves, 2);
+    XCTAssertEqual(saved.saves, 0);
+}
+
+/// Installation persistence can retry at the next foreground entry without saving the guest twice.
+- (void)testInstallationFailureRetriesOnlyTheAssociationOnForeground {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    guest.anonymousID = @"guest";
+    session.nextGuest = guest;
+    [session currentInstallation];
+    session.installation.failure = self.offline;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    XCTAssertEqual(session.installation.writes, 1);
+    XCTAssertNil(session.installation.storedUserID);
+    XCTAssertNil(session.sessionRecoveryError);
+    session.installation.failure = nil;
+    [session prepareSessionWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    [session prepareSessionWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    XCTAssertEqual(session.installation.writes, 2);
+    XCTAssertEqualObjects(session.installation.storedUserID, guest.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+    XCTAssertEqual(guest.saves, 1);
+    XCTAssertEqual(guest.fetches, 2);
+}
+
+/// A failed local logout leaves both the active listener and the installation intact.
+- (void)testLogoutErrorWithActiveListenerDoesNotStartGuest {
+    let session = self.catalog.session;
+    let account = session.guest;
+    account.objectId = @"active";
+    account[kChannelsKeyPath] = @[@"own"];
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:session defaults:nil];
+    [favorites reload];
+    session.logoutError = self.offline;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:LWLogOutNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        XCTFail(@"The listener is still signed in.");
+    }];
+    __block NSUInteger callbacks = 0;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) {
+        callbacks++;
+        XCTAssertEqual(error, self.offline);
+    }];
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    XCTAssertEqual(callbacks, 1u);
+    XCTAssertEqual(session.installation.clears, 0);
+    XCTAssertEqual(session.installationReads, 0u);
+    XCTAssertEqual(session.currentUser, account);
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:@"own"]);
+    XCTAssertEqual(account.saves, 0);
+    XCTAssertFalse(session.isRecoveringSession);
+}
+
+/// Logout finishes before the new guest receives its ID. Neither save uses a real session.
+- (void)testLogoutKeepsPendingGuestFavoritesAcrossFailureAndIgnoresOldReply {
+    let session = self.catalog.session;
+    let previous = session.guest;
+    previous.objectId = @"previous";
+    previous.deferSave = YES;
+    let show = [LWChannel channelWithObject:[self podcast:@"Local" state:@"live" followers:2]];
+    let favorites = [[LWPodcastFavorites alloc] initWithUsers:session defaults:nil];
+    [favorites toggleChannel:show];
+    XCTAssertTrue([favorites.channelIDs containsObject:show.channelId]);
+    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    guest.deferSave = YES;
+    session.guest = guest;
+    [session startGuestAfterLogout:guest signedOut:^{} completion:^{}];
+    XCTAssertEqual(favorites.channelIDs.count, 0u);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    [favorites toggleChannel:show];
+    XCTAssertEqual(guest.saves, 1);
+    XCTAssertTrue(favorites.hasPendingChanges);
+    guest.reply(NO, self.offline);
+    guest.reply = nil;
+    XCTAssertEqualObjects(favorites.saveError, self.offline);
+    XCTAssertTrue([favorites.channelIDs containsObject:show.channelId]);
+    previous.reply(NO, [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil]);
+    previous.reply = nil;
+    XCTAssertEqualObjects(favorites.saveError, self.offline);
+    guest.deferSave = NO;
+    let recovered = [self expectationForNotification:LWUserSessionRecoveredNotification object:nil handler:nil];
+    [favorites retry];
+    [favorites retry];
+    [self waitForExpectations:@[recovered] timeout:3];
+    XCTAssertEqual(session.currentUser, guest);
+    XCTAssertEqual(session.resets, 0);
+    XCTAssertEqual(guest.saves, 3);
+    XCTAssertEqualObjects(session.installation.storedUserID, guest.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+    XCTAssertTrue([guest isSubscribedToChannel:show]);
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertNil(favorites.saveError);
+}
+#endif
+
 - (void)testFailedFirstLoadThenSuccessfulEmptyList {
     __block NSUInteger callbacks = 0;
     for (NSUInteger i = 0; i < 2; i++) {
@@ -236,6 +959,9 @@
     XCTAssertEqual(callbacks, 2);
     XCTAssertEqual(session.guest.saves, 1);
     XCTAssertEqual(session.guest.fetches, 1);
+#if TARGET_OS_IOS
+    XCTAssertEqual(session.installationReads, 0u);
+#endif
 }
 
 /// An offline first save must offer a retry even though the server never rejected a token.
@@ -275,6 +1001,9 @@
     XCTAssertEqual(guest.saves, 2);
     XCTAssertEqual(guest.fetches, 0);
     XCTAssertEqual(self.catalog.requests, 1);
+#if TARGET_OS_IOS
+    XCTAssertEqual(session.installationReads, 0u);
+#endif
     [self answer:@[] error:nil];
 }
 
@@ -295,6 +1024,111 @@
     XCTAssertEqual(session.guest.fetches, 1);
     XCTAssertEqualObjects(session.guest.objectId, @"returning-guest");
 }
+
+/// A rejection from a public query sent before logout cannot invalidate the next guest.
+- (void)testExpiredCatalogRequestCannotReplaceANewListener {
+    let session = self.catalog.session;
+    session.guest.objectId = @"previous";
+    let rejected = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil];
+#if TARGET_OS_IOS
+    let discarded = [self expectationWithDescription:@"Release the previous listener's waiter without a catalog publication"];
+    [self.catalog refreshWithCompletion:^(NSError *error) {
+        XCTAssertNil(error);
+        [discarded fulfill];
+    }];
+#else
+    [self.catalog refreshWithCompletion:nil];
+#endif
+    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    session.guest = guest;
+#if TARGET_OS_IOS
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:LWCatalogDidFinishLoadingNotification object:self.catalog queue:nil usingBlock:^(NSNotification *note) {
+        XCTFail(@"A discarded response must not update the catalog.");
+    }];
+    self.catalog.reply(nil, rejected);
+    self.catalog.reply = nil;
+    [self waitForExpectations:@[discarded] timeout:3];
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    XCTAssertNil(self.catalog.lastError);
+    XCTAssertEqual(self.catalog.requests, 1);
+#else
+    [self answer:nil error:rejected];
+#endif
+    XCTAssertEqual(session.currentUser, guest);
+    XCTAssertEqual(session.resets, 0);
+    XCTAssertFalse(session.isRecoveringSession);
+}
+
+#if TARGET_OS_IOS
+/// The scene's refresh can arrive before a delayed response for the signed-out account.
+- (void)testNewGuestRefreshCoalescesBehindExpiredRequestWithoutPublishingItsError {
+    let session = self.catalog.session;
+    session.guest.objectId = @"previous";
+    [self.catalog refreshWithCompletion:nil];
+    [self answer:@[[self podcast:@"Visible" state:@"live" followers:1]] error:nil];
+    let visible = self.catalog.liveChannels;
+    __block NSUInteger callbacks = 0;
+    LWCatalogResultHandler completion = ^(NSError *error) {
+        XCTAssertNil(error);
+        XCTAssertEqualObjects(self.catalog.liveChannels.firstObject.name, @"Fresh");
+        callbacks++;
+    };
+    [self.catalog refreshWithCompletion:completion];
+    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    guest.objectId = @"guest";
+    session.guest = guest;
+    [self.catalog refreshWithCompletion:nil];
+    [self.catalog refreshWithCompletion:completion];
+    XCTAssertEqual(self.catalog.requests, 2);
+    let started = [self expectationWithDescription:@"One fresh request for the current guest"];
+    self.catalog.onRequest = ^{ [started fulfill]; };
+    __block NSUInteger publications = 0;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:LWCatalogDidFinishLoadingNotification object:self.catalog queue:nil usingBlock:^(NSNotification *note) {
+        publications++;
+    }];
+    let stale = self.catalog.reply;
+    self.catalog.reply = nil;
+    stale(nil, [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorInvalidSessionToken userInfo:nil]);
+    [self waitForExpectations:@[started] timeout:3];
+    self.catalog.onRequest = nil;
+    XCTAssertEqual(self.catalog.requests, 3);
+    XCTAssertNil(self.catalog.lastError);
+    XCTAssertEqual(self.catalog.liveChannels, visible);
+    XCTAssertEqual(callbacks, 0u);
+    XCTAssertEqual(publications, 0u);
+    XCTAssertEqual(session.resets, 0);
+    [self answer:@[[self podcast:@"Fresh" state:@"live" followers:2]] error:nil];
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    XCTAssertEqual(callbacks, 2u);
+    XCTAssertEqual(publications, 1u);
+    XCTAssertEqual(self.catalog.requests, 3);
+    XCTAssertNil(self.catalog.reply);
+    XCTAssertEqual(session.currentUser, guest);
+}
+
+/// The new guest can fail in its own right. Only that failure should remain, with no automatic loop.
+- (void)testCurrentGuestFailureEndsQueuedRefreshWithoutAnotherRequest {
+    let session = self.catalog.session;
+    session.guest.objectId = @"previous";
+    [self.catalog refreshWithCompletion:nil];
+    [self answer:nil error:self.offline];
+    [self.catalog refreshWithCompletion:nil];
+    session.guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    session.guest.objectId = @"guest";
+    XCTAssertNil(self.catalog.lastError);
+    [self.catalog refreshWithCompletion:nil];
+    let started = [self expectationWithDescription:@"Refresh the new guest after a stale success"];
+    self.catalog.onRequest = ^{ [started fulfill]; };
+    self.catalog.reply(@[[self podcast:@"Stale" state:@"live" followers:1]], nil);
+    [self waitForExpectations:@[started] timeout:3];
+    self.catalog.onRequest = nil;
+    XCTAssertNil(self.catalog.liveChannels);
+    [self answer:nil error:self.offline];
+    XCTAssertEqual(self.catalog.requests, 3);
+    XCTAssertNil(self.catalog.reply);
+    XCTAssertEqual(session.resets, 0);
+}
+#endif
 
 - (void)testFailedGuestRecoveryKeepsTheListAndAllowsAnotherAttempt {
     let session = self.catalog.session;

@@ -19,9 +19,9 @@ NS_ASSUME_NONNULL_BEGIN
  @param channel Current published object for this identity.
  @param favorite Whether this listener follows the podcast.
  @param listen Optional action provider, queried only for a playable podcast.
- @param follow Optional action provider for the current subscription state.
+ @param favorites Shared selection and retry status. A standalone read-only preview passes `nil`.
  */
-- (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite listen:(nullable LWPodcastActionProvider)listen follow:(nullable LWPodcastActionProvider)follow;
+- (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite listen:(nullable LWPodcastActionProvider)listen favorites:(nullable LWPodcastFavorites *)favorites;
 
 @end
 NS_ASSUME_NONNULL_END

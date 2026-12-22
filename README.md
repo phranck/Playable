@@ -50,6 +50,8 @@ Choose the `Podlive` scheme for macOS 15 or later. Podlive uses Swift Package Ma
 
 Choose the `Playable` scheme for iOS 18 or later. Simulator previews and automated tests stay offline. The `PlayableTests` bundle uses isolated fixtures and runs without launching the app.
 
+On iPhone, Search matches podcast names and creators across the whole catalog, ignoring case and accents. Each tab keeps its filter and scroll position. Tap the thumb in podcast details to follow or unfollow as a guest. If a save fails, the thumb still shows your choice. Tap Try Again to save it. Once the guest has a server ID, Playable can also resume pending changes after a restart.
+
 The standard iPhone app uses production and keeps its anonymous guest between launches. Both Debug and Release require a local `App/iOS/Parse.plist` with exactly one entry in the `Backends` array. The entry must contain `ParseApplicationId`, `ParseClientKey` and the exact `ParseServerUrl` value `https://parse-server.podlive.eu/parse`. Git ignores the file. Playable builds without it and leaves the backend inactive if the configuration is missing or invalid.
 
 For live tests, build **Playable Test** with a separate private file containing only the staging entry for `https://parse-server-staging.podlive.eu/parse`. Pass the file and build number to the script. It builds the tracked working files in a private directory and prints the signed app path. The Debug preview uses `work.layered.playable-ios.staging`, keeps its own guest and adds a black S on a yellow circle to the icon. You can install it alongside Playable.

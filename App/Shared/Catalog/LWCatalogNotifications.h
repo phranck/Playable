@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
-/// The manager posts this after each attempt. Read liveChannels and lastError together.
+/// Posted for each published result. A discarded response for a previous listener has no publication.
+/// Read liveChannels and lastError together.
 FOUNDATION_EXPORT NSNotificationName const LWCatalogDidFinishLoadingNotification;
 FOUNDATION_EXPORT NSNotificationName const LWUserUpdatedNotification;
 FOUNDATION_EXPORT NSNotificationName const LWPushNotificationChannelStateUpdated;
