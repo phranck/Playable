@@ -128,6 +128,8 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// The capsule clears the tab bar by 24 pixels at threefold scale in mockups 03, 04 and 06.
 static const CGFloat LWAccessoryGap = 8;
+/// Covers the furthest reach of a badge beyond its cover at the largest badge size.
+static const CGFloat LWBadgeOverhang = 12;
 
 /// One accessory stays above the navigation stacks, including pushed detail pages.
 @interface LWCatalogTabs : UITabBarController <LWLinkPresenting>
@@ -1368,6 +1370,32 @@ static const CGFloat LWAccessoryGap = 8;
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
         return [weakSelf favoriteMenuForChannel:channel];
     }];
+}
+
+/**
+ Keeps the badges whole, because they reach beyond the edge of the cell and the system cuts there.
+ @param path Position of the podcast under the finger.
+ @returns The lifted cell without a background, or `nil` once the cell has scrolled away.
+ */
+- (UITargetedPreview *)previewForItemAtIndexPath:(NSIndexPath *)path {
+    UICollectionViewCell *cell = [self.grid cellForItemAtIndexPath:path];
+    if (!cell.window) return nil;
+    UIPreviewParameters *parameters = UIPreviewParameters.new;
+    parameters.backgroundColor = UIColor.clearColor;
+    parameters.visiblePath = [UIBezierPath bezierPathWithRect:CGRectInset(cell.bounds, -LWBadgeOverhang, -LWBadgeOverhang)];
+    /// The enlarged area is empty around the cover and must not cast a shadow of its own.
+    parameters.shadowPath = UIBezierPath.bezierPath;
+    return [[UITargetedPreview alloc] initWithView:cell parameters:parameters];
+}
+
+- (UITargetedPreview *)collectionView:(UICollectionView *)collectionView contextMenuConfiguration:(UIContextMenuConfiguration *)configuration
+    highlightPreviewForItemAtIndexPath:(NSIndexPath *)indexPath {
+    return [self previewForItemAtIndexPath:indexPath];
+}
+
+- (UITargetedPreview *)collectionView:(UICollectionView *)collectionView contextMenuConfiguration:(UIContextMenuConfiguration *)configuration
+    dismissalPreviewForItemAtIndexPath:(NSIndexPath *)indexPath {
+    return [self previewForItemAtIndexPath:indexPath];
 }
 
 /**
