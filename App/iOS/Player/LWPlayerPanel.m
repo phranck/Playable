@@ -196,6 +196,10 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 @property (nonatomic, strong) UIColor *coverColor;
 /// Reads the same domain as the settings sheet and analyzer switch.
 @property (nonatomic, strong) LWSettingsPreferences *preferences;
+/// Cover, system or neutral color chosen in Settings. Glass receives it as a tint.
+@property (nonatomic, strong) UIColor *surfaceColor;
+/// Backs the mini player from iOS 26 on, absent in the full layout and on earlier systems.
+@property (nonatomic, strong) UIVisualEffectView *glass;
 /// Original ink before UIKit dims inactive controls during a modal presentation.
 @property (nonatomic, strong) UIColor *foreground;
 /// The full controller supplies this action when a favorites selection is available.
@@ -251,6 +255,14 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     _displayedStatus = LWPlayerStatusUndefined;
     _preferences = [[LWSettingsPreferences alloc] initWithDefaults:player.defaults];
     self.layer.cornerCurve = kCACornerCurveContinuous;
+    if (@available(iOS 26.0, *)) {
+        if (expand) {
+            _glass = UIVisualEffectView.new;
+            _glass.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
+            _glass.userInteractionEnabled = NO;
+            [self addSubview:_glass];
+        }
+    }
     _primary = [self button:nil action:@selector(activateTransport)];
     _stopButton = [self button:@"stop.fill" action:@selector(stopPlayback)];
     _stopButton.accessibilityLabel = NSLocalizedStringFromTable(@"Stop", @"Playback", @"Stop live playback");
@@ -294,14 +306,33 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     if (self.preferences.playerColor == LWSettingsPlayerColorDynamic) [self updateColors];
 }
 
+/**
+ Colors the mini player's glass or fills an opaque panel.
+ @param surfaceColor Color that also decides the contrast of all controls.
+ */
+- (void)setSurfaceColor:(UIColor *)surfaceColor {
+    _surfaceColor = surfaceColor;
+    if (!self.glass) {
+        self.backgroundColor = surfaceColor;
+        return;
+    }
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        /// Neutral glass already adapts to Light and Dark without a tint.
+        BOOL neutral = [surfaceColor isEqual:UIColor.secondarySystemGroupedBackgroundColor];
+        effect.tintColor = neutral ? nil : surfaceColor;
+        self.glass.effect = effect;
+    }
+}
+
 /// The round transport reverses the two colors. Retry and compact controls use ordinary ink.
 - (void)updatePrimaryColors {
     /// A failed stream offers a label in place of the large play symbol.
     BOOL circle = !self.expand && self.player.status != LWPlayerStatusEnded;
     self.primary.backgroundColor = circle ? self.foreground : UIColor.clearColor;
-    self.primary.tintColor = circle ? self.backgroundColor : nil;
+    self.primary.tintColor = circle ? self.surfaceColor : nil;
     self.primary.layer.cornerRadius = circle ? LWPrimary / 2 : 0;
-    self.spinner.color = circle ? self.backgroundColor : self.foreground;
+    self.spinner.color = circle ? self.surfaceColor : self.foreground;
 }
 
 /// Both panels follow the system blue in the settings preview and the Mac's cover-only decoration rule.
@@ -321,9 +352,9 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     } else {
         background = UIColor.secondarySystemGroupedBackgroundColor;
     }
-    if ([self.backgroundColor isEqual:background] && [self.foreground isEqual:ink]) return;
+    if ([self.surfaceColor isEqual:background] && [self.foreground isEqual:ink]) return;
     LWCrossfade(self);
-    self.backgroundColor = background;
+    self.surfaceColor = background;
     self.foreground = ink;
     self.tintColor = ink;
     self.title.textColor = ink;
@@ -371,7 +402,8 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
         compact.fullPanel.coverColor = color;
     };
     self.art.clipsToBounds = YES;
-    self.art.layer.cornerRadius = LWCompactInset / 2;
+    /// The round cover follows the end of the capsule, as in the Mac player.
+    self.art.layer.cornerRadius = LWCompactCover / 2;
     [self.open addSubview:self.art];
     [self.open addSubview:self.title];
     self.message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
@@ -550,6 +582,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     CGFloat trailing = width - LWCompactInset;
     BOOL failed = self.player.status == LWPlayerStatusEnded;
     self.layer.cornerRadius = height / 2;
+    self.glass.frame = self.bounds;
     self.stopButton.frame = CGRectMake(trailing - (failed ? 1 : 2) * LWCompactSlot, 0, LWCompactSlot, height);
     CGFloat end = CGRectGetMinX(self.stopButton.frame);
     self.spectrum.frame = CGRectMake(end - LWCompactMeter - LWCompactInset, 0, LWCompactMeter, height);

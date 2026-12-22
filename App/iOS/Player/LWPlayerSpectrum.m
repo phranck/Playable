@@ -5,11 +5,11 @@
 #import <math.h>
 #import <string.h>
 
-/// The mini player groups three or four adjacent FFT bands per bar.
-static const NSUInteger LWCompactBands = 21;
+/// The mini player groups four or five adjacent FFT bands per bar.
+static const NSUInteger LWCompactBands = 14;
 /// The full player shows one FFT band or two adjacent bands per bar.
 enum { LWFullBands = 34 };
-/// Each gap spans `2.6%` of the mini analyzer width.
+/// Each gap spans `3.9%` of the mini analyzer width.
 static const CGFloat LWCompactBarShare = 0.454;
 /// Each gap spans `1.625%` of the full analyzer width.
 static const CGFloat LWFullBarShare = 0.4475;
@@ -33,8 +33,8 @@ static const CGFloat LWBarAlpha = 0.7;
 static const CGFloat LWCenteredOuterAlpha = 0.5;
 /// A silent frame still has a visible baseline.
 static const CGFloat LWMinimumBar = 2;
-/// The small meter fits within the standard touch area.
-static const CGFloat LWCompactHeight = 18;
+/// Loud bars reach most of the cover's height. The rest of the capsule stays a touch area.
+static const CGFloat LWCompactHeight = 34;
 /// Floor marks need visible separation from their bars.
 static const CGFloat LWPeakGap = 2;
 

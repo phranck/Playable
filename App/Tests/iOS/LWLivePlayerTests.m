@@ -249,6 +249,8 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 @property (nonatomic, readonly) UILabel *message;
 @property (nonatomic, readonly) UIActivityIndicatorView *spinner;
 @property (nonatomic, readonly) LWPlayerSpectrum *spectrum;
+/// Background or glass tint, independent of the system version.
+@property (nonatomic, readonly) UIColor *surfaceColor;
 @end
 
 /// Inspect demand and grouped samples without rendering or opening an audio device.
@@ -1005,17 +1007,17 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     LWPlayerPanel *full = players.lastObject;
     /// Keep a reference to the original subscription and the missing-cover presentation.
     UIUpdateLink *link = full.spectrum.updateLink;
-    UIColor *neutral = mini.backgroundColor;
+    UIColor *neutral = mini.surfaceColor;
     /// A passive destination mirrors the same image throughout the preference changes.
     LWArtworkView *mirror = LWArtworkView.new;
     [mini mirrorArtworkIn:mirror panel:full];
     settings.playerColor = LWSettingsPlayerColorDynamic;
-    XCTAssertEqualObjects(full.backgroundColor, neutral);
+    XCTAssertEqualObjects(full.surfaceColor, neutral);
     mini.art.image = LWPlayerTestCover(UIColor.blueColor);
     /// A blue cover needs light text. Every transport except the round primary uses the same ink.
-    UIColor *cover = mini.backgroundColor;
+    UIColor *cover = mini.surfaceColor;
     XCTAssertNotEqualObjects(cover, neutral);
-    XCTAssertEqualObjects(full.backgroundColor, cover);
+    XCTAssertEqualObjects(full.surfaceColor, cover);
     XCTAssertEqualObjects(mini.title.textColor, UIColor.whiteColor);
     settings.tintsPlayerDecorations = YES;
     UIColor *ink = full.clock.textColor;
@@ -1025,17 +1027,17 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertEqualObjects(full.primary.tintColor, cover);
     XCTAssertEqualObjects(full.volume.minimumTrackTintColor, ink);
     for (LWPlayerPanel *panel in players) {
-        XCTAssertEqualObjects(panel.backgroundColor, cover);
+        XCTAssertEqualObjects(panel.surfaceColor, cover);
         XCTAssertEqualObjects(panel.stopButton.tintColor, ink);
         XCTAssertEqualObjects(panel.spectrum.tintColor, ink);
         XCTAssertEqualObjects(panel.message.textColor, ink);
     }
     settings.playerColor = LWSettingsPlayerColorSystem;
-    for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.backgroundColor, UIColor.systemBlueColor);
+    for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.surfaceColor, UIColor.systemBlueColor);
     settings.playerColor = LWSettingsPlayerColorNone;
-    for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.backgroundColor, neutral);
+    for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.surfaceColor, neutral);
     settings.playerColor = LWSettingsPlayerColorDynamic;
-    XCTAssertEqualObjects(full.backgroundColor, cover);
+    XCTAssertEqualObjects(full.surfaceColor, cover);
     XCTAssertEqualObjects(full.clock.textColor, ink);
     XCTAssertEqual(mirror.image, mini.art.image);
     XCTAssertNotNil(link);
@@ -1049,28 +1051,28 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
     [self.player requestIdentifier:self.first.channelId];
     LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ XCTFail(@"Unexpected presentation"); }];
-    UIColor *neutral = mini.backgroundColor;
+    UIColor *neutral = mini.surfaceColor;
     mini.art.image = LWPlayerTestCover(UIColor.redColor);
-    XCTAssertEqualObjects(mini.backgroundColor, neutral);
+    XCTAssertEqualObjects(mini.surfaceColor, neutral);
     settings.playerColor = LWSettingsPlayerColorDynamic;
-    UIColor *first = mini.backgroundColor;
+    UIColor *first = mini.surfaceColor;
     XCTAssertNotEqualObjects(first, neutral);
     LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
     [full loadViewIfNeeded];
-    XCTAssertEqualObjects(full.panel.backgroundColor, first);
+    XCTAssertEqualObjects(full.panel.surfaceColor, first);
     XCTAssertEqualObjects(full.panel.spinner.color, first);
     /// The brighter replacement needs dark text. The retry label must release the inverted circle colors.
     mini.art.image = LWPlayerTestCover(UIColor.yellowColor);
     XCTAssertEqual(full.cover.artwork.image, mini.art.image);
-    XCTAssertNotEqualObjects(mini.backgroundColor, first);
-    XCTAssertEqualObjects(full.panel.backgroundColor, mini.backgroundColor);
+    XCTAssertNotEqualObjects(mini.surfaceColor, first);
+    XCTAssertEqualObjects(full.panel.surfaceColor, mini.surfaceColor);
     XCTAssertEqualObjects(full.panel.clock.textColor, UIColor.blackColor);
     [self.player.latest interrupt];
     XCTAssertEqualObjects(full.panel.primary.tintColor, full.panel.clock.textColor);
     XCTAssertEqualObjects(full.panel.primary.backgroundColor, UIColor.clearColor);
     [self.player stop];
-    XCTAssertEqualObjects(mini.backgroundColor, neutral);
-    XCTAssertEqualObjects(full.panel.backgroundColor, neutral);
+    XCTAssertEqualObjects(mini.surfaceColor, neutral);
+    XCTAssertEqualObjects(full.panel.surfaceColor, neutral);
 }
 
 /// Only real artwork in Dynamic mode lights the entire full player while the same presentation stays open.
@@ -1125,10 +1127,10 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
         XCTAssertEqualObjects(gradient.type, kCAGradientLayerRadial);
         XCTAssertEqualObjects(scroll.backgroundColor, UIColor.clearColor);
         /// The panel already applies the cover saturation and brightness limits.
-        UIColor *panelColor = full.panel.backgroundColor;
+        UIColor *panelColor = full.panel.surfaceColor;
         XCTAssertNotEqualObjects(panelColor, previousPanelColor);
         previousPanelColor = panelColor;
-        XCTAssertEqualObjects(mini.backgroundColor, panelColor);
+        XCTAssertEqualObjects(mini.surfaceColor, panelColor);
         XCTAssertFalse([mini.layer isKindOfClass:CAGradientLayer.class]);
         for (CALayer *layer in mini.layer.sublayers) XCTAssertFalse([layer isKindOfClass:CAGradientLayer.class]);
         XCTAssertGreaterThan(gradient.colors.count, 1U);
@@ -1157,8 +1159,8 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
 
 /// Each synthetic window supplies the full FFT input to both players.
 static const NSUInteger LWAnalyzerBandCount = 64;
-/// The mini player groups three or four adjacent input bands per column.
-static const NSUInteger LWMiniGroupCount = 21;
+/// The mini player groups four or five adjacent input bands per column.
+static const NSUInteger LWMiniGroupCount = 14;
 /// Each full player column represents one input band or two adjacent bands.
 static const NSUInteger LWFullGroupCount = 34;
 /// The first display tick at `32 ms` must show the entire transient in either layout.
@@ -1203,8 +1205,8 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
             CGSize touch = mini ? miniTouch : fullTouch;
             NSUInteger groups = mini ? LWMiniGroupCount : LWFullGroupCount;
             /// XR dimensions in points, independent of the drawing constants.
-            CGFloat width = mini ? 1.426857142857 : 4.132794117647;
-            CGFloat gap = mini ? 1.716 : 5.1025;
+            CGFloat width = mini ? 2.140285714286 : 4.132794117647;
+            CGFloat gap = mini ? 2.574 : 5.1025;
             CGFloat slot = touch.width / groups;
             XCTAssertTrue(CGSizeEqualToSize(meter.bounds.size, touch));
             XCTAssertEqual(meter.bands.count, groups);
