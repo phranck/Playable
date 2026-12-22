@@ -1009,10 +1009,12 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     search.searchField.text = @"STUDIO";
     [self activate:search.searchField page:search event:UIControlEventEditingChanged];
     XCTAssertEqualObjects(search.rows, @[page.rows.firstObject]);
-    /// Turkish lowercases I to a dotless ı.
-    search.searchField.text = @"studıo";
-    [self activate:search.searchField page:search event:UIControlEventEditingChanged];
-    XCTAssertEqualObjects(search.rows, @[page.rows.firstObject]);
+    /// Turkish lowercases I to a dotless ı and capitalizes i to a dotted İ.
+    for (NSString *query in @[@"studıo", @"STUDİO"]) {
+        search.searchField.text = query;
+        [self activate:search.searchField page:search event:UIControlEventEditingChanged];
+        XCTAssertEqualObjects(search.rows, @[page.rows.firstObject], @"%@", query);
+    }
     search.searchField.text = @"absent";
     [self activate:search.searchField page:search event:UIControlEventEditingChanged];
     XCTAssertEqual(search.rows.count, 0u);
