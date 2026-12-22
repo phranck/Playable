@@ -250,24 +250,29 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
  @param outgoing Optional snapshot of the old viewport, absent when UIKit cannot capture it.
  */
 - (void)animateCoversFrom:(NSDictionary<NSString *, NSValue *> *)origins outgoing:(UIView *)outgoing {
-    /// Remove the moving covers from the old picture so each podcast appears only once.
-    UIBezierPath *remaining = [UIBezierPath bezierPathWithRect:(CGRect){CGPointZero, self.grid.bounds.size}];
+    /// A reversal can catch two covers in the same part of the snapshot.
+    CGMutablePathRef cutouts = outgoing ? CGPathCreateMutable() : NULL;
     for (LWPodcastCell *cell in self.grid.visibleCells) {
         NSValue *origin = origins[cell.accessibilityIdentifier];
-        if (origin) {
+        if (origin && cutouts) {
             /// Include overhanging marks in the gap above and to the right of the artwork.
             CGRect cutout = CGRectOffset(origin.CGRectValue, -CGRectGetMinX(self.grid.frame), -CGRectGetMinY(self.grid.frame));
             cutout = UIEdgeInsetsInsetRect(cutout, UIEdgeInsetsMake(-LWRowGap, 0, 0, -LWGridGap));
-            [remaining appendPath:[UIBezierPath bezierPathWithRect:cutout]];
+            CGPathAddRect(cutouts, NULL, cutout);
         }
         [cell animateFromCoverFrame:origin ? [cell.cover.superview convertRect:origin.CGRectValue fromView:self.view] : CGRectZero];
     }
     if (!outgoing) return;
+    /// Nonzero winding counts overlapping rectangles as one region to remove.
+    CGPathRef viewport = CGPathCreateWithRect((CGRect){CGPointZero, self.grid.bounds.size}, NULL);
+    CGPathRef remaining = CGPathCreateCopyBySubtractingPath(viewport, cutouts, false);
+    CGPathRelease(cutouts);
+    CGPathRelease(viewport);
     /// The noninteractive snapshot sits behind the real cells, clipped to their viewport.
     CAShapeLayer *mask = CAShapeLayer.layer;
     mask.frame = outgoing.bounds;
-    mask.path = remaining.CGPath;
-    mask.fillRule = kCAFillRuleEvenOdd;
+    mask.path = remaining;
+    CGPathRelease(remaining);
     outgoing.layer.mask = mask;
     outgoing.frame = self.grid.frame;
     outgoing.userInteractionEnabled = NO;
@@ -492,13 +497,13 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
  @param rows The complete new ordered list for this segment, possibly empty.
  */
 - (void)replaceRows:(NSArray<LWChannel *> *)rows {
-    /// An unchanged top edge lets a newly live show appear at the beginning.
+    /// A short grid can fit entirely at the top while keeping a list anchor.
     CGFloat offset = self.grid.contentOffset.y;
     /// A removed first item falls through to the next surviving visible podcast.
     NSUInteger destination = NSNotFound;
     /// Preserve fractional scrolling through the top row.
     CGFloat displacement = 0;
-    if (offset > 0) {
+    if (offset > 0 || self.layoutAnchor) {
         for (NSIndexPath *path in self.anchorCandidates) {
             destination = [rows indexOfObject:self.rows[path.item]];
             if (destination == NSNotFound) continue;

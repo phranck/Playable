@@ -20,6 +20,12 @@
  @param motion Policy supplied by the navigation action in the app.
  */
 - (void)switchLayoutWithMotion:(LWViewMotion)motion;
+/**
+ Exercise the snapshot mask without a window or a running display link.
+ @param origins Interrupted cover frames in controller coordinates, keyed by podcast ID.
+ @param outgoing Detached view standing in for the captured viewport.
+ */
+- (void)animateCoversFrom:(NSDictionary<NSString *, NSValue *> *)origins outgoing:(UIView *)outgoing;
 @property (nonatomic, readonly) LWChannelManager *catalog;
 @property (nonatomic, readonly) LWUserManager *users;
 @property (nonatomic, readonly) UICollectionView *grid;
@@ -310,6 +316,42 @@
     }
 }
 
+/// Reversing halfway through a switch must hide both covers wherever their paths overlap.
+- (void)testSnapshotExcludesOverlappingCoversDuringReversal {
+    /// Both layouts use the same reference width and start at the top.
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    LWCatalogViewController *list = [self catalog:@"grid"];
+    [self toggle:list];
+    /// Interpolate the actual second and third covers without waiting for a frame.
+    NSMutableDictionary<NSString *, NSValue *> *origins = NSMutableDictionary.new;
+    for (NSNumber *item in @[@1, @2]) {
+        NSIndexPath *path = [NSIndexPath indexPathForItem:item.integerValue inSection:0];
+        LWPodcastCell *tile = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:path];
+        LWPodcastCell *row = (LWPodcastCell *)[list.grid cellForItemAtIndexPath:path];
+        CGRect start = [tile.cover convertRect:tile.cover.bounds toView:page.view];
+        CGRect end = [row.cover convertRect:row.cover.bounds toView:list.view];
+        CGFloat edge = (start.size.width + end.size.width) / 2;
+        CGRect halfway = CGRectMake((start.origin.x + end.origin.x) / 2, (start.origin.y + end.origin.y) / 2, edge, edge);
+        origins[page.rows[path.item].channelId] = [NSValue valueWithCGRect:halfway];
+    }
+    /// The controller installs the same mask on the outgoing view as on a UIKit snapshot.
+    UIView *snapshot = [[UIView alloc] initWithFrame:page.grid.frame];
+    [page animateCoversFrom:origins outgoing:snapshot];
+    CAShapeLayer *mask = (CAShapeLayer *)snapshot.layer.mask;
+    XCTAssertNotEqual(mask.path, NULL);
+    BOOL evenOdd = [mask.fillRule isEqual:kCAFillRuleEvenOdd];
+    /// Sample each cover alone, their intersection and the empty corner between them.
+    CGRect second = [page.grid convertRect:origins[page.rows[1].channelId].CGRectValue fromView:page.view];
+    CGRect third = [page.grid convertRect:origins[page.rows[2].channelId].CGRectValue fromView:page.view];
+    CGRect overlap = CGRectIntersection(second, third);
+    XCTAssertFalse(CGRectIsEmpty(overlap));
+    XCTAssertFalse(CGPathContainsPoint(mask.path, NULL, CGPointMake(CGRectGetMidX(second), CGRectGetMidY(second)), evenOdd));
+    XCTAssertFalse(CGPathContainsPoint(mask.path, NULL, CGPointMake(CGRectGetMidX(third), CGRectGetMidY(third)), evenOdd));
+    XCTAssertFalse(CGPathContainsPoint(mask.path, NULL, CGPointMake(CGRectGetMidX(overlap), CGRectGetMidY(overlap)), evenOdd),
+                   @"Snapshot shows both covers at %@", NSStringFromCGRect(overlap));
+    XCTAssertTrue(CGPathContainsPoint(mask.path, NULL, CGPointMake(CGRectGetMidX(second), CGRectGetMidY(third)), evenOdd));
+}
+
 /// A short list can show only one full podcast. The first column is a different podcast after switching.
 - (void)testQuickRoundTripKeepsTheMiddleColumnAnchorAndCancelsTravelOnFilterChange {
     LWCatalogViewController *page = [self catalog:@"grid"];
@@ -354,6 +396,57 @@
     [page switchLayoutWithMotion:LWViewMotionFade];
     XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:first]);
     XCTAssertEqualObjects([page.grid cellForItemAtIndexPath:first].accessibilityIdentifier, podcast.channelId);
+}
+
+/**
+ Publish a local reorder through the manager while the live filter is selected.
+ @param podcast Live fixture to move below the least followed show.
+ @param page Catalog receiving the new order.
+ */
+- (void)moveToEndOfLiveList:(LWChannel *)podcast onPage:(LWCatalogViewController *)page {
+    /// Only detached objects change before publication.
+    NSArray<LWChannel *> *fresh = [self catalog:@"grid"].rows;
+    fresh[[fresh indexOfObject:podcast]].followerCount = page.rows.lastObject.followerCount - 1;
+    [page.catalog takeFetchedObjects:[fresh valueForKey:@"parseObject"] error:nil];
+    [page.view layoutIfNeeded];
+    XCTAssertEqual(page.rows.lastObject, podcast);
+}
+
+/// A grid that fits cannot express the list's reading position through its scroll offset.
+- (void)testReorderingInAFittingGridKeepsTheListAnchorAtZeroOffset {
+    /// The live grid fits in this viewport while the fifth list row starts below it.
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    page.view.frame = CGRectMake(0, 0, 375, 400);
+    [self toggle:page];
+    [self selectLive:page];
+    /// Charlie starts at the top of the list and shares the first grid row with Bravo.
+    NSIndexPath *second = [NSIndexPath indexPathForItem:1 inSection:0];
+    LWChannel *podcast = page.rows[second.item];
+    XCTAssertEqualObjects(podcast.channelId, @"charlie");
+    page.grid.contentOffset = CGPointMake(0, CGRectGetMinY([page.grid layoutAttributesForItemAtIndexPath:second].frame));
+    [page.grid layoutIfNeeded];
+    [page switchLayoutWithMotion:LWViewMotionMove];
+    XCTAssertLessThanOrEqual(page.grid.contentSize.height, CGRectGetHeight(page.grid.bounds));
+    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    [self moveToEndOfLiveList:podcast onPage:page];
+    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    [self toggle:page];
+    /// A prepared cell may exist offscreen, so check visibility as well as identity.
+    NSIndexPath *last = [NSIndexPath indexPathForItem:page.rows.count - 1 inSection:0];
+    XCTAssertTrue([page.grid.indexPathsForVisibleItems containsObject:last], @"Row %@ outside %@",
+                  NSStringFromCGRect([page.grid layoutAttributesForItemAtIndexPath:last].frame), NSStringFromCGRect(page.grid.bounds));
+    XCTAssertEqualObjects([page.grid cellForItemAtIndexPath:last].accessibilityIdentifier, podcast.channelId);
+}
+
+/// A fresh filter has no layout anchor, so a newly leading show must stay at the top.
+- (void)testReorderingAtTheTopWithoutAnAnchorShowsTheNewLeader {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    [self toggle:page];
+    [self selectLive:page];
+    [self moveToEndOfLiveList:page.rows.firstObject onPage:page];
+    XCTAssertEqual(page.grid.contentOffset.y, 0);
+    XCTAssertEqualObjects([page.grid cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].accessibilityIdentifier,
+                          page.rows.firstObject.channelId);
 }
 
 /// Arrivals have no previous position. Neither reuse nor an offscreen bind can replay their fade.
