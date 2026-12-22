@@ -251,6 +251,8 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 /// Inspect demand and grouped samples without rendering or opening an audio device.
 @interface LWPlayerSpectrum (SpectrumFixture)
 @property (nonatomic, readonly) NSArray<NSNumber *> *bands;
+/// Anchor simulated display ticks to the actual subscription callback without sleeping.
+@property (nonatomic, readonly) NSTimeInterval lastSampleTime;
 /// Floor marks use a slower clock than the bars.
 @property (nonatomic, readonly) LWSpectrumLevels *levels;
 /// Only a subscribed meter can request display updates.
@@ -967,6 +969,8 @@ static const NSUInteger LWAnalyzerBandCount = 64;
 static const NSUInteger LWMiniGroupCount = 21;
 /// Each full player column represents one input band or two adjacent bands.
 static const NSUInteger LWFullGroupCount = 34;
+/// The first display tick at `32 ms` must show the entire transient in either layout.
+static const NSTimeInterval LWAnalyzerRise = 0.032;
 
 /**
  Builds a complete FFT window with isolated readings at opposite ends of the spectrum.
@@ -995,6 +999,9 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     NSMutableArray<NSNumber *> *ramp = [NSMutableArray arrayWithCapacity:LWAnalyzerBandCount];
     for (NSUInteger band = 1; band <= LWAnalyzerBandCount; band++) [ramp addObject:@((double)band / LWAnalyzerBandCount)];
     self.player.latest.spectrumHandler(ramp);
+    for (LWPlayerPanel *panel in players) {
+        [panel.spectrum updateWithSamples:nil atTime:panel.spectrum.lastSampleTime + LWAnalyzerRise];
+    }
     for (NSNumber *style in @[@(LWSpectrumStyleFromTheFloor), @(LWSpectrumStyleFromTheMiddle)]) {
         self.player.spectrumStyle = style.integerValue;
         for (LWPlayerPanel *panel in players) {
@@ -1046,15 +1053,17 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
 
 /// A short peak survives several windows in one turn. Quiet groups never borrow another group's peak.
 - (void)testAnalyzerBurstPeaksAndTimedRelease {
-    /// Four consecutive windows model one tap, including the decoder's fading tail.
-    NSArray<NSNumber *> *burst = @[@1, @0.6, @0.36, @0.216];
+    /// The strongest window is inside the burst. The two groups settle toward different levels.
+    NSArray<NSNumber *> *burst = @[@0.6, @1, @0.36, @0.216];
     const NSTimeInterval start = 1;
-    const NSTimeInterval interval = 0.1;
-    const NSTimeInterval halfway = interval / 2;
+    /// Both layouts reach the same peak time even with new audio during the rise.
+    const NSTimeInterval peakTime = start + LWAnalyzerRise;
+    /// After each `40 ms` interval the remaining distance shrinks by the same factor.
+    const NSTimeInterval decay = 0.04;
     /// Even a full-scale floor mark has reached silence after this gap.
     const NSTimeInterval idleGap = 3;
     const CGFloat tolerance = 0.0001;
-    /// A fixed input beside the transient detects pumping between deliveries.
+    /// The two panels receive different numbers of display ticks over the same elapsed time.
     NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
     for (NSNumber *style in @[@(LWSpectrumStyleFromTheFloor), @(LWSpectrumStyleFromTheMiddle)]) {
         self.player.spectrumStyle = style.integerValue;
@@ -1065,24 +1074,47 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
             panel.hidden = NO;
             XCTAssertFalse(meter.updateLink.enabled);
             for (NSNumber *level in burst) [meter updateWithSamples:LWAnalyzerWindow(level, @0.5) atTime:start];
+            XCTAssertTrue(meter.updateLink.enabled);
+            /// The first frame already moves, and quieter windows cannot postpone either peak.
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.25, tolerance);
+            [meter updateWithSamples:LWAnalyzerWindow(burst.lastObject, @0) atTime:start + LWAnalyzerRise / 2];
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.625, tolerance);
+            [meter updateWithSamples:LWAnalyzerWindow(burst.lastObject, @0) atTime:peakTime];
+            [meter updateWithSamples:nil atTime:peakTime];
             XCTAssertEqualObjects(meter.bands.firstObject, @1);
             XCTAssertEqualObjects(meter.bands.lastObject, @0.5);
-            XCTAssertTrue(meter.updateLink.enabled);
-            /// Different frame counts must produce the same release after `50 ms`.
-            if (panel == players.firstObject) [meter updateWithSamples:nil atTime:start + halfway / 2];
-            [meter updateWithSamples:nil atTime:start + halfway];
-            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.4, tolerance);
+            /// Check both distances after one and two time constants, including a nonzero destination.
+            if (panel == players.firstObject) [meter updateWithSamples:nil atTime:peakTime + decay / 2];
+            [meter updateWithSamples:nil atTime:peakTime + decay];
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.504417, tolerance);
+            XCTAssertEqualWithAccuracy(meter.bands.lastObject.doubleValue, 0.183940, tolerance);
             if (style.integerValue == LWSpectrumStyleFromTheFloor) {
-                XCTAssertEqualWithAccuracy(meter.levels.peaks.firstObject.doubleValue, 0.975, tolerance);
+                XCTAssertEqualWithAccuracy(meter.levels.peaks.firstObject.doubleValue, 0.98, tolerance);
             }
-            [meter updateWithSamples:nil atTime:start + interval];
-            XCTAssertEqualObjects(meter.bands.firstObject, burst.lastObject);
-            XCTAssertEqualObjects(meter.bands.lastObject, @0.5);
+            /// A new transient can start during release. An older delivery cannot replace it.
+            const NSTimeInterval next = peakTime + 2 * decay;
+            [meter updateWithSamples:nil atTime:next];
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.322103, tolerance);
+            XCTAssertEqualWithAccuracy(meter.bands.lastObject.doubleValue, 0.067668, tolerance);
             for (NSUInteger index = 1; index + 1 < meter.bands.count; index++) XCTAssertEqualObjects(meter.bands[index], @0);
-            [meter updateWithSamples:LWAnalyzerWindow(@0.9, @0) atTime:start + interval];
+            [meter updateWithSamples:LWAnalyzerWindow(@0.9, @0) atTime:next];
             [meter updateWithSamples:LWAnalyzerWindow(@0, @1) atTime:start];
+            XCTAssertGreaterThan(meter.bands.firstObject.doubleValue, 0.322103);
+            XCTAssertLessThan(meter.bands.firstObject.doubleValue, 0.9);
+            /// Audio can arrive after the deadline and before a delayed display tick.
+            [meter updateWithSamples:LWAnalyzerWindow(@0.2, @0) atTime:next + LWAnalyzerRise];
+            [meter updateWithSamples:nil atTime:next + decay];
             XCTAssertEqualObjects(meter.bands.firstObject, @0.9);
-            XCTAssertEqualObjects(meter.bands.lastObject, @0.5);
+            XCTAssertLessThan(meter.bands.lastObject.doubleValue, 0.067668);
+            /// Only the mini player gets a frame at expiration. Both then decay toward silence for `40 ms`.
+            const NSTimeInterval expiry = next + LWAnalyzerRise + 0.15;
+            if (panel == players.firstObject) [meter updateWithSamples:nil atTime:expiry];
+            [meter updateWithSamples:nil atTime:expiry + decay];
+            XCTAssertEqualWithAccuracy(meter.bands.firstObject.doubleValue, 0.080973, tolerance);
+            /// Once the bars settle, only a falling floor mark can still need frames.
+            [meter updateWithSamples:nil atTime:expiry + 6 * decay];
+            XCTAssertEqualObjects(meter.bands.firstObject, @0);
+            XCTAssertEqual(meter.updateLink.enabled, style.integerValue == LWSpectrumStyleFromTheFloor);
             /// Without further input even the last sustained reading and its mark expire.
             [meter updateWithSamples:nil atTime:start + idleGap];
             for (NSNumber *level in meter.bands) XCTAssertEqualObjects(level, @0);
@@ -1114,7 +1146,12 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     XCTAssertNotEqual(meter.updateLink, link);
     XCTAssertEqual(meter.levels.peaks.count, 0U);
     XCTAssertFalse(meter.updateLink.enabled);
-    [meter updateWithSamples:@[@1] atTime:1];
+    /// A pending peak from the backgrounded subscription must not reappear after activation.
+    [meter updateWithSamples:@[@0] atTime:1];
+    [meter updateWithSamples:nil atTime:1 + LWAnalyzerRise];
+    XCTAssertEqualObjects(meter.bands, @[@0]);
+    XCTAssertFalse(meter.updateLink.enabled);
+    [meter updateWithSamples:@[@1] atTime:1 + LWAnalyzerRise];
     XCTAssertTrue(meter.updateLink.enabled);
     [self.player pause];
     XCTAssertNil(meter.updateLink);
@@ -1144,12 +1181,19 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     deliver(samples);
     XCTAssertEqual(mini.spectrum.bands.count, LWMiniGroupCount);
     XCTAssertEqual(full.spectrum.bands.count, LWFullGroupCount);
-    XCTAssertEqualObjects(mini.spectrum.bands.lastObject, @1);
-    XCTAssertEqualObjects(full.spectrum.bands.lastObject, @1);
+    /// Only the first frame arrives before the style switch.
+    for (LWPlayerPanel *panel in players) {
+        XCTAssertGreaterThan(panel.spectrum.bands.lastObject.doubleValue, 0);
+        XCTAssertLessThan(panel.spectrum.bands.lastObject.doubleValue, 1);
+    }
     XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheFloor);
     [self activate:mini.spectrum target:mini.spectrum event:UIControlEventTouchUpInside];
     XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheMiddle);
     XCTAssertEqualObjects(full.spectrum.accessibilityValue, mini.spectrum.accessibilityValue);
+    for (LWPlayerPanel *panel in players) {
+        [panel.spectrum updateWithSamples:nil atTime:panel.spectrum.lastSampleTime + LWAnalyzerRise];
+        XCTAssertEqualObjects(panel.spectrum.bands.lastObject, @1);
+    }
     [self activate:full.repair target:full event:UIControlEventTouchUpInside];
     XCTAssertTrue(self.player.latest.exterminateEnabled);
     mini.hidden = YES;
