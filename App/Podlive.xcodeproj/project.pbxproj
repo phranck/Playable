@@ -1274,6 +1274,7 @@
 				Base,
 				es,
 				fr,
+				tr,
 			);
 			mainGroup = FDF6427C1E5CC4870005EA72;
 			packageReferences = (

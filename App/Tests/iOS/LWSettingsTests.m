@@ -149,14 +149,15 @@ static const NSUInteger LWPreviewCount = 8;
 - (void)testLanguageSelectionAndSystemFallbackAfterRelaunch {
     LWLanguageViewController *page = [[LWLanguageViewController alloc] initWithPreferences:self.preferences];
     UITableView *table = page.tableView;
-    NSArray *names = @[@"System", @"Deutsch", @"English", @"Español", @"Français"];
+    NSArray *names = @[@"System", @"Deutsch", @"English", @"Español", @"Français", @"Türkçe"];
     /// System has no entry because it removes the override.
     NSDictionary *codes = @{@(LWSettingsLanguageGerman): @"de", @(LWSettingsLanguageEnglish): @"en",
-                            @(LWSettingsLanguageSpanish): @"es", @(LWSettingsLanguageFrench): @"fr"};
+                            @(LWSettingsLanguageSpanish): @"es", @(LWSettingsLanguageFrench): @"fr",
+                            @(LWSettingsLanguageTurkish): @"tr"};
     XCTAssertEqual([table numberOfRowsInSection:0], (NSInteger)names.count);
     XCTAssertTrue([page tableView:table titleForFooterInSection:0].length > 0);
     for (NSNumber *choice in @[@(LWSettingsLanguageGerman), @(LWSettingsLanguageEnglish), @(LWSettingsLanguageSpanish),
-                               @(LWSettingsLanguageFrench), @(LWSettingsLanguageSystem)]) {
+                               @(LWSettingsLanguageFrench), @(LWSettingsLanguageTurkish), @(LWSettingsLanguageSystem)]) {
         NSIndexPath *path = [NSIndexPath indexPathForRow:choice.integerValue inSection:0];
         [page tableView:table didSelectRowAtIndexPath:path];
         LWSettingsPreferences *fresh = [self reopen];
@@ -450,7 +451,7 @@ static const NSUInteger LWPreviewCount = 8;
             if (!german) continue;
             NSDictionary *expected = [NSDictionary dictionaryWithContentsOfURL:german error:nil];
             XCTAssertTrue(expected.count > 0, @"%@.%@", table, extension);
-            for (NSString *language in @[@"es", @"fr"]) {
+            for (NSString *language in @[@"es", @"fr", @"tr"]) {
                 NSURL *resource = [bundle URLForResource:table withExtension:extension subdirectory:nil localization:language];
                 XCTAssertNotNil(resource, @"%@ %@.%@", language, table, extension);
                 if (!resource) continue;

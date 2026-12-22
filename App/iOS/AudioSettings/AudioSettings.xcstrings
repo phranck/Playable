@@ -21,6 +21,12 @@
             "state" : "machine_translated",
             "value" : "Une notification"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bildirim"
+          }
         }
       }
     },
@@ -43,6 +49,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Une notification avec un son"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sesli bildirim"
           }
         }
       }
@@ -67,6 +79,12 @@
             "state" : "machine_translated",
             "value" : "Audio"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ses"
+          }
         }
       }
     },
@@ -89,6 +107,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Tous les autres podcasts"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Diğer Tüm Podcast’ler"
           }
         }
       }
@@ -113,6 +137,12 @@
             "state" : "machine_translated",
             "value" : "Podcasts suivis"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Takip Edilen Podcast’ler"
+          }
         }
       }
     },
@@ -135,6 +165,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Global"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Genel"
           }
         }
       }
@@ -159,6 +195,12 @@
             "state" : "machine_translated",
             "value" : "Rien"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hiçbir şey"
+          }
         }
       }
     },
@@ -181,6 +223,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Son de notification"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bildirim Sesi"
           }
         }
       }
@@ -205,6 +253,12 @@
             "state" : "machine_translated",
             "value" : "Autres podcasts"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Diğer Podcast’ler"
+          }
         }
       }
     },
@@ -227,6 +281,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Par podcast"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast Başına"
           }
         }
       }
@@ -251,6 +311,12 @@
             "state" : "machine_translated",
             "value" : "Podcasts que tu suis"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Takip Ettiğin Podcast’ler"
+          }
         }
       }
     },
@@ -273,6 +339,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Écouter %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dinle: %@"
           }
         }
       }
@@ -297,6 +369,12 @@
             "state" : "machine_translated",
             "value" : "Enregistrer le volume"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ses Düzeyini Kaydet"
+          }
         }
       }
     },
@@ -319,6 +397,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Son"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ses"
           }
         }
       }
@@ -343,6 +427,12 @@
             "state" : "machine_translated",
             "value" : "Tous les podcasts utilisent le même volume."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tüm podcast’ler aynı ses düzeyini kullanır."
+          }
         }
       }
     },
@@ -365,6 +455,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Quand tu changes de podcast, le dernier volume enregistré pour ce podcast est rétabli."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast değiştirdiğinde, o podcast için en son kaydedilen ses düzeyi geri yüklenir."
           }
         }
       }

@@ -28,6 +28,12 @@
             "state" : "machine_translated",
             "value" : "Compte"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hesap"
+          }
         }
       }
     },
@@ -57,6 +63,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Retour à la connexion"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Girişe Dön"
           }
         }
       }
@@ -88,6 +100,12 @@
             "state" : "machine_translated",
             "value" : "Annuler"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vazgeç"
+          }
         }
       }
     },
@@ -117,6 +135,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Vérifie ta connexion Internet et réessaie."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlantını kontrol edip tekrar dene."
           }
         }
       }
@@ -148,6 +172,12 @@
             "state" : "machine_translated",
             "value" : "Ouvre le lien reçu par e-mail pour confirmer ton adresse."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "E-postadaki bağlantıyla e-posta adresini doğrula."
+          }
         }
       }
     },
@@ -177,6 +207,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Impossible de créer ton compte. Réessaie."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hesabın oluşturulamadı. Tekrar dene."
           }
         }
       }
@@ -208,6 +244,12 @@
             "state" : "machine_translated",
             "value" : "Impossible de supprimer ton compte. Réessaie."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hesabın silinemedi. Tekrar dene."
+          }
         }
       }
     },
@@ -237,6 +279,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Impossible d’envoyer le lien. Réessaie."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlantı gönderilemedi. Tekrar dene."
           }
         }
       }
@@ -268,6 +316,12 @@
             "state" : "machine_translated",
             "value" : "Impossible de te déconnecter. Réessaie."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Çıkış yapılamadı. Tekrar dene."
+          }
         }
       }
     },
@@ -297,6 +351,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Impossible de démarrer une session d’invité. Réessaie."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Misafir oturumu başlatılamadı. Tekrar dene."
           }
         }
       }
@@ -328,6 +388,12 @@
             "state" : "machine_translated",
             "value" : "Crée ton compte Playable."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable hesabını oluştur."
+          }
         }
       }
     },
@@ -357,6 +423,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Supprimer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sil"
           }
         }
       }
@@ -388,6 +460,12 @@
             "state" : "machine_translated",
             "value" : "Supprimer le compte"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hesabı Sil"
+          }
         }
       }
     },
@@ -417,6 +495,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Veux-tu vraiment supprimer ton compte ?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hesabını gerçekten silmek istiyor musun?"
           }
         }
       }
@@ -448,6 +532,12 @@
             "state" : "machine_translated",
             "value" : "E-mail"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "E-posta"
+          }
         }
       }
     },
@@ -477,6 +567,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Adresse e-mail"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "E-posta Adresi"
           }
         }
       }
@@ -508,6 +604,12 @@
             "state" : "machine_translated",
             "value" : "Mot de passe oublié ?"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Parolanı mı Unuttun?"
+          }
         }
       }
     },
@@ -537,6 +639,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Nom d’utilisateur ou mot de passe incorrect."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kullanıcı adı veya parola yanlış."
           }
         }
       }
@@ -568,6 +676,12 @@
             "state" : "machine_translated",
             "value" : "Lien envoyé"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlantı Gönderildi"
+          }
         }
       }
     },
@@ -597,6 +711,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Aucun compte n’utilise cette adresse e-mail."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bu e-posta adresini kullanan bir hesap yok."
           }
         }
       }
@@ -628,6 +748,12 @@
             "state" : "machine_translated",
             "value" : "OK"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tamam"
+          }
         }
       }
     },
@@ -657,6 +783,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ouvre le lien reçu par e-mail pour réinitialiser ton mot de passe."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Parolanı sıfırlamak için e-postandaki bağlantıyı aç."
           }
         }
       }
@@ -688,6 +820,12 @@
             "state" : "machine_translated",
             "value" : "Mot de passe"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Parola"
+          }
         }
       }
     },
@@ -717,6 +855,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Réinitialiser le mot de passe"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Parolayı Sıfırla"
           }
         }
       }
@@ -748,6 +892,12 @@
             "state" : "machine_translated",
             "value" : "Envoyer le lien"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlantı Gönder"
+          }
         }
       }
     },
@@ -777,6 +927,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Se connecter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giriş Yap"
           }
         }
       }
@@ -808,6 +964,12 @@
             "state" : "machine_translated",
             "value" : "Connecte-toi avec ton nom d’utilisateur."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kullanıcı adınla giriş yap."
+          }
         }
       }
     },
@@ -837,6 +999,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Se déconnecter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Çıkış Yap"
           }
         }
       }
@@ -868,6 +1036,12 @@
             "state" : "machine_translated",
             "value" : "Créer un compte"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaydol"
+          }
         }
       }
     },
@@ -897,6 +1071,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Échec de la connexion. Réessaie."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giriş yapılamadı. Tekrar dene."
           }
         }
       }
@@ -928,6 +1108,12 @@
             "state" : "machine_translated",
             "value" : "Connexion en cours…"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giriş yapılıyor…"
+          }
         }
       }
     },
@@ -957,6 +1143,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Cette adresse e-mail est déjà utilisée."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bu e-posta adresi zaten kullanılıyor."
           }
         }
       }
@@ -988,6 +1180,12 @@
             "state" : "machine_translated",
             "value" : "Ce nom d’utilisateur est déjà pris."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bu kullanıcı adı zaten alınmış."
+          }
         }
       }
     },
@@ -1017,6 +1215,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Réessayer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tekrar Dene"
           }
         }
       }
@@ -1048,6 +1252,12 @@
             "state" : "machine_translated",
             "value" : "Nom d’utilisateur"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kullanıcı Adı"
+          }
         }
       }
     },
@@ -1078,6 +1288,12 @@
             "state" : "machine_translated",
             "value" : "Nous t’enverrons un lien par e-mail."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sana e-postayla bir bağlantı göndereceğiz."
+          }
         }
       }
     },
@@ -1107,6 +1323,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Bienvenue sur Playable"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable’a Hoş Geldin"
           }
         }
       }

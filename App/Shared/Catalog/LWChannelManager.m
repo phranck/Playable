@@ -343,9 +343,23 @@ static NSString *LWSearchFragment(NSString *term) {
     return trimmed.length ? trimmed : nil;
 }
 
+/**
+ Lets the iPhone search ignore the difference between the Turkish dotted and dotless i.
+ @param text A search fragment, podcast name or creator.
+ @returns The text to compare. The Mac compares it unchanged.
+ */
+static NSString *LWSearchText(NSString *text) {
+#if TARGET_OS_IOS
+    /// Unicode has no decomposition for ı, so the diacritic option leaves it distinct from i and I.
+    return [text stringByReplacingOccurrencesOfString:@"ı" withString:@"i"];
+#else
+    return text;
+#endif
+}
+
 - (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)channelsMatchingSearchTerm:(NSString *)term favoriteIDs:(NSSet<NSString *> *)favoriteIDs {
     /// Both sections share one predicate, independent of the active Mac toolbar.
-    NSString *fragment = LWSearchFragment(term);
+    NSString *fragment = LWSearchText(LWSearchFragment(term));
     if (!fragment && !favoriteIDs) {
         return @{@(LWChannelSectionLive): self.liveChannels ?: @[], @(LWChannelSectionOffline): self.offlineChannels ?: @[]};
     }
@@ -354,7 +368,7 @@ static NSString *LWSearchFragment(NSString *term) {
         if (favoriteIDs && ![favoriteIDs containsObject:channel.channelId]) return NO;
         if (!fragment) return YES;
         for (id field in @[channel.name ?: NSNull.null, channel.creator ?: NSNull.null]) {
-            if ([field isKindOfClass:NSString.class] && [(NSString *)field rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
+            if ([field isKindOfClass:NSString.class] && [LWSearchText(field) rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
         }
         return NO;
     }];

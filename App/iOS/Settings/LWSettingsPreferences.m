@@ -14,7 +14,7 @@ static NSString *const LWPreferredLanguageKey = @"PreferredAppLanguage";
 static NSString *const LWLanguagesKey = @"AppleLanguages";
 /// The indices match LWSettingsLanguage. System has no stored language code.
 static NSArray<NSString *> *LWLanguageCodes(void) {
-    return @[@"", @"de", @"en", @"es", @"fr"];
+    return @[@"", @"de", @"en", @"es", @"fr", @"tr"];
 }
 
 @implementation LWSettingsPreferences

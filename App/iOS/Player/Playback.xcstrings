@@ -21,6 +21,12 @@
             "state" : "machine_translated",
             "value" : "« %@ » ne contient aucun flux lisible."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“%@” oynatılabilir bir yayın içermiyor."
+          }
         }
       }
     },
@@ -43,6 +49,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Changer le style de l’analyseur"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Analizör Stilini Değiştir"
           }
         }
       }
@@ -67,6 +79,12 @@
             "state" : "machine_translated",
             "value" : "Connexion…"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlanıyor…"
+          }
         }
       }
     },
@@ -89,6 +107,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Connexion interrompue"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlantı kesildi"
           }
         }
       }
@@ -113,6 +137,12 @@
             "state" : "machine_translated",
             "value" : "Agrandir le lecteur"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Oynatıcıyı Büyüt"
+          }
         }
       }
     },
@@ -132,6 +162,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Exterminate"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Exterminate"
@@ -159,6 +195,12 @@
             "state" : "machine_translated",
             "value" : "Depuis le bas"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alttan"
+          }
         }
       }
     },
@@ -181,6 +223,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Depuis le centre"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ortadan"
           }
         }
       }
@@ -205,6 +253,12 @@
             "state" : "machine_translated",
             "value" : "Écouter en direct"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Canlı Dinle"
+          }
         }
       }
     },
@@ -227,6 +281,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Réduire le lecteur"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Oynatıcıyı Küçült"
           }
         }
       }
@@ -251,6 +311,12 @@
             "state" : "machine_translated",
             "value" : "Pause"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Duraklat"
+          }
         }
       }
     },
@@ -273,6 +339,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "En pause"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Duraklatıldı"
           }
         }
       }
@@ -297,6 +369,12 @@
             "state" : "machine_translated",
             "value" : "Lecture"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Oynat"
+          }
         }
       }
     },
@@ -319,6 +397,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Arrêter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Durdur"
           }
         }
       }
@@ -343,6 +427,12 @@
             "state" : "machine_translated",
             "value" : "Réessayer"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tekrar Dene"
+          }
         }
       }
     },
@@ -365,6 +455,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Volume"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ses düzeyi"
           }
         }
       }

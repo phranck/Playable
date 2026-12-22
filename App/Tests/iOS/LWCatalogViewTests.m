@@ -991,6 +991,10 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
     search.searchField.text = @"STUDIO";
     [self activate:search.searchField page:search event:UIControlEventEditingChanged];
     XCTAssertEqualObjects(search.rows, @[page.rows.firstObject]);
+    /// Turkish lowercases I to a dotless ı.
+    search.searchField.text = @"studıo";
+    [self activate:search.searchField page:search event:UIControlEventEditingChanged];
+    XCTAssertEqualObjects(search.rows, @[page.rows.firstObject]);
     search.searchField.text = @"absent";
     [self activate:search.searchField page:search event:UIControlEventEditingChanged];
     XCTAssertEqual(search.rows.count, 0u);

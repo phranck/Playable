@@ -110,6 +110,30 @@
               }
             }
           }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld takipçi"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld takipçi"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld takipçi"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -222,6 +246,30 @@
               }
             }
           }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld dinleyici"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld dinleyici"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%ld dinleyici"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -244,6 +292,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Tous les podcasts"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tüm Podcast’ler"
           }
         }
       }
@@ -268,6 +322,12 @@
             "state" : "machine_translated",
             "value" : "Tous (%ld)"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tümü (%ld)"
+          }
         }
       }
     },
@@ -289,6 +349,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Pause"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ara"
           }
         }
       }
@@ -312,6 +378,12 @@
             "state" : "machine_translated",
             "value" : "Chat"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sohbet"
+          }
         }
       }
     },
@@ -334,6 +406,12 @@
             "state" : "machine_translated",
             "value" : "Effacer la recherche"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aramayı Temizle"
+          }
         }
       }
     },
@@ -355,6 +433,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Impossible de charger les podcasts."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast’ler yüklenemedi."
           }
         }
       }
@@ -379,6 +463,12 @@
             "state" : "machine_translated",
             "value" : "Impossible d’actualiser les podcasts."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast’ler yenilenemedi."
+          }
         }
       }
     },
@@ -401,6 +491,12 @@
             "state" : "machine_translated",
             "value" : "Impossible d’enregistrer les favoris."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favoriler kaydedilemedi."
+          }
         }
       }
     },
@@ -419,6 +515,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favori"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Favori"
@@ -445,6 +547,12 @@
             "state" : "machine_translated",
             "value" : "Podcasts favoris"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favori Podcast’ler"
+          }
         }
       }
     },
@@ -466,6 +574,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Favoris"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favoriler"
           }
         }
       }
@@ -489,6 +603,12 @@
             "state" : "machine_translated",
             "value" : "Suivre le podcast"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast’i Takip Et"
+          }
         }
       }
     },
@@ -510,6 +630,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "En direct"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Canlı"
           }
         }
       }
@@ -533,6 +659,12 @@
             "state" : "machine_translated",
             "value" : "Les émissions en direct apparaissent ici."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Canlı yayınlar burada görünür."
+          }
         }
       }
     },
@@ -554,6 +686,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Chargement des podcasts…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast’ler yükleniyor…"
           }
         }
       }
@@ -577,6 +715,12 @@
             "state" : "machine_translated",
             "value" : "Pas de connexion"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bağlantı Yok"
+          }
         }
       }
     },
@@ -598,6 +742,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Pas encore de favoris"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Henüz Favorin Yok"
           }
         }
       }
@@ -621,6 +771,12 @@
             "state" : "machine_translated",
             "value" : "Aucun direct en ce moment"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Şu Anda Canlı Yayın Yok"
+          }
         }
       }
     },
@@ -643,6 +799,12 @@
             "state" : "machine_translated",
             "value" : "Aucun podcast"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast Yok"
+          }
         }
       }
     },
@@ -664,6 +826,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Aucun résultat"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sonuç Yok"
           }
         }
       }
@@ -688,6 +856,12 @@
             "state" : "machine_translated",
             "value" : "Hors antenne"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yayında değil"
+          }
         }
       }
     },
@@ -711,6 +885,12 @@
             "state" : "machine_translated",
             "value" : "À l’antenne"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yayında"
+          }
         }
       }
     },
@@ -732,6 +912,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "En ligne"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Çevrimiçi"
           }
         }
       }
@@ -755,6 +941,12 @@
             "state" : "machine_translated",
             "value" : "Podcasts"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast’ler"
+          }
         }
       }
     },
@@ -776,6 +968,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Après-show"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yayın sonrası"
           }
         }
       }
@@ -799,6 +997,12 @@
             "state" : "machine_translated",
             "value" : "Avant-show"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ön yayın"
+          }
         }
       }
     },
@@ -821,6 +1025,12 @@
             "state" : "machine_translated",
             "value" : "Recherche"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ara"
+          }
         }
       }
     },
@@ -842,6 +1052,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Podcasts ou créateurs"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast veya yapımcı ara"
           }
         }
       }
@@ -866,6 +1082,12 @@
             "state" : "machine_translated",
             "value" : "Afficher en grille"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Izgarayı Göster"
+          }
         }
       }
     },
@@ -889,6 +1111,12 @@
             "state" : "machine_translated",
             "value" : "Afficher en liste"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Listeyi Göster"
+          }
         }
       }
     },
@@ -911,6 +1139,12 @@
             "state" : "machine_translated",
             "value" : "Touche le pouce pour suivre un podcast."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bir podcast’i takip etmek için başparmağa dokun."
+          }
         }
       }
     },
@@ -929,6 +1163,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Test"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Test"
@@ -955,6 +1195,12 @@
             "state" : "machine_translated",
             "value" : "Essaie un autre terme de recherche."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Başka bir arama terimi dene."
+          }
         }
       }
     },
@@ -978,6 +1224,12 @@
             "state" : "machine_translated",
             "value" : "Réessayer"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tekrar Dene"
+          }
         }
       }
     },
@@ -996,6 +1248,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Twitter"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Twitter"
@@ -1022,6 +1280,12 @@
             "state" : "machine_translated",
             "value" : "Ne plus suivre le podcast"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Takibi Bırak"
+          }
         }
       }
     },
@@ -1045,6 +1309,12 @@
             "state" : "machine_translated",
             "value" : "Inconnu"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bilinmiyor"
+          }
         }
       }
     },
@@ -1066,6 +1336,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Site web"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Web sitesi"
           }
         }
       }

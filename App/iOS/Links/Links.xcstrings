@@ -22,6 +22,12 @@
             "state" : "machine_translated",
             "value" : "« %@ » est en direct."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "'%@' şimdi canlı yayında."
+          }
         }
       }
     },
@@ -45,6 +51,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "L’avant-show de « %@ » a commencé."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "'%@' ön yayına başladı."
           }
         }
       }
@@ -70,6 +82,12 @@
             "state" : "machine_translated",
             "value" : "Nouveau direct"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yeni Canlı Yayın"
+          }
         }
       }
     },
@@ -93,6 +111,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Nouvel avant-show"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yeni Ön Yayın"
           }
         }
       }
@@ -118,6 +142,12 @@
             "state" : "machine_translated",
             "value" : "OK"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tamam"
+          }
         }
       }
     },
@@ -141,6 +171,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ce podcast n’est pas disponible."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bu podcast kullanılamıyor."
           }
         }
       }
@@ -166,6 +202,12 @@
             "state" : "machine_translated",
             "value" : "Impossible de lancer « %@ »."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“%@” başlatılamadı."
+          }
         }
       }
     },
@@ -189,6 +231,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "« %@ » n’est pas en direct pour le moment."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“%@” şu anda canlı yayında değil."
           }
         }
       }

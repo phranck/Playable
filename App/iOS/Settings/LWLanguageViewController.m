@@ -7,7 +7,8 @@ static NSArray<NSString *> *LWLanguageNames(void) {
              LWSettingsText(@"Deutsch", @"German in its own language"),
              LWSettingsText(@"English", @"English in its own language"),
              LWSettingsText(@"Español", @"Spanish in its own language"),
-             LWSettingsText(@"Français", @"French in its own language")];
+             LWSettingsText(@"Français", @"French in its own language"),
+             LWSettingsText(@"Türkçe", @"Turkish in its own language")];
 }
 
 @interface LWLanguageViewController ()

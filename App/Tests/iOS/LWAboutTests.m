@@ -71,7 +71,7 @@
 /// Distinct openings detect fallback to another language in either document lookup.
 - (NSDictionary<NSString *, NSString *> *)storyOpenings {
     return @{@"en": @"Podlive first took shape", @"de": @"Gedanklich entstand Podlive", @"es": @"La idea de Podlive se me ocurrió",
-             @"fr": @"L’idée de Podlive remonte"};
+             @"fr": @"L’idée de Podlive remonte", @"tr": @"Podlive fikri aslında"};
 }
 
 /// Check both ends of each localized story and every linked phrase in between.

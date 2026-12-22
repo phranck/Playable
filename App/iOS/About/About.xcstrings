@@ -22,6 +22,12 @@
             "state" : "machine_translated",
             "value" : "Copyright © %@ Frank Gregor. Tous droits réservés."
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Copyright © %@ Frank Gregor. Tüm hakları saklıdır."
+          }
         }
       }
     },
@@ -45,6 +51,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Projets"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projeler"
           }
         }
       }
@@ -70,6 +82,12 @@
             "state" : "machine_translated",
             "value" : "Logiciels"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yazılım"
+          }
         }
       }
     },
@@ -94,6 +112,12 @@
             "state" : "machine_translated",
             "value" : "L’histoire de Podlive"
           }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podlive’ın Hikâyesi"
+          }
         }
       }
     },
@@ -117,6 +141,12 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Version %1$@ (%2$@)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sürüm %1$@ (%2$@)"
           }
         }
       }
