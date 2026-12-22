@@ -500,6 +500,7 @@
 				Catalog/LWPodcastCover.m,
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
+				InfoPlist.xcstrings,
 				Links/Links.xcstrings,
 				Links/LWLinkRouter.m,
 				Links/LWLiveAnnouncementPolicy.m,
