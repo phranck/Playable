@@ -398,6 +398,15 @@
 /* AirPlay destination */
 "Playing here" = "Playing here";
 
+/* AirPlay without network access */
+"No access to the local network" = "No access to the local network";
+
+/* AirPlay without network access */
+"AirPlay needs access to the local network. Allow “Local Network” for Podlive in System Settings to see your speakers." = "AirPlay needs access to the local network. Allow “Local Network” for Podlive in System Settings to see your speakers.";
+
+/* AirPlay without network access */
+"Open System Settings" = "Open System Settings";
+
 /* Toolbar avatar */
 "Not signed in" = "Not signed in";
 

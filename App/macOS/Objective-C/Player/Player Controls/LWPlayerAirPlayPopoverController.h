@@ -13,8 +13,10 @@ NS_ASSUME_NONNULL_BEGIN
  The Mac itself stands first and is always there. Under it come the speakers on the network, as they
  are found, sorted by name. Every member of the current group carries a tick.
 
- Browsing runs for as long as the popover is open and stops when it closes, because a browse that
- nobody is looking at costs a socket and a thread for nothing.
+ It does not search itself. The button behind it does, because the search starts before there is
+ anything to show here.
+
+ Without access to the local network, a notice under the list says so and leads to System Settings.
  */
 @interface LWPlayerAirPlayPopoverController : NSViewController
 
@@ -29,6 +31,22 @@ NS_ASSUME_NONNULL_BEGIN
 /// A nil identifier requests a group-volume change; completion reports the confirmed level or an error.
 @property (nonatomic, copy, nullable) void (^volumeChangeHandler)(NSString *_Nullable identifier, float volume,
                                                                   void (^completion)(NSError *_Nullable error));
+
+/// Product descriptions by speaker identifier, shown under the names. Read at the next `-adoptReceivers:`.
+@property (nonatomic, copy, nullable) NSDictionary<NSString *, NSString *> *productNames;
+
+/// Whether macOS withholds the local network. Shows or hides the notice. Initially NO.
+@property (nonatomic, assign) BOOL accessDenied;
+
+/// Called when somebody wants to change the local network access in System Settings.
+@property (nonatomic, copy, nullable) dispatch_block_t settingsHandler;
+
+/**
+ Shows the speakers the search has found. Chosen speakers stay in the list even when they are missing.
+
+ @param receivers Complete set of visible speakers.
+ */
+- (void)adoptReceivers:(NSArray<LWAirPlayReceiver *> *)receivers;
 
 /// Called with the requested group after a row is toggled.
 @property (nonatomic, copy, nullable) void (^receiversChangeHandler)(NSArray<LWAirPlayReceiver *> *receivers);

@@ -22,6 +22,7 @@
 		094000000000000000000011 /* LWAirPlaySpeakerSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000002 /* LWAirPlaySpeakerSearch.m */; };
 		094000000000000000000012 /* LWAirPlaySpeakerSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000002 /* LWAirPlaySpeakerSearch.m */; };
 		094000000000000000000013 /* LWAirPlaySpeakerSearch.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000002 /* LWAirPlaySpeakerSearch.m */; };
+		094000000000000000000014 /* LWMacAirPlaySearchTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 094000000000000000000003 /* LWMacAirPlaySearchTests.m */; };
 		14007EC7596BFFEF6B4405CB /* LWPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* LWPlayerTint.m */; };
 		162000000000000000000001 /* LWChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F27A1E8582E500F5B394 /* LWChannel.m */; };
 		162000000000000000000002 /* LWChannel+Convenience.m in Sources */ = {isa = PBXBuildFile; fileRef = FD2958791EAA2ACF00B564CB /* LWChannel+Convenience.m */; };
@@ -237,6 +238,7 @@
 		088AA53750DF1EB3620EAA38 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		094000000000000000000001 /* LWAirPlaySpeakerSearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWAirPlaySpeakerSearch.h; sourceTree = "<group>"; };
 		094000000000000000000002 /* LWAirPlaySpeakerSearch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWAirPlaySpeakerSearch.m; sourceTree = "<group>"; };
+		094000000000000000000003 /* LWMacAirPlaySearchTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWMacAirPlaySearchTests.m; sourceTree = "<group>"; };
 		0BA33E5A23FCE72FB9CE9CF2 /* LWShareLink.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWShareLink.h; sourceTree = "<group>"; };
 		139397E2ED8FFACEF8DF20EC /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayOutput.m; sourceTree = "<group>"; };
@@ -716,6 +718,7 @@
 				8451132366B1DB89C190B6B1 /* LWChannelGridFlowLayoutTests.m */,
 				CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */,
 				FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */,
+				094000000000000000000003 /* LWMacAirPlaySearchTests.m */,
 				03400000000000000000000C /* LWMacNowPlayingTests.m */,
 				FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */,
 			);
@@ -1427,6 +1430,7 @@
 				1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */,
 				FD888AA130D9EE20000F2225 /* LWSpectrumStyleTests.m in Sources */,
 				AA82C96607E5BCCF9FEF7DE3 /* LWLiveQueryClientTests.m in Sources */,
+				094000000000000000000014 /* LWMacAirPlaySearchTests.m in Sources */,
 				034000000000000000000036 /* LWMacNowPlayingTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

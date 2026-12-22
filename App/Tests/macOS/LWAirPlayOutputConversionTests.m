@@ -10,7 +10,6 @@
 #import <sys/sysctl.h>
 
 #import "LWAirPlayReceiver.h"
-#import "LWAirPlayBrowser.h"
 #import "LWPlayerAirPlayPopoverController.h"
 #import "LWPlayerVolumeSlider.h"
 #import "LWPlayer.h"
@@ -206,10 +205,8 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"bookshelf" name:@"Büro"
                                                       host:@"test.invalid" port:7000 model:@"Bookshelf"
                                               manufacturer:@"Sonos"];
-    let browser = LWAirPlayBrowser.new;
-    [browser setValue:@{ @"bookshelf": @"SYMFONISK Bookshelf" } forKey:@"productNames"];
     let popover = LWPlayerAirPlayPopoverController.new;
-    [popover setValue:browser forKey:@"browser"];
+    popover.productNames = @{ @"bookshelf": @"SYMFONISK Bookshelf" };
     popover.receivers = @[receiver];
 
     XCTAssertEqualObjects([popover productNameForRow:1], @"SYMFONISK Bookshelf");
