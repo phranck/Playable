@@ -12,6 +12,12 @@
 		034000000000000000000013 /* LWChannel+PodcastText.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000007 /* LWChannel+PodcastText.m */; };
 		034000000000000000000021 /* LWNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000002 /* LWNowPlaying.m */; };
 		034000000000000000000023 /* LWChannel+PodcastText.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000007 /* LWChannel+PodcastText.m */; };
+		034000000000000000000031 /* LWNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000002 /* LWNowPlaying.m */; };
+		034000000000000000000032 /* LWSystemNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000005 /* LWSystemNowPlaying.m */; };
+		034000000000000000000033 /* LWChannel+PodcastText.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000007 /* LWChannel+PodcastText.m */; };
+		034000000000000000000034 /* LWPlayer+NowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000009 /* LWPlayer+NowPlaying.m */; };
+		034000000000000000000035 /* LWNowPlayingCoverLoader.m in Sources */ = {isa = PBXBuildFile; fileRef = 03400000000000000000000B /* LWNowPlayingCoverLoader.m */; };
+		034000000000000000000036 /* LWMacNowPlayingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 03400000000000000000000C /* LWMacNowPlayingTests.m */; };
 		04AA6E748C6E9134A9A4E252 /* LWStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = 27749F07BD7C7061326E6822 /* LWStatusItemController.m */; };
 		14007EC7596BFFEF6B4405CB /* LWPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* LWPlayerTint.m */; };
 		162000000000000000000001 /* LWChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F27A1E8582E500F5B394 /* LWChannel.m */; };
@@ -217,6 +223,11 @@
 		034000000000000000000005 /* LWSystemNowPlaying.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWSystemNowPlaying.m; sourceTree = "<group>"; };
 		034000000000000000000006 /* LWChannel+PodcastText.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LWChannel+PodcastText.h"; sourceTree = "<group>"; };
 		034000000000000000000007 /* LWChannel+PodcastText.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "LWChannel+PodcastText.m"; sourceTree = "<group>"; };
+		034000000000000000000008 /* LWPlayer+NowPlaying.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "LWPlayer+NowPlaying.h"; sourceTree = "<group>"; };
+		034000000000000000000009 /* LWPlayer+NowPlaying.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "LWPlayer+NowPlaying.m"; sourceTree = "<group>"; };
+		03400000000000000000000A /* LWNowPlayingCoverLoader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWNowPlayingCoverLoader.h; sourceTree = "<group>"; };
+		03400000000000000000000B /* LWNowPlayingCoverLoader.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWNowPlayingCoverLoader.m; sourceTree = "<group>"; };
+		03400000000000000000000C /* LWMacNowPlayingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWMacNowPlayingTests.m; sourceTree = "<group>"; };
 		04C821649150F164D7567458 /* de */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		0561C410EF0EB4423C7948BF /* LWAirPlayOutput.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWAirPlayOutput.h; sourceTree = "<group>"; };
 		060165D19750EC1F4BAF5844 /* LWContentUnavailableView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWContentUnavailableView.m; sourceTree = "<group>"; };
@@ -700,6 +711,7 @@
 				8451132366B1DB89C190B6B1 /* LWChannelGridFlowLayoutTests.m */,
 				CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */,
 				FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */,
+				03400000000000000000000C /* LWMacNowPlayingTests.m */,
 				FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */,
 			);
 			path = macOS;
@@ -1029,6 +1041,10 @@
 			children = (
 				FD95F22E1E85632D00F5B394 /* LWPlayer.h */,
 				FD95F22F1E85632D00F5B394 /* LWPlayer.m */,
+				034000000000000000000008 /* LWPlayer+NowPlaying.h */,
+				034000000000000000000009 /* LWPlayer+NowPlaying.m */,
+				03400000000000000000000A /* LWNowPlayingCoverLoader.h */,
+				03400000000000000000000B /* LWNowPlayingCoverLoader.m */,
 				FDE9F01A1E79E15100D27FF6 /* LWPlayerViewController.h */,
 				FDE9F01B1E79E15100D27FF6 /* LWPlayerViewController.m */,
 				FD859FE81E93EA240089CD34 /* Player Controls */,
@@ -1404,6 +1420,7 @@
 				1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */,
 				FD888AA130D9EE20000F2225 /* LWSpectrumStyleTests.m in Sources */,
 				AA82C96607E5BCCF9FEF7DE3 /* LWLiveQueryClientTests.m in Sources */,
+				034000000000000000000036 /* LWMacNowPlayingTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1517,6 +1534,11 @@
 				DD350C01AB56CA3122B8601E /* FeedCover.swift in Sources */,
 				310FD4707599AE710E59C7AC /* FeedCoverResolver.swift in Sources */,
 				DB56EBF31537B59AFE570FF5 /* CoverTransparency.swift in Sources */,
+				034000000000000000000031 /* LWNowPlaying.m in Sources */,
+				034000000000000000000032 /* LWSystemNowPlaying.m in Sources */,
+				034000000000000000000033 /* LWChannel+PodcastText.m in Sources */,
+				034000000000000000000034 /* LWPlayer+NowPlaying.m in Sources */,
+				034000000000000000000035 /* LWNowPlayingCoverLoader.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

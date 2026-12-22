@@ -16,6 +16,8 @@
     NSUInteger _selection;
     /// Last published fields, initially absent. Mixer and audience changes can repeat them.
     NSDictionary<NSString *, id> *_published;
+    /// Last stated transport, unknown until the first selection.
+    MPNowPlayingPlaybackState _state;
     /// Original and fallback for the selected channel, absent while stopped.
     NSArray *_sources;
     /// Last successful catalog generation considered for a retry, initially zero.
@@ -55,6 +57,7 @@
     [_output setEnabledCommands:0];
     [_output setCommandHandler:nil];
     [_output setNowPlayingInfo:nil];
+    [self publishState:MPNowPlayingPlaybackStateStopped];
 }
 
 /**
@@ -77,6 +80,32 @@
     [_output setEnabledCommands:_player.availableRemoteCommands];
     [self updateCover:channel];
     [self publish];
+    [self publishState:[self currentState]];
+}
+
+/// A connection in progress counts as playing. The next button press cancels it, and an app that
+/// reports a pause would lose the media keys to another player.
+- (MPNowPlayingPlaybackState)currentState {
+    switch (_player.status) {
+        case LWPlayerStatusPlaying:
+        case LWPlayerStatusWaiting:
+            return MPNowPlayingPlaybackStatePlaying;
+        case LWPlayerStatusPaused:
+        case LWPlayerStatusEnded:
+            return MPNowPlayingPlaybackStatePaused;
+        case LWPlayerStatusUndefined:
+            return MPNowPlayingPlaybackStateStopped;
+    }
+}
+
+/**
+ States a transition once, after the item it applies to.
+ @param state The transport that matches the published item.
+ */
+- (void)publishState:(MPNowPlayingPlaybackState)state {
+    if (_state == state) return;
+    _state = state;
+    [_output setPlaybackState:state];
 }
 
 /// Keep queued actions scoped to one visit and evaluate them on the player's main thread.

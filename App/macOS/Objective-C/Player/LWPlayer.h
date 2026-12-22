@@ -28,6 +28,8 @@ FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolu
 - (void)setupPlayerWithChannel:(nonnull LWChannel *)channel;
 
 @property (nullable, nonatomic, weak) id<LWPlayerDelegate> delegate;
+/// Advanced with every connection, because one that is attempted again can also bring a missing cover.
+@property (nonatomic, readonly) NSUInteger artworkRevision;
 /// Level of the active destination: the AirPlay group or this Mac.
 @property (nonatomic) float volume;
 

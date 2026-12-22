@@ -50,6 +50,13 @@
 - (void)setNowPlayingInfo:(NSDictionary<NSString *, id> *)info {
     MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = info;
 }
+
+/// iOS follows the audio session instead.
+- (void)setPlaybackState:(MPNowPlayingPlaybackState)state {
+#if TARGET_OS_OSX
+    MPNowPlayingInfoCenter.defaultCenter.playbackState = state;
+#endif
+}
 @end
 
 @implementation LWNowPlaying (System)

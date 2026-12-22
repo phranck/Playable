@@ -18,6 +18,7 @@ const CGFloat kLWPlayerViewHeight = 73.0;
 NSNotificationName const LWPlayerDidChangeAirPlayVolumeNotification = @"LWPlayerDidChangeAirPlayVolumeNotification";
 
 @interface LWPlayer ()
+@property (nonatomic) NSUInteger artworkRevision;
 @property (nonatomic, strong, nullable) LWAirPlayOutput *airPlayOutput;
 @property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *airPlayReceivers;
 @property (nonatomic, copy) NSDictionary<NSString *, NSNumber *> *airPlaySpeakerVolumes;
@@ -388,13 +389,15 @@ LW_SINGLETON(sharedInstance)
 
 /// Preserve the existing Mac observer order and the destination across stream changes.
 - (void)startChannel:(LWChannel *)channel {
+    self.artworkRevision++;
     [super startChannel:channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStartPlayingNotification
                                                       object:nil
                                                     userInfo:@{ kUserInfoPlayingChannelKey: channel }];
 }
 
-/// The Mac delegate closes the player on stream loss.
+/// The Mac delegate closes the player on stream loss. Without one the channel stays, so the failure is
+/// also published like every other transition.
 - (void)playbackFailed:(NSError *)error {
     if ([self.delegate respondsToSelector:@selector(playerDidFailWithError:)]) {
         [self.delegate playerDidFailWithError:error];
@@ -404,6 +407,7 @@ LW_SINGLETON(sharedInstance)
                                                           object:nil
                                                         userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
     }
+    [super playbackFailed:error];
 }
 
 - (void)clockTick {

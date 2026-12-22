@@ -29,6 +29,8 @@ static const CGFloat LWSecondEdge = 96;
 @property (nonatomic) LWRemoteCommands enabledCommands;
 /// The most recent complete item, or `nil` when cleared.
 @property (nonatomic, copy) NSDictionary<NSString *, id> *nowPlayingInfo;
+/// The last stated transport, which only the Mac adapter forwards to the system.
+@property (nonatomic) MPNowPlayingPlaybackState playbackState;
 @end
 @implementation LWRecordingOutput
 @end

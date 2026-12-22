@@ -1,4 +1,5 @@
 #import "LWNowPlaying.h"
+#import <MediaPlayer/MPNowPlayingInfoCenter.h>
 #import <MediaPlayer/MPRemoteCommand.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -27,6 +28,11 @@ typedef MPRemoteCommandHandlerStatus (^LWRemoteHandler)(LWRemoteCommands command
  @param info Live metadata, or `nil` to clear the previous publication.
  */
 - (void)setNowPlayingInfo:(nullable NSDictionary<NSString *, id> *)info;
+/**
+ States the transport explicitly, because macOS cannot derive it from the audio of an app.
+ @param state Playing while the visible button offers Pause, or stopped once the item is gone.
+ */
+- (void)setPlaybackState:(MPNowPlayingPlaybackState)state;
 @end
 
 /// The observer needs no global media center or network client of its own.

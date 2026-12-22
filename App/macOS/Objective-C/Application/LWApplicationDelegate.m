@@ -16,6 +16,9 @@
 #import "LWNotificationCoordinator.h"
 #import "LWLiveAnnouncer.h"
 #import "LWNotificationSound.h"
+#import "LWNowPlaying.h"
+#import "LWNowPlayingCoverLoader.h"
+#import "LWPlayer+NowPlaying.h"
 #import "LWStatusItemController.h"
 #import "LWChannel.h"
 #import "LWShareLink.h"
@@ -38,6 +41,9 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 // Held for as long as the app runs, because letting go of it takes the item out of the menu bar.
 @property (nonatomic, strong) LWStatusItemController *statusItemController;
+
+// Held for as long as the app runs, because a podcast also plays with every window closed.
+@property (nonatomic, strong) LWNowPlaying *nowPlaying;
 @end
 
 
@@ -149,6 +155,8 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     [self setupCatalog];
 
     [NSApp populateMainMenu];
+
+    self.nowPlaying = [[LWNowPlaying alloc] initWithPlayer:LWPlayer.sharedInstance loader:LWNowPlayingCoverLoader.new];
 
     // Before the window, so it is built under the policy it will live with. The other way round the
     // window came up and the app was then taken out of the Dock underneath it, which left it standing
