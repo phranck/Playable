@@ -8,11 +8,109 @@
 #import "LWPlayerSpectrum.h"
 #import "LWSpectrumLevels.h"
 #import "LWPodcastPresentation.h"
+#import "LWCatalogViewController.h"
+#import "LWPodcastDetailsViewController.h"
+#import "LWPodcastCover.h"
+#import "LWArtworkView.h"
 
 /// The manager's designated setup allocates only local collections. No singleton or query is needed.
 @interface LWChannelManager (PlayerFixture)
 - (instancetype)initSingleton;
 @end
+
+#if DEBUG
+/// The existing preview supplies a detached user, channel manager and local Parse objects.
+@interface LWCatalogViewController (PlayerFixture)
++ (instancetype)previewForMode:(NSString *)mode;
+@property (nonatomic, readonly) LWChannelManager *catalog;
+@property (nonatomic, readonly) UICollectionView *grid;
+@property (nonatomic, readonly) NSArray<LWChannel *> *rows;
+@end
+
+/// Observe the same presentation factory used by the mini player's expansion callback.
+@interface UITabBarController (PlayerFixture)
+@property (nonatomic, readonly) LWPlayerPanel *mini;
+@property (nonatomic, readonly) LWFullPlayerViewController *fullPlayer;
+@end
+
+/// Exercise the private tab controller's actual expansion callback in the hostless bundle.
+@interface LWCatalogTabs : UITabBarController
+/// The detached presentation uses the scene's mini player without a favorites store.
+- (void)attachPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites;
+@end
+
+/// Hold the presentation flag through the appearance callbacks and count requests before UIKit dismisses.
+@interface LWControlledFullPlayer : LWFullPlayerViewController
+/// The fixture owns the presentation while the player observes playback normally.
+@property (nonatomic, weak) UIViewController *host;
+/// True through the destination’s appearance callback, then false before completion.
+@property (nonatomic) BOOL expanding;
+/// Records the flag that the real appearance callback sees.
+@property (nonatomic) BOOL appearedDuringExpansion;
+/// Includes any duplicate requests while dismissal is pending.
+@property (nonatomic) NSUInteger dismissals;
+@end
+
+@implementation LWControlledFullPlayer
+- (UIViewController *)presentingViewController { return self.host; }
+- (BOOL)isBeingPresented { return self.expanding; }
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    self.appearedDuringExpansion = self.isBeingPresented;
+}
+/// Keep the presenting relationship intact so a second request remains observable.
+- (void)dismissViewControllerAnimated:(BOOL)animated completion:(dispatch_block_t)completion {
+    self.dismissals++;
+}
+@end
+
+/// UIKit supplies the appearance callbacks. The test controls when the presentation finishes.
+@interface LWControlledTabs : LWCatalogTabs
+/// The presentation created by the registered expansion action.
+@property (nonatomic, strong) LWControlledFullPlayer *destination;
+/// Absent when the presenter supplies no completion callback.
+@property (nonatomic, copy) dispatch_block_t completion;
+@end
+
+@implementation LWControlledTabs
+/// Substitute only the controller that reports transition state and intercepts dismissal.
+- (LWFullPlayerViewController *)fullPlayer {
+    return [[LWControlledFullPlayer alloc] initWithCompactPanel:self.mini favorites:nil];
+}
+
+/// Start the lifecycle without a window or application host.
+- (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(dispatch_block_t)completion {
+    self.destination = (LWControlledFullPlayer *)controller;
+    self.destination.host = self;
+    self.destination.expanding = YES;
+    self.completion = completion;
+    [controller loadViewIfNeeded];
+    [controller beginAppearanceTransition:YES animated:animated];
+}
+
+/// Complete the appearance first so the fixture can deliver a new selection before completion.
+- (void)finishAppearance {
+    [self.destination endAppearanceTransition];
+    self.destination.expanding = NO;
+}
+
+/// Release the callback once, just as a completed presentation does.
+- (void)finishExpansion {
+    if (self.completion) self.completion();
+    self.completion = nil;
+}
+@end
+
+/// Every image request starts with a binding, even when the cache already has the image.
+@interface LWArtworkView (PlayerFixture)
+@property (nonatomic, readonly) id<LWArtworkPrefetch> binding;
+@end
+
+/// Read the installed live action after a real navigation selection.
+@interface LWPodcastDetailsViewController (PlayerFixture)
+@property (nonatomic, readonly) UIStackView *actions;
+@end
+#endif
 
 /// Fixture channels have no Parse object, file URL, account or backend connection.
 @interface LWLocalBroadcast : LWChannel
@@ -117,6 +215,19 @@ typedef void (^LWPlaylistReply)(NSURL *address);
 - (LWOfflineStream *)latest { return self.attempts.lastObject; }
 @end
 
+#if DEBUG
+/**
+ Shares the offline transport with `LWCatalogViewTests` in the same hostless test bundle.
+ @param catalog Detached catalog with local objects only.
+ @param defaults Fixture preferences removed by the caller at teardown.
+ @returns A session that intercepts both direct streams and playlist lookups.
+ */
+FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *defaults);
+LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *defaults) {
+    return [[LWOfflinePlayer alloc] initWithCatalog:catalog defaults:defaults];
+}
+#endif
+
 /// Inspect the clock without sleeping or waiting for the run loop.
 @interface LWPlaybackSession (ClockFixture)
 @property (nonatomic, readonly) NSTimer *playingTimeTimer;
@@ -130,6 +241,7 @@ typedef void (^LWPlaylistReply)(NSURL *address);
 @property (nonatomic, readonly) UIButton *repair;
 @property (nonatomic, readonly) UISlider *volume;
 @property (nonatomic, readonly) UIButton *open;
+@property (nonatomic, readonly) LWArtworkView *art;
 @property (nonatomic, readonly) UILabel *clock;
 @property (nonatomic, readonly) UILabel *message;
 @property (nonatomic, readonly) UIActivityIndicatorView *spinner;
@@ -145,6 +257,7 @@ typedef void (^LWPlaylistReply)(NSURL *address);
 @interface LWFullPlayerViewController (FullFixture)
 @property (nonatomic, readonly) LWPlayerPanel *panel;
 @property (nonatomic, readonly) UILabel *listeners;
+@property (nonatomic, readonly) LWPodcastCover *cover;
 @end
 
 /// No fixture displays a window or opens a stream. The hidden window supplies UIKit attachment callbacks.
@@ -182,6 +295,167 @@ static const NSInteger kPlaylistOK = 200;
     self.player = nil;
     [super tearDown];
 }
+
+/// Even a published fixture with a valid URL must not enable the real transport in a test bundle.
+- (void)testUnconfiguredSceneCannotCreatePlayback {
+    LWLivePlayer *session = [LWLivePlayer scenePlayerWithCatalog:self.catalog];
+    XCTAssertNil(session);
+#if DEBUG
+    /// A populated catalog alone cannot install playback controls on any stack.
+    LWCatalogViewController *page = [LWCatalogViewController previewForMode:@"grid"];
+    UITabBarController *tabs = [page catalogTabsWithPlayer:session];
+    XCTAssertNil(tabs.mini);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWCatalogViewController *root = (LWCatalogViewController *)stack.viewControllers.firstObject;
+        XCTAssertNil(root.listenAction);
+    }
+#endif
+    XCTAssertTrue([self.player canPlayIdentifier:self.first.channelId]);
+    XCTAssertEqual(self.player.attempts.count, 0u);
+}
+
+#if DEBUG
+/**
+ Invokes the installed `UIAction` directly. The hostless bundle has no application to dispatch selectors.
+ @param button Listen Live button from the current details stack.
+ */
+- (void)listenFromButton:(UIButton *)button {
+    /// Only a primary action can start playback. An unrelated thumb should fail this check.
+    __block UIAction *listen = nil;
+    [button enumerateEventHandlers:^(UIAction *action, id target, SEL selector, UIControlEvents events, BOOL *stop) {
+        if (action && (events & UIControlEventPrimaryActionTriggered)) listen = action;
+    }];
+    XCTAssertNotNil(listen);
+    XCTAssertEqualObjects(listen.image, [UIImage systemImageNamed:@"play.fill"]);
+    if (listen) [button sendAction:listen];
+}
+
+/// Start a separate presentation of the current attempt through the actual mini player target.
+- (LWControlledTabs *)beginExpansion {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    LWControlledTabs *tabs = LWControlledTabs.new;
+    [tabs attachPlayer:self.player favorites:nil];
+    [self activate:tabs.mini.open target:tabs.mini event:UIControlEventTouchUpInside];
+    XCTAssertTrue(tabs.destination.isBeingPresented);
+    XCTAssertEqual(tabs.destination.panel.player, self.player);
+    return tabs;
+}
+
+/// Neither an explicit stop nor an offline event needs another notification after presentation.
+- (void)testStopAndOfflineDuringExpansionDismissOnceAfterAppearance {
+    for (NSNumber *offline in @[@NO, @YES]) {
+        LWControlledTabs *tabs = [self beginExpansion];
+        if (offline.boolValue) {
+            [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil
+                                                           userInfo:@{kUserInfoChannelIdKey:self.first.channelId, kUserInfoChannelStateKey:@"offline"}];
+        } else {
+            [self activate:tabs.mini.stopButton target:tabs.mini event:UIControlEventTouchUpInside];
+        }
+        XCTAssertNil(self.player.currentChannel);
+        [self.player publishPlayback];
+        XCTAssertEqual(tabs.destination.dismissals, 0u);
+        [tabs finishAppearance];
+        XCTAssertTrue(tabs.destination.appearedDuringExpansion);
+        XCTAssertEqual(tabs.destination.dismissals, 0u);
+        [tabs finishExpansion];
+        XCTAssertEqual(tabs.destination.dismissals, 1u);
+        [self.player publishPlayback];
+        XCTAssertEqual(tabs.destination.dismissals, 1u);
+    }
+}
+
+/// A new show can arrive after the stop and before the presenter releases its completion.
+- (void)testNewPodcastDuringExpansionKeepsFullPlayerOpen {
+    LWControlledTabs *tabs = [self beginExpansion];
+    [self.player stop];
+    [tabs finishAppearance];
+    XCTAssertTrue(tabs.destination.appearedDuringExpansion);
+    XCTAssertEqual(tabs.destination.dismissals, 0u);
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player.latest startAudio];
+    [tabs finishExpansion];
+    XCTAssertEqual(tabs.destination.dismissals, 0u);
+    XCTAssertEqual(tabs.destination.panel.player.currentChannel, self.second);
+    XCTAssertFalse(tabs.destination.panel.hidden);
+    XCTAssertEqual(self.player.attempts.count, 2u);
+    [self.player stop];
+    XCTAssertEqual(tabs.destination.dismissals, 1u);
+}
+
+/// All stacks resolve the original ID at activation. Opening and reopening the full player preserves the attempt and clock.
+- (void)testLiveDetailsAcrossTabsShareStreamClockAndArtwork {
+    /// Bravo is live, followed and visible in each unfiltered fixture tab.
+    LWCatalogViewController *root = [LWCatalogViewController previewForMode:@"grid"];
+    LWChannel *show = [root.catalog loadedChannelWithId:@"bravo"];
+    show.parseObject[LWChannelFieldStreamUrl] = @"https://catalog.invalid/original";
+    self.player = [[LWOfflinePlayer alloc] initWithCatalog:root.catalog defaults:self.defaults];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:self.player];
+    XCTAssertTrue(tabs.mini.hidden);
+    XCTAssertNil(tabs.fullPlayer);
+    XCTAssertEqual(tabs.viewControllers.count, 3u);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWCatalogViewController *page = (LWCatalogViewController *)stack.viewControllers.firstObject;
+        [page loadViewIfNeeded];
+        XCTAssertEqual(page.favorites, root.favorites);
+        XCTAssertNotNil(page.listenAction);
+        if (!page.listenAction) return;
+        XCTAssertNil(page.listenAction([root.catalog loadedChannelWithId:@"charlie"]));
+        /// Use the real collection selection and verify that a stale action sees the new URL.
+        NSUInteger position = [page.rows indexOfObject:show];
+        XCTAssertNotEqual(position, NSNotFound);
+        if (position == NSNotFound) return;
+        [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:position inSection:0]];
+        LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+        XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+        UIButton *listen = (UIButton *)details.actions.arrangedSubviews.firstObject;
+        show.parseObject[LWChannelFieldStreamUrl] = kResolvedStream;
+        [self listenFromButton:listen];
+        [self listenFromButton:listen];
+        XCTAssertEqual(self.player.attempts.count, 1u);
+        XCTAssertEqualObjects(self.player.latest.url, show.streamURL);
+        XCTAssertEqual(tabs.mini.player, self.player);
+        XCTAssertFalse(tabs.mini.hidden);
+        if (self.player.status == LWPlayerStatusWaiting) [self.player.latest startAudio];
+        NSTimer *clock = self.player.playingTimeTimer;
+        XCTAssertTrue(clock.valid);
+        /// Expansion must neither replace the source nor bind the destination to a loader.
+        id<LWArtworkPrefetch> source = tabs.mini.art.binding;
+        XCTAssertNotNil(source);
+        LWFullPlayerViewController *full = tabs.fullPlayer;
+        [full loadViewIfNeeded];
+        XCTAssertEqual(tabs.mini.art.binding, source);
+        XCTAssertNil(full.cover.artwork.binding);
+        XCTAssertEqual(full.panel.player, self.player);
+        XCTAssertEqual(full.cover.artwork.image, tabs.mini.art.image);
+        /// A deferred decode updates the already expanded view, including after a second presentation.
+        UIImage *image = [UIImage systemImageNamed:@"safari"];
+        tabs.mini.art.image = image;
+        XCTAssertEqual(full.cover.artwork.image, image);
+        XCTAssertEqual(self.player.playingTimeTimer, clock);
+        XCTAssertEqual(self.player.latest.starts, 1u);
+        XCTAssertEqual(self.player.replies.count, 0u);
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil
+                                                    userInfo:@{kUserInfoChannelIdKey:show.channelId, kUserInfoChannelStateKey:@"offline"}];
+    XCTAssertTrue(tabs.mini.hidden);
+    XCTAssertNil(tabs.fullPlayer);
+    XCTAssertTrue(self.player.latest.closed);
+    XCTAssertNil(root.listenAction(show));
+    /// A failed refresh must not leave the original action visible on any stack.
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+        XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil
+                                                    userInfo:@{kUserInfoChannelIdKey:show.channelId, kUserInfoChannelStateKey:@"live"}];
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+        XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+    }
+    XCTAssertNil(self.player.currentChannel);
+    XCTAssertEqual(self.player.attempts.count, 1u);
+}
+#endif
 
 /// A first playlist starts immediately. A replacement opens only once with the resolved URL.
 - (void)testPlaylistSwitchKeepsPlayingUntilValidated {
@@ -520,7 +794,7 @@ static const NSInteger kPlaylistOK = 200;
     LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ expanded = YES; }];
     [self activate:mini.open target:mini event:UIControlEventTouchUpInside];
     XCTAssertTrue(expanded);
-    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithPlayer:self.player];
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
     [full loadViewIfNeeded];
     XCTAssertEqualObjects(full.panel.clock.text, @"00:00:00");
     XCTAssertTrue(full.panel.spinner.isAnimating);
@@ -615,7 +889,8 @@ static const NSInteger kPlaylistOK = 200;
 /// Listener notifications are scoped to the current identity, even after reusing the full view.
 - (void)testListenerUpdateAfterSwitch {
     [self.player requestIdentifier:self.first.channelId];
-    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithPlayer:self.player];
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ XCTFail(@"Unexpected presentation"); }];
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
     [full loadViewIfNeeded];
     [self.player requestIdentifier:self.second.channelId];
     [self.player answer:kResolvedStream status:kPlaylistOK];

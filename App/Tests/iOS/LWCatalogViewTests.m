@@ -9,10 +9,36 @@
 #import "LWPodcastDetailsViewController.h"
 #import "LWChannel.h"
 #import "LWChannelManager.h"
+#import "LWLiveQueryClient.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 #import "LWArtworkView.h"
 #import "LWArtworkLoader.h"
+#import "LWLivePlayer.h"
+#import "LWPlayerPanel.h"
+#import "LWFullPlayerViewController.h"
+
+/// Test-only factory from `LWLivePlayerTests` intercepts every playlist and stream before transport.
+FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *defaults);
+
+/// Inspect the actual accessory and create the presentation without presenting a system window.
+@interface UITabBarController (ViewTesting)
+@property (nonatomic, readonly) LWPlayerPanel *mini;
+@property (nonatomic, readonly) LWFullPlayerViewController *fullPlayer;
+@end
+
+/// The compact presentation announces the audience with the expand action.
+@interface LWPlayerPanel (ViewTesting)
+@property (nonatomic, readonly) UIButton *open;
+@end
+
+/// Check both the visible and spoken states against details.
+@interface LWFullPlayerViewController (ViewTesting)
+@property (nonatomic, readonly) UIButton *thumb;
+@property (nonatomic, readonly) UIButton *retry;
+@property (nonatomic, readonly) LWPodcastCover *cover;
+@property (nonatomic, readonly) UILabel *listeners;
+@end
 
 /// Inspect real subscriptions without providing a remote source to the preview catalog.
 @protocol LWObservedPrefetch <LWArtworkPrefetch>
@@ -52,7 +78,36 @@
 @end
 
 @interface LWChannelManager (ViewTesting)
+- (instancetype)initSingleton;
+- (void)handleLiveQueryEvent:(LWLiveQueryEvent)event forChannelObject:(NSDictionary *)object;
 - (void)takeFetchedObjects:(NSArray *)objects error:(NSError *)error;
+@end
+
+/// Run the production LiveQuery and refresh paths with an isolated listener and no Parse query.
+@interface LWBroadcastCatalog : LWChannelManager
+/// The detached preview owns a local guest with known favorites.
+@property (nonatomic, strong) LWUserManager *users;
+/// Count every request, including an unexpected retry or catch-up.
+@property (nonatomic) NSUInteger requests;
+@end
+
+@implementation LWBroadcastCatalog
+- (LWUserManager *)userManager { return self.users; }
+/// Foreground and background transitions must never connect or disconnect the shared socket.
+- (LWLiveQueryClient *)liveClient { return nil; }
+/// The test supplies the result synchronously through `takeFetchedObjects:error:` after the event.
+- (void)fetchChannels:(PFQueryArrayResultBlock)completion { self.requests++; }
+
+/**
+ Deliver a state transition through the subscription handler and fail its normal refresh.
+ @param state Explicit broadcast state of the selected fixture.
+ @param channel Published identity whose Parse fields must survive the failure.
+ */
+- (void)announce:(NSString *)state forChannel:(LWChannel *)channel {
+    [self handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:channel.channelId, LWChannelFieldState:state}];
+    NSError *failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    [self takeFetchedObjects:nil error:failure];
+}
 @end
 
 @interface LWPodcastDetailsViewController (ViewTesting)
@@ -154,8 +209,22 @@
 
 @implementation LWOfflineListener
 @synthesize failure;
+/**
+ Preserve the accepted array as the baseline for the next local edit. Without a real save,
+ Parse would try to merge a later `Remove` with the previous `AddUnique` operation.
+ @param block Receives the simulated save result before the next action.
+ */
 - (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
+    if (!self.failure) self[kChannelsKeyPath] = self.channelIds.copy ?: @[];
     block(!self.failure, self.failure);
+}
+
+/**
+ Keep even a reconciliation after a remove inside the fixture.
+ @param block Receives the local user and the same simulated error as a save.
+ */
+- (void)fetchInBackgroundWithBlock:(PFObjectResultBlock)block {
+    if (block) block(self, self.failure);
 }
 @end
 
@@ -941,6 +1010,470 @@
     tabs.selectedIndex = 2;
     XCTAssertEqualObjects(search.searchField.text, @"a");
     XCTAssertEqual(search.grid.contentOffset.y, 39);
+}
+
+/**
+ Gives the first published show a local playback identity without touching the application defaults.
+ @param page Root of the detached test catalog.
+ @returns An idle player that never starts audio or sends a request.
+ */
+- (LWLivePlayer *)offlinePlayerForPage:(LWCatalogViewController *)page {
+    /// A unique domain keeps even channel-specific levels local to this test.
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    page.catalog.liveChannels.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://media.invalid/broadcast";
+    return LWOfflineCatalogPlayer(page.catalog, defaults);
+}
+
+/// The fixture's original eight objects are the last successful publication in the simulated outage.
+- (LWCatalogViewController *)broadcastPage {
+    LWCatalogViewController *fixture = [self catalog:@"grid"];
+    LWBroadcastCatalog *catalog = [[LWBroadcastCatalog alloc] initSingleton];
+    catalog.users = fixture.users;
+    [catalog takeFetchedObjects:[fixture.rows valueForKey:@"parseObject"] error:nil];
+    return [[LWCatalogViewController alloc] initWithCatalog:catalog userManager:fixture.users defaults:nil refresh:^{
+        XCTFail(@"Rendering a state change must not request the catalog.");
+    }];
+}
+
+/// The original Parse object still says live. Every tab must show and announce the offline presentation.
+- (void)testOfflineEventSurvivesFailedRefreshAcrossTabsAndDetails {
+    LWCatalogViewController *root = [self broadcastPage];
+    LWBroadcastCatalog *catalog = (LWBroadcastCatalog *)root.catalog;
+    LWLivePlayer *player = [self offlinePlayerForPage:root];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:player];
+    LWChannel *show = catalog.liveChannels.firstObject;
+    PFObject *original = show.parseObject;
+    NSString *listeners = show.audienceText;
+    NSString *live = show.badgeText;
+    NSString *followers = [NSString localizedStringWithFormat:NSLocalizedString(@"%ld followers", @"Podcast followers"), (long)show.followerCount];
+    XCTAssertTrue([player requestIdentifier:show.channelId]);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWCatalogViewController *page = (LWCatalogViewController *)stack.viewControllers.firstObject;
+        page.view.frame = CGRectMake(0, 0, 414, 896);
+        [page.view layoutIfNeeded];
+        if (page.favoriteHeading) [self toggle:page];
+        if (page.searchField) {
+            page.searchField.text = show.podcastTitle;
+            [self activate:page.searchField page:page event:UIControlEventEditingChanged];
+        }
+        XCTAssertEqual(page.rows.firstObject, show);
+        [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+        LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+        XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+        XCTAssertEqualObjects(details.audience.text, listeners);
+    }
+    [catalog announce:@"offline" forChannel:show];
+    XCTAssertNotNil(catalog.lastError);
+    XCTAssertNil(player.currentChannel);
+    XCTAssertTrue(tabs.mini.hidden);
+    XCTAssertFalse([player canPlayIdentifier:show.channelId]);
+    XCTAssertEqual([catalog loadedChannelWithId:show.channelId], show);
+    XCTAssertEqual(show.parseObject, original);
+    XCTAssertEqualObjects(original[LWChannelFieldState], @"live");
+    XCTAssertEqual(catalog.liveChannels.count, 4u);
+    XCTAssertEqual(root.rows.lastObject, show);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWCatalogViewController *page = (LWCatalogViewController *)stack.viewControllers.firstObject;
+        LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+        XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+        XCTAssertTrue(details.cover.capsule.hidden);
+        XCTAssertFalse(details.cover.disc.hidden);
+        XCTAssertEqualObjects(details.cover.accessibilityLabel, details.cover.marks);
+        XCTAssertFalse([details.cover.accessibilityLabel containsString:live]);
+        XCTAssertEqualObjects(details.audience.text, followers);
+        XCTAssertFalse(page.warning.hidden);
+        if (page.favoriteHeading) XCTAssertEqualObjects(page.favoriteHeading.accessibilityValue, @"3");
+        if (page.searchField) XCTAssertEqualObjects(page.rows, @[show]);
+        /// Use the collection's current cell after the move, including a search result that stays in place.
+        [page.view layoutIfNeeded];
+        NSUInteger position = [page.rows indexOfObjectIdenticalTo:show];
+        XCTAssertNotEqual(position, NSNotFound);
+        if (position == NSNotFound) continue;
+        NSIndexPath *path = [NSIndexPath indexPathForItem:position inSection:0];
+        [page.grid scrollToItemAtIndexPath:path atScrollPosition:UICollectionViewScrollPositionCenteredVertically animated:NO];
+        [page.grid layoutIfNeeded];
+        LWPodcastCell *cell = (LWPodcastCell *)[page.grid cellForItemAtIndexPath:path];
+        XCTAssertEqualObjects(cell.accessibilityIdentifier, show.channelId);
+        XCTAssertTrue(cell.cover.capsule.hidden);
+        XCTAssertFalse(cell.cover.disc.hidden);
+        XCTAssertEqualObjects(cell.audience.text, followers);
+        XCTAssertTrue([cell.accessibilityValue containsString:followers]);
+        XCTAssertFalse([cell.accessibilityValue containsString:listeners]);
+        XCTAssertFalse([cell.accessibilityValue containsString:live]);
+        if (page.favoriteHeading) {
+            XCTAssertEqualObjects(cell.status.text, NSLocalizedString(@"Offline", @"Podcast is offline"));
+            XCTAssertTrue([cell.accessibilityValue containsString:cell.status.text]);
+        }
+    }
+    [self selectLive:root];
+    XCTAssertEqual(root.rows.count, 4u);
+    XCTAssertFalse([root.rows containsObject:show]);
+    XCTAssertTrue([[root.filter titleForSegmentAtIndex:1] containsString:@"(8)"]);
+    [catalog announce:@"live" forChannel:show];
+    XCTAssertEqual(catalog.requests, 2u);
+    XCTAssertEqual(root.rows.firstObject, show);
+    XCTAssertTrue([player canPlayIdentifier:show.channelId]);
+    XCTAssertNil(player.currentChannel);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+        XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+        XCTAssertTrue([details.cover.accessibilityLabel containsString:live]);
+        XCTAssertEqualObjects(details.audience.text, listeners);
+    }
+}
+
+/// A reachable server is offline for playback. A test broadcast is live until a fresh catalog says otherwise.
+- (void)testOnlineAndTestEventsReconcileCountsAndSuccessfulPublication {
+    LWCatalogViewController *root = [self broadcastPage];
+    LWBroadcastCatalog *catalog = (LWBroadcastCatalog *)root.catalog;
+    LWLivePlayer *player = [self offlinePlayerForPage:root];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:player];
+    [root loadViewIfNeeded];
+    [self selectLive:root];
+    LWChannel *show = root.rows.firstObject;
+    [root.grid.delegate collectionView:root.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    [catalog announce:@"offline" forChannel:show];
+    [catalog announce:@"online" forChannel:show];
+    XCTAssertFalse([root.rows containsObject:show]);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    XCTAssertEqualObjects(details.cover.word.text, [catalog loadedChannelWithId:@"zebra"].badgeText.localizedUppercaseString);
+    [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId,
+        LWChannelFieldState:@"online", LWChannelFieldFollowerCount:@91, LWChannelFieldListenerCount:@42}];
+    XCTAssertTrue([details.audience.text containsString:@"91"]);
+    XCTAssertEqual(catalog.requests, 2u);
+    [catalog announce:@"test" forChannel:show];
+    XCTAssertEqual(root.rows.firstObject, show);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+    XCTAssertEqualObjects(details.cover.word.text, [catalog loadedChannelWithId:@"alpha"].badgeText.localizedUppercaseString);
+    XCTAssertTrue([details.audience.text containsString:@"42"]);
+    XCTAssertTrue([player requestIdentifier:show.channelId]);
+    LWFullPlayerViewController *full = tabs.fullPlayer;
+    [full loadViewIfNeeded];
+    [catalog announce:@"break" forChannel:show];
+    XCTAssertEqual(player.currentChannel, show);
+    XCTAssertEqualObjects(full.cover.word.text, [catalog loadedChannelWithId:@"echo"].badgeText.localizedUppercaseString);
+    XCTAssertEqualObjects(full.cover.accessibilityLabel, details.cover.accessibilityLabel);
+    XCTAssertEqual(catalog.requests, 4u);
+    XCTAssertEqualObjects(show.parseObject[LWChannelFieldState], @"live");
+    /// A successful result owns both the new state and the new audience for the original identity.
+    PFObject *fresh = [self catalog:@"grid"].rows.firstObject.parseObject;
+    fresh[LWChannelFieldState] = @"offline";
+    fresh[LWChannelFieldFollowerCount] = @27;
+    [catalog takeFetchedObjects:@[fresh] error:nil];
+    XCTAssertEqual([catalog loadedChannelWithId:show.channelId], show);
+    XCTAssertEqual(show.parseObject, fresh);
+    XCTAssertTrue(root.warning.hidden);
+    XCTAssertEqual(root.rows.count, 0u);
+    XCTAssertNotNil(root.message);
+    XCTAssertTrue([[root.filter titleForSegmentAtIndex:1] containsString:@"(1)"]);
+    XCTAssertTrue(details.cover.capsule.hidden);
+    XCTAssertTrue([details.audience.text containsString:@"27"]);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    XCTAssertNil(player.currentChannel);
+}
+
+/// One break event changes the audience and moves Bravo below every other live podcast.
+- (void)testBreakEventPublishesBothCountsAndOrderBeforeFailedRefresh {
+    LWCatalogViewController *root = [self broadcastPage];
+    LWBroadcastCatalog *catalog = (LWBroadcastCatalog *)root.catalog;
+    LWChannel *show = catalog.liveChannels.firstObject;
+    show.listenerCount = 42;
+    LWLivePlayer *player = [self offlinePlayerForPage:root];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:player];
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
+    UINavigationController *savedStack = (UINavigationController *)tabs.viewControllers[1];
+    LWCatalogViewController *saved = (LWCatalogViewController *)savedStack.viewControllers.firstObject;
+    [saved loadViewIfNeeded];
+    [root loadViewIfNeeded];
+    [self selectLive:root];
+    XCTAssertEqual(saved.rows.firstObject, show);
+    [root.grid.delegate collectionView:root.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    XCTAssertTrue([player requestIdentifier:show.channelId]);
+    LWFullPlayerViewController *full = tabs.fullPlayer;
+    [full loadViewIfNeeded];
+    XCTAssertTrue([full.listeners.text containsString:@"42"]);
+    /// A synchronous observer must already see both counts and the new ordering on the first notification.
+    __block NSUInteger announcements = 0;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWPushNotificationChannelStateUpdated object:catalog queue:nil usingBlock:^(NSNotification *note) {
+        announcements++;
+        XCTAssertEqual(show.state, LWChannelStateBreak);
+        XCTAssertEqual(show.listenerCount, 17);
+        XCTAssertEqual(show.followerCount, 1);
+        XCTAssertEqual(catalog.liveChannels.lastObject, show);
+    }];
+    [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId,
+        LWChannelFieldState:@"break", LWChannelFieldListenerCount:@17, LWChannelFieldFollowerCount:@1}];
+    [NSNotificationCenter.defaultCenter removeObserver:token];
+    XCTAssertEqual(announcements, 1u);
+    XCTAssertEqual(catalog.requests, 1u);
+    XCTAssertEqual(root.rows.count, 5u);
+    XCTAssertEqual(root.rows.lastObject, show);
+    XCTAssertEqualObjects([saved.rows valueForKey:@"channelId"], (@[@"golf", @"bravo", @"foxtrot"]));
+    XCTAssertTrue([details.audience.text containsString:@"17"]);
+    XCTAssertEqualObjects(details.cover.word.text, [catalog loadedChannelWithId:@"echo"].badgeText.localizedUppercaseString);
+    XCTAssertEqualObjects(full.cover.word.text, details.cover.word.text);
+    XCTAssertEqualObjects(full.listeners.text, details.audience.text);
+    XCTAssertTrue([tabs.mini.open.accessibilityValue containsString:details.audience.text]);
+    [catalog takeFetchedObjects:nil error:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil]];
+    XCTAssertNotNil(catalog.lastError);
+    XCTAssertEqual(player.currentChannel, show);
+    XCTAssertEqual(show.state, LWChannelStateBreak);
+    XCTAssertEqual(show.listenerCount, 17);
+    XCTAssertEqual(show.followerCount, 1);
+    XCTAssertEqual(root.rows.lastObject, show);
+    XCTAssertTrue([full.listeners.text containsString:@"17"]);
+    XCTAssertEqualObjects(details.audience.text, full.listeners.text);
+    XCTAssertEqualObjects(show.parseObject[LWChannelFieldState], @"live");
+    XCTAssertEqualObjects(show.parseObject[LWChannelFieldListenerCount], @42);
+    XCTAssertEqualObjects(show.parseObject[LWChannelFieldFollowerCount], @12);
+    /// A later partial event wins only for the field it supplies.
+    [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId, LWChannelFieldFollowerCount:@91}];
+    XCTAssertEqual(show.followerCount, 91);
+    XCTAssertEqual(root.rows.firstObject, show);
+    XCTAssertEqual(saved.rows.firstObject, show);
+    XCTAssertEqual(show.listenerCount, 17);
+    [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId, LWChannelFieldListenerCount:@23}];
+    XCTAssertTrue([details.audience.text containsString:@"23"]);
+    XCTAssertEqualObjects(full.listeners.text, details.audience.text);
+    XCTAssertTrue([tabs.mini.open.accessibilityValue containsString:details.audience.text]);
+    XCTAssertEqual(catalog.requests, 1u);
+    [player stop];
+}
+
+/// Stopping the subscription cancels catch-up while a late response still owes the scene its newer fields.
+- (void)testStopListeningPreservesOfflineEventUntilFreshForegroundSuccess {
+    LWCatalogViewController *root = [self broadcastPage];
+    LWBroadcastCatalog *catalog = (LWBroadcastCatalog *)root.catalog;
+    LWLivePlayer *player = [self offlinePlayerForPage:root];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:player];
+    [root loadViewIfNeeded];
+    [self selectLive:root];
+    LWChannel *show = root.rows.firstObject;
+    [root.grid.delegate collectionView:root.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    XCTAssertTrue([player requestIdentifier:show.channelId]);
+    /// This detached response predates the offline event but contains an unrelated metadata change.
+    PFObject *older = [self catalog:@"grid"].rows.firstObject.parseObject;
+    older[LWChannelFieldStreamUrl] = show.streamURL.absoluteString;
+    older[LWChannelFieldCreator] = @"Updated studio";
+    [catalog startListening];
+    [catalog refreshWithCompletion:nil];
+    [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId, LWChannelFieldState:@"offline"}];
+    [catalog handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:@{kLWChannelObjectIdKey:show.channelId,
+        LWChannelFieldListenerCount:@0, LWChannelFieldFollowerCount:@73}];
+    XCTAssertNil(player.currentChannel);
+    XCTAssertEqual(show.state, LWChannelStateOffline);
+    XCTAssertEqual(catalog.requests, 1u);
+    [catalog stopListening];
+    [catalog takeFetchedObjects:@[older] error:nil];
+    XCTAssertEqual(catalog.requests, 1u);
+    XCTAssertEqual([catalog loadedChannelWithId:show.channelId], show);
+    XCTAssertEqualObjects(show.creator, @"Updated studio");
+    XCTAssertEqual(show.state, LWChannelStateOffline);
+    XCTAssertEqual(show.listenerCount, 0);
+    XCTAssertEqual(show.followerCount, 73);
+    XCTAssertFalse([player canPlayIdentifier:show.channelId]);
+    XCTAssertEqual(root.rows.count, 0u);
+    XCTAssertTrue(details.cover.capsule.hidden);
+    XCTAssertTrue([details.audience.text containsString:@"73"]);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    [catalog startListening];
+    [catalog refreshWithCompletion:nil];
+    [catalog takeFetchedObjects:nil error:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil]];
+    XCTAssertNotNil(catalog.lastError);
+    XCTAssertEqual(catalog.requests, 2u);
+    XCTAssertEqual(show.state, LWChannelStateOffline);
+    XCTAssertTrue([details.audience.text containsString:@"73"]);
+    XCTAssertFalse([player canPlayIdentifier:show.channelId]);
+    /// Only the next fresh response can restore the action. It cannot restart playback.
+    PFObject *fresh = [self catalog:@"grid"].rows.firstObject.parseObject;
+    fresh[LWChannelFieldStreamUrl] = show.streamURL.absoluteString;
+    fresh[LWChannelFieldListenerCount] = @26;
+    [catalog refreshWithCompletion:nil];
+    [catalog takeFetchedObjects:@[fresh] error:nil];
+    XCTAssertEqual(catalog.requests, 3u);
+    XCTAssertNil(catalog.lastError);
+    XCTAssertEqual(root.rows.firstObject, show);
+    XCTAssertEqual(show.state, LWChannelStateLive);
+    XCTAssertEqual(show.followerCount, [fresh[LWChannelFieldFollowerCount] integerValue]);
+    XCTAssertTrue([details.audience.text containsString:@"26"]);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
+    XCTAssertTrue([player canPlayIdentifier:show.channelId]);
+    XCTAssertNil(player.currentChannel);
+    [catalog stopListening];
+}
+
+/// A late live response must respect the explicit fields of a `leave` or any other membership event.
+- (void)testExplicitOfflineOnLeaveAndOtherEventsSurvivesLateResponseAfterStopListening {
+    /// Each operation arrives during a separate request for an already published podcast.
+    for (NSNumber *operation in @[@(LWLiveQueryEventLeave), @(LWLiveQueryEventEnter), @(LWLiveQueryEventCreate), @(LWLiveQueryEventDelete)]) {
+        /// The fixture counts requests and never opens a socket.
+        LWBroadcastCatalog *catalog = (LWBroadcastCatalog *)[self broadcastPage].catalog;
+        /// Keep the published identity across the late response.
+        LWChannel *show = catalog.liveChannels.firstObject;
+        /// Capture both values before the manager merges the event into the detached response.
+        NSInteger originalListeners = show.listenerCount;
+        NSInteger fetchedListeners = originalListeners + 1;
+        /// The event changes only the follower count and state.
+        PFObject *older = [self catalog:@"grid"].rows.firstObject.parseObject;
+        older[LWChannelFieldListenerCount] = @(fetchedListeners);
+        [catalog startListening];
+        [catalog refreshWithCompletion:nil];
+        [catalog handleLiveQueryEvent:operation.integerValue forChannelObject:@{kLWChannelObjectIdKey:show.channelId,
+            LWChannelFieldState:@"offline", LWChannelFieldFollowerCount:@73}];
+        XCTAssertEqual(show.state, LWChannelStateOffline);
+        XCTAssertEqual(show.followerCount, 73);
+        XCTAssertEqual(show.listenerCount, originalListeners);
+        [catalog stopListening];
+        [catalog takeFetchedObjects:@[older] error:nil];
+        XCTAssertEqual(catalog.requests, 1u);
+        XCTAssertEqual([catalog loadedChannelWithId:show.channelId], show);
+        XCTAssertEqual(show.state, LWChannelStateOffline, @"Event %@", operation);
+        XCTAssertEqual(catalog.liveChannels.count, 0u);
+        XCTAssertEqual(show.followerCount, 73);
+        XCTAssertEqual(show.listenerCount, fetchedListeners);
+    }
+}
+
+/// A failed write from the full player keeps the last choice in every tab until either surface retries it.
+- (void)testFullPlayerFavoritesRetryLastRemovalAndLiveCounts {
+    LWCatalogViewController *fixture = [self catalog:@"grid"];
+    LWRecoveryUsers *users = [[LWRecoveryUsers alloc] initSingleton];
+    users.guest = [[LWOfflineListener alloc] initWithClassName:PFUser.parseClassName];
+    users.guest.objectId = NSUUID.UUID.UUIDString;
+    users.guest.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:users defaults:nil refresh:^{
+        XCTFail(@"Player and favorite actions must never fetch the catalog.");
+    }];
+    LWLivePlayer *player = [self offlinePlayerForPage:page];
+    UITabBarController *tabs = [page catalogTabsWithPlayer:player];
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
+    UINavigationController *second = (UINavigationController *)tabs.viewControllers[1];
+    LWCatalogViewController *saved = (LWCatalogViewController *)second.viewControllers.firstObject;
+    [saved loadViewIfNeeded];
+    [page loadViewIfNeeded];
+    LWChannel *show = page.rows.firstObject;
+    [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    XCTAssertTrue([player requestIdentifier:show.channelId]);
+    LWFullPlayerViewController *full = tabs.fullPlayer;
+    [full loadViewIfNeeded];
+    XCTAssertTrue(full.cover.disc.hidden);
+    XCTAssertEqualObjects(full.thumb.configuration.image, [UIImage systemImageNamed:@"hand.thumbsup"]);
+    [self activate:full.thumb page:full event:UIControlEventTouchUpInside];
+    XCTAssertEqualObjects(saved.rows, @[show]);
+    XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"1");
+    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertFalse(full.cover.disc.hidden);
+    XCTAssertEqualObjects(full.cover.accessibilityLabel, details.cover.accessibilityLabel);
+    UIButton *remove = (UIButton *)details.actions.arrangedSubviews.lastObject;
+    XCTAssertEqualObjects(full.thumb.accessibilityLabel, remove.accessibilityLabel);
+    XCTAssertEqualObjects(full.thumb.configuration.image, [UIImage systemImageNamed:@"hand.thumbsup.fill"]);
+    XCTAssertFalse(full.retry.hidden);
+    XCTAssertFalse(details.retry.hidden);
+    XCTAssertFalse(saved.warning.hidden);
+    XCTAssertEqualObjects(full.retry.configuration.subtitle, details.retry.configuration.subtitle);
+    users.guest.failure = nil;
+    [self activate:full.retry page:full event:UIControlEventTouchUpInside];
+    XCTAssertTrue(full.retry.hidden);
+    XCTAssertTrue(details.retry.hidden);
+    XCTAssertTrue(saved.warning.hidden);
+    XCTAssertTrue([users.guest isSubscribedToChannel:show]);
+    /// The manager publishes audience changes independently of the subscription write.
+    show.listenerCount++;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil
+                                                    userInfo:@{kUserInfoChannelIdKey:show.channelId}];
+    XCTAssertEqualObjects(full.listeners.text, show.audienceText);
+    XCTAssertEqualObjects(details.audience.text, full.listeners.text);
+    XCTAssertTrue([tabs.mini.open.accessibilityValue containsString:show.audienceText]);
+    [self activate:remove page:details event:UIControlEventTouchUpInside];
+    XCTAssertTrue(full.cover.disc.hidden);
+    XCTAssertNotNil(saved.message);
+    XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"0");
+    UIButton *add = (UIButton *)details.actions.arrangedSubviews.lastObject;
+    XCTAssertEqualObjects(full.thumb.accessibilityLabel, add.accessibilityLabel);
+    users.guest.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
+    [self activate:add page:details event:UIControlEventTouchUpInside];
+    XCTAssertFalse(full.retry.hidden);
+    XCTAssertFalse(full.cover.disc.hidden);
+    users.guest.failure = nil;
+    [self activate:details.retry page:details event:UIControlEventTouchUpInside];
+    XCTAssertTrue(full.retry.hidden);
+    [self activate:full.thumb page:full event:UIControlEventTouchUpInside];
+    XCTAssertTrue(details.cover.disc.hidden);
+    XCTAssertNotNil(saved.message);
+    XCTAssertEqual(saved.rows.count, 0u);
+    XCTAssertTrue(second.tabBarItem.enabled);
+    XCTAssertEqual(player.currentChannel, show);
+    [player stop];
+}
+
+/// A hidden XR-sized host exercises real UIKit tab geometry without a simulator app or an audio device.
+- (void)testXRPlayerInsetsKeepLastRowAboveTabBarAndRestoreOnStop {
+    /// Both layouts use the same viewport and the same attached accessory.
+    LWCatalogViewController *page = [LWCatalogViewController previewForMode:@"grid"];
+    LWLivePlayer *player = [self offlinePlayerForPage:page];
+    UITabBarController *tabs = [page catalogTabsWithPlayer:player];
+    UIWindow *host = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 414, 896)];
+    tabs.view.frame = host.bounds;
+    tabs.view.traitOverrides.displayScale = 2;
+    tabs.view.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+    tabs.view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryLarge;
+    [host addSubview:tabs.view];
+    [tabs.view layoutIfNeeded];
+    [page loadViewIfNeeded];
+    [page.view layoutIfNeeded];
+    CGFloat original = CGRectGetHeight(page.grid.bounds);
+    XCTAssertTrue(host.hidden);
+    XCTAssertGreaterThan(original, 0);
+    XCTAssertTrue(tabs.mini.hidden);
+    XCTAssertTrue([player requestIdentifier:page.rows.firstObject.channelId]);
+    [tabs.view layoutIfNeeded];
+    [page.view layoutIfNeeded];
+    UICollectionView *grid = page.grid;
+    NSIndexPath *last = [NSIndexPath indexPathForItem:page.rows.count - 1 inSection:0];
+    /// Either layout must let the last item scroll fully into view on a short viewport.
+    [grid scrollToItemAtIndexPath:last atScrollPosition:UICollectionViewScrollPositionBottom animated:NO];
+    [grid layoutIfNeeded];
+    CGRect tile = [grid convertRect:[grid layoutAttributesForItemAtIndexPath:last].frame toView:tabs.view];
+    CGRect gridViewport = [grid convertRect:grid.bounds toView:tabs.view];
+    NSLog(@"XR lastTile=%@ gridViewport=%@ gridContent=%@", NSStringFromCGRect(tile), NSStringFromCGRect(gridViewport), NSStringFromCGSize(grid.contentSize));
+    XCTAssertTrue([grid.indexPathsForVisibleItems containsObject:last]);
+    XCTAssertLessThanOrEqual(CGRectGetMaxY(gridViewport), CGRectGetMinY(tabs.mini.frame) + 0.5);
+    XCTAssertTrue(CGRectContainsRect(CGRectInset(gridViewport, -0.5, -0.5), tile));
+    [self toggle:page];
+    [grid scrollToItemAtIndexPath:last atScrollPosition:UICollectionViewScrollPositionBottom animated:NO];
+    [grid layoutIfNeeded];
+    /// All four frames use tab controller coordinates. Record them even on successful runs.
+    CGRect row = [grid convertRect:[grid layoutAttributesForItemAtIndexPath:last].frame toView:tabs.view];
+    CGRect viewport = [grid convertRect:grid.bounds toView:tabs.view];
+    CGRect mini = [tabs.mini convertRect:tabs.mini.bounds toView:tabs.view];
+    CGRect bar = [tabs.tabBar convertRect:tabs.tabBar.bounds toView:tabs.view];
+    NSLog(@"XR mini=%@ tabBar=%@ lastRow=%@ viewport=%@ content=%@ idleHeight=%.1f", NSStringFromCGRect(mini), NSStringFromCGRect(bar),
+          NSStringFromCGRect(row), NSStringFromCGRect(viewport), NSStringFromCGSize(grid.contentSize), original);
+    XCTAssertFalse(tabs.mini.hidden);
+    XCTAssertEqualWithAccuracy(CGRectGetWidth(mini), 390, 0.5);
+    XCTAssertGreaterThan(CGRectGetHeight(bar), 0);
+    XCTAssertLessThanOrEqual(CGRectGetMaxY(mini), CGRectGetMinY(bar));
+    XCTAssertLessThanOrEqual(CGRectGetMaxY(viewport), CGRectGetMinY(mini) + 0.5);
+    XCTAssertGreaterThan(grid.contentSize.height, CGRectGetHeight(viewport));
+    XCTAssertTrue([grid.indexPathsForVisibleItems containsObject:last]);
+    XCTAssertTrue(CGRectContainsRect(CGRectInset(viewport, -0.5, -0.5), row));
+    for (UIViewController *stack in tabs.viewControllers) {
+        XCTAssertGreaterThanOrEqual(stack.additionalSafeAreaInsets.bottom, CGRectGetHeight(mini));
+    }
+    [player stop];
+    [tabs.view layoutIfNeeded];
+    [page.view layoutIfNeeded];
+    XCTAssertTrue(tabs.mini.hidden);
+    XCTAssertEqualWithAccuracy(CGRectGetHeight(grid.bounds), original, 0.5);
+    for (UIViewController *stack in tabs.viewControllers) XCTAssertEqual(stack.additionalSafeAreaInsets.bottom, 0);
 }
 
 /// The same failure reaches each open tab and the detail page. Retrying preserves the choice.

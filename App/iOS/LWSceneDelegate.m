@@ -2,12 +2,15 @@
 #import "LWUserManager.h"
 #import "LWChannelManager.h"
 #import "LWCatalogViewController.h"
+#import "LWLivePlayer.h"
 
 /// Owns the root navigation stack for the connected iPhone scene.
 @interface LWSceneDelegate : UIResponder <UIWindowSceneDelegate>
 
 /// The scene retains its window through this delegate. It is `nil` until connection.
 @property (nonatomic, strong, nullable) UIWindow *window;
+/// Absent in offline previews and when this installation cannot configure Parse.
+@property (nonatomic, strong, nullable) LWLivePlayer *player;
 @property (nonatomic) BOOL foreground;
 @property (nonatomic) BOOL preparingSession;
 
@@ -35,13 +38,16 @@
     if (!root) {
         /// The scene owns the window and must not be retained by the root's retry action.
         __weak typeof(self) weakSelf = self;
-        root = [[LWCatalogViewController alloc] initWithCatalog:LWChannelManager.sharedManager
+        /// Only the unfiltered catalog supplies playback addresses, including in staging.
+        LWChannelManager *catalog = LWChannelManager.sharedManager;
+        self.player = [LWLivePlayer scenePlayerWithCatalog:catalog];
+        root = [[LWCatalogViewController alloc] initWithCatalog:catalog
                                                   userManager:LWUserManager.sharedManager
                                                       refresh:^{ [weakSelf loadCatalog]; }];
     }
 
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-    self.window.rootViewController = root.catalogTabs;
+    self.window.rootViewController = [root catalogTabsWithPlayer:self.player];
     [self.window makeKeyAndVisible];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionRecovered:)
                                               name:LWUserSessionRecoveredNotification object:nil];
@@ -91,6 +97,8 @@
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
     [self sceneDidEnterBackground:scene];
+    [self.player stop];
+    self.player = nil;
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 

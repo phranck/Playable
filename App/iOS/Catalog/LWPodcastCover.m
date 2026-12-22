@@ -113,11 +113,26 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     _thumb.tintColor = UIColor.whiteColor;
     [_disc addSubview:_thumb];
     [_badges addSubview:_disc];
-    [self showChannel:nil favorite:NO];
+    /// Only catalog and detail bindings need a loader. The full player mirrors a resolved image.
+    [self showMarksForChannel:nil favorite:NO];
     return self;
 }
 
 - (void)showChannel:(LWChannel *)channel favorite:(BOOL)favorite {
+    [self.artwork showArtworkForChannel:channel];
+    [self showMarksForChannel:channel favorite:favorite];
+}
+
++ (void)configureThumb:(UIButton *)button favorite:(BOOL)favorite {
+    /// A configuration update keeps the button and VoiceOver focus in place.
+    UIButtonConfiguration *config = button.configuration;
+    config.image = [UIImage systemImageNamed:favorite ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
+    button.symbolAnimationEnabled = LWMotionForView(button) == LWViewMotionMove;
+    button.configuration = config;
+    button.accessibilityLabel = favorite ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
+}
+
+- (void)showMarksForChannel:(LWChannel *)channel favorite:(BOOL)favorite {
     /// Compare the visible marks so changes between two unmarked states remain silent.
     NSString *word = channel.badgeText.localizedUppercaseString;
     if (!channel) {
@@ -129,7 +144,6 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     self.word.text = word;
     self.capsule.hidden = !self.word.text.length;
     self.disc.hidden = !favorite;
-    [self.artwork showArtworkForChannel:channel];
     [self setNeedsLayout];
 }
 
