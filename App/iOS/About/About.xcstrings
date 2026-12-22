@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Copyright © %@ Frank Gregor. All rights reserved." : {
+      "comment" : "Mac copyright notice with the year range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Copyright © %@ Frank Gregor. Alle Rechte vorbehalten."
+          }
+        }
+      }
+    },
+    "Projects" : {
+      "comment" : "Page listing other projects",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekte"
+          }
+        }
+      }
+    },
+    "Software" : {
+      "comment" : "Heading for the included libraries",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Software"
+          }
+        }
+      }
+    },
+    "The Story of Podlive" : {
+      "comment" : "Heading above the full story",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Die Geschichte von Podlive"
+          }
+        }
+      }
+    },
+    "Version %@ (%@)" : {
+      "comment" : "Release version followed by its build number",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Version %1$@ (%2$@)"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.3"
+}

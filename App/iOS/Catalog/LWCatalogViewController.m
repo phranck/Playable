@@ -1,6 +1,7 @@
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
 #import "LWSettingsViewController.h"
+#import "LWAboutViewController.h"
 #import "LWSettingsUI.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
@@ -364,7 +365,9 @@ static const CGFloat LWAccessoryGap = 8;
     [self.searchField resignFirstResponder];
     /// A destination is visible only once its service is available.
     LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:self.defaults
-        username:nil presentAccount:nil audio:nil about:nil acknowledgments:nil];
+        username:nil presentAccount:nil audio:nil
+        about:^{ return LWAboutViewController.new; }
+        acknowledgments:^{ return [LWAboutViewController acknowledgmentsViewController]; }];
     [self presentViewController:settings.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
 }
 
