@@ -4,7 +4,9 @@
 //
 
 #import "LWShareLink.h"
+#import "LWCatalogNotifications.h"
 #import "LWChannel.h"
+#import "Macros.h"
 
 // The site whose links Podlive writes and opens, and the path below which they carry an identifier.
 // The first host is the one a link is minted with; the rest are accepted when one arrives.
@@ -51,7 +53,19 @@ static const NSUInteger kShareLinkMaximumChannelIdLength = 64;
     if (components.count != 3) return nil;
     if (![components[1] isEqualToString:kShareLinkChannelPathComponent]) return nil;
 
-    let channelId = components[2];
+    return [self validatedChannelId:components[2]];
+}
+
++ (NSString *)channelIdFromNotificationUserInfo:(NSDictionary *)userInfo {
+    NSDictionary *payload = userInfo[kRemoteNotificationPayloadKey];
+    if (![payload isKindOfClass:NSDictionary.class]) return nil;
+
+    return [self validatedChannelId:payload[kUserInfoChannelIdKey]];
+}
+
+// Links and notifications both arrive from outside, so neither reaches a lookup without this.
++ (NSString *)validatedChannelId:(NSString *)channelId {
+    if (![channelId isKindOfClass:NSString.class]) return nil;
     if (channelId.length == 0 || channelId.length > kShareLinkMaximumChannelIdLength) return nil;
 
     NSMutableCharacterSet *const allowed = [NSCharacterSet.alphanumericCharacterSet mutableCopy];

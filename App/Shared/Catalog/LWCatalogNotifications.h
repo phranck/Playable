@@ -20,6 +20,8 @@ FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveryFailedNotificati
 
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
 FOUNDATION_EXPORT NSString *const kUserKeyPath;
+/// A remote or local notification nests its channel fields under this key.
+FOUNDATION_EXPORT NSString *const kRemoteNotificationPayloadKey;
 FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
 /// Push and LiveQuery carry the new state before the next fetch updates the channel.
 FOUNDATION_EXPORT NSString *const kUserInfoChannelStateKey;

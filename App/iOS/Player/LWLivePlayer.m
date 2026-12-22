@@ -8,6 +8,7 @@
 NSNotificationName const LWLivePlaybackAvailabilityDidChangeNotification = @"LWLivePlaybackAvailabilityDidChangeNotification";
 
 NSNotificationName const LWLivePlaybackSelectionDidChangeNotification = @"LWLivePlaybackSelectionDidChangeNotification";
+NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdentifierKey";
 
 /// One selection stays distinct even if a later request names the same playlist and channel.
 @interface LWPlaybackSelection : NSObject
@@ -109,6 +110,15 @@ NSNotificationName const LWLivePlaybackSelectionDidChangeNotification = @"LWLive
 }
 
 /**
+ Separates a failed replacement from one the listener gave up.
+ @param identifier Podcast that could not take over from the current one.
+ */
+- (void)publishSelectionFailure:(NSString *)identifier {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLivePlaybackSelectionDidChangeNotification object:self
+                                                    userInfo:@{LWLivePlaybackFailedIdentifierKey: identifier}];
+}
+
+/**
  Keep the current decoder or its pending activation when the listener selects it again.
  @param identifier The current channel's identifier. Selecting it cancels any different replacement.
  @returns The joined attempt, or `nil` when the current channel has already failed.
@@ -197,7 +207,7 @@ NSNotificationName const LWLivePlaybackSelectionDidChangeNotification = @"LWLive
         if (!target || ![LWAudioStream acceptsURL:address] || [LWAudioStream namesPlaylist:address]) {
             player.pending = nil;
             [player releaseUnusedAudio];
-            [player publishSelectionChange];
+            [player publishSelectionFailure:request.identifier];
             return;
         }
         [player activateSelection:request address:address];
@@ -244,7 +254,7 @@ NSNotificationName const LWLivePlaybackSelectionDidChangeNotification = @"LWLive
     LWChannel *channel = [self currentTarget];
     self.pending = nil;
     if (!channel || error) {
-        if (self.stream) [self publishSelectionChange];
+        if (self.stream) [self publishSelectionFailure:selection.identifier];
         else if (!channel) [self stop];
         else [self failPlaybackWithError:error];
         return;
@@ -389,7 +399,7 @@ NSNotificationName const LWLivePlaybackSelectionDidChangeNotification = @"LWLive
         else if ([identifier isEqual:self.pending.identifier]) {
             [self cancelSelection];
             [self releaseUnusedAudio];
-            [self publishSelectionChange];
+            [self publishSelectionFailure:identifier];
         }
     } else if ([identifier isEqual:self.currentChannel.channelId]) {
         /// The broadcast can change its badge without changing the stream or artwork.

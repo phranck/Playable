@@ -17,6 +17,7 @@ NSSTRING_CONSTANT(LWUserSessionRecoveryFailedNotification);
 
 NSString *const kChannelsKeyPath = @"channels";
 NSString *const kUserKeyPath = @"user";
+NSString *const kRemoteNotificationPayloadKey = @"payload";
 NSString *const kUserInfoChannelIdKey = @"channelId";
 NSString *const kUserInfoChannelStateKey = @"newState";
 NSString *const kUserInfoListenerCountKey = @"listenerCount";
