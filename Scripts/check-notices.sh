@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 #
 #  check-notices.sh
-#  Holds THIRD-PARTY-NOTICES.md against what PlayableAirplay says it carries.
-#
-#  The notices file names the packages that arrive through PlayableAirplay, and
-#  the package is where a change to them happens. Nothing about such a change
-#  reaches this repository on its own: the app goes on crediting what the package
-#  dropped, and credits nothing for what it took on, and no build fails over it.
-#  That happened once already, and it took reading the package to notice.
+#  The `AirplayKit` repository publishes `PlayableAirplay` at the reviewed tag.
+#  Its `NOTICE` lists the dependencies credited in `THIRD-PARTY-NOTICES.md`.
 #
 #  This keeps a reviewed copy of that package's NOTICE. For a local package it
 #  compares the file directly. For an SPM release it binds that copy to the
@@ -25,7 +20,9 @@
 
 set -euo pipefail
 
-readonly REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Resolve paths from the script so callers can run the check from any directory.
+REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly REPOSITORY_ROOT
 readonly PROJECT_FILE="${REPOSITORY_ROOT}/App/Podlive.xcodeproj/project.pbxproj"
 readonly REFERENCE_NOTICE="${REPOSITORY_ROOT}/Scripts/playable-airplay-notice.txt"
 readonly RESOLVED_FILE="${REPOSITORY_ROOT}/App/Podlive.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
@@ -57,69 +54,62 @@ if [ -n "${relative_path}" ]; then
     exit 1
 fi
 
-# A released package has no sibling checkout. Keep the reviewed NOTICE and the
-# exact SPM revision together; a changed version or revision fails this gate
-# until somebody reads that release's NOTICE and updates the review record.
-if ! grep -q 'repositoryURL = "https://github.com/phranck/PlayableAirplay.git";' "${PROJECT_FILE}"; then
-    echo "The project names neither a local nor the expected GitHub PlayableAirplay package." >&2
-    exit 1
-fi
-
-if [ "${1:-}" = "--update" ]; then
-    checkout="${PLAYABLE_AIRPLAY_CHECKOUT:-}"
-    if [ -z "${checkout}" ] || [ ! -d "${checkout}/.git" ]; then
-        echo "Set PLAYABLE_AIRPLAY_CHECKOUT to a local clone of the tagged package for --update." >&2
-        exit 1
-    fi
-    python3 - "${RESOLVED_FILE}" "${RELEASE_FILE}" "${REFERENCE_NOTICE}" "${checkout}" <<'PY'
+# Check the same package source before reading or replacing the review record.
+python3 - "${1:-}" "${PROJECT_FILE}" "${RESOLVED_FILE}" "${RELEASE_FILE}" "${REFERENCE_NOTICE}" <<'PY'
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
-resolved, release_file, notice_file, checkout = map(Path, sys.argv[1:])
+# SwiftPM identifies this GitHub repository by its lowercase name.
+PACKAGE_URL = "https://github.com/phranck/AirplayKit.git"
+PACKAGE_IDENTITY = Path(PACKAGE_URL).stem.lower()
+
+# Only `--update` can replace the review files. The default check is read-only.
+mode, *paths = sys.argv[1:]
+project, resolved, release_file, notice_file = map(Path, paths)
 pins = json.loads(resolved.read_text())["pins"]
-pin = next(pin for pin in pins if pin["identity"] == "playableairplay")
-version, revision = pin["state"]["version"], pin["state"]["revision"]
-tag_revision = subprocess.check_output(
-    ["git", "-C", str(checkout), "rev-parse", f"v{version}^{{commit}}"], text=True
-).strip()
-if tag_revision != revision:
-    raise SystemExit(f"v{version} points to {tag_revision}, but SPM resolved {revision}")
-notice = subprocess.check_output(
-    ["git", "-C", str(checkout), "show", f"v{version}:NOTICE"]
-)
-notice_file.write_bytes(notice)
-release_file.write_text(json.dumps({
-    "version": version,
-    "revision": revision,
-    "noticeSHA256": hashlib.sha256(notice).hexdigest(),
-}, indent=2) + "\n")
-print(f"Recorded PlayableAirplay v{version} ({revision}) and its NOTICE for review.")
-PY
-    exit 0
-fi
+# A different repository can have the same SwiftPM identity.
+pin = next((pin for pin in pins if pin["identity"] == PACKAGE_IDENTITY), None)
+if not pin or pin.get("location") != PACKAGE_URL or pin.get("kind") != "remoteSourceControl":
+    raise SystemExit(f"Package.resolved must pin {PACKAGE_IDENTITY} from {PACKAGE_URL}.")
+# A branch or revision alone cannot identify the release tag for `--update`.
+version, revision = pin["state"].get("version"), pin["state"].get("revision")
+if not version or not revision:
+    raise SystemExit("Package.resolved must specify the AirplayKit version and revision.")
 
-python3 - "${PROJECT_FILE}" "${RESOLVED_FILE}" "${RELEASE_FILE}" "${REFERENCE_NOTICE}" <<'PY'
-import hashlib
-import json
-import re
-import sys
-from pathlib import Path
+# Use the repository URL because the display name in an Xcode comment does not select the source.
+objects = json.loads(subprocess.check_output(["plutil", "-extract", "objects", "json", "-o", "-", str(project)]))
+package = next((obj for obj in objects.values()
+                if obj.get("isa") == "XCRemoteSwiftPackageReference" and obj.get("repositoryURL") == PACKAGE_URL), None)
+if not package or package.get("requirement") != {"kind": "exactVersion", "version": version}:
+    raise SystemExit(f"The Xcode project must pin {PACKAGE_URL} at exactly {version}.")
 
-project, resolved, release_file, notice_file = map(Path, sys.argv[1:])
+if mode == "--update":
+    # An explicit clone supplies the tag. A regular check needs no checkout.
+    checkout = os.environ.get("PLAYABLE_AIRPLAY_CHECKOUT")
+    if not checkout or not (Path(checkout) / ".git").is_dir():
+        raise SystemExit("Set PLAYABLE_AIRPLAY_CHECKOUT to a local clone of the tagged package for --update.")
+    tag_revision = subprocess.check_output(
+        ["git", "-C", checkout, "rev-parse", f"refs/tags/v{version}^{{commit}}"], text=True
+    ).strip()
+    if tag_revision != revision:
+        raise SystemExit(f"v{version} points to {tag_revision}, but SPM resolved {revision}")
+    notice = subprocess.check_output(["git", "-C", checkout, "show", f"{revision}:NOTICE"])
+    notice_file.write_bytes(notice)
+    release_file.write_text(json.dumps({
+        "version": version,
+        "revision": revision,
+        "noticeSHA256": hashlib.sha256(notice).hexdigest(),
+    }, indent=2) + "\n")
+    print(f"Recorded PlayableAirplay v{version} ({revision}) and its NOTICE for review.")
+    sys.exit(0)
+
 release = json.loads(release_file.read_text())
-pins = json.loads(resolved.read_text())["pins"]
-pin = next((pin for pin in pins if pin["identity"] == "playableairplay"), None)
-if pin is None or pin["state"].get("version") != release["version"] or \
-        pin["state"].get("revision") != release["revision"]:
-    raise SystemExit("PlayableAirplay's resolved version differs from the reviewed NOTICE release.")
-package = re.search(r'XCRemoteSwiftPackageReference "PlayableAirplay" \*/ = \{(.*?)\n\t\t\};',
-                    project.read_text(), re.S)
-if not package or "kind = exactVersion;" not in package.group(1) or \
-        f'version = {release["version"]};' not in package.group(1):
-    raise SystemExit("The Xcode project must pin the reviewed PlayableAirplay version exactly.")
+if version != release["version"] or revision != release["revision"]:
+    raise SystemExit("PlayableAirplay's resolved version or revision differs from the reviewed NOTICE release.")
 if hashlib.sha256(notice_file.read_bytes()).hexdigest() != release["noticeSHA256"]:
     raise SystemExit("The reviewed PlayableAirplay NOTICE copy changed without a release review.")
 print(f'Notices: reviewed PlayableAirplay v{release["version"]} '
