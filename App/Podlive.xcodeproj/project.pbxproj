@@ -436,6 +436,21 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Catalog/Localizable.xcstrings,
+				Catalog/LWArtworkView.m,
+				Catalog/LWCatalogMessageView.m,
+				Catalog/LWCatalogPreview.m,
+				Catalog/LWCatalogViewController.m,
+				Catalog/LWPodcastCell.m,
+				Catalog/LWPodcastCover.m,
+				Catalog/LWPodcastDetailsViewController.m,
+				Catalog/LWPodcastPresentation.m,
+			);
+			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
+		};
 		FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -446,7 +461,8 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
+		DC7F8F06F8C3454084E54E65 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
+		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
 		FD888AA830D9EFF1000F2225 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -839,6 +855,7 @@
 		FD888A9930D9EB4F000F2225 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				DC7F8F06F8C3454084E54E65 /* iOS */,
 				AD2749B586E7DFEE66B6E9E8 /* macOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
@@ -1139,6 +1156,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				DC7F8F06F8C3454084E54E65 /* iOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
 			name = PlayableTests;

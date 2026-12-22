@@ -1,0 +1,42 @@
+#import <UIKit/UIKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+@class LWChannelManager, LWUserManager, LWChannel;
+
+/**
+ Supplies only actions the current app can perform. The catalog requests a new action when the podcast changes.
+ @param channel The current podcast from the shared catalog.
+ @returns A configured action or `nil` if unavailable.
+ */
+typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
+
+/// The scene owns loading and session recovery. This controller presents the last published catalog.
+@interface LWCatalogViewController : UIViewController
+
+/**
+ Opens the unfiltered catalog, including any result delivered before the view appears.
+ @param catalog Source of the ordered sections and fetch notifications.
+ @param userManager Owner of the current listener's subscriptions.
+ @param refresh Starts a refresh through the scene. The manager publishes its outcome on the main queue.
+ @returns A navigation root with independent filter and scroll state.
+ */
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager refresh:(dispatch_block_t)refresh;
+
+/// Optional playback action for playable channels. Defaults to `nil` until the scene supplies a player.
+@property (nonatomic, copy, nullable) LWPodcastActionProvider listenAction;
+/// Optional subscription action. Defaults to `nil` while favorites are read-only.
+@property (nonatomic, copy, nullable) LWPodcastActionProvider favoriteAction;
+
+/// Ends a pending attempt if session preparation fails before the catalog can publish a result.
+- (void)loadingFailed;
+
+@end
+
+#if DEBUG && TARGET_OS_SIMULATOR
+/// Explicit offline previews exist only in the simulator's Debug configuration.
+@interface LWCatalogViewController (Preview)
+/// Returns an isolated catalog for an explicit `-LWCatalogPreview` launch argument, otherwise `nil`.
++ (nullable instancetype)previewIfRequested;
+@end
+#endif
+NS_ASSUME_NONNULL_END
