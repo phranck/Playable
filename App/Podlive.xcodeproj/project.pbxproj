@@ -441,6 +441,7 @@
 			membershipExceptions = (
 				Account/Account.xcstrings,
 				Account/LWAccountForm.m,
+				Account/LWAccountLiveService.m,
 				Account/LWAccountSession.m,
 				Account/LWAccountViewController.m,
 				Catalog/Localizable.xcstrings,

@@ -45,6 +45,8 @@ static NSString *LWAnonymousID(PFUser *user) {
 @property (nonatomic, copy) NSString *pendingAnonymousID;
 /// The result of the same anonymous save, cleared at every account boundary.
 @property (nonatomic, weak) PFUser *savedGuest;
+/// Deleted or expired listener that still needs local logout. Never expose it to favorites.
+@property (nonatomic, weak) PFUser *retiredListener;
 #endif
 /// Keep the failure available to observers that attach after the notification.
 @property (nullable, nonatomic, strong, readwrite) NSError *sessionRecoveryError;
@@ -132,8 +134,20 @@ LW_SINGLETON(sharedManager)
     return YES;
 }
 
-- (PFUser *)currentUser {
+#if TARGET_OS_IOS
+- (PFUser *)accountSessionUser {
     return PFUser.currentUser;
+}
+#endif
+
+- (PFUser *)currentUser {
+#if TARGET_OS_IOS
+    /// A failed local logout cannot make a deleted account usable again.
+    PFUser *listener = self.accountSessionUser;
+    return listener == self.retiredListener ? nil : listener;
+#else
+    return PFUser.currentUser;
+#endif
 }
 
 #if TARGET_OS_IOS
@@ -217,6 +231,7 @@ LW_SINGLETON(sharedManager)
 /// Invalidate guest callbacks and any previous handoff before publishing a different listener.
 - (void)invalidateGuestRecovery {
     self.recoveryGeneration++;
+    self.retiredListener = nil;
     self.installationListener = nil;
     self.pendingAnonymousID = nil;
     self.localGuest = nil;
@@ -320,6 +335,75 @@ LW_SINGLETON(sharedManager)
     installation.channels = @[];
     [installation removeObjectForKey:kUserKeyPath];
     if (!guest) [self persistInstallationForListener:nil];
+}
+
+- (BOOL)adoptAccount:(PFUser *)user registration:(BOOL)registration {
+    if (!user.objectId.length || user != self.currentUser || [PFAnonymousUtils isLinkedWithUser:user]) return NO;
+    [self invalidateGuestRecovery];
+    if (!registration) self.currentInstallation.channels = @[];
+    [self persistInstallationForListener:user];
+    /// Both the catalog and the account form read the new listener before the queue advances.
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center postNotificationName:registration ? LWSignUpSuccessNotification : LWLogInSuccessNotification object:user];
+    if (registration) [center postNotificationName:LWChannelSubscriptionUpdatedNotification object:nil];
+    return YES;
+}
+
+- (void)retireAccountListener:(PFUser *)listener {
+    if (!listener || listener != self.currentUser) return;
+    [self invalidateGuestRecovery];
+    self.retiredListener = listener;
+    [self publishLogoutWithGuest:nil];
+}
+
+- (void)endAccountSession:(PFUser *)listener completion:(PFUserResultBlock)completion {
+    if (!listener || listener != self.accountSessionUser) {
+        completion(nil, nil);
+        return;
+    }
+    /// Retirement has already detached push subscriptions and notified favorites.
+    BOOL retired = listener == self.retiredListener;
+    [self resetAutomaticUser:^(NSError *error) {
+        /// Parse can report failed revocation after successfully replacing the local session.
+        PFUser *guest = self.currentUser;
+        if (!guest || guest == listener || guest.objectId.length || ![PFAnonymousUtils isLinkedWithUser:guest]) {
+            completion(nil, error);
+            return;
+        }
+        [self invalidateGuestRecovery];
+        if (retired) {
+            self.installationListener = guest;
+            [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:nil];
+        } else {
+            [self publishLogoutWithGuest:guest];
+        }
+        completion(guest, error);
+    }];
+}
+
+- (void)persistAccountGuest:(PFUser *)guest completion:(PFUserResultBlock)completion {
+    if (!guest || guest != self.currentUser || ![PFAnonymousUtils isLinkedWithUser:guest]) {
+        completion(nil, nil);
+        return;
+    }
+    if (guest.objectId.length) {
+        completion(guest, nil);
+        return;
+    }
+    self.recoveringSession = YES;
+    self.installationListener = guest;
+    /// A foreign replacement invalidates the recovery and owns its own notifications.
+    NSUInteger generation = self.recoveryGeneration;
+    [self saveGuest:guest completion:^(NSError *error) {
+        PFUser *active = self.currentUser;
+        if (generation != self.recoveryGeneration ||
+            (guest != active && [self continuationFromGuest:guest toUser:active] != LWGuestContinuationConfirmed)) {
+            completion(nil, nil);
+            return;
+        }
+        [self finishSessionRecoveryWithError:error];
+        completion(!error && active.objectId.length ? active : nil, error);
+    }];
 }
 #endif
 
@@ -664,11 +748,21 @@ LW_SINGLETON(sharedManager)
 
 
 - (BOOL)userIsAuthenticated {
+#if TARGET_OS_IOS
+    /// Both fields must come from the same visible listener.
+    PFUser *listener = self.currentUser;
+    return listener.email != nil && listener.isAuthenticated;
+#else
     return PFUser.currentUser.email != nil && PFUser.currentUser.isAuthenticated;
+#endif
 }
 
 - (NSString *)userEmail {
+#if TARGET_OS_IOS
+    return self.currentUser.email;
+#else
     return PFUser.currentUser.email;
+#endif
 }
 
 @end

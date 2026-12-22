@@ -56,6 +56,10 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 @property (nonatomic) BOOL defersReply;
 /// First response awaiting a decision, initially absent. It never retains the request.
 @property (nonatomic, copy, nullable) dispatch_block_t deferredReply;
+/// A prepared identity awaits the same dismissal decision as a buffered form reply.
+@property (nonatomic, copy, nullable) void (^identityDecision)(BOOL accepted);
+/// Once accepted, Parse can change its current user at any point before the callback.
+@property (nonatomic) BOOL installingIdentity;
 /// Discard credentials and any held result even if the service retains this token.
 - (void)cancel;
 @end
@@ -64,6 +68,23 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
     self.cancelled = YES;
     self.password = @"";
     self.deferredReply = nil;
+    /// Detach before the adapter releases its queue entry and starts another operation.
+    void (^decision)(BOOL) = self.identityDecision;
+    self.identityDecision = nil;
+    if (decision) decision(NO);
+}
+
+- (void)resolveIdentityWithDecision:(void (^)(BOOL))decision {
+    if (self.installingIdentity || self.identityDecision) return;
+    self.password = @"";
+    if (self.cancelled || (self.operation != LWAccountLogin && self.operation != LWAccountSignup)) {
+        decision(NO);
+    } else if (self.defersReply) {
+        self.identityDecision = decision;
+    } else {
+        self.installingIdentity = YES;
+        decision(YES);
+    }
 }
 @end
 
@@ -108,10 +129,12 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 
 /// Detach the token before notifying the form so an immediate retry owns its own reply.
 - (void)invalidate {
-    [self.request cancel];
+    /// Cancellation can release a queued identity change synchronously.
+    LWAccountRequest *outgoing = self.request;
     self.request = nil;
     self.completed = LWAccountIdle;
     self.result = LWAccountSuccess;
+    [outgoing cancel];
 }
 
 - (void)replaceProfile:(LWAccountProfile *)profile favorites:(NSSet<NSString *> *)favorites {
@@ -124,11 +147,23 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
     [self publish];
 }
 
+- (void)refreshFavorites:(NSSet<NSString *> *)favorites {
+    self.favorites = favorites;
+}
+
 - (void)deferFormReply:(BOOL)deferred {
     /// A replacement request cannot inherit this decision or the first response.
     LWAccountRequest *request = self.request;
     if (request.operation != LWAccountLogin && request.operation != LWAccountSignup && request.operation != LWAccountReset) return;
+    if (request.installingIdentity) return;
     request.defersReply = deferred;
+    if (!deferred && request.identityDecision) {
+        /// The prepared result is consumed before any SDK operation can start.
+        void (^decision)(BOOL) = request.identityDecision;
+        request.identityDecision = nil;
+        [request resolveIdentityWithDecision:decision];
+        return;
+    }
     if (deferred || !request.deferredReply) return;
     /// Detach before delivery because synchronous observers can start another operation.
     dispatch_block_t deliver = request.deferredReply;
@@ -148,6 +183,7 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 
 - (void)discardGuestForm {
     /// A profile has no credentials to abandon. Its last failure belongs to the session across presentations.
+    if (self.request.installingIdentity) return;
     if (self.profile || self.pending == LWAccountLogout || self.pending == LWAccountSaveGuest || self.recovery) return;
     /// Dismissal during synchronous notification must not erase a result for later observers.
     if (!self.request && self.result == LWAccountSuccess) return;

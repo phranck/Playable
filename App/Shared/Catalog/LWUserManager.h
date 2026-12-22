@@ -59,12 +59,39 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
 #if TARGET_OS_IOS
 /**
  Serializes writes to the current Parse user with guest creation and account changes on the main queue.
- Use the login, signup and logout methods below directly from the account forms. They already enter
- this queue. A custom write must check its intended listener when it starts. Never wait for another
- queued operation inside this block.
+ The legacy login, signup and logout methods enter this queue themselves. Cancelable forms prepare
+ credentials separately and use the steps below inside one operation. Check the intended listener
+ at entry and never wait for another queued operation inside this block.
  @param operation Starts when the previous SDK operation has delivered its final callback.
  */
 - (void)performSessionOperation:(LWSessionOperation)operation;
+
+/// The exact SDK owner, including a removed account available only for cleanup. Read within the queue.
+@property (nullable, nonatomic, readonly) PFUser *accountSessionUser;
+/**
+ Publish an accepted SDK identity inside the current operation and associate its installation.
+ @param user The confirmed, active account.
+ @param registration `YES` preserves the guest's choices. Login starts with the account's own list.
+ @returns `NO` if the callback no longer identifies the current listener.
+ */
+- (BOOL)adoptAccount:(PFUser *)user registration:(BOOL)registration;
+/**
+ Remove access to a deleted or expired listener immediately, even when local logout needs retry.
+ @param listener The exact owner of the rejected session or confirmed deletion, inside the queue.
+ */
+- (void)retireAccountListener:(PFUser *)listener;
+/**
+ End only this session within the caller's queue entry. The replacement guest is saved separately.
+ @param listener Exact SDK identity to revoke.
+ @param completion Receives the new local guest and any remote revocation error, or no guest on failure.
+ */
+- (void)endAccountSession:(PFUser *)listener completion:(PFUserResultBlock)completion;
+/**
+ Save the replacement guest within the caller's queue entry, including retries of its first save.
+ @param guest Local guest expected at the start of this step.
+ @param completion Receives only a confirmed guest with a server ID or the persistence failure.
+ */
+- (void)persistAccountGuest:(PFUser *)guest completion:(PFUserResultBlock)completion;
 #endif
 /// Explicitly saves an anonymous listener and associates its installation. Startup uses `prepareSessionWithCompletion:`.
 - (void)saveAnonymousUser;

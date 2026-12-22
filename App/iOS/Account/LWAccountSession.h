@@ -78,6 +78,13 @@ typedef NS_ENUM(NSInteger, LWAccountResult) {
 @property (nonatomic, copy, readonly) NSSet<NSString *> *guestFavorites;
 /// Initially false. Check on the main queue before committing an asynchronous result.
 @property (nonatomic, readonly, getter=isCancelled) BOOL cancelled;
+/**
+ Resolve a prepared login or registration exactly once on the main queue. A reversible dismissal
+ delays this decision. Once accepted, installing the identity continues through form dismissal.
+ @param decision Receives `NO` on cancellation, including cancellation before preparation finishes.
+ No SDK identity may change before this block receives `YES`.
+ */
+- (void)resolveIdentityWithDecision:(void (^)(BOOL accepted))decision;
 @end
 
 /**
@@ -144,6 +151,11 @@ FOUNDATION_EXPORT BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString
  @param favorites The replacement identity's complete list, without merging.
  */
 - (void)replaceProfile:(nullable LWAccountProfile *)profile favorites:(NSSet<NSString *> *)favorites;
+/**
+ Update the same listener's selection without replaying a confirmation or canceling an edit.
+ @param favorites Complete selection including any pending changes in the shared catalog.
+ */
+- (void)refreshFavorites:(NSSet<NSString *> *)favorites;
 /**
  Starts one valid form request. Duplicate, invalid and out-of-context submissions do nothing.
  @param operation Login, signup or reset.
