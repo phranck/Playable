@@ -78,20 +78,21 @@ static UIView *LWAccountRow(NSString *symbol, UIView *content, BOOL separated) {
 }
 
 /**
- Show a value next to its name, allowing long addresses to wrap.
+ Show a value next to its name on a single line.
  @param name Localized row label.
  @param value Account value, never a password.
  @returns A horizontal pair with a flexible value column.
  */
 static UIStackView *LWProfileValue(NSString *name, NSString *value) {
-    /// The name keeps its natural width while the address may span multiple lines.
+    /// The name keeps its natural width and leaves the rest of the row to the value.
     UILabel *title = LWAccountLabel(name, UIFontTextStyleBody, UIColor.labelColor);
     title.textAlignment = NSTextAlignmentNatural;
     [title setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisHorizontal];
-    /// The value remains readable even when its first word exceeds the available width.
+    /// A long address loses its middle, so its beginning and domain stay readable. VoiceOver reads all of it.
     UILabel *detail = LWAccountLabel(value, UIFontTextStyleBody, UIColor.secondaryLabelColor);
     detail.textAlignment = NSTextAlignmentRight;
-    detail.lineBreakMode = NSLineBreakByCharWrapping;
+    detail.numberOfLines = 1;
+    detail.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [detail setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     /// Spacing keeps the two columns distinct even with a long email address.
     UIStackView *pair = [[UIStackView alloc] initWithArrangedSubviews:@[title, detail]];
