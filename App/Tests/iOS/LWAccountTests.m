@@ -51,6 +51,39 @@
 - (void)finishDeletionAlert:(UIAlertController *)alert confirmedProfile:(nullable LWAccountProfile *)profile;
 @end
 
+/// Supply only the dismissal flag that a detached sheet cannot receive from a presenter.
+@interface LWAccountSwipePage : LWAccountViewController
+/// True during the outgoing part of a simulated dismissal, initially false.
+@property (nonatomic) BOOL swiping;
+/// Start a reversible disappearance through UIKit's appearance forwarding API.
+- (void)beginSwipe;
+/**
+ Finish the outgoing transition or reverse it before it completes.
+ @param canceled `YES` returns to the form. `NO` completes the dismissal.
+ */
+- (void)endSwipeCanceled:(BOOL)canceled;
+@end
+
+@implementation LWAccountSwipePage
+/// Return whether this fixture is leaving or UIKit reports a dismissal of its own.
+- (BOOL)isBeingDismissed { return self.swiping || [super isBeingDismissed]; }
+
+- (void)beginSwipe {
+    self.swiping = YES;
+    [self beginAppearanceTransition:NO animated:YES];
+}
+
+- (void)endSwipeCanceled:(BOOL)canceled {
+    if (canceled) {
+        self.swiping = NO;
+        /// Reverse the pending transition before its single completion.
+        [self beginAppearanceTransition:YES animated:YES];
+    }
+    [self endAppearanceTransition];
+    self.swiping = NO;
+}
+@end
+
 /// All state, including the deferred service and the navigation stack, belongs to one test.
 @interface LWAccountTests : XCTestCase
 /// Unconnected service that never opens the network or a database.
@@ -94,10 +127,31 @@
  @returns The detached root with its notification observer installed.
  */
 - (LWAccountViewController *)openSheet {
-    self.sheet = [LWAccountViewController sheetWithSession:self.session appIcon:[UIImage systemImageNamed:@"waveform"]];
+    return [self openSheetWithPageClass:LWAccountViewController.class];
+}
+
+/**
+ Keep the same service and session when constructing a fresh navigation stack.
+ @param pageClass Production controller or its detached swipe fixture.
+ @returns The loaded account page from the real sheet factory.
+ */
+- (LWAccountViewController *)openSheetWithPageClass:(Class)pageClass {
+    self.sheet = [pageClass sheetWithSession:self.session appIcon:[UIImage systemImageNamed:@"waveform"]];
     /// A window is intentionally absent so the tests never present a keyboard or an alert.
     LWAccountViewController *page = (LWAccountViewController *)self.sheet.topViewController;
     [page loadViewIfNeeded];
+    return page;
+}
+
+/**
+ Establish an initial appearance before exercising a dismissal without a window.
+ @returns A sheet root with only the dismissal flag controlled by the test.
+ */
+- (LWAccountSwipePage *)openSwipePage {
+    /// Start the child appearance without a presenter or a window.
+    LWAccountSwipePage *page = (LWAccountSwipePage *)[self openSheetWithPageClass:LWAccountSwipePage.class];
+    [page beginAppearanceTransition:YES animated:NO];
+    [page endAppearanceTransition];
     return page;
 }
 
@@ -308,6 +362,204 @@
     XCTAssertEqual(page.form.profile, self.member);
 }
 
+/// A failed deletion belongs to the confirmed profile. A retry still requires fresh consent.
+- (void)testLateDeletionFailureReopensOnProfileUntilRetry {
+    [self.session replaceProfile:self.member favorites:self.account];
+    /// The closed sheet must ignore the response that the next presentation displays.
+    LWAccountViewController *page = self.openSheet;
+    [page secondaryAction];
+    [page finishDeletionAlert:page.confirmation confirmedProfile:self.member];
+    [page close];
+    XCTAssertEqual(self.session.pending, LWAccountDelete);
+    [self reply:LWAccountFailure profile:nil favorites:nil];
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+    page = self.openSheet;
+    XCTAssertEqual(page.form.profile, self.member);
+    XCTAssertEqualObjects(self.session.favorites, self.account);
+    XCTAssertGreaterThan(page.form.feedback.text.length, 0u);
+    XCTAssertNil(page.confirmation);
+    [page secondaryAction];
+    XCTAssertEqual(self.service.attempts, 1u);
+    [page finishDeletionAlert:page.confirmation confirmedProfile:self.member];
+    XCTAssertEqual(self.service.request.operation, LWAccountDelete);
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+    [page close];
+    page = self.openSheet;
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+    XCTAssertTrue(page.form.secondary.configuration.showsActivityIndicator);
+    [self reply:LWAccountSuccess profile:nil favorites:nil];
+    XCTAssertNil(page.form.profile);
+    XCTAssertEqual(self.session.pending, LWAccountLogout);
+}
+
+/// The ordinary logout path has no recovery step. Replacement clears both its error and late replies.
+- (void)testLateLogoutFailureDoesNotFollowAnotherIdentity {
+    [self.session replaceProfile:self.member favorites:self.account];
+    /// An ordinary failure must be visible even when the previous page has closed.
+    LWAccountViewController *page = self.openSheet;
+    [page submit];
+    [page close];
+    [self reply:LWAccountFailure profile:nil favorites:nil];
+    XCTAssertEqual(self.session.completed, LWAccountLogout);
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    page = self.openSheet;
+    XCTAssertGreaterThan(page.form.feedback.text.length, 0u);
+    XCTAssertTrue(page.form.primary.enabled);
+    /// A replacement must never inherit an error, even if the old callback fires again.
+    LWAccountProfile *other = [[LWAccountProfile alloc] initWithIdentifier:@"other" username:@"second" email:@"second@example.org" avatarData:nil];
+    [self.session replaceProfile:other favorites:NSSet.set];
+    [self reply:LWAccountNetworkFailure profile:nil favorites:nil];
+    XCTAssertEqual(page.form.profile, other);
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+    [page close];
+    page = self.openSheet;
+    XCTAssertEqual(page.form.profile, other);
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+}
+
+/// Reversing a swipe must keep both unsubmitted credentials and the original in-flight request.
+- (void)testCanceledSwipePreservesPasswordAndPendingLogin {
+    /// The same fields must still own the credentials after each reversal.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [self fill:page];
+    /// Retain the original form to detect an unintended rebuild.
+    LWAccountForm *login = page.form;
+    [page beginSwipe];
+    [page endSwipeCanceled:YES];
+    XCTAssertEqual(page.form, login);
+    XCTAssertEqualObjects(login.password.text, @" secret ");
+    [page submit];
+    [page beginSwipe];
+    [page endSwipeCanceled:YES];
+    XCTAssertEqual(self.session.pending, LWAccountLogin);
+    XCTAssertFalse(self.service.request.isCancelled);
+    XCTAssertEqualObjects(self.service.request.password, login.password.text);
+    XCTAssertTrue(login.primary.configuration.showsActivityIndicator);
+    [page submit];
+    XCTAssertEqual(self.service.attempts, 1u);
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    XCTAssertEqual(self.session.profile, self.member);
+    XCTAssertEqual(login.password.text.length, 0u);
+    XCTAssertEqual(self.openSheet.form.profile, self.member);
+}
+
+/// Only the first response during a gesture can be delivered when the same sheet returns.
+- (void)testCanceledSwipeDeliversOneLoginResponseAndAllowsRetry {
+    /// Keep a failed login pending until the outcome of the gesture is known.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [self fill:page];
+    [page submit];
+    [page beginSwipe];
+    [self reply:LWAccountInvalidCredentials profile:nil favorites:nil];
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+    XCTAssertEqual(self.session.pending, LWAccountLogin);
+    [page endSwipeCanceled:YES];
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.session.result, LWAccountInvalidCredentials);
+    XCTAssertGreaterThan(page.form.feedback.text.length, 0u);
+    XCTAssertEqualObjects(page.form.password.text, @" secret ");
+    [page submit];
+    [page beginSwipe];
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    XCTAssertNil(self.session.profile);
+    [page endSwipeCanceled:YES];
+    XCTAssertEqual(self.session.profile, self.member);
+    XCTAssertEqualObjects(self.session.favorites, self.account);
+    XCTAssertEqual(page.form.password.text.length, 0u);
+}
+
+/// A committed swipe discards a buffered success and prevents late delivery to a new sheet.
+- (void)testCompletedSwipeDiscardsLoginAndLateReply {
+    /// Capture the response so the old request can fire while its replacement is pending.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [self fill:page];
+    [page submit];
+    /// Replaying this callback must never satisfy the next login.
+    LWAccountReply late = self.service.reply;
+    [page beginSwipe];
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    XCTAssertFalse(self.service.request.isCancelled);
+    [page endSwipeCanceled:NO];
+    XCTAssertTrue(self.service.request.isCancelled);
+    XCTAssertEqual(page.form.password.text.length, 0u);
+    XCTAssertEqual(self.session.pending, LWAccountIdle);
+    XCTAssertEqualObjects(self.session.favorites, self.guest);
+    /// A fresh presentation uses the very same session and starts a distinct request.
+    LWAccountViewController *next = self.openSheet;
+    [self fill:next];
+    [next submit];
+    if (!late) { XCTFail(@"Expected the original login callback"); return; }
+    late(LWAccountSuccess, self.member, self.account);
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.session.pending, LWAccountLogin);
+    [next close];
+    XCTAssertTrue(self.service.request.isCancelled);
+    XCTAssertEqual(self.service.request.password.length, 0u);
+    XCTAssertEqual(next.form.password.text.length, 0u);
+}
+
+/// Reset confirmation waits until the sheet is visible. An explicit close stays final during a swipe.
+- (void)testSwipeDelaysConfirmationAndExplicitCloseWins {
+    /// A canceled gesture returns to the submitted reset form.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [page resetPassword];
+    [self fill:page];
+    [page submit];
+    [page beginSwipe];
+    [self reply:LWAccountSuccess profile:nil favorites:nil];
+    XCTAssertNil(page.confirmation);
+    [page endSwipeCanceled:YES];
+    XCTAssertEqual(page.form.operation, LWAccountReset);
+    XCTAssertEqual(page.confirmation.actions.count, 1u);
+    [page close];
+    page = self.openSwipePage;
+    XCTAssertNil(page.confirmation);
+    [self fill:page];
+    [page submit];
+    [page beginSwipe];
+    [page close];
+    XCTAssertTrue(self.service.request.isCancelled);
+    XCTAssertEqual(page.form.password.text.length, 0u);
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    [page endSwipeCanceled:YES];
+    XCTAssertNil(self.session.profile);
+    XCTAssertNil(page.confirmation);
+}
+
+/// A new account supersedes a held registration response and its confirmation.
+- (void)testIdentityChangeDiscardsSignupDuringSwipe {
+    /// A registration result must never overwrite a replacement session or show its old alert.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [page secondaryAction];
+    [self fill:page];
+    [page submit];
+    [page beginSwipe];
+    [self reply:LWAccountSuccess profile:self.member favorites:nil];
+    [self.session replaceProfile:nil favorites:NSSet.set];
+    [page endSwipeCanceled:YES];
+    XCTAssertTrue(self.service.request.isCancelled);
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.session.favorites.count, 0u);
+    XCTAssertNil(page.confirmation);
+    XCTAssertEqual(page.form.operation, LWAccountLogin);
+    XCTAssertEqual(page.form.password.text.length, 0u);
+}
+
+/// A profile operation continues through the swipe and keeps its failure even at final dismissal.
+- (void)testLogoutFailureDuringCompletedSwipeSurvivesReopening {
+    [self.session replaceProfile:self.member favorites:self.account];
+    /// The error arrives before disappearance, while the sheet cannot present it.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [page submit];
+    [page beginSwipe];
+    [self reply:LWAccountNetworkFailure profile:nil favorites:nil];
+    XCTAssertEqual(self.session.completed, LWAccountLogout);
+    [page endSwipeCanceled:NO];
+    XCTAssertGreaterThan(self.openSheet.form.feedback.text.length, 0u);
+}
+
 /// Sign-out is incomplete until the guest has been saved. A retry must not revoke twice.
 - (void)testLogoutFailureAndGuestPersistenceRetry {
     [self.session replaceProfile:self.member favorites:self.account];
@@ -442,6 +694,88 @@
     XCTAssertEqual(page.form.operation, LWAccountLogin);
     XCTAssertTrue(page.form.username.enabled);
     XCTAssertGreaterThan(page.form.feedback.text.length, 0u);
+    XCTAssertEqual(self.service.attempts, 3u);
+}
+
+/// A saved guest still needs the deletion error on reopening. The next account must not inherit it.
+- (void)testExpiredDeletionReopensOnGuestUntilAnotherAccountSignsIn {
+    /// Keep the original account distinct from the one used by the login fixture.
+    LWAccountProfile *original = [[LWAccountProfile alloc] initWithIdentifier:@"original" username:@"first" email:@"first@example.org" avatarData:nil];
+    [self.session replaceProfile:original favorites:NSSet.set];
+    /// Close the sheet before the service rejects the confirmed deletion.
+    LWAccountViewController *page = self.openSheet;
+    [page secondaryAction];
+    [page finishDeletionAlert:page.confirmation confirmedProfile:original];
+    XCTAssertEqual(self.service.request.operation, LWAccountDelete);
+    [page close];
+    [self reply:LWAccountSessionExpired profile:nil favorites:nil];
+    XCTAssertEqual(self.service.request.operation, LWAccountSaveGuest);
+    [self reply:LWAccountSuccess profile:nil favorites:self.guest];
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    XCTAssertEqual(self.session.completed, LWAccountDelete);
+    XCTAssertEqual(self.session.result, LWAccountSessionExpired);
+    page = self.openSheet;
+    XCTAssertEqual(self.service.attempts, 2u);
+    XCTAssertEqual(page.form.operation, LWAccountLogin);
+    XCTAssertTrue(page.form.username.enabled);
+    XCTAssertNil(page.confirmation);
+    XCTAssertEqualObjects(page.form.feedback.text, LWAccountText(@"Couldn’t delete your account. Try again.", @"Deletion failed"));
+    [self fill:page];
+    [page submit];
+    XCTAssertEqual(self.service.request.operation, LWAccountLogin);
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    page = self.openSheet;
+    XCTAssertEqual(page.form.profile, self.member);
+    XCTAssertEqual(page.form.feedback.text.length, 0u);
+    XCTAssertEqual(self.service.attempts, 3u);
+}
+
+/// A deletion error that arrives during dismissal survives reopening until the listener changes forms.
+- (void)testExpiredDeletionSurvivesCompletedSwipeUntilNavigationAndAccountChange {
+    /// The account used for the later login must differ from the one selected for deletion.
+    LWAccountProfile *original = [[LWAccountProfile alloc] initWithIdentifier:@"original" username:@"first" email:@"first@example.org" avatarData:nil];
+    [self.session replaceProfile:original favorites:NSSet.set];
+    /// Keep the original sheet in transition until guest persistence finishes.
+    LWAccountSwipePage *page = self.openSwipePage;
+    [page secondaryAction];
+    [page finishDeletionAlert:page.confirmation confirmedProfile:original];
+    XCTAssertEqual(self.service.request.operation, LWAccountDelete);
+    [page beginSwipe];
+    [self reply:LWAccountSessionExpired profile:nil favorites:nil];
+    XCTAssertEqual(self.service.request.operation, LWAccountSaveGuest);
+    [self reply:LWAccountSuccess profile:nil favorites:self.guest];
+    XCTAssertNil(self.session.profile);
+    XCTAssertEqual(self.session.pending, LWAccountIdle);
+    XCTAssertEqual(self.session.recovery, LWAccountIdle);
+    XCTAssertEqual(self.session.completed, LWAccountDelete);
+    XCTAssertEqual(self.session.result, LWAccountSessionExpired);
+    [page endSwipeCanceled:NO];
+    XCTAssertEqual(self.session.completed, LWAccountDelete);
+    XCTAssertEqual(self.session.result, LWAccountSessionExpired);
+    /// A fresh sheet reads the outcome from the same session without repeating the deletion.
+    LWAccountViewController *next = self.openSheet;
+    XCTAssertEqual(next.form.operation, LWAccountLogin);
+    XCTAssertEqualObjects(next.form.feedback.text, LWAccountText(@"Couldn’t delete your account. Try again.", @"Deletion failed"));
+    XCTAssertNil(next.confirmation);
+    [next resetPassword];
+    XCTAssertEqual(next.form.operation, LWAccountReset);
+    XCTAssertEqual(next.form.feedback.text.length, 0u);
+    XCTAssertEqual(self.session.completed, LWAccountIdle);
+    [next secondaryAction];
+    XCTAssertEqual(next.form.operation, LWAccountLogin);
+    XCTAssertEqual(next.form.feedback.text.length, 0u);
+    [next close];
+    next = self.openSheet;
+    XCTAssertEqual(next.form.feedback.text.length, 0u);
+    XCTAssertEqual(self.service.attempts, 2u);
+    [self fill:next];
+    [next submit];
+    XCTAssertEqual(self.service.request.operation, LWAccountLogin);
+    [self reply:LWAccountSuccess profile:self.member favorites:self.account];
+    next = self.openSheet;
+    XCTAssertEqual(next.form.profile, self.member);
+    XCTAssertEqual(next.form.feedback.text.length, 0u);
     XCTAssertEqual(self.service.attempts, 3u);
 }
 

@@ -52,8 +52,19 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 @property (nonatomic, copy, readwrite, nullable) NSString *accountID;
 @property (nonatomic, copy, readwrite) NSSet<NSString *> *guestFavorites;
 @property (nonatomic, readwrite, getter=isCancelled) BOOL cancelled;
+/// Only credential submissions can wait for a reversible dismissal. Initially `NO`.
+@property (nonatomic) BOOL defersReply;
+/// First response awaiting a decision, initially absent. It never retains the request.
+@property (nonatomic, copy, nullable) dispatch_block_t deferredReply;
+/// Discard credentials and any held result even if the service retains this token.
+- (void)cancel;
 @end
 @implementation LWAccountRequest
+- (void)cancel {
+    self.cancelled = YES;
+    self.password = @"";
+    self.deferredReply = nil;
+}
 @end
 
 /// The request object doubles as a unique token even when two submissions have identical values.
@@ -85,8 +96,7 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 
 /// Release credentials even when an adapter retains a canceled token.
 - (void)dealloc {
-    _request.cancelled = YES;
-    _request.password = @"";
+    [_request cancel];
 }
 
 - (LWAccountOperation)pending { return self.request.operation; }
@@ -98,8 +108,7 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
 
 /// Detach the token before notifying the form so an immediate retry owns its own reply.
 - (void)invalidate {
-    self.request.cancelled = YES;
-    self.request.password = @"";
+    [self.request cancel];
     self.request = nil;
     self.completed = LWAccountIdle;
     self.result = LWAccountSuccess;
@@ -115,8 +124,31 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
     [self publish];
 }
 
+- (void)deferFormReply:(BOOL)deferred {
+    /// A replacement request cannot inherit this decision or the first response.
+    LWAccountRequest *request = self.request;
+    if (request.operation != LWAccountLogin && request.operation != LWAccountSignup && request.operation != LWAccountReset) return;
+    request.defersReply = deferred;
+    if (deferred || !request.deferredReply) return;
+    /// Detach before delivery because synchronous observers can start another operation.
+    dispatch_block_t deliver = request.deferredReply;
+    request.deferredReply = nil;
+    deliver();
+}
+
+- (BOOL)deletionFailedDueToExpiration {
+    return self.completed == LWAccountDelete && self.result == LWAccountSessionExpired;
+}
+
 - (void)leaveForm {
-    if (self.pending == LWAccountDelete || self.pending == LWAccountLogout || self.pending == LWAccountSaveGuest || self.recovery) return;
+    /// Both the expiration and the guest save can arrive while the sheet is disappearing.
+    if (self.deletionFailedDueToExpiration) return;
+    [self discardGuestForm];
+}
+
+- (void)discardGuestForm {
+    /// A profile has no credentials to abandon. Its last failure belongs to the session across presentations.
+    if (self.profile || self.pending == LWAccountLogout || self.pending == LWAccountSaveGuest || self.recovery) return;
     /// Dismissal during synchronous notification must not erase a result for later observers.
     if (!self.request && self.result == LWAccountSuccess) return;
     [self invalidate];
@@ -173,12 +205,19 @@ BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString *username, NSStri
     /// A retained callback must not keep an abandoned sheet or session alive.
     __weak typeof(self) weakSelf = self;
     [self.service performRequest:request reply:^(LWAccountResult result, LWAccountProfile *profile, NSSet<NSString *> *favorites) {
-        /// Hold the session for the entire state transition, including synchronous cleanup.
-        LWAccountSession *session = weakSelf;
-        if (session.request != request) return;
+        if (weakSelf.request != request || request.deferredReply) return;
         request.password = @"";
-        session.request = nil;
-        [session finish:operation result:result profile:profile favorites:favorites];
+        /// The service may reuse a mutable set while the sheet is still moving.
+        NSSet<NSString *> *snapshot = favorites.copy;
+        /// Only the active token can deliver. Cancellation and replacement discard its block.
+        dispatch_block_t deliver = ^{
+            /// Hold the session through synchronous follow-up operations.
+            LWAccountSession *session = weakSelf;
+            session.request = nil;
+            [session finish:operation result:result profile:profile favorites:snapshot];
+        };
+        if (request.defersReply) request.deferredReply = deliver;
+        else deliver();
     }];
 }
 

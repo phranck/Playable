@@ -40,7 +40,11 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
 @property (nonatomic, strong) UIAlertController *confirmation;
 /// Local navigation already has a destination when abandoning a submitted form.
 @property (nonatomic) BOOL navigating;
-/// Stop handling results before the sheet leaves, including interactive dismissal.
+/// A dismissal is reversible until UIKit reports disappearance. Initially `NO`.
+@property (nonatomic) BOOL dismissalPending;
+/// Coalesce session changes during dismissal without replaying an older result. Initially `NO`.
+@property (nonatomic) BOOL needsSessionUpdate;
+/// Final departure disables further actions and notifications. Initially `NO`.
 @property (nonatomic) BOOL closing;
 @end
 
@@ -65,41 +69,69 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionChanged:) name:LWAccountSessionDidChange object:self.session];
     [self showPage:self.session.profile ? LWAccountLogout : LWAccountLogin];
-    if (self.session.recovery) [self.form updateWithSession:self.session message:LWAccountMessage(self.session)];
+    if (self.session.profile || self.session.recovery || self.session.deletionFailedDueToExpiration) {
+        [self.form updateWithSession:self.session message:LWAccountMessage(self.session)];
+    }
 }
 
 /**
- Focus only after UIKit attaches the sheet, including a canceled interactive dismissal.
+ Resume the same form after a canceled dismissal. Only new results may trigger an alert or close.
  @param animated Whether UIKit animated the appearance.
  */
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    if (self.closing) {
-        /// An interactive dismissal may have been canceled after a session change.
-        self.closing = NO;
-        if (self.form.profile != self.session.profile) [self showPage:self.session.profile ? LWAccountLogout : LWAccountLogin];
-        [self.form updateWithSession:self.session message:LWAccountMessage(self.session)];
+    if (self.closing) return;
+    if (self.dismissalPending) {
+        /// Delivery can publish synchronously. Render only the final state after the sheet returns.
+        [self.session deferFormReply:NO];
+        self.dismissalPending = NO;
+        if (self.needsSessionUpdate) {
+            self.needsSessionUpdate = NO;
+            [self applySessionChange];
+        }
+        return;
     }
     if (self.confirmation && !self.presentedViewController) [self presentViewController:self.confirmation animated:YES completion:nil];
     else [self focusFirstField];
 }
 
 /**
- Invalidate credentials at the beginning of dismissal, before a late callback can present UI.
+ Distinguish a possible dismissal from a cover. UIKit can reverse the transition.
  @param animated Whether UIKit animates the dismissal.
  */
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    if (self.isBeingDismissed || self.navigationController.isBeingDismissed) [self abandon];
+    if (!self.closing && (self.isBeingDismissed || self.navigationController.isBeingDismissed)) {
+        self.dismissalPending = YES;
+        [self.session deferFormReply:YES];
+    }
+}
+
+/**
+ Commit a dismissal only after the sheet has left. A covering controller keeps the form alive.
+ @param animated Whether UIKit animated the disappearance.
+ */
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    if (self.dismissalPending) [self abandon];
 }
 
 /// Stop observing results before abandoning a request. Explicit logout and deletion continue.
 - (void)abandon {
     if (self.closing) return;
     self.closing = YES;
+    self.dismissalPending = NO;
     [self.session leaveForm];
     self.form.password.text = @"";
     [self.form updateWithSession:self.session message:LWAccountMessage(self.session)];
+}
+
+/**
+ Gate form actions until a reversible dismissal ends. Explicit close remains available.
+ @returns `YES` while the sheet is leaving or has already left.
+ */
+- (BOOL)isLeavingSheet {
+    return self.dismissalPending || self.closing;
 }
 
 /// Close only this sheet, even when it was presented by settings.
@@ -157,9 +189,9 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
  @param operation Guest page to open after invalidation.
  */
 - (void)navigateTo:(LWAccountOperation)operation {
-    if (self.session.profile || self.session.recovery || self.confirmation || self.closing) return;
+    if (self.session.profile || self.session.recovery || self.confirmation || self.isLeavingSheet) return;
     self.navigating = YES;
-    [self.session leaveForm];
+    [self.session discardGuestForm];
     self.navigating = NO;
     if (!self.session.pending && !self.session.profile) [self showPage:operation];
 }
@@ -172,7 +204,7 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
 
 /// Dispatch the link that belongs to the mounted page only.
 - (void)secondaryAction {
-    if (!self.form.secondary.enabled || self.confirmation || self.closing) return;
+    if (!self.form.secondary.enabled || self.confirmation || self.isLeavingSheet) return;
     if (self.form.profile) [self confirmDeletion];
     else if (self.form.operation == LWAccountLogin) [self navigateTo:LWAccountSignup];
     else [self back];
@@ -239,7 +271,7 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
 
 /// Button and Return share the same gate, including while a retry is in progress.
 - (void)submit {
-    if (!self.form.primary.enabled || self.session.pending || self.confirmation || self.closing) return;
+    if (!self.form.primary.enabled || self.session.pending || self.confirmation || self.isLeavingSheet) return;
     [self.form endEditing:YES];
     if (self.session.recovery) [self.session retryRecovery];
     else if (self.form.profile) [self.session logout];
@@ -253,14 +285,26 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
  */
 - (void)sessionChanged:(NSNotification *)note {
     if (self.closing || self.navigating) return;
+    if (self.dismissalPending) {
+        self.needsSessionUpdate = YES;
+        return;
+    }
+    [self applySessionChange];
+}
+
+/// Reconcile the current session after a notification or a canceled dismissal.
+- (void)applySessionChange {
     if (!self.session.pending && self.session.completed == LWAccountIdle) {
         [self.confirmation dismissViewControllerAnimated:YES completion:nil];
         self.confirmation = nil;
         [self showPage:self.session.profile ? LWAccountLogout : LWAccountLogin];
         return;
     }
+    /// Several operations can finish during a swipe. Bind progress and errors to the current identity.
+    if ((self.session.pending || self.session.result != LWAccountSuccess) && self.form.profile != self.session.profile) {
+        [self showPage:self.session.profile ? LWAccountLogout : LWAccountLogin];
+    }
     if (self.session.pending) {
-        if (self.form.profile && !self.session.profile) [self showPage:LWAccountLogin];
         [self.form updateWithSession:self.session message:nil];
         return;
     }
@@ -344,7 +388,7 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
  @param profile Captured account on confirmation, or `nil` for cancellation.
  */
 - (void)finishDeletionAlert:(UIAlertController *)alert confirmedProfile:(LWAccountProfile *)profile {
-    if (!alert || self.confirmation != alert || self.closing) return;
+    if (!alert || self.confirmation != alert || self.isLeavingSheet) return;
     self.confirmation = nil;
     if (profile) [self.session deleteConfirmedProfile:profile];
 }

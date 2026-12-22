@@ -127,6 +127,8 @@ FOUNDATION_EXPORT BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString
 @property (nonatomic, readonly) LWAccountOperation completed;
 /// Last outcome. Starting another operation clears it. Leaving a form preserves committed success.
 @property (nonatomic, readonly) LWAccountResult result;
+/// Initially `NO`. A saved guest cannot confirm a deletion interrupted by session expiration.
+@property (nonatomic, readonly) BOOL deletionFailedDueToExpiration;
 /**
  Creates a session without initiating any work.
  @param service The sole owner of transport and persistence.
@@ -150,8 +152,16 @@ FOUNDATION_EXPORT BOOL LWAccountCanSubmit(LWAccountOperation operation, NSString
  @param email Untrimmed email or empty for login.
  */
 - (void)submit:(LWAccountOperation)operation username:(NSString *)username password:(NSString *)password email:(NSString *)email;
-/// Abandon credentials and invalidate replies on navigation. Committed cleanup continues independently.
+/**
+ Hold the current credential request's first reply while leaving the form is still reversible.
+ Profile operations and guest persistence continue immediately.
+ @param deferred `YES` to wait for a decision, `NO` to deliver any held reply synchronously.
+ */
+- (void)deferFormReply:(BOOL)deferred;
+/// Cancel credential requests on dismissal and preserve profile failures for the next presentation.
 - (void)leaveForm;
+/// Cancel credential requests and clear guest form errors on navigation. Pending cleanup continues.
+- (void)discardGuestForm;
 /// Revoke an authenticated identity and wait for guest persistence before reporting completion.
 - (void)logout;
 /**
