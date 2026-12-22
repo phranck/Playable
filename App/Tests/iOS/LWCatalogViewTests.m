@@ -683,25 +683,31 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 }
 
 /// Exercise an unusually wide status without adding it to the translation catalog.
-- (void)testLongStatusFitsBesideFavoriteWithTheActualBadgeFont {
+- (void)testLongStatusStaysOnOneLineAboveTheFavorite {
     LWChannel *channel = [self catalog:@"grid"].rows[3];
     for (NSNumber *width in @[@108, @109, @115, @122]) {
-        CGFloat edge = width.doubleValue;
-        LWPodcastCover *cover = [[LWPodcastCover alloc] initWithFrame:CGRectMake(0, 0, edge, edge)];
-        [cover showChannel:channel favorite:YES];
-        cover.word.text = @"YAYIN SONRASI";
-        [cover layoutIfNeeded];
-        CGRect marks = CGRectUnion(cover.capsule.frame, cover.disc.frame);
-        XCTAssertGreaterThanOrEqual(CGRectGetMinX(marks), 0);
-        XCTAssertLessThan(CGRectGetMaxX(marks), edge + 12);
-        XCTAssertLessThan(CGRectGetMaxY(marks), edge);
-        XCTAssertLessThan(CGRectGetMaxX(cover.capsule.frame), CGRectGetMinX(cover.disc.frame));
-        XCTAssertGreaterThanOrEqual(cover.word.font.pointSize, 11);
-        CGFloat widthNeeded = [cover.word.text sizeWithAttributes:@{NSFontAttributeName:cover.word.font}].width;
-        XCTAssertGreaterThan(widthNeeded, CGRectGetWidth(cover.word.bounds));
-        CGSize wrapped = [cover.word sizeThatFits:CGSizeMake(CGRectGetWidth(cover.word.bounds), CGFLOAT_MAX)];
-        XCTAssertLessThanOrEqual(wrapped.height, CGRectGetHeight(cover.word.bounds));
-        XCTAssertLessThanOrEqual(wrapped.width, CGRectGetWidth(cover.word.bounds));
+        for (NSString *word in @[@"LIVE", @"POSTSHOW", @"POSPROGRAMA", @"AVANT-SHOW", @"YAYIN SONRASI"]) {
+            CGFloat edge = width.doubleValue;
+            LWPodcastCover *cover = [[LWPodcastCover alloc] initWithFrame:CGRectMake(0, 0, edge, edge)];
+            [cover showChannel:channel favorite:YES];
+            cover.word.text = word;
+            [cover layoutIfNeeded];
+            CGRect capsule = cover.capsule.frame, disc = cover.disc.frame;
+            CGRect marks = CGRectUnion(capsule, disc);
+            XCTAssertGreaterThanOrEqual(CGRectGetMinX(marks), 0, @"%@ %@", word, width);
+            XCTAssertLessThan(CGRectGetMaxX(marks), edge + 12, @"%@ %@", word, width);
+            XCTAssertLessThan(CGRectGetMaxY(marks), edge, @"%@ %@", word, width);
+            XCTAssertFalse(CGRectIntersectsRect(capsule, disc), @"%@ %@", word, width);
+            XCTAssertGreaterThanOrEqual(cover.word.font.pointSize, 11);
+            CGFloat needed = [word sizeWithAttributes:@{NSFontAttributeName:cover.word.font}].width;
+            XCTAssertGreaterThanOrEqual(CGRectGetWidth(cover.word.bounds), needed, @"%@ %@", word, width);
+            /// Short words keep the thumb in the corner. A long word moves it below, on the same right edge.
+            if ([word isEqual:@"LIVE"]) XCTAssertEqualWithAccuracy(CGRectGetMinY(disc), CGRectGetMinY(capsule), 0.01);
+            if ([word isEqual:@"POSPROGRAMA"]) {
+                XCTAssertGreaterThan(CGRectGetMinY(disc), CGRectGetMaxY(capsule));
+                XCTAssertEqualWithAccuracy(CGRectGetMaxX(disc), CGRectGetMaxX(capsule), 0.01);
+            }
+        }
     }
 }
 

@@ -68,7 +68,7 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 @interface LWPodcastCover ()
 /// The only layer that clips the artwork.
 @property (nonatomic, strong) LWArtworkView *artwork;
-/// Both marks crossfade together when the favorite changes the capsule position.
+/// Both marks crossfade together when the favorite or a long word changes their positions.
 @property (nonatomic, strong) UIView *badges;
 /// Backdrop around the state word, hidden when absent.
 @property (nonatomic, strong) UIView *capsule;
@@ -197,20 +197,19 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
     /// Both shapes share the outer diameter and top coordinate.
     CGFloat diameter = (LWShapeHeight + 2 * LWRing) * scale;
     CGFloat top = -LWTopOverhang * scale;
-    /// The thumb always gets the corner when present.
-    CGFloat right = CGRectGetMaxX(self.bounds) + LWOverhang * scale;
-    if (!self.disc.hidden) {
-        self.thumb.image = [UIImage systemImageNamed:@"hand.thumbsup.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWThumbSize * scale]];
-        [self placeRing:self.disc frame:CGRectMake(right - diameter, top, diameter, diameter) fill:LWPodcastCover.favoriteColor scale:scale];
-        right -= diameter + LWGap * scale;
-    }
+    CGFloat corner = CGRectGetMaxX(self.bounds) + LWOverhang * scale;
+    CGFloat right = corner;
+    CGFloat discTop = top;
     if (!self.capsule.hidden) {
         self.word.font = [UIFont boldSystemFontOfSize:LWWordSize * scale];
-        /// Measure the actual localized capitals after reserving the thumb, gap, ring and padding.
         CGFloat padding = LWWordInset * scale;
         CGFloat inset = padding + LWRing * scale;
-        CGFloat available = MAX(1, floor(right - 2 * inset));
-        CGFloat textWidth = MIN(available, ceil([self.word.text sizeWithAttributes:@{NSFontAttributeName: self.word.font}].width));
+        CGFloat wordWidth = ceil([self.word.text sizeWithAttributes:@{NSFontAttributeName: self.word.font}].width);
+        /// The thumb gets the corner unless the localized capitals need the whole width for one line.
+        CGFloat beside = corner - diameter - LWGap * scale;
+        BOOL stacked = !self.disc.hidden && wordWidth > floor(beside - 2 * inset);
+        if (!self.disc.hidden && !stacked) right = beside;
+        CGFloat textWidth = MIN(MAX(1, floor(right - 2 * inset)), wordWidth);
         CGSize text = [self.word sizeThatFits:CGSizeMake(textWidth, CGFLOAT_MAX)];
         CGFloat width = textWidth + 2 * inset;
         CGFloat height = MAX(diameter, MIN(edge - top, ceil(text.height) + 4 * LWRing * scale));
@@ -219,6 +218,11 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
         CGFloat innerHeight = CGRectGetHeight(self.word.superview.bounds);
         CGFloat textHeight = MIN(ceil(text.height), innerHeight - 2 * LWOutline * scale);
         self.word.frame = CGRectMake(padding, (innerHeight - textHeight) / 2, textWidth, textHeight);
+        if (stacked) discTop = CGRectGetMaxY(self.capsule.frame) + LWGap * scale;
+    }
+    if (!self.disc.hidden) {
+        self.thumb.image = [UIImage systemImageNamed:@"hand.thumbsup.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:LWThumbSize * scale]];
+        [self placeRing:self.disc frame:CGRectMake(corner - diameter, discTop, diameter, diameter) fill:LWPodcastCover.favoriteColor scale:scale];
     }
 }
 
