@@ -55,7 +55,7 @@
 
 - (NSString *)description {
     return [NSString stringWithFormat:@"<%@: %@ at %@:%u, a %@>",
-            self.className, self.name, self.host, self.port, (self.model.length > 0 ? self.model : @"receiver of no stated model")];
+            NSStringFromClass(self.class), self.name, self.host, self.port, (self.model.length > 0 ? self.model : @"receiver of no stated model")];
 }
 
 // MARK: - NSCopying

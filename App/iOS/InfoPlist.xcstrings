@@ -1,0 +1,41 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable looks for AirPlay speakers on your network so you can listen to podcasts on them."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable sucht in deinem Netzwerk nach AirPlay-Lautsprechern, damit du Podcasts darüber hören kannst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable busca altavoces AirPlay en tu red para que puedas escuchar pódcasts en ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable recherche des enceintes AirPlay sur votre réseau pour y écouter des podcasts."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable, podcast’leri dinleyebilmen için ağındaki AirPlay hoparlörlerini arar."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

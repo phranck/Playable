@@ -17,6 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)mirrorArtworkIn:(UIImageView *)destination panel:(LWPlayerPanel *)panel;
 /// Optional full-screen observer. Receives the accepted cover color only in Dynamic mode, otherwise `nil`.
 @property (nonatomic, copy, nullable) void (^dynamicBackgroundChanged)(UIColor *_Nullable color);
+/// Opens the output page. The full layout shows its AirPlay button once this is set.
+@property (nonatomic, copy, nullable) dispatch_block_t showOutputs;
 /// Maximum intrinsic height with the full analyzer in place.
 @property (class, nonatomic, readonly) CGFloat expandedHeight;
 /**
@@ -27,7 +29,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (instancetype)initWithPlayer:(LWLivePlayer *)player expand:(dispatch_block_t)expand;
 /**
- Builds the transport, analyzer, clock and local volume panel under the full player artwork.
+ Builds the transport, analyzer, clock and volume panel under the full player artwork.
  @param player Session shared with the compact player.
  @returns A panel whose height follows the analyzer and status message.
  */

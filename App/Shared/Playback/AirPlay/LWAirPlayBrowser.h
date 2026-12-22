@@ -3,9 +3,28 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Foundation/Foundation.h>
+
 @class LWAirPlayReceiver;
 
 NS_ASSUME_NONNULL_BEGIN
+
+/// Why a browse cannot find anything, as opposed to a network with no speakers on it.
+typedef NS_ENUM(NSInteger, LWAirPlayBrowserProblem) {
+    /// The browse is running, or nobody has asked for one.
+    LWAirPlayBrowserProblemNone = 0,
+
+    /**
+     This application may not look at the local network.
+
+     Includes a responder that cannot be reached. Apple's systems always run one, and withholding it
+     is one of the two ways they refuse an application.
+     */
+    LWAirPlayBrowserProblemDenied,
+
+    /// The browse failed for a reason nothing here can act on.
+    LWAirPlayBrowserProblemFailed
+};
 
 /**
  Watches the network for AirPlay speakers.
@@ -36,6 +55,14 @@ NS_ASSUME_NONNULL_BEGIN
  offered here.
  */
 @property (nonatomic, readonly, getter=isBrowsing) BOOL browsing;
+
+/**
+ Why the current browse finds nothing.
+
+ A browse can also be refused after it has started. That arrives through `receiversChangedHandler`
+ like any other change, so read this whenever the handler is called as well as after -start.
+ */
+@property (nonatomic, readonly) LWAirPlayBrowserProblem problem;
 
 /// Starts looking. Calling it twice changes nothing.
 - (void)start;

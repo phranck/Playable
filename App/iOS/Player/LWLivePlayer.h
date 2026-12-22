@@ -2,7 +2,7 @@
 #import "NSUserDefaults+Playback.h"
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannelManager, LWPlaybackSelection;
+@class LWAirPlayDestination, LWChannelManager, LWPlaybackSelection;
 
 /// The posting player's selection changed without necessarily changing the audible broadcast.
 FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackSelectionDidChangeNotification;
@@ -65,6 +65,8 @@ FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNo
 @property (nonatomic, readonly) BOOL isReactivatingAfterInterruption;
 /// Both panels use the same injected domain as playback, including in offline fixtures.
 @property (nonatomic, strong, readonly) NSUserDefaults *defaults;
+/// Decides whether this iPhone or AirPlay speakers carry the sound. Survives pauses and podcast changes.
+@property (nonatomic, strong, readonly) LWAirPlayDestination *airPlay;
 /// Shared analyzer preference. Turning it off synchronously releases both displays' subscriptions.
 @property (nonatomic) BOOL showsSpectrumAnalyzer;
 /// Persisted independently of analyzer visibility.

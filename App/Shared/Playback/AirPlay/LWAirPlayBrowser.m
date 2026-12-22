@@ -5,8 +5,11 @@
 
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
+#import "Macros.h"
 
+#if TARGET_OS_OSX
 #import <SystemConfiguration/SystemConfiguration.h>
+#endif
 
 #import "PlayableAirplay.h"
 
@@ -38,6 +41,7 @@
 @end
 
 
+#if TARGET_OS_OSX
 /**
  The Bonjour name this machine publishes itself under, lowercased, or nil where the system has none.
 
@@ -76,6 +80,7 @@ static NSString *LWBonjourNameFromHost(NSString *host) {
 
     return ((NSString *)firstLabel).lowercaseString;
 }
+#endif
 
 
 // Why a browse could not be started, in words rather than in a number.
@@ -97,7 +102,19 @@ static NSString *LWAirPlayBrowserDescribeProblem(PADiscoveryProblem problem) {
 }
 
 
+// The package separates a missing responder from a refusal. On Apple's systems both mean the latter.
+static LWAirPlayBrowserProblem LWAirPlayBrowserProblemFor(PADiscoveryProblem problem) {
+    switch (problem) {
+        case PADiscoveryProblemNone:        return LWAirPlayBrowserProblemNone;
+        case PADiscoveryProblemRefused:
+        case PADiscoveryProblemNoResponder: return LWAirPlayBrowserProblemDenied;
+        case PADiscoveryProblemFailed:      return LWAirPlayBrowserProblemFailed;
+    }
+}
+
+
 @interface LWAirPlayBrowser ()
+@property (nonatomic, readwrite) LWAirPlayBrowserProblem problem;
 @property (nonatomic, assign) PADiscovery *discovery;
 @property (nonatomic, assign) void *channelContext;
 @property (nonatomic, strong) NSArray<LWAirPlayReceiver *> *receivers;
@@ -178,6 +195,7 @@ static void LWAirPlayBrowserResolvedProductName(void *context, const char *name)
     PADiscoveryProblem problem = PADiscoveryProblemNone;
     int32_t code = 0;
     _discovery = pa_discovery_start(LWAirPlayBrowserFoundReceivers, _channelContext, &problem, &code);
+    self.problem = LWAirPlayBrowserProblemFor(problem);
 
     if (!_discovery) {
         // Worth a line, because the two likely reasons want opposite answers and neither is visible
@@ -210,6 +228,7 @@ static void LWAirPlayBrowserResolvedProductName(void *context, const char *name)
     // A browse that arrived after -stop is one nobody asked for any more.
     if (!self.discovery) return;
 
+    self.problem = LWAirPlayBrowserProblemFor(pa_discovery_problem(self.discovery, NULL));
     self.receivers = [self withoutThisMachine:receivers];
 
     if (self.receiversChangedHandler) {
@@ -256,9 +275,11 @@ static void LWAirPlayBrowserResolvedProductName(void *context, const char *name)
  compare and no more certain.
 
  Where the system has no Bonjour name, nothing is taken out. This Mac cannot be advertising itself
- under a name it does not have, so there is nothing in the browse to remove.
+ under a name it does not have, so there is nothing in the browse to remove. An iPhone never
+ receives AirPlay from other devices, so its list is left alone as well.
  */
 - (NSArray<LWAirPlayReceiver *> *)withoutThisMachine:(NSArray<LWAirPlayReceiver *> *)receivers {
+#if TARGET_OS_OSX
     let mine = LWBonjourNameOfThisMachine();
     if (!mine) return receivers;
 
@@ -266,6 +287,9 @@ static void LWAirPlayBrowserResolvedProductName(void *context, const char *name)
             [NSPredicate predicateWithBlock:^BOOL(LWAirPlayReceiver *receiver, NSDictionary *bindings) {
         return ![LWBonjourNameFromHost(receiver.host) isEqualToString:mine];
     }]];
+#else
+    return receivers;
+#endif
 }
 
 @end

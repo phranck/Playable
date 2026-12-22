@@ -1,6 +1,7 @@
 #import "LWFullPlayerViewController.h"
 #import "LWLivePlayer.h"
 #import "LWPlayerPanel.h"
+#import "LWAirPlayViewController.h"
 #import "LWPodcastCover.h"
 #import "LWPodcastPresentation.h"
 #import "LWArtworkView.h"
@@ -160,10 +161,19 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     /// Register before mirroring so an already decoded cover lights the first frame.
     __weak LWPlayerShine *shine = self.shine;
     self.panel.dynamicBackgroundChanged = ^(UIColor *color) { [shine applyCoverColor:color]; };
+    __weak typeof(self) weakSelf = self;
+    self.panel.showOutputs = ^{ [weakSelf showOutputs]; };
     [self.scroll addSubview:self.panel];
     [self.compactPanel mirrorArtworkIn:self.cover.artwork panel:self.panel];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:self.player];
     [self refresh:nil];
+}
+
+/// The search for speakers begins with this sheet, not with the player.
+- (void)showOutputs {
+    if (self.presentedViewController) return;
+    LWAirPlayViewController *page = [[LWAirPlayViewController alloc] initWithPlayer:self.player];
+    [self presentViewController:page.airPlaySheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
 }
 
 /// The current podcast can change while this presentation stays open.
@@ -185,7 +195,9 @@ static const NSTimeInterval LWPanelDuration = 0.25;
     if (!self.readyToDismiss || !self.presentingViewController || self.isBeingDismissed) return;
     self.readyToDismiss = NO;
     self.modalTransitionStyle = UIAccessibilityIsReduceMotionEnabled() ? UIModalTransitionStyleCrossDissolve : UIModalTransitionStyleCoverVertical;
-    [self dismissViewControllerAnimated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
+    /// With the output sheet open, dismissing from here would close only that sheet.
+    UIViewController *host = self.presentedViewController ? self.presentingViewController : self;
+    [host dismissViewControllerAnimated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
 }
 
 /// A failed stream still has a channel. Only a stop or a confirmed offline transition clears it.

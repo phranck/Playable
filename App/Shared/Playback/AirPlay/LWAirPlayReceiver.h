@@ -3,6 +3,8 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Foundation/Foundation.h>
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// One AirPlay speaker, as the browser found it on the network.

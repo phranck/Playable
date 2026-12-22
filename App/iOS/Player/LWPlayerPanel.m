@@ -1,5 +1,6 @@
 #import "LWPlayerPanel.h"
 #import "LWLivePlayer.h"
+#import "LWAirPlayDestination.h"
 #import "LWPlayerSpectrum.h"
 #import "LWSettingsPreferences.h"
 #import "LWArtworkView.h"
@@ -22,7 +23,7 @@ static const CGFloat LWCompactSlot = 51;
 static const CGFloat LWTouch = 44;
 /// Diameter and center spacing of the full controls in mockup 05.
 static const CGFloat LWPrimary = 58;
-/// Stop is one step to the left of the center.
+/// Stop is one step to the left of the center. AirPlay mirrors it on the right.
 static const CGFloat LWStopOffset = 69;
 /// Exterminate sits farther out on the same row.
 static const CGFloat LWRepairOffset = 127;
@@ -199,6 +200,8 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 @property (nonatomic, strong) UIColor *foreground;
 /// The full controller supplies this action when a favorites selection is available.
 @property (nonatomic, strong) UIButton *favoriteButton;
+/// Exists only while a presenter handles `showOutputs`.
+@property (nonatomic, strong) UIButton *outputs;
 /// The full layout displays elapsed time even with its spectrum switched off.
 @property (nonatomic, strong) UILabel *clock;
 /// Waiting, paused or interrupted status, replacing the spectrum.
@@ -213,7 +216,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 @property (nonatomic, strong) LWPlayerSpectrum *spectrum;
 /// Independent speech repair toggle in the full layout.
 @property (nonatomic, strong) UIButton *repair;
-/// Only local gain is bound to this slider.
+/// Local gain, or the group's level while AirPlay speakers play.
 @property (nonatomic, strong) UISlider *volume;
 /// The previous status distinguishes a transport change from a slider update.
 @property (nonatomic) LWPlayerStatus displayedStatus;
@@ -267,7 +270,10 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     [self registerForTraitChanges:UITraitCollection.systemTraitsAffectingColorAppearance withAction:@selector(updateColors)];
     [self updateColors];
     [center addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:player];
-    if (!expand) [center addObserver:self selector:@selector(updateClock:) name:LWPlaybackClockNotification object:player];
+    if (!expand) {
+        [center addObserver:self selector:@selector(updateClock:) name:LWPlaybackClockNotification object:player];
+        [center addObserver:self selector:@selector(updateOutput) name:LWAirPlayDestinationDidChangeNotification object:player.airPlay];
+    }
     [self refresh:nil];
     return self;
 }
@@ -395,7 +401,33 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.volume.maximumValueImage = [UIImage systemImageNamed:@"speaker.wave.3.fill"];
     self.volume.accessibilityLabel = NSLocalizedStringFromTable(@"Volume", @"Playback", @"Local output");
     [self.volume addTarget:self action:@selector(changeVolume) forControlEvents:UIControlEventValueChanged];
+    [self.volume addTarget:self action:@selector(updateOutput) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     [self addSubview:self.volume];
+}
+
+- (void)setShowOutputs:(dispatch_block_t)showOutputs {
+    _showOutputs = [showOutputs copy];
+    if (!showOutputs || self.outputs) return;
+    self.outputs = [self button:@"airplay.audio" action:@selector(openOutputs)];
+    [self.outputs setPreferredSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:26] forImageInState:UIControlStateNormal];
+    self.outputs.accessibilityLabel = @"AirPlay";
+    [self updateOutput];
+    [self setNeedsLayout];
+}
+
+/// Choosing an output never opens another stream.
+- (void)openOutputs { if (self.showOutputs) self.showOutputs(); }
+
+/// VoiceOver names the speakers. The slider follows them because the local gain is inaudible meanwhile.
+- (void)updateOutput {
+    LWAirPlayDestination *airPlay = self.player.airPlay;
+    NSArray<NSString *> *names = [airPlay.selected valueForKey:@"name"];
+    self.outputs.accessibilityValue = names.count ? [NSListFormatter localizedStringByJoiningStrings:names] : nil;
+    NSNumber *level = airPlay.isActive ? [airPlay volumeForIdentifier:nil] : @(self.player.localVolume);
+    if (self.volume.enabled != (level != nil)) LWCrossfade(self.volume);
+    self.volume.enabled = level != nil;
+    if (!level || self.volume.tracking || (airPlay.isActive && [airPlay isAdjustingIdentifier:nil])) return;
+    [self.volume setValue:level.floatValue animated:LWMotionForView(self) == LWViewMotionMove];
 }
 
 /// Changing presentation never mutates the stream.
@@ -409,8 +441,11 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 }
 /// Speech repair runs before the analyzer and remains independent of its visibility.
 - (void)toggleRepair { self.player.exterminateEnabled = !self.player.exterminateEnabled; }
-/// The session persists the normalized value against the current channel.
-- (void)changeVolume { self.player.localVolume = self.volume.value; }
+/// Either owner persists its own level, so the phone's setting survives time spent on speakers.
+- (void)changeVolume {
+    if (self.player.airPlay.isActive) [self.player.airPlay setVolume:self.volume.value forIdentifier:nil];
+    else self.player.localVolume = self.volume.value;
+}
 
 /// Keep the clock fixed at zero while waiting, including after a retry.
 - (void)updateClock:(NSNotification *)note {
@@ -490,7 +525,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
         self.repair.symbolAnimationEnabled = LWMotionForView(self) == LWViewMotionMove;
         self.repair.selected = self.player.exterminateEnabled;
         [self.repair setImage:[UIImage systemImageNamed:self.repair.selected ? @"waveform.circle.fill" : @"waveform.circle"] forState:UIControlStateNormal];
-        if (!self.volume.tracking) [self.volume setValue:self.player.localVolume animated:LWMotionForView(self) == LWViewMotionMove];
+        [self updateOutput];
     }
     [self setNeedsLayout];
     [self invalidateIntrinsicContentSize];
@@ -556,7 +591,8 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.stopButton.frame = CGRectMake(center - LWStopOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
     /// The thumb mirrors Exterminate and stays reachable during an interruption.
     self.favoriteButton.frame = CGRectMake(center + LWRepairOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
-    CGFloat end = self.favoriteButton ? CGRectGetMinX(self.favoriteButton.frame) : width - LWVolumeInset;
+    self.outputs.frame = CGRectMake(center + LWStopOffset * scale - LWTouch / 2, row - LWTouch / 2, LWTouch, LWTouch);
+    CGFloat end = self.outputs ? CGRectGetMinX(self.outputs.frame) : self.favoriteButton ? CGRectGetMinX(self.favoriteButton.frame) : width - LWVolumeInset;
     CGFloat start = CGRectGetMaxX(self.stopButton.frame);
     self.primary.frame = failed ? CGRectMake(start, row - LWPrimary / 2, MAX(0, end - start), LWPrimary)
                                 : CGRectMake(center - LWPrimary / 2, row - LWPrimary / 2, LWPrimary, LWPrimary);

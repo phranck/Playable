@@ -1,6 +1,7 @@
 #import "LWLivePlayer.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWPlaybackAudioSession.h"
+#import "LWAirPlayDestination.h"
 #import "LWChannelManager.h"
 #import "LWBackendSwitch.h"
 #import "LWChannel+Convenience.h"
@@ -44,6 +45,8 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
 @property (nonatomic, copy, nullable) NSString *interruptedIdentifier;
 /// The configured scene owns one adapter. Offline transports may supply a detached one.
 @property (nonatomic, strong, nullable) LWPlaybackAudioSession *audioSession;
+/// Belongs to the player because every stream is made afresh while the speakers stay chosen.
+@property (nonatomic, strong) LWAirPlayDestination *airPlay;
 @end
 
 @implementation LWLivePlayer
@@ -64,6 +67,15 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
     return [[LWPlaybackAudioSession alloc] initWithEventHandler:handler];
 }
 
+/**
+ Tests supply a destination that never reaches the network.
+ @param defaults Same domain as the local audio settings.
+ @returns A destination that starts on this iPhone.
+ */
+- (LWAirPlayDestination *)airPlayDestinationWithDefaults:(NSUserDefaults *)defaults {
+    return [[LWAirPlayDestination alloc] initWithDefaults:defaults];
+}
+
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog defaults:(NSUserDefaults *)defaults {
     self = [super init];
     if (!self) return nil;
@@ -75,6 +87,8 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
     _audioSession = [self audioSessionWithHandler:^(LWPlaybackAudioEvent event) {
         [weakPlayer handleAudioEvent:event];
     }];
+    _airPlay = [self airPlayDestinationWithDefaults:defaults];
+    _airPlay.routeChanged = ^{ [weakPlayer routeStreamToDestination]; };
     /// A failed catalog refresh has no authority to dismiss the player.
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(loaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
@@ -429,6 +443,25 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
     if (!self.currentChannel) return;
     if (![self liveChannel:self.currentChannel.channelId]) [self stop];
     else [self publishPlayback];
+}
+
+/// The closed stream delivers nothing more. Dropping what it left makes a pause prompt and keeps it out of the next podcast.
+- (void)closeStream {
+    [super closeStream];
+    [self.airPlay discardHeldAudio];
+}
+
+/// The speakers stay connected. Only their saved levels can differ between podcasts.
+- (void)prepareChannel:(LWChannel *)channel {
+    [super prepareChannel:channel];
+    [self.airPlay adoptChannel:channel.channelId];
+}
+
+/// Move the running stream. Local output stays silent while speakers play it, and the analyzer keeps its samples.
+- (void)routeStreamToDestination {
+    void (^handler)(AVAudioPCMBuffer *) = self.airPlay.audioHandler;
+    self.stream.audioHandler = handler;
+    self.stream.localOutputSilenced = handler != nil;
 }
 
 - (float)initialLocalVolumeForChannel:(LWChannel *)channel {

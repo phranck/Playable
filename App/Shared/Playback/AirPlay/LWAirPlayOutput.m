@@ -5,6 +5,8 @@
 
 #import "LWAirPlayOutput.h"
 #import "LWAirPlayReceiver.h"
+#import "Macros.h"
+#import "EXTScope.h"
 
 #import "PlayableAirplay.h"
 

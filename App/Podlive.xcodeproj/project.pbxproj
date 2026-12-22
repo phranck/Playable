@@ -29,6 +29,14 @@
 		162000000000000000000018 /* LWCatalogNotifications.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888AAF30D9F05D000F2225 /* LWCatalogNotifications.m */; };
 		16200000000000000000001A /* LWShareLink.m in Sources */ = {isa = PBXBuildFile; fileRef = 16BF39C3468B497E7681B091 /* LWShareLink.m */; };
 		162000000000000000000019 /* ParseObjC in Frameworks */ = {isa = PBXBuildFile; productRef = 31B98C7D6501C2E4CC106A4A /* ParseObjC */; };
+		169000000000000000000001 /* LWAirPlayBrowser.m in Sources */ = {isa = PBXBuildFile; fileRef = 46247AACABD2F85BB09E1621 /* LWAirPlayBrowser.m */; };
+		169000000000000000000002 /* LWAirPlayOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = 162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */; };
+		169000000000000000000003 /* LWAirPlayReceiver.m in Sources */ = {isa = PBXBuildFile; fileRef = 66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */; };
+		169000000000000000000009 /* CPlayableAirplay in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CPlayableAirplay */; };
+		169000000000000000000011 /* LWAirPlayBrowser.m in Sources */ = {isa = PBXBuildFile; fileRef = 46247AACABD2F85BB09E1621 /* LWAirPlayBrowser.m */; };
+		169000000000000000000012 /* LWAirPlayOutput.m in Sources */ = {isa = PBXBuildFile; fileRef = 162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */; };
+		169000000000000000000013 /* LWAirPlayReceiver.m in Sources */ = {isa = PBXBuildFile; fileRef = 66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */; };
+		169000000000000000000019 /* CPlayableAirplay in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CPlayableAirplay */; };
 		172DC3C36C125EC98EF56D62 /* SpeechRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDECAEFA30DA0F1E0070E529 /* SpeechRepair.swift */; };
 		176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = 19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */; };
 		1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */; };
@@ -480,6 +488,9 @@
 				Account/LWAccountLiveService.m,
 				Account/LWAccountSession.m,
 				Account/LWAccountViewController.m,
+				AirPlay/AirPlay.xcstrings,
+				AirPlay/LWAirPlayDestination.m,
+				AirPlay/LWAirPlayViewController.m,
 				AudioSettings/AudioSettings.xcstrings,
 				AudioSettings/LWAudioSettingsPreferences.m,
 				AudioSettings/LWAudioSettingsViewController.m,
@@ -558,6 +569,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				169000000000000000000009 /* CPlayableAirplay in Frameworks */,
 				162000000000000000000009 /* ParseObjC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -566,6 +578,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				169000000000000000000019 /* CPlayableAirplay in Frameworks */,
 				162000000000000000000019 /* ParseObjC in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -999,7 +1012,6 @@
 				FD1BAC6B1EF04EAC00FC7F1B /* Player Views */,
 				3BDA8CB830959E95DA4CB6C6 /* LWPlayerTint.h */,
 				478389AFB1A859C203018D71 /* LWPlayerTint.m */,
-				B7BE1B20E6FF3C14396A7E2C /* AirPlay */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -1007,6 +1019,7 @@
 		FDECAEB630DA0E910070E529 /* Playback */ = {
 			isa = PBXGroup;
 			children = (
+				B7BE1B20E6FF3C14396A7E2C /* AirPlay */,
 				66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */,
 				FDECAEB830DA0ED30070E529 /* LWSpectrumLevels.h */,
 				FDECAEF730DA0F110070E529 /* LWAudioStream.m */,
@@ -1210,6 +1223,7 @@
 			);
 			name = Playable;
 			packageProductDependencies = (
+				A77A59562F5E242B625EBD33 /* CPlayableAirplay */,
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 			);
 			productName = Playable;
@@ -1234,6 +1248,7 @@
 			);
 			name = PlayableTests;
 			packageProductDependencies = (
+				A77A59562F5E242B625EBD33 /* CPlayableAirplay */,
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 			);
 			productName = PlayableTests;
@@ -1489,6 +1504,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				169000000000000000000001 /* LWAirPlayBrowser.m in Sources */,
+				169000000000000000000002 /* LWAirPlayOutput.m in Sources */,
+				169000000000000000000003 /* LWAirPlayReceiver.m in Sources */,
 				162000000000000000000001 /* LWChannel.m in Sources */,
 				FDECAF0330DA0F580070E529 /* NSUserDefaults+Playback.m in Sources */,
 				FDECAEFF30DA0F1E0070E529 /* SpeechPrediction.swift in Sources */,
@@ -1511,6 +1529,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				169000000000000000000011 /* LWAirPlayBrowser.m in Sources */,
+				169000000000000000000012 /* LWAirPlayOutput.m in Sources */,
+				169000000000000000000013 /* LWAirPlayReceiver.m in Sources */,
 				162000000000000000000011 /* LWChannel.m in Sources */,
 				162000000000000000000012 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000013 /* LWChannelManager.m in Sources */,
