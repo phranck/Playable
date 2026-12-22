@@ -1,7 +1,6 @@
 #import "LWCatalogViewController.h"
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWPlayerPanel;
 
 /// Scrollable podcast metadata and available actions for one persistent catalog identity.
 @interface LWPodcastDetailsViewController : UIViewController
@@ -11,9 +10,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The presenting catalog advances this value when fresh artwork can be retried.
 @property (nonatomic) NSUInteger artworkRevision;
-
-/// Its colors also apply to the buttons while something plays. Absent without a player.
-@property (nonatomic, weak, nullable) LWPlayerPanel *miniPlayer;
 
 /// The selected identifier survives filtering and reordering in the presenting grid.
 @property (nonatomic, readonly) NSString *channelID;

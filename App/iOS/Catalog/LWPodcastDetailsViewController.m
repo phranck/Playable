@@ -7,7 +7,6 @@
 #import "LWCoverClouds.h"
 #import "LWSettingsPreferences.h"
 #import "LWPlayerPanel.h"
-#import "LWLivePlayer.h"
 
 /// Layout measurements from the 393 point sheet in mockups 06 and 25.
 static const CGFloat LWDetailEdge = 195;
@@ -212,26 +211,12 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [self updateButtonColors];
 }
 
-- (void)setMiniPlayer:(LWPlayerPanel *)miniPlayer {
-    if (_miniPlayer == miniPlayer) return;
-    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    if (_miniPlayer) {
-        [center removeObserver:self name:LWPlayerPanelColorsDidChangeNotification object:_miniPlayer];
-        [center removeObserver:self name:LWPlaybackDidChangeNotification object:_miniPlayer.player];
-    }
-    _miniPlayer = miniPlayer;
-    if (!miniPlayer) return;
-    [center addObserver:self selector:@selector(updateButtonColors) name:LWPlayerPanelColorsDidChangeNotification object:miniPlayer];
-    [center addObserver:self selector:@selector(updateButtonColors) name:LWPlaybackDidChangeNotification object:miniPlayer.player];
-}
-
-/// Both buttons match the visible mini player. Before playback they show the color it would get from this cover.
+/// Both buttons get the color the player would have for this podcast, whatever is playing meanwhile.
 - (void)updateButtonColors {
     if (!self.actions.arrangedSubviews.count) return;
-    LWPlayerPanel *mini = self.miniPlayer.player.currentChannel ? self.miniPlayer : nil;
-    UIColor *foreground = mini.foreground;
-    UIColor *surface = mini.surfaceColor ?: [LWPlayerPanel surfaceForCover:self.cover.artwork.image preferences:self.preferences
-                                                                    traits:self.traitCollection foreground:&foreground];
+    UIColor *foreground = nil;
+    UIColor *surface = [LWPlayerPanel surfaceForCover:self.cover.artwork.image preferences:self.preferences
+                                               traits:self.traitCollection foreground:&foreground];
     for (UIButton *button in self.actions.arrangedSubviews) {
         UIButtonConfiguration *config = button.configuration;
         UIVisualEffectView *glass = (UIVisualEffectView *)config.background.customView;

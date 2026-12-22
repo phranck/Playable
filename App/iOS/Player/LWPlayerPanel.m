@@ -52,8 +52,6 @@ static const CGFloat LWVolumeInset = 16;
 /// Maximum square edge in points in mockup 05. Both presentations share this decode.
 static const CGFloat LWReferenceCover = 303;
 
-NSNotificationName const LWPlayerPanelColorsDidChangeNotification = @"LWPlayerPanelColorsDidChange";
-
 /// The Mac's `NSImage+Podlive` limits saturation so both muted and vivid covers retain a usable hue.
 static const CGFloat LWMinimumSaturation = 0.35;
 /// Fully saturated covers leave some room for lighter controls.
@@ -404,7 +402,6 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     self.volume.maximumTrackTintColor = [ink colorWithAlphaComponent:LWTrackOpacity];
     self.volume.thumbTintColor = ink;
     [self updatePrimaryColors];
-    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerPanelColorsDidChangeNotification object:self];
 }
 
 /// Symbol-only controls inherit the panel foreground and get separate accessible names.

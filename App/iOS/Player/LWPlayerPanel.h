@@ -3,9 +3,6 @@
 NS_ASSUME_NONNULL_BEGIN
 @class LWLivePlayer, LWSettingsPreferences;
 
-/// Posted on the main thread by a panel whose surface or foreground color changed.
-extern NSNotificationName const LWPlayerPanelColorsDidChangeNotification;
-
 /// Shared transport controls with independent compact and full layouts. A stopped panel collapses in a stack.
 @interface LWPlayerPanel : UIView
 /// Shared scene session. Expansion never constructs a second player.
@@ -15,7 +12,7 @@ extern NSNotificationName const LWPlayerPanelColorsDidChangeNotification;
 /// Color of text and symbols on the surface.
 @property (nonatomic, readonly) UIColor *foreground;
 /**
- Applies the player color setting to any cover, so other controls can match a panel that is not visible yet.
+ Applies the player color setting to any cover, so other controls can match a panel that plays this podcast.
  @param cover Accepted artwork, or a placeholder symbol or `nil` for the neutral color in Dynamic mode.
  @param preferences Player color and decoration choice.
  @param traits Appearance and contrast of the controls.

@@ -1184,14 +1184,13 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertNil(clouds.colors);
 }
 
-/// The buttons take the color this cover would give the mini player, and its actual color during playback.
-- (void)testDetailButtonsMatchTheMiniPlayer {
+/// The buttons take the color the player has for this cover, even while another podcast plays.
+- (void)testDetailButtonsFollowTheOpenedPodcast {
     LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
     settings.playerColor = LWSettingsPlayerColorDynamic;
     LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{}];
     LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
     [details setValue:settings forKey:@"preferences"];
-    details.miniPlayer = mini;
     [details loadViewIfNeeded];
     [[details valueForKey:@"actions"] addArrangedSubview:[details valueForKey:@"followButton"]];
     UIButton *button = [[details valueForKey:@"actions"] arrangedSubviews].firstObject;
@@ -1203,14 +1202,14 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertEqualObjects(mini.surfaceColor, own);
     mini.art.image = LWPlayerTestCover(UIColor.blueColor);
     XCTAssertNotEqualObjects(mini.surfaceColor, own);
-    for (NSNumber *mode in @[@(LWSettingsPlayerColorDynamic), @(LWSettingsPlayerColorSystem), @(LWSettingsPlayerColorNone)]) {
+    XCTAssertEqualObjects(button.tintColor, own);
+    cover.artwork.image = LWPlayerTestCover(UIColor.blueColor);
+    for (NSNumber *mode in @[@(LWSettingsPlayerColorSystem), @(LWSettingsPlayerColorNone), @(LWSettingsPlayerColorDynamic)]) {
         settings.playerColor = mode.integerValue;
         XCTAssertEqualObjects(button.tintColor, mini.surfaceColor);
         XCTAssertEqualObjects(button.configuration.baseForegroundColor, mini.foreground);
     }
-    settings.playerColor = LWSettingsPlayerColorDynamic;
     [self.player stop];
-    XCTAssertEqualObjects(button.tintColor, own);
 }
 
 /// The larger of two vivid areas comes first. A thin line is too small to become a cloud.
