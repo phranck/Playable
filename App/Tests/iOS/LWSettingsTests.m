@@ -3,6 +3,49 @@
 #import "LWSettingsViewController.h"
 #import "LWAppearanceViewController.h"
 #import "LWLanguageViewController.h"
+#import "LWCatalogViewController.h"
+#import "LWArtworkView.h"
+#import "LWUserManager.h"
+
+/// A detached catalog has no subscription or pending fetch.
+@interface LWChannelManager (SettingsTesting)
+- (instancetype)initSingleton;
+@end
+
+/// Construct an isolated manager without asking for the shared listener.
+@interface LWUserManager (SettingsTesting)
+- (instancetype)initSingleton;
+@end
+
+/// Toolbar navigation is available before guest preparation finishes.
+@interface LWSettingsUsers : LWUserManager
+@end
+
+@implementation LWSettingsUsers
+/// Keep the test independent of the Parse installation and its persistent user.
+- (PFUser *)currentUser { return nil; }
+@end
+
+/// Exercise the same actions that the navigation items dispatch in the app.
+@interface LWCatalogViewController (SettingsTesting)
+/// Open the settings sheet from a mounted navigation item.
+- (void)showSettings;
+/// Switch layout without replacing the other toolbar actions.
+- (void)toggleLayout;
+@end
+
+/// Capture the modal request without attaching a host application or a window.
+@interface LWSettingsCatalog : LWCatalogViewController
+/// The request is initially absent and is retained for the duration of the assertion.
+@property (nonatomic, strong) UIViewController *sheet;
+@end
+
+@implementation LWSettingsCatalog
+- (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^)(void))completion {
+    self.sheet = controller;
+    if (completion) completion();
+}
+@end
 
 /// The test checks the override in the suite's persistent domain, excluding inherited languages.
 static NSString *const LWLanguageOverride = @"AppleLanguages";
@@ -267,6 +310,71 @@ static const NSUInteger LWPreviewCount = 10;
         [sheet popViewControllerAnimated:NO];
     }
     XCTAssertEqual(audioRequests, 1U);
+}
+
+/// Each tab keeps its own gear and layout action. The sheet uses the catalog's preferences.
+- (void)testSettingsAndLayoutActionsShareAllThreeTabs {
+    /// A dark sheet distinguishes this suite from the default automatic appearance.
+    self.preferences.interfaceStyle = UIUserInterfaceStyleDark;
+    LWChannelManager *catalog = [[LWChannelManager alloc] initSingleton];
+    LWSettingsUsers *users = [[LWSettingsUsers alloc] initSingleton];
+    LWSettingsCatalog *root = [[LWSettingsCatalog alloc] initWithCatalog:catalog userManager:users
+        defaults:self.preferences.defaults refresh:^{ XCTFail(@"Opening settings must not refresh the catalog"); }];
+    /// All, Favorites and Search keep independent navigation stacks.
+    UITabBarController *tabs = root.catalogTabs;
+    XCTAssertEqual(tabs.viewControllers.count, 3U);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        /// The first trailing action reflects the current layout. The other presents settings.
+        LWCatalogViewController *page = (LWCatalogViewController *)stack.topViewController;
+        [page loadViewIfNeeded];
+        NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
+        XCTAssertEqual(buttons.count, 2U);
+        XCTAssertEqual(buttons.firstObject.action, @selector(toggleLayout));
+        XCTAssertEqual(buttons.lastObject.target, page);
+        XCTAssertEqual(buttons.lastObject.action, @selector(showSettings));
+        XCTAssertNotNil(buttons.lastObject.image);
+        XCTAssertTrue(buttons.lastObject.accessibilityLabel.length > 0);
+        [page toggleLayout];
+        XCTAssertEqualObjects(page.navigationItem.rightBarButtonItems, buttons);
+    }
+    [root showSettings];
+    XCTAssertTrue([root.sheet isKindOfClass:UINavigationController.class]);
+    XCTAssertEqual(root.sheet.overrideUserInterfaceStyle, UIUserInterfaceStyleDark);
+    XCTAssertTrue([((UINavigationController *)root.sheet).topViewController isKindOfClass:LWSettingsViewController.class]);
+}
+
+/// The switcher gets a monochrome copy. Badges and the original used for player colors stay intact.
+- (void)testSwitcherIsolatesArtworkAndRestoresLateImages {
+    /// The same saturated image in a sibling makes an accidental whole-view conversion observable.
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)];
+    UIImage *red = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.redColor setFill];
+        [context fillRect:renderer.format.bounds];
+    }];
+    UIView *container = UIView.new;
+    LWArtworkView *cover = [[LWArtworkView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+    UIImageView *badge = [[UIImageView alloc] initWithImage:red];
+    [container addSubview:cover];
+    [container addSubview:badge];
+    cover.image = red;
+    [LWArtworkView setGrayscalePreview:YES inView:container];
+    /// A second request before foregrounding must reuse the snapshot.
+    [LWArtworkView setGrayscalePreview:YES inView:container];
+    XCTAssertEqual(cover.subviews.count, 1U);
+    UIImageView *overlay = (UIImageView *)cover.subviews.lastObject;
+    XCTAssertTrue(CGRectEqualToRect(overlay.frame, cover.bounds));
+    XCTAssertEqual(CGColorSpaceGetModel(CGImageGetColorSpace(overlay.image.CGImage)), kCGColorSpaceModelMonochrome);
+    XCTAssertEqual(cover.image, red);
+    XCTAssertEqual(badge.image, red);
+    XCTAssertEqual(badge.subviews.count, 0U);
+    cover.image = nil;
+    XCTAssertNil(overlay.image);
+    cover.image = red;
+    XCTAssertNotNil(overlay.image);
+    XCTAssertNotEqual(overlay.image, red);
+    [LWArtworkView setGrayscalePreview:NO inView:container];
+    XCTAssertNil(overlay.superview);
+    XCTAssertEqual(cover.image, red);
 }
 
 /// Resolve the German catalog without changing the language of the test process.

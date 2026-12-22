@@ -1,9 +1,12 @@
 #import "LWPlayerPanel.h"
 #import "LWLivePlayer.h"
 #import "LWPlayerSpectrum.h"
+#import "LWSettingsPreferences.h"
 #import "LWArtworkView.h"
 #import "LWPodcastPresentation.h"
 #import "LWCatalogViewController.h"
+#import <limits.h>
+#import <math.h>
 
 /// Mockup 54 uses a 61 point capsule around a 42 point cover.
 static const CGFloat LWCompactHeight = 61;
@@ -45,10 +48,110 @@ static const CGFloat LWVolumeInset = 16;
 /// Maximum square edge in points in mockup 05. Both presentations share this decode.
 static const CGFloat LWReferenceCover = 303;
 
+/// The Mac's `NSImage+Podlive` limits saturation so both muted and vivid covers retain a usable hue.
+static const CGFloat LWMinimumSaturation = 0.35;
+/// Fully saturated covers leave some room for lighter controls.
+static const CGFloat LWMaximumSaturation = 0.85;
+/// Near-black artwork still distinguishes the transport from the surrounding screen.
+static const CGFloat LWMinimumBrightness = 0.32;
+/// The brightest panel uses the same ceiling as the Mac player.
+static const CGFloat LWMaximumBrightness = 0.58;
+/// Start tinted controls at the brightness used by `LWPlayerTint.brightColor`.
+static const CGFloat LWControlBrightness = 0.92;
+/// The unfilled track in mockup 05 blends the control color into the panel.
+static const CGFloat LWTrackOpacity = 0.3;
+
+/**
+ Samples the same decoded sRGB pixel as the Mac without fetching or retaining a second cover.
+ @param image Accepted artwork, a placeholder symbol, or `nil` after clearing the binding.
+ @returns The bounded panel color, or `nil` for a placeholder or empty image.
+ */
+static UIColor *LWCoverColor(UIImage *image) {
+    if (image.isSymbolImage || !image.CGImage) return nil;
+    /// A single premultiplied pixel preserves the Mac's channel order and transparency handling.
+    struct { uint8_t red, green, blue, alpha; } pixel = {0};
+    /// Convert wide gamut images before comparing the three components.
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    /// Big endian storage keeps the alpha byte last on every device.
+    CGContextRef context = CGBitmapContextCreate(&pixel, 1, 1, CHAR_BIT, sizeof(pixel), space,
+                                               kCGBitmapByteOrder32Big | (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (!context) return nil;
+    CGContextDrawImage(context, CGRectMake(0, 0, 1, 1), image.CGImage);
+    CGContextRelease(context);
+    if (!pixel.alpha) return nil;
+    /// The sample spans one unsigned byte per component.
+    const CGFloat maximum = UINT8_MAX;
+    /// The hue survives both clamps, even when the average is much darker than the panel.
+    UIColor *average = [UIColor colorWithRed:pixel.red / maximum green:pixel.green / maximum blue:pixel.blue / maximum alpha:1];
+    /// Each component is normalized to the unit interval.
+    CGFloat hue = 0, saturation = 0, brightness = 0;
+    if (![average getHue:&hue saturation:&saturation brightness:&brightness alpha:NULL]) return nil;
+    return [UIColor colorWithHue:hue saturation:MIN(MAX(saturation, LWMinimumSaturation), LWMaximumSaturation)
+                     brightness:MIN(MAX(brightness, LWMinimumBrightness), LWMaximumBrightness) alpha:1];
+}
+
+/**
+ Converts a component to linear light for the WCAG relative luminance calculation.
+ @param component Encoded sRGB intensity from zero to one.
+ @returns Linear intensity in the same interval.
+ */
+static CGFloat LWLinearIntensity(CGFloat component) {
+    /// The sRGB transfer function has a linear segment near black and a power curve above it.
+    const CGFloat cutoff = 0.04045, slope = 12.92, offset = 0.055, exponent = 2.4;
+    return component <= cutoff ? component / slope : pow((component + offset) / (1 + offset), exponent);
+}
+
+/**
+ Includes the WCAG flare term so the ratio of two results gives their contrast directly.
+ @param color Resolved opaque background or control color.
+ @returns Relative luminance plus the flare term.
+ */
+static CGFloat LWContrastLevel(UIColor *color) {
+    /// The sRGB luminance weights sum to one before the flare term is added.
+    const CGFloat redWeight = 0.2126, greenWeight = 0.7152, blueWeight = 0.0722, flare = 0.05;
+    /// System and cover colors both use normalized components.
+    CGFloat red = 0, green = 0, blue = 0;
+    [color getRed:&red green:&green blue:&blue alpha:NULL];
+    return redWeight * LWLinearIntensity(red) + greenWeight * LWLinearIntensity(green) + blueWeight * LWLinearIntensity(blue) + flare;
+}
+
+/**
+ Keeps the cover hue as far as the clock and retry label's contrast allows.
+ @param background Resolved cover or system color.
+ @param tinted Only dynamic artwork can color the controls, as in `LWPlayerTint`.
+ @param high Increase Contrast requests stronger separation than the default text minimum.
+ @returns Opaque ink shared by text, controls and analyzer marks.
+ */
+static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
+    /// WCAG contrast ratios for normal text and enhanced contrast.
+    const CGFloat minimum = 4.5, enhanced = 7;
+    /// Choose the more legible endpoint even if neither can reach enhanced contrast.
+    CGFloat level = LWContrastLevel(background);
+    BOOL light = LWContrastLevel(UIColor.whiteColor) / level >= level / LWContrastLevel(UIColor.blackColor);
+    /// The initial candidate follows the Mac's lifted hue and saturation.
+    CGFloat hue = 0, saturation = 0;
+    if (tinted && [background getHue:&hue saturation:&saturation brightness:NULL alpha:NULL]) {
+        /// Gradually blend toward the legible endpoint, leaving the panel color unchanged.
+        const NSUInteger steps = 32;
+        for (NSUInteger index = 0; index < steps; index++) {
+            /// A zero blend starts with the original tint. A full blend gives black or white.
+            CGFloat blend = (CGFloat)index / steps;
+            CGFloat brightness = LWControlBrightness + blend * ((light ? 1 : 0) - LWControlBrightness);
+            UIColor *ink = [UIColor colorWithHue:hue saturation:light ? saturation * (1 - blend) : saturation brightness:brightness alpha:1];
+            CGFloat candidate = LWContrastLevel(ink);
+            if ((light ? candidate / level : level / candidate) >= (high ? enhanced : minimum)) return ink;
+        }
+    }
+    return light ? UIColor.whiteColor : UIColor.blackColor;
+}
+
 /// The mini player owns one full-resolution binding through expansion and collapse.
 @interface LWPlayerArtwork : LWArtworkView
 /// The latest full screen presentation can disappear while a request is pending.
 @property (nonatomic, weak) UIImageView *mirror;
+/// Only accepted images reach this callback. A placeholder clears the previous tint immediately.
+@property (nonatomic, copy) void (^colorChanged)(UIColor *color);
 @end
 
 @implementation LWPlayerArtwork
@@ -69,6 +172,7 @@ static const CGFloat LWReferenceCover = 303;
  */
 - (void)setImage:(UIImage *)image {
     [super setImage:image];
+    if (self.colorChanged) self.colorChanged(LWCoverColor(image));
     [self updateMirror];
 }
 @end
@@ -85,6 +189,14 @@ static const CGFloat LWReferenceCover = 303;
 @property (nonatomic, strong) UILabel *title;
 /// Miniature image with the same cancellation behavior as catalog cells.
 @property (nonatomic, strong) LWPlayerArtwork *art;
+/// The active presentation shares the compact panel's sample without retaining it after dismissal.
+@property (nonatomic, weak) LWPlayerPanel *fullPanel;
+/// The latest real cover remains available across preference changes. Initially `nil`.
+@property (nonatomic, strong) UIColor *coverColor;
+/// Reads the same domain as the settings sheet and analyzer switch.
+@property (nonatomic, strong) LWSettingsPreferences *preferences;
+/// Original ink before UIKit dims inactive controls during a modal presentation.
+@property (nonatomic, strong) UIColor *foreground;
 /// The full controller supplies this action when a favorites selection is available.
 @property (nonatomic, strong) UIButton *favoriteButton;
 /// The full layout displays elapsed time even with its spectrum switched off.
@@ -136,8 +248,7 @@ static const CGFloat LWReferenceCover = 303;
     _player = player;
     _expand = [expand copy];
     _displayedStatus = LWPlayerStatusUndefined;
-    self.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
-    self.tintColor = UIColor.labelColor;
+    _preferences = [[LWSettingsPreferences alloc] initWithDefaults:player.defaults];
     self.layer.cornerCurve = kCACornerCurveContinuous;
     _primary = [self button:nil action:@selector(activateTransport)];
     _stopButton = [self button:@"stop.fill" action:@selector(stopPlayback)];
@@ -152,13 +263,73 @@ static const CGFloat LWReferenceCover = 303;
     else [self installFullControls];
     /// Clock updates never trigger a new artwork subscription or a layout transition.
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(appearanceChanged:) name:LWSettingsAppearanceDidChangeNotification object:player.defaults];
+    [self registerForTraitChanges:UITraitCollection.systemTraitsAffectingColorAppearance withAction:@selector(updateColors)];
+    [self updateColors];
     [center addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:player];
     if (!expand) [center addObserver:self selector:@selector(updateClock:) name:LWPlaybackClockNotification object:player];
     [self refresh:nil];
     return self;
 }
 
-/// Symbol-only controls inherit the neutral foreground and get separate accessible names.
+/**
+ Applies appearance changes without publishing transport state or disturbing active subscriptions.
+ @param note Main-thread publication from the settings sheet for this player.
+ */
+- (void)appearanceChanged:(NSNotification *)note {
+    [self updateColors];
+}
+
+/**
+ Keeps the sample even when the listener selects a different background source.
+ @param coverColor Current artwork color, or `nil` until the binding accepts an image.
+ */
+- (void)setCoverColor:(UIColor *)coverColor {
+    if (_coverColor == coverColor || [_coverColor isEqual:coverColor]) return;
+    _coverColor = coverColor;
+    if (self.preferences.playerColor == LWSettingsPlayerColorDynamic) [self updateColors];
+}
+
+/// The round transport reverses the two colors. Retry and compact controls use ordinary ink.
+- (void)updatePrimaryColors {
+    /// A failed stream offers a label in place of the large play symbol.
+    BOOL circle = !self.expand && self.player.status != LWPlayerStatusEnded;
+    self.primary.backgroundColor = circle ? self.foreground : UIColor.clearColor;
+    self.primary.tintColor = circle ? self.backgroundColor : nil;
+    self.primary.layer.cornerRadius = circle ? LWPrimary / 2 : 0;
+    self.spinner.color = circle ? self.backgroundColor : self.foreground;
+}
+
+/// Both panels follow the system blue in the settings preview and the Mac's cover-only decoration rule.
+- (void)updateColors {
+    /// Missing artwork and a new installation both use the standard grouped surface.
+    LWSettingsPlayerColor mode = self.preferences.playerColor;
+    UIColor *background = mode == LWSettingsPlayerColorDynamic ? self.coverColor : nil;
+    if (mode == LWSettingsPlayerColorSystem) background = UIColor.systemBlueColor;
+    /// Resolve the accent for this view so its controls follow Light, Dark and Increase Contrast.
+    UIColor *ink = UIColor.labelColor;
+    if (background) {
+        BOOL tinted = mode == LWSettingsPlayerColorDynamic && self.preferences.tintsPlayerDecorations;
+        ink = LWControlColor([background resolvedColorWithTraitCollection:self.traitCollection], tinted,
+                             self.traitCollection.accessibilityContrast == UIAccessibilityContrastHigh);
+    } else {
+        background = UIColor.secondarySystemGroupedBackgroundColor;
+    }
+    if ([self.backgroundColor isEqual:background] && [self.foreground isEqual:ink]) return;
+    LWCrossfade(self);
+    self.backgroundColor = background;
+    self.foreground = ink;
+    self.tintColor = ink;
+    self.title.textColor = ink;
+    self.clock.textColor = ink;
+    self.message.textColor = ink;
+    self.volume.minimumTrackTintColor = ink;
+    self.volume.maximumTrackTintColor = [ink colorWithAlphaComponent:LWTrackOpacity];
+    self.volume.thumbTintColor = ink;
+    [self updatePrimaryColors];
+}
+
+/// Symbol-only controls inherit the panel foreground and get separate accessible names.
 - (UIButton *)button:(NSString *)symbol action:(SEL)action {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     if (symbol) [button setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
@@ -185,6 +356,14 @@ static const CGFloat LWReferenceCover = 303;
     self.title.isAccessibilityElement = NO;
     self.open.accessibilityLabel = NSLocalizedStringFromTable(@"Expand Player", @"Playback", @"Open full player");
     self.art = LWPlayerArtwork.new;
+    /// The binding already rejects stale completions. Forward only its accepted image to both panels.
+    __weak typeof(self) weakSelf = self;
+    self.art.colorChanged = ^(UIColor *color) {
+        /// The compact panel owns the source throughout this synchronous publication.
+        LWPlayerPanel *compact = weakSelf;
+        compact.coverColor = color;
+        compact.fullPanel.coverColor = color;
+    };
     self.art.clipsToBounds = YES;
     self.art.layer.cornerRadius = LWCompactInset / 2;
     [self.open addSubview:self.art];
@@ -194,7 +373,9 @@ static const CGFloat LWReferenceCover = 303;
 
 + (CGFloat)coverEdge { return LWReferenceCover; }
 
-- (void)mirrorArtworkIn:(UIImageView *)destination {
+- (void)mirrorArtworkIn:(UIImageView *)destination panel:(LWPlayerPanel *)panel {
+    self.fullPanel = panel;
+    panel.coverColor = self.coverColor;
     self.art.mirror = destination;
     [self.art updateMirror];
 }
@@ -261,11 +442,7 @@ static const CGFloat LWReferenceCover = 303;
     self.primary.titleLabel.numberOfLines = 0;
     self.primary.titleLabel.textAlignment = NSTextAlignmentCenter;
     [self.primary setImage:waiting || failed ? nil : [UIImage systemImageNamed:playing ? @"pause.fill" : @"play.fill"] forState:UIControlStateNormal];
-    BOOL circle = !self.expand && !failed;
-    self.primary.backgroundColor = circle ? UIColor.labelColor : UIColor.clearColor;
-    self.primary.tintColor = circle ? self.backgroundColor : self.tintColor;
-    self.primary.layer.cornerRadius = circle ? LWPrimary / 2 : 0;
-    self.spinner.color = self.primary.tintColor;
+    [self updatePrimaryColors];
     self.spinner.isAccessibilityElement = waiting && self.expand != nil;
     if (waiting) [self.spinner startAnimating];
     else [self.spinner stopAnimating];

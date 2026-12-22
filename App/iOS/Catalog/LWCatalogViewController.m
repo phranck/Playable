@@ -1,5 +1,7 @@
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
+#import "LWSettingsViewController.h"
+#import "LWSettingsUI.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkView.h"
@@ -356,11 +358,31 @@ static const CGFloat LWAccessoryGap = 8;
     return self.filter;
 }
 
+/// Each tab opens a fresh sheet over its own navigation stack without replacing the catalog.
+- (void)showSettings {
+    if (!self.defaults || self.presentedViewController || self.tabBarController.presentedViewController) return;
+    [self.searchField resignFirstResponder];
+    /// A destination is visible only once its service is available.
+    LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:self.defaults
+        username:nil presentAccount:nil audio:nil about:nil acknowledgments:nil];
+    [self presentViewController:settings.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
+}
+
 /// Place fixed filters above the scroll viewport so a refresh warning remains reachable from any row.
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
+    /// UIKit keeps the first item at the trailing edge when the layout symbol changes.
+    UIBarButtonItem *layoutButton = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
+    if (self.defaults) {
+        /// Detached previews have no preferences store and must not write app defaults.
+        UIBarButtonItem *settings = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"]
+            style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)];
+        settings.accessibilityLabel = LWSettingsText(@"Settings", @"Settings sheet title");
+        self.navigationItem.rightBarButtonItems = @[layoutButton, settings];
+    } else {
+        self.navigationItem.rightBarButtonItem = layoutButton;
+    }
     [self updateLayoutButtonWithMotion:LWViewMotionNone];
     self.warning = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retryWarning)];
     /// The stack collapses the warning cleanly without modifying any row or its content offset.

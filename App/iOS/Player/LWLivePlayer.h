@@ -60,6 +60,8 @@ FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNo
 /// True only while a recommended live return awaits audio activation. A queued Pause may still
 /// cancel it. Explicit starts and decoder buffering keep this false.
 @property (nonatomic, readonly) BOOL isReactivatingAfterInterruption;
+/// Both panels use the same injected domain as playback, including in offline fixtures.
+@property (nonatomic, strong, readonly) NSUserDefaults *defaults;
 /// Shared analyzer preference. Turning it off synchronously releases both displays' subscriptions.
 @property (nonatomic) BOOL showsSpectrumAnalyzer;
 /// Persisted independently of analyzer visibility.

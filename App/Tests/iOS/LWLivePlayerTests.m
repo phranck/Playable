@@ -1,5 +1,6 @@
 #import <XCTest/XCTest.h>
 #import "LWLivePlayer.h"
+#import "LWSettingsPreferences.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWChannelManager.h"
 #import "LWChannel.h"
@@ -242,6 +243,8 @@ LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog, NSUserDefaults *
 @property (nonatomic, readonly) UISlider *volume;
 @property (nonatomic, readonly) UIButton *open;
 @property (nonatomic, readonly) LWArtworkView *art;
+/// The compact title should follow the same ink as the clock on the full panel.
+@property (nonatomic, readonly) UILabel *title;
 @property (nonatomic, readonly) UILabel *clock;
 @property (nonatomic, readonly) UILabel *message;
 @property (nonatomic, readonly) UIActivityIndicatorView *spinner;
@@ -963,6 +966,98 @@ static const NSInteger kPlaylistOK = 200;
     return @[mini, full];
 }
 
+/**
+ Builds a uniform bitmap without a catalog URL or an artwork request.
+ @param color Opaque sample for the current simulated cover.
+ @returns A decoded image that follows the production artwork setter.
+ */
+static UIImage *LWPlayerTestCover(UIColor *color) {
+    /// A single point suffices because the whole image has the same color.
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [color setFill];
+        [context fillRect:renderer.format.bounds];
+    }];
+}
+
+/// The two panels reflect live settings changes without restarting playback or the analyzer.
+- (void)testPanelPreferencesFollowCoverAndControlChanges {
+    /// A separate settings object exercises notification delivery through the shared suite.
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    NSArray<LWPlayerPanel *> *players = [self attachedPlayers];
+    LWPlayerPanel *mini = players.firstObject;
+    LWPlayerPanel *full = players.lastObject;
+    /// Keep a reference to the original subscription and the missing-cover presentation.
+    UIUpdateLink *link = full.spectrum.updateLink;
+    UIColor *neutral = mini.backgroundColor;
+    /// A passive destination mirrors the same image throughout the preference changes.
+    LWArtworkView *mirror = LWArtworkView.new;
+    [mini mirrorArtworkIn:mirror panel:full];
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    XCTAssertEqualObjects(full.backgroundColor, neutral);
+    mini.art.image = LWPlayerTestCover(UIColor.blueColor);
+    /// A blue cover needs light text. Every transport except the round primary uses the same ink.
+    UIColor *cover = mini.backgroundColor;
+    XCTAssertNotEqualObjects(cover, neutral);
+    XCTAssertEqualObjects(full.backgroundColor, cover);
+    XCTAssertEqualObjects(mini.title.textColor, UIColor.whiteColor);
+    settings.tintsPlayerDecorations = YES;
+    UIColor *ink = full.clock.textColor;
+    XCTAssertNotEqualObjects(ink, UIColor.whiteColor);
+    XCTAssertEqualObjects(mini.title.textColor, ink);
+    XCTAssertEqualObjects(full.primary.backgroundColor, ink);
+    XCTAssertEqualObjects(full.primary.tintColor, cover);
+    XCTAssertEqualObjects(full.volume.minimumTrackTintColor, ink);
+    XCTAssertEqualObjects(full.repair.tintColor, ink);
+    for (LWPlayerPanel *panel in players) {
+        XCTAssertEqualObjects(panel.backgroundColor, cover);
+        XCTAssertEqualObjects(panel.stopButton.tintColor, ink);
+        XCTAssertEqualObjects(panel.spectrum.tintColor, ink);
+        XCTAssertEqualObjects(panel.message.textColor, ink);
+    }
+    settings.playerColor = LWSettingsPlayerColorSystem;
+    for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.backgroundColor, UIColor.systemBlueColor);
+    settings.playerColor = LWSettingsPlayerColorNone;
+    for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.backgroundColor, neutral);
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    XCTAssertEqualObjects(full.backgroundColor, cover);
+    XCTAssertEqualObjects(full.clock.textColor, ink);
+    XCTAssertEqual(mirror.image, mini.art.image);
+    XCTAssertNotNil(link);
+    XCTAssertEqual(full.spectrum.updateLink, link);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+}
+
+/// Expansion takes the current image immediately. Late artwork and clearing affect the same two views.
+- (void)testFullPlayerFollowsCurrentAndReplacementArtwork {
+    /// Start with a cover before the full controller exists and enable tinting during playback.
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    [self.player requestIdentifier:self.first.channelId];
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ XCTFail(@"Unexpected presentation"); }];
+    UIColor *neutral = mini.backgroundColor;
+    mini.art.image = LWPlayerTestCover(UIColor.redColor);
+    XCTAssertEqualObjects(mini.backgroundColor, neutral);
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    UIColor *first = mini.backgroundColor;
+    XCTAssertNotEqualObjects(first, neutral);
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithCompactPanel:mini favorites:nil];
+    [full loadViewIfNeeded];
+    XCTAssertEqualObjects(full.panel.backgroundColor, first);
+    XCTAssertEqualObjects(full.panel.spinner.color, first);
+    /// The brighter replacement needs dark text. The retry label must release the inverted circle colors.
+    mini.art.image = LWPlayerTestCover(UIColor.yellowColor);
+    XCTAssertEqual(full.cover.artwork.image, mini.art.image);
+    XCTAssertNotEqualObjects(mini.backgroundColor, first);
+    XCTAssertEqualObjects(full.panel.backgroundColor, mini.backgroundColor);
+    XCTAssertEqualObjects(full.panel.clock.textColor, UIColor.blackColor);
+    [self.player.latest interrupt];
+    XCTAssertEqualObjects(full.panel.primary.tintColor, full.panel.clock.textColor);
+    XCTAssertEqualObjects(full.panel.primary.backgroundColor, UIColor.clearColor);
+    [self.player stop];
+    XCTAssertEqualObjects(mini.backgroundColor, neutral);
+    XCTAssertEqualObjects(full.panel.backgroundColor, neutral);
+}
+
 /// Each synthetic window supplies the full FFT input to both players.
 static const NSUInteger LWAnalyzerBandCount = 64;
 /// The mini player groups three or four adjacent input bands per column.
@@ -1254,9 +1349,9 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     }
     [self activate:full.repair target:full event:UIControlEventTouchUpInside];
     XCTAssertTrue(self.player.latest.exterminateEnabled);
-    mini.hidden = YES;
-    XCTAssertNotNil(self.player.latest.spectrumHandler);
-    self.defaults.showsSpectrumAnalyzer = NO;
+    /// Use the same property as the appearance switch with both subscriptions still active.
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    settings.defaults.showsSpectrumAnalyzer = NO;
     XCTAssertNil(self.player.latest.spectrumHandler);
     deliver(samples);
     XCTAssertEqual(mini.spectrum.bands.count, 0U);
@@ -1268,9 +1363,23 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
     XCTAssertFalse(self.player.latest.closed);
     XCTAssertTrue(self.player.latest.exterminateEnabled);
     XCTAssertLessThan(full.intrinsicContentSize.height, LWPlayerPanel.expandedHeight);
-    self.defaults.showsSpectrumAnalyzer = YES;
+    settings.defaults.showsSpectrumAnalyzer = YES;
     XCTAssertNotNil(self.player.latest.spectrumHandler);
     XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheMiddle);
+    XCTAssertTrue(self.player.latest.exterminateEnabled);
+    for (LWPlayerPanel *panel in players) {
+        XCTAssertFalse(panel.spectrum.hidden);
+        XCTAssertNotNil(panel.spectrum.updateLink);
+    }
+    /// Switching again with the mini player hidden must only restore demand for the full player.
+    mini.hidden = YES;
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
+    settings.defaults.showsSpectrumAnalyzer = NO;
+    XCTAssertTrue(mini.spectrum.hidden);
+    XCTAssertNil(self.player.latest.spectrumHandler);
+    settings.defaults.showsSpectrumAnalyzer = YES;
+    XCTAssertNil(mini.spectrum.updateLink);
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
     [full removeFromSuperview];
     XCTAssertNil(self.player.latest.spectrumHandler);
     mini.hidden = NO;

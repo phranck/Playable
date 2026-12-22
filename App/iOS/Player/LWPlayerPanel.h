@@ -10,10 +10,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// Mockup 05 defines the maximum cover edge for both the shared decode and the full layout.
 @property (class, nonatomic, readonly) CGFloat coverEdge;
 /**
- Mirrors the current and future compact artwork into a full cover without a second request.
- @param destination Full player's passive image view. Released when that presentation ends.
+ Shares the current cover and its color with the full presentation until it disappears.
+ @param destination Passive image view that never starts an artwork request.
+ @param panel Full transport that follows the same decoded images as this compact panel.
  */
-- (void)mirrorArtworkIn:(UIImageView *)destination;
+- (void)mirrorArtworkIn:(UIImageView *)destination panel:(LWPlayerPanel *)panel;
 /// Maximum intrinsic height with the full analyzer in place.
 @property (class, nonatomic, readonly) CGFloat expandedHeight;
 /**

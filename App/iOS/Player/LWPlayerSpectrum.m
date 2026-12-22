@@ -104,6 +104,12 @@ typedef struct {
     if (_token) [_player removeSpectrumWatcher:_token];
 }
 
+/// A stationary meter must redraw in the new panel color even before another audio window arrives.
+- (void)tintColorDidChange {
+    [super tintColorDidChange];
+    [self setNeedsDisplay];
+}
+
 /// UIKit removes detached surfaces from the audio demand immediately.
 - (void)didMoveToWindow {
     [super didMoveToWindow];

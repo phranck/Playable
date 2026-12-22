@@ -52,6 +52,8 @@ Choose the `Playable` scheme for iOS 18 or later. Simulator previews and automat
 
 On iPhone, Search matches podcast names and creators across the whole catalog, ignoring case and accents. Each tab keeps its filter and scroll position. Tap the thumb in podcast details to follow or unfollow as a guest. If a save fails, the thumb still shows your choice. Tap Try Again to save it. Once the guest has a server ID, Playable can also resume pending changes after a restart.
 
+Tap the gear in any tab to open **Settings**. Under **Appearance**, choose a light or dark theme or follow iOS with **Auto**. **Grayscale** applies only to podcast covers in the App Switcher. Under **Language**, choose German, English or the system language. The language choice takes effect the next time the app launches.
+
 Tap **Listen Live** in podcast details to start a broadcast. The mini player above the tabs and the full player control the same stream. Pause keeps the podcast selected. Play rejoins the live broadcast. If the connection drops, tap **Try Again** to reconnect. Stop closes the player.
 
 Playable uses the iOS playback audio session and background audio mode. It publishes the podcast title, creator and cover to Now Playing. You can pause and resume from the Lock Screen. After a call, Playable rejoins the same live broadcast only if it was playing before the call and iOS recommends resuming. If you disconnect your headphones, tap **Play** to resume.

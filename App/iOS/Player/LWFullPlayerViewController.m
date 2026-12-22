@@ -107,11 +107,9 @@ static const NSTimeInterval LWPanelDuration = 0.25;
         label.adjustsFontForContentSizeCategory = YES;
         [self.scroll addSubview:label];
     }
-    [self.compactPanel mirrorArtworkIn:self.cover.artwork];
     if (self.favorites) {
-        /// The transport uses neutral symbols. The blue selection badge stays on the cover.
+        /// The thumb inherits the panel tint while the cover badge keeps its subscription color.
         UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
-        config.baseForegroundColor = UIColor.labelColor;
         config.contentInsets = NSDirectionalEdgeInsetsZero;
         self.thumb = [UIButton buttonWithConfiguration:config primaryAction:nil];
         [self.thumb addTarget:self action:@selector(toggleFavorite) forControlEvents:UIControlEventTouchUpInside];
@@ -121,6 +119,7 @@ static const NSTimeInterval LWPanelDuration = 0.25;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPodcastFavoritesDidChangeNotification object:self.favorites];
     }
     self.panel = [[LWPlayerPanel alloc] initWithPlayer:self.player favoriteButton:self.thumb];
+    [self.compactPanel mirrorArtworkIn:self.cover.artwork panel:self.panel];
     [self.scroll addSubview:self.panel];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:self.player];
     [self refresh:nil];
