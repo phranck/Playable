@@ -61,6 +61,12 @@ typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
 @property (nonatomic, readonly, nullable) LWPodcastFavorites *favorites;
 
 /**
+ Rebuilds all pages after `LWAppLanguage` changed. Filter, query, reading position, open details and playback continue.
+ @param tabs Root created by one of the methods below. An open language page is replaced in place.
+ */
++ (void)reloadLanguageInTabs:(UITabBarController *)tabs;
+
+/**
  Installs this page and two independent navigation stacks over the same session and catalog.
  @returns The scene root. Create it once before displaying the catalog.
  */

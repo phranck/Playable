@@ -1,6 +1,7 @@
 #import "LWSettingsPreferences.h"
 
 NSNotificationName const LWSettingsAppearanceDidChangeNotification = @"LWSettingsAppearanceDidChangeNotification";
+NSNotificationName const LWSettingsLanguageDidChangeNotification = @"LWSettingsLanguageDidChangeNotification";
 
 /// UIKit stores Auto as the unspecified interface style.
 static NSString *const LWInterfaceStyleKey = @"InterfaceStyle";
@@ -73,18 +74,23 @@ static NSArray<NSString *> *LWLanguageCodes(void) {
 }
 
 - (void)setLanguage:(LWSettingsLanguage)language {
+    NSArray<NSString *> *codes = LWLanguageCodes();
+    if (language < LWSettingsLanguageSystem || (NSUInteger)language >= codes.count) return;
     if (language == LWSettingsLanguageSystem) {
         [self.defaults removeObjectForKey:LWLanguagesKey];
         [self.defaults removeObjectForKey:LWPreferredLanguageKey];
-        return;
+    } else {
+        /// Use the same identifier for the launch request and the checkmark after relaunch.
+        NSString *code = codes[language];
+        [self.defaults setObject:@[code] forKey:LWLanguagesKey];
+        [self.defaults setObject:code forKey:LWPreferredLanguageKey];
     }
-    /// Only explicit rows may replace the override, including on a device with the same language.
-    NSArray<NSString *> *codes = LWLanguageCodes();
-    if (language < LWSettingsLanguageSystem || (NSUInteger)language >= codes.count) return;
-    /// Use the same identifier for the launch request and the checkmark after relaunch.
-    NSString *code = codes[language];
-    [self.defaults setObject:@[code] forKey:LWLanguagesKey];
-    [self.defaults setObject:code forKey:LWPreferredLanguageKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWSettingsLanguageDidChangeNotification object:self.defaults];
+}
+
+- (NSArray<NSString *> *)effectiveLanguages {
+    /// Without an override, the lookup falls through to the device's own list.
+    return [self.defaults stringArrayForKey:LWLanguagesKey] ?: @[];
 }
 
 @end

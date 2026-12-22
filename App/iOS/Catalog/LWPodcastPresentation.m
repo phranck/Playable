@@ -1,4 +1,5 @@
 #import "LWPodcastPresentation.h"
+#import "LWAppLanguage.h"
 
 /**
  Normalizes optional Parse fields before passing them to UIKit.
@@ -34,9 +35,9 @@ static void LWAppendLink(NSMutableArray<UIAction *> *links, NSURL *url, NSString
 
 - (NSString *)audienceText {
     if (self.isLive) {
-        return [NSString localizedStringWithFormat:NSLocalizedString(@"%ld listeners", @"Current audience"), (long)self.listenerCount];
+        return [[NSString alloc] initWithFormat:NSLocalizedString(@"%ld listeners", @"Current audience") locale:LWAppLanguage.locale, (long)self.listenerCount];
     }
-    return [NSString localizedStringWithFormat:NSLocalizedString(@"%ld followers", @"Podcast followers"), (long)self.followerCount];
+    return [[NSString alloc] initWithFormat:NSLocalizedString(@"%ld followers", @"Podcast followers") locale:LWAppLanguage.locale, (long)self.followerCount];
 }
 
 - (NSString *)badgeText {

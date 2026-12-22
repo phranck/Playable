@@ -515,6 +515,7 @@
 				Player/LWPlayerPanel.m,
 				Player/LWPlayerSpectrum.m,
 				Player/Playback.xcstrings,
+				Settings/LWAppLanguage.m,
 				Settings/LWAppearanceViewController.m,
 				Settings/LWLanguageViewController.m,
 				Settings/LWSettingsPreferences.m,

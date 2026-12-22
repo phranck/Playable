@@ -1,10 +1,12 @@
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
 #import "LWSettingsViewController.h"
+#import "LWLanguageViewController.h"
 #import "LWAboutViewController.h"
 #import "LWAccountViewController.h"
 #import "LWAudioSettingsViewController.h"
 #import "LWSettingsUI.h"
+#import "LWAppLanguage.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkLoader.h"
@@ -149,6 +151,12 @@ static const CGFloat LWAccessoryGap = 8;
 - (void)attachPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites;
 @end
 
+/// Uses the private state of the pages, so the implementation follows their declaration.
+@interface LWCatalogTabs (Language)
+/// Replaces every page and the capsule after the language changed. Playback and the open sheet continue.
+- (void)reloadLanguage;
+@end
+
 /// The tabs reach their root pages without knowing the filter, query or layout.
 @interface LWCatalogViewController (Links)
 /**
@@ -203,6 +211,7 @@ static const CGFloat LWAccessoryGap = 8;
     __weak typeof(self) weakSelf = self;
     self.mini = [[LWPlayerPanel alloc] initWithPlayer:player expand:^{ [weakSelf expandPlayer]; }];
     [self.view addSubview:self.mini];
+    [NSNotificationCenter.defaultCenter removeObserver:self name:LWPlaybackDidChangeNotification object:player];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(playbackChanged:) name:LWPlaybackDidChangeNotification object:player];
     [self.view setNeedsLayout];
 }
@@ -316,6 +325,8 @@ static const CGFloat LWAccessoryGap = 8;
 @property (nonatomic, weak) LWPodcastDetailsViewController *details;
 /// A failed first attempt and a failed refresh use different views. Only a successful fetch resets this flag.
 @property (nonatomic) BOOL failed;
+/// Reading position of the page this one replaced. Cleared by the first layout pass that finds the list there.
+@property (nonatomic, strong) NSValue *restoredOffset;
 /// Prevent concurrent manual retries until the next publication or session failure.
 @property (nonatomic) BOOL retrying;
 @end
@@ -360,6 +371,10 @@ static const CGFloat LWAccessoryGap = 8;
     return [self catalogTabsWithPlayer:player];
 }
 
++ (void)reloadLanguageInTabs:(UITabBarController *)tabs {
+    [(LWCatalogTabs *)tabs reloadLanguage];
+}
+
 - (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player {
     if (!player) return self.catalogTabs;
     self.listenAction = ^UIAction *(LWChannel *channel) {
@@ -373,22 +388,40 @@ static const CGFloat LWAccessoryGap = 8;
     };
     /// The root installs the same favorites object on each page while building these stacks.
     LWCatalogTabs *tabs = (LWCatalogTabs *)self.catalogTabs;
-    for (UINavigationController *stack in tabs.viewControllers) {
-        [NSNotificationCenter.defaultCenter addObserver:stack.viewControllers.firstObject selector:@selector(availabilityChanged:)
-                                                  name:LWLivePlaybackAvailabilityDidChangeNotification object:player];
-    }
+    [LWCatalogViewController observePlayer:player inStacks:tabs.viewControllers];
     [tabs attachPlayer:player favorites:self.favorites];
     return tabs;
 }
 
+/**
+ Lets every page update its Listen Live action when playback becomes possible or impossible.
+ @param player Shared session of this window.
+ @param stacks Navigation stacks with a catalog page at their root.
+ */
++ (void)observePlayer:(LWLivePlayer *)player inStacks:(NSArray<UINavigationController *> *)stacks {
+    for (UINavigationController *stack in stacks) {
+        [NSNotificationCenter.defaultCenter addObserver:stack.viewControllers.firstObject selector:@selector(availabilityChanged:)
+                                                  name:LWLivePlaybackAvailabilityDidChangeNotification object:player];
+    }
+}
+
 - (UITabBarController *)catalogTabs {
     /// Keep a single selection even when the same podcast is open in several navigation stacks.
-    LWPodcastFavorites *favorites = self.favorites;
-    if (!favorites) {
+    if (!self.favorites) {
         /// Detached previews and standalone callers have no application session.
-        favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
-        if (self.catalog.liveChannels || !self.defaults) [favorites reload];
+        self.favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
+        if (self.catalog.liveChannels || !self.defaults) [self.favorites reload];
     }
+    /// Use a standard Search tab with its own landing page and inline field.
+    LWCatalogTabs *tabs = LWCatalogTabs.new;
+    tabs.delegate = self;
+    tabs.viewControllers = self.catalogStacks;
+    tabs.tabBar.tintColor = UIColor.labelColor;
+    return tabs;
+}
+
+/// Creates the three navigation stacks in the current language, with this page at the root of the first.
+- (NSArray<UINavigationController *> *)catalogStacks {
     /// The tab order and symbols follow the iPhone catalog mockups.
     NSArray *titles = @[NSLocalizedString(@"Podcasts", @"Catalog tab"), NSLocalizedString(@"Favorites", @"Followed podcasts tab"),
                         NSLocalizedString(@"Search", @"Search tab")];
@@ -397,18 +430,12 @@ static const CGFloat LWAccessoryGap = 8;
     NSMutableArray *stacks = NSMutableArray.new;
     for (NSInteger index = LWCatalogTabPodcasts; index <= LWCatalogTabSearch; index++) {
         /// The preview subclass also isolates requests made from either additional tab.
-        LWCatalogViewController *page = index == LWCatalogTabPodcasts ? self : [[self.class alloc] initWithCatalog:self.catalog
-                                                                                                  userManager:self.users
-                                                                                                     defaults:self.defaults
-                                                                                                      refresh:self.refresh];
+        LWCatalogViewController *page = index == LWCatalogTabPodcasts ? self : self.successor;
         page.catalogTab = index;
-        page.favorites = favorites;
-        page.listenAction = self.listenAction;
-        page.account = self.account;
         if (self.account) {
             [NSNotificationCenter.defaultCenter addObserver:page selector:@selector(accountChanged:) name:LWAccountSessionDidChange object:self.account];
         }
-        [NSNotificationCenter.defaultCenter addObserver:page selector:@selector(favoritesChanged:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
+        [NSNotificationCenter.defaultCenter addObserver:page selector:@selector(favoritesChanged:) name:LWPodcastFavoritesDidChangeNotification object:self.favorites];
         if (index != LWCatalogTabPodcasts) page.title = titles[index];
         /// The tab name stays distinct from the large app title on the first page.
         UINavigationController *stack = [[UINavigationController alloc] initWithRootViewController:page];
@@ -417,12 +444,36 @@ static const CGFloat LWAccessoryGap = 8;
         stack.tabBarItem = [[UITabBarItem alloc] initWithTitle:titles[index] image:[UIImage systemImageNamed:symbols[index]] tag:index];
         [stacks addObject:stack];
     }
-    /// Use a standard Search tab with its own landing page and inline field.
-    LWCatalogTabs *tabs = LWCatalogTabs.new;
-    tabs.delegate = self;
-    tabs.viewControllers = stacks;
-    tabs.tabBar.tintColor = UIColor.labelColor;
-    return tabs;
+    return stacks;
+}
+
+/// Creates a page with the same data sources, not yet assigned to a tab.
+- (LWCatalogViewController *)successor {
+    LWCatalogViewController *page = [[self.class alloc] initWithCatalog:self.catalog userManager:self.users
+                                                               defaults:self.defaults refresh:self.refresh];
+    page.favorites = self.favorites;
+    page.listenAction = self.listenAction;
+    page.account = self.account;
+    return page;
+}
+
+/**
+ Continues where the replaced page of the same tab stopped.
+ @param page Page in the previous language. One that was never shown has no state to adopt.
+ */
+- (void)adoptStateOfPage:(LWCatalogViewController *)page {
+    self.failed = page.failed;
+    self.retrying = page.retrying;
+    self.artworkRevision = page.artworkRevision;
+    self.showsList = page.showsList;
+    if (!page.isViewLoaded) return;
+    [self loadViewIfNeeded];
+    self.filter.selectedSegmentIndex = page.filter.selectedSegmentIndex;
+    self.searchField.text = page.searchField.text;
+    [self renderFromTop:NO];
+    self.restoredOffset = [NSValue valueWithCGPoint:page.grid.contentOffset];
+    LWChannel *open = page.details ? [self.catalog loadedChannelWithId:page.details.channelID] : nil;
+    if (open) [self showDetailsForChannel:open animated:NO];
 }
 
 /**
@@ -543,6 +594,11 @@ static const CGFloat LWAccessoryGap = 8;
 - (void)showSettings {
     if (!self.defaults || self.presentedViewController || self.tabBarController.presentedViewController) return;
     [self.searchField resignFirstResponder];
+    [self presentViewController:self.settingsPage.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
+}
+
+/// Creates the Settings root whose account row this page keeps current.
+- (LWSettingsViewController *)settingsPage {
     self.accountRefresh = nil;
     self.accountName = self.account.profile.username;
     /// The page retains the refresh callback, so these blocks must not retain the page.
@@ -554,12 +610,11 @@ static const CGFloat LWAccessoryGap = 8;
     /// The player reads the same domain, so a new volume policy applies without another object.
     NSUserDefaults *defaults = self.defaults;
     /// A destination is visible only once its service is available. Tones have no preview until the app bundles them.
-    LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:defaults
+    return [[LWSettingsViewController alloc] initWithDefaults:defaults
         username:^{ return weakSelf.account.profile.username; } presentAccount:self.account ? presentAccount : nil
         audio:^{ return [[LWAudioSettingsViewController alloc] initWithDefaults:defaults preview:nil]; }
         about:^{ return LWAboutViewController.new; }
         acknowledgments:^{ return [LWAboutViewController acknowledgmentsViewController]; }];
-    [self presentViewController:settings.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
 }
 
 /// Place fixed filters above the scroll viewport so a refresh warning remains reachable from any row.
@@ -829,6 +884,7 @@ static const CGFloat LWAccessoryGap = 8;
  */
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     self.layoutAnchor = nil;
+    self.restoredOffset = nil;
     [self finishLayoutTransition];
 }
 
@@ -1012,7 +1068,7 @@ static const CGFloat LWAccessoryGap = 8;
     /// The count always includes both groups regardless of the visible segment.
     NSArray *all = [live arrayByAddingObjectsFromArray:sections[@(LWChannelSectionOffline)] ?: @[]];
     /// No total is advertised before the first result.
-    NSString *total = loaded ? [NSString localizedStringWithFormat:NSLocalizedString(@"All Podcasts (%ld)", @"Total enabled podcasts"), (long)all.count] : NSLocalizedString(@"All Podcasts", @"Complete catalog");
+    NSString *total = loaded ? [[NSString alloc] initWithFormat:NSLocalizedString(@"All Podcasts (%ld)", @"Total enabled podcasts") locale:LWAppLanguage.locale, (long)all.count] : NSLocalizedString(@"All Podcasts", @"Complete catalog");
     /// Structural changes dissolve together. Frequent count updates stay local to the changed cells.
     NSArray<LWChannel *> *rows = self.filter && self.filter.selectedSegmentIndex == LWCatalogScopeOnAir ? live : all;
     /// A failed save takes precedence while both operations are waiting for retry.
@@ -1183,6 +1239,17 @@ static const CGFloat LWAccessoryGap = 8;
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     [self updateHeaderInset];
+    if (self.restoredOffset && self.view.window) {
+        [self.grid layoutIfNeeded];
+        CGPoint offset = self.restoredOffset.CGPointValue;
+        if (CGPointEqualToPoint(self.grid.contentOffset, offset)) {
+            self.restoredOffset = nil;
+        } else {
+            /// The large title collapses in response and moves the list once more, so another pass confirms the position.
+            self.grid.contentOffset = offset;
+            [self.view setNeedsLayout];
+        }
+    }
     NSUInteger pixels = self.artworkPixels;
     if (pixels == self.lastArtworkPixels) return;
     self.lastArtworkPixels = pixels;
@@ -1303,6 +1370,35 @@ static const CGFloat LWAccessoryGap = 8;
     /// Details of another podcast give way, so Back always returns to the catalog.
     if (self.navigationController.topViewController == self) [self.navigationController pushViewController:details animated:animated];
     else [self.navigationController setViewControllers:@[self, details] animated:animated];
+}
+
+@end
+
+@implementation LWCatalogTabs (Language)
+
+- (void)reloadLanguage {
+    LWCrossfade(self.view);
+    NSUInteger selected = self.selectedIndex;
+    NSArray<UINavigationController *> *previous = self.viewControllers;
+    LWCatalogViewController *root = [(LWCatalogViewController *)previous.firstObject.viewControllers.firstObject successor];
+    NSArray<UINavigationController *> *stacks = root.catalogStacks;
+    self.delegate = root;
+    self.viewControllers = stacks;
+    self.selectedIndex = selected;
+    for (NSUInteger index = 0; index < stacks.count; index++) {
+        [(LWCatalogViewController *)stacks[index].viewControllers.firstObject adoptStateOfPage:previous[index].viewControllers.firstObject];
+    }
+    if (self.player) {
+        [LWCatalogViewController observePlayer:self.player inStacks:stacks];
+        [self.mini removeFromSuperview];
+        [self attachPlayer:self.player favorites:self.favorites];
+    }
+    /// The choice itself is made on this page, which stays open in the new language.
+    UINavigationController *sheet = (UINavigationController *)self.presentedViewController;
+    if (![sheet isKindOfClass:UINavigationController.class] || ![sheet.topViewController isKindOfClass:LWLanguageViewController.class]) return;
+    LWCrossfade(sheet.view);
+    LWSettingsViewController *settings = [(LWCatalogViewController *)stacks[selected].viewControllers.firstObject settingsPage];
+    [sheet setViewControllers:@[settings, settings.languagePage] animated:NO];
 }
 
 @end

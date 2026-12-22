@@ -1,4 +1,5 @@
 #import "LWPlayerPanel.h"
+#import "LWAppLanguage.h"
 #import "LWCoverClouds.h"
 #import "LWLivePlayer.h"
 #import "LWAirPlayDestination.h"
@@ -490,7 +491,7 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
 - (void)updateOutput {
     LWAirPlayDestination *airPlay = self.player.airPlay;
     NSArray<NSString *> *names = [airPlay.selected valueForKey:@"name"];
-    self.outputs.accessibilityValue = names.count ? [NSListFormatter localizedStringByJoiningStrings:names] : nil;
+    self.outputs.accessibilityValue = names.count ? [LWAppLanguage listOfNames:names] : nil;
     NSNumber *level = airPlay.isActive ? [airPlay volumeForIdentifier:nil] : @(self.player.localVolume);
     if (self.volume.enabled != (level != nil)) LWCrossfade(self.volume);
     self.volume.enabled = level != nil;

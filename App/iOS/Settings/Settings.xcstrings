@@ -781,36 +781,6 @@
         }
       }
     },
-    "The change takes effect the next time you open the app." : {
-      "comment" : "Language changes require a relaunch",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Die Änderung gilt ab dem nächsten Start."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "El cambio se aplicará la próxima vez que abras la app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Le changement s’appliquera à la prochaine ouverture de l’app."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Değişiklik, uygulamayı bir sonraki açışında geçerli olur."
-          }
-        }
-      }
-    },
     "Theme" : {
       "comment" : "Light and dark appearance",
       "extractionState" : "manual",

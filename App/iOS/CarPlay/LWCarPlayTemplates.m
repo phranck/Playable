@@ -1,4 +1,5 @@
 #import "LWCarPlayController.h"
+#import "LWAppLanguage.h"
 #import "LWArtworkLoader.h"
 #import "Macros.h"
 @import CarPlay;
@@ -35,6 +36,17 @@
     [list updateSections:items.count ? @[[[CPListSection alloc] initWithItems:items]] : @[]];
 }
 
+/**
+ Renames both tabs in place, so an open Now Playing screen stays where it is.
+ @param note The phone selected another app language.
+ */
+- (void)languageChanged:(NSNotification *)note {
+    self.live.tabTitle = NSLocalizedString(@"Live", @"Broadcast state");
+    self.favorites.tabTitle = NSLocalizedString(@"Favorites", @"Followed podcasts tab");
+    CPTemplate *root = self.interfaceController.rootTemplate;
+    if ([root isKindOfClass:CPTabBarTemplate.class]) [(CPTabBarTemplate *)root updateTemplates:@[self.live, self.favorites]];
+}
+
 - (void)showNowPlaying {
     /// The system can also present this instance from its own Now Playing button.
     CPNowPlayingTemplate *nowPlaying = CPNowPlayingTemplate.sharedTemplate;
@@ -64,6 +76,7 @@
     display.interfaceController = interfaceController;
     display.live = [[CPListTemplate alloc] initWithTitle:NSLocalizedString(@"Live", @"Broadcast state") sections:@[]];
     display.favorites = [[CPListTemplate alloc] initWithTitle:NSLocalizedString(@"Favorites", @"Followed podcasts tab") sections:@[]];
+    [NSNotificationCenter.defaultCenter addObserver:display selector:@selector(languageChanged:) name:LWAppLanguageDidChangeNotification object:nil];
     /// Exceeding the entitlement's tab limit raises an exception.
     NSArray<CPListTemplate *> *tabs = @[display.live, display.favorites];
     if (CPTabBarTemplate.maximumTabCount < (NSInteger)tabs.count) {

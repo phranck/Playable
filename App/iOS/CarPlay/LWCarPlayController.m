@@ -1,4 +1,5 @@
 #import "LWCarPlayController.h"
+#import "LWAppLanguage.h"
 #import "LWArtworkLoader.h"
 #import "LWChannelManager.h"
 #import "LWLivePlayer.h"
@@ -158,6 +159,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     [center addObserver:self selector:@selector(reload:) name:LWChannelFollowerCountUpdatedNotification object:nil];
     [center addObserver:self selector:@selector(reload:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
     [center addObserver:self selector:@selector(reload:) name:LWLivePlaybackAvailabilityDidChangeNotification object:player];
+    [center addObserver:self selector:@selector(reload:) name:LWAppLanguageDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(playbackChanged:) name:LWPlaybackDidChangeNotification object:player];
     [center addObserver:self selector:@selector(playbackChanged:) name:LWLivePlaybackSelectionDidChangeNotification object:player];
     [self reload:nil];
