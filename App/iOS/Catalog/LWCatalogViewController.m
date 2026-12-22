@@ -2,6 +2,7 @@
 #import "LWCatalogMessageView.h"
 #import "LWSettingsViewController.h"
 #import "LWAboutViewController.h"
+#import "LWAccountViewController.h"
 #import "LWSettingsUI.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastCover.h"
@@ -165,6 +166,12 @@ static const CGFloat LWAccessoryGap = 8;
 @property (nonatomic) LWCatalogTab catalogTab;
 /// Shared selection and retry state, absent on a standalone read-only page.
 @property (nonatomic, strong) LWPodcastFavorites *favorites;
+/// Application account shared by the toolbar and Settings. `nil` hides both entry points.
+@property (nonatomic, strong) LWAccountSession *account;
+/// Updates the open Settings row after its account sheet changes the identity. Initially `nil`.
+@property (nonatomic, copy) dispatch_block_t accountRefresh;
+/// Name last supplied to Settings, or `nil` for a guest. Progress updates leave the row untouched.
+@property (nonatomic, copy) NSString *accountName;
 /// Only the Search tab creates a text field. Its query survives navigation and tab switches.
 @property (nonatomic, strong) UISearchTextField *searchField;
 /// The empty Favorites view supplies its own heading.
@@ -241,8 +248,9 @@ static const CGFloat LWAccessoryGap = 8;
     return self;
 }
 
-- (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites {
+- (UITabBarController *)catalogTabsWithPlayer:(LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites account:(LWAccountSession *)account {
     self.favorites = favorites;
+    self.account = account;
     return [self catalogTabsWithPlayer:player];
 }
 
@@ -290,6 +298,10 @@ static const CGFloat LWAccessoryGap = 8;
         page.catalogTab = index;
         page.favorites = favorites;
         page.listenAction = self.listenAction;
+        page.account = self.account;
+        if (self.account) {
+            [NSNotificationCenter.defaultCenter addObserver:page selector:@selector(accountChanged:) name:LWAccountSessionDidChange object:self.account];
+        }
         [NSNotificationCenter.defaultCenter addObserver:page selector:@selector(favoritesChanged:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
         if (index != LWCatalogTabPodcasts) page.title = titles[index];
         /// The tab name stays distinct from the large app title on the first page.
@@ -359,13 +371,49 @@ static const CGFloat LWAccessoryGap = 8;
     return self.filter;
 }
 
+/**
+ Settings keeps its row while the account sheet reports progress. Only another name redraws it.
+ @param note Main queue transition of the shared account.
+ */
+- (void)accountChanged:(NSNotification *)note {
+    NSString *name = self.account.profile.username;
+    if (self.accountName == name || [self.accountName isEqual:name]) return;
+    self.accountName = name;
+    if (self.accountRefresh) self.accountRefresh();
+}
+
+/**
+ Opens the same account flow above the catalog or an open Settings sheet.
+ @param presenter Visible controller without another presentation above it.
+ */
+- (void)presentAccountFrom:(UIViewController *)presenter {
+    if (!self.account || presenter.presentedViewController) return;
+    UINavigationController *sheet = [LWAccountViewController sheetWithSession:self.account appIcon:LWAboutViewController.appIcon ?: UIImage.new];
+    [presenter presentViewController:sheet animated:LWMotionForView(presenter.view) != LWViewMotionNone completion:nil];
+}
+
+/// The toolbar opens the account directly without passing through Settings.
+- (void)showAccount {
+    if (self.tabBarController.presentedViewController) return;
+    [self.searchField resignFirstResponder];
+    [self presentAccountFrom:self];
+}
+
 /// Each tab opens a fresh sheet over its own navigation stack without replacing the catalog.
 - (void)showSettings {
     if (!self.defaults || self.presentedViewController || self.tabBarController.presentedViewController) return;
     [self.searchField resignFirstResponder];
+    self.accountRefresh = nil;
+    self.accountName = self.account.profile.username;
+    /// The page retains the refresh callback, so these blocks must not retain the page.
+    __weak typeof(self) weakSelf = self;
+    LWSettingsAccountPresenter presentAccount = ^(UIViewController *presenter, dispatch_block_t refresh) {
+        weakSelf.accountRefresh = refresh;
+        [weakSelf presentAccountFrom:presenter];
+    };
     /// A destination is visible only once its service is available.
     LWSettingsViewController *settings = [[LWSettingsViewController alloc] initWithDefaults:self.defaults
-        username:nil presentAccount:nil audio:nil
+        username:^{ return weakSelf.account.profile.username; } presentAccount:self.account ? presentAccount : nil audio:nil
         about:^{ return LWAboutViewController.new; }
         acknowledgments:^{ return [LWAboutViewController acknowledgmentsViewController]; }];
     [self presentViewController:settings.settingsSheet animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
@@ -382,7 +430,14 @@ static const CGFloat LWAccessoryGap = 8;
         UIBarButtonItem *settings = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"]
             style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)];
         settings.accessibilityLabel = LWSettingsText(@"Settings", @"Settings sheet title");
-        self.navigationItem.rightBarButtonItems = @[layoutButton, settings];
+        NSMutableArray<UIBarButtonItem *> *items = @[layoutButton, settings].mutableCopy;
+        if (self.account) {
+            UIBarButtonItem *account = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"person.crop.circle"]
+                style:UIBarButtonItemStylePlain target:self action:@selector(showAccount)];
+            account.accessibilityLabel = LWSettingsText(@"Account", @"Opens the account sheet");
+            [items addObject:account];
+        }
+        self.navigationItem.rightBarButtonItems = items;
     } else {
         self.navigationItem.rightBarButtonItem = layoutButton;
     }

@@ -6,6 +6,8 @@
 #import "LWCatalogViewController.h"
 #import "LWArtworkView.h"
 #import "LWUserManager.h"
+#import "LWAccountSession.h"
+#import "PFUser+Podlive.h"
 
 /// A detached catalog has no subscription or pending fetch.
 @interface LWChannelManager (SettingsTesting)
@@ -32,15 +34,36 @@
 - (void)showSettings;
 /// Switch layout without replacing the other toolbar actions.
 - (void)toggleLayout;
+/// Open the account sheet from its navigation item.
+- (void)showAccount;
+/**
+ Shared presentation path for the toolbar and Settings.
+ @param presenter Controller below the account sheet.
+ */
+- (void)presentAccountFrom:(UIViewController *)presenter;
+@end
+
+/// Opening either entry point must not submit an account request.
+@interface LWSettingsAccountService : NSObject <LWAccountService>
+@end
+@implementation LWSettingsAccountService
+- (void)performRequest:(LWAccountRequest *)request reply:(LWAccountReply)reply { XCTFail(@"Unexpected account request"); }
 @end
 
 /// Capture the modal request without attaching a host application or a window.
 @interface LWSettingsCatalog : LWCatalogViewController
 /// The request is initially absent and is retained for the duration of the assertion.
 @property (nonatomic, strong) UIViewController *sheet;
+/// Last controller asked to show the account, initially `nil`.
+@property (nonatomic, weak) UIViewController *accountPresenter;
 @end
 
 @implementation LWSettingsCatalog
+/// UIKit cannot present above a detached Settings sheet. Record that request without forwarding it.
+- (void)presentAccountFrom:(UIViewController *)presenter {
+    self.accountPresenter = presenter;
+    if (presenter == self) [super presentAccountFrom:presenter];
+}
 - (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^)(void))completion {
     self.sheet = controller;
     if (completion) completion();
@@ -375,6 +398,51 @@ static const NSUInteger LWPreviewCount = 10;
     [LWArtworkView setGrayscalePreview:NO inView:container];
     XCTAssertNil(overlay.superview);
     XCTAssertEqual(cover.image, red);
+}
+
+/// Every tab and its Settings row use one account. A new identity updates the open row.
+- (void)testAccountEntryPointsShareSessionAndRefreshSettings {
+    LWChannelManager *catalog = [[LWChannelManager alloc] initSingleton];
+    LWSettingsUsers *users = [[LWSettingsUsers alloc] initSingleton];
+    LWSettingsCatalog *root = [[LWSettingsCatalog alloc] initWithCatalog:catalog userManager:users
+        defaults:self.preferences.defaults refresh:^{ XCTFail(@"Opening the account must not refresh the catalog"); }];
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:users defaults:self.preferences.defaults];
+    LWAccountSession *session = [[LWAccountSession alloc] initWithService:LWSettingsAccountService.new profile:nil favorites:NSSet.set];
+    UITabBarController *tabs = [root catalogTabsWithPlayer:nil favorites:favorites account:session];
+    XCTAssertEqual(tabs.viewControllers.count, 3U);
+    NSIndexPath *row = [NSIndexPath indexPathForRow:0 inSection:0];
+    for (UINavigationController *stack in tabs.viewControllers) {
+        [session replaceProfile:nil favorites:NSSet.set];
+        LWSettingsCatalog *page = (LWSettingsCatalog *)stack.topViewController;
+        [page loadViewIfNeeded];
+        /// UIKit places the last trailing item to the left of the gear.
+        NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
+        XCTAssertEqual(buttons.count, 3U);
+        XCTAssertEqual(buttons.lastObject.target, page);
+        XCTAssertEqual(buttons.lastObject.action, @selector(showAccount));
+        XCTAssertNotNil(buttons.lastObject.image);
+        XCTAssertTrue(buttons.lastObject.accessibilityLabel.length > 0);
+        [page showAccount];
+        XCTAssertEqual(page.accountPresenter, page);
+        XCTAssertEqual([((UINavigationController *)page.sheet).topViewController valueForKey:@"session"], session);
+
+        [page showSettings];
+        LWSettingsViewController *settings = (LWSettingsViewController *)((UINavigationController *)page.sheet).topViewController;
+        XCTAssertTrue([settings isKindOfClass:LWSettingsViewController.class]);
+        [settings tableView:settings.tableView didSelectRowAtIndexPath:row];
+        XCTAssertEqual(page.accountPresenter, settings);
+        /// Observe the refresh callback separately from the row's current value.
+        dispatch_block_t refresh = [page valueForKey:@"accountRefresh"];
+        XCTAssertNotNil(refresh);
+        __block NSUInteger refreshes = 0;
+        [page setValue:^{ refreshes++; refresh(); } forKey:@"accountRefresh"];
+        LWAccountProfile *profile = [[LWAccountProfile alloc] initWithIdentifier:@"id" username:@"listener" email:@"listener@example.com" avatarData:nil];
+        [session replaceProfile:profile favorites:NSSet.set];
+        [session replaceProfile:profile favorites:NSSet.set];
+        XCTAssertEqual(refreshes, 1U);
+        UITableViewCell *cell = [settings tableView:settings.tableView cellForRowAtIndexPath:row];
+        XCTAssertEqualObjects(((UIListContentConfiguration *)cell.contentConfiguration).secondaryText, profile.username);
+    }
 }
 
 /// Resolve the German catalog without changing the language of the test process.

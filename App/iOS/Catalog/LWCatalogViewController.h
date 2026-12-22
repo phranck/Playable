@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannelManager, LWUserManager, LWChannel, LWPodcastFavorites, LWLivePlayer;
+@class LWAccountSession, LWChannelManager, LWUserManager, LWChannel, LWPodcastFavorites, LWLivePlayer;
 
 /// Shared iPhone transition policy. The destination is always committed synchronously.
 typedef NS_ENUM(NSInteger, LWViewMotion) {
@@ -76,9 +76,10 @@ typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
  Installs the application session before any tab creates a view or handles a user action.
  @param player Live transport shared with CarPlay, or `nil` for an unconfigured app.
  @param favorites Application selection, including any edits made before this scene connected.
+ @param account Shared phone account, or `nil` for an offline scene without account actions.
  @returns A new set of navigation stacks for this phone scene only.
  */
-- (UITabBarController *)catalogTabsWithPlayer:(nullable LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites;
+- (UITabBarController *)catalogTabsWithPlayer:(nullable LWLivePlayer *)player favorites:(LWPodcastFavorites *)favorites account:(nullable LWAccountSession *)account;
 
 /// Ends a pending attempt if session preparation fails before the catalog can publish a result.
 - (void)loadingFailed;

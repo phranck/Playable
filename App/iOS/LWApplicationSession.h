@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannelManager, LWLivePlayer, LWPodcastFavorites, LWUserManager;
+@class LWAccountSession, LWChannelManager, LWLivePlayer, LWPodcastFavorites, LWUserManager;
 
 /// One main-thread session serves every phone and CarPlay scene, including a car-only launch.
 @interface LWApplicationSession : NSObject
@@ -21,6 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readonly) LWChannelManager *catalog;
 /// The same account owns all displays and their pending saves.
 @property (nonatomic, strong, readonly) LWUserManager *users;
+/// Created on first phone connection and retained through sheet and scene dismissal. Nil without a backend.
+@property (nonatomic, strong, readonly, nullable) LWAccountSession *accountSession;
 /// Shared playback and remote controls outlive individual displays.
 @property (nonatomic, strong, readonly, nullable) LWLivePlayer *player;
 /// Starts empty until the listener's first subscription update.

@@ -154,13 +154,26 @@
     XCTAssertEqual(self.player.stops, 0U);
 }
 
+/// An account outlives every presentation, but an unconfigured app never reads a Parse user.
+- (void)testPhoneAccountSurvivesSceneReplacementAndStaysOfflineWithoutBackend {
+    /// No presenter retains this session between accesses.
+    __weak LWAccountSession *account = nil;
+    @autoreleasepool { account = self.app.accountSession; }
+    XCTAssertNotNil(account);
+    XCTAssertEqual(account, self.app.accountSession);
+    /// A missing player represents an app that rejected its backend configuration.
+    LWApplicationSession *offline = [[LWApplicationSession alloc] initWithCatalog:self.catalog userManager:self.users player:nil defaults:nil];
+    XCTAssertNil(offline.accountSession);
+    XCTAssertEqual(self.users.attempts, 0U);
+}
+
 /// Every newly attached phone navigation stack uses the application's existing favorites.
 - (void)testPhoneTabsReuseCarFavorites {
     /// A detached phone uses no layout preferences or network actions.
     LWCatalogViewController *phone = [[LWCatalogViewController alloc] initWithCatalog:self.catalog userManager:self.users
                                                                            defaults:nil refresh:^{ XCTFail(@"Unexpected refresh"); }];
     /// The catalog already has the car's player and pending changes before creating any tabs.
-    UITabBarController *tabs = [phone catalogTabsWithPlayer:self.app.player favorites:self.app.favorites];
+    UITabBarController *tabs = [phone catalogTabsWithPlayer:self.app.player favorites:self.app.favorites account:self.app.accountSession];
     XCTAssertGreaterThan(tabs.viewControllers.count, 0U);
     for (UINavigationController *stack in tabs.viewControllers) {
         /// No tab should create an independent save queue.

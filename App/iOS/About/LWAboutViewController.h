@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
  @return A new list of library links with their original notices available offline.
  */
 + (UITableViewController *)acknowledgmentsViewController;
+/// The installed primary icon, including the staging badge. `nil` in a bundle without an icon.
+@property (class, nonatomic, readonly, nullable) UIImage *appIcon;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -94,6 +94,15 @@ static UIView *LWAboutSection(UIStackView *stack, CGFloat top) {
     return section;
 }
 
+/// Returns the installed app's localized identity, including its staging name and icon.
+static LWAboutContent *LWInstalledIdentity(void) {
+    NSBundle *app = NSBundle.mainBundle;
+    /// Localized keys override only the matching entries from the built property list.
+    NSMutableDictionary *info = app.infoDictionary.mutableCopy ?: NSMutableDictionary.new;
+    if (app.localizedInfoDictionary) [info addEntriesFromDictionary:app.localizedInfoDictionary];
+    return [[LWAboutContent alloc] initWithInfo:info];
+}
+
 /// Both secondary pages open external destinations. Only the software list has a heading and notices.
 @interface LWAboutLinksViewController : UITableViewController
 /// The same ordered links supply both the visible labels and the actions.
@@ -173,6 +182,12 @@ static UIView *LWAboutSection(UIStackView *stack, CGFloat top) {
     return self;
 }
 
++ (UIImage *)appIcon {
+    /// The primary icon is packaged by the active target's asset compiler.
+    NSString *name = LWInstalledIdentity().iconName;
+    return name.length ? [UIImage imageNamed:name inBundle:NSBundle.mainBundle withConfiguration:nil] : nil;
+}
+
 + (UITableViewController *)acknowledgmentsViewController {
     /// The class bundle contains the original legal resources in the app and hostless tests.
     NSBundle *bundle = [NSBundle bundleForClass:LWAboutContent.class];
@@ -206,19 +221,13 @@ static UIView *LWAboutSection(UIStackView *stack, CGFloat top) {
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
-    /// Use the installed app's localized identity, including its staging name and icon.
-    NSBundle *app = NSBundle.mainBundle;
-    /// Localized keys override only the matching entries from the built property list.
-    NSMutableDictionary *info = app.infoDictionary.mutableCopy ?: NSMutableDictionary.new;
-    if (app.localizedInfoDictionary) [info addEntriesFromDictionary:app.localizedInfoDictionary];
     /// Resolve version and build each time the page is constructed.
-    LWAboutContent *identity = [[LWAboutContent alloc] initWithInfo:info];
+    LWAboutContent *identity = LWInstalledIdentity();
     /// Center the icon without stretching it across the available label width.
     UIStackView *stack = UIStackView.new;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = LWIdentitySpacing;
-    /// The primary icon is packaged by the active target's asset compiler.
-    UIImage *image = identity.iconName.length ? [UIImage imageNamed:identity.iconName inBundle:app withConfiguration:nil] : nil;
+    UIImage *image = LWAboutViewController.appIcon;
     if (image) {
         /// The name immediately below already identifies the icon to VoiceOver.
         UIImageView *icon = [[UIImageView alloc] initWithImage:image];

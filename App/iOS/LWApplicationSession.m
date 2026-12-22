@@ -1,4 +1,5 @@
 #import "LWApplicationSession.h"
+#import "LWAccountLiveService.h"
 #import "LWLivePlayer.h"
 #import "LWNowPlaying.h"
 #import "LWUserManager.h"
@@ -12,6 +13,8 @@
     BOOL _preparing;
     /// Created once for a configured app. Isolated sessions never register system controls.
     LWNowPlaying *_nowPlaying;
+    /// A car-only launch never creates account forms or touches the phone's session adapter.
+    LWAccountSession *_accountSession;
 }
 
 LW_SINGLETON(sharedSession)
@@ -41,6 +44,15 @@ LW_SINGLETON(sharedSession)
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recovered:)
                                               name:LWUserSessionRecoveredNotification object:nil];
     return self;
+}
+
+- (LWAccountSession *)accountSession {
+    if (!_accountSession && self.player) {
+        /// The session retains its service. Only a reversible guest upgrade can enable registration.
+        LWAccountLiveService *service = [[LWAccountLiveService alloc] initWithUsers:self.users favorites:self.favorites registration:nil];
+        _accountSession = service.accountSession;
+    }
+    return _accountSession;
 }
 
 - (void)setVisible:(BOOL)visible forDisplay:(NSObject *)display {

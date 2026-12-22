@@ -41,7 +41,7 @@
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(appearanceChanged:)
                                                   name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
         root = [[LWCatalogViewController alloc] initWithCatalog:app.catalog userManager:app.users refresh:^{ [app refreshCatalog]; }];
-        self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites];
+        self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites account:app.accountSession];
     }
     [self.window makeKeyAndVisible];
 }
