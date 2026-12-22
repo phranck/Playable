@@ -4,6 +4,7 @@
 //
 
 #import "LWSpectrumView.h"
+#import "LWSpectrumLevels.h"
 
 // The gap between two bars, as a share of what one bar gets. A tenth reads as a row of bars rather than
 // as a solid block, without any of them becoming a hair.
@@ -23,10 +24,6 @@ static const CGFloat kMinimumBarSlot = 6.0;
 // two beats.
 static const CGFloat kRestingHeight = 2.0;
 
-// How far a peak mark sinks per second once nothing holds it up, as a share of the height. Slow enough
-// that the mark still hangs over the beat that put it there when the eye goes looking for it.
-static const CGFloat kPeakFallPerSecond = 0.5;
-
 // How thick a peak mark is. The same as a bar at rest, so the two read as the same kind of thing.
 static const CGFloat kPeakMarkHeight = 2.0;
 
@@ -39,8 +36,8 @@ static const CGFloat kBarOpacity = 0.7;
 static const CGFloat kPeakMarkOpacity = 0.95;
 
 @interface LWSpectrumView ()
-@property (nonatomic, strong) NSMutableArray<NSNumber *> *peaks;
-@property (nonatomic, assign) NSTimeInterval lastPeakUpdate;
+/// Per-view history follows the number of bars this row has room for.
+@property (nonatomic, strong) LWSpectrumLevels *levels;
 @end
 
 @implementation LWSpectrumView
@@ -60,7 +57,8 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 - (void)setBands:(NSArray<NSNumber *> *)bands {
     _bands = [bands copy];
 
-    [self updatePeaks];
+    if (!self.levels) self.levels = LWSpectrumLevels.new;
+    [self.levels updateWithBands:self.bandsThatFit atTime:NSDate.timeIntervalSinceReferenceDate];
     [self setNeedsDisplay:YES];
 }
 
@@ -132,7 +130,7 @@ static const CGFloat kPeakMarkOpacity = 0.95;
             continue;
         }
 
-        let peak = (index < self.peaks.count ? self.peaks[index].doubleValue : 0.0);
+        let peak = (index < self.levels.peaks.count ? self.levels.peaks[index].doubleValue : 0.0);
         let markReach = MIN(peak * reach, furthest - kPeakMarkHeight);
         if (markReach < barReach + kPeakMarkClearance) {
             continue;
@@ -147,24 +145,7 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 // MARK: - API
 
 + (NSArray<NSNumber *> *)bands:(NSArray<NSNumber *> *)bands groupedInto:(NSUInteger)count {
-    if (count == 0 || bands.count <= count) {
-        return bands;
-    }
-
-    let grouped = [NSMutableArray arrayWithCapacity:count];
-    for (NSUInteger index = 0; index < count; index++) {
-        let from = (index * bands.count) / count;
-        let upTo = MAX(((index + 1) * bands.count) / count, from + 1);
-
-        var loudest = 0.0;
-        for (NSUInteger band = from; band < upTo && band < bands.count; band++) {
-            loudest = MAX(loudest, bands[band].doubleValue);
-        }
-
-        [grouped addObject:@(loudest)];
-    }
-
-    return grouped;
+    return [LWSpectrumLevels bands:bands groupedInto:count];
 }
 
 // MARK: - Private
@@ -174,33 +155,6 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     let room = (NSUInteger)floor(NSWidth(self.bounds) / kMinimumBarSlot);
 
     return [LWSpectrumView bands:self.bands groupedInto:room];
-}
-
-// How long a mark hangs is a matter of what reads well rather than of what the sound is doing, so it is
-// worked out here and not where the levels are measured. The fall goes by the clock rather than by the
-// reading, because how often readings arrive follows from the size of the buffer the audio engine hands
-// over, which is nothing to do with how a falling mark should look.
-- (void)updatePeaks {
-    let now = NSDate.timeIntervalSinceReferenceDate;
-    let elapsed = (self.lastPeakUpdate > 0.0 ? now - self.lastPeakUpdate : 0.0);
-    self.lastPeakUpdate = now;
-
-    // Held against what is drawn rather than against what arrives, because a row showing eight bars of
-    // sixteen readings has eight marks to let fall.
-    let bands = [self bandsThatFit];
-
-    if (self.peaks.count != bands.count) {
-        self.peaks = [NSMutableArray arrayWithCapacity:bands.count];
-        for (NSUInteger index = 0; index < bands.count; index++) {
-            [self.peaks addObject:@(0.0)];
-        }
-    }
-
-    let fall = kPeakFallPerSecond * elapsed;
-    for (NSUInteger index = 0; index < bands.count; index++) {
-        let level = MIN(MAX(bands[index].doubleValue, 0.0), 1.0);
-        self.peaks[index] = @(MAX(level, self.peaks[index].doubleValue - fall));
-    }
 }
 
 @end

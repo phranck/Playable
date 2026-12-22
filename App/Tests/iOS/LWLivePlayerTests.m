@@ -1,0 +1,712 @@
+#import <XCTest/XCTest.h>
+#import "LWLivePlayer.h"
+#import "LWPlaybackSession_Private.h"
+#import "LWChannelManager.h"
+#import "LWChannel.h"
+#import "LWFullPlayerViewController.h"
+#import "LWPlayerPanel.h"
+#import "LWPlayerSpectrum.h"
+#import "LWSpectrumLevels.h"
+#import "LWPodcastPresentation.h"
+
+/// The manager's designated setup allocates only local collections. No singleton or query is needed.
+@interface LWChannelManager (PlayerFixture)
+- (instancetype)initSingleton;
+@end
+
+/// Fixture channels have no Parse object, file URL, account or backend connection.
+@interface LWLocalBroadcast : LWChannel
+/// A unique identifier keeps synthetic live events local to the fixture.
+@property (nonatomic, copy) NSString *identifier;
+/// May change after the playback action is created.
+@property (nonatomic, strong) NSURL *address;
+/// Updated by a simulated listener event before the notification, as in the catalog.
+@property (nonatomic) NSInteger audience;
+/// State is live until the fixture explicitly ends the broadcast.
+@property (nonatomic) BOOL offline;
+@end
+
+@implementation LWLocalBroadcast
++ (instancetype)broadcast {
+    LWLocalBroadcast *channel = [[self alloc] initWithObject:nil];
+    channel.identifier = NSUUID.UUID.UUIDString;
+    channel.address = [NSURL URLWithString:@"https://example.invalid/live.m3u"];
+    return channel;
+}
+- (NSString *)channelId { return self.identifier; }
+- (NSURL *)streamURL { return self.address; }
+- (BOOL)isEnabled { return YES; }
+- (LWChannelState)state { return self.offline ? LWChannelStateOffline : LWChannelStateLive; }
+- (NSInteger)listenerCount { return self.audience; }
+@end
+
+/// Exposes only the unfiltered catalog, with independently controllable publication success.
+@interface LWPlaybackCatalog : LWChannelManager
+@property (nonatomic, copy) NSArray<LWChannel *> *published;
+@property (nonatomic, strong) NSError *failure;
+@end
+
+@implementation LWPlaybackCatalog
+- (NSArray<LWChannel *> *)liveChannels { return self.published; }
+- (NSError *)lastError { return self.failure; }
+/// A filtered lookup must never be used for a playback decision.
+- (LWChannel *)channelWithId:(NSString *)identifier { return nil; }
+/// Only the detached session is listening for this publication.
+- (void)publish {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self];
+}
+@end
+
+/// Replaces network and audio with explicit main-thread status delivery.
+@interface LWOfflineStream : LWAudioStream
+/// Each attempt must open exactly once even when both views attach.
+@property (nonatomic) NSUInteger starts;
+/// Canceling a connection must release the previous attempt.
+@property (nonatomic) BOOL closed;
+@end
+@implementation LWOfflineStream
+- (void)play { self.starts++; }
+- (void)stop { self.closed = YES; }
+- (void)startAudio { self.statusHandler(LWAudioStreamStatusPlaying, nil); }
+- (void)interrupt { self.statusHandler(LWAudioStreamStatusFailed, [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost userInfo:nil]); }
+@end
+
+/// Exercise the production M3U and PLS parser with in-memory HTTP responses.
+@interface LWAudioStream (PlaylistFixture)
++ (NSURL *)streamAddressInPlaylistData:(NSData *)data response:(NSURLResponse *)response;
+@end
+
+/// Hold results beyond cancellation to reproduce out-of-order delivery.
+typedef void (^LWPlaylistReply)(NSURL *address);
+
+/// Keep previous attempts alive to deliver callbacks queued before a switch.
+@interface LWOfflinePlayer : LWLivePlayer
+@property (nonatomic, strong) NSMutableArray<LWOfflineStream *> *attempts;
+@property (nonatomic, readonly) LWOfflineStream *latest;
+/// One entry per playlist lookup. No URL session or audio connection is created.
+@property (nonatomic, strong) NSMutableArray<LWPlaylistReply> *replies;
+/// Catalog URL passed to the most recent lookup, including its query.
+@property (nonatomic, copy) NSURL *playlist;
+@end
+@implementation LWOfflinePlayer
+/// Retain the delivery block until the test supplies a response, even after cancellation.
+- (NSURLSessionDataTask *)resolvePlaylist:(NSURL *)url completion:(LWPlaylistReply)completion {
+    if (!self.replies) self.replies = NSMutableArray.new;
+    self.playlist = url;
+    [self.replies addObject:[completion copy]];
+    return nil;
+}
+
+/**
+ Completes only the most recent lookup through the shared parser.
+ @param text Synthetic M3U or PLS body.
+ @param status HTTP result code, including failed requests with a plausible body.
+ */
+- (void)answer:(NSString *)text status:(NSInteger)status {
+    if (!self.replies.count) return;
+    /// A response from a detached fixture never enters the URL loading system.
+    NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:self.playlist statusCode:status HTTPVersion:nil headerFields:nil];
+    self.replies.lastObject([LWAudioStream streamAddressInPlaylistData:[text dataUsingEncoding:NSUTF8StringEncoding] response:response]);
+}
+
+- (LWAudioStream *)streamForURL:(NSURL *)url {
+    if (!self.attempts) self.attempts = NSMutableArray.new;
+    [self.attempts addObject:[[LWOfflineStream alloc] initWithURL:url]];
+    return self.latest;
+}
+- (LWOfflineStream *)latest { return self.attempts.lastObject; }
+@end
+
+/// Inspect the clock without sleeping or waiting for the run loop.
+@interface LWPlaybackSession (ClockFixture)
+@property (nonatomic, readonly) NSTimer *playingTimeTimer;
+@property (nonatomic) NSTimeInterval startedPlayingAt;
+@end
+
+/// Read the mounted controls without extending the public player API.
+@interface LWPlayerPanel (PanelFixture)
+@property (nonatomic, readonly) UIButton *primary;
+@property (nonatomic, readonly) UIButton *stopButton;
+@property (nonatomic, readonly) UIButton *repair;
+@property (nonatomic, readonly) UISlider *volume;
+@property (nonatomic, readonly) UIButton *open;
+@property (nonatomic, readonly) UILabel *clock;
+@property (nonatomic, readonly) UILabel *message;
+@property (nonatomic, readonly) UIActivityIndicatorView *spinner;
+@property (nonatomic, readonly) LWPlayerSpectrum *spectrum;
+@end
+
+/// Inspect demand and grouped samples without rendering or opening an audio device.
+@interface LWPlayerSpectrum (SpectrumFixture)
+@property (nonatomic, readonly) NSArray<NSNumber *> *bands;
+@end
+
+/// The full presentation owns exactly one panel.
+@interface LWFullPlayerViewController (FullFixture)
+@property (nonatomic, readonly) LWPlayerPanel *panel;
+@property (nonatomic, readonly) UILabel *listeners;
+@end
+
+/// No fixture displays a window or opens a stream. The hidden window supplies UIKit attachment callbacks.
+@interface LWLivePlayerTests : XCTestCase
+/// Each test owns a fresh installation and removes it even on failure.
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWPlaybackCatalog *catalog;
+@property (nonatomic, strong) LWLocalBroadcast *first;
+@property (nonatomic, strong) LWLocalBroadcast *second;
+@property (nonatomic, strong) LWOfflinePlayer *player;
+@end
+
+@implementation LWLivePlayerTests
+
+/// A query with multiple equals signs must survive playlist parsing unchanged.
+static NSString *const kResolvedStream = @"https://media.invalid/show?token=a=b&live=1";
+/// A successful playlist response can still contain an unusable address.
+static const NSInteger kPlaylistOK = 200;
+
+- (void)setUp {
+    [super setUp];
+    NSString *suite = [NSString stringWithFormat:@"%@.%@", NSStringFromClass(self.class), NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    self.defaults = defaults;
+    self.first = LWLocalBroadcast.broadcast;
+    self.second = LWLocalBroadcast.broadcast;
+    self.catalog = [[LWPlaybackCatalog alloc] initSingleton];
+    self.catalog.published = @[self.first, self.second];
+    self.player = [[LWOfflinePlayer alloc] initWithCatalog:self.catalog defaults:defaults];
+}
+
+- (void)tearDown {
+    [self.player stop];
+    self.player = nil;
+    [super tearDown];
+}
+
+/// A first playlist starts immediately. A replacement opens only once with the resolved URL.
+- (void)testPlaylistSwitchKeepsPlayingUntilValidated {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    XCTAssertEqual(self.player.replies.count, 0U);
+    LWOfflineStream *original = self.player.latest;
+    [original startAudio];
+    NSTimer *clock = self.player.playingTimeTimer;
+    self.second.address = [NSURL URLWithString:@"https://example.invalid/list.PLS?source=live"];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertEqualObjects(self.player.playlist, self.second.address);
+    XCTAssertEqual(self.player.replies.count, 1U);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.player.playingTimeTimer, clock);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertFalse(original.closed);
+    /// A refreshed instance with the same identity and URL must supply the replacement metadata.
+    LWLocalBroadcast *fresh = LWLocalBroadcast.broadcast;
+    fresh.identifier = self.second.channelId;
+    fresh.address = self.second.address;
+    self.catalog.published = @[self.first, fresh];
+    [self.catalog publish];
+    [self.player answer:[@"[playlist]\nFile1=" stringByAppendingString:kResolvedStream] status:kPlaylistOK];
+    XCTAssertTrue(original.closed);
+    XCTAssertFalse(clock.valid);
+    XCTAssertEqual(self.player.currentChannel, fresh);
+    XCTAssertEqualObjects(self.player.latest.url.absoluteString, kResolvedStream);
+    XCTAssertEqual(self.player.latest.starts, 1U);
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    XCTAssertTrue([self.player requestIdentifier:fresh.channelId]);
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertEqual(self.player.attempts.count, 2U);
+    XCTAssertEqual(self.player.replies.count, 1U);
+}
+
+/// Empty, blocked, malformed and failed responses never replace the current stream.
+- (void)testPlaylistFailurePreservesStreamAndClock {
+    [self.player requestIdentifier:self.first.channelId];
+    LWOfflineStream *original = self.player.latest;
+    [original startAudio];
+    NSTimer *clock = self.player.playingTimeTimer;
+    for (NSString *body in @[@"", @"#EXTM3U\n;no address", @"File1=relative", @"https:///missing-host",
+                            @"http://example.invalid/audio", @"File1=http://example.invalid/audio", @"https://example.invalid/nested.m3u",
+                            @"http://example.invalid/blocked\nhttps://example.invalid/other"]) {
+        XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+        [self.player answer:body status:kPlaylistOK];
+        XCTAssertFalse(original.closed);
+    }
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:kResolvedStream status:503];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    LWPlaylistReply unavailable = self.player.replies.lastObject;
+    XCTAssertNotNil(unavailable);
+    if (unavailable) unavailable(nil);
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    LWPlaylistReply blocked = self.player.replies.lastObject;
+    if (blocked) blocked([NSURL URLWithString:@"http://example.invalid/blocked"]);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.player.playingTimeTimer, clock);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertFalse(original.closed);
+    XCTAssertNil(self.player.lastError);
+}
+
+/**
+ Checks that rejecting a replacement leaves the same audio attempt and clock running.
+ @param clock Timer captured when the first fixture started playing.
+ */
+- (void)assertFirstStreamStillPlayingWithClock:(NSTimer *)clock {
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.player.latest.starts, 1U);
+    XCTAssertFalse(self.player.attempts.firstObject.closed);
+    XCTAssertEqual(self.player.playingTimeTimer, clock);
+    XCTAssertTrue(clock.valid);
+    XCTAssertNil(self.player.lastError);
+}
+
+/// The catalog path determines eligibility. A query can independently mention an HLS playlist.
+- (void)testHLSCatalogURLPreservesStreamAndClock {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self.player.latest startAudio];
+    /// A rejected direct request must never enter playlist resolution or reset this timer.
+    NSTimer *clock = self.player.playingTimeTimer;
+    for (NSString *url in @[@"https://example.invalid/live.m3u8", @"https://example.invalid/live.M3U8?token=a=b"]) {
+        self.second.address = [NSURL URLWithString:url];
+        XCTAssertFalse([self.player canPlayIdentifier:self.second.channelId]);
+        XCTAssertFalse([self.player requestIdentifier:self.second.channelId]);
+        XCTAssertEqual(self.player.replies.count, 0U);
+        [self assertFirstStreamStillPlayingWithClock:clock];
+    }
+    self.second.address = [NSURL URLWithString:@"https://example.invalid/live.mp3?source=other.m3u8"];
+    XCTAssertTrue([self.player canPlayIdentifier:self.second.channelId]);
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqualObjects(self.player.latest.url, self.second.address);
+}
+
+/// HLS variants and segments in an M3U cannot replace a live stream, even with a late tag.
+- (void)testHLSPlaylistPreservesStreamAndClock {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self.player.latest startAudio];
+    /// The original clock stays active throughout the invalid manifest responses.
+    NSTimer *clock = self.player.playingTimeTimer;
+    for (NSString *body in @[@"https://example.invalid/live.m3u8",
+                             @"#EXTM3U\nhttps://example.invalid/live.M3U8?token=a=b\nhttps://example.invalid/other",
+                             @"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\nhttps://example.invalid/variant",
+                             @"#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nhttps://example.invalid/segment.ts",
+                             @"#EXTM3U\r\n#EXTINF:6,\r\nhttps://example.invalid/segment.mp3\r\n  #EXT-X-ENDLIST"]) {
+        XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+        [self.player answer:body status:kPlaylistOK];
+        [self assertFirstStreamStillPlayingWithClock:clock];
+    }
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:[@"#EXTM3U\n#EXTINF:-1,Live\n" stringByAppendingString:kResolvedStream] status:kPlaylistOK];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqualObjects(self.player.latest.url.absoluteString, kResolvedStream);
+}
+
+/// Both the final response URL and an independently delivered resolver result must exclude HLS.
+- (void)testHLSResponseAndResolverResultPreserveStreamAndClock {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self.player.latest startAudio];
+    /// Both attempts retain the original clock until a plain M3U succeeds.
+    NSTimer *clock = self.player.playingTimeTimer;
+    /// Only the response URL changes on a redirect. The catalog still names the M3U.
+    NSURL *manifest = [NSURL URLWithString:@"https://example.invalid/list.M3u8?source=live"];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    self.player.playlist = manifest;
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    [self assertFirstStreamStillPlayingWithClock:clock];
+
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    /// Bypass the parser to exercise the final check in `LWLivePlayer` independently.
+    LWPlaylistReply reply = self.player.replies.lastObject;
+    XCTAssertNotNil(reply);
+    if (reply) reply(manifest);
+    [self assertFirstStreamStillPlayingWithClock:clock];
+
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqualObjects(self.player.latest.url.absoluteString, kResolvedStream);
+}
+
+/// PLS metadata cannot authorize a switch. A numbered field preserves the entire query.
+- (void)testPLSRequiresNumberedFileEntryBeforeSwitch {
+    self.second.address = [NSURL URLWithString:@"https://example.invalid/live.pls"];
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [self.player.latest startAudio];
+    /// All rejected fields must leave this same timer active.
+    NSTimer *clock = self.player.playingTimeTimer;
+    for (NSString *key in @[@"FileName", @"File", @"File0", @"File-1", @"File1Extra", @"File 1"]) {
+        XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+        [self.player answer:[NSString stringWithFormat:@"[playlist]\n%@=%@", key, kResolvedStream] status:kPlaylistOK];
+        [self assertFirstStreamStillPlayingWithClock:clock];
+    }
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:[@"[playlist]\n" stringByAppendingString:kResolvedStream] status:kPlaylistOK];
+    [self assertFirstStreamStillPlayingWithClock:clock];
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:[@"[playlist]\nFileName=https://example.invalid/wrong\nfIlE12 = " stringByAppendingString:kResolvedStream] status:kPlaylistOK];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqualObjects(self.player.latest.url.absoluteString, kResolvedStream);
+}
+
+/// A target that disappears, changes address or goes offline cannot reclaim a selection.
+- (void)testPlaylistRechecksCatalogAndRejectsOfflineReversal {
+    [self.player requestIdentifier:self.first.channelId];
+    LWOfflineStream *original = self.player.latest;
+    [original startAudio];
+    NSURL *playlist = self.second.address;
+    [self.player requestIdentifier:self.second.channelId];
+    self.second.address = [NSURL URLWithString:@"https://example.invalid/new.m3u"];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    self.second.address = playlist;
+    [self.player requestIdentifier:self.second.channelId];
+    self.catalog.published = @[self.first];
+    [self.catalog publish];
+    self.catalog.published = @[self.first, self.second];
+    [self.catalog publish];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    [self.player requestIdentifier:self.second.channelId];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil
+        userInfo:@{kUserInfoChannelIdKey:self.second.channelId, kUserInfoChannelStateKey:@"offline"}];
+    [self.catalog publish];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertEqual(self.player.replies.count, 3U);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertFalse(original.closed);
+}
+
+/// A delayed lookup cannot override a newer direct selection or another pending playlist.
+- (void)testNewDestinationSupersedesPendingPlaylist {
+    LWLocalBroadcast *third = LWLocalBroadcast.broadcast;
+    self.catalog.published = @[self.first, self.second, third];
+    [self.player requestIdentifier:self.first.channelId];
+    [self.player.latest startAudio];
+    [self.player requestIdentifier:self.second.channelId];
+    LWPlaylistReply firstReply = self.player.replies.lastObject;
+    [self.player requestIdentifier:third.channelId];
+    XCTAssertEqual(self.player.replies.count, 2U);
+    if (firstReply) firstReply([NSURL URLWithString:kResolvedStream]);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    self.second.address = [NSURL URLWithString:@"https://example.invalid/direct"];
+    [self.player requestIdentifier:self.second.channelId];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqualObjects(self.player.latest.url, self.second.address);
+    XCTAssertEqual(self.player.attempts.count, 2U);
+}
+
+/// Reselecting the current channel, pausing and stopping revoke pending results permanently.
+- (void)testLatePlaylistAfterSelectionPauseAndStop {
+    [self.player requestIdentifier:self.first.channelId];
+    [self.player.latest startAudio];
+    [self.player requestIdentifier:self.second.channelId];
+    LWPlaylistReply stale = self.player.replies.lastObject;
+    [self.player requestIdentifier:self.first.channelId];
+    [self.player requestIdentifier:self.second.channelId];
+    XCTAssertEqual(self.player.replies.count, 2U);
+    if (stale) stale([NSURL URLWithString:kResolvedStream]);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    [self.player pause];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertEqual(self.player.status, LWPlayerStatusPaused);
+    [self.player requestIdentifier:self.second.channelId];
+    [self.player stop];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertEqual(self.player.replies.count, 3U);
+    XCTAssertNil(self.player.currentChannel);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+}
+
+/// The clock starts on audio. Pause closes the transport. A second request resumes exactly once.
+- (void)testWaitingClockPauseAndRepeatedRequests {
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    LWOfflineStream *original = self.player.latest;
+    [self.player pause];
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    XCTAssertNil(self.player.playingTimeTimer);
+    XCTAssertEqual(self.player.elapsed, 0);
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    [original startAudio];
+    XCTAssertTrue(self.player.playingTimeTimer.valid);
+    self.player.startedPlayingAt -= 12;
+    [self.player.playingTimeTimer fire];
+    XCTAssertGreaterThanOrEqual(self.player.elapsed, 12);
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertEqual(original.starts, 1U);
+    [self.player pause];
+    XCTAssertTrue(original.closed);
+    XCTAssertNil(self.player.playingTimeTimer);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    XCTAssertGreaterThanOrEqual(self.player.elapsed, 12);
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    XCTAssertEqual(self.player.attempts.count, 2U);
+    XCTAssertEqual(self.player.elapsed, 0);
+    [original interrupt];
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    [self.player stop];
+    [self.player.latest startAudio];
+    XCTAssertNil(self.player.currentChannel);
+    XCTAssertNil(self.player.playingTimeTimer);
+}
+
+/// Rejected destinations keep the original attempt and do not silence it.
+- (void)testInvalidReplacementAndLateStatusOrSpectrum {
+    [self.player requestIdentifier:self.first.channelId];
+    LWOfflineStream *original = self.player.latest;
+    [original startAudio];
+    XCTAssertFalse([self.player requestIdentifier:NSUUID.UUID.UUIDString]);
+    for (NSString *invalid in @[@"relative", @"https:///missing-host", @"httpx://example.invalid", @"file:///audio", @"https://user@example.invalid", @"https://example.invalid:99999", @"http://example.invalid/live", @"http://example.invalid/live.m3u", @"http://example.invalid/live.pls"]) {
+        self.second.address = [NSURL URLWithString:invalid];
+        XCTAssertFalse([self.player requestIdentifier:self.second.channelId]);
+    }
+    self.second.address = self.first.address;
+    self.second.offline = YES;
+    XCTAssertFalse([self.player requestIdentifier:self.second.channelId]);
+    XCTAssertFalse(original.closed);
+    XCTAssertEqual(self.player.currentChannel, self.first);
+    __block NSUInteger deliveries = 0;
+    id token = [self.player addSpectrumWatcher:^(NSArray<NSNumber *> *bands) { deliveries++; }];
+    void (^lateFrame)(NSArray<NSNumber *> *) = original.spectrumHandler;
+    self.second.offline = NO;
+    XCTAssertTrue([self.player requestIdentifier:self.second.channelId]);
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    XCTAssertTrue(original.closed);
+    [original interrupt];
+    XCTAssertNotNil(lateFrame);
+    if (lateFrame) lateFrame(@[@1]);
+    XCTAssertEqual(deliveries, 0U);
+    XCTAssertEqual(self.player.currentChannel, self.second);
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    [self.player removeSpectrumWatcher:token];
+}
+
+/**
+ The hostless runner has no `UIApplication`. Invoke the action registered by the player so a missing or incorrect binding fails the test.
+ @param control Enabled button, slider, or analyzer whose action changes the player or its presentation.
+ @param target Panel that owns the control, or the analyzer itself for a style change.
+ @param event `UIControlEventValueChanged` for the slider or `UIControlEventTouchUpInside` for a tap.
+ */
+- (void)activate:(UIControl *)control target:(UIView *)target event:(UIControlEvents)event {
+    XCTAssertTrue(control.enabled, @"Disabled control: %@", control);
+    if (!control.enabled) return;
+    /// A single binding must match both the intended receiver and the event.
+    NSArray<NSString *> *selectors = [control actionsForTarget:target forControlEvent:event];
+    XCTAssertEqual(selectors.count, 1U, @"Expected one action from %@ to %@, found %@", control, target, selectors);
+    if (selectors.count != 1) return;
+    /// Resolve the selector from the control so the test cannot supply a missing action.
+    SEL action = NSSelectorFromString(selectors.firstObject);
+    /// Player actions take only the implicit arguments `self` and `_cmd`.
+    NSMethodSignature *signature = [target methodSignatureForSelector:action];
+    const NSUInteger implicitArguments = 2;
+    XCTAssertEqual(signature.numberOfArguments, implicitArguments, @"Expected a zero-argument action: %@", selectors.firstObject);
+    if (signature.numberOfArguments != implicitArguments) return;
+    /// Deliver the registered action synchronously before checking the resulting state.
+    NSInvocation *call = [NSInvocation invocationWithMethodSignature:signature];
+    call.selector = action;
+    [call invokeWithTarget:target];
+}
+
+/// Both presentations render the same interruption. Only tapping Try Again opens another attempt.
+- (void)testInterruptedStreamRetryInBothPlayersAndStop {
+    [self.player requestIdentifier:self.first.channelId];
+    __block BOOL expanded = NO;
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ expanded = YES; }];
+    [self activate:mini.open target:mini event:UIControlEventTouchUpInside];
+    XCTAssertTrue(expanded);
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithPlayer:self.player];
+    [full loadViewIfNeeded];
+    XCTAssertEqualObjects(full.panel.clock.text, @"00:00:00");
+    XCTAssertTrue(full.panel.spinner.isAnimating);
+    XCTAssertFalse(mini.primary.enabled);
+    XCTAssertTrue(mini.stopButton.enabled);
+    [self.player.latest startAudio];
+    [self.player.latest interrupt];
+    [self.catalog publish];
+    [self.player requestIdentifier:self.first.channelId];
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertNotNil(self.player.lastError);
+    XCTAssertNil(self.player.playingTimeTimer);
+    for (LWPlayerPanel *panel in @[mini, full.panel]) {
+        XCTAssertFalse(panel.hidden);
+        XCTAssertFalse(panel.message.hidden);
+        XCTAssertEqualObjects(panel.message.text, NSLocalizedStringFromTable(@"Connection interrupted", @"Playback", @"Failure"));
+        XCTAssertEqualObjects(panel.primary.currentTitle, NSLocalizedStringFromTable(@"Try Again", @"Playback", @"Retry"));
+        XCTAssertEqualObjects(panel.primary.accessibilityLabel, panel.primary.currentTitle);
+        XCTAssertTrue(panel.primary.isAccessibilityElement);
+        XCTAssertTrue(panel.primary.enabled);
+        [self activate:panel.primary target:panel event:UIControlEventTouchUpInside];
+        XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+        XCTAssertNil(self.player.lastError);
+        XCTAssertTrue(mini.spinner.isAnimating);
+        XCTAssertFalse(full.panel.primary.enabled);
+        [self.player.latest interrupt];
+    }
+    XCTAssertEqual(self.player.attempts.count, 3U);
+    [self activate:mini.stopButton target:mini event:UIControlEventTouchUpInside];
+    XCTAssertTrue(mini.hidden);
+    XCTAssertTrue(full.panel.hidden);
+    XCTAssertNil(self.player.currentChannel);
+    XCTAssertNil(self.player.lastError);
+}
+
+/// A failed start must use the latest valid address and keep the controls available until a decision.
+- (void)testFailedStartRevalidatesRetryAndRetainsLocalControls {
+    LWPlayerPanel *full = [[LWPlayerPanel alloc] initWithPlayer:self.player];
+    XCTAssertTrue(full.hidden);
+    [self.player requestIdentifier:self.first.channelId];
+    [self.player.latest interrupt];
+    XCTAssertEqual(self.player.status, LWPlayerStatusEnded);
+    self.first.address = nil;
+    [self.catalog publish];
+    XCTAssertFalse(full.primary.enabled);
+    [self.player resumeLive];
+    XCTAssertEqual(self.player.attempts.count, 1U);
+    XCTAssertFalse(full.hidden);
+    self.first.address = [NSURL URLWithString:@"https://example.invalid/replacement?live=1"];
+    [self.catalog publish];
+    XCTAssertTrue(full.primary.enabled);
+    [self activate:full.repair target:full event:UIControlEventTouchUpInside];
+    full.volume.value = 0.25f;
+    [self activate:full.volume target:full event:UIControlEventValueChanged];
+    [self activate:full.primary target:full event:UIControlEventTouchUpInside];
+    XCTAssertEqualObjects(self.player.latest.url, self.first.address);
+    XCTAssertEqual(self.player.latest.volume, 0.25f);
+    XCTAssertTrue(self.player.latest.exterminateEnabled);
+    [self.player.latest startAudio];
+    [self activate:full.primary target:full event:UIControlEventTouchUpInside];
+    XCTAssertEqual(self.player.status, LWPlayerStatusPaused);
+    [self activate:full.primary target:full event:UIControlEventTouchUpInside];
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    XCTAssertEqual(self.player.attempts.count, 3U);
+    [self activate:full.stopButton target:full event:UIControlEventTouchUpInside];
+    XCTAssertTrue(full.hidden);
+    XCTAssertTrue(self.player.latest.closed);
+}
+
+/// Only an event for the current channel or a successful publication may remove it.
+- (void)testOfflineOutsideFilterAndFailedRefresh {
+    [self.player requestIdentifier:self.first.channelId];
+    [self.player.latest startAudio];
+    self.catalog.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    [self.catalog publish];
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    for (LWChannel *channel in @[self.second, self.first]) {
+        [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil
+                                                       userInfo:@{kUserInfoChannelIdKey:channel.channelId, kUserInfoChannelStateKey:@"offline"}];
+        if (channel == self.second) XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    }
+    XCTAssertNil(self.player.currentChannel);
+    XCTAssertFalse([self.player requestIdentifier:self.first.channelId]);
+    self.catalog.failure = nil;
+    [self.catalog publish];
+    XCTAssertTrue([self.player requestIdentifier:self.first.channelId]);
+    self.catalog.published = @[self.second];
+    [self.catalog publish];
+    XCTAssertNil(self.player.currentChannel);
+}
+
+/// Listener notifications are scoped to the current identity, even after reusing the full view.
+- (void)testListenerUpdateAfterSwitch {
+    [self.player requestIdentifier:self.first.channelId];
+    LWFullPlayerViewController *full = [[LWFullPlayerViewController alloc] initWithPlayer:self.player];
+    [full loadViewIfNeeded];
+    [self.player requestIdentifier:self.second.channelId];
+    [self.player answer:kResolvedStream status:kPlaylistOK];
+    self.second.audience = 42;
+    for (LWChannel *channel in @[self.second, self.first]) {
+        [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil
+                                                       userInfo:@{kUserInfoChannelIdKey:channel.channelId, kUserInfoListenerCountKey:@(channel.listenerCount)}];
+        XCTAssertEqualObjects(full.listeners.text, self.second.audienceText);
+    }
+}
+
+/// Test persisted local gain independently of the stream and speaker volumes.
+- (void)testPerPodcastVolumeAndGlobalVolume {
+    self.first.address = [NSURL URLWithString:kResolvedStream];
+    self.second.address = [NSURL URLWithString:@"https://media.invalid/second"];
+    [self.player requestIdentifier:self.first.channelId];
+    XCTAssertEqual(self.player.latest.volume, 0.75f);
+    self.player.localVolume = 0.25f;
+    [self.player requestIdentifier:self.second.channelId];
+    XCTAssertEqual(self.player.latest.volume, 0.75f);
+    self.player.localVolume = 2;
+    XCTAssertEqual(self.player.latest.volume, 1);
+    [self.player requestIdentifier:self.first.channelId];
+    XCTAssertEqual(self.player.latest.volume, 0.25f);
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    self.player.localVolume = 0.5f;
+    [self.player requestIdentifier:self.second.channelId];
+    XCTAssertEqual(self.player.latest.volume, 0.5f);
+    XCTAssertEqual([self.defaults playerVolumeForChannelId:self.first.channelId], 0.25f);
+}
+
+/// The detached host never becomes key or visible. It exercises attachment and hiding independently.
+- (void)testAnalyzerSwitchReleasesBothWatchersAndPreservesRepair {
+    [self.player requestIdentifier:self.first.channelId];
+    [self.player.latest startAudio];
+    UIWindow *host = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+    LWPlayerPanel *mini = [[LWPlayerPanel alloc] initWithPlayer:self.player expand:^{ XCTFail(@"Unexpected presentation"); }];
+    LWPlayerPanel *full = [[LWPlayerPanel alloc] initWithPlayer:self.player];
+    [host addSubview:mini];
+    [host addSubview:full];
+    XCTAssertTrue(host.hidden);
+    void (^deliver)(NSArray<NSNumber *> *) = self.player.latest.spectrumHandler;
+    XCTAssertNotNil(deliver);
+    if (!deliver) return;
+    /// A narrow peak at the last input band must reach both displays.
+    NSMutableArray<NSNumber *> *samples = NSMutableArray.new;
+    while (samples.count < 63) [samples addObject:@0];
+    [samples addObject:@1];
+    deliver(samples);
+    XCTAssertEqual(mini.spectrum.bands.count, 10U);
+    XCTAssertEqual(full.spectrum.bands.count, 16U);
+    XCTAssertEqualObjects(mini.spectrum.bands.lastObject, @1);
+    XCTAssertEqualObjects(full.spectrum.bands.lastObject, @1);
+    XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheFloor);
+    [self activate:mini.spectrum target:mini.spectrum event:UIControlEventTouchUpInside];
+    XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheMiddle);
+    XCTAssertEqualObjects(full.spectrum.accessibilityValue, mini.spectrum.accessibilityValue);
+    [self activate:full.repair target:full event:UIControlEventTouchUpInside];
+    XCTAssertTrue(self.player.latest.exterminateEnabled);
+    mini.hidden = YES;
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
+    self.defaults.showsSpectrumAnalyzer = NO;
+    XCTAssertNil(self.player.latest.spectrumHandler);
+    deliver(samples);
+    XCTAssertEqual(mini.spectrum.bands.count, 0U);
+    XCTAssertEqual(full.spectrum.bands.count, 0U);
+    XCTAssertTrue(mini.spectrum.hidden);
+    XCTAssertTrue(full.spectrum.hidden);
+    XCTAssertFalse(self.player.latest.closed);
+    XCTAssertTrue(self.player.latest.exterminateEnabled);
+    XCTAssertLessThan(full.intrinsicContentSize.height, LWPlayerPanel.expandedHeight);
+    self.defaults.showsSpectrumAnalyzer = YES;
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
+    XCTAssertEqual(self.player.spectrumStyle, LWSpectrumStyleFromTheMiddle);
+    [full removeFromSuperview];
+    XCTAssertNil(self.player.latest.spectrumHandler);
+    mini.hidden = NO;
+    XCTAssertNotNil(self.player.latest.spectrumHandler);
+    LWOfflinePlayer *reopened = [[LWOfflinePlayer alloc] initWithCatalog:self.catalog defaults:self.defaults];
+    XCTAssertEqual(reopened.spectrumStyle, LWSpectrumStyleFromTheMiddle);
+}
+
+/// Peak decay is independent of sample cadence. Resizing resets unrelated peak histories.
+- (void)testGroupedPeaksAndDecay {
+    NSArray *bands = [LWSpectrumLevels bands:@[@0.25, @1, @0.5, @0] groupedInto:2];
+    XCTAssertEqualObjects(bands, (@[@1, @0.5]));
+    LWSpectrumLevels *levels = LWSpectrumLevels.new;
+    [levels updateWithBands:bands atTime:1];
+    [levels updateWithBands:@[@0, @0] atTime:1.5];
+    XCTAssertEqualObjects(levels.peaks, (@[@0.75, @0.25]));
+    [levels updateWithBands:@[@0] atTime:2];
+    XCTAssertEqualObjects(levels.peaks, @[@0]);
+}
+@end

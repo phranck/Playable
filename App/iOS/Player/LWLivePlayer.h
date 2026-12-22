@@ -1,0 +1,41 @@
+#import "LWPlaybackSession.h"
+#import "NSUserDefaults+Playback.h"
+
+NS_ASSUME_NONNULL_BEGIN
+@class LWChannelManager;
+
+/// The iPhone scene shares one session across playback surfaces and external entry points.
+@interface LWLivePlayer : LWPlaybackSession
+/**
+ Observes the same unfiltered catalog as details. Creating a session performs no network work.
+ @param catalog Source of current identities and successful refreshes.
+ @param defaults Local audio settings for this installation.
+ @returns An idle session with no audio connection.
+ */
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog defaults:(NSUserDefaults *)defaults;
+- (instancetype)init NS_UNAVAILABLE;
+
+/**
+ Validates a podcast against the complete published catalog without affecting playback.
+ @param identifier Stable podcast identifier from the action's original binding.
+ @returns Whether a live connection can be attempted.
+ */
+- (BOOL)canPlayIdentifier:(NSString *)identifier;
+/**
+ Handles a requested destination without toggling playback. Repeated requests preserve an
+ active or pending connection. A paused broadcast opens live and a failure awaits explicit retry.
+ @param identifier Podcast to open, independent of filters.
+ @returns `NO` for an invalid catalog target. `YES` includes pending playlist checks. A failed
+ check leaves the current session intact.
+ */
+- (BOOL)requestIdentifier:(NSString *)identifier;
+/// Rejoins the current broadcast only from pause or an explicit retry of an interruption.
+- (void)resumeLive;
+/// Shared analyzer preference. Turning it off synchronously releases both displays' subscriptions.
+@property (nonatomic) BOOL showsSpectrumAnalyzer;
+/// Persisted independently of analyzer visibility.
+@property (nonatomic) LWSpectrumStyle spectrumStyle;
+/// Advanced only by a successful publication so failed cover sources can be retried.
+@property (nonatomic, readonly) NSUInteger artworkRevision;
+@end
+NS_ASSUME_NONNULL_END

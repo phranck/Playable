@@ -3,6 +3,8 @@
 //  Copyright © 2015 LAYERED. All rights reserved.
 //
 
+#import "NSUserDefaults+Playback.h"
+
 @interface NSUserDefaults (Podlive)
 
 @property (nonatomic, assign) LWChannelFilterCriteria channelFilterCriteria;
@@ -59,23 +61,6 @@
  */
 @property (nonatomic, assign) BOOL tintsPlayerDecorations;
 
-/**
- Whether the player shows the spectrum of what is playing.
-
- A new installation does. Switching it off stops the analysis as well as the drawing, because nothing is
- measured whilst nobody is watching. Setting it posts LWDidChangeSpectrumSettingNotification.
- */
-@property (nonatomic, assign) BOOL showsSpectrumAnalyzer;
-
-/**
- The analyzer draws bars from the bottom by default (`LWSpectrumStyleFromTheFloor`).
- Clicking the analyzer switches between this style and `LWSpectrumStyleFromTheMiddle`.
- The choice persists across updates. Changing it posts `LWDidChangeSpectrumStyleNotification`.
- */
-@property (nonatomic, assign) LWSpectrumStyle spectrumStyle;
-
-@property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
-
 /// Whether AirPlay speaker volumes are restored by stable receiver ID on reconnect.
 @property (nonatomic, assign) BOOL remembersAirPlaySpeakerVolume;
 
@@ -109,31 +94,4 @@
 @property (nonatomic, copy, nullable) NSString *otherNotificationSoundFileName;
 
 
-/**
- The one volume every channel plays at, which is what `volumeLevelPersistenceBehaviour` reaches for in
- its Global setting.
- */
-@property (nonatomic, assign) float playerVolume;
-
-/**
- Remembers `playerVolume` for one channel on its own, which is what the Per Podcast setting reaches for.
-
- @param playerVolume The level, between 0 and 1.
- @param channelId    The channel it belongs to.
- */
-- (void)setPlayerVolume:(float)playerVolume forChannelId:(NSString *_Nonnull)channelId;
-
-/**
- The level `channelId` was last played at.
-
- A channel that has never been played takes `kDefaultPlayerVolume`, and that is stored for it, so the
- answer does not change underneath a caller who asks twice.
-
- @param channelId The channel to look up.
- @return The level, between 0 and 1.
- */
-- (float)playerVolumeForChannelId:(NSString *_Nonnull)channelId;
-
 @end
-
-FOUNDATION_EXPORT const float kDefaultPlayerVolume;

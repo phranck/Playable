@@ -39,8 +39,10 @@ static NSString *const kQuitSymbolName = @"power";
 @property (nonatomic, strong) NSStackView *rootStack;
 @property (nonatomic, strong) NSMutableArray<LWStatusMenuChannelRow *> *channelRows;
 
-/// Whether the panel as it stands carries the mini player, which is what says a rebuild is needed.
-@property (nonatomic, assign) BOOL showsPlayerCard;
+/// The card owns its row. Reloading must also release the old spectrum subscription.
+@property (nonatomic, weak, nullable) LWStatusMenuPlayerRow *playerRow;
+/// An open panel can rebuild its row without another appearance callback.
+@property (nonatomic) BOOL panelVisible;
 @end
 
 @implementation LWStatusMenuViewController
@@ -95,6 +97,20 @@ static NSString *const kQuitSymbolName = @"power";
     [self reload];
 }
 
+/// AppKit orders the same panel in and out without releasing its content.
+- (void)viewDidAppear {
+    [super viewDidAppear];
+    self.panelVisible = YES;
+    self.playerRow.panelVisible = YES;
+}
+
+/// Release demand before the panel disappears, including when another window takes focus.
+- (void)viewWillDisappear {
+    self.panelVisible = NO;
+    self.playerRow.panelVisible = NO;
+    [super viewWillDisappear];
+}
+
 // MARK: - Setup
 
 // The player is shared, so what the window starts shows here and the other way round. Every one of
@@ -118,7 +134,8 @@ static NSString *const kQuitSymbolName = @"power";
 
 - (void)reload {
     [self.channelRows removeAllObjects];
-    self.showsPlayerCard = NO;
+    self.playerRow.panelVisible = NO;
+    self.playerRow = nil;
 
     // Over a copy, because taking a view out of its superview is what takes it out of the stack's own
     // list, and that is the list being walked.
@@ -151,11 +168,12 @@ static NSString *const kQuitSymbolName = @"power";
     // window does with the same colour.
     card.washColor = [LWPlayerTint.sharedTint.color colorWithAlphaComponent:kPlayerCardWashOpacity];
 
-    [card addContentView:[LWStatusMenuPlayerRow rowForChannel:LWPlayer.sharedInstance.currentChannel]
-                  height:kLWStatusMenuPlayerRowHeight];
-
+    /// Rebuilds while hidden must not subscribe until the panel appears again.
+    let row = [LWStatusMenuPlayerRow rowForChannel:LWPlayer.sharedInstance.currentChannel];
+    [card addContentView:row height:kLWStatusMenuPlayerRowHeight];
+    self.playerRow = row;
+    row.panelVisible = self.panelVisible;
     [self addCard:card];
-    self.showsPlayerCard = YES;
 }
 
 // Whether the mini player belongs in the panel at all. A player that has ended or never started has
@@ -300,7 +318,7 @@ static NSString *const kQuitSymbolName = @"power";
     // A panel that is shut is built afresh when it is opened, and one that stands open is rebuilt only
     // where the mini player has come or gone. Anything else would take a row out from under the pointer
     // to change the colour of a name.
-    if ([self isSomethingPlaying] != self.showsPlayerCard) {
+    if ([self isSomethingPlaying] != (self.playerRow != nil)) {
         [self reload];
         return;
     }

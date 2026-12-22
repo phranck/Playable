@@ -3,21 +3,13 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+#import "LWPlaybackSession.h"
 
 @class LWAirPlayReceiver;
 @class LWChannel;
 
 /// Posted on the main thread when a speaker or group volume changes.
 FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolumeNotification;
-
-typedef NS_ENUM(NSInteger, LWPlayerStatus) {
-    LWPlayerStatusPaused,
-    LWPlayerStatusWaiting,
-    LWPlayerStatusPlaying,
-    LWPlayerStatusEnded,
-    LWPlayerStatusUndefined
-};
-
 
 @protocol LWPlayerDelegate <NSObject>
 /// How long this channel has been playing, in seconds, roughly twice a second.
@@ -29,39 +21,15 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 - (void)playerDidFailWithError:(nullable NSError *)error;
 @end
 
-@interface LWPlayer : NSObject
+/// Mac control surface and receiver routing for the shared playback engine.
+@interface LWPlayer : LWPlaybackSession
 
 + (nonnull instancetype)sharedInstance;
 - (void)setupPlayerWithChannel:(nonnull LWChannel *)channel;
 
 @property (nullable, nonatomic, weak) id<LWPlayerDelegate> delegate;
-@property (nonnull, nonatomic, readonly) LWChannel *currentChannel;
-@property (nonatomic, readonly) LWPlayerStatus status;
 /// Level of the active destination: the AirPlay group or this Mac.
 @property (nonatomic) float volume;
-
-@property (nonatomic) BOOL exterminateEnabled;
-/// Level retained for this Mac while AirPlay is active.
-@property (nonatomic) float localVolume;
-
-/**
- Asks to be told the loudness of each band of the spectrum, from low to high.
-
- Each figure runs from 0 to 1, and the handler is called on the main thread. Nothing is measured whilst
- nobody is watching, so a player nobody is looking at costs no arithmetic; several watchers are allowed,
- because the window and the menu bar panel both show the same sound.
-
- @param handler Called with the bands as they are measured.
- @return A token to hand back when the bands are no longer wanted.
- */
-- (nonnull id)addSpectrumWatcher:(nonnull void (^)(NSArray<NSNumber *> *_Nonnull bands))handler;
-
-/**
- Stops telling this watcher.
-
- @param token What -addSpectrumWatcher: handed back.
- */
-- (void)removeSpectrumWatcher:(nonnull id)token;
 
 /**
  The AirPlay speakers the audio is going to, or an empty array whilst it stays on this Mac.
@@ -95,8 +63,6 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 
 - (void)play;
 - (void)resume;
-- (void)pause;
-- (void)stop;
 
 /**
  Pauses what is playing, or picks it up again where it was paused or ended.
