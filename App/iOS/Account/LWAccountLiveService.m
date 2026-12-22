@@ -3,6 +3,20 @@
 #import "PFUser+Podlive.h"
 
 /**
+ Finalize a prepared login on the main queue. A rejection discards the token without installing it.
+ @param accepted The form still owns the request and its dismissal is no longer pending.
+ @param completion Called once after installation or discard, with the active account only on success.
+ */
+typedef void (^LWAccountIdentityDecision)(BOOL accepted, PFUserResultBlock completion);
+
+/**
+ Deliver a login result without modifying the current listener or installation.
+ @param decision Required on success. Never retain the submitted password in this block.
+ @param error Parse or transport failure before any change to the guest.
+ */
+typedef void (^LWAccountPrepared)(LWAccountIdentityDecision decision, NSError *error);
+
+/**
  Interpret errors in the context of their operation. A rejected provisional token cannot expire the guest.
  @param error Parse or transport failure. A missing result without an error also fails.
  @param operation Step that failed.
@@ -45,8 +59,6 @@ static LWAccountProfile *LWProfileForListener(PFUser *user) {
 @property (nonatomic, strong) LWUserManager *users;
 /// Includes pending taps that are absent from the last saved Parse object.
 @property (nonatomic, strong) LWPodcastFavorites *selection;
-/// Optional transactional upgrade supplied by the backend integration.
-@property (nonatomic, strong) id<LWAccountRegistration> registration;
 /// The sheet owner retains the session, which itself retains this service.
 @property (nonatomic, weak) LWAccountSession *session;
 /// Exact owner of the last snapshot, including guests without an object ID.
@@ -62,12 +74,11 @@ static LWAccountProfile *LWProfileForListener(PFUser *user) {
 @end
 
 @implementation LWAccountLiveService
-- (instancetype)initWithUsers:(LWUserManager *)users favorites:(LWPodcastFavorites *)favorites registration:(id<LWAccountRegistration>)registration {
+- (instancetype)initWithUsers:(LWUserManager *)users favorites:(LWPodcastFavorites *)favorites {
     self = [super init];
     if (!self) return nil;
     _users = users;
     _selection = favorites;
-    _registration = registration;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(selectionChanged:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
     return self;
 }
@@ -239,31 +250,19 @@ static LWAccountProfile *LWProfileForListener(PFUser *user) {
 /**
  Only the first prepared result can claim a decision. Cancellation releases the manager after
  discard, even if the request lost its owner while the sheet was disappearing.
- @param request Login or registration bound to this guest.
+ @param request Login bound to this guest.
  @param guest Confirmed current anonymous listener.
  @param reply Delivers the adopted account or the classified error.
  @param done Releases the single manager operation.
  */
 - (void)authenticate:(LWAccountRequest *)request guest:(PFUser *)guest reply:(LWAccountReply)reply done:(dispatch_block_t)done {
-    /// Registration must upgrade the same listener so its pending changes keep their owner.
-    BOOL signup = request.operation == LWAccountSignup;
     __block BOOL received = NO;
-    LWAccountPrepared prepared = ^(LWAccountIdentityDecision decision, NSError *error) {
+    [self prepareLogin:request prepared:^(LWAccountIdentityDecision decision, NSError *error) {
         if (received) return;
         received = YES;
         if (!decision || error) {
-            /// A rejected guest token also changes the identity. Defer recovery until acceptance.
-            LWAccountResult result = LWAccountError(error, request.operation);
-            if (result == LWAccountSessionExpired) {
-                [request resolveIdentityWithDecision:^(BOOL accepted) {
-                    if (!accepted) { done(); return; }
-                    if (guest != self.users.currentUser) [self.selection reload];
-                    [self finishRequest:request result:result reply:reply done:done];
-                }];
-            } else {
-                if (guest != self.users.currentUser) [self.selection reload];
-                [self finishRequest:request result:result reply:reply done:done];
-            }
+            if (guest != self.users.currentUser) [self.selection reload];
+            [self finishRequest:request result:LWAccountError(error, LWAccountLogin) reply:reply done:done];
             return;
         }
         [request resolveIdentityWithDecision:^(BOOL accepted) {
@@ -275,6 +274,7 @@ static LWAccountProfile *LWProfileForListener(PFUser *user) {
             /// A repeated completion must never release the next operation's queue entry.
             __block BOOL resolved = NO;
             decision(install, ^(PFUser *account, NSError *failure) {
+                (void)committingSession;
                 if (resolved) return;
                 resolved = YES;
                 if (!install) {
@@ -285,29 +285,61 @@ static LWAccountProfile *LWProfileForListener(PFUser *user) {
                 }
                 /// The live manager verifies the SDK instance before changing the installation.
                 LWAccountProfile *profile = LWProfileForListener(account);
-                BOOL adopted = !request.cancelled && !failure && profile && (!signup || account == guest) &&
-                    [self.users adoptAccount:account registration:signup];
+                BOOL adopted = !request.cancelled && !failure && profile && [self.users adoptAccount:account registration:NO];
                 self.changingListener = NO;
                 if (adopted) {
                     self.listener = account;
                     self.revocationError = nil;
-                    if (signup) [committingSession refreshFavorites:self.selection.channelIDs];
                     reply(LWAccountSuccess, profile, self.selection.channelIDs);
                     done();
                 } else {
                     if (!request.cancelled && guest != self.users.currentUser) [self.selection reload];
-                    [self finishRequest:request result:LWAccountError(failure, request.operation) reply:reply done:done];
+                    [self finishRequest:request result:LWAccountError(failure, LWAccountLogin) reply:reply done:done];
                 }
             });
         }];
-    };
-    if (!signup) [self prepareLogin:request prepared:prepared];
-    else if (self.registration && guest.objectId.length) {
-        [self.registration prepareRegistration:request guest:guest favorites:self.selection.channelIDs prepared:prepared];
-    } else {
-        /// The ordinary SDK signup mutates even a saved guest before it reports a failure.
-        prepared(nil, nil);
-    }
+    }];
+}
+
+/**
+ Closing the form can only prevent a signup that has not been sent. Afterwards the result belongs to
+ the shared session, with or without a visible form.
+ @param request Signup bound to this guest.
+ @param guest Current anonymous listener, upgraded in place.
+ @param reply Delivers the registered account or the classified error.
+ @param done Releases the single manager operation.
+ */
+- (void)registerGuest:(PFUser *)guest request:(LWAccountRequest *)request reply:(LWAccountReply)reply done:(dispatch_block_t)done {
+    /// Accepting the request clears its password.
+    NSString *password = request.password;
+    [request resolveIdentityWithDecision:^(BOOL accepted) {
+        if (!accepted || guest != self.users.currentUser) {
+            if (accepted) {
+                [self.selection reload];
+                reply(LWAccountFailure, nil, nil);
+            }
+            done();
+            return;
+        }
+        LWAccountSession *session = self.session;
+        /// The guest carries the submitted name before the server has answered. It is not a profile yet.
+        self.changingListener = YES;
+        [self.users registerGuest:guest username:request.username password:password email:request.email completion:^(PFUser *account, NSError *error) {
+            LWAccountProfile *profile = LWProfileForListener(account);
+            BOOL adopted = profile && [self.users adoptAccount:account registration:YES];
+            self.changingListener = NO;
+            /// Include choices made while the signup was in flight.
+            [session refreshFavorites:self.selection.channelIDs];
+            if (adopted) {
+                self.revocationError = nil;
+                reply(LWAccountSuccess, profile, self.selection.channelIDs);
+                done();
+                return;
+            }
+            if (guest != self.users.currentUser) [self.selection reload];
+            [self finishRequest:request result:LWAccountError(error, LWAccountSignup) reply:reply done:done];
+        }];
+    }];
 }
 
 /**
@@ -365,7 +397,8 @@ static LWAccountProfile *LWProfileForListener(PFUser *user) {
         case LWAccountLogin:
         case LWAccountSignup:
             if (![PFAnonymousUtils isLinkedWithUser:current] || current != self.users.currentUser) break;
-            [self authenticate:request guest:current reply:reply done:done];
+            if (request.operation == LWAccountSignup) [self registerGuest:current request:request reply:reply done:done];
+            else [self authenticate:request guest:current reply:reply done:done];
             return;
         case LWAccountReset: {
             [self.users resetPasswordForEmail:request.email success:^{
