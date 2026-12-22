@@ -33,8 +33,10 @@ static const CGFloat LWBarAlpha = 0.7;
 static const CGFloat LWCenteredOuterAlpha = 0.5;
 /// A silent frame still has a visible baseline.
 static const CGFloat LWMinimumBar = 2;
-/// Loud bars reach most of the cover's height. The rest of the capsule stays a touch area.
-static const CGFloat LWCompactHeight = 34;
+/// Loud centered bars use over half the capsule. The rest stays a touch area.
+static const CGFloat LWCompactCenteredHeight = 34;
+/// Bars from the bottom rise in one direction only and look taller at the same height.
+static const CGFloat LWCompactFloorHeight = 26;
 /// Floor marks need visible separation from their bars.
 static const CGFloat LWPeakGap = 2;
 
@@ -267,7 +269,8 @@ static CGFloat LWAdvanceBar(LWBarMotion *motion, CGFloat level, NSNumber *sample
  */
 - (CGRect)columnAtIndex:(NSUInteger)index {
     /// The compact player reserves extra height for taps above and below the bars.
-    CGFloat height = self.compact ? MIN(LWCompactHeight, self.bounds.size.height) : self.bounds.size.height;
+    CGFloat compactHeight = self.style == LWSpectrumStyleFromTheMiddle ? LWCompactCenteredHeight : LWCompactFloorHeight;
+    CGFloat height = self.compact ? MIN(compactHeight, self.bounds.size.height) : self.bounds.size.height;
     /// Equal slots leave half a gap at each outer edge.
     CGFloat slot = self.bounds.size.width / self.bands.count;
     CGFloat width = slot * (self.compact ? LWCompactBarShare : LWFullBarShare);

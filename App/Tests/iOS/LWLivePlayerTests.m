@@ -1227,6 +1227,9 @@ static NSArray<NSNumber *> *LWAnalyzerWindow(NSNumber *low, NSNumber *high) {
             if (!meter.bands.count) continue;
             /// Half scale reaches `30%` of the column height on either side of the center.
             CGRect column = [meter columnAtIndex:0];
+            /// Only the mini player distinguishes the height of the two styles.
+            CGFloat miniHeight = style.integerValue == LWSpectrumStyleFromTheMiddle ? 34 : 26;
+            XCTAssertEqualWithAccuracy(CGRectGetHeight(column), mini ? miniHeight : touch.height, tolerance);
             const CGFloat halfScale = 0.5;
             const CGFloat minimumHeight = 2;
             CGRect bar = [meter barRectForLevel:halfScale inColumn:column];
