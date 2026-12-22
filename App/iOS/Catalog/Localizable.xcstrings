@@ -147,6 +147,16 @@
         }
       }
     },
+    "Clear Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suche löschen"
+          }
+        }
+      }
+    },
     "Couldn’t load podcasts." : {
       "localizations" : {
         "de" : {
@@ -168,12 +178,52 @@
         }
       }
     },
+    "Couldn’t save favorites." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favoriten konnten nicht gespeichert werden."
+          }
+        }
+      }
+    },
     "Favorite" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Favorit"
+          }
+        }
+      }
+    },
+    "Favorite Podcasts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorisierte Podcasts"
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favoriten"
+          }
+        }
+      }
+    },
+    "Follow Podcast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast folgen"
           }
         }
       }
@@ -218,6 +268,16 @@
         }
       }
     },
+    "No Favorites Yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Noch keine Favoriten"
+          }
+        }
+      }
+    },
     "No One Is Live Right Now" : {
       "localizations" : {
         "de" : {
@@ -234,6 +294,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Keine Podcasts"
+          }
+        }
+      }
+    },
+    "No Results" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Keine Treffer"
           }
         }
       }
@@ -270,6 +340,16 @@
         }
       }
     },
+    "Podcasts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcasts"
+          }
+        }
+      }
+    },
     "Postshow" : {
       "localizations" : {
         "de" : {
@@ -286,6 +366,26 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Preshow"
+          }
+        }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suche"
+          }
+        }
+      }
+    },
+    "Search podcasts or creators" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcasts oder Urheber suchen"
           }
         }
       }
@@ -312,12 +412,32 @@
         }
       }
     },
+    "Tap the thumb to follow a podcast." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Markiere Podcasts mit dem Daumen."
+          }
+        }
+      }
+    },
     "Test" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Test"
+          }
+        }
+      }
+    },
+    "Try a different search term." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Versuche einen anderen Suchbegriff."
           }
         }
       }
@@ -339,6 +459,16 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Twitter"
+          }
+        }
+      }
+    },
+    "Unfollow Podcast" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Podcast nicht mehr folgen"
           }
         }
       }

@@ -41,6 +41,18 @@ typedef NS_ENUM(NSInteger, LWCatalogScope) {
     LWCatalogScopeAll
 };
 
+/// Each tab keeps its own viewport and navigation history over the same ordered catalog.
+typedef NS_ENUM(NSInteger, LWCatalogTab) {
+    /// The launch tab retains the live or all segment.
+    LWCatalogTabPodcasts,
+    /// Membership comes from the current listener, including pending choices.
+    LWCatalogTabFavorites,
+    /// The search field always starts with the entire catalog.
+    LWCatalogTabSearch
+};
+
+/// The field in mockup 04 occupies 132 pixels at threefold scale.
+static const CGFloat LWSearchHeight = 44;
 /// Horizontal filter margin in the 393 point reference.
 static const CGFloat LWFilterInset = 13;
 /// The reference segmented control is 123 pixels tall at threefold scale.
@@ -59,20 +71,28 @@ static const NSInteger LWColumns = 3;
 static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// A single UIKit section preserves the shared ordering without introducing headings or empty slots.
-@interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDataSourcePrefetching, UICollectionViewDelegateFlowLayout>
+@interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDataSourcePrefetching, UICollectionViewDelegateFlowLayout, UISearchTextFieldDelegate, UITabBarControllerDelegate>
+/// The default is Podcasts. Each navigation root gets its role before the view loads.
+@property (nonatomic) LWCatalogTab catalogTab;
+/// Shared selection and retry state, absent on a standalone read-only page.
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+/// Only the Search tab creates a text field. Its query survives navigation and tab switches.
+@property (nonatomic, strong) UISearchTextField *searchField;
+/// The empty Favorites view supplies its own heading.
+@property (nonatomic, strong) UILabel *favoriteHeading;
 /// Only this manager's published results may replace the displayed rows.
 @property (nonatomic, strong) LWChannelManager *catalog;
 /// The scene supplies its session owner. Offline previews supply a detached one.
 @property (nonatomic, strong) LWUserManager *users;
 /// The scene handles retries through its existing session path.
 @property (nonatomic, copy) dispatch_block_t refresh;
-/// Only explicit layout changes write to this store. Previews leave it unset.
+/// Layout preference and pending choices for saved users. Previews leave it unset.
 @property (nonatomic, strong) NSUserDefaults *defaults;
 /// Both presentations share the same collection, ordered rows and filter.
 @property (nonatomic) BOOL showsList;
 /// Only fresh catalog publications allow failed artwork to try the same sources again.
 @property (nonatomic) NSUInteger artworkRevision;
-/// Local scope selection, independent of any future tab's scroll position.
+/// Only the Podcasts tab has a live or all segment.
 @property (nonatomic, strong) UISegmentedControl *filter;
 /// A persistent retry action between the filter and existing content, hidden until a refresh fails.
 @property (nonatomic, strong) UIButton *warning;
@@ -122,11 +142,102 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     [center addObserver:self selector:@selector(loaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(motionChanged:) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(recoveryFailed:) name:LWUserSessionRecoveryFailedNotification object:nil];
-    for (NSNotificationName name in @[LWChannelFollowerCountUpdatedNotification, LWPushNotificationChannelListenerCountUpdated,
-                                      LWChannelSubscriptionUpdatedNotification, LWLogInSuccessNotification, LWLogOutNotification]) {
+    for (NSNotificationName name in @[LWLogOutNotification, LWLogInSuccessNotification]) {
+        [center addObserver:self selector:@selector(listenerChanged:) name:name object:nil];
+    }
+    for (NSNotificationName name in @[LWChannelFollowerCountUpdatedNotification, LWPushNotificationChannelListenerCountUpdated]) {
         [center addObserver:self selector:@selector(updated:) name:name object:nil];
     }
     return self;
+}
+
+- (UITabBarController *)catalogTabs {
+    /// Keep a single selection even when the same podcast is open in several navigation stacks.
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:self.defaults];
+    // A detached preview can initialize its local listener before its first catalog request.
+    if (self.catalog.liveChannels || !self.defaults) [favorites reload];
+    /// The tab order and symbols follow the iPhone catalog mockups.
+    NSArray *titles = @[NSLocalizedString(@"Podcasts", @"Catalog tab"), NSLocalizedString(@"Favorites", @"Followed podcasts tab"),
+                        NSLocalizedString(@"Search", @"Search tab")];
+    NSArray *symbols = @[@"square.grid.2x2.fill", @"hand.thumbsup.fill", @"magnifyingglass"];
+    /// UIKit retains each stack while a different tab is selected.
+    NSMutableArray *stacks = NSMutableArray.new;
+    for (NSInteger index = LWCatalogTabPodcasts; index <= LWCatalogTabSearch; index++) {
+        /// The preview subclass also isolates requests made from either additional tab.
+        LWCatalogViewController *page = index == LWCatalogTabPodcasts ? self : [[self.class alloc] initWithCatalog:self.catalog
+                                                                                                  userManager:self.users
+                                                                                                     defaults:self.defaults
+                                                                                                      refresh:self.refresh];
+        page.catalogTab = index;
+        page.favorites = favorites;
+        page.listenAction = self.listenAction;
+        [NSNotificationCenter.defaultCenter addObserver:page selector:@selector(favoritesChanged:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
+        if (index != LWCatalogTabPodcasts) page.title = titles[index];
+        /// The tab name stays distinct from the large app title on the first page.
+        UINavigationController *stack = [[UINavigationController alloc] initWithRootViewController:page];
+        stack.navigationBar.prefersLargeTitles = YES;
+        stack.navigationBar.tintColor = UIColor.labelColor;
+        stack.tabBarItem = [[UITabBarItem alloc] initWithTitle:titles[index] image:[UIImage systemImageNamed:symbols[index]] tag:index];
+        [stacks addObject:stack];
+    }
+    /// Use a standard Search tab with its own landing page and inline field.
+    UITabBarController *tabs = UITabBarController.new;
+    tabs.delegate = self;
+    tabs.viewControllers = stacks;
+    tabs.tabBar.tintColor = UIColor.labelColor;
+    return tabs;
+}
+
+/**
+ Dissolves visible content on a tab switch without animating a repeated selection.
+ @param tabBarController Owner of all three independent stacks.
+ @param viewController Destination stack.
+ @returns `YES` even for an empty Favorites tab.
+ */
+- (BOOL)tabBarController:(UITabBarController *)tabBarController shouldSelectViewController:(UIViewController *)viewController {
+    if (viewController != tabBarController.selectedViewController) LWCrossfade(tabBarController.view);
+    return YES;
+}
+
+/**
+ Keep layout preference changes made on another tab anchored to this tab's own row.
+ @param animated UIKit's navigation policy.
+ */
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    if (self.defaults && self.showsList != [self.defaults boolForKey:LWListPreference]) [self toggleLayout];
+}
+
+/// Returns the single scope control or heading appropriate for this tab.
+- (UIView *)scopeHeader {
+    if (self.catalogTab == LWCatalogTabSearch) {
+        self.searchField = UISearchTextField.new;
+        self.searchField.placeholder = NSLocalizedString(@"Search podcasts or creators", @"Catalog search scope");
+        self.searchField.clearButtonMode = UITextFieldViewModeAlways;
+        self.searchField.returnKeyType = UIReturnKeySearch;
+        self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;
+        self.searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        self.searchField.delegate = self;
+        [self.searchField.heightAnchor constraintGreaterThanOrEqualToConstant:LWSearchHeight].active = YES;
+        [self.searchField addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventEditingChanged];
+        return self.searchField;
+    }
+    if (self.catalogTab == LWCatalogTabFavorites) {
+        self.favoriteHeading = UILabel.new;
+        self.favoriteHeading.text = NSLocalizedString(@"Favorite Podcasts", @"Favorites heading");
+        /// Match the bold section heading while preserving Dynamic Type scaling.
+        UIFontDescriptor *heading = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleHeadline];
+        self.favoriteHeading.font = [UIFont fontWithDescriptor:[heading fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
+        self.favoriteHeading.adjustsFontForContentSizeCategory = YES;
+        self.favoriteHeading.numberOfLines = 0;
+        self.favoriteHeading.accessibilityTraits |= UIAccessibilityTraitHeader;
+        return self.favoriteHeading;
+    }
+    self.filter = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"On Air", @"Playable podcasts"), NSLocalizedString(@"All Podcasts", @"Complete catalog")]];
+    self.filter.selectedSegmentIndex = LWCatalogScopeAll;
+    [self.filter.heightAnchor constraintEqualToConstant:LWFilterHeight].active = YES;
+    [self.filter addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventValueChanged];
+    return self.filter;
 }
 
 /// Place fixed filters above the scroll viewport so a refresh warning remains reachable from any row.
@@ -135,19 +246,9 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
     [self updateLayoutButtonWithMotion:LWViewMotionNone];
-    self.filter = [[UISegmentedControl alloc] initWithItems:@[NSLocalizedString(@"On Air", @"Playable podcasts"), NSLocalizedString(@"All Podcasts", @"Complete catalog")]];
-    self.filter.selectedSegmentIndex = LWCatalogScopeAll;
-    [self.filter addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventValueChanged];
-    /// Use a single accessible button to associate retry with its reason.
-    UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
-    config.title = NSLocalizedString(@"Try Again", @"Retry catalog load");
-    config.subtitle = NSLocalizedString(@"Couldn’t refresh podcasts.", @"Previous catalog remains available");
-    config.subtitleLineBreakMode = NSLineBreakByWordWrapping;
-    config.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
-    self.warning = [UIButton buttonWithConfiguration:config primaryAction:nil];
-    [self.warning addTarget:self action:@selector(requestRefresh) forControlEvents:UIControlEventTouchUpInside];
+    self.warning = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retryWarning)];
     /// The stack collapses the warning cleanly without modifying any row or its content offset.
-    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:@[self.filter, self.warning]];
+    UIStackView *header = [[UIStackView alloc] initWithArrangedSubviews:@[self.scopeHeader, self.warning]];
     header.translatesAutoresizingMaskIntoConstraints = NO;
     header.axis = UILayoutConstraintAxisVertical;
     [self.view addSubview:header];
@@ -171,16 +272,23 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     [self.view addSubview:self.grid];
     /// The system navigation bar and any future tab or playback bars determine available space.
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    /// The search keyboard can temporarily shorten the viewport in either orientation.
+    NSLayoutConstraint *bottom = [self.grid.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor];
+    if (self.searchField) bottom.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
         [header.topAnchor constraintEqualToAnchor:safe.topAnchor],
         [header.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:LWFilterInset],
         [header.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-LWFilterInset],
-        [self.filter.heightAnchor constraintEqualToConstant:LWFilterHeight],
         [self.grid.topAnchor constraintEqualToAnchor:header.bottomAnchor],
-        [self.grid.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
+        bottom,
         [self.grid.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [self.grid.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor]
     ]];
+    if (self.searchField) {
+        self.grid.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+        /// Both results and the empty state's button remain reachable with the keyboard up.
+        [self.grid.bottomAnchor constraintLessThanOrEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor].active = YES;
+    }
     [self registerForTraitChanges:@[UITraitPreferredContentSizeCategory.class] withAction:@selector(textSizeChanged)];
     [self renderFromTop:NO];
 }
@@ -347,10 +455,51 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     [self renderFromTop:YES];
 }
 
-/// The empty live segment offers a direct route back to the full list.
+/**
+ Return dismisses the keyboard. Results already reflect the latest text.
+ @param textField The search field.
+ @returns `YES` to accept the key.
+ */
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [textField resignFirstResponder];
+    return YES;
+}
+
+/// The empty results button clears the same field as the built-in clear control.
+- (void)clearSearch {
+    self.searchField.text = @"";
+    [self scopeChanged];
+}
+
+/// An explicit All Podcasts request leaves an empty scope and selects the full catalog.
 - (void)showAll {
+    if (self.catalogTab == LWCatalogTabFavorites) {
+        /// The Podcasts tab can still have a detail page on its stack.
+        UINavigationController *stack = (UINavigationController *)self.tabBarController.viewControllers[LWCatalogTabPodcasts];
+        LWCatalogViewController *page = (LWCatalogViewController *)stack.viewControllers.firstObject;
+        [page loadViewIfNeeded];
+        [stack popToRootViewControllerAnimated:NO];
+        if (page.filter.selectedSegmentIndex != LWCatalogScopeAll) [page showAll];
+        LWCrossfade(self.tabBarController.view);
+        self.tabBarController.selectedIndex = LWCatalogTabPodcasts;
+        return;
+    }
     self.filter.selectedSegmentIndex = LWCatalogScopeAll;
     [self scopeChanged];
+}
+
+/// Pending favorites have their own retry. Pull to refresh still requests the public catalog.
+- (void)retryWarning {
+    if (self.favorites.saveError) [self.favorites retry];
+    else [self requestRefresh];
+}
+
+/**
+ Subscription changes can remove the last favorite or arrive while another tab shows its details.
+ @param note Publication from this scene's selection only.
+ */
+- (void)favoritesChanged:(NSNotification *)note {
+    if (self.isViewLoaded && self.catalog.liveChannels) [self renderFromTop:NO];
 }
 
 /// The first retry replaces the empty view with progress. A refresh retains its warning until success.
@@ -379,6 +528,18 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 - (void)loaded:(NSNotification *)note {
     self.failed = self.catalog.lastError != nil || self.users.sessionRecoveryError != nil;
     [self finishAttemptWithFreshCatalog:self.catalog.lastError == nil];
+}
+
+/**
+ Clear the previous listener's warning without announcing a new catalog or retrying artwork.
+ @param note Local sign-out or successful login on the main queue.
+ */
+- (void)listenerChanged:(NSNotification *)note {
+    self.failed = self.users.sessionRecoveryError != nil || self.catalog.lastError != nil;
+    self.retrying = NO;
+    if (!self.isViewLoaded) return;
+    [self.grid.refreshControl endRefreshing];
+    [self renderFromTop:NO];
 }
 
 /**
@@ -418,7 +579,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /**
  Follower changes can reorder the published sections. Listener updates affect only the represented channel.
- @param note Count or subscription change delivered after the model changes.
+ @param note Count change delivered after the model changes.
  */
 - (void)updated:(NSNotification *)note {
     if (!self.isViewLoaded || !self.catalog.liveChannels) return;
@@ -426,7 +587,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
         [self renderFromTop:NO];
         return;
     }
-    /// An absent identifier means the current user's subscriptions changed together.
+    /// An absent identifier invalidates every visible count.
     NSString *identifier = note.userInfo[kUserInfoChannelIdKey];
     [self bindVisibleCellsForIdentifier:identifier];
     if (!identifier || [identifier isEqual:self.details.channelID]) [self updateDetails];
@@ -453,7 +614,8 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// `liveChannels` is `nil` until the first successful fetch, including when no one is streaming.
     BOOL loaded = self.catalog.liveChannels != nil;
     /// The manager owns ordering and playability on both platforms.
-    NSDictionary *sections = loaded ? self.catalog.channelsForCurrentFilterCriteria : nil;
+    NSSet *selection = self.catalogTab == LWCatalogTabFavorites ? self.favorites.channelIDs : nil;
+    NSDictionary *sections = loaded ? [self.catalog channelsMatchingSearchTerm:self.searchField.text favoriteIDs:selection] : nil;
     /// Concatenation keeps the final odd playable item alongside the first offline item.
     NSArray *live = sections[@(LWChannelSectionLive)] ?: @[];
     /// The count always includes both groups regardless of the visible segment.
@@ -461,19 +623,31 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// No total is advertised before the first result.
     NSString *total = loaded ? [NSString localizedStringWithFormat:NSLocalizedString(@"All Podcasts (%ld)", @"Total enabled podcasts"), (long)all.count] : NSLocalizedString(@"All Podcasts", @"Complete catalog");
     /// Structural changes dissolve together. Frequent count updates stay local to the changed cells.
-    NSArray<LWChannel *> *rows = self.filter.selectedSegmentIndex == LWCatalogScopeAll ? all : live;
-    BOOL hideWarning = !(loaded && self.failed);
+    NSArray<LWChannel *> *rows = self.filter && self.filter.selectedSegmentIndex == LWCatalogScopeOnAir ? live : all;
+    /// A failed save takes precedence while both operations are waiting for retry.
+    BOOL saveFailed = self.favorites.saveError != nil;
+    BOOL hideWarning = !(loaded && (self.failed || saveFailed));
+    NSString *explanation = saveFailed ? LWCatalogMessageView.favoriteFailure : NSLocalizedString(@"Couldn’t refresh podcasts.", @"Previous catalog remains available");
     BOOL sameOrder = [self.rows isEqualToArray:rows];
     /// A publication can change artwork URLs even when the podcast order stays the same.
     [self cancelAllPrefetches];
     if (reset || self.warning.hidden != hideWarning || !sameOrder || self.message) {
         [self finishLayoutTransition];
         LWCrossfade(self.view);
-    } else if (![[self.filter titleForSegmentAtIndex:LWCatalogScopeAll] isEqualToString:total]) {
+    } else if (!hideWarning && ![self.warning.configuration.subtitle isEqual:explanation]) {
+        LWCrossfade(self.warning);
+    } else if (self.filter && ![[self.filter titleForSegmentAtIndex:LWCatalogScopeAll] isEqualToString:total]) {
         LWCrossfade(self.filter);
     }
     [self.filter setTitle:total forSegmentAtIndex:LWCatalogScopeAll];
+    self.favoriteHeading.hidden = !rows.count;
+    self.favoriteHeading.accessibilityValue = @(rows.count).stringValue;
+    /// Use a fresh configuration to keep the warning's spoken and visible reasons in sync.
+    UIButtonConfiguration *warning = self.warning.configuration;
+    warning.subtitle = explanation;
+    self.warning.configuration = warning;
     self.warning.hidden = hideWarning;
+    self.warning.enabled = saveFailed ? !self.users.isRecoveringSession : !self.retrying;
     if (reset) {
         self.layoutAnchor = nil;
         self.grid.contentOffset = CGPointZero;
@@ -492,7 +666,13 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// Keep a successful empty list distinct from a failed first request.
     LWCatalogMessage reason = all.count ? LWCatalogMessageNoLive : LWCatalogMessageEmpty;
     if (!loaded) reason = self.failed && !self.retrying ? LWCatalogMessageUnavailable : LWCatalogMessageLoading;
-    self.message = [[LWCatalogMessageView alloc] initWithMessage:reason target:self action:reason == LWCatalogMessageNoLive ? @selector(showAll) : @selector(requestRefresh)];
+    else if (self.catalogTab == LWCatalogTabFavorites) reason = LWCatalogMessageNoFavorites;
+    else if ([self.searchField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) reason = LWCatalogMessageNoResults;
+    /// Only a network or catalog failure needs a new request.
+    SEL action = @selector(requestRefresh);
+    if (reason == LWCatalogMessageNoLive || reason == LWCatalogMessageNoFavorites) action = @selector(showAll);
+    if (reason == LWCatalogMessageNoResults) action = @selector(clearSearch);
+    self.message = [[LWCatalogMessageView alloc] initWithMessage:reason target:self action:action];
     self.message.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.message];
     [NSLayoutConstraint activateConstraints:@[
@@ -564,7 +744,16 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 - (void)configureDetails:(LWPodcastDetailsViewController *)details channel:(LWChannel *)channel {
     details.artworkScale = self.grid.traitCollection.displayScale;
     details.artworkRevision = self.artworkRevision;
-    [details showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel] listen:self.listenAction follow:self.favoriteAction];
+    [details showChannel:channel favorite:[self follows:channel] listen:self.listenAction favorites:self.favorites];
+}
+
+/**
+ Resolves the latest local decision, including for stand-alone read-only catalog previews.
+ @param channel Published podcast at the bound identity.
+ @returns Whether to show and announce the thumb.
+ */
+- (BOOL)follows:(LWChannel *)channel {
+    return self.favorites ? [self.favorites.channelIDs containsObject:channel.channelId] : [self.users.currentUser isSubscribedToChannel:channel];
 }
 
 /// The collection already excludes the landscape safe area. Returns the row width inside both margins.
@@ -647,7 +836,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
     /// The same path may represent a different podcast after a publication.
     LWChannel *channel = self.rows[path.item];
     cell.cover.artwork.pixelLimit = self.artworkPixels;
-    [cell showChannel:channel favorite:[self.users.currentUser isSubscribedToChannel:channel]
+    [cell showChannel:channel favorite:[self follows:channel]
                  list:self.showsList revision:self.artworkRevision];
     [self cancelPrefetchAtIndexPath:path];
 }
@@ -690,6 +879,7 @@ static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// Keep selection transient. Returning from details restores the same collection and filter.
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    [self.searchField resignFirstResponder];
     [collectionView deselectItemAtIndexPath:indexPath animated:NO];
     /// Keep the selected object independent of later index changes.
     LWChannel *channel = self.rows[indexPath.item];

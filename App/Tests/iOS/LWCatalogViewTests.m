@@ -10,6 +10,7 @@
 #import "LWChannel.h"
 #import "LWChannelManager.h"
 #import "LWUserManager.h"
+#import "PFUser+Podlive.h"
 #import "LWArtworkView.h"
 #import "LWArtworkLoader.h"
 
@@ -43,6 +44,8 @@
 /// Retain a token across cancellation to distinguish cancellation from dictionary removal.
 @property (nonatomic, readonly) NSDictionary<NSIndexPath *, id<LWObservedPrefetch>> *prefetches;
 @property (nonatomic, readonly) UISegmentedControl *filter;
+@property (nonatomic, readonly) UISearchTextField *searchField;
+@property (nonatomic, readonly) UILabel *favoriteHeading;
 @property (nonatomic, readonly) UIButton *warning;
 @property (nonatomic, readonly) LWCatalogMessageView *message;
 @property (nonatomic, readonly) NSArray<LWChannel *> *rows;
@@ -58,6 +61,7 @@
 @property (nonatomic, readonly) UITextView *summary;
 @property (nonatomic, readonly) UIStackView *links;
 @property (nonatomic, readonly) UIStackView *actions;
+@property (nonatomic, readonly) UIButton *retry;
 @property (nonatomic, readonly) UILabel *audience;
 @property (nonatomic, readonly) LWPodcastCover *cover;
 @end
@@ -136,8 +140,29 @@
 - (instancetype)initSingleton;
 @end
 
+/// Only the detached preview session allows its current guest to be supplied by the test.
+@protocol LWMutablePreviewSession <NSObject>
+/// A local Parse user whose subscriptions replace those of the previous preview listener.
+@property (nonatomic, strong) PFUser *guest;
+@end
+
+/// Exercise the real favorite field and both retry controls without a Parse transport.
+@interface LWOfflineListener : PFUser
+/// When nonnil, return this error to the save callback.
+@property (nonatomic, strong) NSError *failure;
+@end
+
+@implementation LWOfflineListener
+@synthesize failure;
+- (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
+    block(!self.failure, self.failure);
+}
+@end
+
 /// Keep recovery pending until the test supplies a failure or a refreshed list.
 @interface LWRecoveryUsers : LWUserManager
+/// Optional saved guest for tests that toggle a subscription.
+@property (nonatomic, strong) LWOfflineListener *guest;
 @property (nonatomic, strong) NSError *failure;
 @property (nonatomic) BOOL pending;
 @property (nonatomic) NSInteger attempts;
@@ -146,7 +171,7 @@
 @implementation LWRecoveryUsers
 - (NSError *)sessionRecoveryError { return self.failure; }
 - (BOOL)isRecoveringSession { return self.pending; }
-- (PFUser *)currentUser { return nil; }
+- (PFUser *)currentUser { return self.guest; }
 - (void)retrySessionRecovery {
     self.pending = YES;
     self.attempts++;
@@ -174,7 +199,7 @@
  @param page Expected receiver of the zero-argument action.
  @param event The same event a tap would send.
  */
-- (void)activate:(UIControl *)control page:(LWCatalogViewController *)page event:(UIControlEvents)event {
+- (void)activate:(UIControl *)control page:(UIViewController *)page event:(UIControlEvents)event {
     NSArray *selectors = [control actionsForTarget:page forControlEvent:event];
     XCTAssertEqual(selectors.count, 1u);
     if (selectors.count != 1) return;
@@ -498,7 +523,7 @@
     XCTAssertFalse(cell.cover.disc.hidden);
 }
 
-/// List rows share selection and both action providers with the grid and fit larger text beside the art.
+/// List rows share playback and favorites with the grid and fit larger text beside the art.
 - (void)testListMetadataDynamicTypeAndSelection {
     LWCatalogViewController *page = [self catalog:@"grid"];
     [self toggle:page];
@@ -528,11 +553,11 @@
         XCTAssertEqualObjects(other.audience.text, page.rows[i].audienceText);
         XCTAssertEqual(other.cover.capsule.hidden, !page.rows[i].badgeText.length);
     }
-    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:page];
     page.listenAction = ^UIAction *(LWChannel *channel) {
         return [UIAction actionWithTitle:channel.name image:nil identifier:nil handler:^(UIAction *action) {}];
     };
-    page.favoriteAction = page.listenAction;
+    UITabBarController *tabs = page.catalogTabs;
+    UINavigationController *navigation = (UINavigationController *)tabs.selectedViewController;
     [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:first];
     LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)navigation.topViewController;
     XCTAssertEqualObjects(details.channelID, @"bravo");
@@ -835,6 +860,26 @@
     XCTAssertEqual(refreshes, 1);
 }
 
+/// Signing out dismisses a previous warning before the new guest's catalog request completes.
+- (void)testLogoutClearsPreviousCatalogWarningAndPreservesVisibleRows {
+    LWCatalogViewController *page = [self catalog:@"refresh"];
+    NSArray *rows = page.rows;
+    XCTAssertFalse(page.warning.hidden);
+    XCTAssertNotNil(page.catalog.lastError);
+    id<LWMutablePreviewSession> session = (id<LWMutablePreviewSession>)page.users;
+    session.guest = [[LWOfflineListener alloc] initWithClassName:PFUser.parseClassName];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLogOutNotification object:nil];
+    XCTAssertNil(page.catalog.lastError);
+    XCTAssertTrue(page.warning.hidden);
+    XCTAssertEqualObjects(page.rows, rows);
+    XCTAssertNil(page.message);
+    NSError *offline = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    [page.catalog takeFetchedObjects:nil error:offline];
+    XCTAssertEqual(page.catalog.lastError, offline);
+    XCTAssertFalse(page.warning.hidden);
+    XCTAssertEqualObjects(page.rows, rows);
+}
+
 - (void)testFailedRefreshKeepsPositionAndRetryClearsWarning {
     LWCatalogViewController *page = [self catalog:@"grid"];
     /// A short viewport keeps 240 points within the three-row content extent.
@@ -855,18 +900,150 @@
     XCTAssertEqual(page.grid.contentOffset.y, 240);
 }
 
+/// Each tab keeps its own query and viewport. No system window or keyboard is required.
+- (void)testSearchSpansTheCatalogAndPreservesTabPositions {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    UITabBarController *tabs = page.catalogTabs;
+    UINavigationController *searchStack = (UINavigationController *)tabs.viewControllers[2];
+    LWCatalogViewController *search = (LWCatalogViewController *)searchStack.viewControllers.firstObject;
+    [self selectLive:page];
+    page.view.frame = CGRectMake(0, 0, 393, 210);
+    [page.view layoutIfNeeded];
+    page.grid.contentOffset = CGPointMake(0, 61);
+    tabs.selectedIndex = 2;
+    search.view.frame = page.view.frame;
+    [search.view layoutIfNeeded];
+    XCTAssertEqual(search.rows.count, 8u);
+    XCTAssertNil(search.filter);
+    search.searchField.text = @"DéLTA";
+    [self activate:search.searchField page:search event:UIControlEventEditingChanged];
+    XCTAssertEqual(search.rows.count, 1u);
+    XCTAssertEqual(search.rows.firstObject, [page.catalog loadedChannelWithId:@"delta"]);
+    search.searchField.text = @"STUDIO";
+    [self activate:search.searchField page:search event:UIControlEventEditingChanged];
+    XCTAssertEqualObjects(search.rows, @[page.rows.firstObject]);
+    search.searchField.text = @"absent";
+    [self activate:search.searchField page:search event:UIControlEventEditingChanged];
+    XCTAssertEqual(search.rows.count, 0u);
+    UIStackView *empty = (UIStackView *)search.message.subviews.firstObject;
+    [self activate:(UIButton *)empty.arrangedSubviews.lastObject page:search event:UIControlEventTouchUpInside];
+    XCTAssertEqual(search.searchField.text.length, 0u);
+    XCTAssertEqual(search.rows.count, 8u);
+    XCTAssertNil(search.message);
+    search.searchField.text = @"a";
+    [self activate:search.searchField page:search event:UIControlEventEditingChanged];
+    [search.view layoutIfNeeded];
+    search.grid.contentOffset = CGPointMake(0, 39);
+    tabs.selectedIndex = 0;
+    XCTAssertEqual(page.filter.selectedSegmentIndex, 0);
+    XCTAssertEqual(page.rows.count, 5u);
+    XCTAssertEqual(page.grid.contentOffset.y, 61);
+    tabs.selectedIndex = 2;
+    XCTAssertEqualObjects(search.searchField.text, @"a");
+    XCTAssertEqual(search.grid.contentOffset.y, 39);
+}
+
+/// The same failure reaches each open tab and the detail page. Retrying preserves the choice.
+- (void)testFavoriteSaveFailureAndRetrySynchronizeDetailsAndTabs {
+    LWCatalogViewController *fixture = [self catalog:@"grid"];
+    LWRecoveryUsers *users = [[LWRecoveryUsers alloc] initSingleton];
+    users.guest = [[LWOfflineListener alloc] initWithClassName:PFUser.parseClassName];
+    users.guest.objectId = @"local";
+    users.guest.failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:users defaults:nil refresh:^{
+        XCTFail(@"Retrying favorites must not refresh the catalog.");
+    }];
+    UITabBarController *tabs = page.catalogTabs;
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
+    UINavigationController *second = (UINavigationController *)tabs.viewControllers[1];
+    LWCatalogViewController *saved = (LWCatalogViewController *)second.viewControllers.firstObject;
+    [saved loadViewIfNeeded];
+    [page loadViewIfNeeded];
+    [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
+    XCTAssertFalse(details.retry.hidden);
+    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertFalse(saved.warning.hidden);
+    XCTAssertEqualObjects(page.warning.configuration.subtitle, details.retry.configuration.subtitle);
+    XCTAssertEqualObjects(saved.rows, @[page.rows.firstObject]);
+    [self activate:details.retry page:details event:UIControlEventTouchUpInside];
+    XCTAssertFalse(details.retry.hidden);
+    XCTAssertFalse(page.warning.hidden);
+    users.guest.failure = nil;
+    [self activate:saved.warning page:saved event:UIControlEventTouchUpInside];
+    XCTAssertTrue(details.retry.hidden);
+    XCTAssertTrue(page.warning.hidden);
+    XCTAssertTrue(saved.warning.hidden);
+    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertTrue([users.guest isSubscribedToChannel:page.rows.firstObject]);
+    XCTAssertFalse(saved.favorites.hasPendingChanges);
+}
+
+/// The thumb remains available on an offline podcast, including after the last removal.
+- (void)testDetailsAndTabsShareFavoritesThroughLastRemoval {
+    LWCatalogViewController *page = [self catalog:@"grid"];
+    UITabBarController *tabs = page.catalogTabs;
+    UINavigationController *stack = (UINavigationController *)tabs.viewControllers[1];
+    LWCatalogViewController *saved = (LWCatalogViewController *)stack.viewControllers.firstObject;
+    [saved loadViewIfNeeded];
+    XCTAssertEqual(saved.favorites, page.favorites);
+    XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"3");
+    XCTAssertNil(stack.tabBarItem.badgeValue);
+    [page.favorites toggleChannel:[page.catalog loadedChannelWithId:@"bravo"]];
+    [page.favorites toggleChannel:[page.catalog loadedChannelWithId:@"golf"]];
+    LWChannel *show = [page.catalog loadedChannelWithId:@"foxtrot"];
+    XCTAssertEqualObjects(saved.rows, @[show]);
+    tabs.selectedIndex = 1;
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    [saved.grid.delegate collectionView:saved.grid didSelectItemAtIndexPath:first];
+    LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
+    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
+    XCTAssertTrue(details.cover.disc.hidden);
+    XCTAssertTrue(saved.favoriteHeading.hidden);
+    XCTAssertEqual(saved.rows.count, 0u);
+    XCTAssertEqual(tabs.selectedIndex, 1u);
+    XCTAssertTrue(stack.tabBarItem.enabled);
+    XCTAssertNotNil(saved.message);
+    XCTAssertTrue(details.retry.hidden);
+    XCTAssertEqual(stack.topViewController, details);
+    show.followerCount = 91;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:nil userInfo:@{kUserInfoChannelIdKey:show.channelId}];
+    XCTAssertTrue([details.audience.text containsString:@"91"]);
+    XCTAssertTrue(details.cover.disc.hidden);
+    [self activate:(UIButton *)details.actions.arrangedSubviews.lastObject page:details event:UIControlEventTouchUpInside];
+    XCTAssertEqualObjects(saved.rows, @[show]);
+    XCTAssertEqualObjects(saved.favoriteHeading.accessibilityValue, @"1");
+    XCTAssertFalse(details.cover.disc.hidden);
+    XCTAssertEqual(show.followerCount, 91);
+    LWPodcastCell *cell = LWPodcastCell.new;
+    NSIndexPath *position = [NSIndexPath indexPathForItem:[page.rows indexOfObject:show] inSection:0];
+    [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:position];
+    XCTAssertFalse(cell.cover.disc.hidden);
+    [page.favorites toggleChannel:show];
+    XCTAssertTrue(details.cover.disc.hidden);
+    [stack popToRootViewControllerAnimated:NO];
+    UIStackView *empty = (UIStackView *)saved.message.subviews.firstObject;
+    [self activate:(UIButton *)empty.arrangedSubviews.lastObject page:saved event:UIControlEventTouchUpInside];
+    XCTAssertEqual(tabs.selectedIndex, 0u);
+    XCTAssertEqual(page.rows.count, 8u);
+}
+
 - (void)testDetailsStayBoundAsShowLeavesTheLiveFilter {
     LWCatalogViewController *page = [self catalog:@"grid"];
     [self selectLive:page];
-    UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:page];
     page.listenAction = ^UIAction *(LWChannel *channel) {
         return [UIAction actionWithTitle:channel.name image:nil identifier:nil handler:^(UIAction *action) {}];
     };
+    UITabBarController *tabs = page.catalogTabs;
+    UINavigationController *navigation = (UINavigationController *)tabs.viewControllers.firstObject;
     [page.grid.delegate collectionView:page.grid didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
     LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)navigation.topViewController;
     XCTAssertEqualObjects(details.channelID, @"bravo");
     XCTAssertTrue([details.cover.marks containsString:@"Live"]);
-    XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
     XCTAssertEqual(details.links.arrangedSubviews.count, 5u);
     XCTAssertGreaterThan(details.summary.text.length, 800u);
     for (UITextView *field in @[details.name, details.creator, details.summary]) {
@@ -890,7 +1067,9 @@
     XCTAssertEqual(navigation.topViewController, details);
     XCTAssertTrue([details.cover.marks containsString:@"Online"]);
     XCTAssertTrue([details.audience.text containsString:@"27"]);
-    XCTAssertTrue(details.actions.hidden);
+    XCTAssertFalse(details.actions.hidden);
+    XCTAssertEqual(details.actions.arrangedSubviews.count, 1u);
+    XCTAssertFalse(details.cover.disc.hidden);
     XCTAssertTrue(details.creator.hidden);
     XCTAssertTrue(details.summary.hidden);
     XCTAssertTrue(details.links.hidden);

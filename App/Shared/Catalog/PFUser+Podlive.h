@@ -5,7 +5,7 @@
 
 @import ParseCore;
 
-@class LWChannel;
+@class LWChannel, LWUserManager;
 
 @interface PFUser (Podlive)
 
@@ -17,3 +17,40 @@
 - (void)toggleSubscriptionForChannel:(LWChannel *_Nonnull)channel;
 
 @end
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Main queue notification. Read the posting `LWPodcastFavorites` for selection and save status.
+FOUNDATION_EXPORT NSNotificationName const LWPodcastFavoritesDidChangeNotification;
+
+/// Shared favorite selection for the catalog, details and player. Use on the main queue.
+@interface LWPodcastFavorites : NSObject
+
+/**
+ Observes identity changes without reading Parse before the scene configures it.
+ @param users Owner of the current listener and first guest save.
+ @param defaults Stores pending choices by saved user ID. Pass `nil` for an in-memory preview.
+ @returns A shared selection, initially empty until `reload` or a session notification.
+ */
+- (instancetype)initWithUsers:(LWUserManager *)users defaults:(nullable NSUserDefaults *)defaults;
+- (instancetype)init NS_UNAVAILABLE;
+
+/// Latest selection, including unsaved edits. An empty set means no current favorites.
+@property (nonatomic, copy, readonly) NSSet<NSString *> *channelIDs;
+/// Failure awaiting retry, including failure to obtain a guest ID. Otherwise `nil`.
+@property (nonatomic, readonly, nullable) NSError *saveError;
+/// True while at least one selection still needs confirmation. Initially false.
+@property (nonatomic, readonly) BOOL hasPendingChanges;
+
+/// Reads the current listener, overlays local edits and resumes interrupted work after launch.
+- (void)reload;
+/**
+ Reverses the latest choice immediately and sends changes in order as soon as the listener has an ID.
+ @param channel Podcast from any catalog surface. Missing identifiers and absent listeners are ignored.
+ */
+- (void)toggleChannel:(LWChannel *)channel;
+/// Retries the failed write or the guest's first save. Tapping again during a request has no effect.
+- (void)retry;
+
+@end
+NS_ASSUME_NONNULL_END

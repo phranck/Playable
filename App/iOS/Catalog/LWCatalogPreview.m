@@ -21,6 +21,20 @@
 - (instancetype)initSingleton;
 @end
 
+/// Preview changes use Parse's in-memory field operations without sending anything to a backend.
+@interface LWPreviewGuest : PFUser
+@end
+
+@implementation LWPreviewGuest
+/**
+ Ends the fixture write synchronously. Local fields already reflect the requested membership.
+ @param block Receives a successful save without a network request.
+ */
+- (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
+    if (block) block(YES, nil);
+}
+@end
+
 /// Exposes only the local subscription field read by the catalog.
 @interface LWPreviewUsers : LWUserManager
 /// A local Parse object. No save or fetch is performed.
@@ -115,7 +129,8 @@ static NSArray<PFObject *> *LWPreviewRows(BOOL offline) {
     /// Reuse the subscription implementation without touching `PFUser.currentUser`.
     LWPreviewUsers *users = [[LWPreviewUsers alloc] initSingleton];
     catalog.users = users;
-    users.guest = [[PFUser alloc] initWithClassName:PFUser.parseClassName];
+    users.guest = [[LWPreviewGuest alloc] initWithClassName:PFUser.parseClassName];
+    users.guest.objectId = NSUUID.UUID.UUIDString;
     users.guest[kChannelsKeyPath] = @[@"bravo", @"golf", @"foxtrot"];
     /// Retrying succeeds with a populated local catalog, including after a simulated first failure.
     NSArray *rows = LWPreviewRows([mode isEqual:@"offline"]);

@@ -19,6 +19,24 @@ typedef void (^LWResetPasswordSuccessHandler)(void);
 typedef void (^LWResetPasswordFailureHandler)(NSError *error);
 
 
+#if TARGET_OS_IOS
+/**
+ A Parse operation that can write the current listener back to disk.
+ @param done Call once on the main queue after the last SDK callback, including on failure.
+ */
+typedef void (^LWSessionOperation)(dispatch_block_t done);
+
+/// Parse can publish a replacement instance before delivering the automatic guest's save callback.
+typedef NS_ENUM(NSInteger, LWGuestContinuation) {
+    /// A different listener must start with its own selection.
+    LWGuestContinuationNone,
+    /// The anonymous ID matches, but the save has not confirmed the replacement yet.
+    LWGuestContinuationPending,
+    /// The same guest has a server ID and can receive its pending choices.
+    LWGuestContinuationConfirmed
+};
+#endif
+
 @interface LWUserManager : NSObject
 
 + (instancetype)sharedManager;
@@ -38,9 +56,41 @@ typedef void (^LWResetPasswordFailureHandler)(NSError *error);
  leaves the saved guest available to load the public catalog.
  */
 - (void)prepareSessionWithCompletion:(LWSessionHandler)completion;
+#if TARGET_OS_IOS
+/**
+ Serializes writes to the current Parse user with guest creation and account changes on the main queue.
+ Use the login, signup and logout methods below directly from the account forms. They already enter
+ this queue. A custom write must check its intended listener when it starts. Never wait for another
+ queued operation inside this block.
+ @param operation Starts when the previous SDK operation has delivered its final callback.
+ */
+- (void)performSessionOperation:(LWSessionOperation)operation;
+#endif
+/// Explicitly saves an anonymous listener and associates its installation. Startup uses `prepareSessionWithCompletion:`.
 - (void)saveAnonymousUser;
+/**
+ Registers the active guest in place. On iPhone, the guest may receive a new instance before signup starts.
+ @param username Requested account name.
+ @param password Account password.
+ @param email Address for account recovery.
+ @param success Receives the registered listener with the guest's favorites.
+ @param failure Receives Parse's registration error.
+ */
 - (void)signupInBackgroundWithUsername:(NSString *)username password:(NSString *)password email:(NSString *)email success:(LWSignUpSuccessHandler)success failure:(LWSignUpFailureHandler)failure;
+/**
+ Signs in to an existing account. On iPhone, observe `LWLogInSuccessNotification` to reload its own favorites.
+ @param username Existing account name.
+ @param password Account password.
+ @param success Receives the signed-in listener on the main queue.
+ @param failure Receives Parse's login error.
+ */
 - (void)loginInBackgroundWithUsername:(NSString *)username password:(NSString *)password success:(LWLoginSuccessHandler)success failure:(LWLoginFailureHandler)failure;
+/**
+ On iPhone, a local logout starts a guest even if revoking the old token fails.
+ Observe `LWLogOutNotification` for immediate local removal of the old favorites. The completion
+ can arrive while the guest is still saving. Observe the session recovery notifications for that result.
+ @param completion Receives the original Parse logout error, including a failed revocation.
+ */
 - (void)logOutInBackgroundWithCompletion:(LWLogoutHandler)completion;
 - (void)resetPasswordForEmail:(NSString *)email success:(LWResetPasswordSuccessHandler)success failure:(LWResetPasswordFailureHandler)failure;
 - (void)deleteAccountWithCompletion:(LWDeleteAccountResultHandler)completion;
@@ -77,6 +127,16 @@ typedef void (^LWResetPasswordFailureHandler)(NSError *error);
 
 // MARK: - User Content
 
+
+#if TARGET_OS_IOS
+/**
+ Checks whether an automatic guest save connects two listener instances.
+ @param local The original guest without a server ID.
+ @param current The current listener, which can change before the save callback arrives.
+ @return Only a confirmed continuation permits transferring pending favorite choices.
+ */
+- (LWGuestContinuation)continuationFromGuest:(nullable PFUser *)local toUser:(nullable PFUser *)current;
+#endif
 
 /// The user whose subscriptions the catalog currently shows, including an automatic guest.
 @property (nullable, nonatomic, readonly) PFUser *currentUser;

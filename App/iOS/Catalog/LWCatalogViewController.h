@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannelManager, LWUserManager, LWChannel;
+@class LWChannelManager, LWUserManager, LWChannel, LWPodcastFavorites;
 
 /// Shared iPhone transition policy. The destination is always committed synchronously.
 typedef NS_ENUM(NSInteger, LWViewMotion) {
@@ -57,8 +57,14 @@ typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
 
 /// Optional playback action for playable channels. Defaults to `nil` until the scene supplies a player.
 @property (nonatomic, copy, nullable) LWPodcastActionProvider listenAction;
-/// Optional subscription action. Defaults to `nil` while favorites are read-only.
-@property (nonatomic, copy, nullable) LWPodcastActionProvider favoriteAction;
+/// Shared main queue selection and save result for this tab and the player. Installed by `catalogTabs`.
+@property (nonatomic, readonly, nullable) LWPodcastFavorites *favorites;
+
+/**
+ Installs this page and two independent navigation stacks over the same session and catalog.
+ @returns The scene root. Create it once before displaying the catalog.
+ */
+- (UITabBarController *)catalogTabs;
 
 /// Ends a pending attempt if session preparation fails before the catalog can publish a result.
 - (void)loadingFailed;

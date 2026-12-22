@@ -22,6 +22,14 @@ static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSe
 
 @interface LWChannelManager ()
 @property (nonatomic, assign, getter=isFetching) BOOL fetching;
+/// Only this listener's rejected token can trigger recovery for the pending request.
+@property (nullable, nonatomic, strong) PFUser *fetchListener;
+#if TARGET_OS_IOS
+/// The latest listener has requested a refresh while a different listener's request is in flight.
+@property (nonatomic) BOOL needsListenerRefresh;
+/// An earlier failure is visible only to the listener who requested that catalog.
+@property (nullable, nonatomic, weak) PFUser *failedListener;
+#endif
 @property (nonatomic, strong) NSMutableArray<LWCatalogResultHandler> *pendingFetchCompletions;
 @property (nullable, nonatomic, strong) NSError *lastError;
 @property (nonatomic) BOOL subscribed;
@@ -134,6 +142,9 @@ LW_SINGLETON(sharedManager)
 }
 
 - (void)stopListening {
+#if TARGET_OS_IOS
+    self.needsListenerRefresh = NO;
+#endif
     self.needsCatchUp = NO;
     // An outstanding response must not schedule another request after the scene disconnects.
     for (NSMutableDictionary *updates in self.pendingUpdates.allValues) {
@@ -277,52 +288,46 @@ LW_SINGLETON(sharedManager)
 }
 
 - (NSDictionary<NSNumber *,NSArray<LWChannel *> *> *_Nullable)channelsForCurrentFilterCriteria {
+    /// An absent listener in the subscribed scope has an empty list.
+    NSSet *favorites = self.channelFilterCriteria == LWChannelFilterCriteriaSubscribed
+        ? [NSSet setWithArray:self.userManager.currentUser.channelIds ?: @[]] : nil;
+    return [self channelsMatchingSearchTerm:self.searchTerm favoriteIDs:favorites];
+}
+
+/**
+ Normalizes both the Mac toolbar and independent search fields before matching.
+ @param term Raw input, possibly `nil`.
+ @returns A fragment without surrounding whitespace, or `nil` to clear the filter.
+ */
+static NSString *LWSearchFragment(NSString *term) {
+    /// A blank query has the same scope as a cleared field.
+    NSString *trimmed = [term stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return trimmed.length ? trimmed : nil;
+}
+
+- (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)channelsMatchingSearchTerm:(NSString *)term favoriteIDs:(NSSet<NSString *> *)favoriteIDs {
+    /// Both sections share one predicate, independent of the active Mac toolbar.
+    NSString *fragment = LWSearchFragment(term);
+    if (!fragment && !favoriteIDs) {
+        return @{@(LWChannelSectionLive): self.liveChannels ?: @[], @(LWChannelSectionOffline): self.offlineChannels ?: @[]};
+    }
+    /// Match the two fields a podcast can identify itself by. Parse can return null for either.
+    NSPredicate *matches = [NSPredicate predicateWithBlock:^BOOL(LWChannel *channel, NSDictionary *bindings) {
+        if (favoriteIDs && ![favoriteIDs containsObject:channel.channelId]) return NO;
+        if (!fragment) return YES;
+        for (id field in @[channel.name ?: NSNull.null, channel.creator ?: NSNull.null]) {
+            if ([field isKindOfClass:NSString.class] && [(NSString *)field rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
+        }
+        return NO;
+    }];
     return @{
-        @(LWChannelSectionLive):    [self visibleChannelsFrom:self.liveChannels],
-        @(LWChannelSectionOffline): [self visibleChannelsFrom:self.offlineChannels]
+        @(LWChannelSectionLive): [self.liveChannels filteredArrayUsingPredicate:matches] ?: @[],
+        @(LWChannelSectionOffline): [self.offlineChannels filteredArrayUsingPredicate:matches] ?: @[]
     };
 }
 
 - (LWUserManager *)userManager {
     return LWUserManager.sharedManager;
-}
-
-- (NSArray<LWChannel *> *)visibleChannelsFrom:(NSArray<LWChannel *> *)channels {
-    let visibleChannels = NSMutableArray.new;
-
-    for (LWChannel *theChannel in channels) {
-        if (self.channelFilterCriteria == LWChannelFilterCriteriaSubscribed && ![self.userManager.currentUser isSubscribedToChannel:theChannel]) {
-            continue;
-        }
-
-        if (![self channelMatchesSearchTerm:theChannel]) {
-            continue;
-        }
-
-        [visibleChannels addObject:theChannel];
-    }
-
-    return [NSArray arrayWithArray:visibleChannels];
-}
-
-// Name and creator are the two fields a grid item puts on screen, so they are the two worth
-// searching. A Parse field is absent or NSNull rather than an empty string when it was never filled.
-- (BOOL)channelMatchesSearchTerm:(LWChannel *)channel {
-    if (self.searchTerm.length == 0) {
-        return YES;
-    }
-
-    for (id field in @[ channel.name ?: NSNull.null, channel.creator ?: NSNull.null ]) {
-        if (![field isKindOfClass:NSString.class]) {
-            continue;
-        }
-
-        if ([(NSString *)field rangeOfString:self.searchTerm options:kSearchCompareOptions].location != NSNotFound) {
-            return YES;
-        }
-    }
-
-    return NO;
 }
 
 - (void)loadChannelWithId:(NSString *)channelId completion:(LWChannelHandler)completion {
@@ -374,8 +379,8 @@ LW_SINGLETON(sharedManager)
 // spaces, a trailing space, or the same text arriving twice. Those are turned away here so the grid
 // is not rebuilt for a result that has not changed.
 - (void)setSearchTerm:(NSString *)searchTerm {
-    let trimmedTerm = [searchTerm stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    NSString *newTerm = (trimmedTerm.length > 0 ? trimmedTerm : nil);
+    /// Repeated edits to surrounding whitespace leave the toolbar result unchanged.
+    NSString *newTerm = LWSearchFragment(searchTerm);
 
     if (newTerm == _searchTerm || [newTerm isEqualToString:_searchTerm]) {
         return;
@@ -411,8 +416,14 @@ LW_SINGLETON(sharedManager)
         return;
     }
     if (completion) [self.pendingFetchCompletions addObject:[completion copy]];
-    if (self.isFetching) return;
+    if (self.isFetching) {
+#if TARGET_OS_IOS
+        if (self.fetchListener != self.userManager.currentUser) self.needsListenerRefresh = YES;
+#endif
+        return;
+    }
     self.fetching = YES;
+    self.fetchListener = self.userManager.currentUser;
 
     // Parse answers on the main thread, and turning several hundred objects into channels there stalls
     // the interface, so the work moves off it and the completions are called where the callers already
@@ -438,6 +449,14 @@ LW_SINGLETON(sharedManager)
     }
     let sorted = [self sortedChannels:channels];
     dispatch_block_t publish = ^{
+#if TARGET_OS_IOS
+        // The listener can change even after the response arrives, while the rows are sorted.
+        if (self.isFetching && self.fetchListener != self.userManager.currentUser) {
+            [self finishLoadingWithError:nil discarded:YES];
+            return;
+        }
+        self.needsListenerRefresh = NO;
+#endif
         if (!error) {
             // Count updates often repeat the displayed state. Only schedule a follow-up for
             // those repetitions if they conflict with the snapshot.
@@ -456,7 +475,7 @@ LW_SINGLETON(sharedManager)
             if (self.catchingUp) [self catchUpWithFetchedObjects:objects];
             [self publishChannels:reorder ? [self sortedChannels:sorted] : sorted];
         }
-        [self finishLoadingWithError:error];
+        [self finishLoadingWithError:error discarded:NO];
     };
     if (NSThread.isMainThread) publish();
     else dispatch_async(dispatch_get_main_queue(), publish);
@@ -493,16 +512,46 @@ LW_SINGLETON(sharedManager)
     self.offlineChannels = offlineChannels.copy;
 }
 
-- (void)finishLoadingWithError:(NSError *)error {
-    NSArray<LWCatalogResultHandler> *waiting = self.pendingFetchCompletions.copy;
-    [self.pendingFetchCompletions removeAllObjects];
+#if TARGET_OS_IOS
+/// The root can ask for the last result before Parse is configured on the first launch.
+- (NSError *)lastError {
+    return _lastError && self.failedListener && self.failedListener == self.userManager.currentUser ? _lastError : nil;
+}
+#endif
+
+/**
+ Completes all callers together or carries them into one requested refresh for the next listener.
+ @param error The current request's error, or `nil` after success or cancellation.
+ @param discarded A different listener owns the scene. The old result must never reach the views.
+ */
+- (void)finishLoadingWithError:(NSError *)error discarded:(BOOL)discarded {
     self.triggeringUpdate = nil;
     [self.pendingUpdates removeAllObjects];
     self.fetching = NO;
     self.catchingUp = NO;
+    /// An expired token only belongs to its sender.
+    BOOL sameListener = !self.fetchListener || self.fetchListener == self.userManager.currentUser;
+    self.fetchListener = nil;
     self.lastError = error;
-    let recovering = error && [self.userManager recoverFromInvalidSessionError:error];
-    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self];
+#if TARGET_OS_IOS
+    self.failedListener = error ? self.userManager.currentUser : nil;
+    if (discarded) {
+        /// Session recovery owns the next foreground load. A stale reply alone never requests one.
+        BOOL refresh = (self.needsListenerRefresh || self.needsCatchUp) &&
+            !self.userManager.isRecoveringSession && !self.userManager.sessionRecoveryError;
+        self.needsListenerRefresh = NO;
+        self.needsCatchUp = NO;
+        if (refresh) {
+            [self catchUp];
+            return;
+        }
+    }
+#endif
+    /// Observers can start another request synchronously while handling this result.
+    NSArray<LWCatalogResultHandler> *waiting = self.pendingFetchCompletions.copy;
+    [self.pendingFetchCompletions removeAllObjects];
+    let recovering = error && sameListener && [self.userManager recoverFromInvalidSessionError:error];
+    if (!discarded) [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self];
     for (LWCatalogResultHandler completion in waiting) {
         completion(error);
     }

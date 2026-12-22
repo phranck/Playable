@@ -10,9 +10,10 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
- The physical iPhone preview requires exactly one production entry under `Backends` in both
- Debug and Release. Its `ParseServerUrl` must be `https://parse-server.podlive.eu/parse`.
- Simulator previews and automated tests stay offline.
+ On iPhone, `Backends` must contain exactly one entry. The standard `work.layered.playable-ios`
+ app requires `https://parse-server.podlive.eu/parse` in Debug and Release. Only the Debug preview
+ with `work.layered.playable-ios.staging` accepts `https://parse-server-staging.podlive.eu/parse`.
+ A missing or mismatched entry leaves the app offline. Simulator previews and tests stay offline.
 
  The Mac uses two entries.
  On the Mac, Debug talks to staging and Release talks to production. An optimized build meant
@@ -45,7 +46,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its address, with the `/parse` mount on the end, as Parse.plist carries it.
 @property (class, nonatomic, readonly, nullable) NSString *serverUrl;
 
-/// Only Mac Debug and Mac builds with `PODLIVE_STAGING` select staging. Offline builds can return `NO`.
+/// `YES` for the configured iPhone Debug preview, Mac Debug or Mac builds with `PODLIVE_STAGING`.
 @property (class, nonatomic, readonly) BOOL isStaging;
 
 @end
