@@ -10,6 +10,7 @@
 #import "LWAirPlayReceiver.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWChannel.h"
+#import "LWChannelManager.h"
 #import "NSUserDefaults+Podlive.h"
 
 #import "NSApplication+Tools.h"
@@ -68,7 +69,34 @@ LW_SINGLETON(sharedInstance)
     return NO;
 }
 
-- (void)setupPlayerWithChannel:(nonnull LWChannel *)channel {
+/// Name and cover come from here, so the bar and Control Center show what the grid shows.
+- (LWChannel *)currentPodcast {
+    return [LWChannelManager.sharedManager podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
+}
+
+/// Whether something plays or is about to, which is when the play button offers to pause.
+- (BOOL)isSounding {
+    return (self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting);
+}
+
+/**
+ Decides which registration a request for a podcast is about.
+
+ @param podcast A podcast from the catalog, or a single registration, which is always its own answer.
+ @return The connected registration whilst it can be heard or nothing else of the podcast is on air, and
+         the one to listen to otherwise.
+ */
+- (LWChannel *)registrationToPlayOfPodcast:(LWChannel *)podcast {
+    let connected = [podcast memberWithId:self.currentChannel.channelId];
+    if (connected && (self.isSounding || connected.isLive || !podcast.isLive)) {
+        return connected;
+    }
+
+    return podcast.playbackChannel;
+}
+
+- (void)setupPlayerWithChannel:(nonnull LWChannel *)podcast {
+    let channel = [self registrationToPlayOfPodcast:podcast];
     if (![self canPlayChannel:channel]) {
         return;
     }

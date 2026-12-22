@@ -13,7 +13,7 @@
 
     [self enumerateKeysAndObjectsUsingBlock:^(NSNumber *sectionNumber, NSOrderedSet<LWChannel *> *sectionChannels, BOOL *stop) {
         [sectionChannels enumerateObjectsUsingBlock:^(LWChannel *theChannel, NSUInteger idx, BOOL *stop) {
-            if ([theChannel.channelId isEqualToString:channelId]) {
+            if ([theChannel memberWithId:channelId]) {
                 _indexPath = [NSIndexPath indexPathForItem:idx inSection:sectionNumber.integerValue];
                 *stop = YES;
             }

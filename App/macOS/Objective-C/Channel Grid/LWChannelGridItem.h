@@ -16,4 +16,8 @@
 @property (nonatomic, weak) id<LWChannelGridItemDelegate> delegate;
 @property (nonatomic, strong) LWChannel *channel;
 
+/// The registration whose name and cover the item was given. It differs from the leader of `channel` once
+/// another registration has taken the lead, which is when the item has to be written again.
+@property (nullable, nonatomic, readonly) LWChannel *shownLeader;
+
 @end

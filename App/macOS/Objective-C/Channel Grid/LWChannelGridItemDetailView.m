@@ -26,6 +26,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
 
 @interface LWChannelGridItemDetailView ()
+@property (nullable, nonatomic, weak) LWChannel *shownLeader;
 @property (nonatomic, strong) NSView *contentClip;
 @property (nonatomic, strong) NSView *container;
 @property (nonatomic, readonly) NSEdgeInsets containerEdgeInset;
@@ -69,7 +70,14 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
     // LWChannelGridViewController binds this view to the layout every time it hands one out, and the
     // binding keeps the layout observing a view that is on its way back into the reuse pool.
     [self unbind:LWSelectedItemFrameKeyPath];
+    [self removeContents];
 
+    self.delegate = nil;
+    self.selectedItemFrame = NSZeroRect;
+}
+
+/// Takes out everything `setupUI` builds, so it can be built for another podcast or another text.
+- (void)removeContents {
     [self.coverart removeFromSuperview];
     self.coverart = nil;
 
@@ -96,9 +104,6 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
     [self.contentClip removeFromSuperview];
     self.contentClip = nil;
-
-    self.delegate = nil;
-    self.selectedItemFrame = NSZeroRect;
 }
 
 - (void)setupUI {
@@ -315,7 +320,10 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
 - (void)setChannel:(LWChannel *)channel {
     _channel = channel;
+    self.shownLeader = channel.leader;
 
+    // An open panel is written again when another registration of its podcast takes the lead.
+    [self removeContents];
     [self setupUI];
     [self setupConstraints];
     [self setNeedsDisplay:YES];

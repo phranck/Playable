@@ -11,6 +11,7 @@
 
 #import "LWPrivateInterfaces.h"
 #import "LWChannel.h"
+#import "LWPodcastCard.h"
 #import "LWNowPlayingCoverLoader.h"
 #import "LWNowPlayingOutput.h"
 #import "LWPlaybackSession_Private.h"
@@ -33,11 +34,14 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
 @interface LWFixtureChannel : LWChannel
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, copy) NSString *artist;
+/// Off air unless a test says otherwise.
+@property (nonatomic) LWChannelState broadcast;
 @end
 @implementation LWFixtureChannel
 - (NSString *)channelId { return self.identifier; }
 - (NSString *)name { return self.identifier; }
 - (NSString *)creator { return self.artist; }
+- (LWChannelState)state { return self.broadcast; }
 - (NSURL *)streamURL { return [NSURL URLWithString:LWFixtureStream]; }
 - (NSURL *)feedURL { return nil; }
 - (NSURL *)coverartURL { return nil; }
@@ -202,6 +206,34 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
     [self playPodcast];
     [self report:LWAudioStreamStatusFailed];
     [self assertCleared];
+}
+
+// MARK: - A podcast with several registrations
+
+/// The podcast is started where it is on air, and paused and resumed there, whatever its other registration does.
+- (void)testAPodcastPlaysTheRegistrationOnAirAndStaysWithIt {
+    LWFixtureChannel *first = [self podcast], *second = [self podcast];
+    second.broadcast = LWChannelStateLive;
+    LWPodcastCard *card = [[LWPodcastCard alloc] initWithMembers:@[first, second] identifier:first.channelId];
+
+    [self.player setupPlayerWithChannel:card];
+    XCTAssertEqual(self.player.currentChannel, second);
+    [self report:LWAudioStreamStatusPlaying];
+
+    first.broadcast = LWChannelStateLive;
+    [card membersDidChange];
+    [self.player setupPlayerWithChannel:card];
+    XCTAssertEqual(self.player.status, LWPlayerStatusPaused);
+    [self.player setupPlayerWithChannel:card];
+    XCTAssertEqual(self.player.status, LWPlayerStatusWaiting);
+    XCTAssertEqual(self.player.currentChannel, second);
+
+    // Paused, and meanwhile the broadcast went on through the other registration alone.
+    [self.player setupPlayerWithChannel:card];
+    second.broadcast = LWChannelStateOffline;
+    [card membersDidChange];
+    [self.player setupPlayerWithChannel:card];
+    XCTAssertEqual(self.player.currentChannel, first);
 }
 
 // MARK: - What the keys do

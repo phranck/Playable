@@ -149,6 +149,8 @@ static NSString *const kTestChannelId = @"podlive-tests-listener-count";
     [grid setupNotifications];
     let existing = [self fetchedChannelInState:@"offline" listeners:0];
     existing.objectId = @"existing";
+    // The same name would make both one podcast.
+    existing[LWChannelFieldName] = @"Podlive Tests Existing";
     [manager takeFetchedObjects:@[ existing ] error:nil];
     [grid setValue:manager.channelsForCurrentFilterCriteria forKey:@"channels"];
     let inserted = [self keyValueObservingExpectationForObject:grid keyPath:@"channels" handler:^BOOL(id object, NSDictionary *change) {

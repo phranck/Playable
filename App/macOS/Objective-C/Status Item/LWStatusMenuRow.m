@@ -256,7 +256,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
 // Nothing is fetched. The manager has already put the figure into the channel by the time this arrives,
 // exactly as it does for the grid, so the label is written again and that is all.
 - (void)handleListenerCountUpdatedNotification:(NSNotification *)note {
-    if (![self.channel.channelId isEqualToString:note.userInfo[kUserInfoChannelIdKey]]) {
+    if (![self.channel memberWithId:note.userInfo[kUserInfoChannelIdKey]]) {
         return;
     }
 

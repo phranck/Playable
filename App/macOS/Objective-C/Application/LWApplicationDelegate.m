@@ -670,7 +670,19 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
             return;
         }
 
-        [LWPlayer.sharedInstance setupPlayerWithChannel:channel];
+        // A podcast that is already playing goes on playing, whichever of its registrations was named.
+        // Handed to the player, the request would pause it.
+        let player = LWPlayer.sharedInstance;
+        let podcast = [LWChannelManager.sharedManager podcastWithId:channelId] ?: channel;
+        let sounding = (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting);
+        if (sounding && [podcast memberWithId:player.currentChannel.channelId]) {
+            return;
+        }
+
+        // The named registration is off air whilst another one of the podcast is on, so that one is meant.
+        // Where none is known to be on air, the named one is tried, because a notification can be ahead of
+        // the list.
+        [player setupPlayerWithChannel:(podcast.isLive && !channel.isLive ? podcast : channel)];
     }];
 }
 

@@ -219,14 +219,14 @@ static const BOOL kGridItemOffersSharing = NO;
 
 - (void)performPlayPauseButtonOnState:(NSNotification *)note {
     LWChannel *playingChannel = note.userInfo[kUserInfoPlayingChannelKey];
-    if ([playingChannel isEqual:self.channel]) {
+    if ([self.channel memberWithId:playingChannel.channelId]) {
         self.playPauseButton.state = NSControlStateValueOn;
     }
 }
 
 - (void)performPlayPauseButtonOffState:(NSNotification *)note {
     LWChannel *playingChannel = note.userInfo[kUserInfoPlayingChannelKey];
-    if ([playingChannel isEqual:self.channel]) {
+    if ([self.channel memberWithId:playingChannel.channelId]) {
         self.playPauseButton.state = NSControlStateValueOff;
     }
 }
@@ -234,11 +234,12 @@ static const BOOL kGridItemOffersSharing = NO;
 - (void)handlePlayerDidChangedChannelNotification:(NSNotification *)note {
     LWChannel *playingChannel = note.userInfo[kUserInfoPlayingChannelKey];
     LWChannel *replacedChannel = note.userInfo[kUserInfoReplacedChannelKey];
-    if ([replacedChannel isEqual:self.channel]) {
-        self.playPauseButton.state = NSControlStateValueOff;
-    }
-    else if([playingChannel isEqual:self.channel]) {
+    // The new one first, because one registration of a podcast can take over from another.
+    if ([self.channel memberWithId:playingChannel.channelId]) {
         self.playPauseButton.state = NSControlStateValueOn;
+    }
+    else if ([self.channel memberWithId:replacedChannel.channelId]) {
+        self.playPauseButton.state = NSControlStateValueOff;
     }
 }
 

@@ -7,6 +7,7 @@
 
 @interface LWPlayerView ()
 
+/// The registration that plays. Its podcast supplies the name and the cover.
 @property (nonatomic, strong) LWChannel *channel;
 
 @end

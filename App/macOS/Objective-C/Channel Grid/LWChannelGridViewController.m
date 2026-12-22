@@ -141,6 +141,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 - (void)setupNotifications {
     let nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(showFirstCatalog:) name:LWCatalogDidFinishLoadingNotification object:LWChannelManager.sharedManager];
+    [nc addObserver:self selector:@selector(handleCatalogDidRegroupNotification:)              name:LWCatalogDidRegroupNotification object:LWChannelManager.sharedManager];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:LWPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handleChannelFollowerCountUpdatedNotification:)   name:LWChannelFollowerCountUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:LWDidChangeChannelFilterCriteriaNotification object:nil];
@@ -398,6 +399,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 // the list it was noted against has moved on since.
 - (void)finishShowingAChange {
     self.showingAChange = NO;
+    [self refreshShownPodcasts];
 
     if (!self.changeWaiting) {
         return;
@@ -410,6 +412,56 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
         @strongify(self);
         [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
     }];
+}
+
+/**
+ Writes again whatever is on screen for a podcast that stayed where it is but changed underneath.
+
+ The difference between two lists goes by identifier, so it leaves alone a podcast that gained or lost a
+ registration, and one whose name and cover now come from another registration.
+ */
+- (void)refreshShownPodcasts {
+    for (NSNumber *section in self.channels) {
+        [self.channels[section] enumerateObjectsUsingBlock:^(LWChannel *channel, NSUInteger index, BOOL *stop) {
+            let item = (LWChannelGridItem *)[self.collectionView itemAtIndexPath:[NSIndexPath indexPathForItem:index inSection:section.integerValue]];
+            if (item && (item.channel != channel || item.shownLeader != channel.leader)) {
+                [self showChannel:channel onItem:item];
+            }
+        }];
+    }
+
+    let openIndexPath = ((LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout).selectedIndexPath;
+    let channels = self.channels[@(openIndexPath.section)];
+    if (!openIndexPath || openIndexPath.item >= channels.count) {
+        return;
+    }
+
+    let channel = channels[openIndexPath.item];
+    let detailView = (LWChannelGridItemDetailView *)[self.collectionView supplementaryViewForElementKind:LWCollectionElementKindItemDetail atIndexPath:openIndexPath];
+    if (![detailView isKindOfClass:LWChannelGridItemDetailView.class]) {
+        return;
+    }
+
+    // The panel holds its podcast weakly, so nothing there means it was replaced by its group. A panel that
+    // shows a different podcast belongs to a row on the move and is left alone.
+    let samePodcast = (!detailView.channel || [detailView.channel isEqual:channel]);
+    if (samePodcast && (detailView.channel != channel || detailView.shownLeader != channel.leader)) {
+        detailView.channel = channel;
+    }
+}
+
+/**
+ Gives an item its podcast, cover included.
+
+ @param channel The podcast to show.
+ @param item    The item standing at its place.
+ */
+- (void)showChannel:(LWChannel *)channel onItem:(LWChannelGridItem *)item {
+    item.channel = channel;
+    [item.imageView setCoverOfChannel:channel
+                              drawnAt:kGridItemWidth
+                          placeholder:NSImage.channelPlaceholder
+                             animated:YES];
 }
 
 // The places amongst these that lie in one section.
@@ -763,7 +815,11 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
             void (^disableHandler)(void) = ^{
                 @strongify(self);
                 let player = LWPlayer.sharedInstance;
-                if ([player.currentChannel isEqual:theChannel] && !theChannel.isLive) {
+
+                // The registration that plays, not its podcast: another one of it can be on air, and one
+                // that ends beside the playing one is no reason to stop.
+                let registration = [theChannel memberWithId:theChannelId];
+                if (registration && [player.currentChannel isEqual:registration] && !registration.isLive) {
                     [player stop];
                 }
 
@@ -813,10 +869,38 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
         @strongify(self);
         if (itemsToMove.count == 0 && itemsToDelete.count == 0 && itemsToInsert.count == 0) {
+            // One follower can be enough for another registration to take the lead.
+            [self refreshShownPodcasts];
             return;
         }
 
         [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
+    }];
+}
+
+/**
+ Shows which registrations form one podcast after the server's corrections changed that.
+
+ An open panel stays open where no row moves. Where one does, it closes first, as it does for every other
+ change of the list.
+
+ @param note Posted by the shared manager on the main queue.
+ */
+- (void)handleCatalogDidRegroupNotification:(NSNotification *)note {
+    if (!self.channels) {
+        return;
+    }
+
+    @weakify(self);
+    [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
+        @strongify(self);
+        if (itemsToMove.count == 0 && itemsToDelete.count == 0 && itemsToInsert.count == 0) {
+            self.channels = LWChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+            [self refreshShownPodcasts];
+            return;
+        }
+
+        [self handleDidChangeChannelFilterCriteriaNotification:note];
     }];
 }
 
@@ -976,16 +1060,12 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     let theChannel = [self.channels[@(indexPath.section)] objectAtIndex:indexPath.item];
 
     let item = (LWChannelGridItem *)[collectionView makeItemWithIdentifier:kItemIdentifier forIndexPath:indexPath];
-    item.channel = theChannel;
     item.delegate = self;
 
     // Built with no size at all where its arrival is still to come. Hiding it afterwards is too late:
     // the grid builds an item on its next pass and would draw it once at full size before anything
     // could reach it.
-    [item.imageView setCoverOfChannel:theChannel
-                              drawnAt:kGridItemWidth
-                          placeholder:NSImage.channelPlaceholder
-                             animated:YES];
+    [self showChannel:theChannel onItem:item];
 
     return item;
 }

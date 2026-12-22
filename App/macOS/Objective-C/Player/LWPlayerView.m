@@ -7,6 +7,7 @@
 #import "LWSpectrumView.h"
 #import "LWPlayerView_Private.h"
 #import "LWChannel.h"
+#import "LWChannelManager.h"
 #import "LWPlayerPlayPauseButton.h"
 #import "LWPlayerStopButton.h"
 #import "LWPlayerVolumeControl.h"
@@ -59,6 +60,9 @@ static const BOOL kPlayerOffersAirPlay = YES;
 @property (nonatomic) LWPlayerVolumeControl *volumeControl;
 @property (nonatomic) LWPlayerAirPlayControl *airPlayControl;
 @property (nonatomic) NSView *tintWash;
+
+/// The registration whose name and cover stand on the bar, which another one of the podcast can replace.
+@property (nullable, nonatomic, weak) LWChannel *shownLeader;
 
 // One of the two is in force at any moment: the title ends at the analyser whilst it is shown, and at
 // the play button whilst it is not.
@@ -294,6 +298,8 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [nc addObserver:self selector:@selector(handlePlayerDidStopPlayingNotification:)            name:LWPlayerDidStopPlayingNotification object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidChangedChannelNotification:)         name:LWPlayerDidChangedChannelNotification object:nil];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelListenerCountUpdated:) name:LWPushNotificationChannelListenerCountUpdated object:nil];
+    [nc addObserver:self selector:@selector(handlePodcastChangedNotification:)                 name:LWCatalogDidRegroupNotification object:nil];
+    [nc addObserver:self selector:@selector(handlePodcastChangedNotification:)                 name:LWChannelFollowerCountUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangePlayerTintNotification:)            name:LWDidChangePlayerTintNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeSpectrumStyleNotification:)          name:LWDidChangeSpectrumStyleNotification object:nil];
 }
@@ -454,6 +460,13 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [self.listenerTextField setStringValue:[self listenerCountTextForCount:listenerCount] animated:YES];
 }
 
+// The playing registration stays what it is. Only the one that names the podcast may have changed.
+- (void)handlePodcastChangedNotification:(NSNotification *)note {
+    if (self.channel && self.podcast.leader != self.shownLeader) {
+        [self showPodcast];
+    }
+}
+
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
@@ -471,14 +484,35 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     _channel = channel;
 
     self.timeTextField.stringValue = @"00:00:00";
-    [self.titleLabel setStringValue:(self.channel.name ?: @"") animated:YES];
+    [self showPodcast];
+
+    @weakify(self);
+    [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
+        if (!error) {
+            @strongify(self);
+            self.channel.listenerCount = [object[LWChannelFieldListenerCount] integerValue];
+            [self.listenerTextField setStringValue:[self listenerCountTextForCount:self.channel.listenerCount] animated:YES];
+        }
+    }];
+}
+
+/// What plays, as the grid shows it. The registration itself where the list does not hold it.
+- (LWChannel *)podcast {
+    return [LWChannelManager.sharedManager podcastWithId:self.channel.channelId] ?: self.channel;
+}
+
+/// Puts the name and the cover of the podcast on the bar.
+- (void)showPodcast {
+    let podcast = self.podcast;
+    self.shownLeader = podcast.leader;
+    [self.titleLabel setStringValue:(podcast.name ?: @"") animated:YES];
 
     // Inset by the same margin at the top and the bottom of the bar, which is what its constraints say.
     let coverEdge = kLWPlayerViewHeight - 2 * kPlayerCoverartMargin;
 
     @weakify(self);
     let request = [self.coverart beginCoverRequest];
-    [NSImage loadCoverOfChannel:self.channel
+    [NSImage loadCoverOfChannel:podcast
                         drawnAt:coverEdge
                placeholderImage:NSImage.channelPlaceholder
                 prefetchHandler:^(NSImage *cachedImage) {
@@ -494,14 +528,6 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
                     [self.coverart crossfadeToImage:fetchedImage completion:nil];
                     [LWPlayerTint.sharedTint takeColorFromCover:fetchedImage];
                 }];
-
-    [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
-        if (!error) {
-            @strongify(self);
-            self.channel.listenerCount = [object[LWChannelFieldListenerCount] integerValue];
-            [self.listenerTextField setStringValue:[self listenerCountTextForCount:self.channel.listenerCount] animated:YES];
-        }
-    }];
 }
 
 // Everything in the bar takes the one foreground colour, which follows the appearance and the colour

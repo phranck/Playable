@@ -26,7 +26,7 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
 @property (nonatomic, assign) BOOL listening;
 
 /**
- The state each channel was last announced in.
+ The state each registration was last reported in.
 
  Two things report the same change, a silent push and a LiveQuery update, and this is what keeps them
  from saying it twice: the second one finds the state already recorded and stops.
@@ -146,10 +146,24 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
         return NO;
     }
 
-    // A podcast somebody follows is announced by the backend, and saying it again here would show it
-    // twice.
-    let channel = [LWChannelManager.sharedManager loadedChannelWithId:channelId];
-    if (channel && [PFUser.currentUser isSubscribedToChannel:channel]) {
+    // Another registration of the same podcast has already reported this broadcast.
+    let podcast = [LWChannelManager.sharedManager podcastWithId:channelId];
+    for (LWChannel *member in podcast.members) {
+        if ([member.channelId isEqualToString:channelId]) {
+            continue;
+        }
+
+        let seen = self.seenStates[member.channelId];
+        let memberState = (seen ? (LWChannelState)seen.integerValue : member.state);
+        if (memberState == state || memberState == LWChannelStateLive) {
+            return NO;
+        }
+    }
+
+    // The backend announces the registration that is stored, and saying it again here would show it twice.
+    // It sends nothing for the other registrations of the same podcast.
+    let registration = [podcast memberWithId:channelId];
+    if (registration && [PFUser.currentUser isSubscribedToChannel:registration]) {
         return NO;
     }
 
@@ -162,8 +176,18 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
 
 // MARK: - Announcing
 
-- (void)announceChannel:(LWChannel *)channel inState:(LWChannelState)state {
-    let announcement = NSUserDefaults.standardUserDefaults.otherLiveAnnouncement;
+/**
+ Shows the notification and plays its sound, as far as the settings ask for either.
+
+ @param registration The registration that went live, which is what a click on the notification plays.
+ @param state        Preshow or live.
+ */
+- (void)announceChannel:(LWChannel *)registration inState:(LWChannelState)state {
+    // Named as the grid shows it, and followed where any of its registrations is.
+    let channel = [LWChannelManager.sharedManager podcastWithId:registration.channelId] ?: registration;
+    let scope = ([PFUser.currentUser isSubscribedToChannel:channel] ? LWLiveAnnouncementScopeFollowed : LWLiveAnnouncementScopeOther);
+    let defaults = NSUserDefaults.standardUserDefaults;
+    let announcement = (scope == LWLiveAnnouncementScopeFollowed ? defaults.followedLiveAnnouncement : defaults.otherLiveAnnouncement);
     if (announcement == LWLiveAnnouncementNone) {
         return;
     }
@@ -175,7 +199,7 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
 
     // Shaped like the backend's own payload, nested key and all, because clicking a notification
     // reaches for the channel under that key and a flatter one is one it cannot find.
-    content.userInfo = @{ kRemoteNotificationPayloadKey: @{ kUserInfoChannelIdKey: channel.channelId } };
+    content.userInfo = @{ kRemoteNotificationPayloadKey: @{ kUserInfoChannelIdKey: registration.channelId } };
 
     // Nothing is asked for, and the chosen sound is played beside the notification instead, because
     // which sound a notification names is what macOS decides for itself. Issue #16 holds those
@@ -194,21 +218,21 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
     }];
 
     if (announcement == LWLiveAnnouncementWithSound) {
-        [self playSound];
+        [self playSoundForScope:scope];
     }
 }
 
 // Only where the system would sound a notification of its own. Podlive's notification sound switched
 // off in System Settings is a request for silence, and swapping one sound for another is not a way
 // round it.
-- (void)playSound {
+- (void)playSoundForScope:(LWLiveAnnouncementScope)scope {
     [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         if (settings.soundSetting != UNNotificationSettingEnabled) {
             return;
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{
-            [[LWNotificationSound selectedSoundForScope:LWLiveAnnouncementScopeOther] play];
+            [[LWNotificationSound selectedSoundForScope:scope] play];
         });
     }];
 }
