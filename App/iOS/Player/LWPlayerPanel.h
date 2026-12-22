@@ -15,6 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
  @param panel Full transport that follows the same decoded images as this compact panel.
  */
 - (void)mirrorArtworkIn:(UIImageView *)destination panel:(LWPlayerPanel *)panel;
+/// Optional full-screen observer. Receives the accepted cover color only in Dynamic mode, otherwise `nil`.
+@property (nonatomic, copy, nullable) void (^dynamicBackgroundChanged)(UIColor *_Nullable color);
 /// Maximum intrinsic height with the full analyzer in place.
 @property (class, nonatomic, readonly) CGFloat expandedHeight;
 /**

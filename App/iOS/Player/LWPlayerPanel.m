@@ -305,6 +305,8 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     /// Missing artwork and a new installation both use the standard grouped surface.
     LWSettingsPlayerColor mode = self.preferences.playerColor;
     UIColor *background = mode == LWSettingsPlayerColorDynamic ? self.coverColor : nil;
+    /// Notify the full background before substituting the neutral or system panel color.
+    if (self.dynamicBackgroundChanged) self.dynamicBackgroundChanged(background);
     if (mode == LWSettingsPlayerColorSystem) background = UIColor.systemBlueColor;
     /// Resolve the accent for this view so its controls follow Light, Dark and Increase Contrast.
     UIColor *ink = UIColor.labelColor;

@@ -4,8 +4,6 @@ NSNotificationName const LWSettingsAppearanceDidChangeNotification = @"LWSetting
 
 /// UIKit stores Auto as the unspecified interface style.
 static NSString *const LWInterfaceStyleKey = @"InterfaceStyle";
-/// The app switcher preference only describes artwork.
-static NSString *const LWGrayscaleCoversKey = @"GrayscaleCoversInAppSwitcher";
 /// Player background and controls have independent choices.
 static NSString *const LWPlayerColorKey = @"PlayerTintMode";
 /// A missing flag leaves labels and symbols neutral.
@@ -46,14 +44,6 @@ static NSString *const LWEnglish = @"en";
     if (style == self.interfaceStyle) return;
     if (style != UIUserInterfaceStyleLight && style != UIUserInterfaceStyleDark && style != UIUserInterfaceStyleUnspecified) return;
     [self storeAppearanceValue:@(style) forKey:LWInterfaceStyleKey];
-}
-
-- (BOOL)grayscaleCovers {
-    return [self.defaults boolForKey:LWGrayscaleCoversKey];
-}
-
-- (void)setGrayscaleCovers:(BOOL)grayscaleCovers {
-    if (grayscaleCovers != self.grayscaleCovers) [self storeAppearanceValue:@(grayscaleCovers) forKey:LWGrayscaleCoversKey];
 }
 
 - (LWSettingsPlayerColor)playerColor {

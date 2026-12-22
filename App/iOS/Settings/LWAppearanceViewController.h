@@ -3,7 +3,7 @@
 NS_ASSUME_NONNULL_BEGIN
 @class LWSettingsPreferences;
 
-/// Graphical choices for appearance, inactive covers and player colors, plus the shared analyzer switch.
+/// Graphical choices for appearance, player colors and controls, plus the shared analyzer switch.
 @interface LWAppearanceViewController : UIViewController
 /**
  Opens the page with the current selections.

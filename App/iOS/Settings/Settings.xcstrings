@@ -97,18 +97,6 @@
         }
       }
     },
-    "Color" : {
-      "comment" : "Keep cover colors",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Farbig"
-          }
-        }
-      }
-    },
     "Controls" : {
       "comment" : "Player text and symbols",
       "extractionState" : "manual",
@@ -177,30 +165,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "English"
-          }
-        }
-      }
-    },
-    "Grayscale" : {
-      "comment" : "Desaturate covers",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Graustufen"
-          }
-        }
-      }
-    },
-    "Inactive App" : {
-      "comment" : "App switcher preview",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Inaktive App"
           }
         }
       }
@@ -345,18 +309,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Erscheinungsbild"
-          }
-        }
-      }
-    },
-    "This is how covers appear in the App Switcher." : {
-      "comment" : "Only cover art changes",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "So erscheinen die Cover im App-Umschalter."
           }
         }
       }

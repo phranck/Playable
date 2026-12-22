@@ -39,8 +39,6 @@ FOUNDATION_EXPORT NSNotificationName const LWSettingsAppearanceDidChangeNotifica
 @property (nonatomic, strong, readonly) NSUserDefaults *defaults;
 /// Auto follows iOS through UIUserInterfaceStyleUnspecified.
 @property (nonatomic) UIUserInterfaceStyle interfaceStyle;
-/// Only cover art in the app switcher can become grayscale. Defaults to NO.
-@property (nonatomic) BOOL grayscaleCovers;
 /// Defaults to LWSettingsPlayerColorNone.
 @property (nonatomic) LWSettingsPlayerColor playerColor;
 /// Text and symbols are neutral by default.

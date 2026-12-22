@@ -4,7 +4,6 @@
 #import "LWAppearanceViewController.h"
 #import "LWLanguageViewController.h"
 #import "LWCatalogViewController.h"
-#import "LWArtworkView.h"
 #import "LWUserManager.h"
 #import "LWAccountSession.h"
 #import "PFUser+Podlive.h"
@@ -72,8 +71,8 @@
 
 /// The test checks the override in the suite's persistent domain, excluding inherited languages.
 static NSString *const LWLanguageOverride = @"AppleLanguages";
-/// Three theme choices, two cover modes, three player colors and two foreground modes.
-static const NSUInteger LWPreviewCount = 10;
+/// Three theme choices, three player colors and two foreground modes.
+static const NSUInteger LWPreviewCount = 8;
 
 /// Every test owns a unique suite. No window, app delegate, account or audio service is needed.
 @interface LWSettingsTests : XCTestCase
@@ -103,7 +102,6 @@ static const NSUInteger LWPreviewCount = 10;
 /// The example in the mockup has a dynamic player. A new installation starts with no tint.
 - (void)testMacDefaultsOnFirstLaunch {
     XCTAssertEqual(self.preferences.interfaceStyle, UIUserInterfaceStyleUnspecified);
-    XCTAssertFalse(self.preferences.grayscaleCovers);
     XCTAssertEqual(self.preferences.playerColor, LWSettingsPlayerColorNone);
     XCTAssertFalse(self.preferences.tintsPlayerDecorations);
     XCTAssertTrue(self.preferences.defaults.showsSpectrumAnalyzer);
@@ -118,17 +116,13 @@ static const NSUInteger LWPreviewCount = 10;
         self.preferences.interfaceStyle = style.integerValue;
         for (NSNumber *color in @[@(LWSettingsPlayerColorDynamic), @(LWSettingsPlayerColorSystem), @(LWSettingsPlayerColorNone)]) {
             self.preferences.playerColor = color.integerValue;
-            for (NSNumber *gray in @[@YES, @NO]) {
-                self.preferences.grayscaleCovers = gray.boolValue;
-                for (NSNumber *tinted in @[@YES, @NO]) {
-                    self.preferences.tintsPlayerDecorations = tinted.boolValue;
-                    LWSettingsPreferences *fresh = [self reopen];
-                    XCTAssertEqual(fresh.interfaceStyle, style.integerValue);
-                    XCTAssertEqual(fresh.playerColor, color.integerValue);
-                    XCTAssertEqual(fresh.grayscaleCovers, gray.boolValue);
-                    XCTAssertEqual(fresh.tintsPlayerDecorations, tinted.boolValue);
-                    XCTAssertTrue(fresh.defaults.showsSpectrumAnalyzer);
-                }
+            for (NSNumber *tinted in @[@YES, @NO]) {
+                self.preferences.tintsPlayerDecorations = tinted.boolValue;
+                LWSettingsPreferences *fresh = [self reopen];
+                XCTAssertEqual(fresh.interfaceStyle, style.integerValue);
+                XCTAssertEqual(fresh.playerColor, color.integerValue);
+                XCTAssertEqual(fresh.tintsPlayerDecorations, tinted.boolValue);
+                XCTAssertTrue(fresh.defaults.showsSpectrumAnalyzer);
             }
         }
     }
@@ -217,14 +211,14 @@ static const NSUInteger LWPreviewCount = 10;
     [invocation invokeWithTarget:page];
 }
 
-/// Validate all ten preview bindings, including Auto at the end of the first row.
+/// Validate each preview binding, including Auto at the end of the first row.
 - (void)testGraphicalChoicesUpdateSelectionAndStoredValues {
     LWAppearanceViewController *page = [[LWAppearanceViewController alloc] initWithPreferences:self.preferences];
     NSMutableArray<UIControl *> *controls = NSMutableArray.new;
     [self collectControlsIn:page.view target:page into:controls];
     XCTAssertEqual(controls.count, LWPreviewCount + 1);
     if (controls.count != LWPreviewCount + 1) return;
-    NSArray *initial = @[@NO, @NO, @YES, @YES, @NO, @YES, @NO, @NO, @YES, @NO];
+    NSArray *initial = @[@NO, @NO, @YES, @YES, @NO, @NO, @YES, @NO];
     for (NSUInteger index = 0; index < LWPreviewCount; index++) {
         UIControl *control = controls[index];
         XCTAssertEqual(control.selected, [initial[index] boolValue]);
@@ -245,7 +239,7 @@ static const NSUInteger LWPreviewCount = 10;
         XCTAssertEqual(selected, 1U);
         LWSettingsPreferences *stored = [self reopen];
         NSArray *matches = @[@(stored.interfaceStyle == UIUserInterfaceStyleLight), @(stored.interfaceStyle == UIUserInterfaceStyleDark),
-                             @(stored.interfaceStyle == UIUserInterfaceStyleUnspecified), @(!stored.grayscaleCovers), @(stored.grayscaleCovers),
+                             @(stored.interfaceStyle == UIUserInterfaceStyleUnspecified),
                              @(stored.playerColor == LWSettingsPlayerColorNone), @(stored.playerColor == LWSettingsPlayerColorDynamic),
                              @(stored.playerColor == LWSettingsPlayerColorSystem), @(!stored.tintsPlayerDecorations), @(stored.tintsPlayerDecorations)];
         XCTAssertTrue([matches[index] boolValue]);
@@ -364,40 +358,6 @@ static const NSUInteger LWPreviewCount = 10;
     XCTAssertTrue([root.sheet isKindOfClass:UINavigationController.class]);
     XCTAssertEqual(root.sheet.overrideUserInterfaceStyle, UIUserInterfaceStyleDark);
     XCTAssertTrue([((UINavigationController *)root.sheet).topViewController isKindOfClass:LWSettingsViewController.class]);
-}
-
-/// The switcher gets a monochrome copy. Badges and the original used for player colors stay intact.
-- (void)testSwitcherIsolatesArtworkAndRestoresLateImages {
-    /// The same saturated image in a sibling makes an accidental whole-view conversion observable.
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)];
-    UIImage *red = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [UIColor.redColor setFill];
-        [context fillRect:renderer.format.bounds];
-    }];
-    UIView *container = UIView.new;
-    LWArtworkView *cover = [[LWArtworkView alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
-    UIImageView *badge = [[UIImageView alloc] initWithImage:red];
-    [container addSubview:cover];
-    [container addSubview:badge];
-    cover.image = red;
-    [LWArtworkView setGrayscalePreview:YES inView:container];
-    /// A second request before foregrounding must reuse the snapshot.
-    [LWArtworkView setGrayscalePreview:YES inView:container];
-    XCTAssertEqual(cover.subviews.count, 1U);
-    UIImageView *overlay = (UIImageView *)cover.subviews.lastObject;
-    XCTAssertTrue(CGRectEqualToRect(overlay.frame, cover.bounds));
-    XCTAssertEqual(CGColorSpaceGetModel(CGImageGetColorSpace(overlay.image.CGImage)), kCGColorSpaceModelMonochrome);
-    XCTAssertEqual(cover.image, red);
-    XCTAssertEqual(badge.image, red);
-    XCTAssertEqual(badge.subviews.count, 0U);
-    cover.image = nil;
-    XCTAssertNil(overlay.image);
-    cover.image = red;
-    XCTAssertNotNil(overlay.image);
-    XCTAssertNotEqual(overlay.image, red);
-    [LWArtworkView setGrayscalePreview:NO inView:container];
-    XCTAssertNil(overlay.superview);
-    XCTAssertEqual(cover.image, red);
 }
 
 /// Every tab and its Settings row use one account. A new identity updates the open row.

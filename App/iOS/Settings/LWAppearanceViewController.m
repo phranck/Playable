@@ -5,8 +5,6 @@
 typedef NS_ENUM(NSInteger, LWPreviewGroup) {
     /// A light, dark or split window.
     LWPreviewStyle,
-    /// A row of covers in the app switcher.
-    LWPreviewCovers,
     /// A player with a neutral, dynamic or system background.
     LWPreviewPlayer,
     /// Neutral or tinted text and symbols on the same player.
@@ -116,7 +114,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
 }
 
 /**
- Paints a window with space for the cover samples.
+ Paints the light or dark window used by the theme choices.
  @param dark The preview can deliberately differ from the surrounding sheet.
  */
 - (void)drawWindowDark:(BOOL)dark {
@@ -125,18 +123,6 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     const CGFloat radius = 3;
     LWFillPreview(window, radius, [UIColor colorWithWhite:dark ? 0.2 : 1 alpha:1]);
     LWFillPreview(titleBar, radius, [UIColor colorWithWhite:dark ? 0.29 : 0.76 alpha:1]);
-}
-
-/// The grayscale example changes only the covers inside the window.
-- (void)drawCovers {
-    NSArray<UIColor *> *colors = self.value ? @[UIColor.systemGrayColor, UIColor.systemGray2Color, UIColor.systemGray3Color]
-                                           : @[UIColor.systemRedColor, UIColor.systemTealColor, UIColor.systemYellowColor];
-    const CGRect firstCover = {{22.5, 25.5}, {9, 9}};
-    const CGFloat pitch = 11;
-    const CGFloat radius = 2;
-    for (NSUInteger index = 0; index < colors.count; index++) {
-        LWFillPreview(CGRectOffset(firstCover, pitch * index, 0), radius, colors[index]);
-    }
 }
 
 /**
@@ -171,9 +157,8 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     const CGRect ring = {CGPointZero, LWPreviewSize};
     const CGFloat radius = 6;
     LWFillPreview(CGRectInset(ring, LWRingWidth, LWRingWidth), radius, [UIColor colorWithWhite:dark ? 0.12 : 0.87 alpha:1]);
-    if (self.group == LWPreviewStyle || self.group == LWPreviewCovers) {
+    if (self.group == LWPreviewStyle) {
         [self drawWindowDark:dark];
-        if (self.group == LWPreviewCovers) [self drawCovers];
     } else {
         [self drawPlayerDark:dark];
     }
@@ -240,11 +225,6 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
                        titles:@[LWSettingsText(@"Light", @"Light interface"), LWSettingsText(@"Dark", @"Dark interface"), LWSettingsText(@"Auto", @"Follow iOS")]
                        values:@[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark), @(UIUserInterfaceStyleUnspecified)]]
         footer:LWSettingsText(@"Auto follows your iOS appearance setting.", @"Automatic appearance")]];
-    [sections addArrangedSubview:[self section:LWSettingsText(@"Inactive App", @"App switcher preview")
-        control:[self choices:LWPreviewCovers selected:self.preferences.grayscaleCovers
-                       titles:@[LWSettingsText(@"Color", @"Keep cover colors"), LWSettingsText(@"Grayscale", @"Desaturate covers")]
-                       values:@[@NO, @YES]]
-        footer:LWSettingsText(@"This is how covers appear in the App Switcher.", @"Only cover art changes")]];
     [sections addArrangedSubview:[self section:LWSettingsText(@"Player Color", @"Player background")
         control:[self choices:LWPreviewPlayer selected:self.preferences.playerColor
                        titles:@[LWSettingsText(@"None", @"Neutral player"), LWSettingsText(@"Dynamic", @"Color from cover art"),
@@ -349,7 +329,6 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
             self.preferences.interfaceStyle = choice.value;
             sheet.overrideUserInterfaceStyle = self.preferences.interfaceStyle;
             break;
-        case LWPreviewCovers: self.preferences.grayscaleCovers = choice.value; break;
         case LWPreviewPlayer: self.preferences.playerColor = choice.value; break;
         case LWPreviewControls: self.preferences.tintsPlayerDecorations = choice.value; break;
     }
