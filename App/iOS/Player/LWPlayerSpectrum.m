@@ -29,6 +29,8 @@ static const NSTimeInterval LWReadingLifetime = 0.15;
 static const CGFloat LWCornerShare = 0.25;
 /// Peak marks use the stronger foreground, as in the Mac player.
 static const CGFloat LWBarAlpha = 0.7;
+/// Both ends of the centered gradient reach half opacity at full excursion.
+static const CGFloat LWCenteredOuterAlpha = 0.5;
 /// A silent frame still has a visible baseline.
 static const CGFloat LWMinimumBar = 2;
 /// The small meter fits within the standard touch area.
@@ -288,10 +290,10 @@ static CGFloat LWAdvanceBar(LWBarMotion *motion, CGFloat level, NSNumber *sample
  */
 - (void)drawRect:(CGRect)dirtyRect {
     if (!self.bands.count || CGRectIsEmpty(self.bounds)) return;
-    /// Both styles use the same tint at maximum excursion, resolved on each redraw.
-    UIColor *barColor = [self.tintColor colorWithAlphaComponent:LWBarAlpha];
     /// All centered bars share one clip so their heights only reveal more of the gradient.
     UIBezierPath *centeredBars = self.style == LWSpectrumStyleFromTheMiddle ? UIBezierPath.bezierPath : nil;
+    /// The current tint supplies the gradient endpoints or the uniform fill beneath peak marks.
+    UIColor *barColor = [self.tintColor colorWithAlphaComponent:centeredBars ? LWCenteredOuterAlpha : LWBarAlpha];
     for (NSUInteger index = 0; index < self.bands.count; index++) {
         /// The bar and its mark share the same horizontal edges even at fractional widths.
         CGRect column = [self columnAtIndex:index];
