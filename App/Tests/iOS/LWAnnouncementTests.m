@@ -314,6 +314,54 @@
     }
 }
 
+/**
+ Delivers a broadcast push to the open app.
+ @param state New state named by the backend.
+ @param responder Decides through the announcer.
+ @returns How the system would show it.
+ */
+- (UNNotificationPresentationOptions)push:(LWChannelState)state responder:(LWNotificationResponder *)responder {
+    LWNotificationChoice *choice = [self choice:UNNotificationDefaultActionIdentifier date:NSDate.date sound:UNNotificationSound.defaultSound];
+    UNMutableNotificationContent *content = choice.notification.request.content.mutableCopy;
+    content.userInfo = @{kRemoteNotificationPayloadKey: @{
+        kUserInfoChannelIdKey: self.show.channelId, kUserInfoChannelStateKey: [LWChannel stateStringForChannelState:state]
+    }};
+    choice.notification.request = [UNNotificationRequest requestWithIdentifier:@"push" content:content trigger:nil];
+    __block UNNotificationPresentationOptions shown = UNNotificationPresentationOptionNone;
+    [responder userNotificationCenter:(id)self.center willPresentNotification:(id)choice.notification
+                withCompletionHandler:^(UNNotificationPresentationOptions options) { shown = options; }];
+    return shown;
+}
+
+/// The catalog and the backend report the same broadcast, in either order and repeatedly.
+- (void)testPushInTheOpenAppIsShownOncePerState {
+    self.users.listener.loaded = @[self.show.channelId];
+    [self.favorites reload];
+    [self loadCatalog];
+    LWNotificationResponder *responder = LWNotificationResponder.new;
+    responder.announcer = self.announcer;
+    UNNotificationPresentationOptions audible = UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList
+        | UNNotificationPresentationOptionSound;
+    [self report:LWChannelStatePreshow channel:self.show];
+    XCTAssertEqual([self push:LWChannelStatePreshow responder:responder], audible);
+    XCTAssertEqual([self push:LWChannelStatePreshow responder:responder], UNNotificationPresentationOptionNone);
+    XCTAssertEqual([self push:LWChannelStateLive responder:responder], audible);
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual([self push:LWChannelStateLive responder:responder], UNNotificationPresentationOptionNone);
+    XCTAssertEqual(self.center.requests.count, 0U);
+    [self report:LWChannelStateOffline channel:self.show];
+    XCTAssertEqual([self push:LWChannelStateLive responder:responder], audible);
+}
+
+/// Permission can be granted long after launch, and the registration must not wait for the next one.
+- (void)testAnsweredPermissionIsReported {
+    XCTestExpectation *answered = [self expectationWithDescription:@"Answer reported"];
+    self.announcer.didAnswerPermission = ^{ [answered fulfill]; };
+    [self.favorites reload];
+    [self.favorites toggleChannel:self.show];
+    [self waitForExpectations:@[answered] timeout:1];
+}
+
 /// Both callbacks of a cold launch can deliver the same response, in either order.
 - (void)testSelectionOpensOnceAndWaitsForAWindow {
     LWNotificationResponder *responder = LWNotificationResponder.new;

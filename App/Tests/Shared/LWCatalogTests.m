@@ -115,12 +115,14 @@
 @property (nonatomic, copy) NSString *storedUserID;
 /// A copy distinguishes a persisted empty list from an absent field.
 @property (nonatomic, copy) NSArray<NSString *> *storedChannels;
+/// Device token from the last successful write.
+@property (nonatomic, copy) NSString *storedToken;
 /// An injected write failure leaves the prior snapshot untouched.
 @property (nonatomic, strong) NSError *failure;
 @end
 
 @implementation LWFixtureInstallation
-@synthesize clears, writes, storedUserID, storedChannels, failure;
+@synthesize clears, writes, storedUserID, storedChannels, storedToken, failure;
 
 /// Read the SDK field directly because the offline test has no dynamic Parse property forwarding.
 - (NSArray<NSString *> *)channels {
@@ -139,6 +141,7 @@
     if (!self.failure) {
         self.storedUserID = [self[kUserKeyPath] objectId];
         self.storedChannels = self.channels;
+        self.storedToken = self[@"deviceToken"];
     }
     if (block) block(!self.failure, self.failure);
 }
@@ -826,6 +829,54 @@
     XCTAssertEqual(session.installation.clears, 1);
     XCTAssertEqual(local.saves, 2);
     XCTAssertEqual(saved.saves, 0);
+}
+
+/// The token reaches the backend together with its listener, once per value, and again after a failure.
+- (void)testDeviceTokenIsStoredOnceAndRetriedAfterAFailure {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    [session currentInstallation];
+    session.installation.failure = self.offline;
+    [session storeDeviceToken:@"aa"];
+    XCTAssertEqual(session.installation.writes, 1);
+    XCTAssertNil(session.installation.storedToken);
+    session.installation.failure = nil;
+    [session storeDeviceToken:@"aa"];
+    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
+    XCTAssertEqualObjects(session.installation.storedUserID, @"account");
+    [session storeDeviceToken:@"aa"];
+    XCTAssertEqual(session.installation.writes, 2);
+    [session storeDeviceToken:@"bb"];
+    XCTAssertEqualObjects(session.installation.storedToken, @"bb");
+}
+
+/// The local installation changes before the backend, so only a confirmed removal may end the retries.
+- (void)testDeviceTokenIsRemovedAndRetriedAfterAFailure {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    [session storeDeviceToken:nil];
+    XCTAssertEqual(session.installation.writes, 0);
+    [session storeDeviceToken:@"aa"];
+    session.installation.failure = self.offline;
+    [session storeDeviceToken:nil];
+    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
+    session.installation.failure = nil;
+    [session storeDeviceToken:nil];
+    XCTAssertEqualObjects(session.installation.storedToken, @"");
+    [session storeDeviceToken:nil];
+    XCTAssertEqual(session.installation.writes, 3);
+}
+
+/// A new guest has no ID yet. Its first save attaches the installation that already has the token.
+- (void)testDeviceTokenOfANewGuestIsAttachedAfterItsFirstSave {
+    let session = self.catalog.session;
+    session.guest.objectId = nil;
+    [session storeDeviceToken:@"aa"];
+    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
+    XCTAssertNil(session.installation.storedUserID);
+    [session prepareSessionWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    XCTAssertEqualObjects(session.installation.storedUserID, session.guest.objectId);
+    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
 }
 
 /// Installation persistence can retry at the next foreground entry without saving the guest twice.
