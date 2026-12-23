@@ -5,6 +5,14 @@
 
 @interface LWChannelGridViewController : NSViewController
 
+/**
+ Where the grid remembers whether its last section is expanded.
+
+ Nothing is remembered whilst this is nil, which is how tests and previews stay out of the app's own
+ preferences. Set before the view is loaded.
+ */
+@property (nullable, nonatomic, strong) NSUserDefaults *defaults;
+
 @property (nonatomic, readonly) NSScrollView *scrollView;
 
 /**

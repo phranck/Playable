@@ -257,8 +257,8 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 
 // Where that podcast stands in the grid, or nothing where it is not in the list at all.
-- (NSIndexPath *)indexPathOfChannelNamed:(NSString *)name inCollectionView:(NSCollectionView *)collectionView {
-    let sections = [LWChannelManager.sharedManager channelsForCurrentFilterCriteria];
+- (NSIndexPath *)indexPathOfChannelNamed:(NSString *)name inGrid:(LWChannelGridViewController *)grid {
+    let sections = (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)[grid valueForKeyPath:@"content.channels"];
 
     for (NSNumber *section in sections) {
         let channels = sections[section];
@@ -280,7 +280,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
         return;
     }
 
-    let indexPath = [self indexPathOfChannelNamed:kShotDetailPodcastName inCollectionView:collectionView] ?: [NSIndexPath indexPathForItem:0 inSection:0];
+    let indexPath = [self indexPathOfChannelNamed:kShotDetailPodcastName inGrid:grid] ?: [NSIndexPath indexPathForItem:0 inSection:0];
     [collectionView selectItemsAtIndexPaths:[NSSet setWithObject:indexPath] scrollPosition:NSCollectionViewScrollPositionTop];
     [grid collectionView:collectionView didSelectItemsAtIndexPaths:[NSSet setWithObject:indexPath]];
     LWSpin(2.0);

@@ -350,6 +350,30 @@
 /* Grid Section Header, plural */
 "%@ streams" = "%@ streams";
 
+/* Grid Section Header */
+"On Air Now" = "On Air Now";
+
+/* Grid Section Header */
+"Recently on Air" = "Recently on Air";
+
+/* Grid Section Header */
+"A While Ago" = "A While Ago";
+
+/* Grid Section Header */
+"Silent for over a Year" = "Silent for over a Year";
+
+/* Collapsible grid section, singular */
+"%@, %@ podcast" = "%@, %@ podcast";
+
+/* Collapsible grid section, plural */
+"%@, %@ podcasts" = "%@, %@ podcasts";
+
+/* State of a grid section */
+"Expanded" = "Expanded";
+
+/* State of a grid section */
+"Collapsed" = "Collapsed";
+
 /* Search Field Placeholder */
 "Search podcasts" = "Search podcasts";
 

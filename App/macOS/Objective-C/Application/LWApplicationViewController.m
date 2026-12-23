@@ -461,6 +461,7 @@ static const CGFloat kSearchClearHitSize = 24.0;
 
 - (void)setupUI {
     self.gridViewController = LWChannelGridViewController.viewController;
+    self.gridViewController.defaults = NSUserDefaults.standardUserDefaults;
     [self.view addSubview:self.gridViewController.view];
 
     // Sits where the title bar is and frosts the podcasts passing behind it, exactly as the player

@@ -317,6 +317,30 @@
 /* Grid Section Header, plural */
 "%@ streams" = "%@ Streams";
 
+/* Grid Section Header */
+"On Air Now" = "Jetzt live";
+
+/* Grid Section Header */
+"Recently on Air" = "Kürzlich auf Sendung";
+
+/* Grid Section Header */
+"A While Ago" = "Länger her";
+
+/* Grid Section Header */
+"Silent for over a Year" = "Seit über einem Jahr still";
+
+/* Collapsible grid section, singular */
+"%@, %@ podcast" = "%@, %@ Podcast";
+
+/* Collapsible grid section, plural */
+"%@, %@ podcasts" = "%@, %@ Podcasts";
+
+/* State of a grid section */
+"Expanded" = "Ausgeklappt";
+
+/* State of a grid section */
+"Collapsed" = "Eingeklappt";
+
 /* Search Field Placeholder */
 "Search podcasts" = "Podcasts durchsuchen";
 

@@ -146,6 +146,7 @@
 		FD4BF7EF1EDC1E9B00BC15E9 /* LWPlayer.m in Sources */ = {isa = PBXBuildFile; fileRef = FD95F22F1E85632D00F5B394 /* LWPlayer.m */; };
 		FD4BF7F01EDC1E9B00BC15E9 /* NSWindow+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FD47A2071ED219AD00EFCBB9 /* NSWindow+Podlive.m */; };
 		FD4BF7F11EDC1E9B00BC15E9 /* LWChannelGridFlowLayout.m in Sources */ = {isa = PBXBuildFile; fileRef = FD9DC8A61E6CE5850027211F /* LWChannelGridFlowLayout.m */; };
+		195000000000000000002013 /* LWChannelGridContent.m in Sources */ = {isa = PBXBuildFile; fileRef = 195000000000000000002012 /* LWChannelGridContent.m */; };
 		FD4BF7F21EDC1E9B00BC15E9 /* LWPlayerStopButton.m in Sources */ = {isa = PBXBuildFile; fileRef = FD859FE61E93EA150089CD34 /* LWPlayerStopButton.m */; };
 		FD4BF7F31EDC1E9B00BC15E9 /* LWPlayerPlayPauseButton.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAF0C9D1E8AA66700A7AB63 /* LWPlayerPlayPauseButton.m */; };
 		FD4BF7F41EDC1E9B00BC15E9 /* LWApplicationViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FDF642B61E5CCD260005EA72 /* LWApplicationViewController.m */; };
@@ -501,7 +502,9 @@
 		FD9A90762058636A00B9A5BE /* README.md */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = net.daringfireball.markdown; name = README.md; path = ../README.md; sourceTree = "<group>"; };
 		FD9A90782058637700B9A5BE /* .gitignore */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = .gitignore; path = ../.gitignore; sourceTree = "<group>"; };
 		FD9DC8A51E6CE5850027211F /* LWChannelGridFlowLayout.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWChannelGridFlowLayout.h; sourceTree = "<group>"; };
+		195000000000000000002011 /* LWChannelGridContent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWChannelGridContent.h; sourceTree = "<group>"; };
 		FD9DC8A61E6CE5850027211F /* LWChannelGridFlowLayout.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWChannelGridFlowLayout.m; sourceTree = "<group>"; };
+		195000000000000000002012 /* LWChannelGridContent.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWChannelGridContent.m; sourceTree = "<group>"; };
 		FDA1B0011EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWPlayerVolumePopoverController.h; sourceTree = "<group>"; };
 		FDA1B0021EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWPlayerVolumePopoverController.m; sourceTree = "<group>"; };
 		FDAE07061EDF0DDE009E5A2D /* NSDictionary+Podlive.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSDictionary+Podlive.h"; sourceTree = "<group>"; };
@@ -1359,7 +1362,9 @@
 			isa = PBXGroup;
 			children = (
 				FD9DC8A51E6CE5850027211F /* LWChannelGridFlowLayout.h */,
+				195000000000000000002011 /* LWChannelGridContent.h */,
 				FD9DC8A61E6CE5850027211F /* LWChannelGridFlowLayout.m */,
+				195000000000000000002012 /* LWChannelGridContent.m */,
 				FD64823B1E65787400657124 /* LWChannelGridItem.h */,
 				FD64823C1E65787400657124 /* LWChannelGridItem.m */,
 				FD46B4D51E65871C005BC0CD /* LWChannelGridItemControlView.h */,
@@ -1710,6 +1715,7 @@
 				FD4BF7EF1EDC1E9B00BC15E9 /* LWPlayer.m in Sources */,
 				FD4BF7F01EDC1E9B00BC15E9 /* NSWindow+Podlive.m in Sources */,
 				FD4BF7F11EDC1E9B00BC15E9 /* LWChannelGridFlowLayout.m in Sources */,
+				195000000000000000002013 /* LWChannelGridContent.m in Sources */,
 				FD4BF7F21EDC1E9B00BC15E9 /* LWPlayerStopButton.m in Sources */,
 				FD34551521D6771800014909 /* LWPreferencesWindowController.m in Sources */,
 				FD4BF7F31EDC1E9B00BC15E9 /* LWPlayerPlayPauseButton.m in Sources */,

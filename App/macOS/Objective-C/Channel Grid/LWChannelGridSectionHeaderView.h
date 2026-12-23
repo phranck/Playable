@@ -3,12 +3,21 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-typedef LWChannelListSection LWHeaderType;
+@class LWChannelGridContent;
 
-/// The header above a grid section, showing how many streams are in it.
+/// The header above a grid section, showing how many podcasts are in it.
 @interface LWChannelGridSectionHeaderView : NSView <NSCollectionViewElement>
 
-@property (nonatomic) LWHeaderType headerSection;
-@property (nonatomic) NSInteger numberOfStreams;
+/// Called when somebody clicks the heading of the section that collapses.
+@property (nullable, nonatomic, copy) void (^toggleHandler)(void);
+
+/**
+ Shows the heading of one section.
+
+ @param section  The section it stands above.
+ @param content  What the grid shows, which decides the wording, the number and whether this heading can be clicked.
+ @param expanded Whether the section that collapses is expanded. No other heading reads it.
+ */
+- (void)showSection:(NSInteger)section ofContent:(nonnull LWChannelGridContent *)content expanded:(BOOL)expanded;
 
 @end

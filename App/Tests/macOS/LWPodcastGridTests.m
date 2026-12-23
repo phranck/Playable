@@ -10,8 +10,12 @@
 #import <objc/runtime.h>
 
 #import "LWPrivateInterfaces.h"
+#import "LWActivitySections.h"
 #import "LWChannel.h"
+#import "LWChannelGridContent.h"
+#import "LWChannelGridFlowLayout.h"
 #import "LWChannelGridItemControlView.h"
+#import "LWChannelGridSectionHeaderView.h"
 #import "LWChannelGridViewController.h"
 #import "LWLiveAnnouncer.h"
 #import "LWPlayerPlayPauseButton.h"
@@ -33,8 +37,19 @@
 /// Registers the real grid observers without loading a view.
 @interface LWChannelGridViewController (PodcastGridTesting)
 - (void)setupNotifications;
-@property (nonatomic, readonly) NSArray<LWChannel *> *liveChannels;
-@property (nonatomic, readonly) NSArray<LWChannel *> *offlineChannels;
+- (LWChannelGridContent *)currentContent;
+- (void)toggleSilentPodcasts;
+- (void)showCurrentContent;
+@property (nonatomic, strong) LWChannelGridContent *content;
+@property (nonatomic, readonly) NSCollectionView *collectionView;
+@property (nonatomic, readonly, getter=isShowingAChange) BOOL showingAChange;
+@end
+
+/// `LWChannelGridSectionHeaderView.m`
+@interface LWChannelGridSectionHeaderView (PodcastGridTesting)
+@property (nonatomic, readonly) NSTextField *titleTextField;
+@property (nonatomic, readonly) NSTextField *countTextField;
+@property (nonatomic, readonly) NSButton *toggleButton;
 @end
 
 /// `LWLiveAnnouncer.m`
@@ -73,12 +88,14 @@
 
     NSArray *live = [self.manager valueForKey:@"liveChannels"], *offline = [self.manager valueForKey:@"offlineChannels"];
     LWChannelFilterCriteria criteria = self.manager.channelFilterCriteria;
+    NSString *term = self.manager.searchTerm;
     LWChannelManager *manager = self.manager;
     [self addTeardownBlock:^{
         [manager takeCorrections:nil];
         [manager setValue:live forKey:@"liveChannels"];
         [manager setValue:offline forKey:@"offlineChannels"];
         manager.channelFilterCriteria = criteria;
+        manager.searchTerm = term;
     }];
 }
 
@@ -111,18 +128,23 @@
     return [self.manager podcastWithId:@"grid-a"];
 }
 
-/// A grid that shows what the manager holds.
+/// A grid that shows what the manager holds, with the last section expanded.
 - (LWChannelGridViewController *)grid {
     LWChannelGridViewController *grid = LWChannelGridViewController.new;
     [grid setupNotifications];
-    [grid setValue:self.manager.channelsForCurrentFilterCriteria forKey:@"channels"];
+    [grid setValue:@YES forKey:@"showsSilentPodcasts"];
+    grid.content = grid.currentContent;
     return grid;
 }
 
 /// Waits for the grid to hold these podcasts off air, in this order.
 - (void)waitForGrid:(LWChannelGridViewController *)grid toShow:(NSArray<NSString *> *)identifiers {
     NSPredicate *shown = [NSPredicate predicateWithBlock:^BOOL(id object, NSDictionary *bindings) {
-        return [[grid.offlineChannels valueForKey:@"channelId"] isEqual:identifiers];
+        NSMutableArray *offline = NSMutableArray.new;
+        for (NSInteger section = 1; section < LWActivitySectionCount; section++) {
+            [offline addObjectsFromArray:[grid.content.channels[@(section)] valueForKey:@"channelId"]];
+        }
+        return [offline isEqual:identifiers];
     }];
     [self waitForExpectations:@[ [self expectationForPredicate:shown evaluatedWithObject:grid handler:nil] ] timeout:3];
 }
@@ -133,8 +155,8 @@
     LWChannel *card = [self loadTalkInState:@"offline" andState:@"live"];
     LWChannelGridViewController *grid = self.grid;
 
-    XCTAssertEqualObjects(grid.liveChannels, @[ card ]);
-    XCTAssertEqualObjects([grid.offlineChannels valueForKey:@"channelId"], @[ @"grid-c" ]);
+    XCTAssertEqualObjects(grid.content.channels[@(LWActivitySectionOnAir)], @[ card ]);
+    XCTAssertEqualObjects([grid.content.channels[@(LWActivitySectionSilent)] valueForKey:@"channelId"], @[ @"grid-c" ]);
 
     NSDictionary *channels = self.manager.channelsForCurrentFilterCriteria;
     NSIndexPath *place = [NSIndexPath indexPathForItem:0 inSection:LWChannelSectionLive];
@@ -152,20 +174,158 @@
     self.manager.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
 
     [self waitForGrid:grid toShow:@[ @"grid-a" ]];
-    XCTAssertTrue([self.user isSubscribedToChannel:grid.offlineChannels.firstObject]);
+    XCTAssertTrue([self.user isSubscribedToChannel:grid.content.channels[@(LWChannelSectionOffline)].firstObject]);
 }
 
 /// The corrections can arrive after the grid is on screen.
 - (void)testTheGridFollowsCorrectionsThatArriveLater {
     [self loadTalkInState:@"offline" andState:@"offline"];
     LWChannelGridViewController *grid = self.grid;
-    XCTAssertEqual(grid.offlineChannels.count, 2u);
+    XCTAssertEqual([grid.content countInSection:LWActivitySectionSilent], 2u);
 
     [self.manager takeCorrections:@{ @"split": @[ @"grid-b" ] }];
     [self waitForGrid:grid toShow:@[ @"grid-a", @"grid-b", @"grid-c" ]];
 
     [self.manager takeCorrections:@{ @"merge": @[ @[ @"grid-a", @"grid-b", @"grid-c" ] ] }];
     [self waitForGrid:grid toShow:@[ @"grid-a" ]];
+}
+
+// MARK: - Sections by Activity
+
+/// A podcast last active this many days ago, or never where the number is negative.
+- (PFObject *)podcast:(NSString *)name state:(NSString *)state days:(NSInteger)days {
+    PFObject *object = [self registration:name name:name state:state followers:1];
+    if (days >= 0) object[LWChannelFieldLastActivityAt] = [NSDate dateWithTimeIntervalSinceNow:-86400.0 * days];
+    return object;
+}
+
+/// The real grid in a window that is never ordered in, so every batch update reaches AppKit unseen.
+- (LWChannelGridViewController *)gridInWindowWithPodcasts:(NSArray<PFObject *> *)podcasts defaults:(NSUserDefaults *)defaults {
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
+    [self.manager takeFetchedObjects:podcasts error:nil];
+    LWChannelGridViewController *grid = LWChannelGridViewController.new;
+    grid.defaults = defaults;
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 900, 1400) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+    window.releasedWhenClosed = NO;
+    window.contentViewController = grid;
+    [window setContentSize:NSMakeSize(900, 1400)];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.manager];
+    [window layoutIfNeeded];
+    [self addTeardownBlock:^{ [window close]; }];
+    return grid;
+}
+
+/// Waits until nothing moves and compares what AppKit counts with what the grid should show.
+- (void)waitForGrid:(LWChannelGridViewController *)grid toCount:(NSArray<NSNumber *> *)counts {
+    NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(id object, NSDictionary *bindings) {
+        if (grid.isShowingAChange) return NO;
+        for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+            if ([grid.collectionView numberOfItemsInSection:section] != counts[section].integerValue) return NO;
+        }
+        return YES;
+    }];
+    [self waitForExpectations:@[ [self expectationForPredicate:settled evaluatedWithObject:grid handler:nil] ] timeout:10];
+    XCTAssertEqual(grid.collectionView.numberOfSections, LWActivitySectionCount);
+}
+
+- (LWChannelGridSectionHeaderView *)headerOfSection:(NSInteger)section inGrid:(LWChannelGridViewController *)grid {
+    [grid.view.window layoutIfNeeded];
+    return (LWChannelGridSectionHeaderView *)[grid.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader
+                                                                                      atIndexPath:[NSIndexPath indexPathForItem:0 inSection:section]];
+}
+
+- (NSUserDefaults *)detachedDefaults {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    return defaults;
+}
+
+- (void)testTheLastSectionExpandsAndCollapsesAndIsRemembered {
+    NSUserDefaults *defaults = self.detachedDefaults;
+    NSArray *podcasts = @[ [self podcast:@"r" state:@"offline" days:1], [self podcast:@"s1" state:@"offline" days:-1], [self podcast:@"s2" state:@"offline" days:800] ];
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:defaults];
+    [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
+
+    LWChannelGridSectionHeaderView *header = [self headerOfSection:LWActivitySectionSilent inGrid:grid];
+    XCTAssertEqualObjects(header.countTextField.stringValue, @"2");
+    XCTAssertFalse(header.toggleButton.hidden);
+    XCTAssertEqualObjects(header.toggleButton.accessibilityValue, NSLocalizedString(@"Collapsed", nil));
+    XCTAssertTrue([self headerOfSection:LWActivitySectionRecent inGrid:grid].toggleButton.hidden);
+    XCTAssertEqual([self headerOfSection:LWActivitySectionEarlier inGrid:grid].frame.size.height, 0);
+
+    [header.toggleButton performClick:nil];
+    [self waitForGrid:grid toCount:@[ @0, @1, @0, @2 ]];
+    XCTAssertTrue([LWActivitySections showsSilentPodcastsInDefaults:defaults]);
+    XCTAssertEqualObjects([self headerOfSection:LWActivitySectionSilent inGrid:grid].toggleButton.accessibilityValue, NSLocalizedString(@"Expanded", nil));
+
+    // A detail panel in the section closes with it.
+    NSIndexPath *open = [NSIndexPath indexPathForItem:1 inSection:LWActivitySectionSilent];
+    LWChannelGridFlowLayout *layout = (LWChannelGridFlowLayout *)grid.collectionView.collectionViewLayout;
+    [layout expandDetailViewAtIndexPath:open completion:nil];
+    [grid toggleSilentPodcasts];
+    [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
+    XCTAssertNil(layout.selectedIndexPath);
+
+    LWChannelGridViewController *next = LWChannelGridViewController.new;
+    [LWActivitySections setShowsSilentPodcasts:YES inDefaults:defaults];
+    next.defaults = defaults;
+    XCTAssertEqual(next.currentContent.channels[@(LWActivitySectionSilent)].count, 2u);
+}
+
+/// A click during a movement is worked out once that has ended, and two clicks leave everything as it was.
+- (void)testCollapsingDuringAMovementWaitsForIt {
+    NSArray *podcasts = @[ [self podcast:@"r" state:@"offline" days:1], [self podcast:@"s" state:@"offline" days:-1] ];
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:nil];
+    [grid toggleSilentPodcasts];
+    XCTAssertTrue(grid.isShowingAChange);
+    [grid toggleSilentPodcasts];
+    [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
+}
+
+/// The podcast has no place while it is collapsed, and it returns to another section than it came from.
+- (void)testAPodcastMovesOutOfTheCollapsedSectionAndBack {
+    NSArray *(^catalog)(NSString *) = ^(NSString *state) {
+        return @[ [self podcast:@"s1" state:state days:800], [self podcast:@"s2" state:@"offline" days:-1] ];
+    };
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:catalog(@"offline") defaults:nil];
+    [self waitForGrid:grid toCount:@[ @0, @0, @0, @0 ]];
+
+    [self.manager takeFetchedObjects:catalog(@"live") error:nil];
+    [grid showCurrentContent];
+    [self waitForGrid:grid toCount:@[ @1, @0, @0, @0 ]];
+    XCTAssertEqualObjects([self headerOfSection:LWActivitySectionSilent inGrid:grid].countTextField.stringValue, @"1");
+
+    [self.manager takeFetchedObjects:catalog(@"offline") error:nil];
+    [grid showCurrentContent];
+    [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
+
+    // Only the number behind the collapsed heading changes.
+    [self.manager takeFetchedObjects:[catalog(@"offline") arrayByAddingObject:[self podcast:@"s3" state:@"offline" days:-1]] error:nil];
+    [grid showCurrentContent];
+    [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
+    XCTAssertEqualObjects([self headerOfSection:LWActivitySectionSilent inGrid:grid].countTextField.stringValue, @"2");
+}
+
+- (void)testFavoritesAndSearchKeepTheNumberOfSections {
+    self.user[kChannelsKeyPath] = @[ @"silent one", @"live" ];
+    NSArray *podcasts = @[ [self podcast:@"live" state:@"live" days:0], [self podcast:@"recent" state:@"offline" days:1],
+                           [self podcast:@"earlier" state:@"offline" days:90], [self podcast:@"silent one" state:@"offline" days:-1],
+                           [self podcast:@"silent two" state:@"offline" days:-1] ];
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:nil];
+    [self waitForGrid:grid toCount:@[ @1, @1, @1, @0 ]];
+
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
+    [self waitForGrid:grid toCount:@[ @1, @1, @0, @0 ]];
+    XCTAssertTrue([self headerOfSection:LWChannelSectionOffline inGrid:grid].toggleButton.hidden);
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
+    [self waitForGrid:grid toCount:@[ @1, @1, @1, @0 ]];
+
+    self.manager.searchTerm = @"silent";
+    [self waitForGrid:grid toCount:@[ @0, @0, @0, @2 ]];
+    XCTAssertTrue([self headerOfSection:LWActivitySectionSilent inGrid:grid].toggleButton.hidden);
+    self.manager.searchTerm = nil;
+    [self waitForGrid:grid toCount:@[ @1, @1, @1, @0 ]];
 }
 
 // MARK: - Item
