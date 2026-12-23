@@ -4,7 +4,7 @@
 [![AirplayKit release](https://img.shields.io/github/v/release/phranck/AirplayKit?style=flat&color=6986ff&label=AirplayKit)](https://github.com/phranck/AirplayKit/releases)
 [![Podlive on Mastodon](https://img.shields.io/mastodon/follow/108197576822020658?domain=chaos.social&style=flat&color=15c0ea&label=Mastodon)](https://chaos.social/@Podlive)
 
-<img src="Screenshots/hero.png" alt="The podcast catalog of Podlive on a Mac next to a live podcast in Playable on an iPhone" width="860">
+<img src="Screenshots/hero.png" alt="The podcast catalog on a Mac next to a live podcast in Playable on an iPhone" width="860">
 
 </div>
 
@@ -12,7 +12,7 @@
 
 Playable plays podcasts while they are being recorded. It shows which shows are live right now and starts them with one tap.
 
-This repository contains two apps in one Xcode project. **Playable** runs on iPhone and in CarPlay. **Podlive** runs on the Mac. Both use the same catalog, accounts and AirPlay code.
+This repository contains Playable for iPhone and CarPlay and Playable for the Mac in one Xcode project. Both apps use the same catalog, accounts and AirPlay code. The Mac app was called Podlive before. Podlive stays in the Mac App Store as an app of its own, and Playable does not take over its data.
 
 ## Features
 
@@ -37,8 +37,8 @@ Playable for iPhone also has these features:
 
 | App | Scheme | System |
 | --- | --- | --- |
-| Playable | `Playable` | iOS 18 or later |
-| Podlive | `Podlive` | macOS 15 or later |
+| Playable for iPhone | `Playable` | iOS 18 or later |
+| Playable for the Mac | `Podlive` | macOS 15 or later |
 
 Swift Package Manager loads the [Parse SDK](https://github.com/parse-community/Parse-SDK-iOS-OSX) and [AirplayKit](https://github.com/phranck/AirplayKit).
 
@@ -55,36 +55,33 @@ git lfs pull
 open App/Podlive.xcodeproj
 ```
 
-Both apps read their server addresses and keys from a file named `Parse.plist`. Git ignores it, so you add it yourself.
+Both apps read the server address and keys from `App/iOS/Parse.plist`. Git ignores the file, so you add it yourself. Its list `Backends` holds one entry for production with `ParseServerUrl`, `ParseApplicationId` and `ParseClientKey`.
 
-| App | Path | Content of `Backends` |
-| --- | --- | --- |
-| Playable | `App/iOS/Parse.plist` | One entry for production |
-| Podlive | `App/macOS/Supporting Files/Parse.plist` | Staging first, then production |
-
-Each entry contains `ParseServerUrl`, `ParseApplicationId` and `ParseClientKey`. Playable also builds without the file, but then it has no server connection. It never connects in the iOS Simulator.
+The iPhone app also builds without the file. For the Mac app, add `EXCLUDED_SOURCE_FILE_NAMES=Parse.plist` to the `xcodebuild` command. An app without the file has no server connection. Playable never connects in the iOS Simulator.
 
 ## Build a test version
 
-Test versions talk to the staging server, so they never touch real accounts.
+Test versions talk only to the staging server, so they never touch real accounts. They are called **Playable Test**, have a badge on their icon and keep their data apart from Playable.
 
-This command builds **Playable Test** for an iPhone. It takes the staging configuration, a build number and the build configuration. The last line of its output is the path of the signed app. You can install it next to Playable.
+This command builds Playable Test for an iPhone. It takes the staging configuration, a build number and the build configuration. The last line of its output is the path of the signed app. You can install it next to Playable.
 
 ```bash
 Scripts/build-iphone-staging.sh Config/Staging/Parse.plist 47 Release
 ```
 
-This command builds Podlive and installs it in `~/Applications`:
+This command builds Playable Test for the Mac with `Config/Staging/Parse.plist` and installs it in `~/Applications`. You can pass the path of another staging configuration.
 
 ```bash
 Scripts/install-staging-build.sh
 ```
 
-**A Release build of Podlive from Xcode talks to the production server.** Use the script to try something out.
+The first build with a new identifier needs `ALLOW_PROVISIONING_UPDATES=1` before the command, so that Xcode can register it in the developer account.
+
+**Every build from Xcode talks to the production server, Debug builds too.** Use the scripts to try something out.
 
 ### Sign with another developer account
 
-Playable needs three identifiers in the developer account:
+Playable needs three identifiers in the developer account. The Mac app uses the first one, with Associated Domains added:
 
 | Identifier | Capabilities |
 | --- | --- |
@@ -92,7 +89,7 @@ Playable needs three identifiers in the developer account:
 | `<bundle identifier>.LiveActivity` | App Groups |
 | `<bundle identifier>.NotificationService` | App Groups |
 
-The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Podlive or Playable reports the start and the end of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone subscribes to its favorites there. The same push updates the catalog of a suspended app. A second, silent subscription covers every podcast. It wakes the app to ask the Podlive server how many podcasts are on air, for the number on the app icon. iOS limits silent pushes and sends none to an app that was swiped away, so the number can be late until the next announcement, background refresh or launch. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
+The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Playable on iPhone or Mac, or a running Podlive, reports the start and the end of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone subscribes to its favorites there. The same push updates the catalog of a suspended app. A second, silent subscription covers every podcast. It wakes the app to ask the Podlive server how many podcasts are on air, for the number on the app icon. iOS limits silent pushes and sends none to an app that was swiped away, so the number can be late until the next announcement, background refresh or launch. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
 
 To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because iCloud cannot reach it.
 
@@ -115,17 +112,17 @@ xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'pl
 
 | Path | Content |
 | --- | --- |
-| `App/Shared` | Code that both apps use, and the app icon of Podlive |
+| `App/Shared` | Code that both apps use |
 | `App/iOS` | Playable for iPhone and CarPlay |
-| `App/iOS/AppIcons` | The app icons of Playable. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new light pictures for iOS 18, 26 and 27 |
+| `App/iOS/AppIcons` | The app icons of Playable. The Mac app uses `LiveLight.icon`. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new light pictures for iOS 18, 26 and 27 |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
 | `App/NotificationService` | Adds the cover and the number for the app icon to push notifications of Playable and applies the language and sound chosen in the app |
-| `App/macOS` | Podlive for the Mac |
+| `App/macOS` | Playable for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |
 | `Playable-iPhone` | Design mockups of the iPhone app |
 | `Ressources` | Sources of the app icons |
-| `ReleaseNotes` | Release notes of Podlive |
+| `ReleaseNotes` | Release notes of Podlive, the former Mac app |
 | `.claude`, `.pi`, `.serena` | Settings of the coding agents. The skill links point to `~/.agents` on the development Mac |
 
 The [Developer Notes](Developer-Notes.md) describe the code style of the Mac app. Its Swift code has [a README of its own](App/macOS/Swift/README.md).

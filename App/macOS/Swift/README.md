@@ -1,8 +1,8 @@
-# Swift in Podlive for macOS
+# Swift in Playable for macOS
 
 New Mac features belong here in Swift and SwiftUI. The Objective-C implementation lives in `../Objective-C`.
 
-Both folders compile into the `Podlive` target.
+Both folders compile into the `Podlive` target, which builds Playable for the Mac.
 
 ## The boundary
 
