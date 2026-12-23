@@ -366,19 +366,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' ist jetzt live."
+            "value" : "„%@“ ist jetzt live."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' has started live stream."
+            "value" : "“%@” has started live stream."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' ya está en vivo."
+            "value" : "«%@» ya está en vivo."
           }
         },
         "fr" : {
@@ -390,7 +390,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "'%@' şimdi canlı yayında."
+            "value" : "“%@” şimdi canlı yayında."
           }
         }
       }
@@ -438,19 +438,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' ist gerade nicht live."
+            "value" : "„%@“ ist gerade nicht live."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' is not live right now."
+            "value" : "“%@” is not live right now."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "'%@' no está en vivo en este momento."
+            "value" : "«%@» no está en vivo en este momento."
           }
         },
         "fr" : {
@@ -462,7 +462,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "'%@' şu anda canlı yayında değil."
+            "value" : "“%@” şu anda canlı yayında değil."
           }
         }
       }
@@ -510,19 +510,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' hat die Preshow gestartet."
+            "value" : "„%@“ hat die Preshow gestartet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' has started preshow."
+            "value" : "“%@” has started preshow."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' ha empezado la previa."
+            "value" : "«%@» ha empezado la previa."
           }
         },
         "fr" : {
@@ -534,7 +534,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "'%@' ön yayına başladı."
+            "value" : "“%@” ön yayına başladı."
           }
         }
       }
