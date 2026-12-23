@@ -101,6 +101,9 @@ LW_SINGLETON(sharedSession)
                                                                                          server:LWBroadcastCloud.server
                                                                                        defaults:NSUserDefaults.standardUserDefaults];
     _broadcastSubscriptions = subscriptions;
+    /// The registration already holds the subscriptions.
+    __weak LWPushRegistration *device = registration;
+    subscriptions.didDecide = ^(BOOL needed) { [device registerIfNeeded:needed]; };
     LWBroadcastBadge *badge = [LWBroadcastBadge badgeWithCatalog:catalog];
     _badge = badge;
     registration.didCheck = ^(BOOL wanted, BOOL counting) {

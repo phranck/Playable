@@ -3,8 +3,8 @@ import Foundation
 /// Copies the chosen language and the mode for followed podcasts to where the notification extension can read them.
 @objc(LWNotificationSettingsMirror)
 @MainActor final class NotificationSettingsMirror: NSObject {
-    /// Source of the language.
-    private let settings: LWSettingsPreferences
+    /// Store of the app's settings.
+    private let defaults: UserDefaults
     /// Source of the mode.
     private let audio: LWAudioSettingsPreferences
     /// Defaults of the App Group.
@@ -17,13 +17,15 @@ import Foundation
        - shared: Store the extension reads.
      */
     init(defaults: UserDefaults, shared: UserDefaults) {
-        settings = LWSettingsPreferences(defaults: defaults)
+        self.defaults = defaults
         audio = LWAudioSettingsPreferences(defaults: defaults, preview: nil)
         self.shared = shared
         super.init()
-        for name in [NSNotification.Name.LWSettingsLanguageDidChange, .LWAudioAnnouncementModeDidChange] {
-            NotificationCenter.default.addObserver(self, selector: #selector(copySettings), name: name, object: defaults)
-        }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(copySettings), name: .LWAudioAnnouncementModeDidChange, object: defaults)
+#if os(iOS)
+        center.addObserver(self, selector: #selector(copySettings), name: .LWSettingsLanguageDidChange, object: defaults)
+#endif
         copySettings()
     }
 
@@ -36,9 +38,18 @@ import Foundation
         NotificationSettings.shared.map { NotificationSettingsMirror(defaults: defaults, shared: $0) }
     }
 
+    /// Language chosen in the app. The Mac app keeps the language it started with until the next launch.
+    private var language: String? {
+#if os(iOS)
+        LWSettingsPreferences(defaults: defaults).effectiveLanguages.first
+#else
+        Bundle.main.preferredLocalizations.first
+#endif
+    }
+
     /// Replaces the copy with the current settings.
     @objc private func copySettings() {
-        NotificationSettings(language: settings.effectiveLanguages.first,
+        NotificationSettings(language: language,
                              playsSound: audio.mode(for: .followed) == .withSound).store(in: shared)
     }
 }

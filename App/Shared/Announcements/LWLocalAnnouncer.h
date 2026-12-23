@@ -50,6 +50,11 @@ FOUNDATION_EXPORT const UNAuthorizationOptions LWNotificationOptions;
                       favorites:(LWPodcastFavorites *)favorites policy:(LWLiveAnnouncementPolicy *)policy
                          center:(id<LWNotificationRequesting>)center;
 - (instancetype)init NS_UNAVAILABLE;
+/**
+ Delivers an announcement in place of the default, which adds a notification with the texts of the policy.
+ It receives the podcast as the catalog shows it, the registration that went on air, its state and the decision.
+ */
+@property (nonatomic, copy, nullable) void (^deliver)(LWChannel *podcast, NSString *identifier, LWChannelState state, LWAudioAnnouncement mode);
 /// Called on the main thread after the listener has answered the question for permission.
 @property (nonatomic, copy, nullable) dispatch_block_t didAnswerPermission;
 /**

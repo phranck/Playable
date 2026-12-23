@@ -1,6 +1,6 @@
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWCatalogNotifications.h"
-#import "LWPodcastPresentation.h"
+#import "LWChannel+PodcastText.h"
 
 @interface LWLiveAnnouncementPolicy ()
 @property (nonatomic, strong) LWAudioSettingsPreferences *preferences;
@@ -49,12 +49,15 @@
             return LWAudioAnnouncementNone;
         }
         /// The system displays a follower's push in the background, where nothing here could withdraw a second one.
-        if ([self.followed containsObject:identifier]) return LWAudioAnnouncementNone;
+        if (!self.recordFollowedStart && [self.followed containsObject:identifier]) return LWAudioAnnouncementNone;
         /// The backend knows single registrations only and sends nothing for this one.
         followed = [self.followed intersectsSet:[NSSet setWithArray:podcast]];
     }
     LWAudioAnnouncement mode = [self.preferences modeForScope:followed ? LWAudioScopeFollowed : LWAudioScopeOther];
-    if (mode != LWAudioAnnouncementNone) [self rememberState:state identifier:identifier];
+    if (mode == LWAudioAnnouncementNone) return mode;
+    [self rememberState:state identifier:identifier];
+    BOOL local = source == LWAnnouncementSourceLocal;
+    if (local && followed && self.recordFollowedStart && self.recordFollowedStart(podcast, state)) return LWAudioAnnouncementNone;
     return mode;
 }
 

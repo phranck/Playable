@@ -20,7 +20,7 @@ This repository contains Playable for iPhone and CarPlay and Playable for the Ma
 - **Favorites.** You can follow podcasts as a guest or with an account.
 - **Search.** It covers the names and creators of the whole catalog.
 - **AirPlay groups.** One broadcast can play on several speakers. Each speaker has its own volume, and a group slider moves them together.
-- **Announcements.** The app can tell you when a podcast you follow goes live, even while it is closed.
+- **Announcements.** The app can tell you when a podcast you follow starts its preshow or goes live, even while it is closed.
 - **Volume.** The app can use one level for all podcasts or remember a level for each.
 
 Playable for iPhone also has these features:
@@ -89,7 +89,11 @@ Playable needs three identifiers in the developer account. The Mac app uses the 
 | `<bundle identifier>.LiveActivity` | App Groups |
 | `<bundle identifier>.NotificationService` | App Groups |
 
-The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Playable on iPhone or Mac, or a running Podlive, reports the start and the end of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone subscribes to its favorites there. The same push updates the catalog of a suspended app. A second, silent subscription covers every podcast. It wakes the app to ask the Podlive server how many podcasts are on air, for the number on the app icon. iOS limits silent pushes and sends none to an app that was swiped away, so the number can be late until the next announcement, background refresh or launch. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
+The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Playable on iPhone or Mac, or a running Podlive, reports the start and the end of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone and Mac subscribes to its favorites there. The same push updates the catalog of a suspended app. On iPhone, a second, silent subscription covers every podcast. It wakes the app to ask the Podlive server how many podcasts are on air, for the number on the app icon. iOS limits silent pushes and sends none to an app that was swiped away, so the number can be late until the next announcement, background refresh or launch. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
+
+The subscriptions belong to the iCloud account, not to one device. All devices with the same account share them, and each device registered for pushes gets all of them. A device that has nothing left to announce, because notifications are off or no podcast is followed, only ends its own registration and leaves the subscriptions to the others. An iPhone that still shows the number on its icon stays registered, so it removes the subscriptions it no longer wants. Changed favorites replace the earlier subscriptions of a device. If another device needed one of the removed subscriptions, it creates it again when Playable is next opened there.
+
+A running Playable for the Mac announces a start at once, because it hears of it from the Podlive server. The push from iCloud follows. The app and the notification extension keep a common list of announced starts in the App Group, so the later one stays quiet. macOS plays its own alert sound for a push. The tone chosen in the settings is heard only while Playable runs.
 
 To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because iCloud cannot reach it.
 
@@ -116,7 +120,7 @@ xcodebuild test -project App/Playable.xcodeproj -scheme Playable -destination 'p
 | `App/iOS` | Playable for iPhone and CarPlay |
 | `App/iOS/AppIcons` | The app icons of Playable. The Mac app uses `LiveLight.icon`. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new light pictures for iOS 18, 26 and 27 |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
-| `App/NotificationService` | Adds the cover and the number for the app icon to push notifications of Playable and applies the language and sound chosen in the app |
+| `App/NotificationService` | Notification extension of both apps. Adds the cover to push notifications, on iPhone also the number for the app icon, and applies the language and sound chosen in the app |
 | `App/macOS` | Playable for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |

@@ -1,5 +1,5 @@
 #import "LWAudioSettingsPreferences.h"
-#import "../../Shared/Playback/LWNotificationSoundCatalog.h"
+#import "LWNotificationSoundCatalog.h"
 
 NSNotificationName const LWAudioAnnouncementModeDidChangeNotification = @"LWAudioAnnouncementModeDidChangeNotification";
 

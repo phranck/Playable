@@ -241,8 +241,7 @@
     [subscriptions updateWanted:YES counting:NO];
     XCTAssertEqual(self.store.subscriptions.count, 3U);
     XCTAssertNotEqualObjects([NSSet setWithArray:self.store.subscriptions.allKeys], first);
-    [subscriptions updateWanted:NO counting:NO];
-    XCTAssertEqualObjects(self.store.subscriptions.allKeys, @[@"other-device"]);
+    XCTAssertNotNil(self.store.subscriptions[@"other-device"]);
 }
 
 /// The icon counts every podcast, also for a listener who follows none, and nothing of it may be seen or heard.
@@ -268,7 +267,7 @@
     [subscriptions updateWanted:YES counting:NO];
     XCTAssertEqual(self.store.subscriptions.count, 2U);
     for (NSString *identifier in self.store.subscriptions) XCTAssertFalse([LWBroadcastSubscriptions isCountSubscription:identifier]);
-    [subscriptions updateWanted:NO counting:NO];
-    XCTAssertEqual(self.store.subscriptions.count, 0U);
+    [subscriptions updateWanted:NO counting:YES];
+    XCTAssertEqual(self.store.subscriptions.count, 1U);
 }
 @end

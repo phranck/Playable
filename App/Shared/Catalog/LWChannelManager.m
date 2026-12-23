@@ -332,13 +332,7 @@ LW_SINGLETON(sharedManager)
     }
     if (ended) userInfo[kUserInfoBroadcastEndedKey] = @YES;
 
-#if TARGET_OS_IOS
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self userInfo:userInfo];
-#else
-    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated
-                                                      object:nil
-                                                    userInfo:userInfo];
-#endif
 }
 
 // -channelWithId: answers from the filtered list, which leaves out whatever the toolbar segment or the

@@ -337,6 +337,8 @@
 "channel_state_message_live" = "“%@” is now live.";
 "channel_state_title_preshow" = "New Preshow";
 "channel_state_message_preshow" = "“%@” has started preshow.";
+"channel_state_message_live_favorite" = "One of your favorites is now live.";
+"channel_state_message_preshow_favorite" = "One of your favorites has started its preshow.";
 
 /* Grid Section Header, singular */
 "%@ live stream" = "%@ live stream";

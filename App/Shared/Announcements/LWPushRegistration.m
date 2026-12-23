@@ -24,6 +24,11 @@
     return self;
 }
 
+- (void)registerIfNeeded:(BOOL)needed {
+    if (needed) [self.application registerForRemoteNotifications];
+    else [self.application unregisterForRemoteNotifications];
+}
+
 - (void)update {
     self.authorization(^(UNAuthorizationStatus status, UNNotificationSetting badge) {
         if (NSThread.isMainThread) [self applyStatus:status badge:badge];
@@ -41,8 +46,6 @@
     BOOL wanted = permitted && [self.preferences modeForScope:LWAudioScopeFollowed] != LWAudioAnnouncementNone;
     BOOL counting = permitted && badge == UNNotificationSettingEnabled;
     if (self.didCheck) self.didCheck(wanted, counting);
-    if (wanted) [self.application registerForRemoteNotifications];
-    else [self.application unregisterForRemoteNotifications];
     if (status != UNAuthorizationStatusAuthorized || badge != UNNotificationSettingNotSupported || self.extended || !self.extendPermission) return;
     self.extended = YES;
     self.extendPermission(^{ [self update]; });

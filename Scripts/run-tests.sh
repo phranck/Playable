@@ -43,8 +43,8 @@ derived=".build/tests"
 
 # Both actions must use the same local Mac and test products.
 destination='platform=macOS,arch=arm64'
-# Xcode appends the target name so the app and test bundle have distinct IDs.
-bundle_prefix=work.layered.tests
+# The notification extension adds its own name to this ID, and the test bundle has another one.
+host_id=work.layered.tests.PlayableMac
 
 # Keep the sandbox and leave out push, network access and backend credentials.
 build_arguments=(
@@ -54,7 +54,7 @@ build_arguments=(
     -destination "$destination"
     -derivedDataPath "$derived"
     -skipPackageUpdates -disableAutomaticPackageResolution
-    "PRODUCT_BUNDLE_IDENTIFIER=$bundle_prefix.\$(TARGET_NAME:rfc1034identifier)"
+    "PLAYABLE_IDENTIFIER=$host_id"
     CODE_SIGN_ENTITLEMENTS=
     ENABLE_APP_SANDBOX=YES
     EXCLUDED_SOURCE_FILE_NAMES=Parse.plist
@@ -68,7 +68,6 @@ products="$derived/Build/Products"
 plan="$products/PlayableMac_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
 # The Debug entry point skips the application delegate under XCTest.
 host_path=Debug/Playable.app
-host_id="$bundle_prefix.PlayableMac"
 if [[ $(plutil -extract PlayableMacTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
       $(plutil -extract PlayableMacTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
     echo "The test plan does not select the isolated Playable host." >&2

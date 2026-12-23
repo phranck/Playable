@@ -5,7 +5,7 @@
 #import "LWUserManager.h"
 #import "PFUser+Playable.h"
 
-/// Podcast and state, the same form as on the Mac.
+/// Podcast and state.
 static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
 
 const UNAuthorizationOptions LWNotificationOptions = UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
@@ -132,6 +132,10 @@ const UNAuthorizationOptions LWNotificationOptions = UNAuthorizationOptionAlert 
         if (!channel) return;
         /// The text names the podcast as the catalog shows it.
         LWChannel *podcast = [self.catalog podcastWithId:identifier] ?: channel;
+        if (self.deliver) {
+            self.deliver(podcast, identifier, state, mode);
+            return;
+        }
         UNNotificationContent *content = [LWLiveAnnouncementPolicy contentForChannel:podcast state:state mode:mode];
         NSString *request = [NSString stringWithFormat:LWAnnouncementIdentifierFormat, identifier, (long)state];
         [self.center addNotificationRequest:[UNNotificationRequest requestWithIdentifier:request content:content trigger:nil]

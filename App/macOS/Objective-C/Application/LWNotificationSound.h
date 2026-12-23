@@ -11,9 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
  The choice is built and kept, but it is not offered: the row that shows it in the Audio settings is
  commented out, because macOS cannot carry it through. The system has a single alert sound for every
  notification on the machine and ignores the sound a push names, which was measured in each place
- `UNNotificationSound` documents and in each supported format, and a notification service extension,
- the one mechanism that could replace the sound before delivery, is killed by the system before it is
- ever asked. Issue #16 holds the measurements.
+ `UNNotificationSound` documents and in each supported format. The notification service extension can
+ only choose between that alert sound and silence. Issue #16 holds the measurements.
 
  What remains true is the part the system leaves alone: whilst Playable is running it can play a sound
  itself, and that is what this class does. On iOS the whole feature works as documented, which is why

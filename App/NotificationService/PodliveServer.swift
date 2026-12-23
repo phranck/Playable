@@ -23,10 +23,11 @@ struct PodliveServer: Sendable {
 
     /// Server of the running app, or of the app that contains the running extension. `nil` without access data.
     static var current: PodliveServer? {
-        var app = Bundle.main.bundleURL
-        /// An extension lies in the folder `PlugIns` of the app.
-        if app.pathExtension == "appex" { app = app.deletingLastPathComponent().deletingLastPathComponent() }
-        guard let data = try? Data(contentsOf: app.appendingPathComponent("Parse.plist")) else { return nil }
+        let bundle = Bundle.main.bundleURL
+        /// The extension for iPhone lies in the folder `PlugIns` of the app and reads the app's file. The one for the Mac has its own.
+        let file = Bundle.main.url(forResource: "Parse", withExtension: "plist")
+            ?? bundle.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Parse.plist")
+        guard let data = try? Data(contentsOf: file) else { return nil }
         return PodliveServer(configuration: try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
     }
 

@@ -1,4 +1,4 @@
-// Identity shared by Playable on iPhone and Mac and by the iPhone extensions. A test version overrides only PLAYABLE_IDENTIFIER,
+// Identity shared by Playable on iPhone and Mac and by the extensions of both. A test version overrides only PLAYABLE_IDENTIFIER,
 // because a bundle identifier passed on the command line would give all of them the same one.
 // Both apps belong to one App Store entry, and Apple requires one identifier for them.
 PLAYABLE_IDENTIFIER = work.layered.Playable
