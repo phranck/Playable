@@ -427,7 +427,7 @@
 		FD46B4D61E65871C005BC0CD /* LWChannelGridItemControlView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWChannelGridItemControlView.m; sourceTree = "<group>"; };
 		FD47A2061ED219AD00EFCBB9 /* NSWindow+Podlive.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSWindow+Podlive.h"; sourceTree = "<group>"; };
 		FD47A2071ED219AD00EFCBB9 /* NSWindow+Podlive.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSWindow+Podlive.m"; sourceTree = "<group>"; };
-		FD4BF8241EDC1E9B00BC15E9 /* Podlive.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Podlive.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FD4BF8241EDC1E9B00BC15E9 /* Playable.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Playable.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FD4C672A1E7FF6A2001F012E /* LWChannelGridItemDetailView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWChannelGridItemDetailView.h; sourceTree = "<group>"; };
 		FD4C672B1E7FF6A2001F012E /* LWChannelGridItemDetailView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWChannelGridItemDetailView.m; sourceTree = "<group>"; };
 		FD4C672E1E81105E001F012E /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
@@ -467,7 +467,7 @@
 		FD6C8A9521D64BCB00EAF6DD /* NSString+UILabels.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSString+UILabels.m"; sourceTree = "<group>"; };
 		FD71D4CE1E66FCFD003D6E01 /* NSColor+Podlive.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSColor+Podlive.h"; sourceTree = "<group>"; };
 		FD71D4CF1E66FCFD003D6E01 /* NSColor+Podlive.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSColor+Podlive.m"; sourceTree = "<group>"; };
-		FD732BBC208550CE00734A48 /* Parse.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist; path = Parse.plist; sourceTree = "<group>"; };
+		FD732BBC208550CE00734A48 /* Parse.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist; name = Parse.plist; path = iOS/Parse.plist; sourceTree = SOURCE_ROOT; };
 		FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWLiveQueryClientTests.m; sourceTree = "<group>"; };
 		FD76CF62205B347000F55442 /* quite-impressed.caf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "quite-impressed.caf"; sourceTree = "<group>"; };
 		FD7792F41FD5E105006D2D62 /* NSApplication+MainMenu.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSApplication+MainMenu.h"; sourceTree = "<group>"; };
@@ -1282,7 +1282,7 @@
 		FDF642861E5CC4870005EA72 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				FD4BF8241EDC1E9B00BC15E9 /* Podlive.app */,
+				FD4BF8241EDC1E9B00BC15E9 /* Playable.app */,
 				5899B2BAB773C17958563859 /* PodliveNotificationService.appex */,
 				CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */,
 				FD888A6B30D9E662000F2225 /* Playable.app */,
@@ -1477,7 +1477,7 @@
 				A77A59562F5E242B625EBD33 /* CAirplayKit */,
 			);
 			productName = Podlive;
-			productReference = FD4BF8241EDC1E9B00BC15E9 /* Podlive.app */;
+			productReference = FD4BF8241EDC1E9B00BC15E9 /* Playable.app */;
 			productType = "com.apple.product-type.application";
 		};
 		FD888A6A30D9E662000F2225 /* Playable */ = {
@@ -1969,7 +1969,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Podlive.app/Contents/MacOS/Podlive";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Playable.app/Contents/MacOS/Playable";
 			};
 			name = Release;
 		};
@@ -1992,12 +1992,13 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Podlive.app/Contents/MacOS/Podlive";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Playable.app/Contents/MacOS/Playable";
 			};
 			name = Debug;
 		};
 		FD4BF8221EDC1E9B00BC15E9 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = YES;
@@ -2009,7 +2010,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 216;
+				CURRENT_PROJECT_VERSION = 1;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -2033,7 +2034,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -2055,8 +2056,9 @@
 					"\"SystemConfiguration\"",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.cocoanaut.Podlive;
-				PRODUCT_NAME = Podlive;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER)";
+				PRODUCT_MODULE_NAME = Podlive;
+				PRODUCT_NAME = Playable;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -2071,6 +2073,7 @@
 		};
 		FD4BF8231EDC1E9B00BC15E9 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = YES;
@@ -2082,7 +2085,7 @@
 				CODE_SIGN_IDENTITY = "Mac Developer";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 216;
+				CURRENT_PROJECT_VERSION = 1;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -2106,7 +2109,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -2128,8 +2131,9 @@
 					"\"SystemConfiguration\"",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.cocoanaut.Podlive;
-				PRODUCT_NAME = Podlive;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER)";
+				PRODUCT_MODULE_NAME = Podlive;
+				PRODUCT_NAME = Playable;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

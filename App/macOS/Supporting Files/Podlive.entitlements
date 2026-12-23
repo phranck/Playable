@@ -9,6 +9,8 @@
 		<string>applinks:playable.at</string>
 		<string>applinks:www.playable.at</string>
 	</array>
+	<key>com.apple.developer.icloud-container-environment</key>
+	<string>$(PLAYABLE_CLOUD_ENVIRONMENT)</string>
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
 		<string>iCloud.work.layered.playable</string>

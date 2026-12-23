@@ -3,7 +3,7 @@
 #  run-tests.sh
 #  Runs the unit tests.
 #
-#  XCTest loads the tests into a copy of Podlive that runs the AppKit event
+#  XCTest loads the tests into a copy of Playable that runs the AppKit event
 #  loop without the application delegate. Its bundle ID gives it a separate
 #  sandbox for preferences, caches and any local Parse data.
 #
@@ -67,11 +67,11 @@ run_xcodebuild "${build_arguments[@]}"
 products="$derived/Build/Products"
 plan="$products/Podlive_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
 # The Debug entry point skips the application delegate under XCTest.
-host_path=Debug/Podlive.app
+host_path=Debug/Playable.app
 host_id="$bundle_prefix.Podlive"
 if [[ $(plutil -extract PodliveTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
       $(plutil -extract PodliveTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
-    echo "The test plan does not select the isolated Podlive host." >&2
+    echo "The test plan does not select the isolated Playable host." >&2
     exit 1
 fi
 
