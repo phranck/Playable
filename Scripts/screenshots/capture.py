@@ -4,9 +4,10 @@
 What it does, in order: builds the Debug app, makes a copy of it that carries its own bundle identifier,
 runs that copy once per appearance, and takes a picture of every window the app announces.
 
-The copy is what makes this safe to run whilst Podlive is open. Two instances of the same identifier
+The copy is what makes this safe to run whilst Playable is open. Two instances of the same identifier
 share one sandbox container, and Parse holds the local store inside it locked, so the second instance
-gets no podcasts and photographs an empty grid. A different identifier means a container of its own.
+gets no podcasts and photographs an empty grid. The copy carries the identifier of Playable Test, because
+an app reaches the staging server with no other one. Playable Test itself therefore has to be closed.
 
     python3 Scripts/screenshots/capture.py
 
@@ -26,9 +27,10 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[2]
 RAW = PROJECT / "Screenshots" / "raw"
-STAGING = Path("/tmp/podlive-shot-app")
+STAGING = Path("/tmp/playable-shot-app")
 
-SHOT_IDENTIFIER = "com.cocoanaut.PodliveShots"
+SHOT_IDENTIFIER = "work.layered.playable-mac.staging"
+CONFIGURATION = PROJECT / "Config" / "Staging" / "Parse.plist"
 
 # One run per appearance. The keys are the app's own settings, handed over as launch arguments so the
 # run reads them without writing anything into the settings phranck uses.
@@ -42,7 +44,8 @@ def build() -> Path:
     """Builds the Debug app and answers where it landed."""
     subprocess.run([
         "xcodebuild", "-project", str(PROJECT / "App" / "Podlive.xcodeproj"),
-        "-scheme", "Podlive", "-configuration", "Debug", "build",
+        "-scheme", "Podlive", "-configuration", "Debug",
+        "EXCLUDED_SOURCE_FILE_NAMES=Parse.plist", "build",
     ], check=True, capture_output=True)
 
     settings = subprocess.run([
@@ -59,7 +62,7 @@ def build() -> Path:
 
 
 def stage(app: Path) -> Path:
-    """Copies the app and gives the copy an identifier of its own, so it gets its own container."""
+    """Copies the app and gives the copy the identifier and the server of Playable Test."""
     shutil.rmtree(STAGING, ignore_errors=True)
     STAGING.mkdir(parents=True)
 
@@ -70,12 +73,13 @@ def stage(app: Path) -> Path:
     info = plistlib.loads(info_path.read_bytes())
     info["CFBundleIdentifier"] = SHOT_IDENTIFIER
     info_path.write_bytes(plistlib.dumps(info))
+    shutil.copyfile(CONFIGURATION, copy / "Contents" / "Resources" / "Parse.plist")
 
     # Changing anything inside a bundle breaks its signature, and a sandboxed app with a broken one
     # cannot start. Signing it to itself is enough for a local run.
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(copy)], check=True, capture_output=True)
 
-    return copy / "Contents" / "MacOS" / "Podlive"
+    return copy / "Contents" / "MacOS" / "Playable"
 
 
 def capture(binary: Path, prefix: str, arguments: list[str]) -> list[str]:
@@ -112,9 +116,9 @@ def capture(binary: Path, prefix: str, arguments: list[str]) -> list[str]:
 
 
 def main() -> None:
-    running = subprocess.run(["pgrep", "-f", "/Applications/Podlive.app"], capture_output=True, text=True)
+    running = subprocess.run(["pgrep", "-f", "/Applications/Playable Test.app/"], capture_output=True, text=True)
     if running.stdout.strip():
-        print("Podlive is running. The copy has its own container, so this is fine.")
+        raise SystemExit("Playable Test is running and shares its data with the copy. Quit it, then run this again.")
 
     print("building")
     app = build()
