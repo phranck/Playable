@@ -4,6 +4,7 @@
 //
 
 #import "NSUserDefaults+Playable.h"
+#import "LWAudioSettingsPreferences.h"
 
 NSString *const LWPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
@@ -186,6 +187,9 @@ static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlay
 - (void)setFollowedLiveAnnouncement:(LWLiveAnnouncement)announcement {
     [self setInteger:announcement forKey:kFollowedLiveAnnouncementKey];
     [self synchronize];
+
+    // The notification extension has a copy of this choice.
+    [NSNotificationCenter.defaultCenter postNotificationName:LWAudioAnnouncementModeDidChangeNotification object:self];
 }
 
 // Quietly, because a podcast nobody follows going live is worth knowing about and not worth being

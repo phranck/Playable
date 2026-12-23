@@ -20,7 +20,6 @@
 #import "LWChannelGridItemDetailView.h"
 #import "LWChannelGridSectionHeaderView.h"
 #import "LWChannelGridViewController.h"
-#import "LWLiveAnnouncer.h"
 #import "LWPlayerPlayPauseButton.h"
 #import "NSDictionary+Playable.h"
 #import "NSString+Playable.h"
@@ -80,19 +79,13 @@
 @property (nonatomic, readonly) NSButton *websiteButton;
 @end
 
-/// `LWLiveAnnouncer.m`
-@interface LWLiveAnnouncer (PodcastGridTesting)
-- (instancetype)initPrivate;
-- (BOOL)shouldAnnounceChannelId:(NSString *)channelId inState:(LWChannelState)state;
-@end
-
 /// `LWChannelGridItemControlView.m`
 @interface LWChannelGridItemControlView (PodcastGridTesting)
 @property (nonatomic, readonly) LWPlayerPlayPauseButton *playPauseButton;
 @end
 
 /**
- The grid, its items and the announcements, with registrations that form one podcast.
+ The grid and its items, with registrations that form one podcast.
 
  The manager is the shared one, because the grid reads no other. What it held is put back after each
  test, and neither a catalog request nor the signed-in user is reached.
@@ -730,31 +723,6 @@
     XCTAssertEqual(controls.playPauseButton.state, NSControlStateValueOn);
     change(other, first);
     XCTAssertEqual(controls.playPauseButton.state, NSControlStateValueOff);
-}
-
-// MARK: - Announcements
-
-- (void)testABroadcastIsAnnouncedOnceForAllRegistrations {
-    [self loadTalkInState:@"offline" andState:@"offline"];
-    LWLiveAnnouncer *announcer = [[LWLiveAnnouncer alloc] initPrivate];
-
-    XCTAssertTrue([announcer shouldAnnounceChannelId:@"grid-b" inState:LWChannelStateLive]);
-    XCTAssertFalse([announcer shouldAnnounceChannelId:@"grid-b" inState:LWChannelStateLive]);
-    XCTAssertFalse([announcer shouldAnnounceChannelId:@"grid-a" inState:LWChannelStateLive]);
-
-    // The next broadcast is announced again.
-    XCTAssertFalse([announcer shouldAnnounceChannelId:@"grid-a" inState:LWChannelStateOffline]);
-    XCTAssertFalse([announcer shouldAnnounceChannelId:@"grid-b" inState:LWChannelStateOffline]);
-    XCTAssertTrue([announcer shouldAnnounceChannelId:@"grid-a" inState:LWChannelStateLive]);
-}
-
-/// The backend notifies for the stored registration and knows nothing of the other one.
-- (void)testAFollowedPodcastIsAnnouncedOnlyWhereTheBackendIsSilent {
-    [self loadTalkInState:@"offline" andState:@"offline"];
-    self.user[kChannelsKeyPath] = @[ @"grid-a" ];
-
-    XCTAssertFalse([[[LWLiveAnnouncer alloc] initPrivate] shouldAnnounceChannelId:@"grid-a" inState:LWChannelStateLive]);
-    XCTAssertTrue([[[LWLiveAnnouncer alloc] initPrivate] shouldAnnounceChannelId:@"grid-b" inState:LWChannelStateLive]);
 }
 
 @end

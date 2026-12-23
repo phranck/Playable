@@ -15,8 +15,9 @@
 #import "LWApplicationViewController.h"
 #import "LWNotificationCoordinator.h"
 #import "LWBroadcastReporter.h"
+#import "LWBroadcastSubscriptions.h"
 #import "LWLiveAnnouncer.h"
-#import "LWNotificationSound.h"
+#import "LWLocalAnnouncer.h"
 #import "LWNowPlaying.h"
 #import "LWNowPlayingCoverLoader.h"
 #import "LWPlayer+NowPlaying.h"
@@ -32,6 +33,8 @@
 #import "NSUserDefaults+Playable.h"
 #import "NSViewController+Playable.h"
 #import "NSWindow+Playable.h"
+#import "PFUser+Playable.h"
+#import "PlayableMac-Swift.h"
 
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;
@@ -46,8 +49,24 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 // Held for as long as the app runs, because a podcast also plays with every window closed.
 @property (nonatomic, strong) LWNowPlaying *nowPlaying;
 
-/// Reports every broadcast to iCloud for the iPhones that follow it.
+/// Reports every broadcast to iCloud for the devices that follow it.
 @property (nonatomic, strong) LWBroadcastReporter *broadcastReporter;
+
+/// Whether there is a server to talk to. Without one nothing is announced and iCloud is not asked for anything.
+@property (nonatomic) BOOL hasBackend;
+
+/// The listener's selection, for the announcements. The windows read the user directly.
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+
+/// Announces broadcasts whilst Playable runs.
+@property (nonatomic, strong) LWLiveAnnouncer *liveAnnouncer;
+
+/// Asks iCloud for the pushes that also reach a closed Playable.
+@property (nonatomic, strong) LWBroadcastSubscriptions *broadcastSubscriptions;
+
+/// Copies of the settings and the followed podcasts for the notification extension.
+@property (nonatomic, strong) LWNotificationSettingsMirror *settingsMirror;
+@property (nonatomic, strong) LWFollowedPodcastsMirror *podcastsMirror;
 @end
 
 
@@ -174,15 +193,19 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
                                                name:LWDidChangeApplicationPresenceNotification
                                              object:nil];
 
+    let cloud = LWBroadcastCloud.new;
+
+    // Before the channel manager, so the first list it loads is the starting point for the announcements.
+    if (self.hasBackend) {
+        [self setupAnnouncementsWithCloud:cloud];
+    }
+
     [LWUserManager.sharedManager startListening];
     [LWChannelManager.sharedManager startListening];
 
-    // After the channel manager, because it announces off what the manager has loaded.
-    [LWLiveAnnouncer.sharedAnnouncer startListening];
-
-    // Tells iCloud about every broadcast, and Apple then notifies the iPhones that follow it.
+    // Tells iCloud about every broadcast, and Apple then notifies the devices that follow it.
     self.broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:LWChannelManager.sharedManager
-                                                                    store:LWBroadcastCloud.new
+                                                                    store:cloud
                                                                    server:LWBroadcastCloud.server
                                                                  defaults:NSUserDefaults.standardUserDefaults];
 
@@ -540,71 +563,10 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     LWLog(@"didReceiveRemoteNotification: %@", userInfo);
 
 
-    // Only whilst Playable is behind something else, which for something living in the menu bar is nearly
-    // always. In front, the notification goes through
-    // -userNotificationCenter:willPresentNotification:, which asks for it without a sound and makes the
-    // same one there.
-    if (!NSApp.isActive) {
-        [self playChosenSoundUnlessTheSystemDoes:userInfo];
-    }
-
+    // What is shown and heard is decided elsewhere: by the notification extension, or in front by
+    // -userNotificationCenter:willPresentNotification:.
     let notificationCoordinator = [LWNotificationCoordinator coordinatorWithRemoteNotification:userInfo];
     [notificationCoordinator handleRemoteNotification];
-}
-
-/**
- Plays the sound somebody chose, where the notification arriving makes none of its own.
-
- macOS ignores the sound a payload names and plays its own alert sound instead, wherever the file is
- put, so the server leaves the sound out of what it sends to a Mac and Playable makes it here. That is
- the whole of it: whilst Playable runs, which for something living in the menu bar is nearly always, a
- podcast going live sounds the way its listener chose.
-
- This is the notification the backend sends, which reaches only somebody following that podcast, so
- the sound is the one chosen for those. A podcast nobody here follows is LWLiveAnnouncer's business.
-
- Three things stop it. A payload that does name a sound is one macOS is already sounding, and a second
- sound over it is what this is called to avoid. The setting for followed podcasts may ask for the
- notification without one. And Playable's notification sound switched off in System Settings is a
- request for silence, which swapping one sound for another is not a way round.
-
- Issue #16 holds the measurements.
- */
-- (void)playChosenSoundUnlessTheSystemDoes:(NSDictionary<NSString *, id> *)userInfo {
-    let aps = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationApsKey];
-
-    // A silent push shows nothing, so nothing should be heard. Only an alert carries something to hear.
-    if (!aps[kRemoteNotificationAlertKey]) {
-        return;
-    }
-
-    if (aps[kRemoteNotificationSoundKey]) {
-        return;
-    }
-
-    [self playSoundForFollowedPodcast];
-}
-
-- (void)playSoundForFollowedPodcast {
-    if (NSUserDefaults.standardUserDefaults.followedLiveAnnouncement != LWLiveAnnouncementWithSound) {
-        return;
-    }
-
-    @weakify(self);
-    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-        @strongify(self);
-        if (settings.soundSetting != UNNotificationSettingEnabled) {
-            return;
-        }
-
-        [self playChosenSound];
-    }];
-}
-
-- (void)playChosenSound {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [[LWNotificationSound selectedSoundForScope:LWLiveAnnouncementScopeFollowed] play];
-    });
 }
 
 // MARK: - UNUserNotificationCenterDelegate
@@ -612,32 +574,30 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 // macOS keeps a notification to itself whilst the app it belongs to is in front. A podcast going live
 // is worth seeing either way, because the window is often behind something else rather than closed.
 //
-// This is also the one moment Playable decides what is heard, because whilst it is in front the system
-// asks it how the notification should be presented. The alert is asked for without a sound and the
-// chosen one is played in its place, which is the only way the setting in Settings/Audio can be heard at
-// all: a push names a sound and macOS plays its own alert sound regardless, so anywhere else the two
-// would either disagree or sound one after the other.
+// This is also the one moment Playable decides what is heard of a push, because whilst it is in front the
+// system asks it how the notification should be presented. The alert is asked for without a sound and the
+// chosen tone is played in its place, because macOS plays its own alert sound whatever a push names.
 //
-// Somebody who has switched Playable's sound off in System Settings hears neither. That setting says
-// Playable's notifications are to be silent, and replacing one sound with another is not a way round it.
+// A start that Playable has already announced itself is not shown a second time.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
-    @weakify(self);
-    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-        @strongify(self);
+    let options = UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList;
 
-        // What LWLiveAnnouncer made has already sounded for itself, and sounding it again here would
-        // play two at once whilst Playable is in front.
-        let madeHere = (notification.request.trigger == nil);
+    // What LWLiveAnnouncer made has already sounded for itself.
+    if (!notification.request.trigger || !self.liveAnnouncer) {
+        completionHandler(options);
+        return;
+    }
 
-        if (!madeHere && settings.soundSetting == UNNotificationSettingEnabled
-            && NSUserDefaults.standardUserDefaults.followedLiveAnnouncement == LWLiveAnnouncementWithSound) {
-            [self playChosenSound];
+    let content = notification.request.content;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        let announcement = [self.liveAnnouncer announcementForPush:content];
+        if (announcement == LWAudioAnnouncementWithSound) {
+            self.liveAnnouncer.playTone(LWAudioScopeFollowed);
         }
-
-        completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
-    }];
+        completionHandler(announcement == LWAudioAnnouncementNone ? UNNotificationPresentationOptionNone : options);
+    });
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
@@ -829,7 +789,8 @@ continueUserActivity:(NSUserActivity *)userActivity
 }
 
 - (void)setupParse {
-    if (![LWUserManager.sharedManager configureBackend]) return;
+    self.hasBackend = LWUserManager.sharedManager.configureBackend;
+    if (!self.hasBackend) return;
 
     if ([PFAnonymousUtils isLinkedWithUser:[PFUser currentUser]]) {
         [PFUser.currentUser fetchInBackground];
@@ -837,9 +798,61 @@ continueUserActivity:(NSUserActivity *)userActivity
     };
 }
 
-// The server sends a visible push to everybody following a channel the moment it goes to preshow or
-// live. macOS shows none of it until the app has asked for permission through UNUserNotificationCenter:
-// the types handed to -registerForRemoteNotificationTypes: are ignored, the device token still arrives,
+// Followed podcasts are announced twice over, and shown once: LiveQuery reports a start whilst Playable
+// runs, and iCloud sends a push for it that also reaches a closed Playable.
+- (void)setupAnnouncementsWithCloud:(LWBroadcastCloud *)cloud {
+    let catalog = LWChannelManager.sharedManager;
+    let users = LWUserManager.sharedManager;
+    let defaults = NSUserDefaults.standardUserDefaults;
+    let history = LWSharedAnnouncementHistory.new;
+
+    self.favorites = [[LWPodcastFavorites alloc] initWithUsers:users defaults:nil];
+    self.liveAnnouncer = [[LWLiveAnnouncer alloc] initWithCatalog:catalog
+                                                      userManager:users
+                                                        favorites:self.favorites
+                                                         defaults:defaults
+                                                           center:UNUserNotificationCenter.currentNotificationCenter
+                                                           record:^BOOL(NSArray<NSString *> *registrations, NSString *state) {
+        return [history record:registrations state:state];
+    }];
+    self.broadcastSubscriptions = [[LWBroadcastSubscriptions alloc] initWithCatalog:catalog
+                                                                        userManager:users
+                                                                          favorites:self.favorites
+                                                                              store:cloud
+                                                                             server:LWBroadcastCloud.server
+                                                                           defaults:defaults];
+    self.settingsMirror = [LWNotificationSettingsMirror mirrorWithDefaults:defaults];
+    self.podcastsMirror = [LWFollowedPodcastsMirror mirrorWithCatalog:catalog favorites:self.favorites];
+
+    [self.favorites reload];
+    [self updateBroadcastSubscriptions];
+}
+
+// Somebody who has switched Playable's notifications off gets no pushes either. The permission can change
+// in System Settings at any time, so it is read again whenever Playable comes to the front.
+- (void)updateBroadcastSubscriptions {
+    let subscriptions = self.broadcastSubscriptions;
+    if (!subscriptions) {
+        return;
+    }
+
+    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        let status = settings.authorizationStatus;
+        let permitted = (status == UNAuthorizationStatusAuthorized || status == UNAuthorizationStatusProvisional);
+
+        // The Mac shows no number on its icon, so it needs no push for one.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [subscriptions updateWanted:permitted counting:NO];
+        });
+    }];
+}
+
+- (void)applicationDidBecomeActive:(NSNotification *)notification {
+    [self updateBroadcastSubscriptions];
+}
+
+// A followed podcast reaches a closed Playable as a visible push. macOS shows none of it until the app has
+// asked for permission through UNUserNotificationCenter: the types handed to -registerForRemoteNotificationTypes: are ignored, the device token still arrives,
 // and every alert is then dropped without a word.
 - (void)setupNotifications {
     let notificationCenter = UNUserNotificationCenter.currentNotificationCenter;
@@ -858,6 +871,7 @@ continueUserActivity:(NSUserActivity *)userActivity
         // server, and somebody who refuses now may allow it later in System Settings.
         dispatch_async(dispatch_get_main_queue(), ^{
             [NSApp registerForRemoteNotifications];
+            [self updateBroadcastSubscriptions];
         });
     }];
 }

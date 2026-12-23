@@ -238,6 +238,17 @@
 		203000000000000000000082 /* NotificationSettingsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000080 /* NotificationSettingsMirror.swift */; };
 		203000000000000000000101 /* LWAudioSettingsPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000100 /* LWAudioSettingsPreferences.m */; };
 		203000000000000000000102 /* LWAudioSettingsPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000100 /* LWAudioSettingsPreferences.m */; };
+		203000000000000000000211 /* PlayableNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 203000000000000000000210 /* PlayableNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		203000000000000000000220 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
+		203000000000000000000221 /* Parse.plist in Resources */ = {isa = PBXBuildFile; fileRef = FD732BBC208550CE00734A48 /* Parse.plist */; };
+		203000000000000000000300 /* LWLiveAnnouncementPolicy.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000020 /* LWLiveAnnouncementPolicy.m */; };
+		203000000000000000000301 /* LWLocalAnnouncer.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000040 /* LWLocalAnnouncer.m */; };
+		203000000000000000000302 /* LWBroadcastSubscriptions.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000060 /* LWBroadcastSubscriptions.m */; };
+		203000000000000000000303 /* FollowedPodcastsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000070 /* FollowedPodcastsMirror.swift */; };
+		203000000000000000000304 /* NotificationSettingsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000080 /* NotificationSettingsMirror.swift */; };
+		203000000000000000000305 /* LWAudioSettingsPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000100 /* LWAudioSettingsPreferences.m */; };
+		203000000000000000000322 /* SharedAnnouncementHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000321 /* SharedAnnouncementHistory.swift */; };
+		203000000000000000000331 /* LWLiveAnnouncerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000330 /* LWLiveAnnouncerTests.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -262,6 +273,13 @@
 			remoteGlobalIDString = FD4BF7E01EDC1E9B00BC15E9;
 			remoteInfo = PlayableMac;
 		};
+		203000000000000000000205 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FDF6427D1E5CC4870005EA72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 203000000000000000000200;
+			remoteInfo = PlayableMacNotificationService;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -273,6 +291,17 @@
 			files = (
 				191000000000000000000001 /* PlayableLiveActivity.appex in Embed Foundation Extensions */,
 				172000000000000000000001 /* PlayableNotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		203000000000000000000204 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				203000000000000000000211 /* PlayableNotificationService.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -578,6 +607,12 @@
 		203000000000000000000080 /* NotificationSettingsMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSettingsMirror.swift; sourceTree = "<group>"; };
 		203000000000000000000090 /* LWAudioSettingsPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWAudioSettingsPreferences.h; sourceTree = "<group>"; };
 		203000000000000000000100 /* LWAudioSettingsPreferences.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWAudioSettingsPreferences.m; sourceTree = "<group>"; };
+		203000000000000000000210 /* PlayableNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlayableNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		203000000000000000000230 /* NotificationService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "NotificationService-Info.plist"; sourceTree = "<group>"; };
+		203000000000000000000231 /* NotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationService.entitlements; sourceTree = "<group>"; };
+		203000000000000000000321 /* SharedAnnouncementHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAnnouncementHistory.swift; sourceTree = "<group>"; };
+		203000000000000000000323 /* Playable-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Playable-Bridging-Header.h"; sourceTree = "<group>"; };
+		203000000000000000000330 /* LWLiveAnnouncerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWLiveAnnouncerTests.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -727,13 +762,36 @@
 			);
 			target = FD888A6A30D9E662000F2225 /* Playable */;
 		};
+		203000000000000000000212 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 203000000000000000000200 /* PlayableMacNotificationService */;
+		};
+		203000000000000000000213 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Catalog/Localizable.xcstrings,
+			);
+			target = 203000000000000000000200 /* PlayableMacNotificationService */;
+		};
+		203000000000000000000324 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AnnouncementHistory.swift,
+				FollowedPodcast.swift,
+				NotificationSettings.swift,
+			);
+			target = FD4BF7E01EDC1E9B00BC15E9 /* PlayableMac */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		191000000000000000000011 /* LiveActivity */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (191000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 191000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 191000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = LiveActivity; sourceTree = "<group>"; };
-		172000000000000000000011 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (172000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = NotificationService; sourceTree = "<group>"; };
+		172000000000000000000011 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (172000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 203000000000000000000324 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 203000000000000000000212 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = NotificationService; sourceTree = "<group>"; };
 		DC7F8F06F8C3454084E54E65 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
-		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000015 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
+		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000015 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 203000000000000000000213 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
 		FD888AA830D9EFF1000F2225 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -788,6 +846,13 @@
 			files = (
 				169000000000000000000019 /* CAirplayKit in Frameworks */,
 				162000000000000000000019 /* ParseObjC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		203000000000000000000202 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -880,6 +945,7 @@
 				52812CED314F4282514DD97B /* About */,
 				881A734808781527831469D3 /* Covers */,
 				BA63FEF8CB0015F755AA0000 /* Audio */,
+				203000000000000000000320 /* Announcements */,
 			);
 			path = Swift;
 			sourceTree = "<group>";
@@ -903,6 +969,7 @@
 				03400000000000000000000C /* LWMacNowPlayingTests.m */,
 				0800000000000000000000A1 /* LWPodcastGridTests.m */,
 				FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */,
+				203000000000000000000330 /* LWLiveAnnouncerTests.m */,
 			);
 			path = macOS;
 			sourceTree = "<group>";
@@ -1306,6 +1373,7 @@
 				191000000000000000000002 /* PlayableLiveActivity.appex */,
 				172000000000000000000002 /* PlayableNotificationService.appex */,
 				FD888AA730D9EFF1000F2225 /* PlayableTests.xctest */,
+				203000000000000000000210 /* PlayableNotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -1339,6 +1407,9 @@
 				FD76CF62205B347000F55442 /* quite-impressed.caf */,
 				B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */,
 				E9B22B122E08211EB3D7F82C /* InfoPlist.strings */,
+				203000000000000000000230 /* NotificationService-Info.plist */,
+				203000000000000000000231 /* NotificationService.entitlements */,
+				203000000000000000000323 /* Playable-Bridging-Header.h */,
 			);
 			path = "Supporting Files";
 			sourceTree = "<group>";
@@ -1427,6 +1498,14 @@
 			path = Announcements;
 			sourceTree = "<group>";
 		};
+		203000000000000000000320 /* Announcements */ = {
+			isa = PBXGroup;
+			children = (
+				203000000000000000000321 /* SharedAnnouncementHistory.swift */,
+			);
+			path = Announcements;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1498,10 +1577,12 @@
 				FD4BF7E51EDC1E9B00BC15E9 /* Sources */,
 				FD4BF80A1EDC1E9B00BC15E9 /* Frameworks */,
 				FD4BF8131EDC1E9B00BC15E9 /* Resources */,
+				203000000000000000000204 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				203000000000000000000206 /* PBXTargetDependency */,
 			);
 			name = PlayableMac;
 			packageProductDependencies = (
@@ -1564,6 +1645,26 @@
 			productReference = FD888AA730D9EFF1000F2225 /* PlayableTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		203000000000000000000200 /* PlayableMacNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 203000000000000000000207 /* Build configuration list for PBXNativeTarget "PlayableMacNotificationService" */;
+			buildPhases = (
+				203000000000000000000201 /* Sources */,
+				203000000000000000000202 /* Frameworks */,
+				203000000000000000000203 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				172000000000000000000011 /* NotificationService */,
+			);
+			name = PlayableMacNotificationService;
+			productName = PlayableMacNotificationService;
+			productReference = 203000000000000000000210 /* PlayableNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -1575,6 +1676,9 @@
 				ORGANIZATIONNAME = Woodbytes;
 				TargetAttributes = {
 					191000000000000000000004 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					203000000000000000000200 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 					172000000000000000000004 = {
@@ -1623,6 +1727,7 @@
 				191000000000000000000004 /* PlayableLiveActivity */,
 				172000000000000000000004 /* PlayableNotificationService */,
 				FD888AA630D9EFF1000F2225 /* PlayableTests */,
+				203000000000000000000200 /* PlayableMacNotificationService */,
 			);
 		};
 /* End PBXProject section */
@@ -1693,6 +1798,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		203000000000000000000203 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				203000000000000000000221 /* Parse.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1715,6 +1828,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				203000000000000000000331 /* LWLiveAnnouncerTests.m in Sources */,
 				77473B7D8E0243FCC23F4E6B /* LWAirPlayOutputConversionTests.m in Sources */,
 				C5A9074E1B82436D9E60F103 /* AboutNoticesTests.swift in Sources */,
 				BA0F5C760DFFE3A283E61A61 /* LWAudioStreamTapTests.m in Sources */,
@@ -1855,6 +1969,13 @@
 				034000000000000000000033 /* LWChannel+PodcastText.m in Sources */,
 				034000000000000000000034 /* LWPlayer+NowPlaying.m in Sources */,
 				034000000000000000000035 /* LWNowPlayingCoverLoader.m in Sources */,
+				203000000000000000000300 /* LWLiveAnnouncementPolicy.m in Sources */,
+				203000000000000000000301 /* LWLocalAnnouncer.m in Sources */,
+				203000000000000000000302 /* LWBroadcastSubscriptions.m in Sources */,
+				203000000000000000000303 /* FollowedPodcastsMirror.swift in Sources */,
+				203000000000000000000304 /* NotificationSettingsMirror.swift in Sources */,
+				203000000000000000000305 /* LWAudioSettingsPreferences.m in Sources */,
+				203000000000000000000322 /* SharedAnnouncementHistory.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1933,6 +2054,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		203000000000000000000201 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				203000000000000000000220 /* LWPodcastGrouping.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1951,6 +2080,11 @@
 			isa = PBXTargetDependency;
 			target = 172000000000000000000004 /* PlayableNotificationService */;
 			targetProxy = 172000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		203000000000000000000206 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 203000000000000000000200 /* PlayableMacNotificationService */;
+			targetProxy = 203000000000000000000205 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -2007,6 +2141,7 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(SRCROOT)/macOS/Objective-C/**",
+					"$(TARGET_TEMP_DIR)/../PlayableMac.build/DerivedSources",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableMacTests;
@@ -2030,6 +2165,7 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(SRCROOT)/macOS/Objective-C/**",
+					"$(TARGET_TEMP_DIR)/../PlayableMac.build/DerivedSources",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableMacTests;
@@ -2109,6 +2245,7 @@
 				SWIFT_COMPILATION_MODE = singlefile;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "macOS/Supporting Files/Playable-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -2184,6 +2321,7 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "macOS/Supporting Files/Playable-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -2589,6 +2727,71 @@
 			};
 			name = Release;
 		};
+		203000000000000000000208 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "macOS/Supporting Files/NotificationService.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS/Supporting Files/NotificationService-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Playable;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).NotificationService";
+				PRODUCT_NAME = PlayableNotificationService;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "NotificationService/PlayableNotificationService-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		203000000000000000000209 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "macOS/Supporting Files/NotificationService.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS/Supporting Files/NotificationService-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Playable;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).NotificationService";
+				PRODUCT_NAME = PlayableNotificationService;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "NotificationService/PlayableNotificationService-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2651,6 +2854,15 @@
 			buildConfigurations = (
 				172000000000000000000019 /* Debug */,
 				172000000000000000000020 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		203000000000000000000207 /* Build configuration list for PBXNativeTarget "PlayableMacNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				203000000000000000000208 /* Debug */,
+				203000000000000000000209 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
