@@ -9,7 +9,7 @@ typedef NS_ENUM(NSInteger, LWViewMotion) {
     LWViewMotionNone,
     /// Reduce Motion permits only a short dissolve in place.
     LWViewMotionFade,
-    /// Visible views may also move to explain a change of layout.
+    /// Visible views may also move to explain the change.
     LWViewMotionMove
 };
 
@@ -46,12 +46,12 @@ typedef UIAction *_Nullable (^LWPodcastActionProvider)(LWChannel *channel);
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager refresh:(dispatch_block_t)refresh;
 
 /**
- Creates a catalog with an explicit layout preference store.
- @param catalog Source of the same ordered rows in both layouts.
+ Creates a catalog with an explicit preference store.
+ @param catalog Source of the ordered sections and fetch notifications.
  @param userManager Owner of the current listener's subscriptions.
- @param defaults Layout preferences, or `nil` for a transient preview.
+ @param defaults Sort order, collapsed sections and pending choices, or `nil` for a transient preview.
  @param refresh Starts a manual retry through the scene.
- @returns A catalog that defaults to the grid when no choice is stored.
+ @returns A navigation root with independent filter and scroll state.
  */
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)userManager defaults:(nullable NSUserDefaults *)defaults refresh:(dispatch_block_t)refresh;
 

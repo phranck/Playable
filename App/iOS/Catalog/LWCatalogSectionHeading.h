@@ -28,12 +28,6 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)showTitle:(NSString *)title period:(nullable NSString *)period count:(NSUInteger)count expanded:(BOOL)expanded;
 
-/// Dissolves into place while the covers below travel to another layout.
-- (void)animateArrival;
-
-/// Ends the dissolve when the layout changes again.
-- (void)finishLayoutTransition;
-
 /**
  Measures the same text a heading shows, which can wrap at large sizes.
  @param title Localized name of the section.

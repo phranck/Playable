@@ -36,8 +36,6 @@
 @interface LWCatalogViewController (SettingsTesting)
 /// Open the settings sheet from a mounted navigation item.
 - (void)showSettings;
-/// Switch layout without replacing the other toolbar actions.
-- (void)toggleLayout;
 /// Open the account sheet from its navigation item.
 - (void)showAccount;
 /**
@@ -420,8 +418,8 @@ static const NSUInteger LWPreviewCount = 8;
     XCTAssertEqual(audioRequests, 1U);
 }
 
-/// Each tab keeps its own gear and layout action. The sheet uses the catalog's preferences.
-- (void)testSettingsAndLayoutActionsShareAllThreeTabs {
+/// Each tab keeps its own gear. The sheet uses the catalog's preferences.
+- (void)testSettingsActionIsOnAllThreeTabs {
     /// A dark sheet distinguishes this suite from the default automatic appearance.
     self.preferences.interfaceStyle = UIUserInterfaceStyleDark;
     LWChannelManager *catalog = [[LWChannelManager alloc] initSingleton];
@@ -432,18 +430,17 @@ static const NSUInteger LWPreviewCount = 8;
     UITabBarController *tabs = root.catalogTabs;
     XCTAssertEqual(tabs.viewControllers.count, 3U);
     for (UINavigationController *stack in tabs.viewControllers) {
-        /// The first trailing action reflects the current layout, the last presents settings. Only the Podcasts tab sorts.
+        /// The last action presents settings. Only the Podcasts tab sorts, at the trailing edge.
         LWCatalogViewController *page = (LWCatalogViewController *)stack.topViewController;
         [page loadViewIfNeeded];
         NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
-        XCTAssertEqual(buttons.count, stack == tabs.viewControllers.firstObject ? 3U : 2U);
-        XCTAssertEqual(buttons.firstObject.action, @selector(toggleLayout));
+        BOOL sorts = stack == tabs.viewControllers.firstObject;
+        XCTAssertEqual(buttons.count, sorts ? 2U : 1U);
+        XCTAssertEqual(buttons.firstObject.menu != nil, sorts);
         XCTAssertEqual(buttons.lastObject.target, page);
         XCTAssertEqual(buttons.lastObject.action, @selector(showSettings));
         XCTAssertNotNil(buttons.lastObject.image);
         XCTAssertTrue(buttons.lastObject.accessibilityLabel.length > 0);
-        [page toggleLayout];
-        XCTAssertEqualObjects(page.navigationItem.rightBarButtonItems, buttons);
     }
     [root showSettings];
     XCTAssertTrue([root.sheet isKindOfClass:UINavigationController.class]);
@@ -468,7 +465,7 @@ static const NSUInteger LWPreviewCount = 8;
         [page loadViewIfNeeded];
         /// UIKit places the last trailing item to the left of the gear.
         NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
-        XCTAssertEqual(buttons.count, stack == tabs.viewControllers.firstObject ? 4U : 3U);
+        XCTAssertEqual(buttons.count, stack == tabs.viewControllers.firstObject ? 3U : 2U);
         XCTAssertEqual(buttons.lastObject.target, page);
         XCTAssertEqual(buttons.lastObject.action, @selector(showAccount));
         XCTAssertNotNil(buttons.lastObject.image);

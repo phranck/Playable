@@ -43,7 +43,7 @@ static UIImage *LWToolbarPortrait(UIImage *photo) {
     return [portrait imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
-/// Outgoing content clears before moving covers settle into their new rows.
+/// Short enough for consecutive changes to feel immediate.
 static const NSTimeInterval LWFadeDuration = 0.18;
 
 LWViewMotion LWMotionForView(UIView *view) {
@@ -125,8 +125,6 @@ static const CGFloat LWGridTop = 26;
 static const CGFloat LWRowGap = 12;
 /// The grid keeps three columns in both orientations.
 static const NSInteger LWColumns = 3;
-/// A missing preference or `NO` selects the grid. `YES` selects one row per podcast.
-static NSString *const LWListPreference = @"LWCatalogShowsList";
 
 /// The capsule clears the tab bar by 24 pixels at threefold scale in mockups 03, 04 and 06.
 static const CGFloat LWAccessoryGap = 8;
@@ -148,7 +146,7 @@ static const CGFloat LWBadgeOverhang = 12;
 /// UIKit rejects a new presentation until the dismissal has finished.
 @property (nonatomic) BOOL uncovering;
 /**
- Attaches both layouts to an existing session without starting playback.
+ Attaches both player layouts to an existing session without starting playback.
  @param player Scene owner of connections and playback changes.
  @param favorites Selection already installed on all three pages.
  */
@@ -161,7 +159,7 @@ static const CGFloat LWBadgeOverhang = 12;
 - (void)reloadLanguage;
 @end
 
-/// The tabs reach their root pages without knowing the filter, query or layout.
+/// The tabs reach their root pages without knowing the filter or query.
 @interface LWCatalogViewController (Links)
 /**
  Opens details above this page. Filter, query and scroll position stay as they are.
@@ -299,10 +297,8 @@ static const CGFloat LWBadgeOverhang = 12;
 @property (nonatomic, strong) LWUserManager *users;
 /// The scene handles retries through its existing session path.
 @property (nonatomic, copy) dispatch_block_t refresh;
-/// Layout preference and pending choices for saved users. Previews leave it unset.
+/// Sort order, collapsed sections and pending choices for saved users. Previews leave it unset.
 @property (nonatomic, strong) NSUserDefaults *defaults;
-/// Both presentations share the same collection, ordered rows and filter.
-@property (nonatomic) BOOL showsList;
 /// Only fresh catalog publications allow failed artwork to try the same sources again.
 @property (nonatomic) NSUInteger artworkRevision;
 /// Only the Podcasts tab has a live or all segment.
@@ -313,14 +309,12 @@ static const CGFloat LWBadgeOverhang = 12;
 @property (nonatomic, strong) UIStackView *header;
 /// The same collection remains mounted while a refresh is pending or fails.
 @property (nonatomic, strong) UICollectionView *grid;
-/// Index paths identify speculative subscriptions only until the next publication or layout change.
+/// Index paths identify speculative subscriptions only until the next publication or change of size.
 @property (nonatomic, strong) NSMutableDictionary<NSIndexPath *, id<LWArtworkPrefetch>> *prefetches;
 /// Zero before the first layout. A new pixel target requires rebinding cells that remain visible.
 @property (nonatomic) NSUInteger lastArtworkPixels;
-/// Only the last switch can leave a fading copy behind the transparent collection.
-@property (nonatomic, weak) UIView *outgoingLayout;
-/// Preserve a list anchor in the second or third grid column across consecutive taps.
-@property (nonatomic, strong) NSIndexPath *layoutAnchor;
+/// Follows one podcast into the second or third column across consecutive publications.
+@property (nonatomic, strong) NSIndexPath *readingAnchor;
 /// Optional replacement for an empty grid.
 @property (nonatomic, strong) LWCatalogMessageView *message;
 /// Podcasts of the selected scope by UIKit section, including those a collapsed section hides.
@@ -353,7 +347,6 @@ static const CGFloat LWBadgeOverhang = 12;
     self = [super initWithNibName:nil bundle:nil];
     if (!self) return nil;
     _defaults = defaults;
-    _showsList = [defaults boolForKey:LWListPreference];
     _catalog = catalog;
     _users = userManager;
     _refresh = [refresh copy];
@@ -370,7 +363,6 @@ static const CGFloat LWBadgeOverhang = 12;
     [center addObserver:self selector:@selector(loaded:) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(availabilityChanged:) name:LWPushNotificationChannelStateUpdated object:catalog];
     [center addObserver:self selector:@selector(availabilityChanged:) name:LWCatalogDidRegroupNotification object:catalog];
-    [center addObserver:self selector:@selector(motionChanged:) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(recoveryFailed:) name:LWUserSessionRecoveryFailedNotification object:nil];
     for (NSNotificationName name in @[LWLogOutNotification, LWLogInSuccessNotification]) {
         [center addObserver:self selector:@selector(listenerChanged:) name:name object:nil];
@@ -483,7 +475,6 @@ static const CGFloat LWBadgeOverhang = 12;
     self.failed = page.failed;
     self.retrying = page.retrying;
     self.artworkRevision = page.artworkRevision;
-    self.showsList = page.showsList;
     self.collapsedSections = page.collapsedSections;
     self.sortOrder = page.sortOrder;
     if (!page.isViewLoaded) return;
@@ -506,15 +497,6 @@ static const CGFloat LWBadgeOverhang = 12;
 - (BOOL)tabBarController:(UITabBarController *)tabBarController shouldSelectViewController:(UIViewController *)viewController {
     if (viewController != tabBarController.selectedViewController) LWCrossfade(tabBarController.view);
     return YES;
-}
-
-/**
- Keep layout preference changes made on another tab anchored to this tab's own row.
- @param animated UIKit's navigation policy.
- */
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    if (self.defaults && self.showsList != [self.defaults boolForKey:LWListPreference]) [self toggleLayout];
 }
 
 /// Returns the single scope control or heading appropriate for this tab.
@@ -642,9 +624,8 @@ static const CGFloat LWBadgeOverhang = 12;
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
-    /// UIKit keeps the first item at the trailing edge when the layout symbol changes.
-    UIBarButtonItem *layoutButton = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
-    NSMutableArray<UIBarButtonItem *> *items = @[layoutButton].mutableCopy;
+    /// UIKit places the first item at the trailing edge.
+    NSMutableArray<UIBarButtonItem *> *items = NSMutableArray.new;
     if (self.catalogTab == LWCatalogTabPodcasts) {
         self.sortButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.arrow.down"] menu:nil];
         self.sortButton.accessibilityLabel = NSLocalizedString(@"Sort By", @"Opens the menu with the order of the podcasts");
@@ -664,7 +645,6 @@ static const CGFloat LWBadgeOverhang = 12;
         }
     }
     self.navigationItem.rightBarButtonItems = items;
-    [self updateLayoutButtonWithMotion:LWViewMotionNone];
     self.warning = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retryWarning)];
     if (@available(iOS 26.0, *)) {
         /// Text alone would be unreadable above a cover.
@@ -768,116 +748,6 @@ static const CGFloat LWBadgeOverhang = 12;
     [self renderFromTop:YES];
 }
 
-/**
- Keeps the native button and VoiceOver label aligned with the next tap.
- @param motion Only full motion allows a symbol replacement effect.
- */
-- (void)updateLayoutButtonWithMotion:(LWViewMotion)motion {
-    /// Keep the same target throughout the transition.
-    UIBarButtonItem *button = self.navigationItem.rightBarButtonItem;
-    UIImage *symbol = [UIImage systemImageNamed:self.showsList ? @"square.grid.3x3" : @"list.bullet"];
-    button.symbolAnimationEnabled = motion == LWViewMotionMove;
-    if (motion == LWViewMotionMove) {
-        [button setSymbolImage:symbol withContentTransition:NSSymbolReplaceContentTransition.transition];
-    } else {
-        if (motion == LWViewMotionFade && self.navigationController) LWCrossfade(self.navigationController.navigationBar);
-        button.image = symbol;
-    }
-    button.accessibilityLabel = self.showsList ? NSLocalizedString(@"Show Grid", @"Switch the podcast list to a grid")
-                                               : NSLocalizedString(@"Show List", @"Switch the podcast grid to a list");
-}
-
-/**
- Stops movement immediately if the listener enables Reduce Motion during a switch.
- @param note System notification about the current accessibility setting.
- */
-- (void)motionChanged:(NSNotification *)note {
-    if (UIAccessibilityIsReduceMotionEnabled()) [self finishLayoutTransition];
-}
-
-/// Discard only the old presentation. Model positions and image requests are already current.
-- (void)finishLayoutTransition {
-    [self.outgoingLayout removeFromSuperview];
-    self.outgoingLayout = nil;
-    for (LWPodcastCell *cell in self.grid.visibleCells) [cell finishLayoutTransition];
-    for (LWCatalogSectionHeading *heading in self.visibleHeadings) [heading finishLayoutTransition];
-}
-
-/// Read the preference on every tap, including after a change in Control Center.
-- (void)toggleLayout {
-    [self switchLayoutWithMotion:LWMotionForView(self.grid)];
-}
-
-/**
- Commits the new layout before animating so neither another tap nor a publication has to wait.
- @param motion Current UIKit policy. Only full motion needs the previous cover positions.
- */
-- (void)switchLayoutWithMotion:(LWViewMotion)motion {
-    [self.view layoutIfNeeded];
-    /// A snapshot holds outgoing text and covers that leave the viewport. It never owns image requests.
-    UIView *outgoing = nil;
-    /// Use viewport coordinates because restoring the anchor can change the content offset.
-    NSMutableDictionary<NSString *, NSValue *> *origins = nil;
-    if (motion == LWViewMotionMove) {
-        if (self.grid.window) outgoing = [self.grid snapshotViewAfterScreenUpdates:NO];
-        origins = NSMutableDictionary.new;
-        for (LWPodcastCell *cell in self.grid.visibleCells) {
-            /// A second tap starts at the displayed position, even halfway through the first move.
-            CALayer *cover = self.grid.window ? cell.cover.layer.presentationLayer : nil;
-            CGRect frame = [cell.cover.superview convertRect:cover ? cover.frame : cell.cover.frame toView:self.view];
-            origins[cell.accessibilityIdentifier] = [NSValue valueWithCGRect:frame];
-        }
-    }
-    [self finishLayoutTransition];
-    if (motion == LWViewMotionFade) LWApplyFade(self.view);
-    [UIView performWithoutAnimation:^{ [self applyLayoutSwitch]; }];
-    /// Newly visible cells have joined their transfers before the old viewport lets go.
-    [self cancelAllPrefetches];
-    [self updateLayoutButtonWithMotion:motion];
-    if (origins) [self animateCoversFrom:origins outgoing:outgoing];
-}
-
-/**
- Animates only the visible destination cells. The old picture supplies departing content.
- @param origins Previous visible cover frames in controller coordinates, keyed by podcast ID.
- @param outgoing Optional snapshot of the old viewport, absent when UIKit cannot capture it.
- */
-- (void)animateCoversFrom:(NSDictionary<NSString *, NSValue *> *)origins outgoing:(UIView *)outgoing {
-    /// A reversal can catch two covers in the same part of the snapshot.
-    CGMutablePathRef cutouts = outgoing ? CGPathCreateMutable() : NULL;
-    for (LWPodcastCell *cell in self.grid.visibleCells) {
-        NSValue *origin = origins[cell.accessibilityIdentifier];
-        if (origin && cutouts) {
-            /// Include overhanging marks in the gap above and to the right of the artwork.
-            CGRect cutout = CGRectOffset(origin.CGRectValue, -CGRectGetMinX(self.grid.frame), -CGRectGetMinY(self.grid.frame));
-            cutout = UIEdgeInsetsInsetRect(cutout, UIEdgeInsetsMake(-LWRowGap, 0, 0, -LWGridGap));
-            CGPathAddRect(cutouts, NULL, cutout);
-        }
-        [cell animateFromCoverFrame:origin ? [cell.cover.superview convertRect:origin.CGRectValue fromView:self.view] : CGRectZero];
-    }
-    for (LWCatalogSectionHeading *heading in self.visibleHeadings) [heading animateArrival];
-    if (!outgoing) return;
-    /// Nonzero winding counts overlapping rectangles as one region to remove.
-    CGPathRef viewport = CGPathCreateWithRect((CGRect){CGPointZero, self.grid.bounds.size}, NULL);
-    CGPathRef remaining = CGPathCreateCopyBySubtractingPath(viewport, cutouts, false);
-    CGPathRelease(cutouts);
-    CGPathRelease(viewport);
-    /// The noninteractive snapshot sits behind the real cells, clipped to their viewport.
-    CAShapeLayer *mask = CAShapeLayer.layer;
-    mask.frame = outgoing.bounds;
-    mask.path = remaining;
-    CGPathRelease(remaining);
-    outgoing.layer.mask = mask;
-    outgoing.frame = self.grid.frame;
-    outgoing.userInteractionEnabled = NO;
-    outgoing.accessibilityElementsHidden = YES;
-    self.outgoingLayout = outgoing;
-    [self.view insertSubview:outgoing belowSubview:self.grid];
-    [UIView animateWithDuration:LWFadeDuration animations:^{ outgoing.alpha = 0; } completion:^(BOOL finished) {
-        [outgoing removeFromSuperview];
-    }];
-}
-
 /// Returns the content position directly below the floating header. Zero is the start of the catalog.
 - (CGFloat)readingOffset {
     return self.grid.contentOffset.y + self.grid.adjustedContentInset.top;
@@ -898,8 +768,8 @@ static const CGFloat LWBadgeOverhang = 12;
 }
 
 /**
- A list item can share its grid row with two earlier podcasts, even across a reorder.
- @returns Visible paths in reading order with the current layout anchor first when still visible.
+ The podcast being followed can share its row with two earlier ones after a reorder.
+ @returns Visible paths in reading order with the current anchor first when still visible.
  */
 - (NSArray<NSIndexPath *> *)anchorCandidates {
     /// A removed anchor falls through to the next surviving visible item.
@@ -911,44 +781,24 @@ static const CGFloat LWBadgeOverhang = 12;
         return CGRectGetMaxY([self.grid layoutAttributesForItemAtIndexPath:path].frame) > top;
     }];
     if (readable.count) visible = [visible objectsAtIndexes:readable].mutableCopy;
-    if (self.layoutAnchor && [visible containsObject:self.layoutAnchor]) {
-        [visible removeObject:self.layoutAnchor];
-        [visible insertObject:self.layoutAnchor atIndex:0];
+    if (self.readingAnchor && [visible containsObject:self.readingAnchor]) {
+        [visible removeObject:self.readingAnchor];
+        [visible insertObject:self.readingAnchor atIndex:0];
     }
     return visible;
 }
 
-/// Change only layout metrics. Preserve the current scope, playback actions and detail identity.
-- (void)applyLayoutSwitch {
-    /// Consecutive taps keep the same podcast until the user scrolls or filters.
-    NSIndexPath *anchor = self.anchorCandidates.firstObject;
-    self.layoutAnchor = anchor;
-    CGFloat offset = self.readingOffset;
-    CGFloat displacement = anchor ? [self.grid layoutAttributesForItemAtIndexPath:anchor].frame.origin.y - offset : 0;
-    self.showsList = !self.showsList;
-    [self.defaults setBool:self.showsList forKey:LWListPreference];
-    [self.grid.collectionViewLayout invalidateLayout];
-    [self.grid layoutIfNeeded];
-    /// At the very top only the first podcast needs no correction.
-    if (anchor && (offset > 0 || [self channelAtIndexPath:anchor] != self.rows.firstObject)) [self restoreAnchor:anchor displacement:displacement];
-    [self.grid layoutIfNeeded];
-    [self bindVisibleCellsForIdentifier:nil];
-    [self.grid layoutIfNeeded];
-}
-
 /**
- A drag chooses a new reading position and dismisses any fading text behind the cells.
+ A drag chooses a new reading position.
  @param scrollView The catalog viewport receiving the gesture.
  */
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
-    self.layoutAnchor = nil;
+    self.readingAnchor = nil;
     self.restoredOffset = nil;
-    [self finishLayoutTransition];
 }
 
 /// Recompute cell height when Dynamic Type changes while this view is mounted.
 - (void)textSizeChanged {
-    [self finishLayoutTransition];
     LWCrossfade(self.grid);
     [self.grid.collectionViewLayout invalidateLayout];
     [self.grid.visibleCells makeObjectsPerformSelector:@selector(setNeedsLayout)];
@@ -1072,10 +922,7 @@ static const CGFloat LWBadgeOverhang = 12;
     if (!self.warning.enabled) LWCrossfade(self.warning);
     self.warning.enabled = YES;
     if (!fresh && self.catalog.liveChannels) {
-        if (self.warning.hidden) {
-            [self finishLayoutTransition];
-            LWCrossfade(self.view);
-        }
+        if (self.warning.hidden) LWCrossfade(self.view);
         self.warning.hidden = NO;
         return;
     }
@@ -1142,7 +989,6 @@ static const CGFloat LWBadgeOverhang = 12;
     /// A publication can change artwork URLs even when the podcast order stays the same.
     [self cancelAllPrefetches];
     if (reset || self.warning.hidden != hideWarning || !sameOrder || self.message) {
-        [self finishLayoutTransition];
         LWCrossfade(self.view);
     } else if (!hideWarning && ![self.warning.configuration.subtitle isEqual:explanation]) {
         LWCrossfade(self.warning);
@@ -1159,7 +1005,7 @@ static const CGFloat LWBadgeOverhang = 12;
     self.warning.hidden = hideWarning;
     self.warning.enabled = saveFailed ? !self.users.isRecoveringSession : !self.retrying;
     if (reset) {
-        self.layoutAnchor = nil;
+        self.readingAnchor = nil;
         self.grid.contentOffset = CGPointMake(0, -self.grid.adjustedContentInset.top);
     }
     if (sameOrder) {
@@ -1249,10 +1095,10 @@ static const CGFloat LWBadgeOverhang = 12;
  @param groups The complete new sections for this scope, possibly empty.
  */
 - (void)replaceGroups:(NSArray<NSArray<LWChannel *> *> *)groups {
-    /// A short grid can fit entirely at the top while keeping a list anchor.
+    /// The anchor can reach the first row and still has to be followed from there.
     CGFloat offset = self.readingOffset;
     /// Paths and frames still describe the previous order.
-    NSArray<NSIndexPath *> *candidates = offset > 0 || self.layoutAnchor ? self.anchorCandidates : @[];
+    NSArray<NSIndexPath *> *candidates = offset > 0 || self.readingAnchor ? self.anchorCandidates : @[];
     NSMutableArray<LWChannel *> *podcasts = NSMutableArray.new;
     NSMutableArray<NSNumber *> *sections = NSMutableArray.new;
     /// Preserve fractional scrolling through the top row.
@@ -1276,7 +1122,7 @@ static const CGFloat LWBadgeOverhang = 12;
         displacement = displacements[index].doubleValue;
         if (stays) break;
     }
-    self.layoutAnchor = destination;
+    self.readingAnchor = destination;
     [self.grid reloadData];
     if (!destination) return;
     [self.view layoutIfNeeded];
@@ -1340,21 +1186,18 @@ static const CGFloat LWBadgeOverhang = 12;
     return self.favorites ? [channel isFollowedInChannelIds:self.favorites.channelIDs] : [self.users.currentUser isSubscribedToChannel:channel];
 }
 
-/// The collection already excludes the safe area. Returns the row width inside both margins.
-- (CGFloat)rowWidth {
-    return MAX(1, CGRectGetWidth(self.grid.bounds) - 2 * LWGridInset);
-}
-
 /// Returns the column width rounded down to a physical pixel so all three columns fit.
 - (CGFloat)gridEdge {
     /// Detached collections may have no display scale yet.
     CGFloat scale = MAX(1, self.grid.traitCollection.displayScale);
-    return MAX(1, floor((self.rowWidth - (LWColumns - 1) * LWGridGap) * scale / LWColumns) / scale);
+    /// The collection already excludes the safe area.
+    CGFloat width = CGRectGetWidth(self.grid.bounds) - 2 * LWGridInset - (LWColumns - 1) * LWGridGap;
+    return MAX(1, floor(width * scale / LWColumns) / scale);
 }
 
-/// Returns the same physical edge for a prepared tile, a visible row and a speculative request.
+/// Returns the same physical edge for a prepared tile, a visible one and a speculative request.
 - (NSUInteger)artworkPixels {
-    return [LWPodcastCell artworkPixelsForGridEdge:self.gridEdge scale:self.grid.traitCollection.displayScale];
+    return [LWArtworkView pixelsForEdge:self.gridEdge scale:self.grid.traitCollection.displayScale];
 }
 
 /// A rotation can resize a visible cover without dequeuing its cell again.
@@ -1432,8 +1275,7 @@ static const CGFloat LWBadgeOverhang = 12;
     /// The same path may represent a different podcast after a publication.
     LWChannel *channel = [self channelAtIndexPath:path];
     cell.cover.artwork.pixelLimit = self.artworkPixels;
-    [cell showChannel:channel favorite:[self follows:channel]
-                 list:self.showsList revision:self.artworkRevision];
+    [cell showChannel:channel favorite:[self follows:channel] revision:self.artworkRevision];
     [self cancelPrefetchAtIndexPath:path];
 }
 
@@ -1448,7 +1290,6 @@ static const CGFloat LWBadgeOverhang = 12;
 
 /// Width comes from the safe viewport after rotation. Height includes both scalable captions.
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath {
-    if (self.showsList) return CGSizeMake(self.rowWidth, [LWPodcastCell listHeightForTraits:collectionView.traitCollection]);
     CGFloat edge = self.gridEdge;
     return CGSizeMake(edge, edge + [LWPodcastCell captionHeightForTraits:collectionView.traitCollection]);
 }
@@ -1511,11 +1352,7 @@ static const CGFloat LWBadgeOverhang = 12;
     heading.toggle = ^{ [weakSelf toggleSection:section]; };
 }
 
-- (NSArray<LWCatalogSectionHeading *> *)visibleHeadings {
-    return (NSArray<LWCatalogSectionHeading *> *)[self.grid visibleSupplementaryViewsOfKind:UICollectionElementKindSectionHeader];
-}
-
-/// Read the motion preference on every tap, like the layout switch.
+/// Read the preference on every tap, including after a change in Control Center.
 - (void)toggleSection:(LWActivitySection)section {
     [self toggleSection:section withMotion:LWMotionForView(self.grid)];
 }
@@ -1527,12 +1364,11 @@ static const CGFloat LWBadgeOverhang = 12;
  */
 - (void)toggleSection:(LWActivitySection)section withMotion:(LWViewMotion)motion {
     if (!self.hasHeadings) return;
-    [self finishLayoutTransition];
     /// A pending publication has to reach UIKit before the counts change again.
     [self.view layoutIfNeeded];
     /// Index paths of this section are about to lose their meaning.
     [self cancelAllPrefetches];
-    if (self.layoutAnchor.section == section) self.layoutAnchor = nil;
+    if (self.readingAnchor.section == section) self.readingAnchor = nil;
     NSMutableArray<NSIndexPath *> *paths = NSMutableArray.new;
     for (NSUInteger item = 0; item < self.groups[section].count; item++) {
         [paths addObject:[NSIndexPath indexPathForItem:item inSection:section]];
@@ -1565,20 +1401,10 @@ static const CGFloat LWBadgeOverhang = 12;
     return cell;
 }
 
-/// UIKit may prepare a cell before a live count, subscription or layout changes.
+/// UIKit may prepare a cell before a live count or subscription changes.
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
     if (![self channelAtIndexPath:indexPath]) return;
     [UIView performWithoutAnimation:^{ [self configureCell:(LWPodcastCell *)cell atIndexPath:indexPath]; }];
-}
-
-/**
- A prepared cell can return to the screen before reuse, so stop any remaining travel here.
- @param collectionView The shared list and grid viewport.
- @param cell Item leaving the screen.
- @param indexPath Former position, which may no longer exist.
- */
-- (void)collectionView:(UICollectionView *)collectionView didEndDisplayingCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
-    [(LWPodcastCell *)cell finishLayoutTransition];
 }
 
 /// Keep selection transient. Returning from details restores the same collection and filter.

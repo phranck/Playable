@@ -1327,35 +1327,6 @@
         }
       }
     },
-    "Offline" : {
-      "comment" : "Podcast is offline",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Offline"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Desconectado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Hors antenne"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Yayında değil"
-          }
-        }
-      }
-    },
     "On Air" : {
       "comment" : "Playable podcasts",
       "localizations" : {
@@ -1611,64 +1582,6 @@
         }
       }
     },
-    "Show Grid" : {
-      "comment" : "Switch the podcast list to a grid",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Raster anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mostrar cuadrícula"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Afficher en grille"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Izgarayı Göster"
-          }
-        }
-      }
-    },
-    "Show List" : {
-      "comment" : "Switch the podcast grid to a list",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Liste anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Mostrar lista"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Afficher en liste"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Listeyi Göster"
-          }
-        }
-      }
-    },
     "Silent for over a Year" : {
       "comment" : "Heading above podcasts without any activity for a year",
       "localizations" : {
@@ -1892,35 +1805,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Takibi Bırak"
-          }
-        }
-      }
-    },
-    "Unknown" : {
-      "comment" : "Podcast status is undefined",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Unbekannt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Desconocido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Inconnu"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Bilinmiyor"
           }
         }
       }

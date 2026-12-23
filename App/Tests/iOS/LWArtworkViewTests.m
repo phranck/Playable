@@ -298,20 +298,20 @@ static LWLocalLoader *LWFixtureLoader;
     XCTAssertGreaterThan(cache.currentDiskUsage, 0u);
 }
 
-/// Visible consumers promote a prefetched source and share its decode across both layouts.
-- (void)testPrefetchJoinsBothLayoutsAndDecodesDetailsSeparately {
-    XCTAssertEqual([LWArtworkView pixelsForEdge:MAX(108, 122) scale:2], LWGridPixels);
+/// Visible consumers promote a prefetched source and share its decode.
+- (void)testPrefetchJoinsVisibleCoversAndDecodesDetailsSeparately {
+    XCTAssertEqual([LWArtworkView pixelsForEdge:122 scale:2], LWGridPixels);
     XCTAssertEqual([LWArtworkView pixelsForEdge:195 scale:2], LWDetailPixels);
     XCTAssertEqual([LWArtworkView pixelsForEdge:115.1 scale:3], 346u);
     id<LWArtworkPrefetch> token = [LWLocalArtwork prefetchChannel:self.channel pixels:LWGridPixels revision:0];
     LWLocalTransfer *task = LWFixtureLoader.tasks.firstObject;
     XCTAssertEqual(task.priority, NSURLSessionTaskPriorityLow);
     LWLocalArtwork *grid = LWLocalArtwork.new;
-    LWLocalArtwork *list = LWLocalArtwork.new;
+    LWLocalArtwork *second = LWLocalArtwork.new;
     LWLocalArtwork *detail = LWLocalArtwork.new;
     XCTestExpectation *installed = [self expectationWithDescription:@"All three destinations receive a cover"];
     installed.expectedFulfillmentCount = 3;
-    for (LWLocalArtwork *view in @[grid, list, detail]) {
+    for (LWLocalArtwork *view in @[grid, second, detail]) {
         view.pixelLimit = view == detail ? LWDetailPixels : LWGridPixels;
         view.installed = installed;
         [view showArtworkForChannel:self.channel];
@@ -324,7 +324,7 @@ static LWLocalLoader *LWFixtureLoader;
     if (!task.reply) { XCTFail(@"Missing shared transfer"); return; }
     task.reply(self.cover);
     [self waitForExpectations:@[installed] timeout:LWDeliveryDeadline];
-    XCTAssertEqual(grid.image, list.image);
+    XCTAssertEqual(grid.image, second.image);
     XCTAssertEqual(CGImageGetWidth(grid.image.CGImage), LWGridPixels);
     XCTAssertEqual(CGImageGetWidth(detail.image.CGImage), LWDetailPixels);
     XCTAssertNotEqual(grid.image, detail.image);
@@ -337,7 +337,7 @@ static LWLocalLoader *LWFixtureLoader;
     [grid showArtworkForChannel:self.channel];
     XCTAssertFalse(grid.requestedFade);
     XCTAssertEqual(grid.placeholders, placeholders);
-    XCTAssertEqual(grid.image, list.image);
+    XCTAssertEqual(grid.image, second.image);
     XCTAssertEqual(LWFixtureLoader.tasks.count, 1u);
 }
 

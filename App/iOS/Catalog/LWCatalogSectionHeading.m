@@ -7,9 +7,6 @@ static const CGFloat LWHeadingInset = 12;
 static const CGFloat LWHeadingHeight = 44;
 /// A pressed heading dims like a system button.
 static const CGFloat LWPressedAlpha = 0.4;
-/// Matches the fade of the captions while covers change places.
-static const NSTimeInterval LWArrivalDuration = 0.25;
-static NSString *const LWArrivalKey = @"LWHeadingArrival";
 
 @interface LWCatalogSectionHeading ()
 /// Title, count and period share one text, so they wrap together.
@@ -26,7 +23,7 @@ static NSString *const LWArrivalKey = @"LWHeadingArrival";
 
 @implementation LWCatalogSectionHeading
 
-/// One text style above the names in the list.
+/// Stands out above the captions of the covers.
 + (UIFont *)fontForTraits:(UITraitCollection *)traits {
     UIFontDescriptor *heading = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleTitle3 compatibleWithTraitCollection:traits];
     return [UIFont fontWithDescriptor:[heading fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
@@ -141,21 +138,8 @@ static NSString *const LWArrivalKey = @"LWHeadingArrival";
     self.arrow.center = CGPointMake(CGRectGetWidth(bounds) - LWHeadingInset - edge / 2, CGRectGetMidY(bounds));
 }
 
-- (void)animateArrival {
-    CABasicAnimation *arrival = [CABasicAnimation animationWithKeyPath:@"opacity"];
-    arrival.fromValue = @0;
-    arrival.toValue = @1;
-    arrival.duration = LWArrivalDuration;
-    [self.layer addAnimation:arrival forKey:LWArrivalKey];
-}
-
-- (void)finishLayoutTransition {
-    [self.layer removeAnimationForKey:LWArrivalKey];
-}
-
 - (void)prepareForReuse {
     [super prepareForReuse];
-    [self finishLayoutTransition];
     self.toggle = nil;
 }
 
