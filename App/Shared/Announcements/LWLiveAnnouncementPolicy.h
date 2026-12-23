@@ -37,12 +37,19 @@ typedef void (^LWAnnouncementHandler)(NSString *identifier, LWChannelState state
 @property (nonatomic, copy, nullable) NSArray<NSString *> *_Nullable (^registrations)(NSString *identifier);
 
 /**
+ Records the start of a followed podcast where the notification extension looks as well, and tells whether it was already
+ announced. With this block, local reports also announce followed registrations, and their push is the one that stays
+ silent. Without it, which is the default, they are left to their push.
+ */
+@property (nonatomic, copy, nullable) BOOL (^recordFollowedStart)(NSArray<NSString *> *registrations, LWChannelState state);
+
+/**
  Takes one report of a state.
  @param state New state named by the report, which can be ahead of the catalog.
  @param identifier Registration concerned.
  @param source Origin of the report.
  @returns How to announce it now. `LWAudioAnnouncementNone` also covers a followed registration reported
- locally, which is left to its push, and a report held until the subscriptions are known. No push arrives
+ locally that is left to its push, and a report held until the subscriptions are known. No push arrives
  for another registration of a followed podcast, so that one is announced here like any favorite.
  */
 - (LWAudioAnnouncement)announcementForState:(LWChannelState)state identifier:(NSString *)identifier source:(LWAnnouncementSource)source;
