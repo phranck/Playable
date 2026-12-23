@@ -121,34 +121,47 @@ static CGFloat LWContrastLevel(UIColor *color) {
     return redWeight * LWLinearIntensity(red) + greenWeight * LWLinearIntensity(green) + blueWeight * LWLinearIntensity(blue) + flare;
 }
 
+/// WCAG contrast ratio for normal text.
+static const CGFloat LWTextContrast = 4.5;
+/// WCAG contrast ratio requested by Increase Contrast.
+static const CGFloat LWEnhancedContrast = 7;
+
 /**
- Keeps the cover hue as far as the clock and retry label's contrast allows.
+ Chooses the more legible of black and white, even if neither can reach enhanced contrast.
  @param background Resolved cover or system color.
- @param tinted Only dynamic artwork can color the controls, as in `LWPlayerTint`.
- @param high Increase Contrast requests stronger separation than the default text minimum.
  @returns Opaque ink shared by text, controls and analyzer marks.
  */
-static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
-    /// WCAG contrast ratios for normal text and enhanced contrast.
-    const CGFloat minimum = 4.5, enhanced = 7;
-    /// Choose the more legible endpoint even if neither can reach enhanced contrast.
+static UIColor *LWNeutralInk(UIColor *background) {
     CGFloat level = LWContrastLevel(background);
     BOOL light = LWContrastLevel(UIColor.whiteColor) / level >= level / LWContrastLevel(UIColor.blackColor);
-    /// The initial candidate follows the Mac's lifted hue and saturation.
-    CGFloat hue = 0, saturation = 0;
-    if (tinted && [background getHue:&hue saturation:&saturation brightness:NULL alpha:NULL]) {
-        /// Gradually blend toward the legible endpoint, leaving the panel color unchanged.
-        const NSUInteger steps = 32;
-        for (NSUInteger index = 0; index < steps; index++) {
-            /// A zero blend starts with the original tint. A full blend gives black or white.
-            CGFloat blend = (CGFloat)index / steps;
-            CGFloat brightness = LWControlBrightness + blend * ((light ? 1 : 0) - LWControlBrightness);
-            UIColor *ink = [UIColor colorWithHue:hue saturation:light ? saturation * (1 - blend) : saturation brightness:brightness alpha:1];
-            CGFloat candidate = LWContrastLevel(ink);
-            if ((light ? candidate / level : level / candidate) >= (high ? enhanced : minimum)) return ink;
-        }
-    }
     return light ? UIColor.whiteColor : UIColor.blackColor;
+}
+
+/**
+ Keeps the cover color visible in the controls. Mixing the ink with black or white alone would remove the color on
+ medium-bright covers, so the panel darkens first and the ink fades toward white only for the remaining contrast.
+ @param cover Panel color within the bounds of `LWCoverColor`.
+ @param contrast Minimum ratio between ink and panel.
+ @param ink Receives the bright cover color for text, controls and analyzer marks.
+ @returns Panel color of the same hue, never darker than the darkest cover panel.
+ */
+static UIColor *LWTintedPanel(UIColor *cover, CGFloat contrast, UIColor **ink) {
+    CGFloat hue = 0, saturation = 0, brightness = 0;
+    [cover getHue:&hue saturation:&saturation brightness:&brightness alpha:NULL];
+    /// Small enough steps to stop close to the requested contrast.
+    const NSUInteger steps = 32;
+    UIColor *panel = cover;
+    *ink = [UIColor colorWithHue:hue saturation:saturation brightness:LWControlBrightness alpha:1];
+    for (NSUInteger index = 1; index <= steps && LWContrastLevel(*ink) / LWContrastLevel(panel) < contrast; index++) {
+        CGFloat level = brightness + (LWMinimumBrightness - brightness) * index / steps;
+        panel = [UIColor colorWithHue:hue saturation:saturation brightness:level alpha:1];
+    }
+    for (NSUInteger index = 1; index <= steps && LWContrastLevel(*ink) / LWContrastLevel(panel) < contrast; index++) {
+        CGFloat blend = (CGFloat)index / steps;
+        *ink = [UIColor colorWithHue:hue saturation:saturation * (1 - blend)
+                          brightness:LWControlBrightness + (1 - LWControlBrightness) * blend alpha:1];
+    }
+    return panel;
 }
 
 /// The mini player owns one full-resolution binding through expansion and collapse.
@@ -370,9 +383,13 @@ static UIColor *LWControlColor(UIColor *background, BOOL tinted, BOOL high) {
     if (mode == LWSettingsPlayerColorSystem) background = UIColor.systemBlueColor;
     *foreground = UIColor.labelColor;
     if (!background) return UIColor.secondarySystemGroupedBackgroundColor;
+    /// Only a cover can color the controls, as in the Mac's `LWPlayerTint`.
+    if (mode == LWSettingsPlayerColorDynamic && preferences.tintsPlayerDecorations) {
+        BOOL high = traits.accessibilityContrast == UIAccessibilityContrastHigh;
+        return LWTintedPanel(background, high ? LWEnhancedContrast : LWTextContrast, foreground);
+    }
     /// Resolve the accent for these traits so the controls follow Light, Dark and Increase Contrast.
-    BOOL tinted = mode == LWSettingsPlayerColorDynamic && preferences.tintsPlayerDecorations;
-    *foreground = LWControlColor([background resolvedColorWithTraitCollection:traits], tinted, traits.accessibilityContrast == UIAccessibilityContrastHigh);
+    *foreground = LWNeutralInk([background resolvedColorWithTraitCollection:traits]);
     return background;
 }
 
