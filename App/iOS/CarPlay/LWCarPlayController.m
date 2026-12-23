@@ -5,7 +5,7 @@
 #import "LWLivePlayer.h"
 #import "LWPodcastPresentation.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 @import CarPlay;
 
 /**

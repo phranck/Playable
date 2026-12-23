@@ -3,14 +3,14 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import <CommonCrypto/CommonDigest.h>
 #import "LWChannel.h"
 #import "LWCatalogNotifications.h"
 #import "Macros.h"
 #import "LWUserManager.h"
 
-@implementation PFUser (Podlive)
+@implementation PFUser (Playable)
 
 - (NSArray<NSString *> *)channelIds {
     /// Only arrays can hold subscriptions. An absent field represents an empty selection.

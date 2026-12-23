@@ -3,7 +3,7 @@
 //  Copyright (c) 2015 LAYERED. All rights reserved.
 //
 
-@interface NSView (Podlive)
+@interface NSView (Playable)
 
 // MARK: - Managing Views
 // -hasSubView: and -bringSubViewToFront: live in the NSView (LWNavigationController) category,

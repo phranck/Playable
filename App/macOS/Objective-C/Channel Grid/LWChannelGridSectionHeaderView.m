@@ -6,8 +6,8 @@
 #import "LWChannelGridSectionHeaderView.h"
 #import "LWActivitySections.h"
 #import "LWChannelGridContent.h"
-#import "NSColor+Podlive.h"
-#import "NSFont+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSFont+Playable.h"
 #import "NSTextField+Tools.h"
 
 /// Room between the title, the period, the number and the chevron.
@@ -71,8 +71,8 @@ static const CGFloat kPeriodFontSize = 14.0;
 }
 
 - (NSTextField *)newLabelWithSize:(CGFloat)size {
-    let label = NSTextField.podliveLabel;
-    label.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:size];
+    let label = NSTextField.playableLabel;
+    label.font = [NSFont fontWithName:NSFont.playableMediumFontName size:size];
     label.alignment = NSTextAlignmentLeft;
     [self addSubview:label];
 

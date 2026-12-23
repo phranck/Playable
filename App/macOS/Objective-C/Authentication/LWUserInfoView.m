@@ -5,7 +5,7 @@
 
 #import "LWUserInfoView.h"
 
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 #import "NSTextField+Tools.h"
 
 // One size for the picture and for the view that shows it. Two of them meant a 128 point image
@@ -111,13 +111,13 @@ static const CGFloat kAvatarEdgeLength = 64.0;
 // What a field is called sits above what it says, one held back and one at full strength. Both colours
 // come from the system, so they follow the appearance rather than staying the same grey in both.
 - (NSStackView *)fieldWithLabel:(NSString *)label value:(NSString *)value {
-    let labelField = NSTextField.podliveLabel;
+    let labelField = NSTextField.playableLabel;
     labelField.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     labelField.textColor = NSColor.secondaryLabelColor;
     labelField.stringValue = label;
     labelField.alignment = NSTextAlignmentCenter;
 
-    let valueField = NSTextField.podliveLabel;
+    let valueField = NSTextField.playableLabel;
     valueField.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
     valueField.textColor = NSColor.labelColor;
     valueField.stringValue = (value ?: @"");

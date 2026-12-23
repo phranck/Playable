@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-@interface NSViewController (Podlive)
+@interface NSViewController (Playable)
 
 + (instancetype)viewController;
 - (void)presentAlertWithTitle:(NSString *)alertTitle messageText:(NSString *)messageText informativeText:(NSString *)informativeText style:(NSAlertStyle)alertStyle;

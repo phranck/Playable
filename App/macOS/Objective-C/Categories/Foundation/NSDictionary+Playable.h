@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-@interface NSDictionary (Podlive)
+@interface NSDictionary (Playable)
 
 /**
  Finds the place of a podcast in the sections the channel manager hands out.

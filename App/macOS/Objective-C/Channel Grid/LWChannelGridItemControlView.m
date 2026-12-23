@@ -9,11 +9,11 @@
 #import "LWShareLink.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
+#import "PFUser+Playable.h"
 #import "NSImage+Tools.h"
-#import "NSView+Podlive.h"
+#import "NSView+Playable.h"
 
 static const CGFloat kOverlayHeight = 55.0;
 

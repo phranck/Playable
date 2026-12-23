@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSAppearance+Podlive.h"
+#import "NSAppearance+Playable.h"
 
 // The two keys keep their old names on purpose. They are what every installation has its appearance
 // stored under, and renaming them would throw that choice away on the next launch.
@@ -13,7 +13,7 @@ static NSString *const kAppearanceModeKey = @"CCNAppearanceMode";
 // read once, translated, and removed.
 static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
 
-@implementation NSAppearance (Podlive)
+@implementation NSAppearance (Playable)
 
 + (LWApplicationAppearance)applicationAppearance {
     let defaults = NSUserDefaults.standardUserDefaults;

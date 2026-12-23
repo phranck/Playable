@@ -6,8 +6,8 @@
 @import ServiceManagement;
 
 #import "LWPreferencesGeneral.h"
-#import "NSImage+Podlive.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSImage+Playable.h"
+#import "NSUserDefaults+Playable.h"
 
 // What the language list says for following the system, which is not a language and therefore not in
 // the bundle.

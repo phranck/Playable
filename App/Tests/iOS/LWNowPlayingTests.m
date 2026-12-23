@@ -9,7 +9,7 @@
 #import "LWChannel+Convenience.h"
 #import "LWPodcastCard.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// The latest address must be read from the catalog on live resume.
 static NSString *const LWReplacementStream = @"https://example.invalid/next.mp3";

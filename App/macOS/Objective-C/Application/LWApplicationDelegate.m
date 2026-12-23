@@ -27,11 +27,11 @@
 #import "LWPreferencesAppearance.h"
 #import "LWPreferencesAudio.h"
 
-#import "NSAppearance+Podlive.h"
+#import "NSAppearance+Playable.h"
 #import "NSApplication+MainMenu.h"
-#import "NSUserDefaults+Podlive.h"
-#import "NSViewController+Podlive.h"
-#import "NSWindow+Podlive.h"
+#import "NSUserDefaults+Playable.h"
+#import "NSViewController+Playable.h"
+#import "NSWindow+Playable.h"
 
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;

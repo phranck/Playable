@@ -8,7 +8,7 @@
 #import "LWPlaybackSession_Private.h"
 #import "LWPlaybackAudioSession.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 @import CarPlay;
 
 #if DEBUG

@@ -3,9 +3,9 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSString+Podlive.h"
+#import "NSString+Playable.h"
 
-@implementation NSString (Podlive)
+@implementation NSString (Playable)
 
 + (NSString *)listenerCountSingularFormatString {
     return NSLocalizedString(@"%li Listener", @"litenerCountSingularFormatString");

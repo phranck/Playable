@@ -3,7 +3,7 @@
 #import "LWCatalogViewController.h"
 #import "LWLivePlayer.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "Playable-Swift.h"
 
 #if DEBUG

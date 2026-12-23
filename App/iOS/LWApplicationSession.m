@@ -13,7 +13,7 @@
 #import "LWPreshowActivity.h"
 #import "LWPushRegistration.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "Macros.h"
 #import "Playable-Swift.h"
 

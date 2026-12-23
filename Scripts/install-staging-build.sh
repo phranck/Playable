@@ -30,7 +30,7 @@ check_staging_configuration "$configuration"
 mkdir -p "$root/.build"
 work="$(mktemp -d "$root/.build/mac-staging.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-prepare_staging_sources "$work" "$configuration" "macOS/Supporting Files/Podlive-Info.plist"
+prepare_staging_sources "$work" "$configuration" "macOS/Supporting Files/Playable-Info.plist"
 
 # Set ALLOW_PROVISIONING_UPDATES=1 once for a new identifier or capability, so Xcode may update the developer account.
 xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$work/App/Playable.xcodeproj" -scheme PlayableMac -configuration Release \

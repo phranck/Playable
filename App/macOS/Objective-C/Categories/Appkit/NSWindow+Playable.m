@@ -3,13 +3,13 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSWindow+Podlive.h"
+#import "NSWindow+Playable.h"
 #import "LWChannelGridFlowLayout.h"
-#import "NSAppearance+Podlive.h"
+#import "NSAppearance+Playable.h"
 #import "NSApplication+Tools.h"
 #import "LWConstants.h"
 
-@implementation NSWindow (Podlive)
+@implementation NSWindow (Playable)
 
 + (instancetype)mainWindowWithContentViewController:(__kindof NSViewController *)contentViewController {
     // The window is bounded by the grid rather than by round numbers: it never gets narrower than four

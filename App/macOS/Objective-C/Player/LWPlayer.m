@@ -11,7 +11,7 @@
 #import "LWPlaybackSession_Private.h"
 #import "LWChannel.h"
 #import "LWChannelManager.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
 #import "NSApplication+Tools.h"
 

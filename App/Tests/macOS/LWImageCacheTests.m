@@ -9,7 +9,7 @@
 
 #import "LWPrivateInterfaces.h"
 #import "LWChannel.h"
-#import "NSImageView+Podlive.h"
+#import "NSImageView+Playable.h"
 
 /// The test controls when the cache, download and fade finish. No window or URL is needed.
 @interface LWDeferredCoverView : NSImageView

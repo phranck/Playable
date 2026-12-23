@@ -6,11 +6,11 @@
 #import <objc/runtime.h>
 #import <CoreImage/CoreImage.h>
 
-#import "NSView+Podlive.h"
-#import "NSColor+Podlive.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSView+Playable.h"
+#import "NSColor+Playable.h"
+#import "NSUserDefaults+Playable.h"
 
-@implementation NSView (Podlive)
+@implementation NSView (Playable)
 
 + (void)load {
     static dispatch_once_t once_token;

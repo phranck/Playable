@@ -16,7 +16,7 @@
 
 @implementation NSTextField (Tools)
 
-+ (instancetype)podliveLabel {
++ (instancetype)playableLabel {
     let label = [[self alloc] initWithFrame:NSZeroRect];
     label.translatesAutoresizingMaskIntoConstraints = NO;
     label.wantsLayer      = YES;

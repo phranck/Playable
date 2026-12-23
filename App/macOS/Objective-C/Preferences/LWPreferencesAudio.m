@@ -5,9 +5,9 @@
 
 #import "LWPreferencesAudio.h"
 #import "LWNotificationSound.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 #import "LWPlayer.h"
 
 // What the play button beside the sound list shows. Drawn at the size a push button of this height

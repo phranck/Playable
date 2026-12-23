@@ -833,7 +833,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 
 - (void)testCVolumeMemoryDefaultsToOffAndCanBeEnabledWithoutCreatingAFile {
     let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                  [NSString stringWithFormat:@"Podlive-volume-memory-%@", NSUUID.UUID.UUIDString]];
+                  [NSString stringWithFormat:@"Playable-volume-memory-%@", NSUUID.UUID.UUIDString]];
     let file = [folder stringByAppendingPathComponent:@"volumes.json"];
     PAResult result = PAResultInternal;
     PAVolumeMemory *memory = pa_volume_memory_open(file.UTF8String, false, &result);
@@ -849,7 +849,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 
 - (void)testCVolumeMemoryRejectsCorruptFileWithoutReplacingIt {
     let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                  [NSString stringWithFormat:@"Podlive-volume-memory-%@", NSUUID.UUID.UUIDString]];
+                  [NSString stringWithFormat:@"Playable-volume-memory-%@", NSUUID.UUID.UUIDString]];
     XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:folder
                                             withIntermediateDirectories:YES attributes:nil error:nil]);
     @try {

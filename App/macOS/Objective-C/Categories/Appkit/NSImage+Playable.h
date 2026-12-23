@@ -5,7 +5,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface NSImage (Podlive)
+@interface NSImage (Playable)
 
 + (NSImage *)applicationIcon;
 + (NSImage *)alertSignInfo;

@@ -5,7 +5,7 @@
 
 @import Carbon;
 
-#import "NSView+Podlive.h"
+#import "NSView+Playable.h"
 #import "LWChannelGridItemDetailView.h"
 #import "LWChannelGridItem.h"
 #import "LWChannel.h"
@@ -13,11 +13,11 @@
 #import "LWChannelGridFlowLayout.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
 #import "NSImage+Tools.h"
-#import "NSImageView+Podlive.h"
+#import "NSImageView+Playable.h"
 #import "NSTextField+Tools.h"
 
 
@@ -139,7 +139,7 @@ static const CGFloat kLWDetailIconEdgeLength = 24.0;
     [self.contentClip addSubview:self.container];
 
 
-    self.coverart = NSImageView.podliveRoundedImageView;
+    self.coverart = NSImageView.playableRoundedImageView;
     [self.container addSubview:self.coverart];
 
     [self.coverart setCoverOfChannel:self.channel
@@ -149,7 +149,7 @@ static const CGFloat kLWDetailIconEdgeLength = 24.0;
 
 
     let title = [self defaultTextField];
-    title.font = [NSFont fontWithName:NSFont.podliveBoldFontName size:26.0];
+    title.font = [NSFont fontWithName:NSFont.playableBoldFontName size:26.0];
     title.textColor = NSColor.labelColor;
     title.stringValue = self.channel.name;
     title.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -160,7 +160,7 @@ static const CGFloat kLWDetailIconEdgeLength = 24.0;
 
     if (self.channel.creator && ![self.channel.creator isEqual:[NSNull null]]) {
         let author = [self defaultTextField];
-        author.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+        author.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
         author.textColor = NSColor.disabledControlTextColor;
         author.stringValue = [self.channel.creator copy];
         author.cell.wraps = YES;
@@ -173,7 +173,7 @@ static const CGFloat kLWDetailIconEdgeLength = 24.0;
 
     if (self.channel.channelDescription) {
         let channelDescriptionLabel = [self defaultTextField];
-        channelDescriptionLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
+        channelDescriptionLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:16.0];
         channelDescriptionLabel.textColor = NSColor.labelColor;
         channelDescriptionLabel.stringValue = [self.channel.channelDescription copy];
         channelDescriptionLabel.usesSingleLineMode = NO;
@@ -229,7 +229,7 @@ static const CGFloat kLWDetailIconEdgeLength = 24.0;
         [self.container addSubview:self.lastActivityIcon];
 
         let lastActivity = [self defaultTextField];
-        lastActivity.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+        lastActivity.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
         lastActivity.textColor = NSColor.labelColor;
         lastActivity.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Last activity: %@", @"Podcast details, day of the latest activity"), self.shownActivityDay];
         lastActivity.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -379,7 +379,7 @@ static const CGFloat kLWDetailIconEdgeLength = 24.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let textField = NSTextField.podliveLabel;
+    let textField = NSTextField.playableLabel;
     textField.textColor  = NSColor.textColor;
     textField.selectable = YES;
 

@@ -10,7 +10,7 @@
  the appearance, the accent, and the accessibility settings for contrast on its own. Only a colour that
  carries a decision of the app's own belongs here.
  */
-@interface NSColor (Podlive)
+@interface NSColor (Playable)
 
 // MARK: - Title bar
 

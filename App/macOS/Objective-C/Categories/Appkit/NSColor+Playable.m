@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSColor+Podlive.h"
+#import "NSColor+Playable.h"
 
 // The player bar draws in one colour throughout, and these are the two weights it uses besides full
 // strength: a control under the pointer, and the empty part of the volume slider.
@@ -102,12 +102,12 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
                                alpha:srgb.alphaComponent];
 }
 
-@implementation NSColor (Podlive)
+@implementation NSColor (Playable)
 
 // MARK: - Badges
 
 + (NSColor *)badgeOutlineColor {
-    return [NSColor colorWithName:@"PodliveBadgeOutline" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+    return [NSColor colorWithName:@"PlayableBadgeOutline" dynamicProvider:^NSColor *(NSAppearance *appearance) {
         let matchedName = [appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
 
         return ([matchedName isEqualToString:NSAppearanceNameDarkAqua]
@@ -119,7 +119,7 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
 // MARK: - Readable on white
 
 - (NSColor *)readableUnderWhiteText {
-    let name = [NSString stringWithFormat:@"PodliveReadable%@", self.description];
+    let name = [NSString stringWithFormat:@"PlayableReadable%@", self.description];
 
     return [NSColor colorWithName:name dynamicProvider:^NSColor *(NSAppearance *appearance) {
         __block NSColor *readable = nil;
@@ -146,7 +146,7 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
 // MARK: - Account status
 
 + (NSColor *)userLoggedInStatusColor {
-    return [NSColor colorWithName:@"PodliveSignedIn" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+    return [NSColor colorWithName:@"PlayableSignedIn" dynamicProvider:^NSColor *(NSAppearance *appearance) {
         // The system green differs between the appearances, so it is read inside the one being drawn
         // and taken down from there rather than from a fixed pair of numbers.
         __block NSColor *mutedGreen = nil;

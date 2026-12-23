@@ -2,7 +2,7 @@
 #import "LWPodcastPresentation.h"
 #import "LWAppLanguage.h"
 #import "LWCatalogMessageView.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "LWPodcastCover.h"
 #import "LWArtworkView.h"
 #import "LWCoverClouds.h"

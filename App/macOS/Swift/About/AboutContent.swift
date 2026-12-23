@@ -68,7 +68,7 @@ enum AboutContent {
 
      The end of the range is worked out rather than written down, because a written one goes stale every
      January and nobody notices until a person reads it. `NSHumanReadableCopyright` in
-     `Podlive-Info.plist` says the same sentence for Finder's Get Info panel and for the App Store; a
+     `Playable-Info.plist` says the same sentence for Finder's Get Info panel and for the App Store; a
      plist cannot work out a year, so that copy carries a fixed end whilst this one does not. What the
      two must agree on is the holder, and they do.
 

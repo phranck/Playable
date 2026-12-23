@@ -4,7 +4,7 @@
 #import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
 #import "LWPodcastCard.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "LWUserManager.h"
 #import "Playable-Swift.h"
 

@@ -7,7 +7,7 @@
 
 @class LWChannel, LWUserManager;
 
-@interface PFUser (Podlive)
+@interface PFUser (Playable)
 
 @property (nullable, nonatomic, readonly) NSArray<NSString *> *channelIds;
 

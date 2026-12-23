@@ -5,7 +5,7 @@
 
 #import "LWStatusMenuCard.h"
 
-#import "NSFont+Podlive.h"
+#import "NSFont+Playable.h"
 #import "NSTextField+Tools.h"
 
 // Stated as macros, because the rounding of what sits inside a card is worked out from two of them and
@@ -296,8 +296,8 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
     symbolView.imageAlignment = NSImageAlignCenter;
     self.symbolView = symbolView;
 
-    let titleLabel = LWPlainLabel.podliveLabel;
-    titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:LWStatusMenuSecondaryFontSize()];
+    let titleLabel = LWPlainLabel.playableLabel;
+    titleLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:LWStatusMenuSecondaryFontSize()];
     titleLabel.textColor = NSColor.secondaryLabelColor;
     titleLabel.alignment = NSTextAlignmentCenter;
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;

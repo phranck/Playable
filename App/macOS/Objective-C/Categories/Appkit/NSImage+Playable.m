@@ -4,9 +4,9 @@
 //
 
 
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 #import "NSImage+Tools.h"
-#import "NSColor+Podlive.h"
+#import "NSColor+Playable.h"
 
 @import UniformTypeIdentifiers;
 #include <sys/sysctl.h>
@@ -46,7 +46,7 @@ static NSImage *LWToolbarSymbol(NSString *symbolName, CGFloat inkHeight, NSStrin
     return image;
 }
 
-@implementation NSImage (Podlive)
+@implementation NSImage (Playable)
 
 // The icon the app actually wears, asked of the system rather than kept as a second copy in the bundle.
 // A layered icon is drawn by macOS, so a picture of it stored beside it is a picture of whatever it

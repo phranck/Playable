@@ -10,7 +10,7 @@
 #import "LWSpectrumView.h"
 
 #import "NSApplication+Tools.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
 // The symbol Podlive is known by in the menu bar.
 static NSString *const kStatusItemSymbolName = @"waveform.path";

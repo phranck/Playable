@@ -5,4 +5,4 @@
 #import "LWPodcastGrouping.h"
 #import "LWPreshowActivityDisplay.h"
 #import "LWSettingsPreferences.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"

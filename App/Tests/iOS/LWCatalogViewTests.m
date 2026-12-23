@@ -15,7 +15,7 @@
 #import "LWChannelManager.h"
 #import "LWLiveQueryClient.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "LWArtworkView.h"
 #import "LWArtworkLoader.h"
 #import "LWLivePlayer.h"

@@ -7,13 +7,13 @@
 
 @import ParseCore;
 
-#import "NSAppearance+Podlive.h"
+#import "NSAppearance+Playable.h"
 #import "NSApplication+Tools.h"
 #import "NSButton+Tools.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 #import "NSString+Tools.h"
 #import "NSString+UILabels.h"
-#import "NSViewController+Podlive.h"
+#import "NSViewController+Playable.h"
 
 @interface LWAuthViewController ()
 @property (nonatomic, readonly) BOOL hasValidLoginData;

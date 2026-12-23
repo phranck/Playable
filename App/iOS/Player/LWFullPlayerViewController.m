@@ -8,7 +8,7 @@
 #import "LWArtworkView.h"
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// The 393 point reference has a 357 point deck and a 303 point cover.
 static const CGFloat LWPanelMargin = 18;

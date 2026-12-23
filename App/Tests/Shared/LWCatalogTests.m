@@ -6,7 +6,7 @@
 #import "LWChannelManager.h"
 #import "LWLiveQueryClient.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "Macros.h"
 
 @interface LWChannelManager (CatalogTesting)

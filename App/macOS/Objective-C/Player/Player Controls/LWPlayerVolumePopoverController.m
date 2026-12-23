@@ -5,7 +5,7 @@
 
 #import "LWPlayerVolumePopoverController.h"
 #import "LWPlayerVolumeSlider.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
 // The same size the speaker in the player row is drawn at, so the popover reads as that control
 // opened rather than as a different one.

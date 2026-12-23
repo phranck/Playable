@@ -8,7 +8,7 @@
 #import "LWNotificationResponder.h"
 #import "LWPodcastCard.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// The managers' designated setup allocates only local state.
 @interface LWChannelManager (AnnouncementFixture)

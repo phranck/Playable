@@ -9,18 +9,18 @@
 #import "LWChannelGridItemControlView.h"
 #import "LWChannel.h"
 #import "LWGridItemBadgeView.h"
-#import "NSColor+Podlive.h"
+#import "NSColor+Playable.h"
 
 #import "LWPlayer.h"
 #import "LWPlayerView.h"
 #import "LWPlayerViewController.h"
 #import "LWPlayerPlayPauseButton.h"
 
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
 #import "NSTextField+Tools.h"
-#import "NSView+Podlive.h"
+#import "NSView+Playable.h"
 
 
 static const CGFloat kLabelTopConstraintConstant = 2.0;
@@ -72,21 +72,21 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
     [self addSubview:self.imageContainer];
 
 
-    self.imageView = NSImageView.podliveRoundedImageView;
+    self.imageView = NSImageView.playableRoundedImageView;
     [self.imageContainer addSubview:self.imageView];
 
 
-    let textField = NSTextField.podliveLabel;
+    let textField = NSTextField.playableLabel;
     textField.maximumNumberOfLines = 2;
-    textField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+    textField.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
     self.textField = textField;
     [self addSubview:self.textField];
 
 
-    let channelStatusLabel = NSTextField.podliveLabel;
+    let channelStatusLabel = NSTextField.playableLabel;
     channelStatusLabel.textColor = [NSColor.controlTextColor colorWithAlphaComponent:0.42];
     channelStatusLabel.alignment = NSTextAlignmentCenter;
-    channelStatusLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+    channelStatusLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
     self.channelStatusLabel = channelStatusLabel;
     [self addSubview:self.channelStatusLabel];
 

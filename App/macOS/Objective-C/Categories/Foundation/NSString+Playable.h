@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-@interface NSString (Podlive)
+@interface NSString (Playable)
 
 + (NSString *)listenerCountSingularFormatString;
 + (NSString *)listenerCountPluralFormatString;

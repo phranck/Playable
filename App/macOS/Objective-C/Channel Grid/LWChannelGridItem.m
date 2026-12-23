@@ -16,12 +16,12 @@
 #import "LWPlayerPlayPauseButton.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSFont+Podlive.h"
-#import "NSString+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSFont+Playable.h"
+#import "NSString+Playable.h"
+#import "PFUser+Playable.h"
 
 
 
@@ -391,7 +391,7 @@
 
     let channelNameAttributes = @{
         NSForegroundColorAttributeName: (self.selected ? NSColor.labelColor: NSColor.controlTextColor),
-        NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:14.0]
+        NSFontAttributeName: [NSFont fontWithName:NSFont.playableRegularFontName size:14.0]
     };
 
     NSMutableParagraphStyle *style = [NSParagraphStyle.defaultParagraphStyle mutableCopy];

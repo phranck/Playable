@@ -3,11 +3,11 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSViewController+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSViewController+Playable.h"
+#import "NSImage+Playable.h"
 #import "NSString+UILabels.h"
 
-@implementation NSViewController (Podlive)
+@implementation NSViewController (Playable)
 
 + (instancetype)viewController {
     return [[[self class] alloc] initWithNibName:nil bundle:nil];

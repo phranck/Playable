@@ -16,7 +16,7 @@ typedef NS_ENUM(NSInteger, LWApplicationAppearance) {
     LWApplicationAppearanceAuto  = 2
 };
 
-@interface NSAppearance (Podlive)
+@interface NSAppearance (Playable)
 
 /**
  The appearance Podlive runs in, remembered between launches.

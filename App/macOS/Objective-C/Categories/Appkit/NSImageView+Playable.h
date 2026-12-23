@@ -5,7 +5,7 @@
 
 @class LWChannel;
 
-@interface NSImageView (Podlive)
+@interface NSImageView (Playable)
 
 /**
  An image view with the rounding the grid uses, clipped to its corners and scaling its image to fit.
@@ -13,7 +13,7 @@
  Used wherever cover art appears, so the rounding stays the same across the grid item, the detail
  view and the no-stream placeholder.
  */
-+ (nonnull instancetype)podliveRoundedImageView;
++ (nonnull instancetype)playableRoundedImageView;
 
 /// Invalidates earlier loads and animations, even when the podcast has the same identifier.
 - (nonnull NSObject *)beginCoverRequest;

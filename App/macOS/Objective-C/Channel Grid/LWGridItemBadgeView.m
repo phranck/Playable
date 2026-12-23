@@ -4,8 +4,8 @@
 //
 
 #import "LWGridItemBadgeView.h"
-#import "NSColor+Podlive.h"
-#import "NSFont+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSFont+Playable.h"
 
 static NSString *const kBadgeScaleAnimationKey     = @"LWGridItemBadgeScale";
 static NSString *const kBadgeCrossoverAnimationKey = @"LWGridItemBadgeCrossover";
@@ -201,7 +201,7 @@ static const CGFloat kLightAppearanceRimWhiteFraction = 0.40;
 + (NSTextField *)labelWithText:(NSString *)text {
     let label = [NSTextField labelWithString:text];
     label.translatesAutoresizingMaskIntoConstraints = NO;
-    label.font = [NSFont fontWithName:NSFont.podliveBoldFontName size:kLWStateBadgeFontSize];
+    label.font = [NSFont fontWithName:NSFont.playableBoldFontName size:kLWStateBadgeFontSize];
     label.textColor = NSColor.whiteColor;
     label.alignment = NSTextAlignmentCenter;
 

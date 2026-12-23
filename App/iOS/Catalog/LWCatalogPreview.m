@@ -5,7 +5,7 @@
 #import "LWChannel+Convenience.h"
 #import "LWChannelManager.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// The same in-memory initialization and publication path used by the shared catalog tests.
 @interface LWChannelManager (Preview)

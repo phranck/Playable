@@ -1,14 +1,14 @@
 //
-//  NSSlider+Podlive.m
+//  NSSlider+Playable.m
 //  Podlive
 //
 //  Created by Frank Gregor on 30/06/2017.
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSSlider+Podlive.h"
+#import "NSSlider+Playable.h"
 
-@implementation NSSlider (Podlive)
+@implementation NSSlider (Playable)
 
 /* This method is part of the NSAnimatablePropertyContainer which is adopted by NSView (and hence all its
  * subclasses.  It is used to retrieve the default animation that should be performed to animate a given

@@ -11,8 +11,8 @@
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
 #import "LWNotificationSound.h"
-#import "NSUserDefaults+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSUserDefaults+Playable.h"
+#import "PFUser+Playable.h"
 
 // The same keys the backend names in its own push, so the two notifications read identically.
 static NSString *const kLiveTitleKeyFormat   = @"channel_state_title_%@";

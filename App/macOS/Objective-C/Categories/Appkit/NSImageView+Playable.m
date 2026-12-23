@@ -5,7 +5,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
-#import "NSImageView+Podlive.h"
+#import "NSImageView+Playable.h"
 #import <objc/runtime.h>
 
 #import "LWChannel.h"
@@ -13,9 +13,9 @@
 
 static const NSTimeInterval kImageFadeDuration = 0.15;
 
-@implementation NSImageView (Podlive)
+@implementation NSImageView (Playable)
 
-+ (instancetype)podliveRoundedImageView {
++ (instancetype)playableRoundedImageView {
     let imageView = [[self alloc] initWithFrame:NSZeroRect];
     imageView.translatesAutoresizingMaskIntoConstraints = NO;
     imageView.wantsLayer = YES;

@@ -11,7 +11,7 @@
 #import "LWAudioSettingsViewController.h"
 #import "LWUserManager.h"
 #import "LWAccountSession.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// A detached catalog has no subscription or pending fetch.
 @interface LWChannelManager (SettingsTesting)

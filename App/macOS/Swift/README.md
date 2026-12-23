@@ -14,7 +14,7 @@ Expose a Swift type only when the Objective-C code needs it.
 
 ## Where a shared value lives
 
-Where both halves need the same value, it is declared here and read from there. `PodliveFont` holds the names of the app's typeface and `NSFont+Podlive.m` answers its class methods from it, so the three font names exist once rather than once per language.
+Where both halves need the same value, it is declared here and read from there. `PlayableFont` holds the names of the app's typeface and `NSFont+Playable.m` answers its class methods from it, so the three font names exist once rather than once per language.
 
 ## Layout
 

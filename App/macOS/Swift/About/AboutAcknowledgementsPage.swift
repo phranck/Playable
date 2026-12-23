@@ -62,7 +62,7 @@ private struct AboutComponentRow: View {
             AboutComponentName(component: component)
 
             Text(verbatim: "\(component.author) · \(component.licence)")
-                .font(.podliveRegular(AboutMetrics.captionSize))
+                .font(.playableRegular(AboutMetrics.captionSize))
                 .foregroundStyle(AboutPalette.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -78,10 +78,10 @@ private struct AboutComponentName: View {
     var body: some View {
         if let url = component.url {
             Link(component.name, destination: url)
-                .font(.podliveMedium(AboutMetrics.bodySize))
+                .font(.playableMedium(AboutMetrics.bodySize))
         } else {
             Text(component.name)
-                .font(.podliveMedium(AboutMetrics.bodySize))
+                .font(.playableMedium(AboutMetrics.bodySize))
                 .foregroundStyle(AboutPalette.text)
         }
     }

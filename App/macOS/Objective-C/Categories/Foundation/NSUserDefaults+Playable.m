@@ -3,7 +3,7 @@
 //  Copyright © 2015 LAYERED. All rights reserved.
 //
 
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
 NSString *const LWPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
@@ -22,7 +22,7 @@ static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
 static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
 static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlaySpeakerVolume";
 
-@implementation NSUserDefaults (PodLive)
+@implementation NSUserDefaults (Playable)
 
 - (LWChannelFilterCriteria)channelFilterCriteria {
     if (![self objectForKey:LWPrefChannelFilterCriteria]) {

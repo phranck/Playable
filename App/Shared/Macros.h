@@ -3,8 +3,8 @@
 //  Copyright (c) 2014 LAYERED. All rights reserved.
 //
 
-#ifndef Podlive_Macros_h
-#define Podlive_Macros_h
+#ifndef Playable_Macros_h
+#define Playable_Macros_h
 
 #import <Foundation/Foundation.h>
 #import <Availability.h>
@@ -113,4 +113,4 @@ NS_INLINE NSException *LWSingletonInitException(Class singletonClass, NSString *
 #define var __auto_type
 #define let const __auto_type
 
-#endif /* Podlive_Macros_h */
+#endif /* Playable_Macros_h */

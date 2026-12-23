@@ -22,7 +22,7 @@
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// The portrait fills the space of the neighboring toolbar symbols.
 static const CGFloat LWToolbarPortraitEdge = 28;

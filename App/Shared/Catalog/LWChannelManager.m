@@ -10,7 +10,7 @@
 #import "LWPodcastCard.h"
 #import "LWPodcastGrouping.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "EXTScope.h"
 #import "Macros.h"
 

@@ -7,10 +7,10 @@
 #import "LWStatusMenuCard.h"
 #import "LWChannel.h"
 
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSString+Podlive.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSString+Playable.h"
 #import "NSTextField+Tools.h"
 
 // Stated as macros, because the cover below is worked out from the two of them and a constant cannot be
@@ -169,7 +169,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
 // MARK: - Setup
 
 - (void)setupUI {
-    let coverView = NSImageView.podliveRoundedImageView;
+    let coverView = NSImageView.playableRoundedImageView;
     [coverView setCoverOfChannel:self.channel
                          drawnAt:kCoverEdgeLength
                      placeholder:NSImage.channelPlaceholder
@@ -177,16 +177,16 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
     self.coverView = coverView;
     [self addSubview:coverView];
 
-    let nameLabel = LWPlainLabel.podliveLabel;
-    nameLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:LWStatusMenuFontSize()];
+    let nameLabel = LWPlainLabel.playableLabel;
+    nameLabel.font = [NSFont fontWithName:NSFont.playableMediumFontName size:LWStatusMenuFontSize()];
     nameLabel.textColor = NSColor.controlTextColor;
     nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     nameLabel.stringValue = self.channel.name ?: @"";
     self.nameLabel = nameLabel;
     [self addSubview:nameLabel];
 
-    let creatorLabel = LWPlainLabel.podliveLabel;
-    creatorLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:LWStatusMenuSecondaryFontSize()];
+    let creatorLabel = LWPlainLabel.playableLabel;
+    creatorLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:LWStatusMenuSecondaryFontSize()];
     creatorLabel.textColor = NSColor.secondaryLabelColor;
     creatorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     creatorLabel.stringValue = self.channel.creator ?: @"";
@@ -206,8 +206,8 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
     self.listenerSymbolView = symbolView;
     [self addSubview:symbolView];
 
-    let listenerLabel = LWPlainLabel.podliveLabel;
-    listenerLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:LWStatusMenuSecondaryFontSize()];
+    let listenerLabel = LWPlainLabel.playableLabel;
+    listenerLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:LWStatusMenuSecondaryFontSize()];
     listenerLabel.textColor = NSColor.secondaryLabelColor;
     listenerLabel.alignment = NSTextAlignmentRight;
     self.listenerLabel = listenerLabel;
@@ -326,8 +326,8 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
 }
 
 - (void)setupUIWithTitle:(NSString *)title {
-    let titleLabel = LWPlainLabel.podliveLabel;
-    titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:LWStatusMenuFontSize()];
+    let titleLabel = LWPlainLabel.playableLabel;
+    titleLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:LWStatusMenuFontSize()];
     titleLabel.textColor = NSColor.controlTextColor;
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     titleLabel.stringValue = title;

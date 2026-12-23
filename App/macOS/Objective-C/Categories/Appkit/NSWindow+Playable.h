@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-@interface NSWindow (Podlive)
+@interface NSWindow (Playable)
 
 + (instancetype)mainWindowWithContentViewController:(__kindof NSViewController *)contentViewController;
 

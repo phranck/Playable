@@ -4,7 +4,7 @@
 //
 
 #import "LWBaseButton.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
 @interface LWBaseButton ()
 @property (nonatomic, strong) NSTrackingArea *trackingArea;

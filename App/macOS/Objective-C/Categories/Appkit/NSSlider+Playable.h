@@ -3,7 +3,7 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-@interface NSSlider (Podlive)
+@interface NSSlider (Playable)
 
 + (id)defaultAnimationForKey:(NSString *)key;
 

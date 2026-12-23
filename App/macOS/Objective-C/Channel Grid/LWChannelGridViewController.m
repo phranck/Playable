@@ -15,13 +15,13 @@
 #import "LWContentUnavailableView.h"
 
 #import "LWChannel+Convenience.h"
-#import "NSDictionary+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSView+Podlive.h"
-#import "NSWindow+Podlive.h"
+#import "NSDictionary+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSView+Playable.h"
+#import "NSWindow+Playable.h"
 
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 static NSString *const kItemIdentifier               = @"item";
 static NSString *const kDetailedItemIdentifier       = @"detailedItem";

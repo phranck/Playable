@@ -3,10 +3,10 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
-#import "NSDictionary+Podlive.h"
+#import "NSDictionary+Playable.h"
 #import "LWChannel.h"
 
-@implementation NSDictionary (Podlive)
+@implementation NSDictionary (Playable)
 
 - (NSIndexPath *)indexPathForChannelWithId:(NSString *)channelId {
     __block NSIndexPath *_indexPath = nil;

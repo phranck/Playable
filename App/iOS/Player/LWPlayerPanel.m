@@ -53,7 +53,7 @@ static const CGFloat LWVolumeInset = 16;
 /// Maximum square edge in points in mockup 05. Both presentations share this decode.
 static const CGFloat LWReferenceCover = 303;
 
-/// The Mac's `NSImage+Podlive` limits saturation so both muted and vivid covers retain a usable hue.
+/// The Mac's `NSImage+Playable` limits saturation so both muted and vivid covers retain a usable hue.
 static const CGFloat LWMinimumSaturation = 0.35;
 /// Fully saturated covers leave some room for lighter controls.
 static const CGFloat LWMaximumSaturation = 0.85;

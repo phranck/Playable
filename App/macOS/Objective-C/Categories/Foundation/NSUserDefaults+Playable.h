@@ -5,7 +5,7 @@
 
 #import "NSUserDefaults+Playback.h"
 
-@interface NSUserDefaults (Podlive)
+@interface NSUserDefaults (Playable)
 
 @property (nonatomic, assign) LWChannelFilterCriteria channelFilterCriteria;
 

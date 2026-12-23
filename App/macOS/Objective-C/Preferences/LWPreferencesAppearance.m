@@ -4,10 +4,10 @@
 //
 
 #import "LWPreferencesAppearance.h"
-#import "NSAppearance+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSAppearance+Playable.h"
+#import "NSImage+Playable.h"
 #import "NSTextField+Tools.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
 static const CGFloat kThumbnailWidth  = 76.0;
 static const CGFloat kThumbnailHeight = 48.0;
@@ -568,7 +568,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
     let columns = NSMutableArray.new;
 
     for (NSUInteger index = 0; index < options.count; index++) {
-        let label = NSTextField.podliveLabel;
+        let label = NSTextField.playableLabel;
         label.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         label.alignment = NSTextAlignmentCenter;
         label.stringValue = titles[index];
