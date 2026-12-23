@@ -13,3 +13,7 @@ CODE_SIGN_ENTITLEMENTS = $(PLAYABLE_ENTITLEMENTS)
 // The extensions use this file, which has no push entitlement. The name of the app's file selects it.
 EXTENSION_ENTITLEMENTS_Playable = PlayableExtension.entitlements
 PLAYABLE_EXTENSION_ENTITLEMENTS = $(EXTENSION_ENTITLEMENTS_$(PLAYABLE_ENTITLEMENTS:base))
+
+// iCloud keeps the reports of the released apps apart from those of test builds. A build signed for development would
+// otherwise use the test data, and Playable would miss what the released Podlive reports.
+PLAYABLE_CLOUD_ENVIRONMENT = Production

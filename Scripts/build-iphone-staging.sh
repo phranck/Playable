@@ -53,7 +53,7 @@ xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$w
     -destination 'generic/platform=iOS' -derivedDataPath "$work/DerivedData" \
     -clonedSourcePackagesDirPath "${SOURCE_PACKAGES_DIR:-$root/.build/SourcePackages}" \
     -disableAutomaticPackageResolution -skipPackageUpdates \
-    PLAYABLE_IDENTIFIER="$identifier" CURRENT_PROJECT_VERSION="$build_number" build
+    PLAYABLE_IDENTIFIER="$identifier" PLAYABLE_CLOUD_ENVIRONMENT=Development CURRENT_PROJECT_VERSION="$build_number" build
 
 # Check the actual signed product before offering it for installation.
 readonly app="$work/DerivedData/Build/Products/$build_configuration-iphoneos/Playable.app"
