@@ -2,6 +2,7 @@
 #import "LWAccountLiveService.h"
 #import "LWArtworkLoader+NowPlaying.h"
 #import "LWAudioSettingsPreferences.h"
+#import "LWLiveActivity.h"
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWLivePlayer+NowPlaying.h"
 #import "LWLocalAnnouncer.h"
@@ -9,6 +10,7 @@
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 #import "Macros.h"
+#import "Playable-Swift.h"
 
 @implementation LWApplicationSession {
     /// Active scenes own their delegates. The session must never keep a detached display alive.
@@ -17,6 +19,8 @@
     BOOL _preparing;
     /// Created once for a configured app. Isolated sessions never register system controls.
     LWNowPlaying *_nowPlaying;
+    /// Owns the Live Activity and gives it the same cover and commands as the system controls.
+    LWNowPlaying *_liveActivity;
     /// Announces broadcasts for a configured app. Isolated sessions never reach the notification center.
     LWLocalAnnouncer *_announcer;
     /// A car-only launch never creates account forms or touches the phone's session adapter.
@@ -36,6 +40,9 @@ LW_SINGLETON(sharedSession)
     self = [self initWithCatalog:catalog userManager:users player:player defaults:NSUserDefaults.standardUserDefaults];
     if (!self || !player) return self;
     _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player loader:LWArtworkLoader.shared];
+    LWLiveActivity *activity = [[LWLiveActivity alloc] initWithPlayer:player display:LWLiveActivityCenter.new
+                                                       coverDirectory:LWLiveActivityCenter.coverDirectory];
+    _liveActivity = [[LWNowPlaying alloc] initWithPlayer:player output:activity loader:LWArtworkLoader.shared];
     /// The policy reads the saved modes again for every report, so the settings need no connection to it.
     LWAudioSettingsPreferences *preferences = [[LWAudioSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults preview:nil];
     _announcer = [[LWLocalAnnouncer alloc] initWithCatalog:catalog userManager:users favorites:_favorites

@@ -86,6 +86,8 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 
 + (UIColor *)favoriteColor { return LWFill(LWFavoriteBlue); }
 
++ (UIColor *)fillForState:(LWChannelState)state dark:(BOOL)dark { return LWStateFill(state, dark); }
+
 /** Creates the reusable layers once.
  @param frame Initial bounds supplied by the containing view.
  @returns An unmarked cover.

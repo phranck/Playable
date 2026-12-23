@@ -1,0 +1,11 @@
+// Identity shared by Playable and its Live Activity extension. A test version overrides only PLAYABLE_IDENTIFIER,
+// because a bundle identifier passed on the command line would give both the same one.
+PLAYABLE_IDENTIFIER = work.layered.playable-ios
+
+// Container through which the app hands the cover to the extension.
+PLAYABLE_APP_GROUP = group.$(PLAYABLE_IDENTIFIER)
+
+// Stays empty until the App Group is registered for both identifiers, because signing fails otherwise.
+// Set it to Playable.entitlements afterwards. Without it the card shows a placeholder in place of the cover.
+PLAYABLE_ENTITLEMENTS =
+CODE_SIGN_ENTITLEMENTS = $(PLAYABLE_ENTITLEMENTS)

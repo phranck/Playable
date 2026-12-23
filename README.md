@@ -26,6 +26,7 @@ This repository contains two apps in one Xcode project. **Playable** runs on iPh
 Playable for iPhone also has these features:
 
 - Audio continues on the Lock Screen and in the background.
+- A Live Activity shows the playing podcast on the Lock Screen and in the Dynamic Island, with buttons to pause and stop.
 - CarPlay shows live podcasts and your favorites. A CarPlay build needs [Apple's CarPlay Audio entitlement](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development).
 - The player and the podcast details can take their colors from the cover.
 - The interface is available in English, German, Spanish, French and Turkish.
@@ -79,6 +80,14 @@ Scripts/install-staging-build.sh
 
 **A Release build of Podlive from Xcode talks to the production server.** Use the script to try something out.
 
+### Show the cover in the Live Activity
+
+The Live Activity gets the cover through an App Group. Until that group is registered, the card shows a placeholder instead. To turn the cover on:
+
+1. Register `group.work.layered.playable-ios` and `group.work.layered.playable-ios.staging` in the Apple developer account.
+2. Enable the matching group for each app and for its extension, whose identifier ends in `.LiveActivity`.
+3. Set `PLAYABLE_ENTITLEMENTS = Playable.entitlements` in `App/Playable.xcconfig`.
+
 ## Run the tests
 
 The Mac tests run in their own sandbox and without server keys. You can pass a class name to run only that class.
@@ -100,6 +109,7 @@ xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'pl
 | --- | --- |
 | `App/Shared` | Code and app icon that both apps use |
 | `App/iOS` | Playable for iPhone and CarPlay |
+| `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
 | `App/macOS` | Podlive for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |
