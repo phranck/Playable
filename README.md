@@ -82,11 +82,7 @@ Scripts/install-staging-build.sh
 
 ### Show the cover in the Live Activity
 
-The Live Activity gets the cover through an App Group. Until that group is registered, the card shows a placeholder instead. To turn the cover on:
-
-1. Register `group.work.layered.playable-ios` and `group.work.layered.playable-ios.staging` in the Apple developer account.
-2. Enable the matching group for each app and for its extension, whose identifier ends in `.LiveActivity`.
-3. Set `PLAYABLE_ENTITLEMENTS = Playable.entitlements` in `App/Playable.xcconfig`.
+The Live Activity gets the cover through the App Group `group.<bundle identifier>`, which the app and its extension share. To sign with a developer account that does not have this group, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The card then shows a placeholder instead of the cover.
 
 ## Run the tests
 
