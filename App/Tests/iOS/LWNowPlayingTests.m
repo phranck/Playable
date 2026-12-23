@@ -2,20 +2,12 @@
 #import <sys/qos.h>
 #import <MediaPlayer/MPMediaItem.h>
 #import <MediaPlayer/MPNowPlayingInfoCenter.h>
+#import "LWNowPlayingFixtures.h"
 #import "LWNowPlayingOutput.h"
 #import "LWPlaybackAudioSession_Private.h"
-#import "LWArtworkLoader+NowPlaying.h"
-#import "LWChannelManager.h"
-#import "LWLivePlayer+NowPlaying.h"
-#import "LWPlaybackSession_Private.h"
-#import "LWPodcastPresentation.h"
 
-/// These direct addresses never enter playlist resolution or a network session.
-static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
 /// The latest address must be read from the catalog on live resume.
 static NSString *const LWReplacementStream = @"https://example.invalid/next.mp3";
-/// Each fixture uses its identity as the final path component.
-static NSString *const LWFixtureCovers = @"https://example.invalid/covers";
 /// Distinct dimensions make an old image detectable even when the titles match.
 static const CGFloat LWFirstEdge = 48;
 /// The second image also supplies a smaller thumbnail on request.
@@ -34,155 +26,6 @@ static const CGFloat LWSecondEdge = 96;
 @end
 @implementation LWRecordingOutput
 @end
-
-/// A detached channel allows catalog fields to change in place without Parse.
-@interface LWNowPlayingChannel : LWChannel
-/// A unique identity prevents unrelated notifications from matching this fixture.
-@property (nonatomic, copy) NSString *identifier;
-/// The title can become blank at the next publication.
-@property (nonatomic, copy) NSString *titleText;
-/// Absent when the podcast has no creator.
-@property (nonatomic, copy) NSString *artistText;
-/// The initial direct address may become invalid while paused.
-@property (nonatomic, copy) NSURL *address;
-/// The original can change during an outstanding request.
-@property (nonatomic, copy) NSURL *original;
-/// Optional fallback, absent by default.
-@property (nonatomic, copy) NSURL *thumbnail;
-@end
-@implementation LWNowPlayingChannel
-/**
- Builds a live broadcast with distinct optional metadata and no backend object.
- @returns A playable channel whose original cover has a unique address.
- */
-+ (instancetype)broadcast {
-    /// A synthetic title and creator expose accidental field swaps.
-    LWNowPlayingChannel *channel = [[self alloc] initWithObject:nil];
-    channel.identifier = NSUUID.UUID.UUIDString;
-    channel.titleText = NSUUID.UUID.UUIDString;
-    channel.artistText = NSUUID.UUID.UUIDString;
-    channel.address = [NSURL URLWithString:LWFixtureStream];
-    channel.original = [[NSURL URLWithString:LWFixtureCovers] URLByAppendingPathComponent:channel.identifier];
-    return channel;
-}
-- (NSString *)channelId { return self.identifier; }
-- (NSString *)name { return self.titleText; }
-- (NSString *)creator { return self.artistText; }
-- (NSURL *)streamURL { return self.address; }
-- (NSURL *)coverartURL { return self.original; }
-- (NSURL *)coverartThumbnail200URL { return self.thumbnail; }
-- (LWChannelState)state { return LWChannelStateLive; }
-- (BOOL)isEnabled { return YES; }
-@end
-
-/// Initialize only the local collections of a detached manager.
-@interface LWChannelManager (NowPlayingFixture)
-/// Returns an independent manager without starting a query or a listener.
-- (instancetype)initSingleton;
-@end
-
-/// Only this catalog's player receives its successful publications.
-@interface LWNowPlayingCatalog : LWChannelManager
-/// The two fixture channels until an offline test removes one.
-@property (nonatomic, copy) NSArray<LWChannel *> *channels;
-@end
-@implementation LWNowPlayingCatalog
-- (NSArray<LWChannel *> *)liveChannels { return self.channels; }
-- (NSError *)lastError { return nil; }
-/// Advance the actual player's artwork revision and revalidate the selection.
-- (void)publish {
-    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self];
-}
-@end
-
-/// No player node or URL task is created. The test drives the inherited status callback.
-@interface LWNowPlayingStream : LWAudioStream
-/// Starts at zero and must reach one only once per connection.
-@property (nonatomic) NSUInteger starts;
-/// Pause, Stop and replacement must release the attempt.
-@property (nonatomic) BOOL closed;
-@end
-@implementation LWNowPlayingStream
-- (void)play { self.starts++; }
-- (void)stop { self.closed = YES; }
-@end
-
-/// Exercise real session transitions with an in-memory stream for every attempt.
-@interface LWNowPlayingPlayer : LWLivePlayer
-/// Initially zero. A repeated Play must not allocate a new decoder.
-@property (nonatomic) NSUInteger attempts;
-/// Retained after closure to allow a late status report.
-@property (nonatomic, strong) LWNowPlayingStream *latest;
-@end
-@implementation LWNowPlayingPlayer
-- (LWAudioStream *)streamForURL:(NSURL *)url {
-    self.attempts++;
-    self.latest = [[LWNowPlayingStream alloc] initWithURL:url];
-    return self.latest;
-}
-/// Keep channel selection independent of persistent volume settings.
-- (float)initialLocalVolumeForChannel:(LWChannel *)channel { return 1; }
-@end
-
-/// Retain delivery after cancellation to model an already queued callback.
-@interface LWDeferredCover : LWArtworkRequest
-/// Original or fallback address supplied by the observer.
-@property (nonatomic, copy) NSURL *source;
-/// An image resolves the request. A missing image reports failure.
-@property (nonatomic, copy) void (^reply)(UIImage *image);
-/// False until the observer detaches this subscription.
-@property (nonatomic) BOOL canceled;
-@end
-@implementation LWDeferredCover
-- (void)cancel { self.canceled = YES; }
-@end
-
-/// A private cache and explicit completions replace every production transfer.
-@interface LWNowPlayingLoader : LWArtworkLoader
-/// Retain all attempts, including canceled requests, in delivery-independent order.
-@property (nonatomic, strong) NSMutableArray<LWDeferredCover *> *requests;
-/// Only listed URLs have a catalog image to borrow. Initially empty.
-@property (nonatomic, copy) NSDictionary<NSURL *, UIImage *> *previews;
-/// A known failure completes inline, before the loader returns its cancellation token.
-@property (nonatomic, copy) NSURL *failedSource;
-@end
-@implementation LWNowPlayingLoader
-/**
- Match the shared loader's URL order without borrowing an unrelated thumbnail.
- @param sources Validated cover URLs, starting with the preferred candidate.
- @returns The first matching catalog image, or `nil` on a miss.
- */
-- (UIImage *)previewForSources:(NSArray<NSURL *> *)sources {
-    for (NSURL *source in sources) {
-        /// An absent entry lets the next candidate supply the preview.
-        UIImage *image = self.previews[source];
-        if (image) return image;
-    }
-    return nil;
-}
-- (LWArtworkRequest *)loadURL:(NSURL *)url pixels:(NSUInteger)pixels revision:(NSUInteger)revision
-                     prefetch:(BOOL)prefetch completion:(void (^)(UIImage *))completion {
-    /// Keep a separate handle for each visit to the same URL.
-    LWDeferredCover *request = LWDeferredCover.new;
-    request.source = url;
-    request.revision = revision;
-    request.reply = completion;
-    [self.requests addObject:request];
-    if ([self.failedSource isEqual:url]) completion(nil);
-    return request;
-}
-@end
-
-/**
- Draw a local bitmap whose point size identifies the source.
- @param edge Positive width and height in points.
- @returns An in-memory image with no asset or file dependency.
- */
-static UIImage *LWTestCover(CGFloat edge) {
-    /// The bitmap bounds are independent of the test runner's display scale.
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(edge, edge)];
-    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {}];
-}
 
 /// These hostless tests never create the system adapter, activate audio or use an app service.
 @interface LWNowPlayingTests : XCTestCase
