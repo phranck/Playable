@@ -435,7 +435,7 @@
 "No access to the local network" = "No access to the local network";
 
 /* AirPlay without network access */
-"AirPlay needs access to the local network. Allow “Local Network” for Podlive in System Settings to see your speakers." = "AirPlay needs access to the local network. Allow “Local Network” for Podlive in System Settings to see your speakers.";
+"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers." = "AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.";
 
 /* AirPlay without network access */
 "Open System Settings" = "Open System Settings";
@@ -462,7 +462,7 @@
 "Launch at Login" = "Launch at Login";
 
 /* Application Presence Label */
-"Show Podlive in" = "Show Podlive in";
+"Show Playable in" = "Show Playable in";
 
 /* Application Presence Item */
 "Dock" = "Dock";
@@ -522,7 +522,7 @@
 "Tinted" = "Tinted";
 
 /* Prefs: Application Presence Description */
-"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar.";
+"Playable keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Playable keeps running either way. Without the Dock icon the window is opened from the menu bar.";
 
 /* Prefs: Appearance Description */
 "Auto follows what macOS is set to." = "Auto follows what macOS is set to.";
@@ -546,7 +546,7 @@
 "System" = "System";
 
 /* Prefs: Language Description */
-"Podlive speaks the new language the next time it is started." = "Podlive speaks the new language the next time it is started.";
+"Playable speaks the new language the next time it is started." = "Playable speaks the new language the next time it is started.";
 
 /* Preferences toolbar symbol */
 "Appearance settings" = "Appearance settings";
@@ -584,7 +584,7 @@
 "This is what you hear when a podcast you follow goes live." = "This is what you hear when a podcast you follow goes live.";
 
 /* Prefs: Live Announcement Description */
-"Podlive can tell you when any other podcast goes live, with a sound of its own." = "Podlive can tell you when any other podcast goes live, with a sound of its own.";
+"Playable can tell you when any other podcast goes live, with a sound of its own." = "Playable can tell you when any other podcast goes live, with a sound of its own.";
 
 /* Preferences toolbar symbol */
 "Audio settings" = "Audio settings";
@@ -601,7 +601,7 @@
 /* About panel: heading above the other projects */
 "Other Projects" = "Other Projects";
 
-/* About panel: heading above the third-party software Podlive ships */
+/* About panel: heading above the third-party software Playable ships */
 "Software by Others" = "Software by Others";
 
 /* About panel: heading above the bundled typeface */

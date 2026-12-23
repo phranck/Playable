@@ -1,6 +1,6 @@
-// Identity shared by Playable and its extensions. A test version overrides only PLAYABLE_IDENTIFIER,
+// Identity shared by Playable on iPhone and Mac and by the iPhone extensions. A test version overrides only PLAYABLE_IDENTIFIER,
 // because a bundle identifier passed on the command line would give all of them the same one.
-// The Mac app will join this App Store entry later, and Apple requires one identifier for both.
+// Both apps belong to one App Store entry, and Apple requires one identifier for them.
 PLAYABLE_IDENTIFIER = work.layered.Playable
 
 // Container through which the app hands covers and settings to its extensions.
@@ -16,5 +16,5 @@ EXTENSION_ENTITLEMENTS_Playable = PlayableExtension.entitlements
 PLAYABLE_EXTENSION_ENTITLEMENTS = $(EXTENSION_ENTITLEMENTS_$(PLAYABLE_ENTITLEMENTS:base))
 
 // iCloud keeps the reports of the released apps apart from those of test builds. A build signed for development would
-// otherwise use the test data, and Playable would miss what the released Podlive reports.
+// otherwise use the test data, and Playable would miss what the released apps report.
 PLAYABLE_CLOUD_ENVIRONMENT = Production

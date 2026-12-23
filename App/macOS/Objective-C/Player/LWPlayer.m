@@ -39,7 +39,7 @@ LW_SINGLETON(sharedInstance)
     _airPlaySpeakerVolumes = @{};
     let support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
                                                          inDomains:NSUserDomainMask].firstObject;
-    let file = [[support URLByAppendingPathComponent:@"Podlive" isDirectory:YES]
+    let file = [[support URLByAppendingPathComponent:@"Playable" isDirectory:YES]
                   URLByAppendingPathComponent:@"airplay-volumes.json"];
     PAResult memoryResult = PAResultOK;
     _airPlayVolumeMemory = pa_volume_memory_open(file.path.UTF8String,

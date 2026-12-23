@@ -16,7 +16,7 @@ project = pathlib.Path(__file__).resolve().parents[1]
 mac_sources = project / 'App/macOS/Objective-C'
 log = pathlib.Path(sys.argv[1]).read_text()
 # The Debug build links the app objects into this executable or its companion library.
-app_binary = '/Debug/Podlive.app/Contents/MacOS/Podlive'
+app_binary = '/Debug/Playable.app/Contents/MacOS/Playable'
 for line in reversed(log.splitlines()):
     if '/usr/bin/clang ' not in line or ' -o ' not in line or ' -filelist ' not in line:
         continue
@@ -37,7 +37,7 @@ for line in reversed(log.splitlines()):
         arguments[index:index + 2] = objects
         break
 else:
-    sys.exit('The build log does not contain a Debug link command with the Podlive app objects.')
+    sys.exit('The build log does not contain a Debug link command with the Playable app objects.')
 
 # The check is an executable with its own `main`, even when the app links as a library.
 if '-dynamiclib' in arguments:

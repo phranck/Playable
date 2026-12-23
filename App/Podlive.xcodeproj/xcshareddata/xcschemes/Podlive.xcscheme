@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "FD4BF7E01EDC1E9B00BC15E9"
-               BuildableName = "Podlive.app"
+               BuildableName = "Playable.app"
                BlueprintName = "Podlive"
                ReferencedContainer = "container:Podlive.xcodeproj">
             </BuildableReference>
@@ -31,7 +31,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "FD4BF7E01EDC1E9B00BC15E9"
-            BuildableName = "Podlive.app"
+            BuildableName = "Playable.app"
             BlueprintName = "Podlive"
             ReferencedContainer = "container:Podlive.xcodeproj">
          </BuildableReference>
@@ -64,7 +64,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "FD4BF7E01EDC1E9B00BC15E9"
-            BuildableName = "Podlive.app"
+            BuildableName = "Playable.app"
             BlueprintName = "Podlive"
             ReferencedContainer = "container:Podlive.xcodeproj">
          </BuildableReference>
@@ -81,7 +81,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "FD4BF7E01EDC1E9B00BC15E9"
-            BuildableName = "Podlive.app"
+            BuildableName = "Playable.app"
             BlueprintName = "Podlive"
             ReferencedContainer = "container:Podlive.xcodeproj">
          </BuildableReference>

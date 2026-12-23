@@ -256,15 +256,23 @@
 }
 @end
 
-#if TARGET_OS_IOS
-/// Exercise iPhone backend selection with local dictionaries.
+/// Exercise backend selection with local dictionaries.
 @interface LWBackendSwitch (CatalogTesting)
 + (nullable NSDictionary *)previewBackendForConfiguration:(nullable NSDictionary *)configuration
                                          bundleIdentifier:(nullable NSString *)bundleIdentifier;
 @end
+
+#if TARGET_OS_IOS
+/// The test version on this platform, and the one on the other.
+static NSString *const LWStagingBundle = @"work.layered.playable-ios.staging";
+static NSString *const LWOtherStagingBundle = @"work.layered.playable-mac.staging";
+#else
+/// The test version on this platform, and the one on the other.
+static NSString *const LWStagingBundle = @"work.layered.playable-mac.staging";
+static NSString *const LWOtherStagingBundle = @"work.layered.playable-ios.staging";
 #endif
 
-/// A bundle with staging alone, and a Mac bundle with a second entry.
+/// A list with one entry, and the list of the old Mac app with a second one.
 @interface LWStagingFixture : LWBackendSwitch
 @end
 @implementation LWStagingFixture
@@ -1349,8 +1357,6 @@
     XCTAssertNil(self.catalog.reply);
 }
 
-#if TARGET_OS_IOS
-
 /// The standard app requires one complete entry with the exact production endpoint.
 - (void)testPreviewBackendRequiresOneProductionConfiguration {
     /// Both Debug and Release use this identifier for the standard app.
@@ -1362,7 +1368,7 @@
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle]);
     entry[@"ParseServerUrl"] = @"https://parse-server.podlive.eu/parse";
     XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle], entry);
-    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.playable-ios.staging"]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:LWStagingBundle]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:nil]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{} bundleIdentifier:bundle]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[] } bundleIdentifier:bundle]);
@@ -1378,7 +1384,7 @@
 /// Debug and Release both require the exact Playable Test identity and a single staging entry.
 - (void)testStagingBackendRequiresSeparateBundle {
     /// A suffix alone must never authorize a different app.
-    let bundle = @"work.layered.playable-ios.staging";
+    let bundle = LWStagingBundle;
     /// Only the URL matches the real service. The fixture never opens a connection.
     NSMutableDictionary *entry = [LWStagingFixture.backends.firstObject mutableCopy];
     entry[@"ParseServerUrl"] = @"https://parse-server-staging.podlive.eu/parse";
@@ -1386,26 +1392,22 @@
     let configuration = @{ @"Backends": @[ entry ] };
     XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle], entry);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.Playable"]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:LWOtherStagingBundle]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"com.cocoanaut.Podlive"]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"other.staging"]);
     XCTAssertNil(([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[ entry, entry ] } bundleIdentifier:bundle]));
     entry[@"ParseServerUrl"] = [entry[@"ParseServerUrl"] stringByAppendingString:@"/"];
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle]);
 }
 
-#endif
-
 - (void)testBackendSelection {
     XCTAssertNil(LWBackendSwitch.applicationId);
     XCTAssertNil(LWBackendSwitch.clientKey);
     XCTAssertNil(LWBackendSwitch.serverUrl);
     XCTAssertFalse([self.catalog.session configureBackend]);
-#if TARGET_OS_IOS
     XCTAssertFalse(LWBackendSwitch.isStaging);
     XCTAssertNil(LWStagingFixture.applicationId);
     XCTAssertNil(LWTwoBackendFixture.applicationId);
-#else
-    XCTAssertEqualObjects(LWTwoBackendFixture.applicationId, LWBackendSwitch.isStaging ? @"fixture-staging" : @"fixture-second");
-#endif
 }
 
 // MARK: - Several Registrations of One Podcast

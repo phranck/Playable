@@ -13,16 +13,17 @@
 // MARK: - Console Logging
 
 /**
- Where Podlive's own lines go, in every configuration.
+ Where the app's own lines go, in every configuration. The subsystem is the bundle identifier, so
+ Playable and Playable Test can be told apart.
 
-     log stream --predicate 'subsystem == "com.cocoanaut.Podlive"'
+     log stream --predicate 'subsystem == "work.layered.Playable"'
 
  A release build says nothing under `NSLog`, so looking into a fault on a running installation meant
  building a second copy and asking somebody to swap to it. `os_log` stays in the build, costs nothing
  until somebody asks for it, and can be filtered by subsystem instead of printing everything the
  process ever said.
  */
-#define LWLogSubsystem "com.cocoanaut.Podlive"
+#define LWLogSubsystem (NSBundle.mainBundle.bundleIdentifier.UTF8String ?: "work.layered.Playable")
 
 /// The file name alone, because a full path pushes the message off the side of the line.
 #define LWLogFileName ((strrchr(__FILE__, '/') ? : __FILE__ - 1) + 1)

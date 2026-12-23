@@ -154,7 +154,7 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
 
     let description = (followed
                        ? NSLocalizedString(@"This is what you hear when a podcast you follow goes live.", @"Prefs: Live Announcement Description")
-                       : NSLocalizedString(@"Podlive can tell you when any other podcast goes live, with a sound of its own.", @"Prefs: Live Announcement Description"));
+                       : NSLocalizedString(@"Playable can tell you when any other podcast goes live, with a sound of its own.", @"Prefs: Live Announcement Description"));
 
     [self.settingsGrid addRowWithViews:@[
         NSGridCell.emptyContentView,

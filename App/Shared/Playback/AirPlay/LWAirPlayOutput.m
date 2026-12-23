@@ -10,7 +10,7 @@
 
 #import "AirplayKit.h"
 
-NSErrorDomain const LWAirPlayOutputErrorDomain = @"com.cocoanaut.Podlive.AirPlayOutput";
+NSErrorDomain const LWAirPlayOutputErrorDomain = @"work.layered.playable.AirPlayOutput";
 
 // What AirPlay carries. Nothing else goes over the wire, so whatever the stream turned out to be is
 // converted to this first.
@@ -71,7 +71,7 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     _senderName = [senderName copy];
     _volume = 1.0f;
     _speakerVolumes = @{};
-    _sessionQueue = dispatch_queue_create("com.cocoanaut.Podlive.airplay", DISPATCH_QUEUE_SERIAL);
+    _sessionQueue = dispatch_queue_create("work.layered.playable.airplay", DISPATCH_QUEUE_SERIAL);
     _sessionLock = NSLock.new;
     _airPlayFormat = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16
                                                       sampleRate:kAirPlaySampleRate
