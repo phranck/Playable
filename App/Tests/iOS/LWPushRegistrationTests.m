@@ -36,23 +36,24 @@
                                                        authorization:^(void (^completion)(UNAuthorizationStatus, UNNotificationSetting)) { completion(test.status, test.badge); }];
 }
 
-- (void)testPermissionRegistersOnEveryUpdate {
-    XCTAssertEqual(self.application.registrations, 0U);
-    for (NSNumber *status in @[@(UNAuthorizationStatusAuthorized), @(UNAuthorizationStatusProvisional)]) {
+- (void)testOnlyAPermissionAllowsAnnouncements {
+    NSMutableArray<NSNumber *> *checks = NSMutableArray.new;
+    self.registration.didCheck = ^(BOOL wanted, BOOL counting) { [checks addObject:@(wanted)]; };
+    for (NSNumber *status in @[@(UNAuthorizationStatusAuthorized), @(UNAuthorizationStatusProvisional),
+                               @(UNAuthorizationStatusDenied), @(UNAuthorizationStatusNotDetermined)]) {
         self.status = status.integerValue;
         [self.registration update];
     }
-    XCTAssertEqual(self.application.registrations, 2U);
-    XCTAssertEqual(self.application.removals, 0U);
+    XCTAssertEqualObjects(checks, (@[@YES, @YES, @NO, @NO]));
+    /// A check alone changes nothing, because the followed podcasts count as well.
+    XCTAssertEqual(self.application.registrations + self.application.removals, 0U);
 }
 
-- (void)testMissingPermissionEndsTheRegistration {
-    for (NSNumber *status in @[@(UNAuthorizationStatusDenied), @(UNAuthorizationStatusNotDetermined)]) {
-        self.status = status.integerValue;
-        [self.registration update];
-    }
-    XCTAssertEqual(self.application.registrations, 0U);
-    XCTAssertEqual(self.application.removals, 2U);
+/// A repeated registration is the only retry after a failed one.
+- (void)testEveryDecisionReachesTheSystem {
+    for (NSNumber *needed in @[@YES, @YES, @NO]) [self.registration registerIfNeeded:needed.boolValue];
+    XCTAssertEqual(self.application.registrations, 2U);
+    XCTAssertEqual(self.application.removals, 1U);
 }
 
 /// Announcements stay when the listener switches off only the number.
@@ -99,10 +100,12 @@
     XCTAssertEqual(requests, 1U);
 }
 
-- (void)testChangedModeUpdatesTheRegistration {
+- (void)testChangedModeIsCheckedAgain {
+    __block NSUInteger checks = 0;
+    self.registration.didCheck = ^(BOOL wanted, BOOL counting) { checks += wanted; };
     self.status = UNAuthorizationStatusAuthorized;
     LWAudioSettingsPreferences *preferences = [[LWAudioSettingsPreferences alloc] initWithDefaults:self.defaults preview:nil];
     [preferences setMode:LWAudioAnnouncementSilent forScope:LWAudioScopeFollowed];
-    XCTAssertEqual(self.application.registrations, 1U);
+    XCTAssertEqual(checks, 1U);
 }
 @end
