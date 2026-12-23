@@ -32,5 +32,7 @@ FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
 FOUNDATION_EXPORT NSString *const kUserInfoChannelStateKey;
 /// Time of a state change exactly as the server sent it. Missing if the app only found the new state while loading.
 FOUNDATION_EXPORT NSString *const kUserInfoChangeDateKey;
+/// `YES` when the app saw a registration that was on air go off air. Missing for every other change.
+FOUNDATION_EXPORT NSString *const kUserInfoBroadcastEndedKey;
 FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
 FOUNDATION_EXPORT NSString *const kUserInfoFollowerCountKey;

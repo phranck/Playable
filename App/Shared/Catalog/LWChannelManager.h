@@ -55,6 +55,10 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
  item is what needs that. Nil until the first fetch has answered.
  */
 @property (nullable, nonatomic, readonly) NSArray<LWChannel *> *liveChannels;
+/// Every loaded registration, in the order of the podcasts.
+@property (nonatomic, readonly) NSArray<LWChannel *> *loadedChannels;
+/// Untrusted corrections of the grouping from the server. While it is `nil`, the built-in ones apply.
+@property (nullable, nonatomic, strong, readonly) id corrections;
 
 /**
  Opens a LiveQuery subscription on the Channel class and reports what changes as it changes.

@@ -36,11 +36,17 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setVisible:(BOOL)visible forDisplay:(NSObject *)display;
 /**
  Updates the catalog after a podcast changed its state while the app was hidden, which also updates the preshow
- card. While the catalog is connected it already knows the change. Listener counts are not worth a request.
+ card. A push for the number on the app icon only leads to a count. While the catalog is connected it already knows
+ the change. Listener counts are not worth a request.
  @param userInfo Payload of a push. Only reports from iCloud matter.
  @param completion Called once on the main queue, always within the time the system allows.
  */
 - (void)receivePush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult result))completion;
+/**
+ Corrects the number on the app icon while the app is hidden. A connected catalog already keeps it current.
+ @param completion Called once on the main queue, within the time the system allows, with whether the number is current.
+ */
+- (void)refreshBadgeWithCompletion:(void (^)(BOOL success))completion;
 /// Refreshes the visible catalog after a manual retry or session recovery.
 - (void)refreshCatalog;
 @end

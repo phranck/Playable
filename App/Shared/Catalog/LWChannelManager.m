@@ -229,8 +229,8 @@ LW_SINGLETON(sharedManager)
 
     // A state change needs a full Parse object, including its files. Mac observers join this request.
     if (event != LWLiveQueryEventUpdate || !knownChannel || previousState != newState) {
+        BOOL ended = LWChannelStateIsOnAir(previousState) && newState != LWChannelStateUndefined && !LWChannelStateIsOnAir(newState);
         if (!fromFetch) {
-            BOOL ended = LWChannelStateIsOnAir(previousState) && newState != LWChannelStateUndefined && !LWChannelStateIsOnAir(newState);
             if (ended) [knownChannel broadcastEndedAt:[LWChannel dateForFieldValue:object[LWChannelFieldUpdatedAt]]];
 #if TARGET_OS_IOS
             if (hasExplicitState) {
@@ -261,7 +261,7 @@ LW_SINGLETON(sharedManager)
         // Only a change seen as it happened carries the server's time. Every running app receives the same one.
         BOOL sawChange = !fromFetch && knownChannel && previousState != newState;
         [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]
-                                       changeDate:(sawChange ? object[LWChannelFieldUpdatedAt] : nil)];
+                                       changeDate:(sawChange ? object[LWChannelFieldUpdatedAt] : nil) ended:sawChange && ended];
         return;
     }
 
@@ -312,9 +312,16 @@ LW_SINGLETON(sharedManager)
     }];
 }
 
-// The Mac reads the state from the same key as a silent push until the full object arrives.
-// On iPhone the sending manager identifies the catalog whose sections changed.
-- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId stateString:(NSString *)stateString changeDate:(NSString *)changeDate {
+/**
+ Reports a changed registration. The Mac reads the state from the same key as a silent push until the full object
+ arrives. On iPhone the sending manager identifies the catalog whose sections changed.
+ @param channelId Registration that changed.
+ @param stateString Name of its new state, or `nil` when the event has none.
+ @param changeDate Time of an observed change, otherwise `nil`.
+ @param ended The app saw the registration's broadcast end.
+ */
+- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId stateString:(NSString *)stateString changeDate:(NSString *)changeDate
+                                      ended:(BOOL)ended {
     var userInfo = [NSMutableDictionary dictionaryWithObject:channelId forKey:kUserInfoChannelIdKey];
 
     if ([stateString isKindOfClass:NSString.class]) {
@@ -323,6 +330,7 @@ LW_SINGLETON(sharedManager)
     if ([changeDate isKindOfClass:NSString.class]) {
         userInfo[kUserInfoChangeDateKey] = changeDate;
     }
+    if (ended) userInfo[kUserInfoBroadcastEndedKey] = @YES;
 
 #if TARGET_OS_IOS
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self userInfo:userInfo];

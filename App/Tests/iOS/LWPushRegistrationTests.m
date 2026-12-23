@@ -18,6 +18,8 @@
 @property (nonatomic, strong) LWPushRegistration *registration;
 /// Permission reported by the system.
 @property (nonatomic) UNAuthorizationStatus status;
+/// Setting for the number on the icon reported by the system.
+@property (nonatomic) UNNotificationSetting badge;
 @end
 
 @implementation LWPushRegistrationTests
@@ -31,7 +33,7 @@
     self.application = LWRecordingApplication.new;
     __weak typeof(self) test = self;
     self.registration = [[LWPushRegistration alloc] initWithDefaults:defaults application:self.application
-                                                       authorization:^(void (^completion)(UNAuthorizationStatus)) { completion(test.status); }];
+                                                       authorization:^(void (^completion)(UNAuthorizationStatus, UNNotificationSetting)) { completion(test.status, test.badge); }];
 }
 
 - (void)testPermissionRegistersOnEveryUpdate {
@@ -51,6 +53,50 @@
     }
     XCTAssertEqual(self.application.registrations, 0U);
     XCTAssertEqual(self.application.removals, 2U);
+}
+
+/// Announcements stay when the listener switches off only the number.
+- (void)testNumberHasItsOwnSetting {
+    __block NSArray *checked;
+    self.registration.didCheck = ^(BOOL wanted, BOOL counting) { checked = @[@(wanted), @(counting)]; };
+    self.status = UNAuthorizationStatusAuthorized;
+    self.badge = UNNotificationSettingEnabled;
+    [self.registration update];
+    XCTAssertEqualObjects(checked, (@[@YES, @YES]));
+    self.badge = UNNotificationSettingDisabled;
+    [self.registration update];
+    XCTAssertEqualObjects(checked, (@[@YES, @NO]));
+    self.status = UNAuthorizationStatusDenied;
+    self.badge = UNNotificationSettingEnabled;
+    [self.registration update];
+    XCTAssertEqualObjects(checked, (@[@NO, @NO]));
+}
+
+/// Asking is allowed only when it cannot show a question, and a listener who switched the number off is left alone.
+- (void)testEarlierPermissionIsExtendedOnce {
+    __block NSUInteger requests = 0;
+    __weak typeof(self) test = self;
+    self.registration.extendPermission = ^(dispatch_block_t completion) {
+        requests++;
+        test.badge = UNNotificationSettingEnabled;
+        completion();
+    };
+    for (NSNumber *status in @[@(UNAuthorizationStatusNotDetermined), @(UNAuthorizationStatusDenied)]) {
+        self.status = status.integerValue;
+        [self.registration update];
+    }
+    self.status = UNAuthorizationStatusAuthorized;
+    self.badge = UNNotificationSettingDisabled;
+    [self.registration update];
+    XCTAssertEqual(requests, 0U);
+    __block BOOL counts = NO;
+    self.registration.didCheck = ^(BOOL wanted, BOOL counting) { counts = counting; };
+    self.badge = UNNotificationSettingNotSupported;
+    [self.registration update];
+    XCTAssertTrue(counts);
+    self.badge = UNNotificationSettingNotSupported;
+    [self.registration update];
+    XCTAssertEqual(requests, 1U);
 }
 
 - (void)testChangedModeUpdatesTheRegistration {

@@ -5,6 +5,8 @@
 @property (nonatomic, strong) LWAudioSettingsPreferences *preferences;
 @property (nonatomic, strong) id<LWRemoteNotificationRegistering> application;
 @property (nonatomic, copy) LWPushAuthorization authorization;
+/// The missing setting was requested in this launch.
+@property (nonatomic) BOOL extended;
 @end
 
 @implementation LWPushRegistration
@@ -23,21 +25,26 @@
 }
 
 - (void)update {
-    self.authorization(^(UNAuthorizationStatus status) {
-        if (NSThread.isMainThread) [self applyStatus:status];
-        else dispatch_async(dispatch_get_main_queue(), ^{ [self applyStatus:status]; });
+    self.authorization(^(UNAuthorizationStatus status, UNNotificationSetting badge) {
+        if (NSThread.isMainThread) [self applyStatus:status badge:badge];
+        else dispatch_async(dispatch_get_main_queue(), ^{ [self applyStatus:status badge:badge]; });
     });
 }
 
 /**
  Combines the permission with the mode, which is read only now because it can change during the request.
  @param status Current permission.
+ @param badge Setting for the number on the app icon.
  */
-- (void)applyStatus:(UNAuthorizationStatus)status {
+- (void)applyStatus:(UNAuthorizationStatus)status badge:(UNNotificationSetting)badge {
     BOOL permitted = status == UNAuthorizationStatusAuthorized || status == UNAuthorizationStatusProvisional;
     BOOL wanted = permitted && [self.preferences modeForScope:LWAudioScopeFollowed] != LWAudioAnnouncementNone;
-    if (self.didCheck) self.didCheck(wanted);
+    BOOL counting = permitted && badge == UNNotificationSettingEnabled;
+    if (self.didCheck) self.didCheck(wanted, counting);
     if (wanted) [self.application registerForRemoteNotifications];
     else [self.application unregisterForRemoteNotifications];
+    if (status != UNAuthorizationStatusAuthorized || badge != UNNotificationSettingNotSupported || self.extended || !self.extendPermission) return;
+    self.extended = YES;
+    self.extendPermission(^{ [self update]; });
 }
 @end

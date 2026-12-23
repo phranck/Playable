@@ -2,6 +2,7 @@
 #import "LWAccountLiveService.h"
 #import "LWArtworkLoader+NowPlaying.h"
 #import "LWAudioSettingsPreferences.h"
+#import "LWBadgeRefresh.h"
 #import "LWBroadcastReporter.h"
 #import "LWBroadcastSubscriptions.h"
 #import "LWLiveAnnouncementPolicy.h"
@@ -42,6 +43,8 @@ static const NSTimeInterval LWPushSettling = 1;
     LWBroadcastReporter *_broadcastReporter;
     /// Requests pushes for the favorites of a configured app.
     LWBroadcastSubscriptions *_broadcastSubscriptions;
+    /// Shows the number of broadcasts on the app icon. Isolated sessions have none.
+    LWBroadcastBadge *_badge;
     /// Keeps the notification extension's copy of the settings current, `nil` without an App Group.
     LWNotificationSettingsMirror *_settingsMirror;
     /// Tells the notification extension which podcasts the listener follows.
@@ -77,11 +80,15 @@ LW_SINGLETON(sharedSession)
     LWNotificationResponder.sharedResponder.announcer = _announcer;
     LWPushRegistration *registration = [[LWPushRegistration alloc] initWithDefaults:NSUserDefaults.standardUserDefaults
                                                                      application:UIApplication.sharedApplication
-                                                                   authorization:^(void (^completion)(UNAuthorizationStatus)) {
+                                                                   authorization:^(void (^completion)(UNAuthorizationStatus, UNNotificationSetting)) {
         [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-            completion(settings.authorizationStatus);
+            completion(settings.authorizationStatus, settings.badgeSetting);
         }];
     }];
+    registration.extendPermission = ^(dispatch_block_t completion) {
+        [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:LWNotificationOptions
+                                                                          completionHandler:^(BOOL granted, NSError *error) { completion(); }];
+    };
     _pushRegistration = registration;
     [users removeDeviceToken];
     LWBroadcastCloud *cloud = LWBroadcastCloud.new;
@@ -94,7 +101,13 @@ LW_SINGLETON(sharedSession)
                                                                                          server:LWBroadcastCloud.server
                                                                                        defaults:NSUserDefaults.standardUserDefaults];
     _broadcastSubscriptions = subscriptions;
-    registration.didCheck = ^(BOOL wanted) { subscriptions.wanted = wanted; };
+    LWBroadcastBadge *badge = [LWBroadcastBadge badgeWithCatalog:catalog];
+    _badge = badge;
+    registration.didCheck = ^(BOOL wanted, BOOL counting) {
+        [subscriptions updateWanted:wanted counting:counting];
+        [LWBadgeRefresh setWanted:counting];
+        if (counting) [badge showAgain];
+    };
     _announcer.didAnswerPermission = ^{ [registration update]; };
     _settingsMirror = [LWNotificationSettingsMirror mirrorWithDefaults:NSUserDefaults.standardUserDefaults];
     _podcastsMirror = [LWFollowedPodcastsMirror mirrorWithCatalog:catalog favorites:_favorites];
@@ -102,7 +115,14 @@ LW_SINGLETON(sharedSession)
 }
 
 - (void)receivePush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult))completion {
-    BOOL stateChanged = [[CKNotification notificationFromRemoteNotificationDictionary:userInfo] isKindOfClass:CKQueryNotification.class];
+    CKNotification *notification = [CKNotification notificationFromRemoteNotificationDictionary:userInfo];
+    if ([LWBroadcastSubscriptions isCountSubscription:notification.subscriptionID]) {
+        [self refreshBadgeWithCompletion:^(BOOL success) {
+            completion(success ? UIBackgroundFetchResultNewData : UIBackgroundFetchResultFailed);
+        }];
+        return;
+    }
+    BOOL stateChanged = [notification isKindOfClass:CKQueryNotification.class];
     if (!stateChanged || !self.player || _displays.count || _listening || self.users.isRecoveringSession) {
         completion(UIBackgroundFetchResultNoData);
         return;
@@ -121,6 +141,21 @@ LW_SINGLETON(sharedSession)
             answer(error ? UIBackgroundFetchResultFailed : UIBackgroundFetchResultNewData);
         });
     }];
+}
+
+- (void)refreshBadgeWithCompletion:(void (^)(BOOL))completion {
+    if (!_badge || _displays.count || _listening) {
+        completion(YES);
+        return;
+    }
+    __block BOOL answered = NO;
+    void (^answer)(BOOL) = ^(BOOL success) {
+        if (answered) return;
+        answered = YES;
+        completion(success);
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWPushPatience * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ answer(NO); });
+    [_badge refreshWithCompletion:answer];
 }
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users

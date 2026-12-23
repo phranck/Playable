@@ -32,6 +32,20 @@ final class PendingDelivery: @unchecked Sendable {
     }
 
     /**
+     Adds the number for the app icon unless the content was already delivered.
+     - Parameters:
+       - badge: Podcasts on air.
+       - defaults: Defaults of the App Group, where the app looks up the last number.
+     */
+    func setBadge(_ badge: Int, defaults: UserDefaults?) {
+        lock.withLock {
+            guard handler != nil else { return }
+            _ = BroadcastCount.record(badge, in: defaults)
+            content.badge = badge as NSNumber
+        }
+    }
+
+    /**
      Delivers the content. Later calls have no effect.
      - Parameter cover: Image file, or `nil` to deliver the text alone. An unreadable image is left out.
      */

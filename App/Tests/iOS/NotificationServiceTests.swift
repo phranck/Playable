@@ -180,8 +180,8 @@ private final class ReceivedFiles: @unchecked Sendable {
 
     func testServerAnswers() async throws {
         let backend = ["ParseServerUrl": "https://example.com/parse", "ParseApplicationId": "app", "ParseClientKey": "key"]
-        XCTAssertNil(BroadcastCheck(configuration: ["Backends": [backend.merging(["ParseServerUrl": "http://example.com"]) { $1 }]]))
-        let check = try XCTUnwrap(BroadcastCheck(configuration: ["Backends": [backend]]))
+        XCTAssertNil(PodliveServer(configuration: ["Backends": [backend.merging(["ParseServerUrl": "http://example.com"]) { $1 }]]))
+        let check = BroadcastCheck(server: try XCTUnwrap(PodliveServer(configuration: ["Backends": [backend]])))
         let found = BroadcastCheck.Answer.found(state: "live", name: "Freak Show", cover: URL(string: "https://example.com/cover"))
         for (channel, expected) in [("show", found), ("unknown", .missing), ("../users", .missing), ("moved", .unavailable),
                                     ("broken", .unavailable)] {
@@ -216,6 +216,33 @@ private final class ReceivedFiles: @unchecked Sendable {
         delivery.deliver()
         delivery.deliver(cover: URL(fileURLWithPath: "/missing.png"))
         XCTAssertEqual(deliveries, 1)
+    }
+
+    /// An unknown number must stay `nil`, because zero would remove the one on the icon.
+    func testAnnouncementCarriesTheNumberOnlyWithAnAnswer() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        for number in [3, 0, nil] {
+            var delivered: UNNotificationContent?
+            let delivery = PendingDelivery(content: content()) { delivered = $0 }
+            if let number { delivery.setBadge(number, defaults: defaults) }
+            delivery.deliver()
+            delivery.setBadge(9, defaults: defaults)
+            XCTAssertEqual(delivered?.badge as? Int, number)
+        }
+        XCTAssertFalse(BroadcastCount.record(0, in: defaults))
+    }
+
+    /// The server may never answer the count, but the announcement goes out.
+    func testSlowCountHoldsNothingBack() async {
+        let clock = ContinuousClock()
+        let slow = Task { _ = try? await Task.sleep(for: .seconds(30)) }
+        let waited = await clock.measure { await slow.finish(within: .milliseconds(100)) }
+        XCTAssertLessThan(waited, .seconds(5))
+        let quick = Task {}
+        await quick.finish(within: .seconds(30))
+        XCTAssertFalse(quick.isCancelled)
     }
 
     func testDownloadAcceptsOnlySmallImages() async throws {

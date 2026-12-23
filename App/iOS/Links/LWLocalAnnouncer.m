@@ -8,6 +8,8 @@
 /// Podcast and state, the same form as on the Mac.
 static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
 
+const UNAuthorizationOptions LWNotificationOptions = UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
+
 @interface LWLocalAnnouncer ()
 @property (nonatomic, strong) LWChannelManager *catalog;
 @property (nonatomic, strong) LWUserManager *users;
@@ -50,7 +52,7 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
 - (void)askForPermission {
     if (self.asked) return;
     self.asked = YES;
-    [self.center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
+    [self.center requestAuthorizationWithOptions:LWNotificationOptions
                                completionHandler:^(BOOL granted, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self.didAnswerPermission) self.didAnswerPermission();

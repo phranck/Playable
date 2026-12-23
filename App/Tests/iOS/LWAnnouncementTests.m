@@ -184,7 +184,7 @@
     [self.favorites toggleChannel:self.show];
     [self.favorites toggleChannel:self.running];
     [self.favorites reload];
-    XCTAssertEqualObjects(self.center.permissions, @[@(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)]);
+    XCTAssertEqualObjects(self.center.permissions, @[@(UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge)]);
 }
 
 - (void)testUnfollowedPodcastIsAnnouncedOncePerState {

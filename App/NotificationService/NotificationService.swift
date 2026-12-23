@@ -2,10 +2,14 @@ import UserNotifications
 
 /// Checks a broadcast push and adapts it to the listener's settings before iOS shows it.
 final class NotificationService: UNNotificationServiceExtension {
+    /// Longest delay of an announcement for the number on the app icon.
+    private static let badgePatience = Duration.seconds(1)
     /// Content waiting for the server's answer or its cover.
     private var delivery: PendingDelivery?
     /// Check and download to stop when the time is up.
     private var work: Task<Void, Never>?
+    /// Count to stop when the time is up.
+    private var count: Task<Void, Never>?
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
@@ -21,15 +25,25 @@ final class NotificationService: UNNotificationServiceExtension {
         _ = announcement.apply(.unavailable, settings: settings, to: content)
         let delivery = PendingDelivery(content: content, handler: contentHandler)
         self.delivery = delivery
+        let server = PodliveServer.current
+        /// Runs beside the check. Without an answer the icon keeps its number.
+        let count = Task {
+            let shared = NotificationSettings.shared
+            guard let server, let number = await BroadcastCount(server: server, defaults: shared).value() else { return }
+            delivery.setBadge(number, defaults: shared)
+        }
+        self.count = count
         work = Task {
-            let answer = await BroadcastCheck.containingApp?.answer(for: announcement.channelId) ?? .unavailable
+            let answer = await server.map(BroadcastCheck.init)?.answer(for: announcement.channelId) ?? .unavailable
             let repeated = announcement.isConfirmed(by: answer)
                 && AnnouncementHistory(defaults: shared).record(announcement.channelId, state: announcement.state)
             let cover = delivery.update { announcement.apply(answer, settings: settings, repeated: repeated, to: $0) }
             guard let cover, !Task.isCancelled else {
+                await count.finish(within: Self.badgePatience)
                 delivery.deliver()
                 return
             }
+            /// The count goes on during the download and is left out if it takes longer.
             _ = CoverDownload.start(cover) { delivery.deliver(cover: $0) }
         }
     }
@@ -38,5 +52,6 @@ final class NotificationService: UNNotificationServiceExtension {
     override func serviceExtensionTimeWillExpire() {
         delivery?.deliver()
         work?.cancel()
+        count?.cancel()
     }
 }

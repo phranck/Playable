@@ -5,6 +5,9 @@
 NS_ASSUME_NONNULL_BEGIN
 @class LWChannelManager, LWLiveAnnouncementPolicy, LWPodcastFavorites, LWUserManager;
 
+/// Everything the app asks permission for: texts, sounds and the number on its icon.
+FOUNDATION_EXPORT const UNAuthorizationOptions LWNotificationOptions;
+
 /// The two calls the announcer makes on the notification center, so that tests never reach the system.
 @protocol LWNotificationRequesting <NSObject>
 /**
