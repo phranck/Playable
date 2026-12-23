@@ -1,6 +1,5 @@
 #import <XCTest/XCTest.h>
 #import "LWChannel+Convenience.h"
-#import "LWLiveActivity.h"
 #import "LWNowPlayingFixtures.h"
 #import "LWPodcastCard.h"
 #import "LWPreshowActivity.h"
@@ -79,23 +78,6 @@
     if (self.podcast) self.removals++;
     self.podcast = nil;
 }
-@end
-
-/// Records the playback card together with the preshow card present at that time.
-@interface LWRecordingHandover : NSObject <LWLiveActivityDisplay>
-@property (nonatomic, strong) LWRecordingPreshow *preshow;
-@property (nonatomic, strong) LWLiveActivityContent *shown;
-/// The preshow card was still visible when this card first appeared.
-@property (nonatomic) BOOL overlapped;
-@end
-@implementation LWRecordingHandover
-@synthesize commandHandler = _commandHandler;
-- (BOOL)showContent:(LWLiveActivityContent *)content {
-    if (!self.shown) self.overlapped = self.preshow.podcast != nil;
-    self.shown = content;
-    return YES;
-}
-- (void)hide { self.shown = nil; }
 @end
 
 /// The preshow card follows an in-memory catalog and player. No test starts a real Live Activity.
@@ -373,27 +355,19 @@
     XCTAssertEqual(self.card.shown.lastObject.step, LWPreshowStepPreshow);
 }
 
-/// The tap connects, the playback card appears first, and the system gets its answer once audio plays.
-- (void)testTapHandsOverToThePlaybackCard {
-    LWRecordingHandover *playback = LWRecordingHandover.new;
-    playback.preshow = self.card;
-    LWLiveActivity *output = [[LWLiveActivity alloc] initWithPlayer:self.player display:playback coverDirectory:nil];
-    LWNowPlaying *binding = [[LWNowPlaying alloc] initWithPlayer:self.player output:output loader:self.loader];
-    /// The session creates both cards in this order.
-    [self launch];
+/// The tap connects, the card disappears, and the system gets its answer once audio plays.
+- (void)testTapHandsOverToThePlayer {
     self.users.listener.loaded = @[self.first.channelId];
     [self open];
     XCTestExpectation *answered = [self tap:self.first];
     XCTAssertTrue(self.card.waiting);
     XCTAssertEqual(self.player.attempts, 1U);
     [self settle];
-    XCTAssertEqualObjects(playback.shown.podcast, self.first.channelId);
-    XCTAssertTrue(playback.overlapped);
     XCTAssertNil(self.card.podcast);
     self.player.latest.statusHandler(LWAudioStreamStatusPlaying, nil);
     [self waitForExpectations:@[answered] timeout:5];
-    XCTAssertNotNil(playback.shown.startedAt);
-    XCTAssertNotNil(binding);
+    XCTAssertEqualObjects(self.player.currentChannel, self.first);
+    XCTAssertEqual(self.card.endings.count, 0U);
 }
 
 /// After a launch for the tap alone, neither the catalog nor the favorites are known yet.

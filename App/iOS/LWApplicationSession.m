@@ -2,7 +2,6 @@
 #import "LWAccountLiveService.h"
 #import "LWArtworkLoader+NowPlaying.h"
 #import "LWAudioSettingsPreferences.h"
-#import "LWLiveActivity.h"
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWLivePlayer+NowPlaying.h"
 #import "LWLocalAnnouncer.h"
@@ -24,8 +23,6 @@
     BOOL _pausedListening;
     /// Created once for a configured app. Isolated sessions never register system controls.
     LWNowPlaying *_nowPlaying;
-    /// Owns the Live Activity and gives it the same cover and commands as the system controls.
-    LWNowPlaying *_liveActivity;
     /// Owns the card of a favorite in its preshow. Isolated sessions never reach the system.
     LWPreshowActivity *_preshowActivity;
     /// Announces broadcasts for a configured app. Isolated sessions never reach the notification center.
@@ -47,10 +44,6 @@ LW_SINGLETON(sharedSession)
     self = [self initWithCatalog:catalog userManager:users player:player defaults:NSUserDefaults.standardUserDefaults];
     if (!self || !player) return self;
     _nowPlaying = [[LWNowPlaying alloc] initWithPlayer:player loader:LWArtworkLoader.shared];
-    LWLiveActivity *activity = [[LWLiveActivity alloc] initWithPlayer:player display:LWLiveActivityCenter.new
-                                                       coverDirectory:LWLiveActivityCenter.coverDirectory];
-    _liveActivity = [[LWNowPlaying alloc] initWithPlayer:player output:activity loader:LWArtworkLoader.shared];
-    /// Created after the playback card, which must exist before a tap on Listen Live is settled.
     __weak LWApplicationSession *weakSelf = self;
     _preshowActivity = [[LWPreshowActivity alloc] initWithCatalog:catalog userManager:users favorites:_favorites player:player
                                                           loader:LWArtworkLoader.shared display:LWPreshowActivityCenter.new

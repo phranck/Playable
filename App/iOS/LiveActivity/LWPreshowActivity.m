@@ -12,7 +12,7 @@
 static const NSTimeInterval LWPreshowLifetime = 5 * 60;
 /// The system ends every card after eight hours, and no broadcast needs its memory for longer.
 static const NSTimeInterval LWPreshowMemory = 8 * 60 * 60;
-/// Leaves time for the playback card and the update of the system within the limit of an intent.
+/// Leaves time for the update of the system within the limit of an intent.
 static const NSTimeInterval LWPreshowPatience = 20;
 /// Time to read the result of a failed tap.
 static const NSTimeInterval LWPreshowNoticeDuration = 10;
@@ -443,7 +443,7 @@ static NSString *const LWPreshowSettledKey = @"LWPreshowSettled";
     if (_tap && [self isPlaying:_tap.podcast] && _player.status != LWPlayerStatusWaiting) [self finishTap:_tap];
 }
 
-/// A connection that is still being made has its own card by now.
+/// The iOS player already shows a connection that is still being made.
 - (void)tapExpired:(LWPreshowTap *)tap {
     if (_tap != tap) return;
     if ([self isPlaying:tap.podcast]) [self finishTap:tap];
@@ -463,7 +463,7 @@ static NSString *const LWPreshowSettledKey = @"LWPreshowSettled";
     [self finishTap:tap];
 }
 
-/// The playback card may update later in the same turn of the main queue, so the answer waits for the next one.
+/// The card can disappear later in the same turn of the main queue, so the answer waits for the next one.
 - (void)finishTap:(LWPreshowTap *)tap {
     _tap = nil;
     dispatch_async(dispatch_get_main_queue(), tap.completion);

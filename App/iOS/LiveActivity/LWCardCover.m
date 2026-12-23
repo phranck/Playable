@@ -1,15 +1,16 @@
 #import "LWCardCover.h"
 #import <MediaPlayer/MPMediaItem.h>
+#import <UIKit/UIKit.h>
 
-/// Largest cover on a card, 132 points at three pixels each.
-static const CGFloat LWCardCoverPixels = 396;
-/// Hardly visible losses at about 40 KB per cover.
+/// Largest cover, 56 points in the expanded Dynamic Island at three pixels each.
+static const CGFloat LWCardCoverPixels = 168;
+/// JPEG quality from 0 to 1 with hardly visible losses.
 static const CGFloat LWCardCoverQuality = 0.85;
 
 @implementation LWCardCover {
     /// Absent without an App Group.
     NSURL *_directory;
-    /// Cover from which the image and the file were made.
+    /// Cover from which the file was made.
     MPMediaItemArtwork *_artwork;
 }
 
@@ -20,17 +21,14 @@ static const CGFloat LWCardCoverQuality = 0.85;
     return self;
 }
 
-- (BOOL)useArtwork:(MPMediaItemArtwork *)artwork {
-    if (_artwork == artwork) return NO;
+- (void)useArtwork:(MPMediaItemArtwork *)artwork {
+    if (_artwork == artwork) return;
     _artwork = artwork;
-    _image = nil;
     _name = nil;
-    if (_directory) [NSFileManager.defaultManager removeItemAtURL:_directory error:NULL];
+    if (!_directory) return;
+    [NSFileManager.defaultManager removeItemAtURL:_directory error:NULL];
     UIImage *image = [artwork imageWithSize:artwork.bounds.size];
-    if (!image.size.width || !image.size.height) return YES;
-    _image = [self squareOfImage:image];
-    if (_directory) [self writeImage];
-    return YES;
+    if (image.size.width && image.size.height) [self writeImage:[self squareOfImage:image]];
 }
 
 /**
@@ -49,10 +47,13 @@ static const CGFloat LWCardCoverQuality = 0.85;
     }];
 }
 
-/// A new name makes the extension read the new file. It must stay readable while the iPhone is locked.
-- (void)writeImage {
+/**
+ Saves the file under a new name, which makes the extension read it. It must stay readable while the iPhone is locked.
+ @param image Square cover.
+ */
+- (void)writeImage:(UIImage *)image {
     NSString *name = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"jpg"];
-    NSData *data = UIImageJPEGRepresentation(_image, LWCardCoverQuality);
+    NSData *data = UIImageJPEGRepresentation(image, LWCardCoverQuality);
     [NSFileManager.defaultManager createDirectoryAtURL:_directory withIntermediateDirectories:YES attributes:nil error:NULL];
     if ([data writeToURL:[_directory URLByAppendingPathComponent:name]
                  options:NSDataWritingAtomic | NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication error:NULL]) _name = name;

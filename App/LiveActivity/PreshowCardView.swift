@@ -13,7 +13,7 @@ struct PreshowCardView: View {
     var body: some View {
         VStack(spacing: 13) {
             HStack(spacing: 12) {
-                CardCover(name: state.cover, edge: 52, folder: .preshow)
+                CardCover(name: state.cover, edge: 52)
                 PreshowTitle(state: state, isStale: isStale, lines: 2).frame(maxWidth: .infinity, alignment: .leading)
                 if state.offersListening(isStale: isStale) { ListenLiveButton(podcast: podcast, title: state.listenTitle) }
             }
@@ -69,7 +69,7 @@ struct ListenLiveButton: View {
             .padding(.horizontal, 16)
             .frame(maxHeight: .infinity)
         }
-        .buttonStyle(CardButtonStyle(isProminent: true))
+        .buttonStyle(CardButtonStyle())
         .fixedSize()
     }
 }

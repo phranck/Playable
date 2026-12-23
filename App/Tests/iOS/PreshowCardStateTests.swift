@@ -84,9 +84,11 @@ import XCTest
         XCTAssertEqual(podcasts, ["first", "second"])
     }
 
-    /// Both kinds of card empty their folder, so they must not share one.
-    func testCardsUseSeparateFolders() {
-        XCTAssertNotEqual(SharedCovers.playback.rawValue, SharedCovers.preshow.rawValue)
+    /// A playback card of an earlier version can only be removed if its content is still readable.
+    func testEarlierPlaybackCardStaysReadable() throws {
+        let content = Data(#"{"podcast":"first","title":"Freak Show","colors":[255],"stopTitle":"Stop"}"#.utf8)
+        XCTAssertNoThrow(try JSONDecoder().decode(PlaybackActivityAttributes.ContentState.self, from: content))
+        XCTAssertNoThrow(try JSONDecoder().decode(PlaybackActivityAttributes.self, from: Data("{}".utf8)))
     }
 
     /// Calls to the system keep their order even when an earlier one takes longer.

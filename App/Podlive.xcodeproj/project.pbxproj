@@ -542,9 +542,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				ListenLiveIntent.swift,
-				PlaybackActivityAttributes.swift,
-				PlaybackCardState.swift,
-				PlaybackCommandIntent.swift,
 				PreshowActivityAttributes.swift,
 				PreshowCardState.swift,
 			);
@@ -555,11 +552,6 @@
 			membershipExceptions = (
 				CardElements.swift,
 				ListenLiveIntent.swift,
-				PlaybackActivityAttributes.swift,
-				PlaybackCardState.swift,
-				PlaybackCardView.swift,
-				PlaybackCommandIntent.swift,
-				PlaybackIslandViews.swift,
 				PreshowActivityAttributes.swift,
 				PreshowCardState.swift,
 				PreshowCardView.swift,
@@ -612,10 +604,9 @@
 				LWApplicationSession.m,
 				LWSceneDelegate.m,
 				LiveActivity/CardQueue.swift,
-				LiveActivity/LiveActivityCenter.swift,
 				LiveActivity/LWCardCover.m,
-				LiveActivity/LWLiveActivity.m,
 				LiveActivity/LWPreshowActivity.m,
+				LiveActivity/PlaybackActivityAttributes.swift,
 				LiveActivity/PreshowActivityCenter.swift,
 				"NowPlaying/LWArtworkLoader+NowPlaying.m",
 				"NowPlaying/LWLivePlayer+NowPlaying.m",

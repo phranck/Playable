@@ -1,12 +1,10 @@
 import ActivityKit
 import UIKit
 
-/// The only owner of the system's preshow card. Unlike the playback card, it outlives the app, because its button
-/// can start the app again.
+/// The only owner of the system's preshow card. The card outlives the app, because its button can start the app
+/// again.
 @objc(LWPreshowActivityCenter)
 @MainActor final class PreshowActivityCenter: NSObject, LWPreshowActivityDisplay {
-    /// Lower than the playback card, which keeps the Dynamic Island.
-    private static let relevance = 50.0
     /// A tap is settled within this time, or the app no longer exists.
     private static let noticeLifetime: TimeInterval = 30
     /// Time to read why the card ended.
@@ -16,7 +14,7 @@ import UIKit
     var dismissHandler: ((String) -> Void)?
 
     /// Folder for covers, `nil` without an App Group.
-    @objc static var coverDirectory: URL? { SharedCovers.preshow.directory }
+    @objc static var coverDirectory: URL? { SharedCovers.directory }
 
     /// The visible card, possibly started by an earlier launch.
     private var card: Activity<PreshowActivityAttributes>?
@@ -31,7 +29,7 @@ import UIKit
 
     var podcast: String? { card?.attributes.podcast }
 
-    /// Takes over a card of an earlier launch and its button.
+    /// Takes over a card of an earlier launch and its button. Playback cards of an earlier version disappear.
     override init() {
         super.init()
         let existing = Activity<PreshowActivityAttributes>.activities
@@ -42,6 +40,7 @@ import UIKit
         }
         let others = existing.map(\.id).filter { $0 != card?.id }
         queue.add { await PreshowActivityAttributes.end(others) }
+        queue.add { await PlaybackActivityAttributes.removeLeftovers() }
         ListenLiveIntent.receiver = { [weak self] podcast in await self?.listen(to: podcast) }
     }
 
@@ -62,10 +61,10 @@ import UIKit
         var state = PreshowCardState(content)
         if state.cover == nil { state.cover = self.state?.cover }
         if card == nil {
-            /// A tap may start the playback card in the background, but never another preshow card.
+            /// A tap can run the app in the background, where it must not start another card.
             guard UIApplication.shared.applicationState != .background,
                   let card = try? Activity.request(attributes: PreshowActivityAttributes(podcast: content.podcast),
-                                                   content: Self.content(state, until: content.staleDate))
+                                                   content: ActivityContent(state: state, staleDate: content.staleDate))
             else { return false }
             observe(card)
         } else {
@@ -93,7 +92,7 @@ import UIKit
         state.canListen = false
         state.step = nil
         release()
-        queue.add { [id = card.id, last = Self.content(state, until: nil)] in
+        queue.add { [id = card.id, last = ActivityContent(state: state, staleDate: nil)] in
             await PreshowActivityAttributes.end([id], with: last, policy: .after(.now + Self.farewell))
         }
     }
@@ -122,14 +121,9 @@ import UIKit
      */
     private func update(_ state: PreshowCardState, until staleDate: Date?) {
         guard let card else { return }
-        queue.add { [id = card.id, content = Self.content(state, until: staleDate)] in
+        queue.add { [id = card.id, content = ActivityContent(state: state, staleDate: staleDate)] in
             await PreshowActivityAttributes.update(id, to: content)
         }
-    }
-
-    /// Adds the rank below the playback card.
-    private static func content(_ state: PreshowCardState, until staleDate: Date?) -> ActivityContent<PreshowCardState> {
-        ActivityContent(state: state, staleDate: staleDate, relevanceScore: relevance)
     }
 
     /**
@@ -175,5 +169,14 @@ extension PreshowCardState {
                   locale: content.locale, lastKnown: content.lastKnown, notice: nil, cover: content.cover,
                   listenTitle: content.listenTitle)
         limitTexts()
+    }
+}
+
+extension UIColor {
+    /// The color as 0xRRGGBB without its opacity.
+    var rgb: UInt32 {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return [red, green, blue].reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) }
     }
 }

@@ -38,7 +38,7 @@ struct PreshowCompactStep: View {
     }
 }
 
-/// Round cover with a ring in the color of the step, shown while another card shares the island.
+/// Round cover with a ring in the color of the step, shown while another app shares the island.
 struct PreshowMinimalCover: View {
     /// Latest content from the app.
     let state: PreshowCardState
@@ -46,7 +46,7 @@ struct PreshowMinimalCover: View {
     let isStale: Bool
 
     var body: some View {
-        CardCover(name: state.cover, edge: 25, folder: .preshow)
+        CardCover(name: state.cover, edge: 25)
             .clipShape(.circle)
             .padding(2)
             .overlay {
