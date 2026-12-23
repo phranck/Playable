@@ -10,7 +10,7 @@
  no way to be without them. The panel is transparent and the cards inside it carry the material, which
  is what makes them read as floating over whatever is behind.
 
- It does not take the keyboard and does not bring Podlive to the front, so opening it leaves whatever
+ It does not take the keyboard and does not bring Playable to the front, so opening it leaves whatever
  was in front exactly where it was. A click anywhere else puts it away, the way a menu goes away.
  */
 @interface LWStatusMenuPanel : NSPanel

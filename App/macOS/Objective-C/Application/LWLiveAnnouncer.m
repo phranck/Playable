@@ -222,7 +222,7 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
     }
 }
 
-// Only where the system would sound a notification of its own. Podlive's notification sound switched
+// Only where the system would sound a notification of its own. Playable's notification sound switched
 // off in System Settings is a request for silence, and swapping one sound for another is not a way
 // round it.
 - (void)playSoundForScope:(LWLiveAnnouncementScope)scope {

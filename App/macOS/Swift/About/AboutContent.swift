@@ -15,7 +15,7 @@ struct AboutProject: Identifiable {
 }
 
 /**
- Something Podlive ships that somebody else wrote.
+ Something Playable ships that somebody else wrote.
 
  `licence` carries the licence's own name rather than a translation of it, because that is what the
  licence is called wherever a reader goes looking for it.
@@ -131,7 +131,7 @@ enum AboutContent {
      */
     static let projects: [AboutProject] = makeProjects()
 
-    // MARK: - What Podlive ships that somebody else wrote
+    // MARK: - What Playable ships that somebody else wrote
 
     /**
      Every third-party component that ends up in the built app, with the holder and the licence its own

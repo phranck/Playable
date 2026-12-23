@@ -20,7 +20,7 @@ static NSString *const kLWPlayerAirPlaySymbolName = @"airplay.audio.circle.fill"
 /// Seconds without an answer before the popover opens with whatever is known.
 static const NSTimeInterval kSearchPatience = 2.0;
 
-/// The page in System Settings that holds the switch for Podlive.
+/// The page in System Settings that holds the switch for Playable.
 static NSString *const kLocalNetworkSettingsAddress =
     @"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork";
 
@@ -29,7 +29,7 @@ static NSString *const kLocalNetworkSettingsAddress =
 @property (nonatomic, strong) LWAirPlaySpeakerSearch *search;
 /// Whether a click still waits for its popover.
 @property (nonatomic, assign) BOOL awaitsPopover;
-/// Gives speakers time to answer after Podlive has come back to the front. `nil` otherwise.
+/// Gives speakers time to answer after Playable has come back to the front. `nil` otherwise.
 @property (nonatomic, strong, nullable) NSTimer *returnTimer;
 // Built when it is first asked for. A popover that is never opened costs nothing.
 @property (nonatomic, strong) NSPopover *popover;
@@ -87,7 +87,7 @@ static NSString *const kLocalNetworkSettingsAddress =
 /// Creates the browser of each search. Tests return one that stays off the network.
 - (LWAirPlayBrowser *)makeBrowser { return LWAirPlayBrowser.new; }
 
-/// Whether Podlive is in front, rather than another app or a system dialog.
+/// Whether Playable is in front, rather than another app or a system dialog.
 - (BOOL)isApplicationActive { return NSApp.isActive; }
 
 - (void)setChosenReceivers:(NSArray<LWAirPlayReceiver *> *)chosenReceivers {
@@ -135,7 +135,7 @@ static NSString *const kLocalNetworkSettingsAddress =
 }
 
 /**
- Podlive is back in front, possibly because the question about the local network has been answered.
+ Playable is back in front, possibly because the question about the local network has been answered.
 
  The silence so far says nothing then, because nothing could answer. So it starts again.
  */
@@ -163,7 +163,7 @@ static NSString *const kLocalNetworkSettingsAddress =
     else [self updatePopover];
 }
 
-/// Opens the popover once the search has an answer and nothing is in front of Podlive.
+/// Opens the popover once the search has an answer and nothing is in front of Playable.
 - (void)openPopoverIfAnswered {
     let state = self.search.state;
     if (!self.awaitsPopover || state == LWAirPlaySearchIdle || state == LWAirPlaySearchRunning) return;
@@ -226,7 +226,7 @@ static NSString *const kLocalNetworkSettingsAddress =
     [self.popover showRelativeToRect:self.bounds ofView:self preferredEdge:NSMaxYEdge];
 }
 
-/// Opens a page outside Podlive. Tests only record it.
+/// Opens a page outside Playable. Tests only record it.
 - (void)openURL:(NSURL *)url {
     [NSWorkspace.sharedWorkspace openURL:url];
 }

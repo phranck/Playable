@@ -342,7 +342,7 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
                                                      userInfo:nil]];
 }
 
-// The panel never takes the keyboard and never brings Podlive to the front, so the first click on it is
+// The panel never takes the keyboard and never brings Playable to the front, so the first click on it is
 // the click that has to act. Left alone, AppKit would spend it on making the window current.
 - (BOOL)acceptsFirstMouse:(NSEvent *)event {
     return YES;

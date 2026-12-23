@@ -115,7 +115,7 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
  Whether anybody can see the grid at this moment.
 
  Both movements below are driven by a display link, and a display link calls nobody for a view that is
- on no display. That is where the grid is while Podlive lives in the menu bar with its window shut: the
+ on no display. That is where the grid is while Playable lives in the menu bar with its window shut: the
  window is kept, and the grid in it goes on hearing about every podcast that changes state. A movement
  started there would never end, and the grid takes the next change only once the one in hand has ended.
 

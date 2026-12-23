@@ -53,7 +53,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
 #pragma mark - LWPreferencesOption
 
 /**
- One choice in a picker: a small picture of what Podlive will look like, ringed whilst it is the chosen
+ One choice in a picker: a small picture of what Playable will look like, ringed whilst it is the chosen
  one, reporting a click.
 
  Subclasses draw the picture and nothing else. Everything around it is shared, which is what makes two
@@ -537,7 +537,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
 }
 
 // What the player draws beside the cover art whilst something is playing. It belongs with the other
-// settings about how Podlive looks rather than with the ones about sound: nothing about it is heard.
+// settings about how Playable looks rather than with the ones about sound: nothing about it is heard.
 - (void)addSpectrumRow {
     let spectrumCheckbox = [NSButton checkboxWithTitle:NSLocalizedString(@"Show the spectrum in the player", @"Player Checkbox")
                                                 target:self
@@ -589,7 +589,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
 
 // MARK: - Actions
 
-// The system holds whether Podlive is a login item, so the checkbox is put back to what the system says
+// The system holds whether Playable is a login item, so the checkbox is put back to what the system says
 // rather than to what was clicked. A refusal then shows as the box springing back, which is the truth.
 - (void)toggleSpectrum:(NSButton *)sender {
     NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer = (sender.state == NSControlStateValueOn);

@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The page the Acknowledgements button pushes into the right-hand column: what Podlive ships that
+/// The page the Acknowledgements button pushes into the right-hand column: what Playable ships that
 /// somebody else wrote, and the typeface it is set in.
 struct AboutAcknowledgementsPage: View {
     var body: some View {

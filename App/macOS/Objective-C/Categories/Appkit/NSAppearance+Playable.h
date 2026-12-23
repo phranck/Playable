@@ -4,7 +4,7 @@
 //
 
 /**
- Which appearance Podlive runs in.
+ Which appearance Playable runs in.
 
  The raw values are stored, so an existing choice keeps its meaning if this list ever grows.
  */
@@ -19,7 +19,7 @@ typedef NS_ENUM(NSInteger, LWApplicationAppearance) {
 @interface NSAppearance (Playable)
 
 /**
- The appearance Podlive runs in, remembered between launches.
+ The appearance Playable runs in, remembered between launches.
 
  Setting it takes effect at once, across every window the app has open and every one it opens later.
  There is nothing to apply per window: the whole application carries one appearance, which is what

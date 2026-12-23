@@ -168,7 +168,7 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
 
 // MARK: - Subscriptions
 
-// Podlive's own blue, not the system's. It marks a subscribed podcast, so it is a decision of the app
+// Playable's own blue, not the system's. It marks a subscribed podcast, so it is a decision of the app
 // rather than something to follow the platform on.
 //
 // One value for both appearances. The purple this replaced was lightened in the dark one because it

@@ -7,7 +7,7 @@ import AppKit
 import SwiftUI
 
 /**
- The names of the typeface Podlive ships.
+ The names of the typeface Playable ships.
 
  The font files are registered through `ATSApplicationFontsPath` in `Playable-Info.plist`, so a name
  here is only ever as good as a file that plist points at. Both halves of the app read these: the

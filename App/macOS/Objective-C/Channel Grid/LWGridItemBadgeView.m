@@ -358,7 +358,7 @@ static const CGFloat kLightAppearanceRimWhiteFraction = 0.40;
 // carries a default, so a state added to the enum stops the build here rather than turning up on
 // screen unnamed and uncoloured.
 //
-// Blue is deliberately absent: NSColor.subscriptionColor is Podlive's own blue and already means
+// Blue is deliberately absent: NSColor.subscriptionColor is Playable's own blue and already means
 // "followed" on the mark standing beside these.
 + (NSColor *)colorForChannelState:(LWChannelState)state {
     let signal = [self signalColorForChannelState:state];

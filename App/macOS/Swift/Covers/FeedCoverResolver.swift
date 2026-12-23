@@ -45,7 +45,7 @@ nonisolated public final class FeedCoverResolver: NSObject, Sendable {
     /// on every request.
     static let defaultPatience: Duration = .seconds(2)
 
-    /// Where the answers are kept between launches. Podlive's caches, because losing the file costs one
+    /// Where the answers are kept between launches. Playable's caches, because losing the file costs one
     /// lookup per feed and nothing else.
     static var defaultStore: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?

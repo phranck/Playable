@@ -1,6 +1,6 @@
 //
 //  LWAirPlayOutputConversionTests.m
-//  What Podlive hands a speaker, checked sample by sample.
+//  What Playable hands a speaker, checked sample by sample.
 //
 //  Copyright © 2026 LAYERED. All rights reserved.
 //

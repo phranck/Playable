@@ -4,7 +4,7 @@
 //
 
 /**
- Podlive's place in the menu bar: the symbol, the number of podcasts on air beside it, and the panel
+ Playable's place in the menu bar: the symbol, the number of podcasts on air beside it, and the panel
  that opens underneath.
 
  One of these is made at launch and kept for as long as the app runs, which is what puts the item in the

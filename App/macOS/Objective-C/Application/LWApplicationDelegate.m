@@ -540,7 +540,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     LWLog(@"didReceiveRemoteNotification: %@", userInfo);
 
 
-    // Only whilst Podlive is behind something else, which for something living in the menu bar is nearly
+    // Only whilst Playable is behind something else, which for something living in the menu bar is nearly
     // always. In front, the notification goes through
     // -userNotificationCenter:willPresentNotification:, which asks for it without a sound and makes the
     // same one there.
@@ -556,8 +556,8 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
  Plays the sound somebody chose, where the notification arriving makes none of its own.
 
  macOS ignores the sound a payload names and plays its own alert sound instead, wherever the file is
- put, so the server leaves the sound out of what it sends to a Mac and Podlive makes it here. That is
- the whole of it: whilst Podlive runs, which for something living in the menu bar is nearly always, a
+ put, so the server leaves the sound out of what it sends to a Mac and Playable makes it here. That is
+ the whole of it: whilst Playable runs, which for something living in the menu bar is nearly always, a
  podcast going live sounds the way its listener chose.
 
  This is the notification the backend sends, which reaches only somebody following that podcast, so
@@ -565,7 +565,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 
  Three things stop it. A payload that does name a sound is one macOS is already sounding, and a second
  sound over it is what this is called to avoid. The setting for followed podcasts may ask for the
- notification without one. And Podlive's notification sound switched off in System Settings is a
+ notification without one. And Playable's notification sound switched off in System Settings is a
  request for silence, which swapping one sound for another is not a way round.
 
  Issue #16 holds the measurements.
@@ -612,14 +612,14 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 // macOS keeps a notification to itself whilst the app it belongs to is in front. A podcast going live
 // is worth seeing either way, because the window is often behind something else rather than closed.
 //
-// This is also the one moment Podlive decides what is heard, because whilst it is in front the system
+// This is also the one moment Playable decides what is heard, because whilst it is in front the system
 // asks it how the notification should be presented. The alert is asked for without a sound and the
 // chosen one is played in its place, which is the only way the setting in Settings/Audio can be heard at
 // all: a push names a sound and macOS plays its own alert sound regardless, so anywhere else the two
 // would either disagree or sound one after the other.
 //
-// Somebody who has switched Podlive's sound off in System Settings hears neither. That setting says
-// Podlive's notifications are to be silent, and replacing one sound with another is not a way round it.
+// Somebody who has switched Playable's sound off in System Settings hears neither. That setting says
+// Playable's notifications are to be silent, and replacing one sound with another is not a way round it.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
@@ -628,7 +628,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
         @strongify(self);
 
         // What LWLiveAnnouncer made has already sounded for itself, and sounding it again here would
-        // play two at once whilst Podlive is in front.
+        // play two at once whilst Playable is in front.
         let madeHere = (notification.request.trigger == nil);
 
         if (!madeHere && settings.soundSetting == UNNotificationSettingEnabled
@@ -664,7 +664,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
     [self bringUpAndPlayChannelWithId:channelId source:@"notification"];
 }
 
-// Brings Podlive up and starts the named podcast.
+// Brings Playable up and starts the named podcast.
 //
 // Shared by the two ways somebody asks to listen to something specific: clicking a notification, and
 // opening a share link. Either may be what launched the app, in which case no channel is loaded yet
@@ -698,12 +698,12 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 
 // MARK: - Share links
 
-// Opens a shared playable.at link in Podlive rather than in a browser.
+// Opens a shared playable.at link in Playable rather than in a browser.
 //
 // macOS hands the link over only when the association file on playable.at names this app, so reaching
 // this method at all means both halves of the claim already agreed. What arrives is still an arbitrary
 // URL, so the identifier is validated before anything is looked up with it. LWShareLink holds those
-// rules, and holds them for the link Podlive writes as well, so a link that is declined here is one
+// rules, and holds them for the link Playable writes as well, so a link that is declined here is one
 // the system opens in a browser. That is the right outcome rather than a failure, because the page is
 // there and it says who is on air.
 - (BOOL)application:(NSApplication *)application
@@ -739,15 +739,15 @@ continueUserActivity:(NSUserActivity *)userActivity
 // MARK: - Setup
 
 /**
- Opens the window where it was open when Podlive last quit, unless this is a login.
+ Opens the window where it was open when Playable last quit, unless this is a login.
 
- Two things decide it. Somebody who closed the window and quit wants Podlive in the menu bar rather than
+ Two things decide it. Somebody who closed the window and quit wants Playable in the menu bar rather than
  a window in front of what they are doing, which is what the stored state answers. And a launch at login
  opens nothing at all, whatever was stored: nobody logs in to be handed a window, and the app is in the
  menu bar waiting either way.
 
  What is opened comes forward, which is what an application does when somebody asks for it. Without that
- the window stood there belonging to an application nobody had activated, and where Podlive lives in the
+ the window stood there belonging to an application nobody had activated, and where Playable lives in the
  menu bar alone a click on it does not put that right the way it would for an ordinary application.
  */
 - (void)openTheWindowIfItBelongsOnScreen {
@@ -759,7 +759,7 @@ continueUserActivity:(NSUserActivity *)userActivity
     [NSApp activate];
 }
 
-// Whether macOS started Podlive because somebody logged in rather than because they asked for it. The
+// Whether macOS started Playable because somebody logged in rather than because they asked for it. The
 // event that starts an application says so, and it is the only place it is said.
 - (BOOL)wasLaunchedAtLogin {
     let event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
@@ -771,7 +771,7 @@ continueUserActivity:(NSUserActivity *)userActivity
 }
 
 /**
- Puts Podlive where the settings say it belongs.
+ Puts Playable where the settings say it belongs.
 
  Two things follow from that: the Dock icon and the app switcher, which are the activation policy, and
  the menu bar item, which is here whilst this object holds one. Both are set rather than compared,

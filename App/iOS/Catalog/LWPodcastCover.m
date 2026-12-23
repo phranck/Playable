@@ -31,7 +31,7 @@ static const CGFloat LWThumbSize = 16;
 static const CGFloat LWCornerRadius = 6;
 /// The light rim adds the same share of white as the Mac badge.
 static const CGFloat LWRimWhite = 0.4;
-/// Podlive subscription blue from `NSColor+Playable.m`.
+/// Playable subscription blue from `NSColor+Playable.m`.
 static const NSUInteger LWFavoriteBlue = 0x007fcf;
 
 /**

@@ -10,23 +10,23 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /**
- The addresses playable.at and Podlive share for one podcast.
+ The addresses the site playable.at and the app share for one podcast.
 
- Both halves live here. Podlive mints a link when somebody shares a podcast, and reads one when macOS
+ Both halves live here. Playable mints a link when somebody shares a podcast, and reads one when macOS
  hands a link over, and a host named in one place and validated in another would drift the moment
  either changed.
 
  The rules are written down once, in the Playable repository under `packages/contracts`, because the
  site mints these links too. What is repeated here is the identifier form and nothing else.
 
- Two link shapes exist. `/live/<id>` carries a channel identifier, and it is the one Podlive both
+ Two link shapes exist. `/live/<id>` carries a channel identifier, and it is the one Playable both
  writes and acts on. The readable `/<podcast-name>` form carries a name that only playable.at can
- turn back into an identifier, so Podlive never writes one and declines one that arrives.
+ turn back into an identifier, so Playable never writes one and declines one that arrives.
  */
 @interface LWShareLink : NSObject
 
 /**
- The address that opens this podcast, in Podlive where it is installed and in a browser otherwise.
+ The address that opens this podcast, in Playable where it is installed and in a browser otherwise.
 
  @param channel The podcast being shared.
  @return The link, or nil for a channel carrying no identifier.

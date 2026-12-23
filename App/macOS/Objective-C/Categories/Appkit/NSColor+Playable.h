@@ -4,7 +4,7 @@
 //
 
 /**
- The handful of colours Podlive decides for itself.
+ The handful of colours Playable decides for itself.
 
  Everything else comes straight from AppKit at the place it is used, because a system colour follows
  the appearance, the accent, and the accessibility settings for contrast on its own. Only a colour that
@@ -74,7 +74,7 @@
  material and changes with it: a white rim in the light appearance disappears into the very thing it
  is there to stand against.
 
- Podlive's own rather than a system colour, because AppKit offers no opaque foreground colour between
+ Playable's own rather than a system colour, because AppKit offers no opaque foreground colour between
  black and white. `labelColor` and the ones below it are softer only through alpha, and a rim that
  lets the cover through is not doing the one thing it is for.
 
