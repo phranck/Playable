@@ -21,6 +21,7 @@
 #import "LWNowPlaying.h"
 #import "LWNowPlayingCoverLoader.h"
 #import "LWPlayer+NowPlaying.h"
+#import "LWPushRegistration.h"
 #import "LWStatusItemController.h"
 #import "LWChannel.h"
 #import "LWShareLink.h"
@@ -63,6 +64,12 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 /// Asks iCloud for the pushes that also reach a closed Playable.
 @property (nonatomic, strong) LWBroadcastSubscriptions *broadcastSubscriptions;
+
+/// Registers this Mac for pushes whilst it has something to announce.
+@property (nonatomic, strong) LWPushRegistration *pushRegistration;
+
+/// Whether a guest was saved in this launch, which waits for the answer about the pushes.
+@property (nonatomic) BOOL guestWasSaved;
 
 /// Copies of the settings and the followed podcasts for the notification extension.
 @property (nonatomic, strong) LWNotificationSettingsMirror *settingsMirror;
@@ -543,6 +550,12 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 - (void)application:(NSApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
     let currentInstallation = PFInstallation.currentInstallation;
     [currentInstallation setDeviceTokenFromData:deviceToken];
+
+    // Playable registers again whenever it comes to the front, mostly with the token the server already has.
+    if (self.guestWasSaved && !currentInstallation.isDirty) {
+        return;
+    }
+
     [currentInstallation saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
         if (succeeded) {
             LWLog(@"successfully registered for push notifications with token: %@", deviceToken);
@@ -550,13 +563,13 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
         else {
             LWLog(@"registration for push notifications failed: %@", error);
         }
-        [LWUserManager.sharedManager saveAnonymousUser];
+        [self saveGuestOnce];
     }];
 }
 
 - (void)application:(NSApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
     LWLog(@"didFailToRegisterForRemoteNotificationsWithError: %@", error);
-    [LWUserManager.sharedManager saveAnonymousUser];
+    [self saveGuestOnce];
 }
 
 - (void)application:(NSApplication *)application didReceiveRemoteNotification:(NSDictionary<NSString *, id> *)userInfo {
@@ -824,31 +837,49 @@ continueUserActivity:(NSUserActivity *)userActivity
     self.settingsMirror = [LWNotificationSettingsMirror mirrorWithDefaults:defaults];
     self.podcastsMirror = [LWFollowedPodcastsMirror mirrorWithCatalog:catalog favorites:self.favorites];
 
+    // The Mac shows no number on its icon, so it needs no push for one.
+    self.pushRegistration = [[LWPushRegistration alloc] initWithDefaults:defaults
+                                                             application:NSApp
+                                                           authorization:^(void (^completion)(UNAuthorizationStatus, UNNotificationSetting)) {
+        [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+            completion(settings.authorizationStatus, UNNotificationSettingNotSupported);
+        }];
+    }];
+
+    @weakify(self);
+    self.pushRegistration.didCheck = ^(BOOL wanted, BOOL counting) {
+        @strongify(self);
+        [self.broadcastSubscriptions updateWanted:wanted counting:counting];
+    };
+    self.broadcastSubscriptions.didDecide = ^(BOOL needed) {
+        @strongify(self);
+        [self.pushRegistration registerIfNeeded:needed];
+
+        // Without a registration no device token arrives, and the guest would never be saved.
+        if (!needed) {
+            [self saveGuestOnce];
+        }
+    };
+
     [self.favorites reload];
-    [self updateBroadcastSubscriptions];
+    [self.pushRegistration update];
 }
 
-// Somebody who has switched Playable's notifications off gets no pushes either. The permission can change
-// in System Settings at any time, so it is read again whenever Playable comes to the front.
-- (void)updateBroadcastSubscriptions {
-    let subscriptions = self.broadcastSubscriptions;
-    if (!subscriptions) {
+// The device token arrives again with every registration, but one save per launch is enough. Logging out
+// saves its new guest by itself.
+- (void)saveGuestOnce {
+    if (self.guestWasSaved) {
         return;
     }
 
-    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-        let status = settings.authorizationStatus;
-        let permitted = (status == UNAuthorizationStatusAuthorized || status == UNAuthorizationStatusProvisional);
-
-        // The Mac shows no number on its icon, so it needs no push for one.
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [subscriptions updateWanted:permitted counting:NO];
-        });
-    }];
+    self.guestWasSaved = YES;
+    [LWUserManager.sharedManager saveAnonymousUser];
 }
 
+// The permission can change in System Settings at any time, so it is read again whenever Playable comes to
+// the front.
 - (void)applicationDidBecomeActive:(NSNotification *)notification {
-    [self updateBroadcastSubscriptions];
+    [self.pushRegistration update];
 }
 
 // A followed podcast reaches a closed Playable as a visible push. macOS shows none of it until the app has
@@ -868,11 +899,9 @@ continueUserActivity:(NSUserActivity *)userActivity
             LWLogError(@"could not ask for notification authorization: %@", error.localizedDescription);
         }
 
-        // Registering regardless of the answer: the device token is what ties this installation to the
-        // server, and somebody who refuses now may allow it later in System Settings.
+        // Somebody who refuses now may allow it later in System Settings. This Mac registers then.
         dispatch_async(dispatch_get_main_queue(), ^{
-            [NSApp registerForRemoteNotifications];
-            [self updateBroadcastSubscriptions];
+            [self.pushRegistration update];
         });
     }];
 }

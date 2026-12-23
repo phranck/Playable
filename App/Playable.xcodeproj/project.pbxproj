@@ -249,6 +249,9 @@
 		203000000000000000000305 /* LWAudioSettingsPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000100 /* LWAudioSettingsPreferences.m */; };
 		203000000000000000000322 /* SharedAnnouncementHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000321 /* SharedAnnouncementHistory.swift */; };
 		203000000000000000000331 /* LWLiveAnnouncerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000330 /* LWLiveAnnouncerTests.m */; };
+		203000000000000000000351 /* LWPushRegistration.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000350 /* LWPushRegistration.m */; };
+		203000000000000000000352 /* LWPushRegistration.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000350 /* LWPushRegistration.m */; };
+		203000000000000000000353 /* LWPushRegistration.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000350 /* LWPushRegistration.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -613,6 +616,8 @@
 		203000000000000000000321 /* SharedAnnouncementHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedAnnouncementHistory.swift; sourceTree = "<group>"; };
 		203000000000000000000323 /* Playable-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Playable-Bridging-Header.h"; sourceTree = "<group>"; };
 		203000000000000000000330 /* LWLiveAnnouncerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWLiveAnnouncerTests.m; sourceTree = "<group>"; };
+		203000000000000000000340 /* LWPushRegistration.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPushRegistration.h; sourceTree = "<group>"; };
+		203000000000000000000350 /* LWPushRegistration.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWPushRegistration.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -729,7 +734,6 @@
 				Links/LWBadgeRefresh.m,
 				Links/LWLinkRouter.m,
 				Links/LWNotificationResponder.m,
-				Links/LWPushRegistration.m,
 				LWApplicationSession.m,
 				LWSceneDelegate.m,
 				LiveActivity/CardQueue.swift,
@@ -1494,6 +1498,8 @@
 				203000000000000000000060 /* LWBroadcastSubscriptions.m */,
 				203000000000000000000070 /* FollowedPodcastsMirror.swift */,
 				203000000000000000000080 /* NotificationSettingsMirror.swift */,
+				203000000000000000000340 /* LWPushRegistration.h */,
+				203000000000000000000350 /* LWPushRegistration.m */,
 			);
 			path = Announcements;
 			sourceTree = "<group>";
@@ -1976,6 +1982,7 @@
 				203000000000000000000304 /* NotificationSettingsMirror.swift in Sources */,
 				203000000000000000000305 /* LWAudioSettingsPreferences.m in Sources */,
 				203000000000000000000322 /* SharedAnnouncementHistory.swift in Sources */,
+				203000000000000000000353 /* LWPushRegistration.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2014,6 +2021,7 @@
 				203000000000000000000071 /* FollowedPodcastsMirror.swift in Sources */,
 				203000000000000000000081 /* NotificationSettingsMirror.swift in Sources */,
 				203000000000000000000101 /* LWAudioSettingsPreferences.m in Sources */,
+				203000000000000000000351 /* LWPushRegistration.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2051,6 +2059,7 @@
 				203000000000000000000072 /* FollowedPodcastsMirror.swift in Sources */,
 				203000000000000000000082 /* NotificationSettingsMirror.swift in Sources */,
 				203000000000000000000102 /* LWAudioSettingsPreferences.m in Sources */,
+				203000000000000000000352 /* LWPushRegistration.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

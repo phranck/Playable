@@ -1,4 +1,9 @@
+#import <TargetConditionals.h>
+#if TARGET_OS_IOS
 #import <UIKit/UIKit.h>
+#else
+#import <AppKit/AppKit.h>
+#endif
 #import <UserNotifications/UserNotifications.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -12,8 +17,13 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 /// The application already implements both calls.
+#if TARGET_OS_IOS
 @interface UIApplication (LWRemoteNotificationRegistering) <LWRemoteNotificationRegistering>
 @end
+#else
+@interface NSApplication (LWRemoteNotificationRegistering) <LWRemoteNotificationRegistering>
+@end
+#endif
 
 /**
  Asks for the current permission without showing a question.
@@ -22,12 +32,13 @@ NS_ASSUME_NONNULL_BEGIN
 typedef void (^LWPushAuthorization)(void (^completion)(UNAuthorizationStatus status, UNNotificationSetting badge));
 
 /**
- Keeps this device registered for pushes exactly while the listener allows notifications and wants them for
- followed podcasts, which also covers the pushes for the number on the app icon. It never shows a question. Main thread only.
+ Checks what the listener allows on this device, and registers it for pushes or ends that. Whether it needs any also
+ depends on the followed podcasts, so `LWBroadcastSubscriptions` decides after each check. It never shows a question.
+ Main thread only.
  */
 @interface LWPushRegistration : NSObject
 /**
- Observes the saved mode. The first registration waits for `update`.
+ Observes the saved mode. The first check waits for `update`.
  @param defaults Store of the mode for followed podcasts.
  @param application Receives the registrations.
  @param authorization Reads the current permission.
@@ -43,9 +54,14 @@ typedef void (^LWPushAuthorization)(void (^completion)(UNAuthorizationStatus sta
 /// once per launch and only after the listener has allowed notifications, when the system shows no question anymore.
 @property (nonatomic, copy, nullable) void (^extendPermission)(dispatch_block_t completion);
 /**
- Registers or unregisters according to the current permission and mode. Call it at launch, on every return to the
+ Checks the current permission and mode. Call it at launch, on every return to the
  foreground and after the listener has answered the system's question.
  */
 - (void)update;
+/**
+ Allows or ends the delivery of pushes to this device only. The subscriptions in iCloud stay as they are.
+ @param needed Whether this device has a use for any push. `YES` registers again each time, which repeats a failed attempt.
+ */
+- (void)registerIfNeeded:(BOOL)needed;
 @end
 NS_ASSUME_NONNULL_END

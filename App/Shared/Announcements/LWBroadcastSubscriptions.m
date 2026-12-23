@@ -34,6 +34,8 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
 @property (nonatomic) BOOL comparing;
 /// Something changed during the comparison.
 @property (nonatomic) BOOL outdated;
+/// This device registers for pushes once the comparison has tried to remove the subscriptions of an earlier selection.
+@property (nonatomic) BOOL postponed;
 @end
 
 @implementation LWBroadcastSubscriptions
@@ -149,16 +151,36 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     return subscription;
 }
 
+/**
+ Passes on whether this device needs pushes.
+ @param needed Whether anything is left that a push announces or counts.
+ */
+- (void)decide:(BOOL)needed {
+    self.postponed = NO;
+    if (self.didDecide) self.didDecide(needed);
+}
+
 /// Brings iCloud in line with the selection. A failure is repeated at the next return to the foreground.
 - (void)compare {
-    if (!self.decided || (self.wanted && !self.selected)) return;
+    if (!self.decided) return;
+    BOOL known = !self.wanted || self.selected;
+    NSArray<NSString *> *podcasts = self.wanted && known ? self.podcastIds : @[];
+    if (!known) {
+        /// The number on the icon needs pushes whatever the selection turns out to be.
+        if (self.counting) [self decide:YES];
+        return;
+    }
+    if (!podcasts.count && !self.counting) {
+        /// Another device can depend on the subscriptions. They stay remembered, so that a later change still removes them.
+        [self decide:NO];
+        return;
+    }
     if (self.comparing) {
         self.outdated = YES;
         return;
     }
     self.comparing = YES;
     self.outdated = NO;
-    NSArray<NSString *> *podcasts = self.wanted ? self.podcastIds : @[];
     NSMutableDictionary<NSString *, CKSubscription *> *missing = NSMutableDictionary.new;
     for (NSString *state in podcasts.count ? @[@"preshow", @"live"] : @[]) {
         CKSubscription *subscription = [self subscriptionForState:state podcasts:podcasts];
@@ -170,6 +192,8 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     }
     NSArray<NSString *> *current = missing.allKeys;
     NSArray<NSString *> *created = [self.defaults stringArrayForKey:LWBroadcastSubscriptionsKey] ?: @[];
+    if ([[NSSet setWithArray:created] isSubsetOfSet:[NSSet setWithArray:current]]) [self decide:YES];
+    else self.postponed = YES;
     [self.store loadSubscriptions:^(NSSet<NSString *> *existing, NSError *error) {
         if (!existing) {
             [self finishWithError:error];
@@ -202,5 +226,6 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     if (error) LWLogError(@"could not update the subscriptions: %@", error);
     else LWLog(@"the subscriptions are up to date");
     if (self.outdated) [self compare];
+    else if (self.postponed) [self decide:YES];
 }
 @end
