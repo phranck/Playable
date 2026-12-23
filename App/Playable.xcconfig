@@ -1,6 +1,7 @@
 // Identity shared by Playable and its extensions. A test version overrides only PLAYABLE_IDENTIFIER,
 // because a bundle identifier passed on the command line would give all of them the same one.
-PLAYABLE_IDENTIFIER = work.layered.playable-ios
+// The Mac app will join this App Store entry later, and Apple requires one identifier for both.
+PLAYABLE_IDENTIFIER = work.layered.Playable
 
 // Container through which the app hands covers and settings to its extensions.
 PLAYABLE_APP_GROUP = group.$(PLAYABLE_IDENTIFIER)

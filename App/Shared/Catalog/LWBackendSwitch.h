@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
  On iPhone, `Backends` must contain exactly one entry. In both Debug and Release, the bundle
- identifier determines the only permitted server. Playable (`work.layered.playable-ios`) requires
+ identifier determines the only permitted server. Playable (`work.layered.Playable`) requires
  `https://parse-server.podlive.eu/parse`. Playable Test (`work.layered.playable-ios.staging`)
  requires `https://parse-server-staging.podlive.eu/parse`. An unknown identifier or an invalid
  entry leaves the app offline. Simulator previews and tests stay offline.

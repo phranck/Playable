@@ -9,7 +9,7 @@
 #if TARGET_OS_IOS
 
 /// Only the standard iPhone app may use production in either build configuration.
-static NSString *const kProductionBundle = @"work.layered.playable-ios";
+static NSString *const kProductionBundle = @"work.layered.Playable";
 /// The scheme, host and mount path must match exactly.
 static NSString *const kProductionServer = @"https://parse-server.podlive.eu/parse";
 /// Playable Test keeps its guest in its own app container in both build configurations.

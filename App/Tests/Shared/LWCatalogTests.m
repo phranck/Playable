@@ -1337,7 +1337,7 @@
 /// The standard app requires one complete entry with the exact production endpoint.
 - (void)testPreviewBackendRequiresOneProductionConfiguration {
     /// Both Debug and Release use this identifier for the standard app.
-    let bundle = @"work.layered.playable-ios";
+    let bundle = @"work.layered.Playable";
     /// The fixture starts with an unrelated server and contains only synthetic credentials.
     NSMutableDictionary *entry = [LWStagingFixture.backends.firstObject mutableCopy];
     /// Mutating the single entry exercises each invalid field in isolation.
@@ -1368,7 +1368,7 @@
     /// A single entry lets the test vary the bundle independently of the server.
     let configuration = @{ @"Backends": @[ entry ] };
     XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle], entry);
-    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.playable-ios"]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.Playable"]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"other.staging"]);
     XCTAssertNil(([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[ entry, entry ] } bundleIdentifier:bundle]));
     entry[@"ParseServerUrl"] = [entry[@"ParseServerUrl"] stringByAppendingString:@"/"];

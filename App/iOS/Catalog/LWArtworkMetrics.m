@@ -2,7 +2,7 @@
 
 #if DEBUG && TARGET_OS_IOS && !TARGET_OS_SIMULATOR
 /// Keep the test runner and other bundles out of the application cache directory.
-static NSString *const LWPlayableBundle = @"work.layered.playable-ios";
+static NSString *const LWPlayableBundle = @"work.layered.Playable";
 /// One replaceable snapshot per debug app container.
 static NSString *const LWCounterFile = @"PlayableArtworkMetrics.json";
 /// Coalesce bursts while still publishing during continuous scrolling.
