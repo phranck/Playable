@@ -53,7 +53,7 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastFavoritesDidChangeNotificati
 - (instancetype)init NS_UNAVAILABLE;
 
 /// Latest selection of registrations, including unsaved edits. An empty set means no current favorites.
-/// Ask `-[LWChannel isFollowedInChannelIds:]` about a podcast, because any of its registrations can be stored.
+/// Ask `containsPodcast:` about a podcast, because any of its registrations can be stored.
 @property (nonatomic, copy, readonly) NSSet<NSString *> *channelIDs;
 /// Failure awaiting retry, including failure to obtain a guest ID. Otherwise `nil`.
 @property (nonatomic, readonly, nullable) NSError *saveError;
@@ -61,6 +61,13 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastFavoritesDidChangeNotificati
 @property (nonatomic, readonly) BOOL hasPendingChanges;
 /// Called after `toggleChannel:` adds a podcast. Removing, loading and saving never call it. `nil` by default.
 @property (nonatomic, copy, nullable) dispatch_block_t didAddFavorite;
+
+/**
+ Tells whether the listener follows a podcast through any of its registrations, including unsaved edits.
+ @param podcast Channel from the catalog, or `nil`.
+ @returns `YES` when one registration is selected.
+ */
+- (BOOL)containsPodcast:(nullable LWChannel *)podcast;
 
 /// Reads the current listener, overlays local edits and resumes interrupted work after launch.
 - (void)reload;

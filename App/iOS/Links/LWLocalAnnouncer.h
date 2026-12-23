@@ -47,5 +47,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)init NS_UNAVAILABLE;
 /// Takes the next loaded catalog as a new starting point. Call it when the app becomes visible.
 - (void)awaitCatalog;
+/// Announces nothing until `awaitCatalog`. Call it when the app is hidden, because playback keeps the catalog connected.
+- (void)suspend;
 @end
 NS_ASSUME_NONNULL_END

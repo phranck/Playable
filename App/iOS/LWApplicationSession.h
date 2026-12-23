@@ -28,7 +28,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Starts empty until the listener's first subscription update.
 @property (nonatomic, strong, readonly) LWPodcastFavorites *favorites;
 /**
- Shares one LiveQuery subscription across visible displays. Hiding a display leaves audio alone.
+ Shares one LiveQuery subscription across visible displays. Hiding a display leaves audio alone. After the last
+ one the subscription continues only during playback, for the system player.
  @param visible `YES` on foreground entry, `NO` on background entry or disconnection.
  @param display Identity of the scene delegate. Repeated transitions have no effect.
  */

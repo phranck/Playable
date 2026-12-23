@@ -18,6 +18,10 @@
     NSHashTable<NSObject *> *_displays;
     /// Prevents concurrent guest preparation while the foreground moves between displays.
     BOOL _preparing;
+    /// The catalog reports changes. False until the first foreground entry has prepared the session.
+    BOOL _listening;
+    /// Listening ended with a pause while every display was hidden, so playback may resume it.
+    BOOL _pausedListening;
     /// Created once for a configured app. Isolated sessions never register system controls.
     LWNowPlaying *_nowPlaying;
     /// Owns the Live Activity and gives it the same cover and commands as the system controls.
@@ -69,6 +73,9 @@ LW_SINGLETON(sharedSession)
     _users = users;
     _player = player;
     _favorites = [[LWPodcastFavorites alloc] initWithUsers:users defaults:defaults];
+    player.favorites = _favorites;
+    if (player) [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(playbackChanged:)
+                                                           name:LWPlaybackDidChangeNotification object:player];
     _displays = NSHashTable.weakObjectsHashTable;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recovered:)
                                               name:LWUserSessionRecoveredNotification object:nil];
@@ -88,7 +95,10 @@ LW_SINGLETON(sharedSession)
     if (!self.player || [_displays containsObject:display] == visible) return;
     if (!visible) {
         [_displays removeObject:display];
-        if (!_displays.count) [self.catalog stopListening];
+        if (_displays.count) return;
+        [_announcer suspend];
+        _pausedListening = NO;
+        if (!_listening || !self.isPlaying) [self stopListening];
         return;
     }
     [_displays addObject:display];
@@ -115,6 +125,33 @@ LW_SINGLETON(sharedSession)
     }];
 }
 
+/// A connection in progress counts, so that a change of podcast never interrupts the reports.
+- (BOOL)isPlaying {
+    return self.player.status == LWPlayerStatusPlaying || self.player.status == LWPlayerStatusWaiting;
+}
+
+- (void)stopListening {
+    _listening = NO;
+    [self.catalog stopListening];
+}
+
+/**
+ Keeps listeners and live favorites in the system player current while the phone is locked. The app only runs
+ there during playback, so a pause ends the connection.
+ @param note Transition of the shared player.
+ */
+- (void)playbackChanged:(NSNotification *)note {
+    if (_displays.count) return;
+    if (_listening && !self.isPlaying) {
+        _pausedListening = YES;
+        [self stopListening];
+    } else if (_pausedListening && self.isPlaying) {
+        _pausedListening = NO;
+        _listening = YES;
+        [self.catalog startListening];
+    }
+}
+
 /**
  Recovery can outlive the requesting display. Only a visible scene needs a subscription.
  @param note Successful guest save or session replacement on the main queue.
@@ -125,6 +162,7 @@ LW_SINGLETON(sharedSession)
 
 - (void)refreshCatalog {
     if (!_displays.count || _preparing || self.users.isRecoveringSession || self.users.sessionRecoveryError) return;
+    _listening = YES;
     [self.catalog startListening];
     [self.catalog refreshWithCompletion:nil];
 }

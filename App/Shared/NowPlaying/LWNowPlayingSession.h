@@ -12,7 +12,11 @@ typedef NS_OPTIONS(NSUInteger, LWRemoteCommands) {
     /// Perform the available primary action on a headset button press.
     LWRemoteToggle = 1 << 2,
     /// Discard the selection, including an unfinished connection.
-    LWRemoteStop = 1 << 3
+    LWRemoteStop = 1 << 3,
+    /// Change to the following podcast. Only the iPhone offers this and `LWRemotePrevious`.
+    LWRemoteNext = 1 << 4,
+    /// Change to the preceding podcast.
+    LWRemotePrevious = 1 << 5
 };
 
 /// What a platform's player adds to the shared session so the system can control it. Main thread only.
@@ -23,8 +27,18 @@ typedef NS_OPTIONS(NSUInteger, LWRemoteCommands) {
 @property (nonatomic, readonly) LWRemoteCommands lateRemoteCommands;
 /// Advanced when cover sources that failed earlier may be tried again.
 @property (nonatomic, readonly) NSUInteger artworkRevision;
+/// Text below the title of the current podcast, or `nil` without one.
+@property (nonatomic, readonly, nullable) NSString *nowPlayingDetail;
+/// Notifications besides `LWPlaybackDidChangeNotification` after which the commands or the detail can differ.
+@property (nonatomic, readonly) NSArray<NSNotificationName> *nowPlayingUpdates;
 /// Rejoins the current broadcast the way the platform's own play button does.
 - (void)resumeLive;
+/**
+ Changes to a neighboring podcast, chosen when the command arrives.
+ @param direction `LWRemoteNext` or `LWRemotePrevious`.
+ @returns `NO` when no other podcast can be played. The current one then continues unchanged.
+ */
+- (BOOL)switchPodcast:(LWRemoteCommands)direction;
 @end
 
 /// One pending cover. The binding drops late deliveries by itself, so canceling only saves work.

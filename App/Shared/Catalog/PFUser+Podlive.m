@@ -150,10 +150,12 @@ static NSString *const LWPendingPrefix = @"LWPendingFavorites.";
     return self.failure ?: (self.hasPendingChanges ? self.users.sessionRecoveryError : nil);
 }
 
+- (BOOL)containsPodcast:(LWChannel *)podcast { return [podcast isFollowedInChannelIds:self.channelIDs]; }
+
 - (void)toggleChannel:(LWChannel *)channel {
     if (self.listener != self.users.currentUser) [self reload];
     if (!self.listener || !channel.channelId.length) return;
-    BOOL added = ![channel isFollowedInChannelIds:self.channelIDs];
+    BOOL added = ![self containsPodcast:channel];
     if (added) {
         self.pending[channel.leader.channelId] = @YES;
     } else {

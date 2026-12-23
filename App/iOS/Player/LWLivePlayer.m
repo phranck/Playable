@@ -29,8 +29,6 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
 
 /// Pending state events can precede publication of the new channel objects.
 @interface LWLivePlayer ()
-/// The manager keeps channel identity stable across successful refreshes.
-@property (nonatomic, strong) LWChannelManager *catalog;
 /// Tests use a private defaults domain.
 @property (nonatomic, strong) NSUserDefaults *defaults;
 /// A push without a sending catalog can revoke playback before the manager knows the new state.
@@ -136,6 +134,8 @@ NSString *const LWLivePlaybackFailedIdentifierKey = @"LWLivePlaybackFailedIdenti
 - (LWChannel *)currentPodcast {
     return [self.catalog podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
 }
+
+- (NSString *)requestedIdentifier { return self.pending.identifier; }
 
 /// A playlist decision can leave the old stream, its clock and its metadata unchanged.
 - (void)publishSelectionChange {

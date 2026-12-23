@@ -200,8 +200,6 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     NSUInteger pixels = (NSUInteger)floor(MAX(0, MIN(size.width, size.height)) * scale);
     /// Reconcile both tabs together so unfollowing cannot cancel a still-visible live cover.
     NSMutableDictionary<NSString *, LWCarPlayCover *> *covers = NSMutableDictionary.new;
-    /// Local choices can precede the server's acknowledgment.
-    NSSet<NSString *> *followed = self.favorites.channelIDs;
     /// The vehicle can change its limit while connected.
     NSUInteger limit = self.presentation.maximumItemCount;
     /// Preserve the order the catalog already computed for the iPhone.
@@ -211,7 +209,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     for (LWChannel *channel in channels) {
         if (live.count >= limit && favorites.count >= limit) break;
         /// Skip playback lookups for rows that cannot appear on either tab.
-        BOOL favorite = favorites.count < limit && [channel isFollowedInChannelIds:followed];
+        BOOL favorite = favorites.count < limit && [self.favorites containsPodcast:channel];
         if ((!favorite && live.count >= limit) || ![self.player playableIdentifierForPodcast:channel]) continue;
         /// Either tab can reach its limit independently.
         CPListItem *liveRow = live.count < limit ? [self itemForChannel:channel favoritesOnly:NO] : nil;
@@ -239,7 +237,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
                        : NSLocalizedString(@"Loading podcasts…", @"Waiting for the catalog");
     }
     [self.presentation updateItems:live favoritesOnly:NO emptyTitle:empty];
-    if (channels && !followed.count) empty = NSLocalizedString(@"No Favorites Yet", @"No followed podcasts");
+    if (channels && !self.favorites.channelIDs.count) empty = NSLocalizedString(@"No Favorites Yet", @"No followed podcasts");
     [self.presentation updateItems:favorites favoritesOnly:YES emptyTitle:empty];
     for (LWCarPlayCover *cover in self.covers.allValues) [cover loadIfNeeded];
     [self checkSelection];
@@ -297,7 +295,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
         /// Another registration of the podcast can be on air by now.
         LWChannel *podcast = [controller.catalog podcastWithId:identifier];
         NSString *playable = [controller.player playableIdentifierForPodcast:podcast];
-        if (!controller.presentation || !playable || (favoritesOnly && ![podcast isFollowedInChannelIds:controller.favorites.channelIDs])) {
+        if (!controller.presentation || !playable || (favoritesOnly && ![controller.favorites containsPodcast:podcast])) {
             completion();
             return;
         }

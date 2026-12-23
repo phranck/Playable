@@ -16,6 +16,8 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
 @property (nonatomic, strong) id<LWNotificationRequesting> center;
 /// A successful load has told which broadcasts were already running.
 @property (nonatomic) BOOL started;
+/// The app is hidden, so no catalog may start the announcements. Initially false.
+@property (nonatomic) BOOL suspended;
 /// The system remembers the answer across launches. This only covers further favorites in this one.
 @property (nonatomic) BOOL asked;
 @end
@@ -52,14 +54,22 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
                                completionHandler:^(BOOL granted, NSError *error) {}];
 }
 
-- (void)awaitCatalog { self.started = NO; }
+- (void)awaitCatalog {
+    self.started = NO;
+    self.suspended = NO;
+}
+
+- (void)suspend {
+    self.started = NO;
+    self.suspended = YES;
+}
 
 /**
  Hands the states nobody saw change to the policy.
  @param note Completed request, which may have failed without publishing a catalog.
  */
 - (void)catalogLoaded:(NSNotification *)note {
-    if (self.started || self.catalog.lastError || !self.catalog.liveChannels) return;
+    if (self.started || self.suspended || self.catalog.lastError || !self.catalog.liveChannels) return;
     self.started = YES;
     [self.policy forgetBroadcasts];
     for (LWChannel *podcast in self.catalog.liveChannels) {

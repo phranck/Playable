@@ -20,7 +20,7 @@ typedef MPRemoteCommandHandlerStatus (^LWRemoteHandler)(LWRemoteCommands command
 - (void)setCommandHandler:(nullable LWRemoteHandler)handler;
 /**
  Updates availability without installing a second handler.
- @param commands Supported actions in the current state, or zero to disable all four.
+ @param commands Supported actions in the current state, or zero to disable all of them.
  */
 - (void)setEnabledCommands:(LWRemoteCommands)commands;
 /**

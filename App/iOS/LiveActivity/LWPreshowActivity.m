@@ -243,14 +243,14 @@ static NSString *const LWPreshowSettledKey = @"LWPreshowSettled";
 /// The card stays through live and postshow. Unknown favorites are no reason to remove it.
 - (BOOL)keepsPodcast:(LWChannel *)podcast {
     return podcast && [self stepForState:podcast.state] != NSNotFound &&
-        (!_knowsFavorites || [podcast isFollowedInChannelIds:_favorites.channelIDs]);
+        (!_knowsFavorites || [_favorites containsPodcast:podcast]);
 }
 
 /// The first favorite in its preshow in the order of the catalog. An outdated catalog starts no card.
 - (LWChannel *)nextPodcast {
     if (!_knowsFavorites || !_watching || -_confirmed.timeIntervalSinceNow >= LWPreshowLifetime) return nil;
     for (LWChannel *podcast in _catalog.liveChannels) {
-        if (podcast.state == LWChannelStatePreshow && [podcast isFollowedInChannelIds:_favorites.channelIDs] &&
+        if (podcast.state == LWChannelStatePreshow && [_favorites containsPodcast:podcast] &&
             ![self isPlaying:podcast.channelId] && ![self keyForPodcast:podcast among:self.settled.allKeys]) return podcast;
     }
     return nil;

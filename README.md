@@ -26,6 +26,7 @@ This repository contains two apps in one Xcode project. **Playable** runs on iPh
 Playable for iPhone also has these features:
 
 - Audio continues on the Lock Screen and in the background.
+- The iOS player on the Lock Screen and in Control Center shows the creator and the number of listeners. Its Next and Previous buttons, headphones and the car switch between your live favorites.
 - A Live Activity shows the playing podcast on the Lock Screen and in the Dynamic Island, with buttons to pause and stop.
 - Another Live Activity appears when a favorite starts its preshow while Playable is open. It follows the broadcast and has a button to listen live.
 - CarPlay shows live podcasts and your favorites. A CarPlay build needs [Apple's CarPlay Audio entitlement](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development).

@@ -21,13 +21,17 @@
     _commands = nil;
     if (!handler) return;
 
-    /// Register only live playback actions. There is no queue or seekable timeline.
+    /// Register only live playback actions. There is no seekable timeline, and the Mac has no neighboring podcasts.
     MPRemoteCommandCenter *center = MPRemoteCommandCenter.sharedCommandCenter;
     _commands = @{
         @(LWRemotePlay): center.playCommand,
         @(LWRemotePause): center.pauseCommand,
         @(LWRemoteToggle): center.togglePlayPauseCommand,
-        @(LWRemoteStop): center.stopCommand
+        @(LWRemoteStop): center.stopCommand,
+#if TARGET_OS_IOS
+        @(LWRemoteNext): center.nextTrackCommand,
+        @(LWRemotePrevious): center.previousTrackCommand
+#endif
     };
     _targets = NSMutableDictionary.new;
     for (NSNumber *key in _commands) {

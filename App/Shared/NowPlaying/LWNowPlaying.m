@@ -38,6 +38,9 @@
     _output = output;
     _loader = loader;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:LWPlaybackDidChangeNotification object:player];
+    for (NSNotificationName name in player.nowPlayingUpdates) {
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:name object:nil];
+    }
     [self refresh:nil];
     return self;
 }
@@ -62,7 +65,7 @@
 
 /**
  Update the system from a completed session transition. Clock ticks have a separate notification.
- @param note Publication from the bound player, or `nil` for initial synchronization.
+ @param note Publication from the bound player, one of its `nowPlayingUpdates`, or `nil` for initial synchronization.
  */
 - (void)refresh:(NSNotification *)note {
     /// A stopped player has no resumable item.
@@ -145,7 +148,7 @@
     else if (command == LWRemotePlay) {
         [_player resumeLive];
         if (_player.status != LWPlayerStatusWaiting && _player.status != LWPlayerStatusPlaying) return MPRemoteCommandHandlerStatusCommandFailed;
-    } else return MPRemoteCommandHandlerStatusCommandFailed;
+    } else if (![_player switchPodcast:command]) return MPRemoteCommandHandlerStatusCommandFailed;
     return MPRemoteCommandHandlerStatusSuccess;
 }
 
@@ -154,14 +157,14 @@
     /// Read current text even when the publication originates from a delayed image.
     if (![_identifier isEqual:_player.currentChannel.channelId]) return;
     LWChannel *channel = _player.currentPodcast;
-    /// Rebuild optional fields so a missing creator or cover clears the previous one.
+    /// Rebuild optional fields so a missing detail or cover clears the previous one.
     NSMutableDictionary *info = [@{
         MPMediaItemPropertyTitle: channel.podcastTitle,
         MPNowPlayingInfoPropertyIsLiveStream: @YES,
         MPNowPlayingInfoPropertyMediaType: @(MPNowPlayingInfoMediaTypeAudio),
         MPNowPlayingInfoPropertyPlaybackRate: _player.status == LWPlayerStatusPlaying ? @1.0 : @0.0
     } mutableCopy];
-    info[MPMediaItemPropertyArtist] = channel.podcastCreator;
+    info[MPMediaItemPropertyArtist] = _player.nowPlayingDetail;
     info[MPMediaItemPropertyArtwork] = _artwork;
     if ([_published isEqualToDictionary:info]) return;
     _published = info.copy;

@@ -2,7 +2,7 @@
 #import "NSUserDefaults+Playback.h"
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWAirPlayDestination, LWChannel, LWChannelManager, LWPlaybackSelection;
+@class LWAirPlayDestination, LWChannel, LWChannelManager, LWPlaybackSelection, LWPodcastFavorites;
 
 /// The posting player's selection changed without necessarily changing the audible broadcast.
 FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackSelectionDidChangeNotification;
@@ -30,6 +30,14 @@ FOUNDATION_EXPORT NSNotificationName const LWLivePlaybackAvailabilityDidChangeNo
  */
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog defaults:(NSUserDefaults *)defaults;
 - (instancetype)init NS_UNAVAILABLE;
+
+/// The manager keeps channel identity stable across successful refreshes.
+@property (nonatomic, strong, readonly) LWChannelManager *catalog;
+/// Podcasts the remote commands Next and Previous go through. Initially `nil`, which offers neither.
+@property (nonatomic, strong, nullable) LWPodcastFavorites *favorites;
+/// Registration whose address or audio output is still being checked, also while the current podcast continues.
+/// `nil` once its stream opens or the request ends.
+@property (nonatomic, readonly, nullable) NSString *requestedIdentifier;
 
 /**
  Validates a podcast against the complete published catalog without affecting playback.
