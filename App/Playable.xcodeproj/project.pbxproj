@@ -226,6 +226,18 @@
 		75C7970F91F149AF7AA6E92D /* AboutStory.md in Resources */ = {isa = PBXBuildFile; fileRef = CE3851BCA52471565DD6211F /* AboutStory.md */; };
 		FBDA8DFEF9E95FFBC781F3B9 /* AboutProjects.md in Resources */ = {isa = PBXBuildFile; fileRef = 245DE7C55AAB48918377BEBF /* AboutProjects.md */; };
 		A1B2AC0E5500000000000002 /* AirPlay.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2AC0E5500000000000001 /* AirPlay.xcstrings */; };
+		203000000000000000000021 /* LWLiveAnnouncementPolicy.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000020 /* LWLiveAnnouncementPolicy.m */; };
+		203000000000000000000022 /* LWLiveAnnouncementPolicy.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000020 /* LWLiveAnnouncementPolicy.m */; };
+		203000000000000000000041 /* LWLocalAnnouncer.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000040 /* LWLocalAnnouncer.m */; };
+		203000000000000000000042 /* LWLocalAnnouncer.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000040 /* LWLocalAnnouncer.m */; };
+		203000000000000000000061 /* LWBroadcastSubscriptions.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000060 /* LWBroadcastSubscriptions.m */; };
+		203000000000000000000062 /* LWBroadcastSubscriptions.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000060 /* LWBroadcastSubscriptions.m */; };
+		203000000000000000000071 /* FollowedPodcastsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000070 /* FollowedPodcastsMirror.swift */; };
+		203000000000000000000072 /* FollowedPodcastsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000070 /* FollowedPodcastsMirror.swift */; };
+		203000000000000000000081 /* NotificationSettingsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000080 /* NotificationSettingsMirror.swift */; };
+		203000000000000000000082 /* NotificationSettingsMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000080 /* NotificationSettingsMirror.swift */; };
+		203000000000000000000101 /* LWAudioSettingsPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000100 /* LWAudioSettingsPreferences.m */; };
+		203000000000000000000102 /* LWAudioSettingsPreferences.m in Sources */ = {isa = PBXBuildFile; fileRef = 203000000000000000000100 /* LWAudioSettingsPreferences.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -556,6 +568,16 @@
 		FDF642B51E5CCD260005EA72 /* LWApplicationViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWApplicationViewController.h; sourceTree = "<group>"; };
 		FDF642B61E5CCD260005EA72 /* LWApplicationViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LWApplicationViewController.m; sourceTree = "<group>"; };
 		A1B2AC0E5500000000000001 /* AirPlay.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AirPlay.xcstrings; sourceTree = "<group>"; };
+		203000000000000000000010 /* LWLiveAnnouncementPolicy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWLiveAnnouncementPolicy.h; sourceTree = "<group>"; };
+		203000000000000000000020 /* LWLiveAnnouncementPolicy.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWLiveAnnouncementPolicy.m; sourceTree = "<group>"; };
+		203000000000000000000030 /* LWLocalAnnouncer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWLocalAnnouncer.h; sourceTree = "<group>"; };
+		203000000000000000000040 /* LWLocalAnnouncer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWLocalAnnouncer.m; sourceTree = "<group>"; };
+		203000000000000000000050 /* LWBroadcastSubscriptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWBroadcastSubscriptions.h; sourceTree = "<group>"; };
+		203000000000000000000060 /* LWBroadcastSubscriptions.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWBroadcastSubscriptions.m; sourceTree = "<group>"; };
+		203000000000000000000070 /* FollowedPodcastsMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowedPodcastsMirror.swift; sourceTree = "<group>"; };
+		203000000000000000000080 /* NotificationSettingsMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSettingsMirror.swift; sourceTree = "<group>"; };
+		203000000000000000000090 /* LWAudioSettingsPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWAudioSettingsPreferences.h; sourceTree = "<group>"; };
+		203000000000000000000100 /* LWAudioSettingsPreferences.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWAudioSettingsPreferences.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -650,7 +672,6 @@
 				AirPlay/LWAirPlayViewController.m,
 				AppIcons/AppIcons.xcassets,
 				AudioSettings/AudioSettings.xcstrings,
-				AudioSettings/LWAudioSettingsPreferences.m,
 				AudioSettings/LWAudioSettingsViewController.m,
 				AudioSettings/LWSoundSelectionViewController.m,
 				CarPlay/LWCarPlayController.m,
@@ -669,16 +690,11 @@
 				Catalog/LWPodcastPresentation.m,
 				InfoPlist.xcstrings,
 				Links/BroadcastBadge.swift,
-				Links/FollowedPodcastsMirror.swift,
 				Links/Links.xcstrings,
 				Links/LWBadgeRefresh.m,
-				Links/LWBroadcastSubscriptions.m,
 				Links/LWLinkRouter.m,
-				Links/LWLiveAnnouncementPolicy.m,
-				Links/LWLocalAnnouncer.m,
 				Links/LWNotificationResponder.m,
 				Links/LWPushRegistration.m,
-				Links/NotificationSettingsMirror.swift,
 				LWApplicationSession.m,
 				LWSceneDelegate.m,
 				LiveActivity/CardQueue.swift,
@@ -1125,6 +1141,7 @@
 				CA11426F84B7C4751689BA6A /* libextobjc */,
 				034000000000000000000010 /* NowPlaying */,
 				FDECAEB630DA0E910070E529 /* Playback */,
+				203000000000000000000001 /* Announcements */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -1254,6 +1271,8 @@
 				FDECAF0530DA0F950070E529 /* LWPlaybackSession_Private.h */,
 				FDECAF0630DA0F950070E529 /* LWPlaybackSession.m */,
 				FDECAEB930DA0ED30070E529 /* LWSpectrumLevels.m */,
+				203000000000000000000090 /* LWAudioSettingsPreferences.h */,
+				203000000000000000000100 /* LWAudioSettingsPreferences.m */,
 			);
 			path = Playback;
 			sourceTree = "<group>";
@@ -1391,6 +1410,21 @@
 				33900EBAE3C0B8452C8D4512 /* LWGridItemBadgeView.m */,
 			);
 			path = "Channel Grid";
+			sourceTree = "<group>";
+		};
+		203000000000000000000001 /* Announcements */ = {
+			isa = PBXGroup;
+			children = (
+				203000000000000000000010 /* LWLiveAnnouncementPolicy.h */,
+				203000000000000000000020 /* LWLiveAnnouncementPolicy.m */,
+				203000000000000000000030 /* LWLocalAnnouncer.h */,
+				203000000000000000000040 /* LWLocalAnnouncer.m */,
+				203000000000000000000050 /* LWBroadcastSubscriptions.h */,
+				203000000000000000000060 /* LWBroadcastSubscriptions.m */,
+				203000000000000000000070 /* FollowedPodcastsMirror.swift */,
+				203000000000000000000080 /* NotificationSettingsMirror.swift */,
+			);
+			path = Announcements;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1853,6 +1887,12 @@
 				034000000000000000000011 /* LWNowPlaying.m in Sources */,
 				034000000000000000000012 /* LWSystemNowPlaying.m in Sources */,
 				034000000000000000000013 /* LWChannel+PodcastText.m in Sources */,
+				203000000000000000000021 /* LWLiveAnnouncementPolicy.m in Sources */,
+				203000000000000000000041 /* LWLocalAnnouncer.m in Sources */,
+				203000000000000000000061 /* LWBroadcastSubscriptions.m in Sources */,
+				203000000000000000000071 /* FollowedPodcastsMirror.swift in Sources */,
+				203000000000000000000081 /* NotificationSettingsMirror.swift in Sources */,
+				203000000000000000000101 /* LWAudioSettingsPreferences.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1884,6 +1924,12 @@
 				34EEB53110F900A8C3323178 /* LWSpectrumLevels.m in Sources */,
 				034000000000000000000021 /* LWNowPlaying.m in Sources */,
 				034000000000000000000023 /* LWChannel+PodcastText.m in Sources */,
+				203000000000000000000022 /* LWLiveAnnouncementPolicy.m in Sources */,
+				203000000000000000000042 /* LWLocalAnnouncer.m in Sources */,
+				203000000000000000000062 /* LWBroadcastSubscriptions.m in Sources */,
+				203000000000000000000072 /* FollowedPodcastsMirror.swift in Sources */,
+				203000000000000000000082 /* NotificationSettingsMirror.swift in Sources */,
+				203000000000000000000102 /* LWAudioSettingsPreferences.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

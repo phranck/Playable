@@ -1,6 +1,6 @@
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWCatalogNotifications.h"
-#import "LWPodcastPresentation.h"
+#import "LWChannel+PodcastText.h"
 
 @interface LWLiveAnnouncementPolicy ()
 @property (nonatomic, strong) LWAudioSettingsPreferences *preferences;
