@@ -19,6 +19,7 @@ NSString *const LWChannelFieldEmail                = @"email";
 NSString *const LWChannelFieldDescription          = @"description";
 NSString *const LWChannelFieldStreamUrl            = @"streamUrl";
 NSString *const LWChannelFieldUpdatedAt            = @"updatedAt";
+NSString *const LWChannelFieldLastActivityAt       = @"lastActivityAt";
 NSString *const LWChannelFieldState                = @"state";
 NSString *const LWChannelFieldStreamingBackend     = @"streamingBackend";
 NSString *const LWChannelFieldWebsiteUrl           = @"websiteUrl";
@@ -46,8 +47,14 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 // MARK: - LWChannel
 
+BOOL LWChannelStateIsOnAir(LWChannelState state) {
+    return state != LWChannelStateUndefined && state != LWChannelStateOffline && state != LWChannelStateOnline;
+}
+
 @interface LWChannel ()
 @property (atomic, strong) PFObject *parseObject;
+/// The end of a broadcast this app saw. It outlives each fetch until the server's own date is later.
+@property (nullable, nonatomic, strong) NSDate *endOfBroadcast;
 #if TARGET_OS_IOS
 /// The latest explicit broadcast state survives a failed refresh without changing any Parse field.
 @property (nullable, nonatomic, strong) NSNumber *announcedState;
@@ -81,12 +88,15 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 - (void)adoptObject:(PFObject *)object {
     NSParameterAssert([object.objectId isEqualToString:self.channelId]);
 
+    BOOL wasLive = self.isLive;
     self.parseObject = object;
 #if TARGET_OS_IOS
     self.announcedState = nil;
     self.announcedListeners = nil;
     self.announcedFollowers = nil;
 #endif
+    /// After a gap the change can be hours old, and the object's own date is the closest one known.
+    if (wasLive && !self.isLive) [self broadcastEndedAt:object.updatedAt];
 }
 
 - (BOOL)isEqual:(id)object {
@@ -240,6 +250,34 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
     return [self.parseObject[LWChannelFieldIsEnabled] boolValue];
 }
 
+// MARK: - Activity
+
+- (NSDate *)lastActivityAt {
+    NSDate *recorded = [LWChannel dateForFieldValue:self.parseObject[LWChannelFieldLastActivityAt]];
+    if (!recorded || !self.endOfBroadcast) return recorded ?: self.endOfBroadcast;
+    return [recorded laterDate:self.endOfBroadcast];
+}
+
+- (void)broadcastEndedAt:(NSDate *)date {
+    NSDate *end = date ?: NSDate.date;
+    self.endOfBroadcast = self.endOfBroadcast ? [self.endOfBroadcast laterDate:end] : end;
+}
+
++ (NSDate *)dateForFieldValue:(id)value {
+    if ([value isKindOfClass:NSDate.class]) return value;
+    if ([value isKindOfClass:NSDictionary.class]) value = value[@"iso"];
+    if (![value isKindOfClass:NSString.class]) return nil;
+    /// Parse writes milliseconds. Text from elsewhere can come without them.
+    static NSISO8601DateFormatter *precise, *plain;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        precise = NSISO8601DateFormatter.new;
+        precise.formatOptions |= NSISO8601DateFormatWithFractionalSeconds;
+        plain = NSISO8601DateFormatter.new;
+    });
+    return [precise dateFromString:value] ?: [plain dateFromString:value];
+}
+
 
 // MARK: - Computed Properties
 
@@ -254,7 +292,7 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (BOOL)isLive {
-    return (self.state != LWChannelStateUndefined && self.state != LWChannelStateOffline && self.state != LWChannelStateOnline);
+    return LWChannelStateIsOnAir(self.state);
 }
 
 // MARK: - Registrations of One Podcast

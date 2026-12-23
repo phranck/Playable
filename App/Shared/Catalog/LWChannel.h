@@ -21,6 +21,13 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
     LWStreamingBackendStudioLink = 0
 };
 
+/**
+ Tells whether a state means that there is or soon will be something to hear.
+ @param state Any broadcast state.
+ @returns `NO` for offline, online and undefined.
+ */
+FOUNDATION_EXPORT BOOL LWChannelStateIsOnAir(LWChannelState state);
+
 @interface LWChannel : NSObject <NSCopying>
 
 + (nullable instancetype)channelWithObject:(__kindof PFObject*_Nullable)inParseObject;
@@ -63,6 +70,27 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
 @property (nonatomic, assign) NSInteger listenerCount;
 @property (nonatomic, assign) NSInteger followerCount;
 @property (nonatomic, readonly) BOOL isEnabled;
+
+/**
+ When this podcast was last active, as the server recorded it or as this app saw its broadcast end.
+
+ The later of the two counts, because a broadcast that just ended can arrive before the server's date does.
+ `nil` when neither is known. For several registrations it is the latest date of any of them. Use on the main queue.
+ */
+@property (nullable, nonatomic, readonly) NSDate *lastActivityAt;
+
+/**
+ Remembers the end of a broadcast for `lastActivityAt`. An earlier date than the known one changes nothing.
+ @param date Time of the change on the server, or `nil` for now.
+ */
+- (void)broadcastEndedAt:(nullable NSDate *)date;
+
+/**
+ Reads a point in time from a Parse field or a LiveQuery event.
+ @param value `NSDate`, ISO 8601 text, the `{"__type": "Date", "iso": ...}` form, or anything else.
+ @returns The date, or `nil` when the value holds none.
+ */
++ (nullable NSDate *)dateForFieldValue:(nullable id)value;
 
 // MARK: - Computed Properties
 @property (nullable, nonatomic, readonly) NSURL *twitterURL;
@@ -111,6 +139,8 @@ FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldDescription;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldStreamUrl;
 /// Time of the latest change on the server. Only a LiveQuery event carries it under this key, as text.
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldUpdatedAt;
+/// Time of the latest broadcast. Absent for a podcast that was never on air.
+FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldLastActivityAt;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldState;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldStreamingBackend;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldWebsiteUrl;

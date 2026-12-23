@@ -1,4 +1,5 @@
 #import <XCTest/XCTest.h>
+#import "LWActivitySections.h"
 #import "LWBackendSwitch.h"
 #import "LWChannel.h"
 #import "LWChannelManager.h"
@@ -1620,6 +1621,106 @@
     }
     XCTAssertFalse(favorites.hasPendingChanges);
     XCTAssertEqual(guest.channelIds.count, 0u);
+}
+
+// MARK: - Sections by Activity
+
+/**
+ Builds a podcast off air.
+ @param name Podcast name. Its lowercase form is the identifier.
+ @param activity Value of the activity field, or `nil` to leave the field out.
+ @returns A local object with one follower.
+ */
+- (PFObject *)podcast:(NSString *)name activity:(id)activity {
+    PFObject *object = [self podcast:name state:@"offline" followers:1];
+    if (activity) object[LWChannelFieldLastActivityAt] = activity;
+    return object;
+}
+
+/**
+ Divides the published catalog.
+ @param now Moment the ages are measured from.
+ @returns The identifiers of each section in order.
+ */
+- (NSArray<NSArray<NSString *> *> *)sectionsAt:(NSDate *)now {
+    NSDictionary *sections = [LWActivitySections sectionsForCatalog:[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil] now:now];
+    XCTAssertEqual(sections.count, (NSUInteger)LWActivitySectionCount);
+    NSMutableArray *identifiers = NSMutableArray.new;
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        [identifiers addObject:[sections[@(section)] valueForKey:@"channelId"]];
+    }
+    return identifiers;
+}
+
+/// Exactly 30 and 365 days still belong to the younger section. On air wins over any date.
+- (void)testActivityDividesTheCatalogAtItsLimits {
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+    NSDate *(^ago)(NSTimeInterval) = ^(NSTimeInterval seconds) { return [now dateByAddingTimeInterval:-seconds]; };
+    NSTimeInterval day = 86400;
+    PFObject *live = [self podcast:@"Live" state:@"live" followers:1], *break_ = [self podcast:@"Break" state:@"break" followers:9];
+    live[LWChannelFieldLastActivityAt] = ago(900 * day);
+    [self publish:@[live, break_,
+        [self podcast:@"Zulu" activity:ago(400 * day)], [self podcast:@"alpha" activity:nil],
+        [self podcast:@"Year" activity:ago(365 * day)], [self podcast:@"Over" activity:ago(365 * day + 1)],
+        [self podcast:@"Month" activity:ago(30 * day)], [self podcast:@"Later" activity:ago(30 * day + 1)],
+        [self podcast:@"Today" activity:ago(60)], [self podcast:@"Future" activity:ago(-5 * day)]]];
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[@"break", @"live"], @[@"future", @"today", @"month"],
+                                                   @[@"later", @"year"], @[@"alpha", @"over", @"zulu"]]));
+    XCTAssertEqualObjects([self sectionsAt:[now dateByAddingTimeInterval:2 * day]][LWActivitySectionRecent], (@[@"future", @"today"]));
+}
+
+/// Equal dates fall back to the name, so the order never depends on the server's.
+- (void)testActivityDateAcceptsEveryFormOfTheField {
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+    NSString *text = @"2027-01-14T08:00:00.000Z";
+    [self publish:@[[self podcast:@"Text" activity:text], [self podcast:@"Plain" activity:@"2027-01-14T08:00:00Z"],
+                    [self podcast:@"Event" activity:@{@"__type": @"Date", @"iso": text}],
+                    [self podcast:@"Date" activity:[now dateByAddingTimeInterval:-86400]],
+                    [self podcast:@"Null" activity:NSNull.null], [self podcast:@"Broken" activity:@"yesterday"],
+                    [self podcast:@"Number" activity:@5]]];
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[], @[@"date", @"event", @"plain", @"text"], @[], @[@"broken", @"null", @"number"]]));
+}
+
+/// The leader has been silent for years while another registration of the same podcast was on air last week.
+- (void)testCardIsAsRecentAsItsLatestRegistration {
+    NSDate *now = NSDate.date;
+    PFObject *leader = [self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20];
+    PFObject *other = [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:2];
+    leader[LWChannelFieldLastActivityAt] = [now dateByAddingTimeInterval:-900 * 86400.0];
+    other[LWChannelFieldLastActivityAt] = [now dateByAddingTimeInterval:-7 * 86400.0];
+    [self publish:@[leader, other]];
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[], @[@"a"], @[], @[]]));
+    XCTAssertEqualObjects([self.catalog podcastWithId:@"a"].lastActivityAt, other[LWChannelFieldLastActivityAt]);
+}
+
+/// The server's activity date still names the previous show when the event arrives, and with the fetch after it.
+- (void)testBroadcastThatJustEndedLeadsTheRecentSection {
+    NSDate *old = [NSDate dateWithTimeIntervalSinceNow:-500 * 86400.0], *recent = [NSDate dateWithTimeIntervalSinceNow:-3600];
+    PFObject *(^show)(NSString *) = ^(NSString *state) {
+        PFObject *object = [self podcast:@"Show" state:state followers:1];
+        object[LWChannelFieldLastActivityAt] = old;
+        return object;
+    };
+    [self publish:@[show(@"live"), [self podcast:@"Other" activity:recent]]];
+    [self.catalog startListening];
+    [self.catalog.client deliver:@"{\"op\":\"connected\"}"];
+    [self.catalog.client deliver:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"show\",\"state\":\"offline\"}}"];
+    [self answer:@[show(@"offline"), [self podcast:@"Other" activity:recent]] error:nil];
+    XCTAssertEqualObjects([self sectionsAt:NSDate.date], (@[@[], @[@"show", @"other"], @[], @[]]));
+    [self publish:@[show(@"offline"), [self podcast:@"Other" activity:recent]]];
+    XCTAssertEqualObjects([self sectionsAt:NSDate.date][LWActivitySectionRecent], (@[@"show", @"other"]));
+}
+
+/// A detached store starts collapsed, and none at all remembers nothing.
+- (void)testSilentSectionStartsCollapsedAndRemembersTheChoice {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    XCTAssertFalse([LWActivitySections showsSilentPodcastsInDefaults:defaults]);
+    [LWActivitySections setShowsSilentPodcasts:YES inDefaults:defaults];
+    XCTAssertTrue([LWActivitySections showsSilentPodcastsInDefaults:[[NSUserDefaults alloc] initWithSuiteName:suite]]);
+    [LWActivitySections setShowsSilentPodcasts:YES inDefaults:nil];
+    XCTAssertFalse([LWActivitySections showsSilentPodcastsInDefaults:nil]);
 }
 
 @end

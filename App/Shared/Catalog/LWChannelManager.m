@@ -230,6 +230,8 @@ LW_SINGLETON(sharedManager)
     // A state change needs a full Parse object, including its files. Mac observers join this request.
     if (event != LWLiveQueryEventUpdate || !knownChannel || previousState != newState) {
         if (!fromFetch) {
+            BOOL ended = LWChannelStateIsOnAir(previousState) && newState != LWChannelStateUndefined && !LWChannelStateIsOnAir(newState);
+            if (ended) [knownChannel broadcastEndedAt:[LWChannel dateForFieldValue:object[LWChannelFieldUpdatedAt]]];
 #if TARGET_OS_IOS
             if (hasExplicitState) {
                 /// Observers read the channel and both sections synchronously on the state notification.

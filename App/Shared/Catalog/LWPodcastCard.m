@@ -116,6 +116,20 @@ static NSInteger LWBroadcastRank(LWChannel *channel) {
 - (NSInteger)listenerCount { return self.playbackChannel.listenerCount; }
 - (void)setListenerCount:(NSInteger)listenerCount { self.playbackChannel.listenerCount = listenerCount; }
 
+/// The podcast is as recent as its latest registration, whichever of them leads or plays.
+- (NSDate *)lastActivityAt {
+    NSDate *latest = nil;
+    for (LWChannel *member in self.members) {
+        NSDate *date = member.lastActivityAt;
+        if (date) latest = latest ? [latest laterDate:date] : date;
+    }
+    return latest;
+}
+
+- (void)broadcastEndedAt:(NSDate *)date {
+    [self.playbackChannel broadcastEndedAt:date];
+}
+
 - (NSInteger)followerCount {
     NSInteger sum = 0;
     for (LWChannel *member in self.members) sum += member.followerCount;
