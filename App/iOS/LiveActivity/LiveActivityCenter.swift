@@ -6,13 +6,15 @@ import UIKit
 @MainActor final class LiveActivityCenter: NSObject, LWLiveActivityDisplay {
     /// The system ends every Live Activity after eight hours.
     private static let lifetime: TimeInterval = 8 * 60 * 60
+    /// The playing podcast keeps the Dynamic Island when a preshow card is present as well.
+    private static let relevance = 100.0
     /// The system waits only a few seconds for a terminating app.
     private static let terminationTimeout: TimeInterval = 2
 
     var commandHandler: LWLiveActivityHandler?
 
     /// Folder for covers, `nil` without an App Group.
-    @objc static var coverDirectory: URL? { SharedCovers.directory }
+    @objc static var coverDirectory: URL? { SharedCovers.playback.directory }
 
     /// The card started by this launch.
     private var card: Activity<PlaybackActivityAttributes>?
@@ -20,17 +22,17 @@ import UIKit
     private var expiry = Date.distantPast
     /// Podcast of the latest content.
     private var podcast: String?
-    /// Latest call to the system. The next one waits for it.
-    private var pending: Task<Void, Never>?
+    /// Keeps the calls to the system in order.
+    private let queue = CardQueue()
 
     /// Removes cards of an earlier launch and takes over the buttons.
     override init() {
         super.init()
         let leftovers = Activity<PlaybackActivityAttributes>.activities.map(\.id)
-        enqueue { await PlaybackActivityAttributes.end(leftovers) }
+        queue.add { await PlaybackActivityAttributes.end(leftovers) }
         PlaybackCommandIntent.receiver = { [weak self] button, podcast in
             self?.commandHandler?(Self.command(for: button), podcast)
-            await self?.pending?.value
+            await self?.queue.finish()
         }
         NotificationCenter.default.addObserver(self, selector: #selector(terminate),
                                                name: UIApplication.willTerminateNotification, object: nil)
@@ -52,21 +54,22 @@ import UIKit
             case .ended, .dismissed:
                 hide()
             default:
-                let update = ActivityContent(state: state, staleDate: expiry)
-                enqueue { [id = card.id] in await PlaybackActivityAttributes.update(id, to: update) }
+                let update = ActivityContent(state: state, staleDate: expiry, relevanceScore: Self.relevance)
+                queue.add { [id = card.id] in await PlaybackActivityAttributes.update(id, to: update) }
                 return true
             }
         }
         expiry = Date.now + Self.lifetime
         /// The request fails while the app is in the background. The caller offers the content again.
-        card = try? Activity.request(attributes: PlaybackActivityAttributes(), content: ActivityContent(state: state, staleDate: expiry))
+        card = try? Activity.request(attributes: PlaybackActivityAttributes(),
+                                     content: ActivityContent(state: state, staleDate: expiry, relevanceScore: Self.relevance))
         return card != nil
     }
 
     func hide() {
         guard let card else { return }
         self.card = nil
-        enqueue { [id = card.id] in await PlaybackActivityAttributes.end([id]) }
+        queue.add { [id = card.id] in await PlaybackActivityAttributes.end([id]) }
     }
 
     /**
@@ -79,15 +82,6 @@ import UIKit
         case .play: .play
         case .pause: .pause
         case .stop: .stop
-        }
-    }
-
-    /// Runs one call after all earlier ones.
-    private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
-        let previous = pending
-        pending = Task {
-            await previous?.value
-            await operation()
         }
     }
 
@@ -121,7 +115,7 @@ extension PlaybackCardState {
     }
 }
 
-private extension UIColor {
+extension UIColor {
     /// The color as 0xRRGGBB without its opacity.
     var rgb: UInt32 {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0

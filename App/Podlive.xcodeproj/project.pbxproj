@@ -541,9 +541,12 @@
 		191000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				ListenLiveIntent.swift,
 				PlaybackActivityAttributes.swift,
 				PlaybackCardState.swift,
 				PlaybackCommandIntent.swift,
+				PreshowActivityAttributes.swift,
+				PreshowCardState.swift,
 			);
 			target = FD888A6A30D9E662000F2225 /* Playable */;
 		};
@@ -551,11 +554,16 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				CardElements.swift,
+				ListenLiveIntent.swift,
 				PlaybackActivityAttributes.swift,
 				PlaybackCardState.swift,
 				PlaybackCardView.swift,
 				PlaybackCommandIntent.swift,
 				PlaybackIslandViews.swift,
+				PreshowActivityAttributes.swift,
+				PreshowCardState.swift,
+				PreshowCardView.swift,
+				PreshowIslandViews.swift,
 			);
 			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
 		};
@@ -603,8 +611,12 @@
 				Links/LWNotificationResponder.m,
 				LWApplicationSession.m,
 				LWSceneDelegate.m,
+				LiveActivity/CardQueue.swift,
 				LiveActivity/LiveActivityCenter.swift,
+				LiveActivity/LWCardCover.m,
 				LiveActivity/LWLiveActivity.m,
+				LiveActivity/LWPreshowActivity.m,
+				LiveActivity/PreshowActivityCenter.swift,
 				"NowPlaying/LWArtworkLoader+NowPlaying.m",
 				"NowPlaying/LWLivePlayer+NowPlaying.m",
 				NowPlaying/LWPlaybackAudioSession.m,

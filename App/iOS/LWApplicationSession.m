@@ -7,6 +7,7 @@
 #import "LWLivePlayer+NowPlaying.h"
 #import "LWLocalAnnouncer.h"
 #import "LWNowPlaying.h"
+#import "LWPreshowActivity.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 #import "Macros.h"
@@ -21,6 +22,8 @@
     LWNowPlaying *_nowPlaying;
     /// Owns the Live Activity and gives it the same cover and commands as the system controls.
     LWNowPlaying *_liveActivity;
+    /// Owns the card of a favorite in its preshow. Isolated sessions never reach the system.
+    LWPreshowActivity *_preshowActivity;
     /// Announces broadcasts for a configured app. Isolated sessions never reach the notification center.
     LWLocalAnnouncer *_announcer;
     /// A car-only launch never creates account forms or touches the phone's session adapter.
@@ -43,6 +46,13 @@ LW_SINGLETON(sharedSession)
     LWLiveActivity *activity = [[LWLiveActivity alloc] initWithPlayer:player display:LWLiveActivityCenter.new
                                                        coverDirectory:LWLiveActivityCenter.coverDirectory];
     _liveActivity = [[LWNowPlaying alloc] initWithPlayer:player output:activity loader:LWArtworkLoader.shared];
+    /// Created after the playback card, which must exist before a tap on Listen Live is settled.
+    __weak LWApplicationSession *weakSelf = self;
+    _preshowActivity = [[LWPreshowActivity alloc] initWithCatalog:catalog userManager:users favorites:_favorites player:player
+                                                          loader:LWArtworkLoader.shared display:LWPreshowActivityCenter.new
+                                                  coverDirectory:LWPreshowActivityCenter.coverDirectory
+                                                        defaults:NSUserDefaults.standardUserDefaults
+                                                         refresh:^{ [weakSelf refreshCatalog]; }];
     /// The policy reads the saved modes again for every report, so the settings need no connection to it.
     LWAudioSettingsPreferences *preferences = [[LWAudioSettingsPreferences alloc] initWithDefaults:NSUserDefaults.standardUserDefaults preview:nil];
     _announcer = [[LWLocalAnnouncer alloc] initWithCatalog:catalog userManager:users favorites:_favorites
@@ -83,7 +93,10 @@ LW_SINGLETON(sharedSession)
     }
     [_displays addObject:display];
     /// Nothing was reported while every display was hidden.
-    if (_displays.count == 1) [_announcer awaitCatalog];
+    if (_displays.count == 1) {
+        [_announcer awaitCatalog];
+        [_preshowActivity awaitCatalog];
+    }
     if (_preparing || self.users.isRecoveringSession) return;
     if (self.users.sessionRecoveryError) {
         [self.users retrySessionRecovery];

@@ -22,7 +22,7 @@ struct PlaybackCardState: Codable, Hashable, Sendable {
     var listenersLabel: String
     /// Main colors of the cover as 0xRRGGBB with the most common first. Empty without a cover.
     var colors: [UInt32]
-    /// File name inside `SharedCovers.directory`, `nil` without a cover or App Group.
+    /// File name inside the folder of `SharedCovers.playback`, `nil` without a cover or App Group.
     var cover: String?
     /// Origin of the running clock. The device counts on its own from here.
     var startedAt: Date?
@@ -46,7 +46,7 @@ struct PlaybackCardState: Codable, Hashable, Sendable {
      - Parameter text: Any text from the catalog.
      - Returns: The longest beginning within `maximumTextBytes`.
      */
-    private static func shortened(_ text: String) -> String {
+    static func shortened(_ text: String) -> String {
         var result = text
         while result.utf8.count > maximumTextBytes { result.removeLast() }
         return result
@@ -58,12 +58,15 @@ enum PlaybackButton: String, Codable, Sendable {
     case play, pause, stop
 }
 
-/// Folder in the App Group that holds the cover of the current card.
-enum SharedCovers {
+/// Folder in the App Group that holds the cover of one kind of card. Each kind empties only its own.
+enum SharedCovers: String {
+    case playback = "LiveActivity"
+    case preshow = "Preshow"
+
     /// `nil` as long as the running build has no App Group.
-    static var directory: URL? {
+    var directory: URL? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "LWAppGroup") as? String else { return nil }
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
-            .appending(path: "LiveActivity", directoryHint: .isDirectory)
+            .appending(path: rawValue, directoryHint: .isDirectory)
     }
 }

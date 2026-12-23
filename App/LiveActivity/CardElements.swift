@@ -59,6 +59,8 @@ struct CardCover: View {
     let name: String?
     /// Edge in points.
     let edge: CGFloat
+    /// Kind of card the file belongs to.
+    var folder = SharedCovers.playback
 
     var body: some View {
         content
@@ -78,7 +80,7 @@ struct CardCover: View {
     }
 
     private var image: UIImage? {
-        guard let name, let file = SharedCovers.directory?.appending(path: name) else { return nil }
+        guard let name, let file = folder.directory?.appending(path: name) else { return nil }
         return UIImage(contentsOfFile: file.path)
     }
 }
@@ -103,16 +105,25 @@ struct CardBadge: View {
     }
 }
 
-/// Translucent capsule behind the symbols and titles of the card.
+/// Capsule behind the symbols and titles of the card.
 struct CardButtonStyle: ButtonStyle {
+    /// White with dark text for the only action of a card. Otherwise translucent.
+    var isProminent = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .foregroundStyle(.white)
+            .foregroundStyle(isProminent ? Color(rgb: 0x111111) : .white)
             .frame(height: 36)
-            .background(.white.opacity(configuration.isPressed ? 0.35 : 0.18), in: .capsule)
+            .background(.white.opacity(opacity(isPressed: configuration.isPressed)), in: .capsule)
             .contentShape(.capsule)
+    }
+
+    /// A pressed button moves away from its resting strength in either look.
+    private func opacity(isPressed: Bool) -> Double {
+        if isProminent { return isPressed ? 0.75 : 1 }
+        return isPressed ? 0.35 : 0.18
     }
 }

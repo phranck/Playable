@@ -6,6 +6,7 @@ import WidgetKit
 struct PlayableLiveActivities: WidgetBundle {
     var body: some Widget {
         PlaybackLiveActivity()
+        PreshowLiveActivity()
     }
 }
 
@@ -39,6 +40,38 @@ struct PlaybackLiveActivity: Widget {
                 PlaybackMinimalCover(state: state)
             }
             .keylineTint(Color(rgb: state.badgeColor))
+        }
+    }
+}
+
+/// Card and Dynamic Island for a favorite that is about to go live.
+struct PreshowLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: PreshowActivityAttributes.self) { context in
+            PreshowCardView(podcast: context.attributes.podcast, state: context.state, isStale: context.isStale)
+                .activityBackgroundTint(.cardGround.opacity(0.87))
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            let state = context.state, isStale = context.isStale
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    CardCover(name: state.cover, edge: 56, folder: .preshow)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    PreshowTitle(state: state, isStale: isStale)
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    PreshowIslandControls(podcast: context.attributes.podcast, state: state, isStale: isStale).padding(.top, 6)
+                }
+            } compactLeading: {
+                CardCover(name: state.cover, edge: 25, folder: .preshow)
+            } compactTrailing: {
+                PreshowCompactStep(state: state, isStale: isStale)
+            } minimal: {
+                PreshowMinimalCover(state: state, isStale: isStale)
+            }
+            .keylineTint(isStale ? nil : Color(rgb: state.stepColor))
         }
     }
 }

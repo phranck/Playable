@@ -1,14 +1,10 @@
 #import "LWLiveActivity.h"
 #import "LWAppLanguage.h"
+#import "LWCardCover.h"
 #import "LWCoverClouds.h"
 #import "LWPodcastCover.h"
 #import "LWPodcastPresentation.h"
 #import <MediaPlayer/MPMediaItem.h>
-
-/// Largest cover on the card, 132 points at three pixels each.
-static const CGFloat LWCardCoverPixels = 396;
-/// Hardly visible losses at about 40 KB per cover.
-static const CGFloat LWCardCoverQuality = 0.85;
 
 @implementation LWLiveActivityContent
 
@@ -26,15 +22,12 @@ static const CGFloat LWCardCoverQuality = 0.85;
 @implementation LWLiveActivity {
     LWLivePlayer *_player;
     id<LWLiveActivityDisplay> _display;
-    /// Absent without an App Group.
-    NSURL *_directory;
     /// Shared with the remote controls and absent while stopped.
     LWRemoteHandler _commandHandler;
     /// Current cover, absent until loaded.
     MPMediaItemArtwork *_artwork;
-    /// Cover from which the file and the colors were made.
-    MPMediaItemArtwork *_preparedArtwork;
-    NSString *_coverName;
+    /// File shared with the extension.
+    LWCardCover *_cover;
     NSArray<UIColor *> *_colors;
     /// Kept while playing, because `elapsed` lags behind by up to one tick and would move the clock.
     NSDate *_startedAt;
@@ -49,7 +42,7 @@ static const CGFloat LWCardCoverQuality = 0.85;
     if (!self) return nil;
     _player = player;
     _display = display;
-    _directory = directory;
+    _cover = [[LWCardCover alloc] initWithDirectory:directory];
     __weak LWLiveActivity *weakSelf = self;
     display.commandHandler = ^(LWRemoteCommands command, NSString *podcast) { [weakSelf performCommand:command podcast:podcast]; };
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
@@ -140,7 +133,7 @@ static const CGFloat LWCardCoverQuality = 0.85;
     content.listeners = [[NSString alloc] initWithFormat:@"%ld" locale:LWAppLanguage.locale, (long)channel.listenerCount];
     content.listenersLabel = channel.audienceText;
     content.colors = _colors;
-    content.cover = _coverName;
+    content.cover = _cover.name;
     content.stopTitle = NSLocalizedStringFromTable(@"Stop", @"Playback", @"Stop live playback");
     LWRemoteCommands available = _player.availableRemoteCommands;
     if (available & LWRemotePause) {
@@ -184,31 +177,8 @@ static const CGFloat LWCardCoverQuality = 0.85;
  @param artwork Current cover, or `nil` to remove the file.
  */
 - (void)prepareCover:(MPMediaItemArtwork *)artwork {
-    if (_preparedArtwork == artwork) return;
-    _preparedArtwork = artwork;
-    _colors = nil;
-    _coverName = nil;
-    if (_directory) [NSFileManager.defaultManager removeItemAtURL:_directory error:NULL];
-    UIImage *image = [artwork imageWithSize:artwork.bounds.size];
-    if (!image.size.width || !image.size.height) return;
-    UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.preferredFormat;
-    format.scale = 1;
-    CGSize size = CGSizeMake(LWCardCoverPixels, LWCardCoverPixels);
-    /// The shorter side fills the square.
-    CGFloat scale = LWCardCoverPixels / MIN(image.size.width, image.size.height);
-    CGFloat width = image.size.width * scale, height = image.size.height * scale;
-    CGRect frame = CGRectMake((size.width - width) / 2, (size.height - height) / 2, width, height);
-    UIImage *cover = [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [image drawInRect:frame];
-    }];
-    _colors = [LWCoverClouds colorsForCover:cover];
-    if (!_directory) return;
-    /// A new name makes the extension read the new file. It must stay readable while the iPhone is locked.
-    NSString *name = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"jpg"];
-    NSData *data = UIImageJPEGRepresentation(cover, LWCardCoverQuality);
-    [NSFileManager.defaultManager createDirectoryAtURL:_directory withIntermediateDirectories:YES attributes:nil error:NULL];
-    if ([data writeToURL:[_directory URLByAppendingPathComponent:name]
-                 options:NSDataWritingAtomic | NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication error:NULL]) _coverName = name;
+    if (![_cover useArtwork:artwork]) return;
+    _colors = _cover.image ? [LWCoverClouds colorsForCover:_cover.image] : nil;
 }
 
 @end

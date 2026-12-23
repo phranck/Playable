@@ -27,6 +27,7 @@ Playable for iPhone also has these features:
 
 - Audio continues on the Lock Screen and in the background.
 - A Live Activity shows the playing podcast on the Lock Screen and in the Dynamic Island, with buttons to pause and stop.
+- Another Live Activity appears when a favorite starts its preshow while Playable is open. It follows the broadcast and has a button to listen live.
 - CarPlay shows live podcasts and your favorites. A CarPlay build needs [Apple's CarPlay Audio entitlement](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development).
 - The player and the podcast details can take their colors from the cover.
 - The interface is available in English, German, Spanish, French and Turkish.
