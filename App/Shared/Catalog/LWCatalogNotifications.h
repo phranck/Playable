@@ -20,6 +20,9 @@ FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveredNotification;
 /// The notification object is the error that prevented the first guest save or session recovery.
 FOUNDATION_EXPORT NSNotificationName const LWUserSessionRecoveryFailedNotification;
 
+/// Installations in this push channel receive a silent push for every changed state and listener count.
+FOUNDATION_EXPORT NSString *const LWParseRealtimeNotifications;
+
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
 FOUNDATION_EXPORT NSString *const kUserKeyPath;
 /// A remote or local notification nests its channel fields under this key.

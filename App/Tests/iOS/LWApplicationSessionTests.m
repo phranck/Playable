@@ -113,6 +113,30 @@
     self.app = [[LWApplicationSession alloc] initWithCatalog:self.catalog userManager:self.users player:self.player defaults:nil];
 }
 
+/// Only a changed state is worth a request, and only while nothing else keeps the catalog current.
+- (void)testSilentPushRefreshesOnlyAHiddenCatalog {
+    NSDictionary *live = @{kRemoteNotificationPayloadKey: @{kUserInfoChannelIdKey: @"a", kUserInfoChannelStateKey: @"live"}};
+    NSDictionary *listeners = @{kRemoteNotificationPayloadKey: @{kUserInfoChannelIdKey: @"a", kUserInfoListenerCountKey: @3}};
+    __block UIBackgroundFetchResult ignored = UIBackgroundFetchResultFailed;
+    for (NSDictionary *push in @[listeners, @{}, @{kRemoteNotificationPayloadKey: @"live"}]) {
+        ignored = UIBackgroundFetchResultFailed;
+        [self.app receiveSilentPush:push completion:^(UIBackgroundFetchResult result) { ignored = result; }];
+        XCTAssertEqual(ignored, UIBackgroundFetchResultNoData);
+    }
+    XCTAssertEqual(self.catalog.refreshes, 0U);
+    XCTestExpectation *answer = [self expectationWithDescription:@"answer"];
+    [self.app receiveSilentPush:live completion:^(UIBackgroundFetchResult result) {
+        XCTAssertEqual(result, UIBackgroundFetchResultNewData);
+        [answer fulfill];
+    }];
+    XCTAssertEqual(self.catalog.refreshes, 1U);
+    [self waitForExpectations:@[answer] timeout:5];
+    [self.app setVisible:YES forDisplay:self.phone];
+    [self.app receiveSilentPush:live completion:^(UIBackgroundFetchResult result) { ignored = result; }];
+    XCTAssertEqual(ignored, UIBackgroundFetchResultNoData);
+    XCTAssertEqual(self.catalog.refreshes, 1U);
+}
+
 /// CarPlay can prepare a guest before the phone connects. Both displays share that one attempt.
 - (void)testCarFirstKeepsPreparationWhenPhoneTakesOver {
     [self.app setVisible:YES forDisplay:self.car];

@@ -91,7 +91,7 @@ Playable needs three identifiers in the developer account:
 | `<bundle identifier>.LiveActivity` | App Groups |
 | `<bundle identifier>.NotificationService` | App Groups |
 
-The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. The server also needs a push key for each bundle identifier.
+The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. The server also needs a push key for each bundle identifier. It sends both the announcements and the silent pushes that keep the catalog current in the background.
 
 To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because the server cannot reach it.
 

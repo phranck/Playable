@@ -88,6 +88,8 @@
 
 @implementation LWAccountFixtureInstallation
 @synthesize storedID, storedChannels, writes;
+/// Reads the field directly, because the offline test has no dynamic Parse properties.
+- (NSArray<NSString *> *)channels { return self[kChannelsKeyPath]; }
 /// Keep the submitted values separate from subsequent local mutations.
 - (void)saveInBackgroundWithBlock:(PFBooleanResultBlock)block {
     self.writes++;

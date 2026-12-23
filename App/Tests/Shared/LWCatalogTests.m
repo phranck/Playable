@@ -867,6 +867,22 @@
     XCTAssertEqual(session.installation.writes, 3);
 }
 
+/// Silent pushes need a token. They concern all podcasts, so a change of listener keeps them.
+- (void)testSilentPushesFollowTheDeviceToken {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    [session storeDeviceToken:@"aa"];
+    XCTAssertEqualObjects(session.installation.storedChannels, @[LWParseRealtimeNotifications]);
+    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    guest.anonymousID = @"guest";
+    session.nextGuest = guest;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
+    XCTAssertEqualObjects(session.installation.storedUserID, guest.objectId);
+    XCTAssertEqualObjects(session.installation.storedChannels, @[LWParseRealtimeNotifications]);
+    [session storeDeviceToken:nil];
+    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
+}
+
 /// A new guest has no ID yet. Its first save attaches the installation that already has the token.
 - (void)testDeviceTokenOfANewGuestIsAttachedAfterItsFirstSave {
     let session = self.catalog.session;

@@ -345,6 +345,7 @@ LW_SINGLETON(sharedManager)
     }
     NSString *token = self.unsavedDeviceToken;
     if (token) installation[LWDeviceTokenKey] = token;
+    [self subscribeInstallation:installation];
     [installation saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
         /// A newer token can have replaced this one while the save was running.
         if (succeeded && !error && token && [token isEqualToString:self.unsavedDeviceToken]) {
@@ -354,6 +355,20 @@ LW_SINGLETON(sharedManager)
         // Retry only for the same listener on the next foreground transition.
         if ((!succeeded || error) && listener && listener == self.currentUser) self.installationListener = listener;
     }];
+}
+
+/**
+ Requests silent pushes exactly while the device has a token. The channel concerns all podcasts, so it is the
+ same for every listener. Other channels stay as they are.
+ @param installation Installation about to be saved.
+ */
+- (void)subscribeInstallation:(PFInstallation *)installation {
+    NSMutableArray<NSString *> *channels = [installation.channels ?: @[] mutableCopy];
+    BOOL wanted = [installation[LWDeviceTokenKey] length] > 0;
+    if ([channels containsObject:LWParseRealtimeNotifications] == wanted) return;
+    if (wanted) [channels addObject:LWParseRealtimeNotifications];
+    else [channels removeObject:LWParseRealtimeNotifications];
+    installation.channels = channels;
 }
 
 - (void)storeDeviceToken:(NSString *)token {

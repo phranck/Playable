@@ -257,10 +257,6 @@ FOUNDATION_EXPORT CATransform3D LWScaleAboutCentre(NSSize size, CGFloat scale);
 #import "LWCatalogNotifications.h"
 
 
-// Parse Notifications
-FOUNDATION_EXPORT NSString *const LWParseRealtimeNotifications;
-
-
 // NSUserDefaults
 
 

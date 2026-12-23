@@ -33,6 +33,17 @@
 }
 
 /**
+ Passes on a silent push, for which the system wakes or launches the app in the background.
+ @param application The running app.
+ @param userInfo Payload of the push.
+ @param completionHandler Must be called within 30 seconds.
+ */
+- (void)application:(UIApplication *)application didReceiveRemoteNotification:(NSDictionary *)userInfo
+    fetchCompletionHandler:(void (^)(UIBackgroundFetchResult))completionHandler {
+    [LWApplicationSession.sharedSession receiveSilentPush:userInfo completion:completionHandler];
+}
+
+/**
  Records a failed registration. The next return to the foreground tries again.
  @param application The running app.
  @param error Reason, such as a missing push entitlement.

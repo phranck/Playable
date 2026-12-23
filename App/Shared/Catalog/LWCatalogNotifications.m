@@ -16,6 +16,8 @@ NSSTRING_CONSTANT(LWLogOutNotification);
 NSSTRING_CONSTANT(LWUserSessionRecoveredNotification);
 NSSTRING_CONSTANT(LWUserSessionRecoveryFailedNotification);
 
+NSString *const LWParseRealtimeNotifications = @"realtimeNotifications";
+
 NSString *const kChannelsKeyPath = @"channels";
 NSString *const kUserKeyPath = @"user";
 NSString *const kRemoteNotificationPayloadKey = @"payload";

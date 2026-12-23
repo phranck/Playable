@@ -286,10 +286,6 @@ const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
 
 
 
-// Parse Notifications
-NSString *const LWParseRealtimeNotifications                       = @"realtimeNotifications";
-
-
 // NSUserDefaults
 
 

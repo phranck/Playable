@@ -14,6 +14,11 @@
 #import "Macros.h"
 #import "Playable-Swift.h"
 
+/// The system allows 30 seconds for a silent push.
+static const NSTimeInterval LWSilentPushPatience = 20;
+/// The app is suspended after its answer. The preshow card takes this long to reach the system.
+static const NSTimeInterval LWSilentPushSettling = 1;
+
 @implementation LWApplicationSession {
     /// Active scenes own their delegates. The session must never keep a detached display alive.
     NSHashTable<NSObject *> *_displays;
@@ -77,6 +82,29 @@ LW_SINGLETON(sharedSession)
 
 - (void)receiveDeviceToken:(NSData *)token {
     [_pushRegistration receiveDeviceToken:token];
+}
+
+- (void)receiveSilentPush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult))completion {
+    NSDictionary *payload = userInfo[kRemoteNotificationPayloadKey];
+    BOOL stateChanged = [payload isKindOfClass:NSDictionary.class] && [payload[kUserInfoChannelStateKey] isKindOfClass:NSString.class];
+    if (!stateChanged || !self.player || _displays.count || _listening || self.users.isRecoveringSession) {
+        completion(UIBackgroundFetchResultNoData);
+        return;
+    }
+    __block BOOL answered = NO;
+    void (^answer)(UIBackgroundFetchResult) = ^(UIBackgroundFetchResult result) {
+        if (answered) return;
+        answered = YES;
+        completion(result);
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWSilentPushPatience * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        answer(UIBackgroundFetchResultFailed);
+    });
+    [self.catalog refreshWithCompletion:^(NSError *error) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWSilentPushSettling * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            answer(error ? UIBackgroundFetchResultFailed : UIBackgroundFetchResultNewData);
+        });
+    }];
 }
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users
