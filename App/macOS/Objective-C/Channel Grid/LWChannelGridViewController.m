@@ -594,18 +594,27 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
  @param departures Where podcasts are leaving, in the list as it stands.
  @param arrivals   Where podcasts are arriving, in the list being put in place.
+ @param updated    The content being put in place.
 
  A podcast that comes on air out of the collapsed section leaves no place behind, because the grid does
- not hold what is collapsed. It still arrives in the same way.
+ not hold what is collapsed. The section counts one less, which tells it from a podcast that is new.
 
- @return YES where exactly one podcast arrives and at most one leaves, in another section.
+ @return YES where exactly one podcast arrives and the same one leaves another section.
  */
-- (BOOL)isOnePodcastMovingFrom:(NSSet<NSIndexPath *> *)departures to:(NSSet<NSIndexPath *> *)arrivals {
+- (BOOL)isOnePodcastMovingFrom:(NSSet<NSIndexPath *> *)departures
+                            to:(NSSet<NSIndexPath *> *)arrivals
+                     inContent:(LWChannelGridContent *)updated {
     if (departures.count > 1 || arrivals.count != 1) {
         return NO;
     }
 
-    return (departures.count == 0 || departures.anyObject.section != arrivals.anyObject.section);
+    if (departures.count == 0) {
+        return (updated.isGroupedByActivity
+                && self.content.isGroupedByActivity
+                && [updated countInSection:LWActivitySectionSilent] < [self.content countInSection:LWActivitySectionSilent]);
+    }
+
+    return departures.anyObject.section != arrivals.anyObject.section;
 }
 
 /**
@@ -655,7 +664,7 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     // The ordinary way, which is every change bar a podcast crossing between the two lists. It names
     // each place that changed, so it stands whatever the change is: one podcast, a segment switch that
     // empties both lists, or a list arriving where there was none.
-    if ((liveBefore > 0) == (liveAfter > 0) || ![self isOnePodcastMovingFrom:departures to:arrivals]) {
+    if ((liveBefore > 0) == (liveAfter > 0) || ![self isOnePodcastMovingFrom:departures to:arrivals inContent:updated]) {
         [self popItemsOutAtIndexPaths:departures completion:^{
             @strongify(self);
 
