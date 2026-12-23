@@ -833,68 +833,19 @@
     XCTAssertEqual(saved.saves, 0);
 }
 
-/// The token reaches the backend together with its listener, once per value, and again after a failure.
-- (void)testDeviceTokenIsStoredOnceAndRetriedAfterAFailure {
+/// Earlier test versions stored a token. Other channels stay as they are.
+- (void)testStoredDeviceTokenIsRemovedOnce {
     let session = self.catalog.session;
-    session.guest.objectId = @"account";
-    [session currentInstallation];
-    session.installation.failure = self.offline;
-    [session storeDeviceToken:@"aa"];
-    XCTAssertEqual(session.installation.writes, 1);
-    XCTAssertNil(session.installation.storedToken);
-    session.installation.failure = nil;
-    [session storeDeviceToken:@"aa"];
-    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
-    XCTAssertEqualObjects(session.installation.storedUserID, @"account");
-    [session storeDeviceToken:@"aa"];
-    XCTAssertEqual(session.installation.writes, 2);
-    [session storeDeviceToken:@"bb"];
-    XCTAssertEqualObjects(session.installation.storedToken, @"bb");
-}
-
-/// The local installation changes before the backend, so only a confirmed removal may end the retries.
-- (void)testDeviceTokenIsRemovedAndRetriedAfterAFailure {
-    let session = self.catalog.session;
-    session.guest.objectId = @"account";
-    [session storeDeviceToken:nil];
+    let installation = [session currentInstallation];
+    [session removeDeviceToken];
     XCTAssertEqual(session.installation.writes, 0);
-    [session storeDeviceToken:@"aa"];
-    session.installation.failure = self.offline;
-    [session storeDeviceToken:nil];
-    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
-    session.installation.failure = nil;
-    [session storeDeviceToken:nil];
+    installation[@"deviceToken"] = @"aa";
+    installation.channels = @[LWParseRealtimeNotifications, @"other"];
+    [session removeDeviceToken];
+    [session removeDeviceToken];
     XCTAssertEqualObjects(session.installation.storedToken, @"");
-    [session storeDeviceToken:nil];
-    XCTAssertEqual(session.installation.writes, 3);
-}
-
-/// Silent pushes need a token. They concern all podcasts, so a change of listener keeps them.
-- (void)testSilentPushesFollowTheDeviceToken {
-    let session = self.catalog.session;
-    session.guest.objectId = @"account";
-    [session storeDeviceToken:@"aa"];
-    XCTAssertEqualObjects(session.installation.storedChannels, @[LWParseRealtimeNotifications]);
-    let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
-    guest.anonymousID = @"guest";
-    session.nextGuest = guest;
-    [session logOutInBackgroundWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
-    XCTAssertEqualObjects(session.installation.storedUserID, guest.objectId);
-    XCTAssertEqualObjects(session.installation.storedChannels, @[LWParseRealtimeNotifications]);
-    [session storeDeviceToken:nil];
-    XCTAssertEqualObjects(session.installation.storedChannels, @[]);
-}
-
-/// A new guest has no ID yet. Its first save attaches the installation that already has the token.
-- (void)testDeviceTokenOfANewGuestIsAttachedAfterItsFirstSave {
-    let session = self.catalog.session;
-    session.guest.objectId = nil;
-    [session storeDeviceToken:@"aa"];
-    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
-    XCTAssertNil(session.installation.storedUserID);
-    [session prepareSessionWithCompletion:^(NSError *error) { XCTAssertNil(error); }];
-    XCTAssertEqualObjects(session.installation.storedUserID, session.guest.objectId);
-    XCTAssertEqualObjects(session.installation.storedToken, @"aa");
+    XCTAssertEqualObjects(session.installation.storedChannels, @[@"other"]);
+    XCTAssertEqual(session.installation.writes, 1);
 }
 
 /// Installation persistence can retry at the next foreground entry without saving the guest twice.

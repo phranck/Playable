@@ -87,13 +87,13 @@ Playable needs three identifiers in the developer account:
 
 | Identifier | Capabilities |
 | --- | --- |
-| `<bundle identifier>` | App Groups, Push Notifications |
+| `<bundle identifier>` | App Groups, Push Notifications, iCloud with CloudKit |
 | `<bundle identifier>.LiveActivity` | App Groups |
 | `<bundle identifier>.NotificationService` | App Groups |
 
-The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. The server also needs a push key for each bundle identifier. It sends both the announcements and the silent pushes that keep the catalog current in the background.
+The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Podlive or Playable reports the start of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone subscribes to its favorites there. The same push updates the catalog of a suspended app. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
 
-To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because the server cannot reach it.
+To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because iCloud cannot reach it.
 
 ## Run the tests
 

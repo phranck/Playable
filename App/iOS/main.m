@@ -24,23 +24,14 @@
 }
 
 /**
- Passes on the token that only a configured session requests.
- @param application The running app.
- @param deviceToken Current token of this device.
- */
-- (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
-    [LWApplicationSession.sharedSession receiveDeviceToken:deviceToken];
-}
-
-/**
- Passes on a silent push, for which the system wakes or launches the app in the background.
+ Passes on a push from iCloud, for which the system wakes the app in the background.
  @param application The running app.
  @param userInfo Payload of the push.
  @param completionHandler Must be called within 30 seconds.
  */
 - (void)application:(UIApplication *)application didReceiveRemoteNotification:(NSDictionary *)userInfo
     fetchCompletionHandler:(void (^)(UIBackgroundFetchResult))completionHandler {
-    [LWApplicationSession.sharedSession receiveSilentPush:userInfo completion:completionHandler];
+    [LWApplicationSession.sharedSession receivePush:userInfo completion:completionHandler];
 }
 
 /**

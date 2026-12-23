@@ -16,10 +16,10 @@
 #import "Macros.h"
 #import "Playable-Swift.h"
 
-/// The system allows 30 seconds for a silent push.
-static const NSTimeInterval LWSilentPushPatience = 20;
+/// The system allows 30 seconds for a push in the background.
+static const NSTimeInterval LWPushPatience = 20;
 /// The app is suspended after its answer. The preshow card takes this long to reach the system.
-static const NSTimeInterval LWSilentPushSettling = 1;
+static const NSTimeInterval LWPushSettling = 1;
 
 @implementation LWApplicationSession {
     /// Active scenes own their delegates. The session must never keep a detached display alive.
@@ -75,7 +75,7 @@ LW_SINGLETON(sharedSession)
                                                     policy:[[LWLiveAnnouncementPolicy alloc] initWithPreferences:preferences]
                                                     center:UNUserNotificationCenter.currentNotificationCenter];
     LWNotificationResponder.sharedResponder.announcer = _announcer;
-    LWPushRegistration *registration = [[LWPushRegistration alloc] initWithUsers:users defaults:NSUserDefaults.standardUserDefaults
+    LWPushRegistration *registration = [[LWPushRegistration alloc] initWithDefaults:NSUserDefaults.standardUserDefaults
                                                                      application:UIApplication.sharedApplication
                                                                    authorization:^(void (^completion)(UNAuthorizationStatus)) {
         [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
@@ -83,6 +83,7 @@ LW_SINGLETON(sharedSession)
         }];
     }];
     _pushRegistration = registration;
+    [users removeDeviceToken];
     LWBroadcastCloud *cloud = LWBroadcastCloud.new;
     LWLocalAnnouncer *announcer = _announcer;
     _broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:catalog store:cloud server:LWBroadcastCloud.server
@@ -100,13 +101,8 @@ LW_SINGLETON(sharedSession)
     return self;
 }
 
-- (void)receiveDeviceToken:(NSData *)token {
-    [_pushRegistration receiveDeviceToken:token];
-}
-
-- (void)receiveSilentPush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult))completion {
-    NSDictionary *payload = userInfo[kRemoteNotificationPayloadKey];
-    BOOL stateChanged = [payload isKindOfClass:NSDictionary.class] && [payload[kUserInfoChannelStateKey] isKindOfClass:NSString.class];
+- (void)receivePush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult))completion {
+    BOOL stateChanged = [[CKNotification notificationFromRemoteNotificationDictionary:userInfo] isKindOfClass:CKQueryNotification.class];
     if (!stateChanged || !self.player || _displays.count || _listening || self.users.isRecoveringSession) {
         completion(UIBackgroundFetchResultNoData);
         return;
@@ -117,11 +113,11 @@ LW_SINGLETON(sharedSession)
         answered = YES;
         completion(result);
     };
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWSilentPushPatience * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWPushPatience * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         answer(UIBackgroundFetchResultFailed);
     });
     [self.catalog refreshWithCompletion:^(NSError *error) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWSilentPushSettling * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWPushSettling * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             answer(error ? UIBackgroundFetchResultFailed : UIBackgroundFetchResultNewData);
         });
     }];

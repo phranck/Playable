@@ -7,7 +7,7 @@
 #import "Macros.h"
 
 /// Part of every identifier. Raise it when the content of the notifications changes, so that saved ones are replaced.
-static NSString *const LWBroadcastSubscriptionsVersion = @"2";
+static NSString *const LWBroadcastSubscriptionsVersion = @"3";
 /// Subscriptions created on this device. Another device with the same iCloud account can have its own.
 static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
 
@@ -114,6 +114,8 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     info.collapseIDKey = LWBroadcastCollapseKey;
     /// The extension checks the report and adds the name, the cover and the listener's language and sound.
     info.shouldSendMutableContent = YES;
+    /// Wakes a suspended app, so that the preshow card changes when the show begins.
+    info.shouldSendContentAvailable = YES;
     subscription.notificationInfo = info;
     return subscription;
 }

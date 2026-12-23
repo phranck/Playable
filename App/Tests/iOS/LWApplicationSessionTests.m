@@ -114,25 +114,26 @@
 }
 
 /// Only a changed state is worth a request, and only while nothing else keeps the catalog current.
-- (void)testSilentPushRefreshesOnlyAHiddenCatalog {
-    NSDictionary *live = @{kRemoteNotificationPayloadKey: @{kUserInfoChannelIdKey: @"a", kUserInfoChannelStateKey: @"live"}};
-    NSDictionary *listeners = @{kRemoteNotificationPayloadKey: @{kUserInfoChannelIdKey: @"a", kUserInfoListenerCountKey: @3}};
+- (void)testPushRefreshesOnlyAHiddenCatalog {
+    NSDictionary *query = @{@"af": @{@"channelId": @"a"}, @"dbs": @2, @"fo": @1, @"rid": @"record", @"sid": @"staging.live.1",
+                            @"zid": @"_defaultZone", @"zoid": @"_defaultOwner"};
+    NSDictionary *live = @{@"aps": @{@"content-available": @1}, @"ck": @{@"ce": @2, @"cid": @"iCloud.test", @"nid": @"1", @"qry": query}};
     __block UIBackgroundFetchResult ignored = UIBackgroundFetchResultFailed;
-    for (NSDictionary *push in @[listeners, @{}, @{kRemoteNotificationPayloadKey: @"live"}]) {
+    for (NSDictionary *push in @[@{}, @{@"aps": @{@"content-available": @1}}]) {
         ignored = UIBackgroundFetchResultFailed;
-        [self.app receiveSilentPush:push completion:^(UIBackgroundFetchResult result) { ignored = result; }];
+        [self.app receivePush:push completion:^(UIBackgroundFetchResult result) { ignored = result; }];
         XCTAssertEqual(ignored, UIBackgroundFetchResultNoData);
     }
     XCTAssertEqual(self.catalog.refreshes, 0U);
     XCTestExpectation *answer = [self expectationWithDescription:@"answer"];
-    [self.app receiveSilentPush:live completion:^(UIBackgroundFetchResult result) {
+    [self.app receivePush:live completion:^(UIBackgroundFetchResult result) {
         XCTAssertEqual(result, UIBackgroundFetchResultNewData);
         [answer fulfill];
     }];
     XCTAssertEqual(self.catalog.refreshes, 1U);
     [self waitForExpectations:@[answer] timeout:5];
     [self.app setVisible:YES forDisplay:self.phone];
-    [self.app receiveSilentPush:live completion:^(UIBackgroundFetchResult result) { ignored = result; }];
+    [self.app receivePush:live completion:^(UIBackgroundFetchResult result) { ignored = result; }];
     XCTAssertEqual(ignored, UIBackgroundFetchResultNoData);
     XCTAssertEqual(self.catalog.refreshes, 1U);
 }

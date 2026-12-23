@@ -35,17 +35,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)setVisible:(BOOL)visible forDisplay:(NSObject *)display;
 /**
- Passes on a device token. Without a backend it is ignored.
- @param token Token from the application delegate.
- */
-- (void)receiveDeviceToken:(NSData *)token;
-/**
  Updates the catalog after a podcast changed its state while the app was hidden, which also updates the preshow
  card. While the catalog is connected it already knows the change. Listener counts are not worth a request.
- @param userInfo Payload of a silent push.
+ @param userInfo Payload of a push. Only reports from iCloud matter.
  @param completion Called once on the main queue, always within the time the system allows.
  */
-- (void)receiveSilentPush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult result))completion;
+- (void)receivePush:(NSDictionary *)userInfo completion:(void (^)(UIBackgroundFetchResult result))completion;
 /// Refreshes the visible catalog after a manual retry or session recovery.
 - (void)refreshCatalog;
 @end
