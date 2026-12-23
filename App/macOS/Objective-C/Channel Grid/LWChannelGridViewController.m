@@ -4,7 +4,6 @@
 //
 
 #import "LWChannelGridViewController.h"
-#import "LWActivitySections.h"
 #import "LWChannelGridContent.h"
 #import "LWChannelGridSectionHeaderView.h"
 #import "LWChannelGridItemDetailView.h"
@@ -235,6 +234,22 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     _defaults = defaults;
 
     self.collapsedSections = [LWActivitySections collapsedSectionsInDefaults:defaults];
+    _sortOrder = [LWActivitySections orderInDefaults:defaults];
+}
+
+- (void)setSortOrder:(LWActivityOrder)sortOrder {
+    if (_sortOrder == sortOrder) {
+        return;
+    }
+
+    _sortOrder = sortOrder;
+    [LWActivitySections storeOrder:sortOrder inDefaults:self.defaults];
+
+    @weakify(self);
+    [self closeOpenDetailViewThen:^{
+        @strongify(self);
+        [self showCurrentContent];
+    }];
 }
 
 // Every route that puts a list in place assigns this, from the first fetch to each step of a change, so
@@ -299,7 +314,8 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     return [LWChannelGridContent contentByActivityWithCatalog:catalog
                                                           now:NSDate.date
                                                     searching:(manager.searchTerm != nil)
-                                            collapsedSections:self.collapsedSections];
+                                            collapsedSections:self.collapsedSections
+                                                        order:self.sortOrder];
 }
 
 /// Rebuilds the grid outright, for a list that differs from the last one in ways no movement explains.
@@ -350,7 +366,8 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
         }
 
         // The panel belongs to a podcast that is about to leave its place.
-        if (layout.selectedIndexPath && [itemsToDelete containsObject:layout.selectedIndexPath]) {
+        let openIndexPath = layout.selectedIndexPath;
+        if (openIndexPath && ([itemsToDelete containsObject:openIndexPath] || itemsToMove[openIndexPath])) {
             @weakify(self);
             [self closeOpenDetailViewThen:^{
                 @strongify(self);
@@ -384,6 +401,7 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     let still = (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion
                  && [self areOnlyTogglingAtIndexPaths:itemsToDelete inContent:updated]
                  && [self areOnlyTogglingAtIndexPaths:itemsToInsert inContent:updated]);
+    let onlyMoving = (itemsToDelete.count == 0 && itemsToInsert.count == 0);
 
     @weakify(self);
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -394,8 +412,8 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
             [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
             [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
 
-            // A podcast that stays but changes places travels there. Ordering by follower count
-            // means that happens on its own, without anybody arriving or leaving.
+            // A podcast that stays but changes places travels there. Another order, a new follower or a
+            // new activity does that without anybody arriving or leaving.
             for (NSIndexPath *from in itemsToMove) {
                 [self.collectionView moveItemAtIndexPath:from toIndexPath:itemsToMove[from]];
             }
@@ -409,6 +427,20 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
                 @strongify(self);
                 [self finishShowingAChange];
             }];
+            return;
+        }
+
+        // Nothing shrinks or grows here, so the end of the journey is the end of the change.
+        if (onlyMoving) {
+            self.content = updated;
+            [self.collectionView.animator performBatchUpdates:change completionHandler:^(BOOL finished) {
+                @strongify(self);
+                [self afterTheGridHasSettled:^{
+                    @strongify(self);
+                    [self finishShowingAChange];
+                }];
+            }];
+            [self updateHeaderViews];
             return;
         }
 
@@ -688,8 +720,11 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
     // The ordinary way, which is every change bar a podcast crossing between the two lists. It names
     // each place that changed, so it stands whatever the change is: one podcast, a segment switch that
-    // empties both lists, or a list arriving where there was none.
-    if ((liveBefore > 0) == (liveAfter > 0) || ![self isOnePodcastMovingFrom:departures to:arrivals inContent:updated]) {
+    // empties both lists, or a list arriving where there was none. The sequences below tell the grid of
+    // no other movement, so a podcast that passes another at the same moment takes this way as well.
+    if ((liveBefore > 0) == (liveAfter > 0)
+        || ![self isOnePodcastMovingFrom:departures to:arrivals inContent:updated]
+        || ![self.content keepsOrderInContent:updated]) {
         [self popItemsOutAtIndexPaths:departures completion:^{
             @strongify(self);
 
@@ -945,11 +980,9 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     }];
 }
 
-// The list could not be fetched whilst the session was being refused, so it is fetched again now that
-// there is one the server accepts.
-// A podcast that gains or loses a follower can pass its neighbour, because that is what both lists are
-// ordered by. The manager has already put them in order; what is left is to show the ones that moved
-// travelling to their new places.
+// A podcast that gains or loses a follower can pass its neighbour, among the favorites and wherever the
+// sections are sorted by followers. What is left is to show the ones that moved travelling to their new
+// places.
 - (void)handleChannelFollowerCountUpdatedNotification:(NSNotification *)note {
     [self showCurrentContent];
 }
@@ -977,6 +1010,8 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     }];
 }
 
+// The list could not be fetched whilst the session was being refused, so it is fetched again now that
+// there is one the server accepts.
 - (void)handleUserSessionRecoveredNotification:(NSNotification *)note {
     @weakify(self);
     [LWChannelManager.sharedManager updateWithCompletion:^{

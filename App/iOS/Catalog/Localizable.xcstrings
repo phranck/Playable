@@ -389,6 +389,35 @@
         }
       }
     },
+    "Alphabetical" : {
+      "comment" : "Sorts the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alphabetisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alfabético"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alphabétique"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alfabetik"
+          }
+        }
+      }
+    },
     "Break" : {
       "localizations" : {
         "de" : {
@@ -958,6 +987,35 @@
         }
       }
     },
+    "Followers" : {
+      "comment" : "Sorts the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Follower"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seguidores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Abonnés"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Takipçiler"
+          }
+        }
+      }
+    },
     "last 30 days" : {
       "comment" : "Period below the heading Recently on Air",
       "localizations" : {
@@ -1006,6 +1064,35 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Dernière activité"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Son etkinlik"
+          }
+        }
+      }
+    },
+    "Latest Activity" : {
+      "comment" : "Sorts the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aktualität"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Actividad más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activité récente"
           }
         },
         "tr" : {
@@ -1607,6 +1694,35 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Bir Yıldan Uzun Süredir Sessiz"
+          }
+        }
+      }
+    },
+    "Sort By" : {
+      "comment" : "Opens the menu with the order of the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sortieren nach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ordenar por"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Trier par"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sıralama ölçütü"
           }
         }
       }

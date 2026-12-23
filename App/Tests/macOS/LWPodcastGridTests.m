@@ -11,6 +11,7 @@
 
 #import "LWPrivateInterfaces.h"
 #import "LWActivitySections.h"
+#import "LWApplicationViewController.h"
 #import "LWChannel.h"
 #import "LWChannel+PodcastText.h"
 #import "LWChannelGridContent.h"
@@ -45,6 +46,21 @@
 @property (nonatomic, strong) LWChannelGridContent *content;
 @property (nonatomic, readonly) NSCollectionView *collectionView;
 @property (nonatomic, readonly, getter=isShowingAChange) BOOL showingAChange;
+@end
+
+/// `LWApplicationViewController.m`
+@interface LWApplicationViewController (PodcastGridTesting)
+- (void)setupNotifications;
+- (NSArray<NSString *> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar;
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)identifier willBeInsertedIntoToolbar:(BOOL)inserted;
+- (void)selectSortOrder:(NSMenuItem *)sender;
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
+@property (nonatomic, strong) LWChannelGridViewController *gridViewController;
+@end
+
+/// `NSApplication+MainMenu.m`
+@interface NSApplication (PodcastGridTesting)
+- (NSMenuItem *)_viewSubmenu;
 @end
 
 /// `LWChannelGridSectionHeaderView.m`
@@ -512,6 +528,170 @@
     [self waitForGrid:grid toCount:@[ @0, @1, @1, @0 ]];
     self.manager.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
     [self waitForGrid:grid toCount:@[ @1, @1, @0, @0 ]];
+}
+
+// MARK: - Order
+
+/**
+ A catalog that every order sorts differently.
+ @param live Names on air. Only the first podcast of each section is ever named here.
+ @param silent How many podcasts have been silent for over a year.
+ @param shift Moves activity and followers on by this many places, as a server update would.
+ */
+- (NSArray<PFObject *> *)sortablePodcastsWithLive:(NSArray<NSString *> *)live silent:(NSInteger)silent shift:(NSInteger)shift {
+    NSMutableArray *podcasts = NSMutableArray.new;
+    NSArray<NSNumber *> *ages = @[ @0, @1, @90, @800 ];
+    for (NSUInteger section = 1; section < 4; section++) {
+        NSInteger count = (section == 3 ? silent : 4);
+        for (NSInteger item = 0; item < count; item++) {
+            NSString *name = [NSString stringWithFormat:@"%c%03ld", "lres"[section], (long)item];
+            PFObject *object = [self registration:name name:name state:([live containsObject:name] ? @"live" : @"offline") followers:(item * 3 + shift) % count];
+            object[LWChannelFieldLastActivityAt] = [NSDate dateWithTimeIntervalSinceNow:-86400.0 * ages[section].integerValue - 60.0 * ((count - item + shift) % count)];
+            [podcasts addObject:object];
+        }
+    }
+    return podcasts;
+}
+
+/// Waits until nothing moves. Then each visible item has to show the podcast its place stands for, in the chosen order.
+- (void)expectGrid:(LWChannelGridViewController *)grid sortedBy:(LWActivityOrder)order {
+    XCTAssertTrue([self waitUntil:^BOOL { return !grid.isShowingAChange; }]);
+    NSDictionary *expected = [LWActivitySections sectionsForCatalog:self.manager.channelsForCurrentFilterCriteria now:NSDate.date order:order];
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        NSArray *identifiers = [expected[@(section)] valueForKey:@"channelId"];
+        XCTAssertEqualObjects([grid.content.channels[@(section)] valueForKey:@"channelId"], identifiers);
+        XCTAssertEqual([grid.collectionView numberOfItemsInSection:section], (NSInteger)identifiers.count);
+    }
+    [grid.view.window layoutIfNeeded];
+    NSUInteger seen = 0;
+    for (NSIndexPath *place in grid.collectionView.indexPathsForVisibleItems) {
+        LWChannelGridItem *item = (LWChannelGridItem *)[grid.collectionView itemAtIndexPath:place];
+        if (!item) continue;
+        seen++;
+        XCTAssertEqualObjects(item.channel.channelId, [expected[@(place.section)][place.item] channelId], @"%@", place);
+    }
+    XCTAssertGreaterThan(seen, 0u);
+}
+
+/// Several hundred podcasts change places at once, and nobody arrives or leaves.
+- (void)testAnotherOrderMovesEveryPodcastAndIsRemembered {
+    NSUserDefaults *defaults = self.detachedDefaults;
+    [LWActivitySections sectionsAfterTogglingSection:LWActivitySectionSilent inCollapsed:[NSIndexSet indexSetWithIndex:LWActivitySectionSilent] defaults:defaults];
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:[self sortablePodcastsWithLive:@[ @"r000", @"e000" ] silent:400 shift:0] defaults:defaults];
+    [self expectGrid:grid sortedBy:LWActivityOrderLatest];
+
+    for (NSNumber *order in @[ @(LWActivityOrderName), @(LWActivityOrderFollowers), @(LWActivityOrderLatest), @(LWActivityOrderFollowers) ]) {
+        NSArray *before = [grid.content.channels[@(LWActivitySectionSilent)] copy];
+        grid.sortOrder = order.integerValue;
+        XCTAssertTrue(grid.isShowingAChange);
+        [self expectGrid:grid sortedBy:order.integerValue];
+        XCTAssertNotEqualObjects(grid.content.channels[@(LWActivitySectionSilent)], before);
+        XCTAssertEqual([LWActivitySections orderInDefaults:defaults], order.integerValue);
+    }
+    LWChannelGridViewController *next = LWChannelGridViewController.new;
+    next.defaults = defaults;
+    XCTAssertEqual(next.sortOrder, LWActivityOrderFollowers);
+
+    // Scrolled far down, the same movement passes through places that are not on screen.
+    [grid.collectionView scrollPoint:NSMakePoint(0, NSHeight(grid.collectionView.frame) / 2)];
+    grid.sortOrder = LWActivityOrderName;
+    [self expectGrid:grid sortedBy:LWActivityOrderName];
+}
+
+/// The server changes activity and followers of visible podcasts, also whilst the listener's own change is still moving.
+- (void)testAServerUpdateAndASecondChoiceWaitForTheMovement {
+    for (NSInteger order = 0; order < LWActivityOrderCount; order++) {
+        LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:[self sortablePodcastsWithLive:@[] silent:5 shift:0] defaults:nil];
+        [grid setValue:NSIndexSet.indexSet forKey:@"collapsedSections"];
+        [grid showCurrentContent];
+        [self expectGrid:grid sortedBy:LWActivityOrderLatest];
+
+        grid.sortOrder = (order + 1) % LWActivityOrderCount;
+        [self.manager takeFetchedObjects:[self sortablePodcastsWithLive:@[] silent:5 shift:2] error:nil];
+        [grid showCurrentContent];
+        grid.sortOrder = order;
+        [self expectGrid:grid sortedBy:order];
+
+        [self.manager takeFetchedObjects:[self sortablePodcastsWithLive:@[] silent:5 shift:1] error:nil];
+        [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:nil];
+        [self expectGrid:grid sortedBy:order];
+
+        [NSNotificationCenter.defaultCenter removeObserver:grid];
+        [self.manager takeFetchedObjects:@[] error:nil];
+    }
+}
+
+/// The first show starts and the last one ends under each order, alone and together with podcasts that pass each other.
+- (void)testShowsStartAndEndUnderEveryOrder {
+    for (NSInteger order = 0; order < LWActivityOrderCount; order++) {
+        LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:[self sortablePodcastsWithLive:@[] silent:5 shift:0] defaults:nil];
+        [grid setValue:NSIndexSet.indexSet forKey:@"collapsedSections"];
+        grid.sortOrder = order;
+        [grid showCurrentContent];
+        [self expectGrid:grid sortedBy:order];
+        NSArray *steps = @[ @[ @[ @"e000" ], @0 ], @[ @[], @0 ], @[ @[ @"s000" ], @2 ], @[ @[ @"s000", @"r000" ], @1 ], @[ @[ @"r000" ], @1 ], @[ @[], @3 ] ];
+        for (NSArray *step in steps) {
+            [self.manager takeFetchedObjects:[self sortablePodcastsWithLive:step[0] silent:5 shift:[step[1] integerValue]] error:nil];
+            [grid showCurrentContent];
+            [self expectGrid:grid sortedBy:order];
+        }
+        [NSNotificationCenter.defaultCenter removeObserver:grid];
+        [self.manager takeFetchedObjects:@[] error:nil];
+    }
+}
+
+/// An open panel closes before its podcast travels, and search results follow the order as well.
+- (void)testAnotherOrderClosesThePanelAndSortsTheSearch {
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:[self sortablePodcastsWithLive:@[] silent:5 shift:0] defaults:nil];
+    [self waitForGrid:grid toCount:@[ @0, @4, @4, @0 ]];
+    LWChannelGridFlowLayout *layout = (LWChannelGridFlowLayout *)grid.collectionView.collectionViewLayout;
+    [layout expandDetailViewAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:LWActivitySectionRecent] completion:nil];
+    XCTAssertNotNil(layout.selectedIndexPath);
+    grid.sortOrder = LWActivityOrderFollowers;
+    XCTAssertTrue([self waitUntil:^BOOL { return !layout.selectedIndexPath && !grid.isShowingAChange && [[grid.content.channels[@1].firstObject channelId] isEqual:@"r001"]; }]);
+
+    self.manager.searchTerm = @"s0";
+    [self waitForGrid:grid toCount:@[ @0, @0, @0, @5 ]];
+    [self expectGrid:grid sortedBy:LWActivityOrderFollowers];
+    grid.sortOrder = LWActivityOrderName;
+    [self expectGrid:grid sortedBy:LWActivityOrderName];
+}
+
+/// The toolbar and the View menu offer the same three orders. The favorites have none to choose.
+- (void)testTheToolbarAndTheMainMenuOfferTheOrders {
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
+    LWApplicationViewController *controller = [NSClassFromString(@"LWApplicationViewController") new];
+    controller.gridViewController = LWChannelGridViewController.new;
+    [controller setupNotifications];
+    NSArray *identifiers = [controller toolbarDefaultItemIdentifiers:nil];
+    XCTAssertEqual([identifiers indexOfObject:kLWSortOrderIdentifier], [identifiers indexOfObject:kLWChannelFilterIdentifier] + 1);
+
+    NSButton *button = (NSButton *)[controller toolbar:nil itemForItemIdentifier:kLWSortOrderIdentifier willBeInsertedIntoToolbar:YES].view;
+    NSMenu *main = [NSApp _viewSubmenu].submenu.itemArray.firstObject.submenu;
+    XCTAssertNotNil(button.image);
+    XCTAssertTrue(button.enabled);
+    XCTAssertEqualObjects(button.accessibilityLabel, NSLocalizedString(@"Sort By", nil));
+    XCTAssertEqualObjects([button.menu.itemArray valueForKey:@"title"], [main.itemArray valueForKey:@"title"]);
+    XCTAssertEqual(main.itemArray.count, 3u);
+    for (NSMenuItem *chosen in @[ button.menu.itemArray[2], main.itemArray[1], button.menu.itemArray[0] ]) {
+        [controller selectSortOrder:chosen];
+        XCTAssertEqual(controller.gridViewController.sortOrder, chosen.tag);
+        XCTAssertEqualObjects(button.accessibilityValue, chosen.title);
+        for (NSMenuItem *item in [button.menu.itemArray arrayByAddingObjectsFromArray:main.itemArray]) {
+            XCTAssertTrue([controller validateMenuItem:item]);
+            XCTAssertEqual(item.state, item.tag == chosen.tag ? NSControlStateValueOn : NSControlStateValueOff);
+        }
+    }
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
+    XCTAssertTrue([self waitUntil:^BOOL { return !button.enabled; }]);
+    XCTAssertFalse([controller validateMenuItem:main.itemArray[0]]);
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
+    XCTAssertTrue([self waitUntil:^BOOL { return button.enabled; }]);
+
+    NSBundle *german = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:@"de" ofType:@"lproj"]];
+    NSArray *keys = @[ @"Sort By", @"Latest Activity", @"Alphabetical", @"Followers" ];
+    NSArray *texts = @[ @"Sortieren nach", @"Aktualität", @"Alphabetisch", @"Follower" ];
+    for (NSUInteger index = 0; index < keys.count; index++) XCTAssertEqualObjects([german localizedStringForKey:keys[index] value:nil table:nil], texts[index]);
 }
 
 // MARK: - Item

@@ -329,6 +329,10 @@ static const CGFloat LWBadgeOverhang = 12;
 @property (nonatomic, copy, readonly) NSArray<LWChannel *> *rows;
 /// Activity sections the listener has collapsed. Only the complete catalog has any.
 @property (nonatomic, copy) NSIndexSet *collapsedSections;
+/// How the Podcasts tab sorts both of its segments. Favorites and Search keep the published order.
+@property (nonatomic) LWActivityOrder sortOrder;
+/// Opens the menu with the three orders. Only the Podcasts tab has it.
+@property (nonatomic, strong) UIBarButtonItem *sortButton;
 /// A detail page stays bound to its identifier even when the podcast moves out of the selected filter.
 @property (nonatomic, weak) LWPodcastDetailsViewController *details;
 /// A failed first attempt and a failed refresh use different views. Only a successful fetch resets this flag.
@@ -357,6 +361,7 @@ static const CGFloat LWBadgeOverhang = 12;
     _groups = @[@[]];
     _rows = @[];
     _collapsedSections = [LWActivitySections collapsedSectionsInDefaults:defaults];
+    _sortOrder = [LWActivitySections orderInDefaults:defaults];
     self.title = [NSBundle.mainBundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.navigationItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
@@ -480,8 +485,10 @@ static const CGFloat LWBadgeOverhang = 12;
     self.artworkRevision = page.artworkRevision;
     self.showsList = page.showsList;
     self.collapsedSections = page.collapsedSections;
+    self.sortOrder = page.sortOrder;
     if (!page.isViewLoaded) return;
     [self loadViewIfNeeded];
+    [self updateSortButton];
     self.filter.selectedSegmentIndex = page.filter.selectedSegmentIndex;
     self.searchField.text = page.searchField.text;
     [self renderFromTop:NO];
@@ -637,21 +644,26 @@ static const CGFloat LWBadgeOverhang = 12;
     self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
     /// UIKit keeps the first item at the trailing edge when the layout symbol changes.
     UIBarButtonItem *layoutButton = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(toggleLayout)];
+    NSMutableArray<UIBarButtonItem *> *items = @[layoutButton].mutableCopy;
+    if (self.catalogTab == LWCatalogTabPodcasts) {
+        self.sortButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.arrow.down"] menu:nil];
+        self.sortButton.accessibilityLabel = NSLocalizedString(@"Sort By", @"Opens the menu with the order of the podcasts");
+        [self updateSortButton];
+        [items addObject:self.sortButton];
+    }
     if (self.defaults) {
         /// Detached previews have no preferences store and must not write app defaults.
         UIBarButtonItem *settings = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"]
             style:UIBarButtonItemStylePlain target:self action:@selector(showSettings)];
         settings.accessibilityLabel = LWSettingsText(@"Settings", @"Settings sheet title");
-        NSMutableArray<UIBarButtonItem *> *items = @[layoutButton, settings].mutableCopy;
+        [items addObject:settings];
         if (self.account) {
             self.accountButton = [[UIBarButtonItem alloc] initWithImage:nil style:UIBarButtonItemStylePlain target:self action:@selector(showAccount)];
             [items addObject:self.accountButton];
             [self updateAccountButton];
         }
-        self.navigationItem.rightBarButtonItems = items;
-    } else {
-        self.navigationItem.rightBarButtonItem = layoutButton;
     }
+    self.navigationItem.rightBarButtonItems = items;
     [self updateLayoutButtonWithMotion:LWViewMotionNone];
     self.warning = [LWCatalogMessageView retryButtonWithTarget:self action:@selector(retryWarning)];
     if (@available(iOS 26.0, *)) {
@@ -725,6 +737,35 @@ static const CGFloat LWBadgeOverhang = 12;
     }
     [self registerForTraitChanges:@[UITraitPreferredContentSizeCategory.class] withAction:@selector(textSizeChanged)];
     [self renderFromTop:NO];
+}
+
+/// Checks the current order in the menu and names it for VoiceOver.
+- (void)updateSortButton {
+    NSArray<NSString *> *titles = @[NSLocalizedString(@"Latest Activity", @"Sorts the podcasts"), NSLocalizedString(@"Alphabetical", @"Sorts the podcasts"),
+                                    NSLocalizedString(@"Followers", @"Sorts the podcasts")];
+    /// The page owns the button, and the button owns the menu.
+    __weak typeof(self) weakSelf = self;
+    NSMutableArray<UIAction *> *actions = NSMutableArray.new;
+    for (NSInteger order = 0; order < LWActivityOrderCount; order++) {
+        UIAction *action = [UIAction actionWithTitle:titles[order] image:nil identifier:nil handler:^(UIAction *sender) { [weakSelf sortBy:order]; }];
+        action.state = order == self.sortOrder ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [actions addObject:action];
+    }
+    self.sortButton.menu = [UIMenu menuWithTitle:self.sortButton.accessibilityLabel ?: @"" image:nil identifier:nil
+                                         options:UIMenuOptionsSingleSelection children:actions];
+    self.sortButton.accessibilityValue = titles[self.sortOrder];
+}
+
+/**
+ Sorts both segments and begins at the start of the list, as every other deliberate change does.
+ @param order The listener's choice. The current one leaves the reading position alone.
+ */
+- (void)sortBy:(LWActivityOrder)order {
+    if (order == self.sortOrder) return;
+    self.sortOrder = order;
+    [LWActivitySections storeOrder:order inDefaults:self.defaults];
+    [self updateSortButton];
+    [self renderFromTop:YES];
 }
 
 /**
@@ -1079,7 +1120,7 @@ static const CGFloat LWBadgeOverhang = 12;
 - (void)renderFromTop:(BOOL)reset {
     /// `liveChannels` is `nil` until the first successful fetch, including when no one is streaming.
     BOOL loaded = self.catalog.liveChannels != nil;
-    /// The manager owns ordering and playability on both platforms.
+    /// The manager owns playability on both platforms, and the order of the favorites and the search results.
     NSSet *selection = self.catalogTab == LWCatalogTabFavorites ? self.favorites.channelIDs : nil;
     NSDictionary *sections = loaded ? [self.catalog channelsMatchingSearchTerm:self.searchField.text favoriteIDs:selection] : nil;
     NSArray *live = sections[@(LWChannelSectionLive)] ?: @[];
@@ -1089,7 +1130,10 @@ static const CGFloat LWBadgeOverhang = 12;
     NSString *total = loaded ? [[NSString alloc] initWithFormat:NSLocalizedString(@"All Podcasts (%ld)", @"Total enabled podcasts") locale:LWAppLanguage.locale, (long)all.count] : NSLocalizedString(@"All Podcasts", @"Complete catalog");
     /// Structural changes dissolve together. Frequent count updates stay local to the changed cells.
     NSArray<NSArray<LWChannel *> *> *groups = @[all];
-    if (self.filter) groups = self.filter.selectedSegmentIndex == LWCatalogScopeOnAir ? @[live] : [self activityGroupsOfCatalog:sections ?: @{}];
+    if (self.filter) {
+        groups = [self activityGroupsOfCatalog:sections ?: @{}];
+        if (self.filter.selectedSegmentIndex == LWCatalogScopeOnAir) groups = @[groups[LWActivitySectionOnAir]];
+    }
     /// A failed save takes precedence while both operations are waiting for retry.
     BOOL saveFailed = self.favorites.saveError != nil;
     BOOL hideWarning = !(loaded && (self.failed || saveFailed));
@@ -1153,9 +1197,9 @@ static const CGFloat LWBadgeOverhang = 12;
     ]];
 }
 
-/// Divides the complete catalog into the sections both apps share.
+/// Divides the complete catalog into the sections both apps share, in the chosen order.
 - (NSArray<NSArray<LWChannel *> *> *)activityGroupsOfCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog {
-    NSDictionary<NSNumber *, NSArray<LWChannel *> *> *sections = [LWActivitySections sectionsForCatalog:catalog now:NSDate.date];
+    NSDictionary<NSNumber *, NSArray<LWChannel *> *> *sections = [LWActivitySections sectionsForCatalog:catalog now:NSDate.date order:self.sortOrder];
     NSMutableArray *groups = NSMutableArray.new;
     for (NSInteger section = 0; section < LWActivitySectionCount; section++) [groups addObject:sections[@(section)]];
     return groups;

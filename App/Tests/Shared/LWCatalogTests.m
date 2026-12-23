@@ -1641,16 +1641,27 @@
 /**
  Divides the published catalog.
  @param now Moment the ages are measured from.
+ @param order The listener's choice.
  @returns The identifiers of each section in order.
  */
-- (NSArray<NSArray<NSString *> *> *)sectionsAt:(NSDate *)now {
-    NSDictionary *sections = [LWActivitySections sectionsForCatalog:[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil] now:now];
+- (NSArray<NSArray<NSString *> *> *)sectionsAt:(NSDate *)now by:(LWActivityOrder)order {
+    NSDictionary *sections = [LWActivitySections sectionsForCatalog:[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil]
+                                                                now:now order:order];
     XCTAssertEqual(sections.count, (NSUInteger)LWActivitySectionCount);
     NSMutableArray *identifiers = NSMutableArray.new;
     for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
         [identifiers addObject:[sections[@(section)] valueForKey:@"channelId"]];
     }
     return identifiers;
+}
+
+/**
+ Divides the published catalog in the order both apps start with.
+ @param now Moment the ages are measured from.
+ @returns The identifiers of each section in order.
+ */
+- (NSArray<NSArray<NSString *> *> *)sectionsAt:(NSDate *)now {
+    return [self sectionsAt:now by:LWActivityOrderLatest];
 }
 
 /// Exactly 30 and 365 days still belong to the younger section. On air wins over any date.
@@ -1665,8 +1676,8 @@
         [self podcast:@"Year" activity:ago(365 * day)], [self podcast:@"Over" activity:ago(365 * day + 1)],
         [self podcast:@"Month" activity:ago(30 * day)], [self podcast:@"Later" activity:ago(30 * day + 1)],
         [self podcast:@"Today" activity:ago(60)], [self podcast:@"Future" activity:ago(-5 * day)]]];
-    XCTAssertEqualObjects([self sectionsAt:now], (@[@[@"break", @"live"], @[@"future", @"today", @"month"],
-                                                   @[@"later", @"year"], @[@"alpha", @"over", @"zulu"]]));
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[@"live", @"break"], @[@"future", @"today", @"month"],
+                                                   @[@"later", @"year"], @[@"over", @"zulu", @"alpha"]]));
     XCTAssertEqualObjects([self sectionsAt:[now dateByAddingTimeInterval:2 * day]][LWActivitySectionRecent], (@[@"future", @"today"]));
 }
 
@@ -1773,6 +1784,85 @@
     [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
     [defaults setBool:YES forKey:@"LWShowsSilentPodcasts"];
     XCTAssertEqualObjects([LWActivitySections collapsedSectionsInDefaults:defaults], NSIndexSet.indexSet);
+}
+
+/// Podcasts without a date come last by activity, equal ones follow their name, and capitals and umlauts sort like the listener reads them.
+- (void)testEveryOrderSortsEverySection {
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+    NSMutableArray<PFObject *> *podcasts = NSMutableArray.new;
+    NSArray<NSNumber *> *ages = @[@1, @1, @100, @500];
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        NSDictionary<NSString *, NSArray<NSNumber *> *> *entries = @{@"Zulu": @[@0, @9], @"alpha": @[@2, @5], @"Ähre": @[@1, @5], @"bravo": @[@1, @20]};
+        for (NSString *name in entries) {
+            PFObject *object = [self podcast:[NSString stringWithFormat:@"%@ %ld", name, (long)section]
+                                       state:section == LWActivitySectionOnAir ? @"live" : @"offline" followers:entries[name][1].integerValue];
+            object[LWChannelFieldLastActivityAt] = [now dateByAddingTimeInterval:-86400.0 * (ages[section].integerValue + entries[name][0].integerValue)];
+            [podcasts addObject:object];
+        }
+    }
+    [podcasts addObject:[self podcast:@"Never" state:@"offline" followers:30]];
+    [podcasts addObject:[self podcast:@"early" state:@"offline" followers:0]];
+    [podcasts addObject:[self podcast:@"First" state:@"live" followers:30]];
+    [self publish:podcasts];
+
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *expected = @{
+        @(LWActivityOrderLatest): @[@"zulu", @"ähre", @"bravo", @"alpha"],
+        @(LWActivityOrderName): @[@"ähre", @"alpha", @"bravo", @"zulu"],
+        @(LWActivityOrderFollowers): @[@"bravo", @"zulu", @"ähre", @"alpha"]
+    };
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *live = @{
+        @(LWActivityOrderLatest): @[@"zulu 0", @"ähre 0", @"bravo 0", @"alpha 0", @"first"],
+        @(LWActivityOrderName): @[@"ähre 0", @"alpha 0", @"bravo 0", @"first", @"zulu 0"],
+        @(LWActivityOrderFollowers): @[@"first", @"bravo 0", @"zulu 0", @"ähre 0", @"alpha 0"]
+    };
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *silent = @{
+        @(LWActivityOrderLatest): @[@"zulu 3", @"ähre 3", @"bravo 3", @"alpha 3", @"early", @"never"],
+        @(LWActivityOrderName): @[@"ähre 3", @"alpha 3", @"bravo 3", @"early", @"never", @"zulu 3"],
+        @(LWActivityOrderFollowers): @[@"never", @"bravo 3", @"zulu 3", @"ähre 3", @"alpha 3", @"early"]
+    };
+    NSArray *published = [[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil][@(LWChannelSectionOffline)] valueForKey:@"channelId"];
+    for (NSNumber *order in expected) {
+        NSArray<NSArray<NSString *> *> *sections = [self sectionsAt:now by:order.integerValue];
+        XCTAssertEqualObjects(sections[LWActivitySectionOnAir], live[order]);
+        for (NSNumber *section in @[@(LWActivitySectionRecent), @(LWActivitySectionEarlier)]) {
+            NSMutableArray *names = NSMutableArray.new;
+            for (NSString *name in expected[order]) [names addObject:[NSString stringWithFormat:@"%@ %@", name, section]];
+            XCTAssertEqualObjects(sections[section.integerValue], names);
+        }
+        XCTAssertEqualObjects(sections[LWActivitySectionSilent], silent[order]);
+    }
+    XCTAssertEqualObjects([[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil][@(LWChannelSectionOffline)] valueForKey:@"channelId"], published);
+}
+
+/// A podcast with two registrations counts the followers of both, as the published order does.
+- (void)testCardSortsByTheFollowersOfAllItsRegistrations {
+    NSDate *now = NSDate.date, *activity = [now dateByAddingTimeInterval:-86400];
+    NSArray<PFObject *> *podcasts = @[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                                      [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:15],
+                                      [self podcast:@"Other" state:@"offline" followers:30]];
+    for (PFObject *podcast in podcasts) podcast[LWChannelFieldLastActivityAt] = activity;
+    [self publish:podcasts];
+    NSArray<NSString *> *recent = [self sectionsAt:now by:LWActivityOrderFollowers][LWActivitySectionRecent];
+    XCTAssertEqualObjects(recent, (@[@"a", @"other"]));
+    XCTAssertEqualObjects(recent, [[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil][@(LWChannelSectionOffline)] valueForKey:@"channelId"]);
+}
+
+/// Both apps start with the latest activity and return to it when the stored value means nothing.
+- (void)testChosenOrderSurvivesTheNextLaunch {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    LWActivityOrder (^stored)(void) = ^{ return [LWActivitySections orderInDefaults:[[NSUserDefaults alloc] initWithSuiteName:suite]]; };
+    XCTAssertEqual(stored(), LWActivityOrderLatest);
+    XCTAssertEqual([LWActivitySections orderInDefaults:nil], LWActivityOrderLatest);
+    for (NSNumber *order in @[@(LWActivityOrderFollowers), @(LWActivityOrderName), @(LWActivityOrderLatest)]) {
+        [LWActivitySections storeOrder:order.integerValue inDefaults:defaults];
+        XCTAssertEqual(stored(), order.integerValue);
+    }
+    for (id value in @[@(LWActivityOrderCount), @-1, @"followers", @[@1]]) {
+        [defaults setObject:value forKey:@"LWCatalogOrder"];
+        XCTAssertEqual(stored(), LWActivityOrderLatest);
+    }
 }
 
 @end

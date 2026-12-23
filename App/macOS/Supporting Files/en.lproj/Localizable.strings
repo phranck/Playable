@@ -615,3 +615,15 @@
 
 /* About panel: button that goes back from the acknowledgements */
 "Back" = "Back";
+
+/* Toolbar label and menu title, the order of the podcasts */
+"Sort By" = "Sort By";
+
+/* Sorts the podcasts */
+"Latest Activity" = "Latest Activity";
+
+/* Sorts the podcasts */
+"Alphabetical" = "Alphabetical";
+
+/* Sorts the podcasts */
+"Followers" = "Followers";

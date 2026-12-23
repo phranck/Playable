@@ -309,5 +309,6 @@ NSString *const kUserInfoReplacedChannelKey                = @"replacedChannel";
 
 // main window toolbar item identifiers
 NSString *const kLWChannelFilterIdentifier      = @"ChannelFilterIdentifier";
+NSString *const kLWSortOrderIdentifier          = @"SortOrderIdentifier";
 NSString *const kLWToolbarSearchFieldIdentifier = @"ToolbarSearchFieldIdentifier";
 NSString *const kLWToolbarLoginButtonIdentifier = @"ToolbarLoginButtonIdentifier";

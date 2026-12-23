@@ -432,11 +432,11 @@ static const NSUInteger LWPreviewCount = 8;
     UITabBarController *tabs = root.catalogTabs;
     XCTAssertEqual(tabs.viewControllers.count, 3U);
     for (UINavigationController *stack in tabs.viewControllers) {
-        /// The first trailing action reflects the current layout. The other presents settings.
+        /// The first trailing action reflects the current layout, the last presents settings. Only the Podcasts tab sorts.
         LWCatalogViewController *page = (LWCatalogViewController *)stack.topViewController;
         [page loadViewIfNeeded];
         NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
-        XCTAssertEqual(buttons.count, 2U);
+        XCTAssertEqual(buttons.count, stack == tabs.viewControllers.firstObject ? 3U : 2U);
         XCTAssertEqual(buttons.firstObject.action, @selector(toggleLayout));
         XCTAssertEqual(buttons.lastObject.target, page);
         XCTAssertEqual(buttons.lastObject.action, @selector(showSettings));
@@ -468,7 +468,7 @@ static const NSUInteger LWPreviewCount = 8;
         [page loadViewIfNeeded];
         /// UIKit places the last trailing item to the left of the gear.
         NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
-        XCTAssertEqual(buttons.count, 3U);
+        XCTAssertEqual(buttons.count, stack == tabs.viewControllers.firstObject ? 4U : 3U);
         XCTAssertEqual(buttons.lastObject.target, page);
         XCTAssertEqual(buttons.lastObject.action, @selector(showAccount));
         XCTAssertNotNil(buttons.lastObject.image);

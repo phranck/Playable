@@ -85,6 +85,8 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) LWCatalogMessageView *message;
 @property (nonatomic, readonly) NSArray<LWChannel *> *rows;
 @property (nonatomic, readonly) NSArray<NSArray<LWChannel *> *> *groups;
+/// Set before the view loads. The preview podcasts have no activity dates, and most tests rely on their followers.
+@property (nonatomic) LWActivityOrder sortOrder;
 /// Exercise every motion policy without a window.
 - (void)toggleSection:(LWActivitySection)section withMotion:(LWViewMotion)motion;
 - (NSIndexPath *)indexPathOfChannel:(LWChannel *)channel;
@@ -285,6 +287,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 /// The same dimensions and display scale as mockup 01b, with navigation and accessory space omitted.
 - (LWCatalogViewController *)catalog:(NSString *)mode {
     LWCatalogViewController *page = [LWCatalogViewController previewForMode:mode];
+    page.sortOrder = LWActivityOrderFollowers;
     page.view.frame = CGRectMake(0, 0, 393, 540);
     page.view.traitOverrides.displayScale = 3;
     page.view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryLarge;
@@ -334,7 +337,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 /// The two sorted groups flow across a row without leaving a gap after the fifth live item.
 - (void)testThreeColumnsAndSharedOrderWithAnOddLiveCount {
     LWCatalogViewController *page = [self catalog:@"grid"];
-    XCTAssertEqualObjects([page.rows valueForKey:@"channelId"], (@[@"bravo", @"charlie", @"echo", @"golf", @"alpha", @"delta", @"foxtrot", @"zebra"]));
+    XCTAssertEqualObjects([page.rows valueForKey:@"channelId"], (@[@"bravo", @"charlie", @"echo", @"golf", @"alpha", @"foxtrot", @"delta", @"zebra"]));
     XCTAssertTrue([[page.filter titleForSegmentAtIndex:1] containsString:@"(8)"]);
     [self selectLive:page];
     XCTAssertEqual(page.grid.numberOfSections, 1);
@@ -579,6 +582,119 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     }
 }
 
+/**
+ Builds the dated catalog so that every order sorts it differently.
+ @param live Names on air in addition to the first three.
+ @param shift Moves activity and followers on by this many places, as a server update would.
+ */
+- (NSArray<PFObject *> *)sortablePodcastsWithLive:(NSArray<NSString *> *)live shift:(NSInteger)shift {
+    NSArray<PFObject *> *podcasts = [self datedPodcastsWithLive:live];
+    NSArray<NSNumber *> *ages = @[@0, @1, @90, @800];
+    for (NSUInteger index = 0; index < podcasts.count; index++) {
+        NSInteger section = index < 3 ? 0 : (NSInteger)(index - 3) / 12 + 1, count = section ? 12 : 3, item = section ? (NSInteger)(index - 3) % 12 : (NSInteger)index;
+        podcasts[index][LWChannelFieldFollowerCount] = @((item * 5 + shift) % count);
+        podcasts[index][LWChannelFieldLastActivityAt] = [NSDate dateWithTimeIntervalSinceNow:-86400 * ages[section].doubleValue - 60.0 * ((count - item + shift) % count)];
+    }
+    return podcasts;
+}
+
+/// Compares the groups, the flat rows and the counts UIKit holds with the shared order.
+- (void)expectPage:(LWCatalogViewController *)page sortedBy:(LWActivityOrder)order {
+    [page.view layoutIfNeeded];
+    NSDictionary *sections = [LWActivitySections sectionsForCatalog:[page.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil] now:NSDate.date order:order];
+    BOOL flat = page.filter.selectedSegmentIndex == 0;
+    XCTAssertEqual(page.groups.count, flat ? 1u : 4u);
+    for (NSUInteger section = 0; section < page.groups.count; section++) {
+        XCTAssertEqualObjects([page.groups[section] valueForKey:@"channelId"], [sections[@(section)] valueForKey:@"channelId"]);
+        XCTAssertEqual([page.grid numberOfItemsInSection:section], (NSInteger)page.groups[section].count);
+    }
+}
+
+- (UIBarButtonItem *)sortButtonOf:(LWCatalogViewController *)page {
+    return page.navigationItem.rightBarButtonItems.count > 1 ? page.navigationItem.rightBarButtonItems[1] : nil;
+}
+
+/// The menu sorts both segments, starts at the top, and the next launch and the next language keep the choice.
+- (void)testTheMenuSortsBothSegmentsAndIsRemembered {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    LWCatalogViewController *page = [self datedPageWithDefaults:defaults];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
+    [page.catalog takeFetchedObjects:[self sortablePodcastsWithLive:@[] shift:0] error:nil];
+    [self expectPage:page sortedBy:LWActivityOrderLatest];
+    XCTAssertGreaterThan([self sortButtonOf:page].accessibilityLabel.length, 0u);
+
+    for (NSNumber *order in @[@(LWActivityOrderName), @(LWActivityOrderFollowers), @(LWActivityOrderLatest), @(LWActivityOrderFollowers)]) {
+        LWScroll(page, 900);
+        [page.grid.delegate scrollViewWillBeginDragging:page.grid];
+        UIMenu *menu = [self sortButtonOf:page].menu;
+        XCTAssertTrue(menu.options & UIMenuOptionsSingleSelection);
+        XCTAssertEqual(menu.children.count, 3u);
+        [(UIAction *)menu.children[order.unsignedIntegerValue] performWithSender:nil target:nil];
+        [self expectPage:page sortedBy:order.integerValue];
+        XCTAssertEqualWithAccuracy(page.grid.contentOffset.y, -page.grid.adjustedContentInset.top, 0.5);
+        XCTAssertEqual([LWActivitySections orderInDefaults:defaults], order.integerValue);
+        for (UIAction *action in [self sortButtonOf:page].menu.children) {
+            BOOL chosen = action == [self sortButtonOf:page].menu.children[order.unsignedIntegerValue];
+            XCTAssertEqual(action.state, chosen ? UIMenuElementStateOn : UIMenuElementStateOff);
+            if (chosen) XCTAssertEqualObjects([self sortButtonOf:page].accessibilityValue, action.title);
+        }
+        [self selectLive:page];
+        [self expectPage:page sortedBy:order.integerValue];
+        page.filter.selectedSegmentIndex = 1;
+        [self activate:page.filter page:page event:UIControlEventValueChanged];
+    }
+
+    /// The current choice again leaves the reading position alone.
+    LWScroll(page, 900);
+    CGFloat offset = page.grid.contentOffset.y;
+    [(UIAction *)[self sortButtonOf:page].menu.children[LWActivityOrderFollowers] performWithSender:nil target:nil];
+    XCTAssertEqual(page.grid.contentOffset.y, offset);
+
+    XCTAssertEqualObjects([self sortButtonOf:[self datedPageWithDefaults:defaults]].accessibilityValue, [self sortButtonOf:page].accessibilityValue);
+    LWCatalogViewController *next = [[LWCatalogViewController alloc] initWithCatalog:page.catalog userManager:page.users defaults:nil refresh:^{}];
+    next.view.frame = page.view.frame;
+    [next adoptStateOfPage:page];
+    [self expectPage:next sortedBy:LWActivityOrderFollowers];
+    XCTAssertEqual(((UIAction *)[self sortButtonOf:next].menu.children[LWActivityOrderFollowers]).state, UIMenuElementStateOn);
+}
+
+/// Shows start and end, and the server changes activity and followers, whichever order is chosen.
+- (void)testServerUpdatesAreSafeUnderEveryOrder {
+    for (NSInteger order = 0; order < LWActivityOrderCount; order++) {
+        LWCatalogViewController *page = [self datedPageWithDefaults:nil];
+        [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
+        [(UIAction *)[self sortButtonOf:page].menu.children[order] performWithSender:nil target:nil];
+        NSArray *steps = @[@[@[], @0], @[@[], @5], @[@[@"e03"], @5], @[@[@"e03", @"s01", @"r02"], @2], @[@[@"s01"], @2], @[@[], @7]];
+        for (NSArray *step in steps) {
+            [page.catalog takeFetchedObjects:[self sortablePodcastsWithLive:step[0] shift:[step[1] integerValue]] error:nil];
+            [self expectPage:page sortedBy:order];
+        }
+    }
+}
+
+/// Favorites and Search keep the published order and offer no other.
+- (void)testOnlyThePodcastsTabCanBeSorted {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    [LWActivitySections storeOrder:LWActivityOrderName inDefaults:defaults];
+    LWCatalogViewController *page = [self datedPageWithDefaults:defaults];
+    [page.catalog takeFetchedObjects:[self sortablePodcastsWithLive:@[] shift:0] error:nil];
+    UITabBarController *tabs = page.catalogTabs;
+    for (NSUInteger tab = 1; tab < 3; tab++) {
+        LWCatalogViewController *other = (LWCatalogViewController *)((UINavigationController *)tabs.viewControllers[tab]).viewControllers.firstObject;
+        other.view.frame = page.view.frame;
+        [other.view layoutIfNeeded];
+        for (UIBarButtonItem *item in other.navigationItem.rightBarButtonItems) XCTAssertNil(item.menu);
+        if (tab == 1) continue;
+        NSDictionary *catalog = [page.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil];
+        NSArray *published = [[catalog[@(LWChannelSectionLive)] arrayByAddingObjectsFromArray:catalog[@(LWChannelSectionOffline)]] valueForKey:@"channelId"];
+        XCTAssertEqualObjects([other.rows valueForKey:@"channelId"], published);
+    }
+}
+
 /// A new language replaces the page. Without stored defaults it still opens the same section.
 - (void)testTheNextLanguageKeepsTheOpenSection {
     LWCatalogViewController *page = [self datedPageWithDefaults:nil];
@@ -589,7 +705,8 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [next.view layoutIfNeeded];
     XCTAssertEqualObjects([self itemCountsOnPage:next], (@[@3, @12, @12, @12]));
 
-    NSArray *titles = @[@"On Air Now", @"Recently on Air", @"A While Ago", @"Silent for over a Year", @"Last activity", @"last 30 days", @"30 days to 1 year"];
+    NSArray *titles = @[@"On Air Now", @"Recently on Air", @"A While Ago", @"Silent for over a Year", @"Last activity", @"last 30 days", @"30 days to 1 year",
+                        @"Sort By", @"Latest Activity", @"Alphabetical", @"Followers"];
     for (NSString *language in @[@"de", @"es", @"fr", @"tr"]) {
         NSBundle *strings = [NSBundle bundleWithPath:[[NSBundle bundleForClass:LWCatalogViewController.class] pathForResource:language ofType:@"lproj"]];
         XCTAssertNotNil(strings, @"%@", language);
@@ -1400,9 +1517,11 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     LWBroadcastCatalog *catalog = [[LWBroadcastCatalog alloc] initSingleton];
     catalog.users = fixture.users;
     [catalog takeFetchedObjects:[fixture.rows valueForKey:@"parseObject"] error:nil];
-    return [[LWCatalogViewController alloc] initWithCatalog:catalog userManager:fixture.users defaults:nil refresh:^{
+    LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:catalog userManager:fixture.users defaults:nil refresh:^{
         XCTFail(@"Rendering a state change must not request the catalog.");
     }];
+    page.sortOrder = LWActivityOrderFollowers;
+    return page;
 }
 
 /// The original Parse object still says live. Every tab must show and announce the offline presentation.
@@ -1723,6 +1842,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     LWCatalogViewController *page = [[LWCatalogViewController alloc] initWithCatalog:fixture.catalog userManager:users defaults:nil refresh:^{
         XCTFail(@"Player and favorite actions must never fetch the catalog.");
     }];
+    page.sortOrder = LWActivityOrderFollowers;
     LWLivePlayer *player = [self offlinePlayerForPage:page];
     UITabBarController *tabs = [page catalogTabsWithPlayer:player];
     UINavigationController *stack = (UINavigationController *)tabs.viewControllers.firstObject;
@@ -1795,6 +1915,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 - (void)testXRPlayerInsetsKeepLastRowAboveTabBarAndRestoreOnStop {
     /// Both layouts use the same viewport and the same attached accessory.
     LWCatalogViewController *page = [LWCatalogViewController previewForMode:@"grid"];
+    page.sortOrder = LWActivityOrderFollowers;
     LWLivePlayer *player = [self offlinePlayerForPage:page];
     UITabBarController *tabs = [page catalogTabsWithPlayer:player];
     UIWindow *host = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 414, 896)];

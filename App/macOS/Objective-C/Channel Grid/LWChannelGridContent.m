@@ -5,7 +5,6 @@
 //
 
 #import "LWChannelGridContent.h"
-#import "LWActivitySections.h"
 #import "LWChannel.h"
 
 @interface LWChannelGridContent ()
@@ -45,8 +44,9 @@
 + (instancetype)contentByActivityWithCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog
                                          now:(NSDate *)now
                                    searching:(BOOL)searching
-                           collapsedSections:(NSIndexSet *)collapsedSections {
-    NSMutableDictionary<NSNumber *, NSArray<LWChannel *> *> *sections = [[LWActivitySections sectionsForCatalog:catalog now:now] mutableCopy];
+                           collapsedSections:(NSIndexSet *)collapsedSections
+                                       order:(LWActivityOrder)order {
+    NSMutableDictionary<NSNumber *, NSArray<LWChannel *> *> *sections = [[LWActivitySections sectionsForCatalog:catalog now:now order:order] mutableCopy];
     let hiddenCounts = [NSMutableDictionary<NSNumber *, NSNumber *> dictionary];
     if (!searching) {
         [collapsedSections enumerateIndexesUsingBlock:^(NSUInteger section, BOOL *stop) {
@@ -83,6 +83,21 @@
                               groupedByActivity:self.groupedByActivity
                                     collapsible:self.collapsible
                                    hiddenCounts:hiddenCounts];
+}
+
+- (BOOL)keepsOrderInContent:(LWChannelGridContent *)updated {
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        let before = [NSMutableOrderedSet<LWChannel *> orderedSetWithArray:self.channels[@(section)]];
+        let after  = [NSMutableOrderedSet<LWChannel *> orderedSetWithArray:updated.channels[@(section)]];
+        let staying = [before copy];
+        [before intersectOrderedSet:after];
+        [after intersectOrderedSet:staying];
+        if (![before isEqualToOrderedSet:after]) {
+            return NO;
+        }
+    }
+
+    return YES;
 }
 
 // Both lists are read by identifier, which is what makes two channels the same podcast. Expanding a

@@ -322,5 +322,6 @@ FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 
 // main window toolbar item identifiers
 FOUNDATION_EXPORT NSString *const kLWChannelFilterIdentifier;
+FOUNDATION_EXPORT NSString *const kLWSortOrderIdentifier;
 FOUNDATION_EXPORT NSString *const kLWToolbarSearchFieldIdentifier;
 FOUNDATION_EXPORT NSString *const kLWToolbarLoginButtonIdentifier;

@@ -6,6 +6,7 @@
 #import "NSApplication+MainMenu.h"
 #import "NSApplication+Tools.h"
 #import "LWApplicationDelegate.h"
+#import "LWApplicationViewController.h"
 #import "NSBundle+Localization.h"
 
 // The generated header exposes the Swift controller for the About panel to Objective-C.
@@ -149,6 +150,12 @@
     // Build submenu
     let localizedMenuString = [NSBundle localizedMenuStringForKey:@"View"];
     let menu = [[NSMenu alloc] initWithTitle:localizedMenuString];
+
+    // Answered by LWApplicationViewController through the responder chain, as Find is.
+    let sortMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Sort By", @"Toolbar label and menu title, the order of the podcasts") action:NULL keyEquivalent:@""];
+    sortMenuItem.submenu = [[NSMenu alloc] initWithTitle:sortMenuItem.title];
+    sortMenuItem.submenu.itemArray = [LWApplicationViewController sortOrderMenuItemsWithTarget:nil];
+    [menu addItem:NSMenuItem.separatorItem];
 
     let fullScreenMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Enter Full Screen", @"Main Menu Item Title") action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
     fullScreenMenuItem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;

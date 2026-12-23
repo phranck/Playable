@@ -582,3 +582,15 @@
 
 /* About panel: button that goes back from the acknowledgements */
 "Back" = "Zurück";
+
+/* Toolbar label and menu title, the order of the podcasts */
+"Sort By" = "Sortieren nach";
+
+/* Sorts the podcasts */
+"Latest Activity" = "Aktualität";
+
+/* Sorts the podcasts */
+"Alphabetical" = "Alphabetisch";
+
+/* Sorts the podcasts */
+"Followers" = "Follower";

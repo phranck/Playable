@@ -6,6 +6,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "LWActivitySections.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -51,12 +52,14 @@ typedef void(^LWChannelGridContentDifference)(NSSet<NSIndexPath *> *itemsToDelet
  @param now               The moment activity is measured from.
  @param searching         Whether a search narrowed the catalog, which expands every section.
  @param collapsedSections The values of `LWActivitySection` that are collapsed outside a search.
+ @param order             How the podcasts of every section are sorted, in a search as well.
  @return The sections of `LWActivitySections`.
  */
 + (instancetype)contentByActivityWithCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog
                                          now:(NSDate *)now
                                    searching:(BOOL)searching
-                           collapsedSections:(NSIndexSet *)collapsedSections;
+                           collapsedSections:(NSIndexSet *)collapsedSections
+                                       order:(LWActivityOrder)order;
 
 - (instancetype)init NS_UNAVAILABLE;
 
@@ -71,6 +74,9 @@ typedef void(^LWChannelGridContentDifference)(NSSet<NSIndexPath *> *itemsToDelet
 
 /// The same content whilst nothing is live, for the step in which a podcast has left one section and not yet reached the other.
 - (instancetype)contentWithoutLiveChannels;
+
+/// Whether the podcasts that stay in their section follow each other as before, whatever arrives or leaves between them.
+- (BOOL)keepsOrderInContent:(LWChannelGridContent *)updated;
 
 /// Works out what a batch update has to be told to get from this content to another.
 - (void)compareWithContent:(LWChannelGridContent *)updated completion:(NS_NOESCAPE LWChannelGridContentDifference)completion;
