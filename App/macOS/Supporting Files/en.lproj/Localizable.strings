@@ -334,7 +334,7 @@
 
 /* Parse Push Notifications */
 "channel_state_title_live" = "New Live Stream";
-"channel_state_message_live" = "“%@” has started live stream.";
+"channel_state_message_live" = "“%@” is now live.";
 "channel_state_title_preshow" = "New Preshow";
 "channel_state_message_preshow" = "“%@” has started preshow.";
 
