@@ -459,7 +459,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” has started live stream."
+            "value" : "“%@” is now live."
           }
         },
         "es" : {
