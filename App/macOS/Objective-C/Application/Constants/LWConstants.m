@@ -4,7 +4,7 @@
 //
 
 #import "LWConstants.h"
-#import "Podlive-Swift.h"
+#import "PlayableMac-Swift.h"
 
 // A squircle keeps this share of its shorter edge as its corner, which is close to what macOS uses for
 // an application icon and reads the same whatever size it is drawn at.

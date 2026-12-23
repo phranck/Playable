@@ -24,7 +24,7 @@ prepare_staging_sources "$work" "$configuration" iOS/Info.plist
 "$root/Scripts/render-app-icons.sh" "$work/App/iOS/AppIcons"
 
 # Set ALLOW_PROVISIONING_UPDATES=1 once after a capability changed, so Xcode may update the developer account.
-xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$work/App/Podlive.xcodeproj" -scheme Playable -configuration "$build_configuration" \
+xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$work/App/Playable.xcodeproj" -scheme Playable -configuration "$build_configuration" \
     -destination 'generic/platform=iOS' -derivedDataPath "$work/DerivedData" \
     -clonedSourcePackagesDirPath "${SOURCE_PACKAGES_DIR:-$root/.build/SourcePackages}" \
     -disableAutomaticPackageResolution -skipPackageUpdates \

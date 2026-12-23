@@ -8,7 +8,7 @@
 import CoreGraphics
 import XCTest
 
-@testable import Podlive
+@testable import PlayableMac
 
 /**
  `CoverTransparency` against covers drawn here.

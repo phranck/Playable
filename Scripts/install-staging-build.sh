@@ -33,7 +33,7 @@ trap 'rm -rf "$work"' EXIT
 prepare_staging_sources "$work" "$configuration" "macOS/Supporting Files/Podlive-Info.plist"
 
 # Set ALLOW_PROVISIONING_UPDATES=1 once for a new identifier or capability, so Xcode may update the developer account.
-xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$work/App/Podlive.xcodeproj" -scheme Podlive -configuration Release \
+xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$work/App/Playable.xcodeproj" -scheme PlayableMac -configuration Release \
     -destination 'generic/platform=macOS' -derivedDataPath "$work/DerivedData" \
     -clonedSourcePackagesDirPath "${SOURCE_PACKAGES_DIR:-$root/.build/SourcePackages}" \
     -disableAutomaticPackageResolution -skipPackageUpdates \

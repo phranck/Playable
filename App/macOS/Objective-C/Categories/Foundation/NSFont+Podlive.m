@@ -4,7 +4,7 @@
 //
 
 #import "NSFont+Podlive.h"
-#import "Podlive-Swift.h"
+#import "PlayableMac-Swift.h"
 
 // Both languages use the font names defined in `PodliveFont.swift`.
 

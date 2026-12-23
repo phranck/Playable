@@ -248,7 +248,7 @@
 			containerPortal = FDF6427D1E5CC4870005EA72 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = FD4BF7E01EDC1E9B00BC15E9;
-			remoteInfo = Podlive;
+			remoteInfo = PlayableMac;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -330,7 +330,6 @@
 		4B744150989E414D1893B8B8 /* metamacros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = metamacros.h; sourceTree = "<group>"; };
 		4D08A281F2A9EF2FAAD5BE12 /* LWPlayerAirPlayControl.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPlayerAirPlayControl.h; sourceTree = "<group>"; };
 		533CCE39E685366D560BF093 /* LWBackendSwitch.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWBackendSwitch.m; sourceTree = "<group>"; };
-		5899B2BAB773C17958563859 /* PodliveNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodliveNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A672D8BB439276259BD63A3 /* LWStatusMenuPanel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuPanel.h; sourceTree = "<group>"; };
 		5CD39D710C4D848ED92B23B4 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		60483580395F805CD07D37F6 /* LWPreferencesAppearance.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPreferencesAppearance.h; sourceTree = "<group>"; };
@@ -376,7 +375,7 @@
 		C3E801BE11B519A613746B22 /* LWSpectrumView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = LWSpectrumView.m; path = "Player Views/LWSpectrumView.m"; sourceTree = "<group>"; };
 		C81DE46A4B1305FEA03BC375 /* LWStatusMenuPanel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuPanel.m; sourceTree = "<group>"; };
 		CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWChannelManagerTests.m; sourceTree = "<group>"; };
-		CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PodliveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CECFE4AF6BEBDDE1768D0853 /* PlayableMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PlayableMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D437337FD2481A4874AD9AF2 /* LWStatusMenuPlayerRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuPlayerRow.h; sourceTree = "<group>"; };
 		D48B21C6039A4E75B71CA204 /* AboutNoticesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutNoticesTests.swift; sourceTree = "<group>"; };
 		D6254E5171AC4D31DD479254 /* AboutWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutWindowController.swift; sourceTree = "<group>"; };
@@ -1283,8 +1282,7 @@
 			isa = PBXGroup;
 			children = (
 				FD4BF8241EDC1E9B00BC15E9 /* Playable.app */,
-				5899B2BAB773C17958563859 /* PodliveNotificationService.appex */,
-				CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */,
+				CECFE4AF6BEBDDE1768D0853 /* PlayableMacTests.xctest */,
 				FD888A6B30D9E662000F2225 /* Playable.app */,
 				191000000000000000000002 /* PlayableLiveActivity.appex */,
 				172000000000000000000002 /* PlayableNotificationService.appex */,
@@ -1438,9 +1436,9 @@
 			productReference = 172000000000000000000002 /* PlayableNotificationService.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		B6AA36690EB69A87BFDC9FF1 /* PodliveTests */ = {
+		B6AA36690EB69A87BFDC9FF1 /* PlayableMacTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 8677E422D6182F953F3C6193 /* Build configuration list for PBXNativeTarget "PodliveTests" */;
+			buildConfigurationList = 8677E422D6182F953F3C6193 /* Build configuration list for PBXNativeTarget "PlayableMacTests" */;
 			buildPhases = (
 				8493C218D1D9B7BAA8B55E61 /* Sources */,
 				C02D17525BD6FAC8B476BA76 /* Frameworks */,
@@ -1454,14 +1452,14 @@
 			fileSystemSynchronizedGroups = (
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
-			name = PodliveTests;
-			productName = PodliveTests;
-			productReference = CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */;
+			name = PlayableMacTests;
+			productName = PlayableMacTests;
+			productReference = CECFE4AF6BEBDDE1768D0853 /* PlayableMacTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		FD4BF7E01EDC1E9B00BC15E9 /* Podlive */ = {
+		FD4BF7E01EDC1E9B00BC15E9 /* PlayableMac */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = FD4BF8211EDC1E9B00BC15E9 /* Build configuration list for PBXNativeTarget "Podlive" */;
+			buildConfigurationList = FD4BF8211EDC1E9B00BC15E9 /* Build configuration list for PBXNativeTarget "PlayableMac" */;
 			buildPhases = (
 				FD4BF7E51EDC1E9B00BC15E9 /* Sources */,
 				FD4BF80A1EDC1E9B00BC15E9 /* Frameworks */,
@@ -1471,12 +1469,12 @@
 			);
 			dependencies = (
 			);
-			name = Podlive;
+			name = PlayableMac;
 			packageProductDependencies = (
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 				A77A59562F5E242B625EBD33 /* CAirplayKit */,
 			);
-			productName = Podlive;
+			productName = PlayableMac;
 			productReference = FD4BF8241EDC1E9B00BC15E9 /* Playable.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -1564,7 +1562,7 @@
 					};
 				};
 			};
-			buildConfigurationList = FDF642801E5CC4870005EA72 /* Build configuration list for PBXProject "Podlive" */;
+			buildConfigurationList = FDF642801E5CC4870005EA72 /* Build configuration list for PBXProject "Playable" */;
 			compatibilityVersion = "Xcode 8.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -1585,8 +1583,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				FD4BF7E01EDC1E9B00BC15E9 /* Podlive */,
-				B6AA36690EB69A87BFDC9FF1 /* PodliveTests */,
+				FD4BF7E01EDC1E9B00BC15E9 /* PlayableMac */,
+				B6AA36690EB69A87BFDC9FF1 /* PlayableMacTests */,
 				FD888A6A30D9E662000F2225 /* Playable */,
 				191000000000000000000004 /* PlayableLiveActivity */,
 				172000000000000000000004 /* PlayableNotificationService */,
@@ -1894,8 +1892,8 @@
 /* Begin PBXTargetDependency section */
 		0461E28BFBC4E25A953F3AC5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			name = Podlive;
-			target = FD4BF7E01EDC1E9B00BC15E9 /* Podlive */;
+			name = PlayableMac;
+			target = FD4BF7E01EDC1E9B00BC15E9 /* PlayableMac */;
 			targetProxy = E07FDF5A1C563983AE2FEF8F /* PBXContainerItemProxy */;
 		};
 		191000000000000000000018 /* PBXTargetDependency */ = {
@@ -1965,7 +1963,7 @@
 					"$(SRCROOT)/macOS/Objective-C/**",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cocoanaut.PodliveTests;
+				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableMacTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
@@ -1988,7 +1986,7 @@
 					"$(SRCROOT)/macOS/Objective-C/**",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cocoanaut.PodliveTests;
+				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableMacTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_VERSION = 6.0;
@@ -2057,7 +2055,7 @@
 					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER)";
-				PRODUCT_MODULE_NAME = Podlive;
+				PRODUCT_MODULE_NAME = PlayableMac;
 				PRODUCT_NAME = Playable;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2132,7 +2130,7 @@
 					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER)";
-				PRODUCT_MODULE_NAME = Podlive;
+				PRODUCT_MODULE_NAME = PlayableMac;
 				PRODUCT_NAME = Playable;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2548,7 +2546,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		8677E422D6182F953F3C6193 /* Build configuration list for PBXNativeTarget "PodliveTests" */ = {
+		8677E422D6182F953F3C6193 /* Build configuration list for PBXNativeTarget "PlayableMacTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				27905DE7675E90237113BC96 /* Release */,
@@ -2557,7 +2555,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		FD4BF8211EDC1E9B00BC15E9 /* Build configuration list for PBXNativeTarget "Podlive" */ = {
+		FD4BF8211EDC1E9B00BC15E9 /* Build configuration list for PBXNativeTarget "PlayableMac" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				FD4BF8221EDC1E9B00BC15E9 /* Debug */,
@@ -2584,7 +2582,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		FDF642801E5CC4870005EA72 /* Build configuration list for PBXProject "Podlive" */ = {
+		FDF642801E5CC4870005EA72 /* Build configuration list for PBXProject "Playable" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				FDF642941E5CC4870005EA72 /* Debug */,

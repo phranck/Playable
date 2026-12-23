@@ -14,7 +14,7 @@ import SwiftUI
  Objective-C side answers `NSFont+Podlive.m` from them rather than keeping a second copy of the same
  three strings, which is why this class is visible over there at all.
  */
-/// `public` is what puts a type into `Podlive-Swift.h`, so in this folder it means exactly one thing:
+/// `public` is what puts a type into `PlayableMac-Swift.h`, so in this folder it means exactly one thing:
 /// the Objective-C half reaches this. Everything it does not reach stays internal.
 @objc(LWPodliveFont)
 public final class PodliveFont: NSObject {

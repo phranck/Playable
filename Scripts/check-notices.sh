@@ -23,9 +23,9 @@ set -euo pipefail
 # Resolve paths from the script so callers can run the check from any directory.
 REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPOSITORY_ROOT
-readonly PROJECT_FILE="${REPOSITORY_ROOT}/App/Podlive.xcodeproj/project.pbxproj"
+readonly PROJECT_FILE="${REPOSITORY_ROOT}/App/Playable.xcodeproj/project.pbxproj"
 readonly REFERENCE_NOTICE="${REPOSITORY_ROOT}/Scripts/airplaykit-notice.txt"
-readonly RESOLVED_FILE="${REPOSITORY_ROOT}/App/Podlive.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+readonly RESOLVED_FILE="${REPOSITORY_ROOT}/App/Playable.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 readonly RELEASE_FILE="${REPOSITORY_ROOT}/Scripts/airplaykit-release.json"
 
 # A local development reference can compare the package's NOTICE directly.
