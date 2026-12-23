@@ -5,6 +5,8 @@
 #import "LWCatalogMessageView.h"
 #import "LWCatalogSectionHeading.h"
 #import "LWActivitySections.h"
+#import "LWChannel+PodcastText.h"
+#import "LWAppLanguage.h"
 #import "LWPodcastCell.h"
 #import "LWPodcastPresentation.h"
 #import "LWPodcastCover.h"
@@ -141,6 +143,8 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 @property (nonatomic, readonly) UIStackView *actions;
 @property (nonatomic, readonly) UIButton *retry;
 @property (nonatomic, readonly) UILabel *audience;
+@property (nonatomic, readonly) UIView *lastActivity;
+@property (nonatomic, readonly) UIView *activitySeparator;
 @property (nonatomic, readonly) LWPodcastCover *cover;
 @property (nonatomic, readonly) LWStateBadge *badge;
 @property (nonatomic, readonly) BOOL followed;
@@ -507,12 +511,67 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [next.view layoutIfNeeded];
     XCTAssertEqualObjects([self itemCountsOnPage:next], (@[@3, @12, @12, @12]));
 
-    NSArray *titles = @[@"On Air Now", @"Recently on Air", @"A While Ago", @"Silent for over a Year"];
+    NSArray *titles = @[@"On Air Now", @"Recently on Air", @"A While Ago", @"Silent for over a Year", @"Last activity"];
     for (NSString *language in @[@"de", @"es", @"fr", @"tr"]) {
         NSBundle *strings = [NSBundle bundleWithPath:[[NSBundle bundleForClass:LWCatalogViewController.class] pathForResource:language ofType:@"lproj"]];
         XCTAssertNotNil(strings, @"%@", language);
         for (NSString *title in titles) XCTAssertNotEqualObjects([strings localizedStringForKey:title value:title table:nil], title, @"%@", language);
     }
+}
+
+/// The last row of the link card, alone without links and absent on air.
+- (void)testDetailsCloseTheLinksWithTheLastActivity {
+    LWCatalogViewController *page = [self datedPageWithDefaults:nil];
+    LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
+    details.view.frame = CGRectMake(0, 0, 393, 852);
+    void (^show)(NSString *, NSInteger, NSString *) = ^(NSString *state, NSInteger days, NSString *website) {
+        PFObject *object = [self registration:@"p" name:@"P" state:state followers:1];
+        if (days >= 0) object[LWChannelFieldLastActivityAt] = [NSDate dateWithTimeIntervalSinceNow:-86400.0 * days];
+        if (website) object[LWChannelFieldWebsiteUrl] = website;
+        [details showChannel:[[LWChannel alloc] initWithObject:object] favorite:NO listen:nil favorites:nil];
+        [details.view layoutIfNeeded];
+    };
+    show(@"offline", 400, @"https://example.com");
+    UIView *row = details.lastActivity;
+    XCTAssertTrue(row.isAccessibilityElement);
+    XCTAssertEqual(row.accessibilityTraits, UIAccessibilityTraitStaticText);
+    XCTAssertFalse(row.userInteractionEnabled);
+    XCTAssertFalse(details.activitySeparator.hidden);
+    UIButton *link = (UIButton *)details.links.arrangedSubviews.firstObject;
+    UIButton *content = (UIButton *)row.subviews.firstObject;
+    UILabel *day = (UILabel *)row.subviews.lastObject;
+    XCTAssertEqualObjects(day.text, row.accessibilityValue);
+    XCTAssertFalse(day.hidden);
+    XCTAssertEqualWithAccuracy(CGRectGetHeight(row.frame), CGRectGetHeight(link.frame), 0.5);
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(content.imageView.frame), CGRectGetMidX(link.imageView.frame), 3);
+    XCTAssertEqualObjects(content.titleLabel.font, link.titleLabel.font);
+    XCTAssertEqual(day.font.pointSize, link.titleLabel.font.pointSize);
+    XCTAssertGreaterThan(CGRectGetMinX(day.frame), CGRectGetMaxX(content.titleLabel.frame));
+
+    /// One line is too narrow for the largest text.
+    details.view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraExtraExtraLarge;
+    [details.view updateTraitsIfNeeded];
+    [details.view layoutIfNeeded];
+    XCTAssertTrue(day.hidden);
+    XCTAssertEqualObjects(content.configuration.subtitle, row.accessibilityValue);
+    XCTAssertGreaterThanOrEqual(CGRectGetMinY(content.subtitleLabel.frame), CGRectGetMaxY(content.titleLabel.frame) - 1);
+    XCTAssertLessThanOrEqual(CGRectGetMaxY(content.subtitleLabel.frame), CGRectGetHeight(row.frame));
+    XCTAssertGreaterThanOrEqual(CGRectGetHeight(content.titleLabel.frame) + 1, [content.titleLabel sizeThatFits:CGSizeMake(CGRectGetWidth(content.titleLabel.frame), CGFLOAT_MAX)].height);
+    details.view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryLarge;
+    [details.view updateTraitsIfNeeded];
+    [details.view layoutIfNeeded];
+    XCTAssertFalse(day.hidden);
+
+    show(@"offline", 400, nil);
+    XCTAssertFalse(details.linkPanel.hidden);
+    XCTAssertTrue(details.activitySeparator.hidden);
+    XCTAssertEqualWithAccuracy(CGRectGetHeight(details.linkPanel.frame), CGRectGetHeight(row.frame), 0.5);
+    show(@"live", 400, @"https://example.com");
+    XCTAssertTrue(row.hidden);
+    XCTAssertTrue(details.activitySeparator.hidden);
+    XCTAssertFalse(details.linkPanel.hidden);
+    show(@"offline", -1, nil);
+    XCTAssertTrue(details.linkPanel.hidden);
 }
 
 - (void)testHeadingsGrowWithTheTextSize {
@@ -1288,6 +1347,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
         LWPodcastDetailsViewController *details = (LWPodcastDetailsViewController *)stack.topViewController;
         XCTAssertEqual(details.actions.arrangedSubviews.count, 2u);
         XCTAssertEqualObjects(details.audience.text, listeners);
+        XCTAssertTrue(details.lastActivity.hidden);
     }
     [catalog announce:@"offline" forChannel:show];
     XCTAssertNotNil(catalog.lastError);
@@ -1307,6 +1367,11 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
         XCTAssertTrue(details.badge.hidden);
         XCTAssertTrue(details.followed);
         XCTAssertEqualObjects(details.audience.text, followers);
+        /// The open details name the day as soon as the show ends.
+        NSString *today = [show lastActivityDayWithLocale:LWAppLanguage.locale];
+        XCTAssertGreaterThan(today.length, 0u);
+        XCTAssertEqualObjects(details.lastActivity.accessibilityValue, today);
+        XCTAssertFalse(details.lastActivity.hidden);
         XCTAssertFalse(page.warning.hidden);
         if (page.favoriteHeading) XCTAssertEqualObjects(page.favoriteHeading.accessibilityValue, @"3");
         if (page.searchField) XCTAssertEqualObjects(page.rows, @[show]);
@@ -1964,7 +2029,10 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue(details.followed);
     XCTAssertTrue(details.creator.hidden);
     XCTAssertTrue(details.summary.hidden);
-    XCTAssertTrue(details.linkPanel.hidden);
+    /// The show has just ended, so only its day is left in the group.
+    XCTAssertTrue(details.links.hidden);
+    XCTAssertFalse(details.lastActivity.hidden);
+    XCTAssertFalse(details.linkPanel.hidden);
 }
 
 @end

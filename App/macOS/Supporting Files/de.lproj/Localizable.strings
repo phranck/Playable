@@ -335,6 +335,9 @@
 /* Collapsible grid section, plural */
 "%@, %@ podcasts" = "%@, %@ Podcasts";
 
+/* Podcast details, day of the latest activity */
+"Last activity: %@" = "Letzte Aktivität: %@";
+
 /* State of a grid section */
 "Expanded" = "Ausgeklappt";
 

@@ -1,5 +1,6 @@
 #import "LWPodcastDetailsViewController.h"
 #import "LWPodcastPresentation.h"
+#import "LWAppLanguage.h"
 #import "LWCatalogMessageView.h"
 #import "PFUser+Podlive.h"
 #import "LWPodcastCover.h"
@@ -59,6 +60,100 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     if (![field.text isEqualToString:value ?: @""]) field.text = value;
 }
 
+/// Uses the measurements of a system button, so symbol and text line up in every row at every text size.
+static UIButtonConfiguration *LWRowConfiguration(void) {
+    UIButtonConfiguration *configuration = UIButtonConfiguration.plainButtonConfiguration;
+    configuration.baseForegroundColor = UIColor.labelColor;
+    configuration.imagePadding = LWLinkGap;
+    configuration.contentInsets = NSDirectionalEdgeInsetsMake(LWLinkGap, LWSectionGap, LWLinkGap, 2 * LWSectionGap);
+    return configuration;
+}
+
+/// Names the day of the latest activity below the links. It looks like them, but there is nothing to tap.
+@interface LWLastActivityRow : UIView
+/// Localized day. The row keeps its last text while it is hidden.
+@property (nonatomic, copy) NSString *day;
+/// Draws the symbol, the name and, where one line is too narrow, the day below it.
+@property (nonatomic, strong) UIButton *content;
+/// The day at the trailing edge while it fits beside the name.
+@property (nonatomic, strong) UILabel *trailing;
+@end
+
+@implementation LWLastActivityRow
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    UIButtonConfiguration *configuration = LWRowConfiguration();
+    configuration.contentInsets = NSDirectionalEdgeInsetsMake(LWLinkGap, LWSectionGap, LWLinkGap, LWSectionGap);
+    configuration.image = [UIImage systemImageNamed:@"clock"];
+    configuration.title = NSLocalizedString(@"Last activity", @"Podcast details, followed by a day");
+    configuration.subtitleTextAttributesTransformer = ^(NSDictionary<NSAttributedStringKey, id> *attributes) {
+        NSMutableDictionary *text = attributes.mutableCopy;
+        text[NSFontAttributeName] = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+        text[NSForegroundColorAttributeName] = LWCoverClouds.secondaryTextColor;
+        return text;
+    };
+    _content = [UIButton buttonWithConfiguration:configuration primaryAction:nil];
+    _content.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
+    _content.titleLabel.numberOfLines = 0;
+    _content.subtitleLabel.numberOfLines = 0;
+    _trailing = UILabel.new;
+    _trailing.adjustsFontForContentSizeCategory = YES;
+    _trailing.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    _trailing.textColor = LWCoverClouds.secondaryTextColor;
+    for (UIView *view in @[_content, _trailing]) {
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:view];
+    }
+    self.userInteractionEnabled = NO;
+    self.isAccessibilityElement = YES;
+    self.accessibilityTraits = UIAccessibilityTraitStaticText;
+    self.accessibilityLabel = configuration.title;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.heightAnchor constraintGreaterThanOrEqualToConstant:LWLinkHeight],
+        [_content.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [_content.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [_content.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_content.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [_trailing.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [_trailing.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-LWSectionGap]
+    ]];
+    [self registerForTraitChanges:@[UITraitPreferredContentSizeCategory.class, UITraitLegibilityWeight.class] withAction:@selector(setNeedsLayout)];
+    return self;
+}
+
+- (void)setDay:(NSString *)day {
+    if ([_day isEqualToString:day]) return;
+    _day = [day copy];
+    self.trailing.text = day;
+    self.accessibilityValue = day;
+    [self arrangeDay];
+}
+
+/// Depends only on the width and the text size, so the pass that follows a change finds nothing left to do.
+- (void)arrangeDay {
+    if (!CGRectGetWidth(self.bounds)) return;
+    UIFont *font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody compatibleWithTraitCollection:self.traitCollection];
+    CGFloat (^width)(NSString *) = ^(NSString *text) { return ceil([text sizeWithAttributes:@{NSFontAttributeName: font}].width); };
+    CGFloat symbol = [self.content.configuration.image imageWithConfiguration:[UIImageSymbolConfiguration configurationWithFont:font]].size.width;
+    CGFloat needed = 2 * LWSectionGap + symbol + LWLinkGap + width(self.accessibilityLabel) + LWSectionGap + width(self.day ?: @"");
+    BOOL below = needed > CGRectGetWidth(self.bounds);
+    self.trailing.hidden = below;
+    NSString *subtitle = below ? self.day : nil;
+    UIButtonConfiguration *configuration = self.content.configuration;
+    if (configuration.subtitle == subtitle || [configuration.subtitle isEqualToString:subtitle]) return;
+    configuration.subtitle = subtitle;
+    self.content.configuration = configuration;
+}
+
+- (void)layoutSubviews {
+    [self arrangeDay];
+    [super layoutSubviews];
+}
+
+@end
+
 /// The scroll hierarchy stays in place during LiveQuery updates.
 @interface LWPodcastDetailsViewController ()
 /// Bound on first presentation and used to find fresh metadata independently of the filter.
@@ -97,6 +192,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
 @property (nonatomic, strong) UITextView *summary;
 /// A group containing just the links provided by this podcast.
 @property (nonatomic, strong) UIStackView *links;
+/// Closes the group with the latest activity. Absent while the podcast is on air or the day is unknown.
+@property (nonatomic, strong) LWLastActivityRow *lastActivity;
+/// Present only between a link and the latest activity.
+@property (nonatomic, strong) UIView *activitySeparator;
 /// Translucent surface of the link group, so the clouds stay visible behind it.
 @property (nonatomic, strong) UIVisualEffectView *linkPanel;
 /// The last published object for which actions were built, initially absent.
@@ -171,7 +270,11 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.summary = LWSelectableText(self.creator.font, UIColor.labelColor);
     self.links = UIStackView.new;
     self.links.axis = UILayoutConstraintAxisVertical;
-    self.links.translatesAutoresizingMaskIntoConstraints = NO;
+    self.lastActivity = LWLastActivityRow.new;
+    self.activitySeparator = self.separator;
+    UIStackView *rows = [[UIStackView alloc] initWithArrangedSubviews:@[self.links, self.activitySeparator, self.lastActivity]];
+    rows.axis = UILayoutConstraintAxisVertical;
+    rows.translatesAutoresizingMaskIntoConstraints = NO;
     self.linkPanel = UIVisualEffectView.new;
     if (@available(iOS 26.0, *)) {
         self.linkPanel.effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
@@ -182,7 +285,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         self.linkPanel.layer.cornerCurve = kCACornerCurveContinuous;
         self.linkPanel.clipsToBounds = YES;
     }
-    [self.linkPanel.contentView addSubview:self.links];
+    [self.linkPanel.contentView addSubview:rows];
     /// Consecutive metadata fields collapse naturally if the creator is absent.
     UIStackView *fields = [[UIStackView alloc] initWithArrangedSubviews:@[self.name, self.creator, self.audience]];
     fields.axis = UILayoutConstraintAxisVertical;
@@ -209,10 +312,10 @@ static void LWUpdateText(UITextView *field, NSString *value) {
         [content.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:LWDetailInset],
         [content.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-LWDetailInset],
         [content.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-2 * LWDetailInset],
-        [self.links.topAnchor constraintEqualToAnchor:self.linkPanel.contentView.topAnchor],
-        [self.links.bottomAnchor constraintEqualToAnchor:self.linkPanel.contentView.bottomAnchor],
-        [self.links.leadingAnchor constraintEqualToAnchor:self.linkPanel.contentView.leadingAnchor],
-        [self.links.trailingAnchor constraintEqualToAnchor:self.linkPanel.contentView.trailingAnchor],
+        [rows.topAnchor constraintEqualToAnchor:self.linkPanel.contentView.topAnchor],
+        [rows.bottomAnchor constraintEqualToAnchor:self.linkPanel.contentView.bottomAnchor],
+        [rows.leadingAnchor constraintEqualToAnchor:self.linkPanel.contentView.leadingAnchor],
+        [rows.trailingAnchor constraintEqualToAnchor:self.linkPanel.contentView.trailingAnchor],
         [self.cover.centerXAnchor constraintEqualToAnchor:artRow.centerXAnchor],
         [self.cover.topAnchor constraintEqualToAnchor:artRow.topAnchor],
         [self.cover.bottomAnchor constraintEqualToAnchor:artRow.bottomAnchor],
@@ -266,13 +369,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
  @returns A full-width row with a trailing external navigation indicator.
  */
 - (UIButton *)rowForLink:(UIAction *)link {
-    /// Let the system button adjust the text and symbol together.
-    UIButtonConfiguration *configuration = UIButtonConfiguration.plainButtonConfiguration;
-    configuration.baseForegroundColor = UIColor.labelColor;
-    configuration.imagePadding = LWLinkGap;
-    configuration.contentInsets = NSDirectionalEdgeInsetsMake(LWLinkGap, LWSectionGap, LWLinkGap, 2 * LWSectionGap);
     /// The arrow is decorative and never a separate target.
-    UIButton *row = [UIButton buttonWithConfiguration:configuration primaryAction:link];
+    UIButton *row = [UIButton buttonWithConfiguration:LWRowConfiguration() primaryAction:link];
     row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
     row.accessibilityTraits = UIAccessibilityTraitLink;
     row.titleLabel.numberOfLines = 0;
@@ -318,6 +416,8 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     [self loadViewIfNeeded];
     /// A changed field can alter the height of every row below it. A count alone stays local.
     NSString *audience = channel.audienceText;
+    NSString *day = [channel lastActivityDayWithLocale:LWAppLanguage.locale];
+    BOOL dayChanged = self.lastActivity.hidden != !day || (day && ![self.lastActivity.day isEqualToString:day]);
     /// The player can already know that this otherwise live catalog entry is unavailable.
     UIAction *playback = channel.isLive && listen ? listen(channel) : nil;
     BOOL fetched = self.actionSource != channel.parseObject || self.playbackSource != channel.playbackChannel.parseObject;
@@ -326,7 +426,7 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     NSArray<NSString *> *linkTitles = fetched ? [links valueForKey:@"title"] : self.linkTitles;
     self.favorites = favorites;
     BOOL hideRetry = !favorites.saveError;
-    if (newActions || ![self.linkTitles isEqual:linkTitles] || self.retry.hidden != hideRetry || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
+    if (newActions || dayChanged || ![self.linkTitles isEqual:linkTitles] || self.retry.hidden != hideRetry || ![self.name.text isEqual:channel.podcastTitle] || ![self.creator.text isEqual:channel.podcastCreator ?: @""] ||
         ![self.summary.text isEqual:channel.podcastSummary ?: @""]) {
         LWCrossfade(self.view);
     } else if (![self.audience.text isEqual:audience]) {
@@ -357,11 +457,17 @@ static void LWUpdateText(UITextView *field, NSString *value) {
             self.playback = playback;
         }
     }
-    if (!fetched) return;
-    self.actionSource = channel.parseObject;
-    self.playbackSource = channel.playbackChannel.parseObject;
-    self.linkTitles = linkTitles;
-    [self rebuildLinks:links];
+    if (fetched) {
+        self.actionSource = channel.parseObject;
+        self.playbackSource = channel.playbackChannel.parseObject;
+        self.linkTitles = linkTitles;
+        [self rebuildLinks:links];
+    }
+    if (day) self.lastActivity.day = day;
+    self.lastActivity.hidden = !day;
+    self.links.hidden = !self.links.arrangedSubviews.count;
+    self.activitySeparator.hidden = self.lastActivity.hidden || self.links.hidden;
+    self.linkPanel.hidden = self.lastActivity.hidden && self.links.hidden;
 }
 
 /**
@@ -395,23 +501,24 @@ static void LWUpdateText(UITextView *field, NSString *value) {
     self.actions.hidden = self.actions.superview.hidden = !self.actions.arrangedSubviews.count;
 }
 
+/// Uses a physical pixel for the divider on all display scales.
+- (UIView *)separator {
+    UIView *separator = UIView.new;
+    separator.backgroundColor = UIColor.separatorColor;
+    [separator.heightAnchor constraintEqualToConstant:1 / MAX(1, self.traitCollection.displayScale)].active = YES;
+    return separator;
+}
+
 /**
  Fills the group with the destinations of the fetched podcast.
- @param links Web actions in display order. The group disappears without any.
+ @param links Web actions in display order, possibly none.
  */
 - (void)rebuildLinks:(NSArray<UIAction *> *)links {
     for (UIView *view in self.links.arrangedSubviews) [view removeFromSuperview];
     for (UIAction *link in links) {
-        if (self.links.arrangedSubviews.count) {
-            /// Use a physical pixel for the divider on all display scales.
-            UIView *separator = UIView.new;
-            separator.backgroundColor = UIColor.separatorColor;
-            [separator.heightAnchor constraintEqualToConstant:1 / MAX(1, self.traitCollection.displayScale)].active = YES;
-            [self.links addArrangedSubview:separator];
-        }
+        if (self.links.arrangedSubviews.count) [self.links addArrangedSubview:self.separator];
         [self.links addArrangedSubview:[self rowForLink:link]];
     }
-    self.linkPanel.hidden = !self.links.arrangedSubviews.count;
 }
 
 @end

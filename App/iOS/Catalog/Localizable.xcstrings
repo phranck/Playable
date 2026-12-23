@@ -929,6 +929,35 @@
         }
       }
     },
+    "Last activity" : {
+      "comment" : "Podcast details, followed by a day",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Letzte Aktivität"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Última actividad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dernière activité"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Son etkinlik"
+          }
+        }
+      }
+    },
     "Live" : {
       "localizations" : {
         "de" : {

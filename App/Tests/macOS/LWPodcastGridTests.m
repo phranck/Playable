@@ -12,9 +12,11 @@
 #import "LWPrivateInterfaces.h"
 #import "LWActivitySections.h"
 #import "LWChannel.h"
+#import "LWChannel+PodcastText.h"
 #import "LWChannelGridContent.h"
 #import "LWChannelGridFlowLayout.h"
 #import "LWChannelGridItemControlView.h"
+#import "LWChannelGridItemDetailView.h"
 #import "LWChannelGridSectionHeaderView.h"
 #import "LWChannelGridViewController.h"
 #import "LWLiveAnnouncer.h"
@@ -50,6 +52,14 @@
 @property (nonatomic, readonly) NSTextField *titleTextField;
 @property (nonatomic, readonly) NSTextField *countTextField;
 @property (nonatomic, readonly) NSButton *toggleButton;
+@end
+
+/// `LWChannelGridItemDetailView.m`
+@interface LWChannelGridItemDetailView (PodcastGridTesting)
+@property (nonatomic, readonly) NSTextField *lastActivity;
+@property (nonatomic, readonly) NSImageView *lastActivityIcon;
+@property (nonatomic, readonly) NSTextField *channelDescriptionLabel;
+@property (nonatomic, readonly) NSButton *websiteButton;
 @end
 
 /// `LWLiveAnnouncer.m`
@@ -271,6 +281,58 @@
     [LWActivitySections setShowsSilentPodcasts:YES inDefaults:defaults];
     next.defaults = defaults;
     XCTAssertEqual(next.currentContent.channels[@(LWActivitySectionSilent)].count, 2u);
+}
+
+/// The last entry beside the link icons. A full description still fits into the fixed height, with links and without.
+- (void)testTheDetailPanelNamesTheLastActivityWithinItsHeight {
+    LWChannelGridItemDetailView *panel = [[LWChannelGridItemDetailView alloc] initWithFrame:NSMakeRect(0, 0, 660, kDetailViewExpandedHeight)];
+    // The panel holds its podcast weakly.
+    NSMutableArray *shown = NSMutableArray.new;
+    void (^show)(NSString *, NSString *) = ^(NSString *state, NSString *website) {
+        PFObject *object = [self podcast:@"p" state:state days:90];
+        object[LWChannelFieldCreator] = @"Somebody";
+        object[LWChannelFieldDescription] = [@"" stringByPaddingToLength:1500 withString:@"Many words about this podcast. " startingAtIndex:0];
+        if (website) object[LWChannelFieldWebsiteUrl] = website;
+        [shown addObject:[[LWChannel alloc] initWithObject:object]];
+        panel.channel = shown.lastObject;
+        [panel layoutSubtreeIfNeeded];
+    };
+    for (NSString *website in @[ @"https://example.com", @"" ]) {
+        show(@"offline", website.length ? website : nil);
+        NSString *day = [shown.lastObject lastActivityDayWithLocale:NSLocale.currentLocale];
+        XCTAssertEqualObjects(panel.lastActivity.stringValue, ([NSString stringWithFormat:NSLocalizedString(@"Last activity: %@", nil), day]));
+        NSRect icon = panel.lastActivityIcon.frame, activity = panel.lastActivity.frame, text = panel.channelDescriptionLabel.frame;
+        if (website.length) XCTAssertEqual(NSMinX(icon), NSMaxX(panel.websiteButton.frame) + 20);
+        else XCTAssertEqual(NSMinX(icon), NSMinX(text));
+        XCTAssertLessThanOrEqual(NSMaxX(icon), NSMinX(activity));
+        XCTAssertGreaterThanOrEqual(NSWidth(activity), panel.lastActivity.intrinsicContentSize.width - 1);
+        XCTAssertLessThanOrEqual(NSMaxX(activity), NSWidth(panel.container.frame));
+        XCTAssertGreaterThanOrEqual(NSMinY(text), NSMaxY(icon));
+        XCTAssertGreaterThanOrEqual(NSHeight(text), 7 * 16);
+        XCTAssertFalse(panel.hasAmbiguousLayout);
+    }
+    show(@"live", nil);
+    XCTAssertNil(panel.lastActivity);
+    XCTAssertNil(panel.lastActivityIcon);
+    XCTAssertNil(panel.shownActivityDay);
+}
+
+/// A later date can arrive without the podcast changing places.
+- (void)testAnOpenPanelFollowsTheLastActivity {
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:@[ [self podcast:@"r" state:@"offline" days:9] ] defaults:nil];
+    LWChannelGridFlowLayout *layout = (LWChannelGridFlowLayout *)grid.collectionView.collectionViewLayout;
+    NSIndexPath *open = [NSIndexPath indexPathForItem:0 inSection:LWActivitySectionRecent];
+    [layout expandDetailViewAtIndexPath:open completion:nil];
+    LWChannelGridItemDetailView *(^panel)(void) = ^{
+        [grid.view.window layoutIfNeeded];
+        return (LWChannelGridItemDetailView *)[grid.collectionView supplementaryViewForElementKind:LWCollectionElementKindItemDetail atIndexPath:open];
+    };
+    NSString *before = panel().shownActivityDay;
+    XCTAssertNotNil(before);
+    [self.manager takeFetchedObjects:@[ [self podcast:@"r" state:@"offline" days:0] ] error:nil];
+    [grid showCurrentContent];
+    XCTAssertEqualObjects(panel().shownActivityDay, [[self.manager podcastWithId:@"r"] lastActivityDayWithLocale:NSLocale.currentLocale]);
+    XCTAssertNotEqualObjects(panel().shownActivityDay, before);
 }
 
 /// A click during a movement is worked out once that has ended, and two clicks leave everything as it was.

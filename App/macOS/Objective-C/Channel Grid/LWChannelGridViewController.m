@@ -8,6 +8,7 @@
 #import "LWChannelGridContent.h"
 #import "LWChannelGridSectionHeaderView.h"
 #import "LWChannelGridItemDetailView.h"
+#import "LWChannel+PodcastText.h"
 #import "LWChannelGridItem.h"
 #import "LWChannelGridItemView.h"
 #import "LWChannelGridFlowLayout.h"
@@ -473,7 +474,9 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     // The panel holds its podcast weakly, so nothing there means it was replaced by its group. A panel that
     // shows a different podcast belongs to a row on the move and is left alone.
     let samePodcast = (!detailView.channel || [detailView.channel isEqual:channel]);
-    if (samePodcast && (detailView.channel != channel || detailView.shownLeader != channel.leader)) {
+    let day = [channel lastActivityDayWithLocale:NSLocale.currentLocale];
+    let sameDay = (day == detailView.shownActivityDay || [day isEqualToString:detailView.shownActivityDay]);
+    if (samePodcast && (detailView.channel != channel || detailView.shownLeader != channel.leader || !sameDay)) {
         detailView.channel = channel;
     }
 }

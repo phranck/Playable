@@ -9,6 +9,7 @@
 #import "LWChannelGridItemDetailView.h"
 #import "LWChannelGridItem.h"
 #import "LWChannel.h"
+#import "LWChannel+PodcastText.h"
 #import "LWChannelGridFlowLayout.h"
 
 #import "NSButton+Tools.h"
@@ -22,6 +23,7 @@
 
 static const CGFloat kLWChannelGridItemArrowHeight = 11.0;
 static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
+static const CGFloat kLWDetailIconEdgeLength = 24.0;
 
 
 
@@ -40,6 +42,9 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 @property (nonatomic, strong) NSButton *websiteButton;
 @property (nonatomic, strong) NSButton *twitterButton;
 @property (nonatomic, strong) NSButton *chatButton;
+@property (nullable, nonatomic, copy) NSString *shownActivityDay;
+@property (nullable, nonatomic, strong) NSImageView *lastActivityIcon;
+@property (nullable, nonatomic, strong) NSTextField *lastActivity;
 @property (nonatomic, readonly) CGFloat imageEdgeLength;
 @end
 
@@ -98,6 +103,12 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
     [self.chatButton removeFromSuperview];
     self.chatButton = nil;
+
+    [self.lastActivityIcon removeFromSuperview];
+    self.lastActivityIcon = nil;
+
+    [self.lastActivity removeFromSuperview];
+    self.lastActivity = nil;
 
     [self.container removeFromSuperview];
     self.container = nil;
@@ -204,6 +215,27 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
         self.chatButton = chatButton;
         [self.container addSubview:self.chatButton];
     }
+
+
+    self.shownActivityDay = [self.channel lastActivityDayWithLocale:NSLocale.currentLocale];
+    if (self.shownActivityDay) {
+        let lastActivityIcon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"clock" accessibilityDescription:nil]];
+        lastActivityIcon.translatesAutoresizingMaskIntoConstraints = NO;
+        lastActivityIcon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:18.0 weight:NSFontWeightRegular];
+        lastActivityIcon.contentTintColor = NSColor.labelColor;
+        // The text beside it already says everything.
+        lastActivityIcon.accessibilityElement = NO;
+        self.lastActivityIcon = lastActivityIcon;
+        [self.container addSubview:self.lastActivityIcon];
+
+        let lastActivity = [self defaultTextField];
+        lastActivity.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+        lastActivity.textColor = NSColor.labelColor;
+        lastActivity.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Last activity: %@", @"Podcast details, day of the latest activity"), self.shownActivityDay];
+        lastActivity.lineBreakMode = NSLineBreakByTruncatingTail;
+        self.lastActivity = lastActivity;
+        [self.container addSubview:self.lastActivity];
+    }
 }
 
 - (void)setupConstraints {
@@ -288,6 +320,21 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
             [self.chatButton.bottomAnchor constraintEqualToAnchor:self.coverart.bottomAnchor],
             [self.chatButton.topAnchor constraintGreaterThanOrEqualToAnchor:bottomAnchor]
         ]];
+        rightAnchor = self.chatButton.rightAnchor;
+    }
+
+    // The last entry of the same row, which leaves the fixed height as it is.
+    if (self.lastActivity) {
+        [constraints addObjectsFromArray:@[
+            [self.lastActivityIcon.leftAnchor constraintEqualToAnchor:rightAnchor constant:kOuterEdgeMargin],
+            [self.lastActivityIcon.bottomAnchor constraintEqualToAnchor:self.coverart.bottomAnchor],
+            [self.lastActivityIcon.topAnchor constraintGreaterThanOrEqualToAnchor:bottomAnchor],
+            [self.lastActivityIcon.widthAnchor constraintEqualToConstant:kLWDetailIconEdgeLength],
+            [self.lastActivityIcon.heightAnchor constraintEqualToConstant:kLWDetailIconEdgeLength],
+            [self.lastActivity.leftAnchor constraintEqualToAnchor:self.lastActivityIcon.rightAnchor constant:kInnerEdgeMargin],
+            [self.lastActivity.centerYAnchor constraintEqualToAnchor:self.lastActivityIcon.centerYAnchor],
+            [self.lastActivity.rightAnchor constraintLessThanOrEqualToAnchor:self.lastActivity.superview.rightAnchor constant:-self.containerEdgeInset.right],
+        ]];
     }
 
     [NSLayoutConstraint activateConstraints:constraints];
@@ -342,7 +389,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 - (NSButton *)defaultButtonWithImageName:(NSString *)imageName {
     var _image = [NSImage imageNamed:imageName];
     _image = [_image imageTintedWithColor:NSColor.labelColor];
-    _image.size = NSMakeSize(24.0, 24.0);
+    _image.size = NSMakeSize(kLWDetailIconEdgeLength, kLWDetailIconEdgeLength);
 
     let _button = [NSButton buttonWithImage:_image actionHandler:nil];
     _button.translatesAutoresizingMaskIntoConstraints = NO;

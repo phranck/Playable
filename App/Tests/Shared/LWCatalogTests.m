@@ -1,5 +1,6 @@
 #import <XCTest/XCTest.h>
 #import "LWActivitySections.h"
+#import "LWChannel+PodcastText.h"
 #import "LWBackendSwitch.h"
 #import "LWChannel.h"
 #import "LWChannelManager.h"
@@ -1709,6 +1710,34 @@
     XCTAssertEqualObjects([self sectionsAt:NSDate.date], (@[@[], @[@"show", @"other"], @[], @[]]));
     [self publish:@[show(@"offline"), [self podcast:@"Other" activity:recent]]];
     XCTAssertEqualObjects([self sectionsAt:NSDate.date][LWActivitySectionRecent], (@[@"show", @"other"]));
+}
+
+/// The day in the details of both apps. It names days, never a time.
+- (void)testLastActivityNamesTheDayAndHidesOnAir {
+    NSLocale *german = [NSLocale localeWithLocaleIdentifier:@"de_DE"];
+    NSDate *now = NSDate.date;
+    NSDate *yesterday = [NSCalendar.currentCalendar dateByAddingUnit:NSCalendarUnitDay value:-1 toDate:now options:0];
+    NSDateComponents *day = NSDateComponents.new;
+    day.year = 2024; day.month = 3; day.day = 5; day.hour = 12;
+    PFObject *live = [self podcast:@"Live" state:@"live" followers:1];
+    live[LWChannelFieldLastActivityAt] = now;
+    PFObject *leader = [self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20];
+    PFObject *other = [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:2];
+    leader[LWChannelFieldLastActivityAt] = [NSCalendar.currentCalendar dateFromComponents:day];
+    other[LWChannelFieldLastActivityAt] = yesterday;
+    [self publish:@[live, leader, other, [self podcast:@"Never" activity:nil], [self podcast:@"Today" activity:now],
+                    [self podcast:@"Future" activity:[now dateByAddingTimeInterval:3 * 86400]],
+                    [self podcast:@"Old" activity:[NSCalendar.currentCalendar dateFromComponents:day]]]];
+    NSString *(^text)(NSString *, NSLocale *) = ^(NSString *identifier, NSLocale *locale) {
+        return [[self.catalog podcastWithId:identifier] lastActivityDayWithLocale:locale];
+    };
+    XCTAssertNil(text(@"live", german));
+    XCTAssertNil(text(@"never", german));
+    XCTAssertEqualObjects(text(@"today", german), @"Heute");
+    XCTAssertEqualObjects(text(@"future", german), @"Heute");
+    XCTAssertEqualObjects(text(@"a", german), @"Gestern");
+    XCTAssertEqualObjects(text(@"old", german), @"05.03.2024");
+    XCTAssertEqualObjects(text(@"old", [NSLocale localeWithLocaleIdentifier:@"fr_FR"]), @"5 mars 2024");
 }
 
 /// A detached store starts collapsed, and none at all remembers nothing.
