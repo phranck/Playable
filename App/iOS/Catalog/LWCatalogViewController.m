@@ -1,5 +1,7 @@
 #import "LWCatalogViewController.h"
 #import "LWCatalogMessageView.h"
+#import "LWCatalogSectionHeading.h"
+#import "LWActivitySections.h"
 #import "LWSettingsViewController.h"
 #import "LWLanguageViewController.h"
 #import "LWAboutViewController.h"
@@ -269,7 +271,7 @@ static const CGFloat LWBadgeOverhang = 12;
 }
 @end
 
-/// A single UIKit section preserves the shared ordering without introducing headings or empty slots.
+/// All podcasts appear in four activity sections. Every other filter is one section without a heading.
 @interface LWCatalogViewController () <UICollectionViewDataSource, UICollectionViewDataSourcePrefetching, UICollectionViewDelegateFlowLayout, UISearchTextFieldDelegate, UITabBarControllerDelegate>
 /// The default is Podcasts. Each navigation root gets its role before the view loads.
 @property (nonatomic) LWCatalogTab catalogTab;
@@ -321,8 +323,12 @@ static const CGFloat LWBadgeOverhang = 12;
 @property (nonatomic, strong) NSIndexPath *layoutAnchor;
 /// Optional replacement for an empty grid.
 @property (nonatomic, strong) LWCatalogMessageView *message;
-/// Last rows presented in the selected scope, initially empty.
-@property (nonatomic, copy) NSArray<LWChannel *> *rows;
+/// Podcasts of the selected scope by UIKit section, including those a collapsed section hides.
+@property (nonatomic, copy) NSArray<NSArray<LWChannel *> *> *groups;
+/// The same podcasts in one list, initially empty.
+@property (nonatomic, copy, readonly) NSArray<LWChannel *> *rows;
+/// Whether the last activity section is expanded. Only the complete catalog has one.
+@property (nonatomic) BOOL showsSilentPodcasts;
 /// A detail page stays bound to its identifier even when the podcast moves out of the selected filter.
 @property (nonatomic, weak) LWPodcastDetailsViewController *details;
 /// A failed first attempt and a failed refresh use different views. Only a successful fetch resets this flag.
@@ -348,7 +354,9 @@ static const CGFloat LWBadgeOverhang = 12;
     _users = userManager;
     _refresh = [refresh copy];
     _failed = catalog.lastError != nil || userManager.sessionRecoveryError != nil;
+    _groups = @[@[]];
     _rows = @[];
+    _showsSilentPodcasts = [LWActivitySections showsSilentPodcastsInDefaults:defaults];
     self.title = [NSBundle.mainBundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.navigationItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
@@ -471,6 +479,7 @@ static const CGFloat LWBadgeOverhang = 12;
     self.retrying = page.retrying;
     self.artworkRevision = page.artworkRevision;
     self.showsList = page.showsList;
+    self.showsSilentPodcasts = page.showsSilentPodcasts;
     if (!page.isViewLoaded) return;
     [self loadViewIfNeeded];
     self.filter.selectedSegmentIndex = page.filter.selectedSegmentIndex;
@@ -660,9 +669,7 @@ static const CGFloat LWBadgeOverhang = 12;
     header.translatesAutoresizingMaskIntoConstraints = NO;
     header.axis = UILayoutConstraintAxisVertical;
     self.header = header;
-    /// Both groups feed this continuous flow layout.
     UICollectionViewFlowLayout *layout = UICollectionViewFlowLayout.new;
-    layout.sectionInset = UIEdgeInsetsMake(LWGridTop, LWGridInset, LWGridGap, LWGridInset);
     layout.minimumInteritemSpacing = LWGridGap;
     layout.minimumLineSpacing = LWRowGap;
     self.grid = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:layout];
@@ -678,6 +685,8 @@ static const CGFloat LWBadgeOverhang = 12;
     self.grid.refreshControl = UIRefreshControl.new;
     [self.grid.refreshControl addTarget:self action:@selector(requestRefresh) forControlEvents:UIControlEventValueChanged];
     [self.grid registerClass:LWPodcastCell.class forCellWithReuseIdentifier:NSStringFromClass(LWPodcastCell.class)];
+    [self.grid registerClass:LWCatalogSectionHeading.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader
+         withReuseIdentifier:NSStringFromClass(LWCatalogSectionHeading.class)];
     [self.view addSubview:self.grid];
     [self.view addSubview:header];
     /// The tab bar draws the background of its iOS version over this content.
@@ -750,6 +759,7 @@ static const CGFloat LWBadgeOverhang = 12;
     [self.outgoingLayout removeFromSuperview];
     self.outgoingLayout = nil;
     for (LWPodcastCell *cell in self.grid.visibleCells) [cell finishLayoutTransition];
+    for (LWCatalogSectionHeading *heading in self.visibleHeadings) [heading finishLayoutTransition];
 }
 
 /// Read the preference on every tap, including after a change in Control Center.
@@ -804,6 +814,7 @@ static const CGFloat LWBadgeOverhang = 12;
         }
         [cell animateFromCoverFrame:origin ? [cell.cover.superview convertRect:origin.CGRectValue fromView:self.view] : CGRectZero];
     }
+    for (LWCatalogSectionHeading *heading in self.visibleHeadings) [heading animateArrival];
     if (!outgoing) return;
     /// Nonzero winding counts overlapping rectangles as one region to remove.
     CGPathRef viewport = CGPathCreateWithRect((CGRect){CGPointZero, self.grid.bounds.size}, NULL);
@@ -877,7 +888,8 @@ static const CGFloat LWBadgeOverhang = 12;
     [self.defaults setBool:self.showsList forKey:LWListPreference];
     [self.grid.collectionViewLayout invalidateLayout];
     [self.grid layoutIfNeeded];
-    if (anchor && (offset > 0 || anchor.item > 0)) [self restoreAnchor:anchor displacement:displacement];
+    /// At the very top only the first podcast needs no correction.
+    if (anchor && (offset > 0 || [self channelAtIndexPath:anchor] != self.rows.firstObject)) [self restoreAnchor:anchor displacement:displacement];
     [self.grid layoutIfNeeded];
     [self bindVisibleCellsForIdentifier:nil];
     [self.grid layoutIfNeeded];
@@ -1056,12 +1068,12 @@ static const CGFloat LWBadgeOverhang = 12;
         if (identifier && ![identifier isEqual:cell.accessibilityIdentifier]) continue;
         /// The cell can have moved since its last dequeue.
         NSIndexPath *path = [self.grid indexPathForCell:cell];
-        if (path && path.item < self.rows.count) [self configureCell:cell atIndexPath:path];
+        if (path && [self channelAtIndexPath:path]) [self configureCell:cell atIndexPath:path];
     }
 }
 
 /**
- Reads both published sections together and dissolves changes that affect the viewport.
+ Reads all published podcasts together and dissolves changes that affect the viewport.
  @param reset A deliberate filter change starts at the top. Publications preserve the reading position.
  */
 - (void)renderFromTop:(BOOL)reset {
@@ -1070,19 +1082,19 @@ static const CGFloat LWBadgeOverhang = 12;
     /// The manager owns ordering and playability on both platforms.
     NSSet *selection = self.catalogTab == LWCatalogTabFavorites ? self.favorites.channelIDs : nil;
     NSDictionary *sections = loaded ? [self.catalog channelsMatchingSearchTerm:self.searchField.text favoriteIDs:selection] : nil;
-    /// Concatenation keeps the final odd playable item alongside the first offline item.
     NSArray *live = sections[@(LWChannelSectionLive)] ?: @[];
     /// The count always includes both groups regardless of the visible segment.
     NSArray *all = [live arrayByAddingObjectsFromArray:sections[@(LWChannelSectionOffline)] ?: @[]];
     /// No total is advertised before the first result.
     NSString *total = loaded ? [[NSString alloc] initWithFormat:NSLocalizedString(@"All Podcasts (%ld)", @"Total enabled podcasts") locale:LWAppLanguage.locale, (long)all.count] : NSLocalizedString(@"All Podcasts", @"Complete catalog");
     /// Structural changes dissolve together. Frequent count updates stay local to the changed cells.
-    NSArray<LWChannel *> *rows = self.filter && self.filter.selectedSegmentIndex == LWCatalogScopeOnAir ? live : all;
+    NSArray<NSArray<LWChannel *> *> *groups = @[all];
+    if (self.filter) groups = self.filter.selectedSegmentIndex == LWCatalogScopeOnAir ? @[live] : [self activityGroupsOfCatalog:sections ?: @{}];
     /// A failed save takes precedence while both operations are waiting for retry.
     BOOL saveFailed = self.favorites.saveError != nil;
     BOOL hideWarning = !(loaded && (self.failed || saveFailed));
     NSString *explanation = saveFailed ? LWCatalogMessageView.favoriteFailure : NSLocalizedString(@"Couldn’t refresh podcasts.", @"Previous catalog remains available");
-    BOOL sameOrder = [self.rows isEqualToArray:rows];
+    BOOL sameOrder = [self.groups isEqualToArray:groups];
     /// A publication can change artwork URLs even when the podcast order stays the same.
     [self cancelAllPrefetches];
     if (reset || self.warning.hidden != hideWarning || !sameOrder || self.message) {
@@ -1094,8 +1106,8 @@ static const CGFloat LWBadgeOverhang = 12;
         LWCrossfade(self.filter);
     }
     [self.filter setTitle:total forSegmentAtIndex:LWCatalogScopeAll];
-    self.favoriteHeading.hidden = !rows.count;
-    self.favoriteHeading.accessibilityValue = @(rows.count).stringValue;
+    self.favoriteHeading.hidden = !all.count;
+    self.favoriteHeading.accessibilityValue = @(all.count).stringValue;
     /// Use a fresh configuration to keep the warning's spoken and visible reasons in sync.
     UIButtonConfiguration *warning = self.warning.configuration;
     warning.subtitle = explanation;
@@ -1107,10 +1119,10 @@ static const CGFloat LWBadgeOverhang = 12;
         self.grid.contentOffset = CGPointMake(0, -self.grid.adjustedContentInset.top);
     }
     if (sameOrder) {
-        self.rows = rows;
+        self.groups = groups;
         [self bindVisibleCellsForIdentifier:nil];
     } else {
-        [self replaceRows:rows];
+        [self replaceGroups:groups];
     }
     [self updateDetails];
     [self.message removeFromSuperview];
@@ -1141,31 +1153,90 @@ static const CGFloat LWBadgeOverhang = 12;
     ]];
 }
 
+/// Divides the complete catalog into the sections both apps share.
+- (NSArray<NSArray<LWChannel *> *> *)activityGroupsOfCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog {
+    NSDictionary<NSNumber *, NSArray<LWChannel *> *> *sections = [LWActivitySections sectionsForCatalog:catalog now:NSDate.date];
+    NSMutableArray *groups = NSMutableArray.new;
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) [groups addObject:sections[@(section)]];
+    return groups;
+}
+
+- (void)setGroups:(NSArray<NSArray<LWChannel *> *> *)groups {
+    _groups = groups.copy;
+    _rows = [groups valueForKeyPath:@"@unionOfArrays.self"];
+}
+
+/// Only the complete catalog has headings.
+- (BOOL)hasHeadings {
+    return self.groups.count > 1;
+}
+
+/**
+ Leaves out the podcasts behind a collapsed heading.
+ @param section UIKit section of the selected scope.
+ @returns The podcasts UIKit may ask for, in order.
+ */
+- (NSArray<LWChannel *> *)shownPodcastsInSection:(NSInteger)section {
+    if ((NSUInteger)section >= self.groups.count) return @[];
+    return self.hasHeadings && section == LWActivitySectionSilent && !self.showsSilentPodcasts ? @[] : self.groups[section];
+}
+
+/**
+ Resolves a position that UIKit can keep longer than the catalog does.
+ @param path Current or former position.
+ @returns The podcast shown there, or `nil`.
+ */
+- (LWChannel *)channelAtIndexPath:(NSIndexPath *)path {
+    NSArray<LWChannel *> *podcasts = [self shownPodcastsInSection:path.section];
+    return (NSUInteger)path.item < podcasts.count ? podcasts[path.item] : nil;
+}
+
+/// Returns where a podcast is shown, or `nil` while it is absent or behind a collapsed heading.
+- (NSIndexPath *)indexPathOfChannel:(LWChannel *)channel {
+    for (NSInteger section = 0; section < (NSInteger)self.groups.count; section++) {
+        NSUInteger item = [[self shownPodcastsInSection:section] indexOfObject:channel];
+        if (item != NSNotFound) return [NSIndexPath indexPathForItem:item inSection:section];
+    }
+    return nil;
+}
+
 /**
  Retains the first surviving visible podcast and its position within the viewport when the order changes.
- @param rows The complete new ordered list for this segment, possibly empty.
+ @param groups The complete new sections for this scope, possibly empty.
  */
-- (void)replaceRows:(NSArray<LWChannel *> *)rows {
+- (void)replaceGroups:(NSArray<NSArray<LWChannel *> *> *)groups {
     /// A short grid can fit entirely at the top while keeping a list anchor.
     CGFloat offset = self.readingOffset;
-    /// A removed first item falls through to the next surviving visible podcast.
-    NSUInteger destination = NSNotFound;
+    /// Paths and frames still describe the previous order.
+    NSArray<NSIndexPath *> *candidates = offset > 0 || self.layoutAnchor ? self.anchorCandidates : @[];
+    NSMutableArray<LWChannel *> *podcasts = NSMutableArray.new;
+    NSMutableArray<NSNumber *> *sections = NSMutableArray.new;
     /// Preserve fractional scrolling through the top row.
-    CGFloat displacement = 0;
-    if (offset > 0 || self.layoutAnchor) {
-        for (NSIndexPath *path in self.anchorCandidates) {
-            destination = [rows indexOfObject:self.rows[path.item]];
-            if (destination == NSNotFound) continue;
-            displacement = [self.grid layoutAttributesForItemAtIndexPath:path].frame.origin.y - offset;
-            break;
-        }
+    NSMutableArray<NSNumber *> *displacements = NSMutableArray.new;
+    for (NSIndexPath *path in candidates) {
+        LWChannel *podcast = [self channelAtIndexPath:path];
+        if (!podcast) continue;
+        [podcasts addObject:podcast];
+        [sections addObject:@(path.section)];
+        [displacements addObject:@([self.grid layoutAttributesForItemAtIndexPath:path].frame.origin.y - offset)];
     }
-    self.layoutAnchor = destination == NSNotFound ? nil : [NSIndexPath indexPathForItem:destination inSection:0];
-    self.rows = rows;
+    self.groups = groups;
+    /// A show that starts or ends changes its section and must not take the viewport along.
+    NSIndexPath *destination = nil;
+    CGFloat displacement = 0;
+    for (NSUInteger index = 0; index < podcasts.count; index++) {
+        NSIndexPath *path = [self indexPathOfChannel:podcasts[index]];
+        BOOL stays = path && path.section == sections[index].integerValue;
+        if (!path || (destination && !stays)) continue;
+        destination = path;
+        displacement = displacements[index].doubleValue;
+        if (stays) break;
+    }
+    self.layoutAnchor = destination;
     [self.grid reloadData];
-    if (!self.layoutAnchor) return;
+    if (!destination) return;
     [self.view layoutIfNeeded];
-    [self restoreAnchor:self.layoutAnchor displacement:displacement];
+    [self restoreAnchor:destination displacement:displacement];
 }
 
 /**
@@ -1285,8 +1356,8 @@ static const CGFloat LWBadgeOverhang = 12;
     /// All candidates in this batch share the same viewport.
     NSUInteger pixels = self.artworkPixels;
     for (NSIndexPath *path in indexPaths) {
-        if (path.section != 0 || (NSUInteger)path.item >= self.rows.count || self.prefetches[path]) continue;
-        self.prefetches[path] = [LWArtworkView prefetchChannel:self.rows[path.item] pixels:pixels revision:self.artworkRevision];
+        if (![self channelAtIndexPath:path] || self.prefetches[path]) continue;
+        self.prefetches[path] = [LWArtworkView prefetchChannel:[self channelAtIndexPath:path] pixels:pixels revision:self.artworkRevision];
     }
 }
 
@@ -1315,16 +1386,20 @@ static const CGFloat LWBadgeOverhang = 12;
  */
 - (void)configureCell:(LWPodcastCell *)cell atIndexPath:(NSIndexPath *)path {
     /// The same path may represent a different podcast after a publication.
-    LWChannel *channel = self.rows[path.item];
+    LWChannel *channel = [self channelAtIndexPath:path];
     cell.cover.artwork.pixelLimit = self.artworkPixels;
     [cell showChannel:channel favorite:[self follows:channel]
                  list:self.showsList revision:self.artworkRevision];
     [self cancelPrefetchAtIndexPath:path];
 }
 
-/// The single section contains exactly the current filter's rows.
+/// Empty sections stay in place, so their positions always match `LWActivitySection`.
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)collectionView {
+    return self.groups.count;
+}
+
 - (NSInteger)collectionView:(UICollectionView *)collectionView numberOfItemsInSection:(NSInteger)section {
-    return self.rows.count;
+    return [self shownPodcastsInSection:section].count;
 }
 
 /// Width comes from the safe viewport after rotation. Height includes both scalable captions.
@@ -1332,6 +1407,102 @@ static const CGFloat LWBadgeOverhang = 12;
     if (self.showsList) return CGSizeMake(self.rowWidth, [LWPodcastCell listHeightForTraits:collectionView.traitCollection]);
     CGFloat edge = self.gridEdge;
     return CGSizeMake(edge, edge + [LWPodcastCell captionHeightForTraits:collectionView.traitCollection]);
+}
+
+/// Badges reach above the first row. A section without podcasts takes no space at all.
+- (UIEdgeInsets)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout insetForSectionAtIndex:(NSInteger)section {
+    if (!self.hasHeadings) return UIEdgeInsetsMake(LWGridTop, LWGridInset, LWGridGap, LWGridInset);
+    if (![self shownPodcastsInSection:section].count) return UIEdgeInsetsZero;
+    return UIEdgeInsetsMake(LWBadgeOverhang, LWGridInset, LWGridGap, LWGridInset);
+}
+
+/// An empty section has no heading. A collapsed one keeps it.
+- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout referenceSizeForHeaderInSection:(NSInteger)section {
+    if (!self.hasHeadings || !self.groups[section].count) return CGSizeZero;
+    CGFloat width = CGRectGetWidth(collectionView.bounds);
+    CGFloat height = [LWCatalogSectionHeading heightForTitle:[self titleOfSection:section] count:self.groups[section].count
+                                                 collapsible:section == LWActivitySectionSilent width:width traits:collectionView.traitCollection];
+    return CGSizeMake(width, height);
+}
+
+- (NSString *)titleOfSection:(LWActivitySection)section {
+    switch (section) {
+        case LWActivitySectionOnAir:   return NSLocalizedString(@"On Air Now", @"Heading above all podcasts that are live");
+        case LWActivitySectionRecent:  return NSLocalizedString(@"Recently on Air", @"Heading above podcasts active within the last 30 days");
+        case LWActivitySectionEarlier: return NSLocalizedString(@"A While Ago", @"Heading above podcasts active within the last year");
+        case LWActivitySectionSilent:  return NSLocalizedString(@"Silent for over a Year", @"Heading above podcasts without any activity for a year");
+    }
+    return @"";
+}
+
+- (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
+    LWCatalogSectionHeading *heading = [collectionView dequeueReusableSupplementaryViewOfKind:kind
+        withReuseIdentifier:NSStringFromClass(LWCatalogSectionHeading.class) forIndexPath:indexPath];
+    [UIView performWithoutAnimation:^{ [self configureHeading:heading inSection:indexPath.section]; }];
+    return heading;
+}
+
+/**
+ Binds the title, the complete count and, for the last section, its state.
+ @param heading New or visible heading.
+ @param section Activity section it belongs to.
+ */
+- (void)configureHeading:(LWCatalogSectionHeading *)heading inSection:(NSInteger)section {
+    NSString *title = [self titleOfSection:section];
+    NSUInteger count = self.groups[section].count;
+    if (section != LWActivitySectionSilent) {
+        [heading showTitle:title count:count];
+        return;
+    }
+    [heading showTitle:title count:count expanded:self.showsSilentPodcasts];
+    __weak typeof(self) weakSelf = self;
+    heading.toggle = ^{ [weakSelf toggleSilentPodcasts]; };
+}
+
+- (NSArray<LWCatalogSectionHeading *> *)visibleHeadings {
+    return (NSArray<LWCatalogSectionHeading *> *)[self.grid visibleSupplementaryViewsOfKind:UICollectionElementKindSectionHeader];
+}
+
+/// Read the motion preference on every tap, like the layout switch.
+- (void)toggleSilentPodcasts {
+    [self toggleSilentPodcastsWithMotion:LWMotionForView(self.grid)];
+}
+
+/**
+ Expands or collapses the last section and remembers the choice. The heading keeps its identity and VoiceOver its focus.
+ @param motion Current UIKit policy. Only full motion lets the covers slide in and out.
+ */
+- (void)toggleSilentPodcastsWithMotion:(LWViewMotion)motion {
+    if (!self.hasHeadings) return;
+    [self finishLayoutTransition];
+    /// A pending publication has to reach UIKit before the counts change again.
+    [self.view layoutIfNeeded];
+    /// Index paths of the last section are about to lose their meaning.
+    [self cancelAllPrefetches];
+    if (self.layoutAnchor.section == LWActivitySectionSilent) self.layoutAnchor = nil;
+    NSMutableArray<NSIndexPath *> *paths = NSMutableArray.new;
+    for (NSUInteger item = 0; item < self.groups[LWActivitySectionSilent].count; item++) {
+        [paths addObject:[NSIndexPath indexPathForItem:item inSection:LWActivitySectionSilent]];
+    }
+    dispatch_block_t change = ^{
+        [self.grid performBatchUpdates:^{
+            self.showsSilentPodcasts = !self.showsSilentPodcasts;
+            if (self.showsSilentPodcasts) [self.grid insertItemsAtIndexPaths:paths];
+            else [self.grid deleteItemsAtIndexPaths:paths];
+        } completion:nil];
+    };
+    LWCatalogSectionHeading *heading = (LWCatalogSectionHeading *)[self.grid supplementaryViewForElementKind:UICollectionElementKindSectionHeader
+        atIndexPath:[NSIndexPath indexPathForItem:0 inSection:LWActivitySectionSilent]];
+    dispatch_block_t turn = ^{ if (heading) [self configureHeading:heading inSection:LWActivitySectionSilent]; };
+    if (motion == LWViewMotionMove) {
+        change();
+        [UIView animateWithDuration:LWFadeDuration animations:turn];
+    } else {
+        if (motion == LWViewMotionFade) LWApplyFade(self.grid);
+        [UIView performWithoutAnimation:^{ change(); turn(); }];
+    }
+    [LWActivitySections setShowsSilentPodcasts:self.showsSilentPodcasts inDefaults:self.defaults];
+    UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, heading.button);
 }
 
 /// Reconfiguration and reuse share the same binding path.
@@ -1344,7 +1515,7 @@ static const CGFloat LWBadgeOverhang = 12;
 
 /// UIKit may prepare a cell before a live count, subscription or layout changes.
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
-    if (indexPath.item >= self.rows.count) return;
+    if (![self channelAtIndexPath:indexPath]) return;
     [UIView performWithoutAnimation:^{ [self configureCell:(LWPodcastCell *)cell atIndexPath:indexPath]; }];
 }
 
@@ -1361,15 +1532,15 @@ static const CGFloat LWBadgeOverhang = 12;
 /// Keep selection transient. Returning from details restores the same collection and filter.
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     [collectionView deselectItemAtIndexPath:indexPath animated:NO];
-    [self showDetailsForChannel:self.rows[indexPath.item] animated:YES];
+    [self showDetailsForChannel:[self channelAtIndexPath:indexPath] animated:YES];
 }
 
 /// Only a page with a shared selection can change favorites.
 - (UIContextMenuConfiguration *)collectionView:(UICollectionView *)collectionView
     contextMenuConfigurationForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths point:(CGPoint)point {
     NSIndexPath *path = indexPaths.firstObject;
-    if (indexPaths.count != 1 || path.item >= self.rows.count || !self.favorites) return nil;
-    LWChannel *channel = self.rows[path.item];
+    LWChannel *channel = indexPaths.count == 1 ? [self channelAtIndexPath:path] : nil;
+    if (!channel || !self.favorites) return nil;
     __weak typeof(self) weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:channel.channelId previewProvider:nil
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {

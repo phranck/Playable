@@ -652,6 +652,7 @@
 				Catalog/LWArtworkMetrics.m,
 				Catalog/LWArtworkView.m,
 				Catalog/LWCatalogMessageView.m,
+				Catalog/LWCatalogSectionHeading.m,
 				Catalog/LWCatalogPreview.m,
 				Catalog/LWCatalogViewController.m,
 				Catalog/LWCoverClouds.m,

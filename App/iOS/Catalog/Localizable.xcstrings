@@ -273,6 +273,35 @@
         }
       }
     },
+    "A While Ago" : {
+      "comment" : "Heading above podcasts active within the last year",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Länger her"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hace tiempo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Il y a un moment"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bir Süre Önce"
+          }
+        }
+      }
+    },
     "All Podcasts" : {
       "comment" : "Complete catalog",
       "localizations" : {
@@ -1182,6 +1211,35 @@
         }
       }
     },
+    "On Air Now" : {
+      "comment" : "Heading above all podcasts that are live",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Jetzt live"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En directo ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En direct maintenant"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Şu Anda Yayında"
+          }
+        }
+      }
+    },
     "Online" : {
       "localizations" : {
         "de" : {
@@ -1290,6 +1348,35 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ön yayın"
+          }
+        }
+      }
+    },
+    "Recently on Air" : {
+      "comment" : "Heading above podcasts active within the last 30 days",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kürzlich auf Sendung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Emitidos recientemente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Récemment à l’antenne"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Son Zamanlarda Yayındaydı"
           }
         }
       }
@@ -1404,6 +1491,35 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Listeyi Göster"
+          }
+        }
+      }
+    },
+    "Silent for over a Year" : {
+      "comment" : "Heading above podcasts without any activity for a year",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seit über einem Jahr still"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En silencio desde hace más de un año"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Silencieux depuis plus d’un an"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bir Yıldan Uzun Süredir Sessiz"
           }
         }
       }

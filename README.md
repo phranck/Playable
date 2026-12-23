@@ -16,7 +16,7 @@ This repository contains two apps in one Xcode project. **Playable** runs on iPh
 
 ## Features
 
-- **Live catalog.** Podcasts that you can hear now come first. The rest are sorted by followers.
+- **Live catalog.** Podcasts that you can hear now come first. The rest are grouped by their latest activity. Podcasts that have been silent for over a year wait behind a heading that you can open.
 - **Favorites.** You can follow podcasts as a guest or with an account.
 - **Search.** It covers the names and creators of the whole catalog.
 - **AirPlay groups.** One broadcast can play on several speakers. Each speaker has its own volume, and a group slider moves them together.
