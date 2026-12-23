@@ -48,6 +48,18 @@ codesign --verify --strict -R='entitlement["com.apple.security.network.server"] 
 entitlements="$(codesign -d --entitlements - --xml "$app" 2>/dev/null)"
 grep -q '<string>iCloud.work.layered.playable</string>' <<<"$entitlements"
 grep -q '<key>com.apple.developer.icloud-container-environment</key><string>Development</string>' <<<"$entitlements"
+# The app and its notification extension share the settings and the announced broadcasts through this group.
+readonly extension="$app/Contents/PlugIns/PlayableNotificationService.appex"
+codesign --verify --strict -R="identifier \"$identifier.NotificationService\"" "$extension"
+for bundle in "$app" "$extension"; do
+    grep -q "<string>group.$identifier</string>" <<<"$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null)"
+    [[ $(plutil -extract LWAppGroup raw "$bundle/Contents/Info.plist") == "group.$identifier" ]]
+done
+# macOS starts the extension only in a sandbox, and it asks the server about every broadcast.
+for entitlement in app-sandbox network.client; do
+    codesign --verify --strict -R="entitlement[\"com.apple.security.$entitlement\"] exists" "$extension"
+done
+has_staging_endpoint "$extension/Contents/Resources/Parse.plist"
 [[ $(plutil -extract CFBundleDisplayName raw "$app/Contents/Info.plist") == "$display_name" ]]
 has_staging_endpoint "$app/Contents/Resources/Parse.plist"
 
