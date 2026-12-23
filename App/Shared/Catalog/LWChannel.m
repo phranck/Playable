@@ -46,6 +46,10 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 // MARK: - LWChannel
 
+BOOL LWChannelStateIsOnAir(LWChannelState state) {
+    return state != LWChannelStateUndefined && state != LWChannelStateOffline && state != LWChannelStateOnline;
+}
+
 @interface LWChannel ()
 @property (atomic, strong) PFObject *parseObject;
 #if TARGET_OS_IOS

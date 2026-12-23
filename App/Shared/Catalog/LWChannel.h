@@ -21,6 +21,13 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
     LWStreamingBackendStudioLink = 0
 };
 
+/**
+ Tells whether a state means that there is or soon will be something to hear.
+ @param state Any broadcast state.
+ @returns `NO` for offline, online and undefined.
+ */
+FOUNDATION_EXPORT BOOL LWChannelStateIsOnAir(LWChannelState state);
+
 @interface LWChannel : NSObject <NSCopying>
 
 + (nullable instancetype)channelWithObject:(__kindof PFObject*_Nullable)inParseObject;

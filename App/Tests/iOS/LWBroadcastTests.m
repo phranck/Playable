@@ -3,6 +3,7 @@
 #import "LWBroadcastSubscriptions.h"
 #import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
+#import "LWPodcastCard.h"
 #import "PFUser+Podlive.h"
 #import "LWUserManager.h"
 #import "Playable-Swift.h"
@@ -102,6 +103,17 @@
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil userInfo:info];
 }
 
+/**
+ Posts the end of a broadcast as the catalog does.
+ @param date Time of the change, or `nil` for a state found while loading.
+ */
+- (void)reportEndAt:(NSString *)date {
+    NSMutableDictionary *info = [@{kUserInfoChannelIdKey: @"show", kUserInfoChannelStateKey: @"offline",
+                                   kUserInfoBroadcastEndedKey: @YES} mutableCopy];
+    info[kUserInfoChangeDateKey] = date;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil userInfo:info];
+}
+
 - (LWBroadcastReporter *)reporter {
     return [[LWBroadcastReporter alloc] initWithCatalog:(id)self.catalog store:self.store server:@"staging" defaults:self.defaults];
 }
@@ -121,6 +133,41 @@
     self.store.found = YES;
     [self reportState:@"live" date:@"2026-12-23T01:42:40.000Z"];
     XCTAssertEqual(self.store.records.count, 1U);
+}
+
+/// Every icon that counts broadcasts needs the end, but nobody announces it.
+- (void)testObservedEndIsReportedOnce {
+    __block NSUInteger announcements = 0;
+    LWBroadcastReporter *reporter = self.reporter;
+    reporter.didReport = ^(NSString *identifier, LWChannelState state) { announcements++; };
+    [self reportEndAt:nil];
+    XCTAssertEqual(self.store.records.count, 0U);
+    [self reportEndAt:@"2026-12-23T01:42:16.054Z"];
+    CKRecord *record = self.store.records.firstObject;
+    XCTAssertEqualObjects(record.recordID.recordName, @"staging.show.offline.2026-12-23T01:42:16.054Z");
+    XCTAssertEqualObjects([NSSet setWithArray:record.allKeys],
+                          ([NSSet setWithArray:@[LWBroadcastServerKey, LWBroadcastPodcastKey, LWBroadcastChannelKey,
+                                                 LWBroadcastStateKey, LWBroadcastDateKey, LWBroadcastCollapseKey]]));
+    self.store.found = YES;
+    [self reportEndAt:@"2026-12-23T01:42:40.000Z"];
+    XCTAssertEqual(self.store.records.count, 1U);
+    XCTAssertEqual(announcements, 0U);
+}
+
+/// The podcast still counts while another of its registrations is on air.
+- (void)testEndWaitsForTheLastRegistration {
+    PFObject *other = [[PFObject alloc] initWithClassName:kLWChannelClassName];
+    other.objectId = @"other";
+    other[LWChannelFieldState] = @"live";
+    LWChannel *member = self.catalog.channel;
+    self.catalog.channel = [[LWPodcastCard alloc] initWithMembers:@[member, [LWChannel channelWithObject:other]] identifier:@"show"];
+    LWBroadcastReporter *reporter = self.reporter;
+    [self reportEndAt:@"2026-12-23T01:42:16.054Z"];
+    XCTAssertEqual(self.store.records.count, 0U);
+    other[LWChannelFieldState] = @"offline";
+    [self reportEndAt:@"2026-12-23T01:43:16.054Z"];
+    XCTAssertEqual(self.store.records.count, 1U);
+    XCTAssertNotNil(reporter);
 }
 
 /// Another app was faster, so its report also reaches this device.

@@ -35,6 +35,7 @@ static NSString *const LWBroadcastOwnReportsKey = @"BroadcastReports";
 
 /**
  Accepts only a change this app saw happen. A state found by loading the catalog has no time of change.
+ A podcast that is still on air under another registration has not ended.
  @param note Names the registration, its new state and the time of the change.
  */
 - (void)stateReported:(NSNotification *)note {
@@ -43,21 +44,34 @@ static NSString *const LWBroadcastOwnReportsKey = @"BroadcastReports";
     NSString *changed = note.userInfo[kUserInfoChangeDateKey];
     if (![channelId isKindOfClass:NSString.class] || ![name isKindOfClass:NSString.class] || !changed) return;
     LWChannelState state = [LWChannel channelStateForStateString:name];
-    if (state != LWChannelStateLive && state != LWChannelStatePreshow) return;
+    BOOL ended = [note.userInfo[kUserInfoBroadcastEndedKey] boolValue];
+    if (state != LWChannelStateLive && state != LWChannelStatePreshow && !ended) return;
     NSISO8601DateFormatter *formatter = NSISO8601DateFormatter.new;
     formatter.formatOptions |= NSISO8601DateFormatWithFractionalSeconds;
     NSDate *date = [formatter dateFromString:changed];
     if (!date) return;
     [self.catalog loadChannelWithId:channelId completion:^(LWChannel *channel) {
-        if (!channel) return;
+        if (!channel || (ended && [self isOnAirBesides:channel])) return;
         CKRecord *record = [self recordForChannel:channel stateName:name changed:changed date:date];
         [self createRecord:record channelId:channelId state:state];
     }];
 }
 
 /**
+ Looks for a broadcast of the same podcast.
+ @param channel Registration that went off air. The Mac still holds its earlier state.
+ @returns Whether another registration of its podcast is on air.
+ */
+- (BOOL)isOnAirBesides:(LWChannel *)channel {
+    for (LWChannel *member in [self.catalog podcastWithId:channel.channelId].members) {
+        if (![member.channelId isEqualToString:channel.channelId] && LWChannelStateIsOnAir(member.state)) return YES;
+    }
+    return NO;
+}
+
+/**
  Describes a broadcast.
- @param channel Registration that went on air.
+ @param channel Registration that went on or off air.
  @param name Name of its new state.
  @param changed Time of the change exactly as the server sent it, which is the same text for every app.
  @param date The same time.
@@ -81,8 +95,8 @@ static NSString *const LWBroadcastOwnReportsKey = @"BroadcastReports";
 /**
  Saves a report unless another app was faster.
  @param record Description of the broadcast.
- @param channelId Registration that went on air.
- @param state Preshow or live.
+ @param channelId Registration that went on or off air.
+ @param state Its new state. Only the start of a broadcast is passed to `didReport`.
  */
 - (void)createRecord:(CKRecord *)record channelId:(NSString *)channelId state:(LWChannelState)state {
     NSDate *date = record[LWBroadcastDateKey];
@@ -108,7 +122,7 @@ static NSString *const LWBroadcastOwnReportsKey = @"BroadcastReports";
                 remaining[record.recordID.recordName] = date;
                 [self.defaults setObject:remaining forKey:LWBroadcastOwnReportsKey];
                 LWLog(@"reported a broadcast of %@", channelId);
-                if (self.didReport) self.didReport(channelId, state);
+                if (self.didReport && LWChannelStateIsOnAir(state)) self.didReport(channelId, state);
             } else if (error.code != CKErrorServerRecordChanged || ![error.domain isEqualToString:CKErrorDomain]) {
                 LWLogError(@"could not report a broadcast: %@", error.localizedDescription);
             }
