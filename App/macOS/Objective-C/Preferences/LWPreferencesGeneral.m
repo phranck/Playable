@@ -84,11 +84,11 @@ static NSString *const kSystemLanguageItem = @"";
     self.presencePopup = presencePopup;
 
     [self.settingsGrid addRowWithViews:@[
-        [LWPreferencesBase settingsLabelWithString:NSLocalizedString(@"Show Podlive in", @"Application Presence Label")],
+        [LWPreferencesBase settingsLabelWithString:NSLocalizedString(@"Show Playable in", @"Application Presence Label")],
         presencePopup
     ]];
 
-    [self addDescription:NSLocalizedString(@"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar.", @"Prefs: Application Presence Description")];
+    [self addDescription:NSLocalizedString(@"Playable keeps running either way. Without the Dock icon the window is opened from the menu bar.", @"Prefs: Application Presence Description")];
 }
 
 /**
@@ -127,7 +127,7 @@ static NSString *const kSystemLanguageItem = @"";
         languagePopup
     ]];
 
-    [self addDescription:NSLocalizedString(@"Podlive speaks the new language the next time it is started.", @"Prefs: Language Description")];
+    [self addDescription:NSLocalizedString(@"Playable speaks the new language the next time it is started.", @"Prefs: Language Description")];
 }
 
 // A sentence under the setting it explains, in the column the setting stands in. The empty cell keeps

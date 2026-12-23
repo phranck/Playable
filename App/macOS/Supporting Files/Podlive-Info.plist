@@ -22,8 +22,6 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.entertainment</string>
 	<key>LSMinimumSystemVersion</key>
@@ -41,7 +39,9 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2017-2026 Frank Gregor. All rights reserved.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Podlive looks for AirPlay speakers on your network so you can send a podcast to one of them.</string>
+	<string>Playable looks for AirPlay speakers on your network so you can send a podcast to one of them.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Playable does not use your location.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>UIAppFonts</key>

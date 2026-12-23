@@ -57,7 +57,7 @@ static const CGFloat kNoticePadding = 10.0;
 static const CGFloat kHoverInset = 3.0;
 static const CGFloat kHoverCornerRadius = 9.0;
 
-static NSString *const kGroupVolumeRequestKey = @"<Podlive group volume>";
+static NSString *const kGroupVolumeRequestKey = @"<Playable group volume>";
 
 typedef NS_ENUM(NSInteger, LWAirPlayRow) {
     /// Always first, and always there, because the audio has to be somewhere.
@@ -495,7 +495,7 @@ static const NSInteger kFirstReceiverRow = 1;
     title.textColor = NSColor.labelColor;
 
     let message = [NSTextField wrappingLabelWithString:
-                   NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Podlive in System Settings to see your speakers.",
+                   NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.",
                                      @"AirPlay without network access")];
     message.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
                 ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];

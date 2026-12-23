@@ -925,7 +925,7 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
         return;
     }
     let layout         = (LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
-    let serialQueue    = dispatch_queue_create("com.cocoanaut.serial-queue", DISPATCH_QUEUE_SERIAL);
+    let serialQueue    = dispatch_queue_create("work.layered.playable.serial-queue", DISPATCH_QUEUE_SERIAL);
 
 
     @weakify(self);

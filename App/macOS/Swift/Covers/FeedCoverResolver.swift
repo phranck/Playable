@@ -59,7 +59,7 @@ nonisolated public final class FeedCoverResolver: NSObject, Sendable {
 
     /// Writes the stored answers one after the other, in the order they changed, so an older list never
     /// lands on top of a newer one.
-    private let writer = DispatchQueue(label: "com.cocoanaut.podlive.feed-covers")
+    private let writer = DispatchQueue(label: "work.layered.playable.feed-covers")
 
     /**
      A resolver with a cache of its own.
