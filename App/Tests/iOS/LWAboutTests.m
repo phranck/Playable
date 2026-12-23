@@ -8,22 +8,17 @@
 
 @implementation LWAboutTests
 
-/// Distinguish the localized staging name and primary icon from the product and alternative icons.
+/// Distinguish the localized staging name from the product name.
 - (void)testRuntimeBuildIdentity {
-    /// A dotted build and an unfamiliar icon stem catch hard-coded release values.
+    /// A dotted build catches hard-coded release values.
     NSDictionary *info = @{
         @"CFBundleDisplayName": @"Playable Test", @"CFBundleName": @"Playable",
         @"CFBundleShortVersionString": @"3.8.2", @"CFBundleVersion": @"42.1",
-        @"NSHumanReadableCopyright": @"Fixture copyright",
-        @"CFBundleIcons": @{
-            @"CFBundlePrimaryIcon": @{@"CFBundleIconFiles": @[@"Small", @"Primary"]},
-            @"CFBundleAlternateIcons": @{@"Other": @{@"CFBundleIconFiles": @[@"Alternate"]}}
-        }
+        @"NSHumanReadableCopyright": @"Fixture copyright"
     };
     /// Use only in-memory metadata so the test never reads the runner's identity.
     LWAboutContent *identity = [[LWAboutContent alloc] initWithInfo:info];
     XCTAssertEqualObjects(identity.name, info[@"CFBundleDisplayName"]);
-    XCTAssertEqualObjects(identity.iconName, @"Primary");
     XCTAssertEqualObjects(identity.version, @"Version 3.8.2 (42.1)");
     XCTAssertEqualObjects(identity.copyright, info[@"NSHumanReadableCopyright"]);
 }
@@ -34,7 +29,6 @@
     LWAboutContent *identity = [[LWAboutContent alloc] initWithInfo:@{@"CFBundleName": @"Playable"}];
     XCTAssertEqualObjects(identity.name, @"Playable");
     XCTAssertEqualObjects(identity.version, @"");
-    XCTAssertNil(identity.iconName);
     XCTAssertTrue([identity.copyright containsString:@"2017"]);
     XCTAssertTrue([identity.copyright containsString:@"Frank Gregor"]);
 }

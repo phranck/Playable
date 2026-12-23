@@ -30,6 +30,7 @@ Playable for iPhone also has these features:
 - A Live Activity appears on the Lock Screen and in the Dynamic Island when a favorite starts its preshow while Playable is open. It follows the broadcast and has a button to listen live.
 - CarPlay shows live podcasts and your favorites. A CarPlay build needs [Apple's CarPlay Audio entitlement](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development).
 - The player and the podcast details can take their colors from the cover.
+- You can choose between eight app icons in the settings.
 - The interface is available in English, German, Spanish, French and Turkish.
 
 ## Requirements
@@ -114,8 +115,9 @@ xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'pl
 
 | Path | Content |
 | --- | --- |
-| `App/Shared` | Code and app icon that both apps use |
+| `App/Shared` | Code that both apps use, and the app icon of Podlive |
 | `App/iOS` | Playable for iPhone and CarPlay |
+| `App/iOS/AppIcons` | The app icons of Playable. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new picture |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
 | `App/NotificationService` | Adds the cover to push notifications of Playable and applies the language and sound chosen in the app |
 | `App/macOS` | Podlive for the Mac |

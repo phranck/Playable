@@ -8,11 +8,17 @@ typedef NS_ENUM(NSInteger, LWPreviewGroup) {
     /// A player with a neutral, dynamic or system background.
     LWPreviewPlayer,
     /// Neutral or tinted text and symbols on the same player.
-    LWPreviewControls
+    LWPreviewControls,
+    /// One of the app icons. The value is its position in `LWAppIcon.all`.
+    LWPreviewIcon
 };
 
 /// The selection ring surrounds a 70 by 42 point preview.
 static const CGSize LWPreviewSize = {76, 48};
+/// The selection ring surrounds a 60 point app icon.
+static const CGSize LWIconPreviewSize = {66, 66};
+/// Two rows of icons at the default text size.
+static const NSUInteger LWIconColumns = 4;
 /// Space reserved for the ring, even on unselected previews.
 static const CGFloat LWRingWidth = 3;
 /// Adjacent rings are 88 points apart from center to center.
@@ -42,6 +48,15 @@ static UILabel *LWAppearanceLabel(NSString *text, UIFontTextStyle style, BOOL bo
     label.numberOfLines = 0;
     label.text = text;
     return label;
+}
+
+/**
+ Returns the space for a preview and its ring.
+ @param group Appearance setting represented by the preview.
+ @return Size in points, the same for all previews of a group.
+ */
+static CGSize LWSizeForPreview(LWPreviewGroup group) {
+    return group == LWPreviewIcon ? LWIconPreviewSize : LWPreviewSize;
 }
 
 /**
@@ -87,7 +102,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     caption.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:caption];
     [NSLayoutConstraint activateConstraints:@[
-        [caption.topAnchor constraintEqualToAnchor:self.topAnchor constant:LWPreviewSize.height + LWCaptionSpacing],
+        [caption.topAnchor constraintEqualToAnchor:self.topAnchor constant:LWSizeForPreview(group).height + LWCaptionSpacing],
         [caption.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [caption.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [caption.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
@@ -167,10 +182,16 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGContextSaveGState(context);
-    CGContextTranslateCTM(context, CGRectGetMidX(self.bounds) - LWPreviewSize.width / 2, 0);
-    const CGRect ring = {CGPointZero, LWPreviewSize};
-    const CGFloat ringRadius = 9;
+    const CGRect ring = {CGPointZero, LWSizeForPreview(self.group)};
+    CGContextTranslateCTM(context, CGRectGetMidX(self.bounds) - CGRectGetMidX(ring), 0);
+    /// An app icon is much rounder than the other previews. The ring runs parallel to its edge.
+    const CGFloat ringRadius = self.group == LWPreviewIcon ? 19 : 9;
     if (self.selected) LWFillPreview(ring, ringRadius, UIColor.systemBlueColor);
+    if (self.group == LWPreviewIcon) {
+        [[LWAppIcon.all[self.value] imageForTraits:self.traitCollection] drawInRect:CGRectInset(ring, LWRingWidth, LWRingWidth)];
+        CGContextRestoreGState(context);
+        return;
+    }
     BOOL dark = self.group == LWPreviewStyle ? self.value == UIUserInterfaceStyleDark : self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     [self drawSampleDark:dark];
     if (self.group == LWPreviewStyle && self.value == UIUserInterfaceStyleUnspecified) {
@@ -187,14 +208,29 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
 @property (nonatomic, strong) LWSettingsPreferences *preferences;
 /// Rows stay mounted when larger type changes their axis.
 @property (nonatomic, strong) NSMutableArray<NSLayoutConstraint *> *choiceWidths;
+/// Knows and changes the app icon.
+@property (nonatomic, strong) id<LWAppIconHost> iconHost;
+/// The icon tiles in display order, independent of the current number of columns.
+@property (nonatomic, copy) NSArray<LWAppearanceChoice *> *iconChoices;
+/// Holds one row of tiles after another.
+@property (nonatomic, strong) UIStackView *iconGrid;
+/// Spans the available width so that all columns are equally wide.
+@property (nonatomic, strong) NSLayoutConstraint *iconGridWidth;
+/// A request to iOS is open until it answers. Further taps wait for that answer.
+@property (nonatomic) BOOL changesIcon;
 @end
 
 @implementation LWAppearanceViewController
 
 - (instancetype)initWithPreferences:(LWSettingsPreferences *)preferences {
+    return [self initWithPreferences:preferences iconHost:UIApplication.sharedApplication];
+}
+
+- (instancetype)initWithPreferences:(LWSettingsPreferences *)preferences iconHost:(id<LWAppIconHost>)iconHost {
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _preferences = preferences;
+        _iconHost = iconHost;
         _choiceWidths = NSMutableArray.new;
         self.title = LWSettingsText(@"Appearance", @"Appearance page and settings row");
     }
@@ -225,6 +261,8 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
                        titles:@[LWSettingsText(@"Light", @"Light interface"), LWSettingsText(@"Dark", @"Dark interface"), LWSettingsText(@"Auto", @"Follow iOS")]
                        values:@[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark), @(UIUserInterfaceStyleUnspecified)]]
         footer:LWSettingsText(@"Auto follows your iOS appearance setting.", @"Automatic appearance")]];
+    [sections addArrangedSubview:[self section:LWSettingsText(@"App Icon", @"Icon on the Home Screen") control:[self inset:self.buildIconGrid]
+        footer:LWSettingsText(@"This is how Playable appears on your Home Screen.", @"App icon")]];
     [sections addArrangedSubview:[self section:LWSettingsText(@"Player Color", @"Player background")
         control:[self choices:LWPreviewPlayer selected:self.preferences.playerColor
                        titles:@[LWSettingsText(@"None", @"Neutral player"), LWSettingsText(@"Dynamic", @"Color from cover art"),
@@ -297,11 +335,113 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     return [self inset:row];
 }
 
+/**
+ Creates one tile per app icon and marks the one iOS shows. The layout pass arranges them in rows.
+ @return An empty grid that `arrangeIconsInWidth:` fills.
+ */
+- (UIStackView *)buildIconGrid {
+    NSMutableArray<LWAppearanceChoice *> *choices = NSMutableArray.new;
+    for (LWAppIcon *icon in LWAppIcon.all) {
+        LWAppearanceChoice *choice = [[LWAppearanceChoice alloc] initWithTitle:icon.title group:LWPreviewIcon value:choices.count];
+        [choice addTarget:self action:@selector(selectIcon:) forControlEvents:UIControlEventTouchUpInside];
+        [choices addObject:choice];
+    }
+    self.iconChoices = choices;
+    self.iconGrid = UIStackView.new;
+    self.iconGrid.axis = UILayoutConstraintAxisVertical;
+    self.iconGrid.spacing = LWChoiceSpacing;
+    self.iconGridWidth = [self.iconGrid.widthAnchor constraintEqualToConstant:0];
+    self.iconGridWidth.priority = UILayoutPriorityDefaultHigh;
+    self.iconGridWidth.active = YES;
+    [self arrangeIconsInColumns:LWIconColumns];
+    [self showIcon:[LWAppIcon iconNamed:self.iconHost.alternateIconName]];
+    return self.iconGrid;
+}
+
+/**
+ Moves the existing tiles into new rows, so VoiceOver keeps its place.
+ @param columns Number of tiles in a full row.
+ */
+- (void)arrangeIconsInColumns:(NSUInteger)columns {
+    NSArray<UIStackView *> *previous = self.iconGrid.arrangedSubviews;
+    if (previous.firstObject.arrangedSubviews.count == columns) return;
+    for (NSUInteger start = 0; start < self.iconChoices.count; start += columns) {
+        UIStackView *row = UIStackView.new;
+        row.spacing = LWGroupSpacing;
+        row.distribution = UIStackViewDistributionFillEqually;
+        row.alignment = UIStackViewAlignmentTop;
+        for (NSUInteger index = start; index < start + columns; index++) {
+            /// Empty places keep the last tiles in line with the columns above.
+            [row addArrangedSubview:index < self.iconChoices.count ? self.iconChoices[index] : UIView.new];
+        }
+        [self.iconGrid addArrangedSubview:row];
+    }
+    for (UIStackView *row in previous) [row removeFromSuperview];
+}
+
+/**
+ Uses as many columns as fit without cutting a name in two.
+ @param width Space for one row in points.
+ */
+- (void)arrangeIconsInWidth:(CGFloat)width {
+    UIFontDescriptor *caption = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleFootnote compatibleWithTraitCollection:self.traitCollection];
+    caption = [caption fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] ?: caption;
+    NSDictionary *attributes = @{NSFontAttributeName: [UIFont fontWithDescriptor:caption size:0]};
+    CGFloat needed = LWIconPreviewSize.width;
+    for (LWAppIcon *icon in LWAppIcon.all) {
+        for (NSString *word in [icon.title componentsSeparatedByString:@" "]) needed = MAX(needed, ceil([word sizeWithAttributes:attributes].width));
+    }
+    NSUInteger columns = LWIconColumns;
+    while (columns > 1 && (width - (columns - 1) * LWGroupSpacing) / columns < needed) columns--;
+    [self arrangeIconsInColumns:columns];
+    self.iconGridWidth.constant = width;
+}
+
+/**
+ Marks exactly one tile.
+ @param icon The chosen icon or the one iOS shows.
+ */
+- (void)showIcon:(LWAppIcon *)icon {
+    for (LWAppearanceChoice *choice in self.iconChoices) choice.selected = LWAppIcon.all[choice.value] == icon;
+}
+
+/**
+ Marks the tapped icon at once and asks iOS for it. A refusal returns to the icon iOS still shows.
+ @param choice The activated tile.
+ */
+- (void)selectIcon:(LWAppearanceChoice *)choice {
+    if (choice.selected || self.changesIcon || !self.iconHost) return;
+    LWAppIcon *icon = LWAppIcon.all[choice.value];
+    self.changesIcon = YES;
+    LWCrossfade(self.iconGrid);
+    [self showIcon:icon];
+    __weak typeof(self) weakSelf = self;
+    [self.iconHost setAlternateIconName:icon.alternateName completionHandler:^(NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf finishIconChange:error]; });
+    }];
+}
+
+/**
+ Accepts further taps again and explains a refusal.
+ @param error The reason given by iOS, or `nil` if it shows the new icon.
+ */
+- (void)finishIconChange:(NSError *)error {
+    self.changesIcon = NO;
+    if (!error) return;
+    LWCrossfade(self.iconGrid);
+    [self showIcon:[LWAppIcon iconNamed:self.iconHost.alternateIconName]];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:LWSettingsText(@"Couldn’t change the app icon.", @"iOS refused the icon")
+                                                                   message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:LWSettingsText(@"OK", @"Closes a message about the app icon") style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:LWMotionForView(self.view) != LWViewMotionNone completion:nil];
+}
+
 /// Keep the same controls and focus when the content size or available width changes.
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     CGFloat available = CGRectGetWidth(self.view.safeAreaLayoutGuide.layoutFrame) - 4 * LWInset;
     if (available <= 0) return;
+    [self arrangeIconsInWidth:available];
     UIContentSizeCategory size = self.traitCollection.preferredContentSizeCategory;
     BOOL largeText = UIContentSizeCategoryCompareToCategory(size, UIContentSizeCategoryLarge) == NSOrderedDescending;
     for (NSLayoutConstraint *constraint in self.choiceWidths) {
@@ -331,6 +471,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
             break;
         case LWPreviewPlayer: self.preferences.playerColor = choice.value; break;
         case LWPreviewControls: self.preferences.tintsPlayerDecorations = choice.value; break;
+        case LWPreviewIcon: break; /// iOS stores the icon, see `selectIcon:`.
     }
     for (LWAppearanceChoice *item in row.arrangedSubviews) item.selected = item == choice;
 }

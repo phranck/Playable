@@ -37,15 +37,18 @@ for field in ParseApplicationId ParseClientKey; do
     fi
 done
 
-# Copy tracked inputs into a private directory so the shared Mac and production icon stays intact.
+# Copy tracked inputs into a private directory so the production icons stay intact.
 mkdir -p "$root/.build"
 work="$(mktemp -d "$root/.build/iphone-staging.XXXXXX")"
 git -C "$root" ls-files -z App THIRD-PARTY-NOTICES.md |
     tar -C "$root" -cf - --null -T - | tar -C "$work" -xf -
-readonly icon="$work/App/Shared/AppIcon.icon"
 install -m 600 "$configuration" "$work/App/iOS/Parse.plist"
-install -m 600 "$root/Scripts/staging-badge.svg" "$icon/Assets/staging-badge.svg"
-plutil -insert groups.0.layers.0 -json '{"image-name":"staging-badge.svg","name":"Staging","hidden":false}' "$icon/icon.json"
+# Every icon that a tester can choose carries the badge, and so do its pictures inside the app.
+for icon in "$work"/App/iOS/AppIcons/*.icon; do
+    install -m 600 "$root/Scripts/staging-badge.svg" "$icon/Assets/staging-badge.svg"
+    plutil -insert groups.0.layers.0 -json '{"image-name":"staging-badge.svg","name":"Staging","hidden":false}' "$icon/icon.json"
+done
+"$root/Scripts/render-app-icons.sh" "$work/App/iOS/AppIcons"
 plutil -insert CFBundleDisplayName -string "$display_name" "$work/App/iOS/Info.plist"
 
 # Set ALLOW_PROVISIONING_UPDATES=1 once after a capability changed, so Xcode may update the developer account.

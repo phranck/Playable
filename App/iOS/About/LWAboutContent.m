@@ -67,9 +67,6 @@ static NSAttributedString *LWAboutMarkdown(NSString *source) {
     /// Staging identifies itself through the display name even when the product name stays the same.
     NSString *displayName = info[@"CFBundleDisplayName"];
     _name = [(displayName.length ? displayName : info[(__bridge NSString *)kCFBundleNameKey] ?: @"") copy];
-    /// Select only files from the primary iPhone icon, excluding alternative and tablet icons.
-    NSArray<NSString *> *files = info[@"CFBundleIcons"][@"CFBundlePrimaryIcon"][@"CFBundleIconFiles"];
-    _iconName = [files.lastObject copy];
     /// The class bundle also holds the catalog in the hostless test target.
     NSBundle *bundle = [NSBundle bundleForClass:LWAboutContent.class];
     /// A partial identity can occur in a test bundle without an app's build settings.

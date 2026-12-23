@@ -5,6 +5,7 @@
 #import "LWSettingsViewController.h"
 #import "LWLanguageViewController.h"
 #import "LWAboutViewController.h"
+#import "LWAppIcon.h"
 #import "LWAccountViewController.h"
 #import "LWAudioSettingsViewController.h"
 #import "LWSettingsUI.h"
@@ -582,7 +583,7 @@ static const CGFloat LWBadgeOverhang = 12;
  */
 - (void)presentAccountFrom:(UIViewController *)presenter {
     if (!self.account || presenter.presentedViewController) return;
-    UINavigationController *sheet = [LWAccountViewController sheetWithSession:self.account appIcon:LWAboutViewController.appIcon ?: UIImage.new];
+    UINavigationController *sheet = [LWAccountViewController sheetWithSession:self.account appIcon:LWAppIcon.current.image ?: UIImage.new];
     [presenter presentViewController:sheet animated:LWMotionForView(presenter.view) != LWViewMotionNone completion:nil];
 }
 

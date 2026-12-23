@@ -121,6 +121,36 @@
         }
       }
     },
+    "App Icon" : {
+      "comment" : "Icon on the Home Screen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "App-Icon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Icono de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Icône de l’app"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uygulama Simgesi"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "comment" : "Appearance page and settings row",
       "extractionState" : "manual",
@@ -241,6 +271,66 @@
         }
       }
     },
+    "Bordeaux" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bordeaux"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Burdeos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bordeaux"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bordo"
+          }
+        }
+      }
+    },
+    "Candy" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bonbon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Caramelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bonbon"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Şeker"
+          }
+        }
+      }
+    },
     "Controls" : {
       "comment" : "Player text and symbols",
       "extractionState" : "manual",
@@ -267,6 +357,36 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Denetimler"
+          }
+        }
+      }
+    },
+    "Couldn’t change the app icon." : {
+      "comment" : "iOS refused the icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Das App-Icon konnte nicht geändert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "No se pudo cambiar el icono de la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impossible de changer l’icône de l’app."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uygulama simgesi değiştirilemedi."
           }
         }
       }
@@ -391,6 +511,36 @@
         }
       }
     },
+    "Ember" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Glut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Brasa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Braise"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Köz"
+          }
+        }
+      }
+    },
     "English" : {
       "comment" : "English in its own language",
       "extractionState" : "manual",
@@ -447,6 +597,36 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Español"
+          }
+        }
+      }
+    },
+    "Flamingo" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Flamingo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Flamenco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Flamant rose"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Flamingo"
           }
         }
       }
@@ -541,6 +721,66 @@
         }
       }
     },
+    "Live Light" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Live-Licht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Luz en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lumière du direct"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Canlı Işık"
+          }
+        }
+      }
+    },
+    "Neon Night" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Neonnacht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Noche de neón"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nuit néon"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Neon Gece"
+          }
+        }
+      }
+    },
     "Neutral" : {
       "comment" : "Black or white controls",
       "extractionState" : "manual",
@@ -631,6 +871,66 @@
         }
       }
     },
+    "OK" : {
+      "comment" : "Closes a message about the app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "OK"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "OK"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "OK"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tamam"
+          }
+        }
+      }
+    },
+    "Paper" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Papier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Papel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Papier"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kâğıt"
+          }
+        }
+      }
+    },
     "Player Color" : {
       "comment" : "Player background",
       "extractionState" : "manual",
@@ -657,6 +957,36 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Oynatıcı Rengi"
+          }
+        }
+      }
+    },
+    "Pool" : {
+      "comment" : "Name of an app icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Freibad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Piscina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Piscine"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Havuz"
           }
         }
       }
@@ -807,6 +1137,36 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Tema"
+          }
+        }
+      }
+    },
+    "This is how Playable appears on your Home Screen." : {
+      "comment" : "App icon",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "So erscheint Playable auf deinem Home-Bildschirm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Así aparece Playable en tu pantalla de inicio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable apparaît ainsi sur ton écran d’accueil."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Playable, Ana Ekranında böyle görünür."
           }
         }
       }

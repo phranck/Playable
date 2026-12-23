@@ -130,7 +130,6 @@
 		DD350C01AB56CA3122B8601E /* FeedCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = F85929482818528FF0F33319 /* FeedCover.swift */; };
 		DF1DFF02562393CDBBD79FF0 /* LWStatusMenuPlayerRow.m in Sources */ = {isa = PBXBuildFile; fileRef = DC672B765E9CA34D02C241D5 /* LWStatusMenuPlayerRow.m */; };
 		E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* AppIcon.icon */; };
-		E27271226B4D9898BA4777FC /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* AppIcon.icon */; };
 		E4088C0908EE2DEBE8A2E062 /* AboutBackgroundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887769D1F47110E1FD9933B6 /* AboutBackgroundPlayer.swift */; };
 		ECCB0694A0D2CAAAB3898B76 /* LWPreferencesAppearance.m in Sources */ = {isa = PBXBuildFile; fileRef = 168B789D7A0A61CA6849F170 /* LWPreferencesAppearance.m */; };
 		FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */ = {isa = PBXBuildFile; fileRef = FD76CF62205B347000F55442 /* quite-impressed.caf */; };
@@ -642,6 +641,7 @@
 				AirPlay/AirPlay.xcstrings,
 				AirPlay/LWAirPlayDestination.m,
 				AirPlay/LWAirPlayViewController.m,
+				AppIcons/AppIcons.xcassets,
 				AudioSettings/AudioSettings.xcstrings,
 				AudioSettings/LWAudioSettingsPreferences.m,
 				AudioSettings/LWAudioSettingsViewController.m,
@@ -685,6 +685,7 @@
 				Player/LWPlayerPanel.m,
 				Player/LWPlayerSpectrum.m,
 				Player/Playback.xcstrings,
+				Settings/LWAppIcon.m,
 				Settings/LWAppLanguage.m,
 				Settings/LWAppearanceViewController.m,
 				Settings/LWLanguageViewController.m,
@@ -1636,7 +1637,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E27271226B4D9898BA4777FC /* AppIcon.icon in Resources */,
 				2483FE0C40889C5646A53EA2 /* AboutStory.md in Resources */,
 				C790625ED8DE77986C10F652 /* AboutProjects.md in Resources */,
 			);
@@ -2135,7 +2135,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Ember Bordeaux Paper Candy NeonNight Pool Flamingo";
+				ASSETCATALOG_COMPILER_APPICON_NAME = LiveLight;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_OBJC_WEAK = YES;
@@ -2177,7 +2178,8 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Ember Bordeaux Paper Candy NeonNight Pool Flamingo";
+				ASSETCATALOG_COMPILER_APPICON_NAME = LiveLight;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_OBJC_WEAK = YES;

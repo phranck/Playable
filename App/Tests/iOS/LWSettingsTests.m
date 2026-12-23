@@ -271,7 +271,9 @@ static const NSUInteger LWPreviewCount = 8;
  */
 - (void)collectControlsIn:(UIView *)view target:(UIViewController *)target into:(NSMutableArray<UIControl *> *)controls {
     if ([view isKindOfClass:UIControl.class] && [((UIControl *)view).allTargets containsObject:target]) {
-        [controls addObject:(UIControl *)view];
+        /// `LWAppIconTests` covers the icons, which iOS stores instead of these preferences.
+        NSArray *actions = [(UIControl *)view actionsForTarget:target forControlEvent:UIControlEventTouchUpInside];
+        if (![actions containsObject:@"selectIcon:"]) [controls addObject:(UIControl *)view];
         return;
     }
     NSArray *children = [view isKindOfClass:UIStackView.class] ? ((UIStackView *)view).arrangedSubviews : view.subviews;

@@ -22,12 +22,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly) NSString *version;
 /// A supplied bundle notice takes precedence over the Mac copyright format.
 @property (nonatomic, copy, readonly) NSString *copyright;
-/// The final primary icon file stem, absent in bundles without a primary icon.
-@property (nonatomic, copy, readonly, nullable) NSString *iconName;
 /**
  Resolves the build identity without consulting a shared application object.
  @param info The installed bundle's metadata, including any localized overrides.
- @return Presentation strings and the primary icon resource name for this build.
+ @return Presentation strings for this build.
  */
 - (instancetype)initWithInfo:(NSDictionary<NSString *, id> *)info;
 /**
