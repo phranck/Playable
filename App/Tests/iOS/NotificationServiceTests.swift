@@ -93,6 +93,26 @@ private final class ReceivedFiles: @unchecked Sendable {
         }
     }
 
+    /// iCloud sends the reported fields in its own form, and the app reads the backend's when it is opened.
+    func testCloudPushBecomesAnAnnouncement() throws {
+        let alert: [String: Any] = ["title-loc-key": "channel_state_title_live", "loc-key": "channel_state_message_live",
+                                    "loc-args": ["Freak Show"]]
+        let fields = ["channelId": "show", "coverStart": "https://example.com/", "coverEnd": "cover"]
+        let query: [String: Any] = ["af": fields, "dbs": 2, "fo": 1, "rid": "record", "sid": "staging.live.1",
+                                    "zid": "_defaultZone", "zoid": "_defaultOwner"]
+        let push: [AnyHashable: Any] = ["aps": ["alert": alert, "mutable-content": 1],
+                                        "ck": ["ce": 2, "cid": "iCloud.test", "nid": "1", "qry": query]]
+        let announcement = try XCTUnwrap(PushAnnouncement(userInfo: push))
+        XCTAssertEqual(announcement.state, "live")
+        XCTAssertEqual(announcement.name, "Freak Show")
+        XCTAssertEqual(announcement.cover?.absoluteString, "https://example.com/cover")
+        let content = content()
+        announcement.apply(NotificationSettings(), to: content, bundle: bundle)
+        let payload = try XCTUnwrap(content.userInfo["payload"] as? [String: Any])
+        XCTAssertEqual(payload["channelId"] as? String, "show")
+        XCTAssertEqual(payload["newState"] as? String, "live")
+    }
+
     /// The extension reads what the app has chosen, also after a change.
     func testMirrorFollowsTheSettings() throws {
         let suites = [UUID().uuidString, UUID().uuidString]

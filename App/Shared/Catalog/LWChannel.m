@@ -18,6 +18,7 @@ NSString *const LWChannelFieldName                 = @"name";
 NSString *const LWChannelFieldEmail                = @"email";
 NSString *const LWChannelFieldDescription          = @"description";
 NSString *const LWChannelFieldStreamUrl            = @"streamUrl";
+NSString *const LWChannelFieldUpdatedAt            = @"updatedAt";
 NSString *const LWChannelFieldState                = @"state";
 NSString *const LWChannelFieldStreamingBackend     = @"streamingBackend";
 NSString *const LWChannelFieldWebsiteUrl           = @"websiteUrl";

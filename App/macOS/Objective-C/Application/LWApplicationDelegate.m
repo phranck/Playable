@@ -14,6 +14,7 @@
 #import "LWPlayerView.h"
 #import "LWApplicationViewController.h"
 #import "LWNotificationCoordinator.h"
+#import "LWBroadcastReporter.h"
 #import "LWLiveAnnouncer.h"
 #import "LWNotificationSound.h"
 #import "LWNowPlaying.h"
@@ -44,6 +45,9 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 // Held for as long as the app runs, because a podcast also plays with every window closed.
 @property (nonatomic, strong) LWNowPlaying *nowPlaying;
+
+/// Reports every broadcast to iCloud for the iPhones that follow it.
+@property (nonatomic, strong) LWBroadcastReporter *broadcastReporter;
 @end
 
 
@@ -175,6 +179,11 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 
     // After the channel manager, because it announces off what the manager has loaded.
     [LWLiveAnnouncer.sharedAnnouncer startListening];
+
+    // Tells iCloud about every broadcast, and Apple then notifies the iPhones that follow it.
+    self.broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:LWChannelManager.sharedManager
+                                                                    store:LWBroadcastCloud.new
+                                                                   server:LWBroadcastCloud.server];
 
     // The silent pushes stay subscribed for now so the two can be compared whilst LiveQuery is on
     // trial. Both routes end in the same notifications, so a duplicate costs one extra refresh.

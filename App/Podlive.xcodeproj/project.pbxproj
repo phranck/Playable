@@ -12,8 +12,14 @@
 		008000000000000000000023 /* LWPodcastCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000022 /* LWPodcastCard.m */; };
 		008000000000000000000024 /* LWPodcastCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000022 /* LWPodcastCard.m */; };
 		008000000000000000000025 /* LWPodcastCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000022 /* LWPodcastCard.m */; };
+		172000000000000000001013 /* LWBroadcastCloud.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000001012 /* LWBroadcastCloud.m */; };
+		172000000000000000002013 /* LWBroadcastReporter.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000002012 /* LWBroadcastReporter.m */; };
 		008000000000000000000013 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
+		172000000000000000001014 /* LWBroadcastCloud.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000001012 /* LWBroadcastCloud.m */; };
+		172000000000000000002014 /* LWBroadcastReporter.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000002012 /* LWBroadcastReporter.m */; };
 		008000000000000000000014 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
+		172000000000000000001015 /* LWBroadcastCloud.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000001012 /* LWBroadcastCloud.m */; };
+		172000000000000000002015 /* LWBroadcastReporter.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000002012 /* LWBroadcastReporter.m */; };
 		008000000000000000000015 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
 		034000000000000000000011 /* LWNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000002 /* LWNowPlaying.m */; };
 		034000000000000000000012 /* LWSystemNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000005 /* LWSystemNowPlaying.m */; };
@@ -265,7 +271,11 @@
 		172000000000000000000007 /* PlayableExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PlayableExtension.entitlements; sourceTree = "<group>"; };
 		008000000000000000000021 /* LWPodcastCard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPodcastCard.h; sourceTree = "<group>"; };
 		008000000000000000000022 /* LWPodcastCard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWPodcastCard.m; sourceTree = "<group>"; };
+		172000000000000000001011 /* LWBroadcastCloud.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWBroadcastCloud.h; sourceTree = "<group>"; };
+		172000000000000000002011 /* LWBroadcastReporter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWBroadcastReporter.h; sourceTree = "<group>"; };
 		008000000000000000000011 /* LWPodcastGrouping.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPodcastGrouping.h; sourceTree = "<group>"; };
+		172000000000000000001012 /* LWBroadcastCloud.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWBroadcastCloud.m; sourceTree = "<group>"; };
+		172000000000000000002012 /* LWBroadcastReporter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWBroadcastReporter.m; sourceTree = "<group>"; };
 		008000000000000000000012 /* LWPodcastGrouping.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWPodcastGrouping.m; sourceTree = "<group>"; };
 		034000000000000000000001 /* LWNowPlaying.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWNowPlaying.h; sourceTree = "<group>"; };
 		034000000000000000000002 /* LWNowPlaying.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWNowPlaying.m; sourceTree = "<group>"; };
@@ -639,6 +649,7 @@
 				Catalog/LWPodcastPresentation.m,
 				InfoPlist.xcstrings,
 				Links/Links.xcstrings,
+				Links/LWBroadcastSubscriptions.m,
 				Links/LWLinkRouter.m,
 				Links/LWLiveAnnouncementPolicy.m,
 				Links/LWLocalAnnouncer.m,
@@ -1139,7 +1150,11 @@
 				16BF39C3468B497E7681B091 /* LWShareLink.m */,
 				008000000000000000000021 /* LWPodcastCard.h */,
 				008000000000000000000022 /* LWPodcastCard.m */,
+				172000000000000000001011 /* LWBroadcastCloud.h */,
+				172000000000000000002011 /* LWBroadcastReporter.h */,
 				008000000000000000000011 /* LWPodcastGrouping.h */,
+				172000000000000000001012 /* LWBroadcastCloud.m */,
+				172000000000000000002012 /* LWBroadcastReporter.m */,
 				008000000000000000000012 /* LWPodcastGrouping.m */,
 			);
 			path = Catalog;
@@ -1689,6 +1704,8 @@
 				FD7792F61FD5E105006D2D62 /* NSApplication+MainMenu.m in Sources */,
 				FDAE07171EDF0E23009E5A2D /* LWChannelManager.m in Sources */,
 				008000000000000000000023 /* LWPodcastCard.m in Sources */,
+				172000000000000000001013 /* LWBroadcastCloud.m in Sources */,
+				172000000000000000002013 /* LWBroadcastReporter.m in Sources */,
 				008000000000000000000013 /* LWPodcastGrouping.m in Sources */,
 				FD4BF7F41EDC1E9B00BC15E9 /* LWApplicationViewController.m in Sources */,
 				FD6C8A8D21D6489500EAF6DD /* NSButton+Tools.m in Sources */,
@@ -1793,6 +1810,8 @@
 				162000000000000000000002 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000003 /* LWChannelManager.m in Sources */,
 				008000000000000000000024 /* LWPodcastCard.m in Sources */,
+				172000000000000000001014 /* LWBroadcastCloud.m in Sources */,
+				172000000000000000002014 /* LWBroadcastReporter.m in Sources */,
 				008000000000000000000014 /* LWPodcastGrouping.m in Sources */,
 				162000000000000000000004 /* LWUserManager.m in Sources */,
 				162000000000000000000005 /* PFUser+Podlive.m in Sources */,
@@ -1819,6 +1838,8 @@
 				162000000000000000000012 /* LWChannel+Convenience.m in Sources */,
 				162000000000000000000013 /* LWChannelManager.m in Sources */,
 				008000000000000000000025 /* LWPodcastCard.m in Sources */,
+				172000000000000000001015 /* LWBroadcastCloud.m in Sources */,
+				172000000000000000002015 /* LWBroadcastReporter.m in Sources */,
 				008000000000000000000015 /* LWPodcastGrouping.m in Sources */,
 				162000000000000000000014 /* LWUserManager.m in Sources */,
 				162000000000000000000015 /* PFUser+Podlive.m in Sources */,

@@ -38,6 +38,8 @@ typedef void (^LWPushAuthorization)(void (^completion)(UNAuthorizationStatus sta
                   application:(id<LWRemoteNotificationRegistering>)application
                 authorization:(LWPushAuthorization)authorization;
 - (instancetype)init NS_UNAVAILABLE;
+/// Called on the main thread after every check with whether the listener allows and wants pushes.
+@property (nonatomic, copy, nullable) void (^didCheck)(BOOL wanted);
 /**
  Registers or unregisters according to the current permission and mode. Call it at launch, on every return to the
  foreground and after the listener has answered the system's question. It also repeats a failed save of the token.

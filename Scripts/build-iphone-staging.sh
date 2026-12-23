@@ -48,7 +48,8 @@ install -m 600 "$root/Scripts/staging-badge.svg" "$icon/Assets/staging-badge.svg
 plutil -insert groups.0.layers.0 -json '{"image-name":"staging-badge.svg","name":"Staging","hidden":false}' "$icon/icon.json"
 plutil -insert CFBundleDisplayName -string "$display_name" "$work/App/iOS/Info.plist"
 
-xcodebuild -project "$work/App/Podlive.xcodeproj" -scheme Playable -configuration "$build_configuration" \
+# Set ALLOW_PROVISIONING_UPDATES=1 once after a capability changed, so Xcode may update the developer account.
+xcodebuild ${ALLOW_PROVISIONING_UPDATES:+-allowProvisioningUpdates} -project "$work/App/Podlive.xcodeproj" -scheme Playable -configuration "$build_configuration" \
     -destination 'generic/platform=iOS' -derivedDataPath "$work/DerivedData" \
     -clonedSourcePackagesDirPath "${SOURCE_PACKAGES_DIR:-$root/.build/SourcePackages}" \
     -disableAutomaticPackageResolution -skipPackageUpdates \
@@ -59,6 +60,8 @@ readonly app="$work/DerivedData/Build/Products/$build_configuration-iphoneos/Pla
 codesign --verify --strict -R="identifier \"$identifier\"" "$app"
 # Without this entitlement the app receives no pushes.
 codesign --verify --strict -R='entitlement["aps-environment"] exists' "$app"
+# Without this container the app crashes at launch.
+codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q '<string>iCloud.work.layered.playable</string>'
 # Each extension carries its own identifier below the app's, and iOS installs it only with the same build number.
 for name in LiveActivity NotificationService; do
     extension="$app/PlugIns/Playable$name.appex"

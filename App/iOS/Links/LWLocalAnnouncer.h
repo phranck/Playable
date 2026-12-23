@@ -1,5 +1,6 @@
 #import <UserNotifications/UserNotifications.h>
 #import "LWAudioSettingsPreferences.h"
+#import "LWChannel.h"
 
 NS_ASSUME_NONNULL_BEGIN
 @class LWChannelManager, LWLiveAnnouncementPolicy, LWPodcastFavorites, LWUserManager;
@@ -55,6 +56,13 @@ NS_ASSUME_NONNULL_BEGIN
  @returns `LWAudioAnnouncementNone` if this phase was already announced or running.
  */
 - (LWAudioAnnouncement)announcementForPushedState:(NSString *)state identifier:(NSString *)identifier;
+/**
+ Announces a followed podcast whose broadcast this device reported to iCloud, because the push goes only to others.
+ Unlike the catalog's reports, this also happens while the app is hidden.
+ @param identifier Registration that went on air.
+ @param state Preshow or live.
+ */
+- (void)announceOwnReport:(NSString *)identifier state:(LWChannelState)state;
 /// Takes the next loaded catalog as a new starting point. Call it when the app becomes visible.
 - (void)awaitCatalog;
 /// Announces nothing until `awaitCatalog`. Call it when the app is hidden, because playback keeps the catalog connected.

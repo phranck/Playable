@@ -109,6 +109,8 @@ FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldName;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldEmail;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldDescription;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldStreamUrl;
+/// Time of the latest change on the server. Only a LiveQuery event carries it under this key, as text.
+FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldUpdatedAt;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldState;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldStreamingBackend;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldWebsiteUrl;

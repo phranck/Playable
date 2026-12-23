@@ -256,7 +256,10 @@ LW_SINGLETON(sharedManager)
             }
             [self refreshWithCompletion:nil];
         }
-        [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]];
+        // Only a change seen as it happened carries the server's time. Every running app receives the same one.
+        BOOL sawChange = !fromFetch && knownChannel && previousState != newState;
+        [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]
+                                       changeDate:(sawChange ? object[LWChannelFieldUpdatedAt] : nil)];
         return;
     }
 
@@ -309,11 +312,14 @@ LW_SINGLETON(sharedManager)
 
 // The Mac reads the state from the same key as a silent push until the full object arrives.
 // On iPhone the sending manager identifies the catalog whose sections changed.
-- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId stateString:(NSString *)stateString {
+- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId stateString:(NSString *)stateString changeDate:(NSString *)changeDate {
     var userInfo = [NSMutableDictionary dictionaryWithObject:channelId forKey:kUserInfoChannelIdKey];
 
     if ([stateString isKindOfClass:NSString.class]) {
         userInfo[kUserInfoChannelStateKey] = stateString;
+    }
+    if ([changeDate isKindOfClass:NSString.class]) {
+        userInfo[kUserInfoChangeDateKey] = changeDate;
     }
 
 #if TARGET_OS_IOS

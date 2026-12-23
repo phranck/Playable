@@ -41,6 +41,7 @@
 - (void)applyStatus:(UNAuthorizationStatus)status {
     BOOL permitted = status == UNAuthorizationStatusAuthorized || status == UNAuthorizationStatusProvisional;
     self.wanted = permitted && [self.preferences modeForScope:LWAudioScopeFollowed] != LWAudioAnnouncementNone;
+    if (self.didCheck) self.didCheck(self.wanted);
     if (self.wanted) {
         [self.application registerForRemoteNotifications];
         return;

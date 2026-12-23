@@ -30,5 +30,7 @@ FOUNDATION_EXPORT NSString *const kRemoteNotificationPayloadKey;
 FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
 /// Push and LiveQuery carry the new state before the next fetch updates the channel.
 FOUNDATION_EXPORT NSString *const kUserInfoChannelStateKey;
+/// Time of a state change exactly as the server sent it. Missing if the app only found the new state while loading.
+FOUNDATION_EXPORT NSString *const kUserInfoChangeDateKey;
 FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
 FOUNDATION_EXPORT NSString *const kUserInfoFollowerCountKey;

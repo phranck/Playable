@@ -2,6 +2,8 @@
 #import "LWAccountLiveService.h"
 #import "LWArtworkLoader+NowPlaying.h"
 #import "LWAudioSettingsPreferences.h"
+#import "LWBroadcastReporter.h"
+#import "LWBroadcastSubscriptions.h"
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWLivePlayer+NowPlaying.h"
 #import "LWLocalAnnouncer.h"
@@ -36,6 +38,10 @@ static const NSTimeInterval LWSilentPushSettling = 1;
     LWLocalAnnouncer *_announcer;
     /// Registers a configured app for pushes. Isolated sessions never reach the push service.
     LWPushRegistration *_pushRegistration;
+    /// Reports broadcasts for everybody who follows them. Isolated sessions never reach iCloud.
+    LWBroadcastReporter *_broadcastReporter;
+    /// Requests pushes for the favorites of a configured app.
+    LWBroadcastSubscriptions *_broadcastSubscriptions;
     /// Keeps the notification extension's copy of the settings current, `nil` without an App Group.
     LWNotificationSettingsMirror *_settingsMirror;
     /// A car-only launch never creates account forms or touches the phone's session adapter.
@@ -75,6 +81,16 @@ LW_SINGLETON(sharedSession)
         }];
     }];
     _pushRegistration = registration;
+    LWBroadcastCloud *cloud = LWBroadcastCloud.new;
+    LWLocalAnnouncer *announcer = _announcer;
+    _broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:catalog store:cloud server:LWBroadcastCloud.server];
+    _broadcastReporter.didReport = ^(NSString *identifier, LWChannelState state) { [announcer announceOwnReport:identifier state:state]; };
+    LWBroadcastSubscriptions *subscriptions = [[LWBroadcastSubscriptions alloc] initWithCatalog:catalog userManager:users
+                                                                                      favorites:_favorites store:cloud
+                                                                                         server:LWBroadcastCloud.server
+                                                                                       defaults:NSUserDefaults.standardUserDefaults];
+    _broadcastSubscriptions = subscriptions;
+    registration.didCheck = ^(BOOL wanted) { subscriptions.wanted = wanted; };
     _announcer.didAnswerPermission = ^{ [registration update]; };
     _settingsMirror = [LWNotificationSettingsMirror mirrorWithDefaults:NSUserDefaults.standardUserDefaults];
     return self;

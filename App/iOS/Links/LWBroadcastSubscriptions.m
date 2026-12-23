@@ -1,0 +1,169 @@
+#import "LWBroadcastSubscriptions.h"
+#import <CommonCrypto/CommonDigest.h>
+#import "LWCatalogNotifications.h"
+#import "LWChannelManager.h"
+#import "PFUser+Podlive.h"
+#import "LWUserManager.h"
+#import "Macros.h"
+
+/// Subscriptions created on this device. Another device with the same iCloud account can have its own.
+static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
+
+@interface LWBroadcastSubscriptions ()
+@property (nonatomic, strong) LWChannelManager *catalog;
+@property (nonatomic, strong) LWUserManager *users;
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+@property (nonatomic, strong) id<LWBroadcastStoring> store;
+@property (nonatomic, copy) NSString *server;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+/// The permission is known.
+@property (nonatomic) BOOL decided;
+/// The selection was read at least once. Until then an empty one means nothing.
+@property (nonatomic) BOOL selected;
+/// A comparison is on its way.
+@property (nonatomic) BOOL comparing;
+/// Something changed during the comparison.
+@property (nonatomic) BOOL outdated;
+@end
+
+@implementation LWBroadcastSubscriptions
+
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users favorites:(LWPodcastFavorites *)favorites
+                          store:(id<LWBroadcastStoring>)store server:(NSString *)server defaults:(NSUserDefaults *)defaults {
+    self = [super init];
+    if (!self) return nil;
+    _catalog = catalog;
+    _users = users;
+    _favorites = favorites;
+    _store = store;
+    _server = [server copy];
+    _defaults = defaults;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(favoritesChanged:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
+    [center addObserver:self selector:@selector(regrouped:) name:LWCatalogDidRegroupNotification object:catalog];
+    [center addObserver:self selector:@selector(accountChanged:) name:CKAccountChangedNotification object:nil];
+    return self;
+}
+
+- (void)setWanted:(BOOL)wanted {
+    _wanted = wanted;
+    self.decided = YES;
+    [self compare];
+}
+
+/**
+ Adopts the listener's selection.
+ @param note Published selection, never posted before the first one was read.
+ */
+- (void)favoritesChanged:(NSNotification *)note {
+    self.selected = self.users.currentUser != nil;
+    [self compare];
+}
+
+/**
+ A follow can now belong to another registration.
+ @param note Published by the catalog.
+ */
+- (void)regrouped:(NSNotification *)note {
+    [self compare];
+}
+
+/**
+ Another iCloud account has none of the subscriptions.
+ @param note Posted on any thread.
+ */
+- (void)accountChanged:(NSNotification *)note {
+    dispatch_async(dispatch_get_main_queue(), ^{ [self compare]; });
+}
+
+/// Followed registrations and the ones their podcasts are reported under, in a fixed order.
+- (NSArray<NSString *> *)podcastIds {
+    NSMutableSet<NSString *> *identifiers = NSMutableSet.new;
+    for (NSString *identifier in self.favorites.channelIDs) {
+        [identifiers addObject:[self.catalog podcastWithId:identifier].leader.channelId ?: identifier];
+    }
+    return [identifiers.allObjects sortedArrayUsingSelector:@selector(compare:)];
+}
+
+/**
+ Builds the subscription for one phase of a broadcast.
+ @param state Name of the state, which also ends the keys of the texts.
+ @param podcasts Podcasts to watch, not empty.
+ @returns A subscription whose identifier changes with its content, because iCloud keeps the condition of a saved one.
+ */
+- (CKSubscription *)subscriptionForState:(NSString *)state podcasts:(NSArray<NSString *> *)podcasts {
+    NSData *content = [[podcasts componentsJoinedByString:@","] dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(content.bytes, (CC_LONG)content.length, digest);
+    NSMutableString *hash = NSMutableString.new;
+    for (NSUInteger index = 0; index < 8; index++) [hash appendFormat:@"%02x", digest[index]];
+    NSString *identifier = [@[self.server, state, hash] componentsJoinedByString:@"."];
+    NSPredicate *predicate = [NSPredicate predicateWithFormat:@"%K == %@ AND %K == %@ AND %K IN %@",
+                              LWBroadcastServerKey, self.server, LWBroadcastStateKey, state, LWBroadcastPodcastKey, podcasts];
+    CKQuerySubscription *subscription = [[CKQuerySubscription alloc] initWithRecordType:LWBroadcastRecordType predicate:predicate
+                                                                         subscriptionID:identifier
+                                                                                options:CKQuerySubscriptionOptionsFiresOnRecordCreation];
+    CKNotificationInfo *info = CKNotificationInfo.new;
+    info.titleLocalizationKey = [@"channel_state_title_" stringByAppendingString:state];
+    info.alertLocalizationKey = [@"channel_state_message_" stringByAppendingString:state];
+    info.alertLocalizationArgs = @[LWBroadcastNameKey];
+    info.soundName = @"default";
+    info.desiredKeys = @[LWBroadcastChannelKey, LWBroadcastCoverStartKey, LWBroadcastCoverEndKey];
+    info.collapseIDKey = LWBroadcastCollapseKey;
+    /// The extension applies the listener's language and sound and adds the cover.
+    info.shouldSendMutableContent = YES;
+    subscription.notificationInfo = info;
+    return subscription;
+}
+
+/// Brings iCloud in line with the selection. A failure is repeated at the next return to the foreground.
+- (void)compare {
+    if (!self.decided || (self.wanted && !self.selected)) return;
+    if (self.comparing) {
+        self.outdated = YES;
+        return;
+    }
+    self.comparing = YES;
+    self.outdated = NO;
+    NSArray<NSString *> *podcasts = self.wanted ? self.podcastIds : @[];
+    NSMutableDictionary<NSString *, CKSubscription *> *missing = NSMutableDictionary.new;
+    for (NSString *state in podcasts.count ? @[@"preshow", @"live"] : @[]) {
+        CKSubscription *subscription = [self subscriptionForState:state podcasts:podcasts];
+        missing[subscription.subscriptionID] = subscription;
+    }
+    NSArray<NSString *> *current = missing.allKeys;
+    NSArray<NSString *> *created = [self.defaults stringArrayForKey:LWBroadcastSubscriptionsKey] ?: @[];
+    [self.store loadSubscriptions:^(NSSet<NSString *> *existing, NSError *error) {
+        if (!existing) {
+            [self finishWithError:error];
+            return;
+        }
+        [missing removeObjectsForKeys:existing.allObjects];
+        NSMutableSet<NSString *> *obsolete = [NSMutableSet setWithArray:created];
+        [obsolete minusSet:[NSSet setWithArray:current]];
+        [obsolete intersectSet:existing];
+        if (!missing.count && !obsolete.count) {
+            [self.defaults setObject:current forKey:LWBroadcastSubscriptionsKey];
+            [self finishWithError:nil];
+            return;
+        }
+        [self.store saveSubscriptions:missing.allValues deleteSubscriptions:obsolete.allObjects completion:^(NSError *saveError) {
+            /// After a partial failure both the old and the new ones can exist.
+            NSArray *remembered = saveError ? [created arrayByAddingObjectsFromArray:current] : current;
+            [self.defaults setObject:[NSSet setWithArray:remembered].allObjects forKey:LWBroadcastSubscriptionsKey];
+            [self finishWithError:saveError];
+        }];
+    }];
+}
+
+/**
+ Ends a comparison and starts the next one if something changed meanwhile.
+ @param error Reason of a failure, such as a missing iCloud account.
+ */
+- (void)finishWithError:(NSError *)error {
+    self.comparing = NO;
+    if (error) LWLogError(@"could not update the subscriptions: %@", error);
+    else LWLog(@"the subscriptions are up to date");
+    if (self.outdated) [self compare];
+}
+@end

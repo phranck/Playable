@@ -63,6 +63,13 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
                                       source:LWAnnouncementSourcePush];
 }
 
+- (void)announceOwnReport:(NSString *)identifier state:(LWChannelState)state {
+    LWChannel *podcast = [self.catalog podcastWithId:identifier];
+    if (!podcast || ![podcast isFollowedInChannelIds:self.favorites.channelIDs]) return;
+    LWAudioAnnouncement mode = [self.policy announcementForState:state identifier:identifier source:LWAnnouncementSourcePush];
+    if (mode != LWAudioAnnouncementNone) [self announceIdentifier:identifier state:state mode:mode];
+}
+
 - (void)awaitCatalog {
     self.started = NO;
     self.suspended = NO;
