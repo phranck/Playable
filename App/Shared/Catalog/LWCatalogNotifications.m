@@ -24,5 +24,6 @@ NSString *const kRemoteNotificationPayloadKey = @"payload";
 NSString *const kUserInfoChannelIdKey = @"channelId";
 NSString *const kUserInfoChannelStateKey = @"newState";
 NSString *const kUserInfoChangeDateKey = @"changedAt";
+NSString *const kUserInfoBroadcastEndedKey = @"broadcastEnded";
 NSString *const kUserInfoListenerCountKey = @"listenerCount";
 NSString *const kUserInfoFollowerCountKey = @"followerCount";

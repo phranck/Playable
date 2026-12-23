@@ -1315,6 +1315,23 @@
     XCTAssertEqualObjects(states, (@[ @"offline", @"live" ]));
 }
 
+/// Only the first event of a finished broadcast says so, whatever was on before. A loaded state never does.
+- (void)testObservedEndOfABroadcastIsMarked {
+    let client = self.catalog.client;
+    [self.catalog startListening];
+    [client deliver:@"{\"op\":\"subscribed\",\"requestId\":1}"];
+    [self answer:@[ [self podcast:@"Alpha" state:@"live" followers:5] ] error:nil];
+    let marks = NSMutableArray.new;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWPushNotificationChannelStateUpdated object:nil queue:nil usingBlock:^(NSNotification *note) {
+        [marks addObject:note.userInfo[kUserInfoBroadcastEndedKey] ?: @NO];
+    }];
+    for (NSString *state in @[@"postshow", @"offline", @"online"]) {
+        [client deliver:[NSString stringWithFormat:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"alpha\",\"state\":\"%@\",\"updatedAt\":\"2026-12-23T01:42:16.054Z\"}}", state]];
+    }
+    [NSNotificationCenter.defaultCenter removeObserver:token];
+    XCTAssertEqualObjects(marks, (@[@NO, @YES, @NO]));
+}
+
 - (void)testStateChangeDuringRefreshTriggersOneCatchUp {
     let client = self.catalog.client;
     [self.catalog startListening];

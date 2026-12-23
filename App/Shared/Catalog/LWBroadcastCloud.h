@@ -3,15 +3,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Record type of the start of a broadcast. A record is never changed after its creation.
+/// Record type of the start or the end of a broadcast. A record is never changed after its creation.
 FOUNDATION_EXPORT NSString *const LWBroadcastRecordType;
 /// Server the broadcast belongs to, so that test data never reaches a listener.
 FOUNDATION_EXPORT NSString *const LWBroadcastServerKey;
 /// Registration a follow is stored under. All registrations of one podcast share it.
 FOUNDATION_EXPORT NSString *const LWBroadcastPodcastKey;
-/// Registration that went on air.
+/// Registration that went on or off air.
 FOUNDATION_EXPORT NSString *const LWBroadcastChannelKey;
-/// Name of the state, `preshow` or `live`.
+/// Name of the state. `preshow` and `live` are a start, `offline` and `online` an end.
 FOUNDATION_EXPORT NSString *const LWBroadcastStateKey;
 /// Time of the change on the server.
 FOUNDATION_EXPORT NSString *const LWBroadcastDateKey;

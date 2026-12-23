@@ -4,7 +4,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class LWChannelManager;
 
 /**
- Reports the start of a broadcast to iCloud, from where Apple notifies everybody who follows the podcast.
+ Reports the start and the end of a broadcast to iCloud. Apple notifies everybody who follows the podcast of the
+ start, and both tell a closed app to count the broadcasts again.
 
  Every running app sees the same change. All of them derive the same identifier from it, so iCloud keeps only the
  first report. Main thread only.
@@ -20,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog store:(id<LWBroadcastStoring>)store server:(NSString *)server
                        defaults:(NSUserDefaults *)defaults;
 - (instancetype)init NS_UNAVAILABLE;
-/// Called after this device has created a report. iCloud sends no push for it to the same device.
+/// Called after this device has reported a start. iCloud sends no push for it to the same device.
 @property (nonatomic, copy, nullable) void (^didReport)(NSString *channelId, LWChannelState state);
 @end
 NS_ASSUME_NONNULL_END
