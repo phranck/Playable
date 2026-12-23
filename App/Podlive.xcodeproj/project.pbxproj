@@ -130,7 +130,7 @@
 		DB56EBF31537B59AFE570FF5 /* CoverTransparency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 757BCF614957EFBDCF1BF3DA /* CoverTransparency.swift */; };
 		DD350C01AB56CA3122B8601E /* FeedCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = F85929482818528FF0F33319 /* FeedCover.swift */; };
 		DF1DFF02562393CDBBD79FF0 /* LWStatusMenuPlayerRow.m in Sources */ = {isa = PBXBuildFile; fileRef = DC672B765E9CA34D02C241D5 /* LWStatusMenuPlayerRow.m */; };
-		E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* AppIcon.icon */; };
+		E27271226B4D9898BA4777FB /* LiveLight.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* LiveLight.icon */; };
 		E4088C0908EE2DEBE8A2E062 /* AboutBackgroundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887769D1F47110E1FD9933B6 /* AboutBackgroundPlayer.swift */; };
 		ECCB0694A0D2CAAAB3898B76 /* LWPreferencesAppearance.m in Sources */ = {isa = PBXBuildFile; fileRef = 168B789D7A0A61CA6849F170 /* LWPreferencesAppearance.m */; };
 		FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */ = {isa = PBXBuildFile; fileRef = FD76CF62205B347000F55442 /* quite-impressed.caf */; };
@@ -304,7 +304,7 @@
 		094000000000000000000002 /* LWAirPlaySpeakerSearch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWAirPlaySpeakerSearch.m; sourceTree = "<group>"; };
 		094000000000000000000003 /* LWMacAirPlaySearchTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWMacAirPlaySearchTests.m; sourceTree = "<group>"; };
 		0BA33E5A23FCE72FB9CE9CF2 /* LWShareLink.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWShareLink.h; sourceTree = "<group>"; };
-		139397E2ED8FFACEF8DF20EC /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		139397E2ED8FFACEF8DF20EC /* LiveLight.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = LiveLight.icon; path = iOS/AppIcons/LiveLight.icon; sourceTree = SOURCE_ROOT; };
 		162DB4DD47718CBCB107A6B7 /* LWAirPlayOutput.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayOutput.m; sourceTree = "<group>"; };
 		168B789D7A0A61CA6849F170 /* LWPreferencesAppearance.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWPreferencesAppearance.m; sourceTree = "<group>"; };
 		16BF39C3468B497E7681B091 /* LWShareLink.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWShareLink.m; sourceTree = "<group>"; };
@@ -1120,7 +1120,7 @@
 		FD888A9730D9EB4F000F2225 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
-				139397E2ED8FFACEF8DF20EC /* AppIcon.icon */,
+				139397E2ED8FFACEF8DF20EC /* LiveLight.icon */,
 				FD888AA230D9EFC6000F2225 /* Catalog */,
 				FD6C8A8321D644A100EAF6DD /* Macros.h */,
 				CA11426F84B7C4751689BA6A /* libextobjc */,
@@ -1629,7 +1629,7 @@
 				FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */,
 				FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */,
 				FD634D091EF1FAAD006243A4 /* ProximaNovaSoft-SemiBold.ttf in Resources */,
-				E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */,
+				E27271226B4D9898BA4777FB /* LiveLight.icon in Resources */,
 				FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */,
 				FD634D031EF1F76B006243A4 /* ProximaNova-Thin.otf in Resources */,
 				FD634D011EF1F76B006243A4 /* ProximaNova-ExtraBold.otf in Resources */,
@@ -2000,7 +2000,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = LiveLight;
 				CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = YES;
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_OBJC_REPEATED_USE_OF_WEAK = NO;
@@ -2075,7 +2075,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = LiveLight;
 				CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = YES;
 				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
 				CLANG_WARN_OBJC_REPEATED_USE_OF_WEAK = NO;
