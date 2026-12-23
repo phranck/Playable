@@ -9,9 +9,6 @@ NSString *const LWBroadcastServerKey = @"server";
 NSString *const LWBroadcastPodcastKey = @"podcastId";
 NSString *const LWBroadcastChannelKey = @"channelId";
 NSString *const LWBroadcastStateKey = @"state";
-NSString *const LWBroadcastNameKey = @"name";
-NSString *const LWBroadcastCoverStartKey = @"coverStart";
-NSString *const LWBroadcastCoverEndKey = @"coverEnd";
 NSString *const LWBroadcastDateKey = @"startedAt";
 NSString *const LWBroadcastCollapseKey = @"collapseId";
 
@@ -54,13 +51,19 @@ NSString *const LWBroadcastCollapseKey = @"collapseId";
     [self start:operation];
 }
 
-- (void)createRecord:(CKRecord *)record completion:(void (^)(NSError *))completion {
-    CKModifyRecordsOperation *operation = [[CKModifyRecordsOperation alloc] initWithRecordsToSave:@[record] recordIDsToDelete:nil];
+- (void)createRecord:(CKRecord *)record deleteRecords:(NSArray<NSString *> *)names completion:(void (^)(NSError *))completion {
+    NSMutableArray<CKRecordID *> *obsolete = NSMutableArray.new;
+    for (NSString *name in names) [obsolete addObject:[[CKRecordID alloc] initWithRecordName:name]];
+    CKModifyRecordsOperation *operation = [[CKModifyRecordsOperation alloc] initWithRecordsToSave:@[record] recordIDsToDelete:obsolete];
     operation.savePolicy = CKRecordSaveIfServerRecordUnchanged;
+    __block BOOL created = NO;
     __block NSError *failure;
-    operation.perRecordSaveBlock = ^(CKRecordID *identifier, CKRecord *saved, NSError *error) { failure = error; };
+    operation.perRecordSaveBlock = ^(CKRecordID *identifier, CKRecord *saved, NSError *error) {
+        created = !error;
+        failure = error;
+    };
     operation.modifyRecordsCompletionBlock = ^(NSArray *saved, NSArray *deleted, NSError *error) {
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(failure ?: error); });
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(created ? nil : failure ?: error); });
     };
     [self start:operation];
 }

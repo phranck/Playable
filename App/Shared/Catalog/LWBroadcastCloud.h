@@ -13,11 +13,6 @@ FOUNDATION_EXPORT NSString *const LWBroadcastPodcastKey;
 FOUNDATION_EXPORT NSString *const LWBroadcastChannelKey;
 /// Name of the state, `preshow` or `live`.
 FOUNDATION_EXPORT NSString *const LWBroadcastStateKey;
-/// Title for the text of the notification.
-FOUNDATION_EXPORT NSString *const LWBroadcastNameKey;
-/// First and second half of the cover's address. CloudKit may shorten a text above 100 characters in a push.
-FOUNDATION_EXPORT NSString *const LWBroadcastCoverStartKey;
-FOUNDATION_EXPORT NSString *const LWBroadcastCoverEndKey;
 /// Time of the change on the server.
 FOUNDATION_EXPORT NSString *const LWBroadcastDateKey;
 /// Podcast and state. A push replaces an earlier one with the same value.
@@ -32,11 +27,12 @@ FOUNDATION_EXPORT NSString *const LWBroadcastCollapseKey;
  */
 - (void)findBroadcast:(NSPredicate *)predicate completion:(void (^)(BOOL found, NSError *_Nullable error))completion;
 /**
- Creates a record.
+ Creates a record and removes earlier ones.
  @param record New record. An identifier that is already taken fails with `CKErrorServerRecordChanged`.
- @param completion Receives the error or `nil`.
+ @param names Names of records this app created. Failing to remove one is no error.
+ @param completion Receives the error of the new record or `nil`.
  */
-- (void)createRecord:(CKRecord *)record completion:(void (^)(NSError *_Nullable error))completion;
+- (void)createRecord:(CKRecord *)record deleteRecords:(NSArray<NSString *> *)names completion:(void (^)(NSError *_Nullable error))completion;
 /**
  Reads the listener's subscriptions, which all devices with the same iCloud account share.
  @param completion Receives their identifiers, or the error.

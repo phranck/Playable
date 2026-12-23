@@ -21,6 +21,27 @@ private final class CoverResponse: URLProtocol {
     override func stopLoading() {}
 }
 
+/// Plays the Podlive server. The registration's name selects the answer.
+private final class ServerResponse: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url, request.value(forHTTPHeaderField: "X-Parse-Application-Id") == "app" else { return }
+        let (status, body) = switch url.lastPathComponent {
+        case "show": (200, #"{"state":"live","name":"Freak Show","coverartThumbnail800":{"url":"https://example.com/cover"}}"#)
+        case "unknown": (404, #"{"code":101,"error":"Object not found."}"#)
+        case "moved": (404, "{}")
+        default: (500, "")
+        }
+        if let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        }
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 /// Collects files from the download's own thread.
 private final class ReceivedFiles: @unchecked Sendable {
     private let lock = NSLock()
@@ -35,9 +56,22 @@ private final class ReceivedFiles: @unchecked Sendable {
     /// Holds the translations. The tests contain the app's own string catalog.
     private var bundle: Bundle { Bundle(for: NotificationServiceTests.self) }
 
+    /// The listener follows one podcast.
+    private let podcasts = ["show": FollowedPodcast(name: "Freak Show", cover: URL(string: "https://example.com/stored"))]
+    /// The server confirms the broadcast and has its own cover.
+    private let live = BroadcastCheck.Answer.found(state: "live", name: "Server name", cover: URL(string: "https://example.com/cover"))
+
     /// Builds the backend's payload.
-    private func payload(state: String = "live", cover: String = "https://example.com/cover") -> [AnyHashable: Any] {
-        ["payload": ["channelId": "show", "newState": state, "channelName": "Freak Show", "imageUrl": cover]]
+    private func payload(state: String = "live", channel: String = "show") -> [AnyHashable: Any] {
+        ["payload": ["channelId": channel, "newState": state, "channelName": "False name", "imageUrl": "https://example.com/false"]]
+    }
+
+    /// Builds a push as iCloud sends it.
+    private func cloudPush(channel: String) -> [AnyHashable: Any] {
+        let alert = ["title-loc-key": "channel_state_title_live", "loc-key": "channel_state_message_live_favorite"]
+        let query: [String: Any] = ["af": ["channelId": channel, "podcastId": "show"], "dbs": 2, "fo": 1, "rid": "record",
+                                    "sid": "staging.live.1", "zid": "_defaultZone", "zoid": "_defaultOwner"]
+        return ["aps": ["alert": alert, "mutable-content": 1], "ck": ["ce": 2, "cid": "iCloud.test", "nid": "1", "qry": query]]
     }
 
     /// Content as iOS hands it to the extension.
@@ -50,67 +84,112 @@ private final class ReceivedFiles: @unchecked Sendable {
     }
 
     func testChosenLanguageReplacesTheTexts() throws {
-        let live = try XCTUnwrap(PushAnnouncement(userInfo: payload()))
-        let preshow = try XCTUnwrap(PushAnnouncement(userInfo: payload(state: "preshow")))
         var texts = Set<String>()
         for language in ["de", "en", "es", "fr", "tr"] {
-            for announcement in [live, preshow] {
-                let content = content()
-                announcement.apply(NotificationSettings(language: language), to: content, bundle: bundle)
-                XCTAssertNotEqual(content.title, "System title")
-                XCTAssertTrue(content.body.contains("Freak Show"))
-                texts.insert(content.body)
+            for state in ["live", "preshow"] {
+                let announcement = try XCTUnwrap(PushAnnouncement(userInfo: payload(state: state), podcasts: podcasts))
+                for answer in [live, .missing] {
+                    let content = content()
+                    _ = announcement.apply(answer, settings: NotificationSettings(language: language), to: content, bundle: bundle)
+                    XCTAssertTrue(content.body.contains("Freak Show"))
+                    texts.insert(content.body)
+                }
             }
         }
-        XCTAssertEqual(texts.count, 10)
-    }
-
-    func testSystemOrUnknownLanguageKeepsTheTexts() throws {
-        let announcement = try XCTUnwrap(PushAnnouncement(userInfo: payload()))
-        for language in [nil, "xx"] {
-            let content = content()
-            announcement.apply(NotificationSettings(language: language), to: content, bundle: bundle)
-            XCTAssertEqual(content.title, "System title")
-            XCTAssertEqual(content.body, "System text")
-            XCTAssertEqual(content.sound, .default)
-        }
+        XCTAssertEqual(texts.count, 15)
     }
 
     func testSilentModeRemovesTheSound() throws {
         let content = content()
-        try XCTUnwrap(PushAnnouncement(userInfo: payload())).apply(NotificationSettings(playsSound: false), to: content, bundle: bundle)
+        let announcement = try XCTUnwrap(PushAnnouncement(userInfo: payload(), podcasts: podcasts))
+        _ = announcement.apply(live, settings: NotificationSettings(playsSound: false), to: content, bundle: bundle)
         XCTAssertNil(content.sound)
+        XCTAssertEqual(content.interruptionLevel, .active)
     }
 
-    func testOnlyBroadcastPushesAndEncryptedCoversAreAccepted() {
-        XCTAssertNil(PushAnnouncement(userInfo: [:]))
-        XCTAssertNil(PushAnnouncement(userInfo: payload(state: "offline")))
-        XCTAssertNotNil(PushAnnouncement(userInfo: payload())?.cover)
-        for address in ["http://example.com/cover", "file:///cover", ""] {
-            let announcement = PushAnnouncement(userInfo: payload(cover: address))
-            XCTAssertNotNil(announcement)
-            XCTAssertNil(announcement?.cover)
+    func testOnlyBroadcastPushesAreAccepted() {
+        XCTAssertNil(PushAnnouncement(userInfo: [:], podcasts: podcasts))
+        XCTAssertNil(PushAnnouncement(userInfo: payload(state: "offline"), podcasts: podcasts))
+    }
+
+    /// Anybody can write a report, so its texts and its cover never appear.
+    func testOnlyTheServerAndTheAppSupplyTextsAndCovers() throws {
+        let english = NotificationSettings(language: "en")
+        let known = try XCTUnwrap(PushAnnouncement(userInfo: payload(), podcasts: podcasts))
+        let unknown = try XCTUnwrap(PushAnnouncement(userInfo: payload(), podcasts: [:]))
+        let content = content()
+        XCTAssertEqual(known.apply(live, settings: english, to: content, bundle: bundle)?.lastPathComponent, "cover")
+        XCTAssertEqual(content.body, "'Freak Show' has started live stream.")
+        XCTAssertEqual(content.sound, .default)
+        XCTAssertEqual(known.apply(.unavailable, settings: english, to: content, bundle: bundle)?.lastPathComponent, "stored")
+        XCTAssertEqual(content.body, "'Freak Show' has started live stream.")
+        _ = unknown.apply(live, settings: english, to: content, bundle: bundle)
+        XCTAssertEqual(content.body, "'Server name' has started live stream.")
+        XCTAssertNil(unknown.apply(.unavailable, settings: english, to: content, bundle: bundle))
+        XCTAssertEqual(content.body, "One of your favorites is now live.")
+        let unencrypted = BroadcastCheck.Answer.found(state: "live", name: nil, cover: URL(string: "http://example.com/cover"))
+        XCTAssertNil(known.apply(unencrypted, settings: english, to: content, bundle: bundle))
+    }
+
+    func testWrongReportAppearsQuietly() throws {
+        let announcement = try XCTUnwrap(PushAnnouncement(userInfo: payload(), podcasts: podcasts))
+        for answer in [.missing, BroadcastCheck.Answer.found(state: "offline", name: nil, cover: nil)] {
+            let content = content()
+            XCTAssertNil(announcement.apply(answer, settings: NotificationSettings(language: "en"), to: content, bundle: bundle))
+            XCTAssertEqual(content.title, "")
+            XCTAssertEqual(content.body, "'Freak Show' is not live right now.")
+            XCTAssertNil(content.sound)
+            XCTAssertEqual(content.interruptionLevel, .passive)
+        }
+        /// The show can begin before the push for its preshow arrives.
+        let preshow = try XCTUnwrap(PushAnnouncement(userInfo: payload(state: "preshow"), podcasts: podcasts))
+        XCTAssertTrue(preshow.isConfirmed(by: live))
+    }
+
+    /// Reports created again and again during a real broadcast must not keep ringing.
+    func testRepeatedStartMakesNoSound() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let history = AnnouncementHistory(defaults: defaults)
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertFalse(history.record("show", state: "live", at: start))
+        XCTAssertFalse(history.record("show", state: "preshow", at: start))
+        XCTAssertTrue(history.record("show", state: "live", at: start + 60))
+        XCTAssertFalse(history.record("show", state: "live", at: start + 7200))
+        let content = content()
+        let announcement = try XCTUnwrap(PushAnnouncement(userInfo: payload(), podcasts: podcasts))
+        _ = announcement.apply(live, settings: NotificationSettings(), repeated: true, to: content, bundle: bundle)
+        XCTAssertNil(content.sound)
+        XCTAssertEqual(content.interruptionLevel, .passive)
+    }
+
+    /// The app reads the backend's form when the notification is opened. A report for a followed podcast can name a
+    /// registration of another one, which then must not open.
+    func testCloudPushBecomesAnAnnouncement() throws {
+        for channel in ["show", "other"] {
+            let announcement = try XCTUnwrap(PushAnnouncement(userInfo: cloudPush(channel: channel), podcasts: podcasts))
+            XCTAssertEqual(announcement.state, "live")
+            let content = content()
+            _ = announcement.apply(live, settings: NotificationSettings(), to: content, bundle: bundle)
+            let payload = try XCTUnwrap(content.userInfo["payload"] as? [String: Any])
+            XCTAssertEqual(payload["channelId"] as? String, "show")
+            XCTAssertEqual(payload["newState"] as? String, "live")
         }
     }
 
-    /// iCloud sends the reported fields in its own form, and the app reads the backend's when it is opened.
-    func testCloudPushBecomesAnAnnouncement() throws {
-        let alert: [String: Any] = ["title-loc-key": "channel_state_title_live", "loc-key": "channel_state_message_live",
-                                    "loc-args": ["Freak Show"]]
-        let fields = ["channelId": "show", "coverStart": "https://example.com/", "coverEnd": "cover"]
-        let query: [String: Any] = ["af": fields, "dbs": 2, "fo": 1, "rid": "record", "sid": "staging.live.1",
-                                    "zid": "_defaultZone", "zoid": "_defaultOwner"]
-        let push: [AnyHashable: Any] = ["aps": ["alert": alert, "mutable-content": 1],
-                                        "ck": ["ce": 2, "cid": "iCloud.test", "nid": "1", "qry": query]]
-        let announcement = try XCTUnwrap(PushAnnouncement(userInfo: push))
-        XCTAssertEqual(announcement.state, "live")
-        XCTAssertEqual(announcement.name, "Freak Show")
-        XCTAssertEqual(announcement.cover?.absoluteString, "https://example.com/cover")
-        let content = content()
-        announcement.apply(NotificationSettings(), to: content, bundle: bundle)
-        let payload = try XCTUnwrap(content.userInfo["payload"] as? [String: Any])
-        XCTAssertEqual(payload["channelId"] as? String, "show")
-        XCTAssertEqual(payload["newState"] as? String, "live")
+    func testServerAnswers() async throws {
+        let backend = ["ParseServerUrl": "https://example.com/parse", "ParseApplicationId": "app", "ParseClientKey": "key"]
+        XCTAssertNil(BroadcastCheck(configuration: ["Backends": [backend.merging(["ParseServerUrl": "http://example.com"]) { $1 }]]))
+        let check = try XCTUnwrap(BroadcastCheck(configuration: ["Backends": [backend]]))
+        let found = BroadcastCheck.Answer.found(state: "live", name: "Freak Show", cover: URL(string: "https://example.com/cover"))
+        for (channel, expected) in [("show", found), ("unknown", .missing), ("../users", .missing), ("moved", .unavailable),
+                                    ("broken", .unavailable)] {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [ServerResponse.self]
+            let answer = await check.answer(for: channel, configuration: configuration)
+            XCTAssertEqual(answer, expected, channel)
+        }
     }
 
     /// The extension reads what the app has chosen, also after a change.

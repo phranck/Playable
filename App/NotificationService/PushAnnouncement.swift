@@ -2,85 +2,103 @@ import CloudKit
 import Foundation
 import UserNotifications
 
-/// A broadcast push from the backend and the changes the listener's settings make to it.
-struct PushAnnouncement {
-    /// Phases the backend announces. The keys of the texts end with the same names.
-    private static let states: Set<String> = ["live", "preshow"]
+/**
+ A reported broadcast and the notification it leads to.
 
-    /// Phase the podcast has reached.
+ Anybody with an iCloud account can create a report. It therefore only says which podcast to look at, and every text
+ and image comes from the server or from the app.
+ */
+struct PushAnnouncement {
+    /// Phases that are announced, each with the server's states that confirm it. A preshow can turn into the show
+    /// before the push arrives. The keys of the texts end with the same names.
+    private static let confirmations: [String: Set<String>] = ["live": ["live"], "preshow": ["preshow", "live"]]
+
+    /// Phase the podcast is said to have reached.
     let state: String
-    /// Name of the podcast.
-    let name: String
-    /// Address of the cover, only if it is encrypted.
-    let cover: URL?
-    /// The fields under the names the app reads when the notification is opened.
-    private let payload: [String: Any]
+    /// Registration to look up.
+    let channelId: String
+    /// What the app knows about the podcast.
+    private let podcast: FollowedPodcast?
 
     /**
-     Reads the backend's part of a push.
-     - Parameter userInfo: Complete payload.
+     Reads a push from iCloud, or one in the backend's form.
+     - Parameters:
+       - userInfo: Complete payload.
+       - podcasts: Followed podcasts by registration.
      - Returns: `nil` for anything but the start of a broadcast.
      */
-    init?(userInfo: [AnyHashable: Any]) {
-        guard let payload = userInfo["payload"] as? [String: Any] ?? Self.cloudPayload(userInfo),
-              let state = payload["newState"] as? String, Self.states.contains(state),
-              let name = payload["channelName"] as? String, !name.isEmpty
+    init?(userInfo: [AnyHashable: Any], podcasts: [String: FollowedPodcast]) {
+        let payload = userInfo["payload"] as? [String: Any]
+        let fields = (CKNotification(fromRemoteNotificationDictionary: userInfo) as? CKQueryNotification)?.recordFields
+        let alert = (userInfo["aps"] as? [String: Any])?["alert"] as? [String: Any]
+        let titleKey = alert?["title-loc-key"] as? String
+        guard let state = payload?["newState"] as? String ?? titleKey?.split(separator: "_").last.map(String.init),
+              Self.confirmations[state] != nil,
+              let reported = (payload ?? fields)?["channelId"] as? String
         else { return nil }
         self.state = state
-        self.name = name
-        self.payload = payload
-        let address = (payload["imageUrl"] as? String).flatMap(URL.init(string:))
-        cover = address?.scheme?.lowercased() == "https" ? address : nil
+        /// iCloud delivers only reports for a followed podcast, but such a report can name any registration.
+        let followed = fields?["podcastId"] as? String
+        channelId = podcasts.isEmpty || podcasts[reported] != nil ? reported : followed ?? reported
+        podcast = podcasts[channelId]
     }
 
     /**
-     Applies the chosen language and sound. iOS has already filled in the texts in the system's language, which
-     stay where no language was chosen.
+     Compares the report with the server.
+     - Parameter answer: What the server says.
+     - Returns: `true` also without an answer, so that a poor connection hides no broadcast.
+     */
+    func isConfirmed(by answer: BroadcastCheck.Answer) -> Bool {
+        switch answer {
+        case let .found(current, _, _): Self.confirmations[state]?.contains(current) == true
+        case .missing: false
+        case .unavailable: true
+        }
+    }
+
+    /**
+     Writes the final notification.
      - Parameters:
+       - answer: What the server says.
        - settings: Choices from the app.
+       - repeated: Whether the same start was announced a short time ago. It then makes no sound.
        - content: Content to change.
        - bundle: Bundle with the translations.
+     - Returns: Encrypted address of the cover to add, if there is one.
      */
-    func apply(_ settings: NotificationSettings, to content: UNMutableNotificationContent, bundle: Bundle = .main) {
-        content.userInfo["payload"] = payload
-        /// The tone named by the backend is not part of the app.
-        content.sound = settings.playsSound ? .default : nil
-        guard let language = settings.language,
-              let title = Self.text("channel_state_title_" + state, language: language, bundle: bundle),
-              let format = Self.text("channel_state_message_" + state, language: language, bundle: bundle)
-        else { return }
-        content.title = title
-        content.body = String(format: format, name)
+    func apply(_ answer: BroadcastCheck.Answer, settings: NotificationSettings, repeated: Bool = false,
+               to content: UNMutableNotificationContent, bundle: Bundle = .main) -> URL? {
+        var name = podcast?.name
+        var cover = podcast?.cover
+        let confirmed = isConfirmed(by: answer)
+        if case let .found(_, serverName, serverCover) = answer {
+            name = name ?? serverName
+            cover = serverCover ?? cover
+        }
+        /// The app reads these fields when the notification is opened.
+        content.userInfo["payload"] = ["channelId": channelId, "newState": confirmed ? state : "offline"]
+        content.sound = confirmed && !repeated && settings.playsSound ? .default : nil
+        content.interruptionLevel = confirmed && !repeated ? .active : .passive
+        let text = { Self.text($0, language: settings.language, bundle: bundle) }
+        content.title = confirmed ? text("channel_state_title_" + state) : ""
+        if let name {
+            content.body = String(format: text("channel_state_message_" + (confirmed ? state : "offline")), name)
+        } else {
+            content.body = text("channel_state_message_" + (confirmed ? state : "offline") + "_favorite")
+        }
+        return confirmed && cover?.scheme?.lowercased() == "https" ? cover : nil
     }
 
     /**
-     Reads a push that iCloud sends for a reported broadcast.
-     - Parameter userInfo: Complete payload.
-     - Returns: The backend's fields, or `nil` for any other push.
-     */
-    private static func cloudPayload(_ userInfo: [AnyHashable: Any]) -> [String: Any]? {
-        guard let notification = CKNotification(fromRemoteNotificationDictionary: userInfo) as? CKQueryNotification,
-              let alert = (userInfo["aps"] as? [String: Any])?["alert"] as? [String: Any],
-              let state = (alert["title-loc-key"] as? String)?.split(separator: "_").last,
-              let name = (alert["loc-args"] as? [Any])?.first as? String,
-              let channel = notification.recordFields?["channelId"] as? String
-        else { return nil }
-        /// A long address arrives in two parts.
-        let cover = ["coverStart", "coverEnd"].compactMap { notification.recordFields?[$0] as? String }.joined()
-        return ["channelId": channel, "newState": String(state), "channelName": name, "imageUrl": cover]
-    }
-
-    /**
-     Looks up a text in one language, regardless of the system's.
+     Looks up a text.
      - Parameters:
-       - key: Key shared with the app and the backend.
-       - language: Language code.
+       - key: Key of the text.
+       - language: Language chosen in the app. The system's applies without one or without a translation.
        - bundle: Bundle with the translations.
-     - Returns: `nil` if the language or the text is missing.
+     - Returns: The text.
      */
-    private static func text(_ key: String, language: String, bundle: Bundle) -> String? {
-        guard let path = bundle.path(forResource: language, ofType: "lproj"), let table = Bundle(path: path) else { return nil }
-        let text = table.localizedString(forKey: key, value: nil, table: nil)
-        return text == key ? nil : text
+    private static func text(_ key: String, language: String?, bundle: Bundle) -> String {
+        let chosen = language.flatMap { bundle.path(forResource: $0, ofType: "lproj") }.flatMap(Bundle.init(path:))
+        return (chosen ?? bundle).localizedString(forKey: key, value: nil, table: nil)
     }
 }

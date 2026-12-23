@@ -395,6 +395,114 @@
         }
       }
     },
+    "channel_state_message_live_favorite" : {
+      "comment" : "Shown when the name of the podcast is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer deiner Favoriten ist jetzt live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your favorites is now live."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uno de tus favoritos ya está en vivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’un de tes favoris est en direct."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorilerinden biri şimdi canlı yayında."
+          }
+        }
+      }
+    },
+    "channel_state_message_offline" : {
+      "comment" : "Replaces an announcement that turned out to be wrong. Appears without a sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' ist gerade nicht live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' is not live right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "'%@' no está en vivo en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "« %@ » n’est pas en direct pour le moment."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "'%@' şu anda canlı yayında değil."
+          }
+        }
+      }
+    },
+    "channel_state_message_offline_favorite" : {
+      "comment" : "Replaces a wrong announcement when the name of the podcast is unknown. Appears without a sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer deiner Favoriten ist gerade nicht live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your favorites is not live right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uno de tus favoritos no está en vivo en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’un de tes favoris n’est pas en direct pour le moment."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorilerinden biri şu anda canlı yayında değil."
+          }
+        }
+      }
+    },
     "channel_state_message_preshow" : {
       "comment" : "Text of an announcement. The backend names this key in its pushes.",
       "extractionState" : "manual",
@@ -427,6 +535,42 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "'%@' ön yayına başladı."
+          }
+        }
+      }
+    },
+    "channel_state_message_preshow_favorite" : {
+      "comment" : "Shown when the name of the podcast is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer deiner Favoriten hat die Preshow gestartet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your favorites has started its preshow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uno de tus favoritos ha empezado la previa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’avant-show de l’un de tes favoris a commencé."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorilerinden biri ön yayına başladı."
           }
         }
       }

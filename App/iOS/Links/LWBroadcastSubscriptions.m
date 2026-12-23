@@ -6,6 +6,8 @@
 #import "LWUserManager.h"
 #import "Macros.h"
 
+/// Part of every identifier. Raise it when the content of the notifications changes, so that saved ones are replaced.
+static NSString *const LWBroadcastSubscriptionsVersion = @"2";
 /// Subscriptions created on this device. Another device with the same iCloud account can have its own.
 static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
 
@@ -97,7 +99,7 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     CC_SHA256(content.bytes, (CC_LONG)content.length, digest);
     NSMutableString *hash = NSMutableString.new;
     for (NSUInteger index = 0; index < 8; index++) [hash appendFormat:@"%02x", digest[index]];
-    NSString *identifier = [@[self.server, state, hash] componentsJoinedByString:@"."];
+    NSString *identifier = [@[self.server, state, LWBroadcastSubscriptionsVersion, hash] componentsJoinedByString:@"."];
     NSPredicate *predicate = [NSPredicate predicateWithFormat:@"%K == %@ AND %K == %@ AND %K IN %@",
                               LWBroadcastServerKey, self.server, LWBroadcastStateKey, state, LWBroadcastPodcastKey, podcasts];
     CKQuerySubscription *subscription = [[CKQuerySubscription alloc] initWithRecordType:LWBroadcastRecordType predicate:predicate
@@ -105,12 +107,12 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
                                                                                 options:CKQuerySubscriptionOptionsFiresOnRecordCreation];
     CKNotificationInfo *info = CKNotificationInfo.new;
     info.titleLocalizationKey = [@"channel_state_title_" stringByAppendingString:state];
-    info.alertLocalizationKey = [@"channel_state_message_" stringByAppendingString:state];
-    info.alertLocalizationArgs = @[LWBroadcastNameKey];
+    /// Anybody with an iCloud account can create a report, so none of its texts may ever appear.
+    info.alertLocalizationKey = [NSString stringWithFormat:@"channel_state_message_%@_favorite", state];
     info.soundName = @"default";
-    info.desiredKeys = @[LWBroadcastChannelKey, LWBroadcastCoverStartKey, LWBroadcastCoverEndKey];
+    info.desiredKeys = @[LWBroadcastChannelKey, LWBroadcastPodcastKey];
     info.collapseIDKey = LWBroadcastCollapseKey;
-    /// The extension applies the listener's language and sound and adds the cover.
+    /// The extension checks the report and adds the name, the cover and the listener's language and sound.
     info.shouldSendMutableContent = YES;
     subscription.notificationInfo = info;
     return subscription;

@@ -44,6 +44,8 @@ static const NSTimeInterval LWSilentPushSettling = 1;
     LWBroadcastSubscriptions *_broadcastSubscriptions;
     /// Keeps the notification extension's copy of the settings current, `nil` without an App Group.
     LWNotificationSettingsMirror *_settingsMirror;
+    /// Tells the notification extension which podcasts the listener follows.
+    LWFollowedPodcastsMirror *_podcastsMirror;
     /// A car-only launch never creates account forms or touches the phone's session adapter.
     LWAccountSession *_accountSession;
 }
@@ -83,7 +85,8 @@ LW_SINGLETON(sharedSession)
     _pushRegistration = registration;
     LWBroadcastCloud *cloud = LWBroadcastCloud.new;
     LWLocalAnnouncer *announcer = _announcer;
-    _broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:catalog store:cloud server:LWBroadcastCloud.server];
+    _broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:catalog store:cloud server:LWBroadcastCloud.server
+                                                               defaults:NSUserDefaults.standardUserDefaults];
     _broadcastReporter.didReport = ^(NSString *identifier, LWChannelState state) { [announcer announceOwnReport:identifier state:state]; };
     LWBroadcastSubscriptions *subscriptions = [[LWBroadcastSubscriptions alloc] initWithCatalog:catalog userManager:users
                                                                                       favorites:_favorites store:cloud
@@ -93,6 +96,7 @@ LW_SINGLETON(sharedSession)
     registration.didCheck = ^(BOOL wanted) { subscriptions.wanted = wanted; };
     _announcer.didAnswerPermission = ^{ [registration update]; };
     _settingsMirror = [LWNotificationSettingsMirror mirrorWithDefaults:NSUserDefaults.standardUserDefaults];
+    _podcastsMirror = [LWFollowedPodcastsMirror mirrorWithCatalog:catalog favorites:_favorites];
     return self;
 }
 
