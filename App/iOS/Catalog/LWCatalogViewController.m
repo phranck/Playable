@@ -693,7 +693,7 @@ static const CGFloat LWBadgeOverhang = 12;
         edge.edge = UIRectEdgeTop;
         [header addInteraction:edge];
     }
-    /// Landscape margins limit the remaining edges.
+    /// Margins limit the remaining edges.
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     /// The search keyboard can temporarily shorten the viewport in either orientation.
     NSLayoutConstraint *bottom = [self.grid.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor];
@@ -1225,7 +1225,7 @@ static const CGFloat LWBadgeOverhang = 12;
     return self.favorites ? [channel isFollowedInChannelIds:self.favorites.channelIDs] : [self.users.currentUser isSubscribedToChannel:channel];
 }
 
-/// The collection already excludes the landscape safe area. Returns the row width inside both margins.
+/// The collection already excludes the safe area. Returns the row width inside both margins.
 - (CGFloat)rowWidth {
     return MAX(1, CGRectGetWidth(self.grid.bounds) - 2 * LWGridInset);
 }

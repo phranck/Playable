@@ -162,7 +162,7 @@ static NSString *LWAccountMessage(LWAccountSession *session) {
     self.form = [[LWAccountForm alloc] initWithOperation:operation profile:self.session.profile appIcon:self.appIcon];
     self.form.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.form];
-    /// The safe area excludes both the navigation bar and landscape sensor housing.
+    /// The safe area excludes the navigation bar.
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
         [self.form.topAnchor constraintEqualToAnchor:safe.topAnchor],

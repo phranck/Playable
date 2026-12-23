@@ -83,7 +83,7 @@ static UIView *LWAboutSection(UIStackView *stack, CGFloat top) {
     stack.axis = UILayoutConstraintAxisVertical;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [section.contentView addSubview:stack];
-    /// Use the table's directional margins for both portrait and landscape.
+    /// Use the table's directional margins.
     UILayoutGuide *margins = section.contentView.layoutMarginsGuide;
     [NSLayoutConstraint activateConstraints:@[
         [stack.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
