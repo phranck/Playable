@@ -852,8 +852,9 @@ continueUserActivity:(NSUserActivity *)userActivity
 }
 
 // A followed podcast reaches a closed Playable as a visible push. macOS shows none of it until the app has
-// asked for permission through UNUserNotificationCenter: the types handed to -registerForRemoteNotificationTypes: are ignored, the device token still arrives,
-// and every alert is then dropped without a word.
+// asked for permission through UNUserNotificationCenter: the types handed to
+// -registerForRemoteNotificationTypes: are ignored, the device token still arrives, and every alert is then
+// dropped without a word.
 - (void)setupNotifications {
     let notificationCenter = UNUserNotificationCenter.currentNotificationCenter;
 
