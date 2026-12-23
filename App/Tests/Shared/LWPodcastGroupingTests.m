@@ -123,6 +123,17 @@
     XCTAssertEqualObjects([LWPodcastGrouping groupsForIdentities:@[] corrections:nil], @[]);
 }
 
+/// Splitting only Antenne Internet keeps the two registrations of the other podcast together.
+- (void)testBuiltInCorrectionsSeparateDifferentPodcasts {
+    NSString *site = @"https://shared.invalid";
+    NSArray *identities = @[
+        [self identity:@"A79wmL7w3P" name:@"Gleich und Mäßig" website:site feed:nil], [self identity:@"ZRhrww8nhs" name:@"Gleich und Mäßig Live" website:site feed:nil],
+        [self identity:@"cLjp6C7ONi" name:@"Antenne Internet Live" website:site feed:nil]
+    ];
+    XCTAssertEqualObjects([LWPodcastGrouping groupsForIdentities:identities corrections:LWPodcastGrouping.defaultCorrections],
+                          (@[@[@"A79wmL7w3P", @"ZRhrww8nhs"], @[@"cLjp6C7ONi"]]));
+}
+
 /// Unchanged raw fields spare another normalization.
 - (void)testIdentityRecognizesUnchangedFields {
     LWPodcastIdentity *identity = [self identity:@"a" name:@"Alpha" website:nil feed:@"https://alpha.invalid"];

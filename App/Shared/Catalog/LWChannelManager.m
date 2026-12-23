@@ -57,7 +57,7 @@ static const NSTimeInterval kCorrectionsLifetime = 24 * 60 * 60;
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *liveChannels;
 @property (nullable, nonatomic, strong) NSArray<LWChannel *> *offlineChannels;
 
-/// Untrusted config value. `nil` until it arrives, which leaves the rule alone.
+/// Untrusted config value. While it is `nil`, the built-in corrections apply.
 @property (nullable, nonatomic, strong) id corrections;
 /// Last successful config fetch in this launch.
 @property (nullable, nonatomic, strong) NSDate *correctionsDate;
@@ -673,7 +673,7 @@ static NSString *LWSearchText(NSString *text) {
     if (!changed) return;
     self.identities = identities;
     NSMutableDictionary<NSString *, NSArray<NSString *> *> *groups = NSMutableDictionary.new;
-    for (NSArray<NSString *> *group in [LWPodcastGrouping groupsForIdentities:identities.allValues corrections:self.corrections]) {
+    for (NSArray<NSString *> *group in [LWPodcastGrouping groupsForIdentities:identities.allValues corrections:self.corrections ?: LWPodcastGrouping.defaultCorrections]) {
         if (group.count < 2) continue;
         for (NSString *identifier in group) groups[identifier] = group;
     }

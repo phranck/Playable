@@ -47,6 +47,9 @@ FOUNDATION_EXPORT NSString *const LWPodcastGroupingParameter;
 /// Decides which registrations are the same podcast. Pure and free of Parse, for the apps and for tools.
 @interface LWPodcastGrouping : NSObject
 
+/// Corrections for the production catalog, in force until the Parse config supplies its own.
+@property (class, nonatomic, readonly) NSDictionary<NSString *, NSArray *> *defaultCorrections;
+
 /**
  Groups registrations by name, website and feed, then applies the corrections made by hand.
 

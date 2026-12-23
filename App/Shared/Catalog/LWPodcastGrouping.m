@@ -106,6 +106,19 @@ static BOOL LWSameText(NSString *one, NSString *other) {
 
 @implementation LWPodcastGrouping
 
+/// These share a website or feed with another podcast or event and would otherwise disappear into its card.
++ (NSDictionary<NSString *, NSArray *> *)defaultCorrections {
+    return @{@"split": @[
+        @"BE0WrCNZhw", /// Podstock 2020, indoor stage
+        @"N70SFELqDw", /// Podstock 2021, indoor stage
+        @"qR3WC8ZPvf", /// Podstock 2019, joined with 2017
+        @"QQgwEBHFuj", /// 36C3 Sendetisch, joined with the Sendezentrum stage
+        @"YJ8yf6pdxT", /// Sendegarten at 36C3
+        @"cLjp6C7ONi", /// Antenne Internet, joined with both registrations of Gleich und Mäßig
+        @"B39eaHXn17", /// Die Zwei, joined with Brettspielradio
+    ]};
+}
+
 /**
  Reads one correction list without trusting the server's shape.
  @param corrections Untrusted config value.
