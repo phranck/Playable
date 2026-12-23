@@ -10,8 +10,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <sys/sysctl.h>
 
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
 
 static const CGFloat kContentWidth = 340.0;
 static const CGFloat kContentPadding = 6.0;
@@ -491,13 +491,13 @@ static const NSInteger kFirstReceiverRow = 1;
     let textWidth = kContentWidth + 2 * kContentPadding - textInset - trailingInset;
 
     let title = [NSTextField wrappingLabelWithString:NSLocalizedString(@"No access to the local network", @"AirPlay without network access")];
-    title.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
+    title.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
     title.textColor = NSColor.labelColor;
 
     let message = [NSTextField wrappingLabelWithString:
                    NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.",
                                      @"AirPlay without network access")];
-    message.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+    message.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowSubtitleFontSize]
                 ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
     message.textColor = NSColor.secondaryLabelColor;
 
@@ -625,7 +625,7 @@ static const NSInteger kFirstReceiverRow = 1;
     let label = [NSTextField labelWithString:name];
     label.translatesAutoresizingMaskIntoConstraints = NO;
     label.lineBreakMode = NSLineBreakByTruncatingTail;
-    label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
+    label.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
     label.textColor = (receiver || chosen) ? NSColor.labelColor : NSColor.secondaryLabelColor;
     [cell addSubview:label];
 
@@ -637,7 +637,7 @@ static const NSInteger kFirstReceiverRow = 1;
         subtitle = [NSTextField labelWithString:product];
         subtitle.translatesAutoresizingMaskIntoConstraints = NO;
         subtitle.lineBreakMode = NSLineBreakByTruncatingTail;
-        subtitle.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+        subtitle.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowSubtitleFontSize]
                         ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
         subtitle.textColor = NSColor.secondaryLabelColor;
         subtitle.alphaValue = kRowSubtitleOpacity;
@@ -757,7 +757,7 @@ static const NSInteger kFirstReceiverRow = 1;
     let row = NSView.new;
     let title = [NSTextField labelWithString:NSLocalizedString(@"Group volume", @"AirPlay volume")];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+    title.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowSubtitleFontSize]
               ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
     title.textColor = NSColor.secondaryLabelColor;
 

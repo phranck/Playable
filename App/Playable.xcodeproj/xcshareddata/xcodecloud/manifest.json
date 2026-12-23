@@ -1,0 +1,9 @@
+{
+  "id" : "1203416a-44c9-4354-a96c-5517e0bb9fdf",
+  "targets" : [
+    {
+      "id" : "cd5efd6f-dd17-4a2a-8c1d-2e327a5650bb",
+      "name" : "PlayableMac"
+    }
+  ]
+}

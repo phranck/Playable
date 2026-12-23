@@ -17,14 +17,14 @@
 #import "LWScrollingLabel.h"
 #import "LWImageCache.h"
 
-#import "NSColor+Podlive.h"
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSString+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSString+Playable.h"
 #import "NSTextField+Tools.h"
-#import "NSUserDefaults+Podlive.h"
-#import "NSView+Podlive.h"
+#import "NSUserDefaults+Playable.h"
+#import "NSView+Playable.h"
 
 
 // How firmly the colour of what is playing is laid over the frosted glass.
@@ -37,7 +37,7 @@ static const CGFloat kSpectrumHeight = 30.0;
 /**
  Whether the player offers AirPlay at all.
 
- The button needs `com.apple.security.network.server` in `Podlive.entitlements` whilst this is YES.
+ The button needs `com.apple.security.network.server` in `Playable.entitlements` whilst this is YES.
  AirplayKit binds timing and control sockets before the receivers can start a session, and a
  sandbox without that entitlement was measured refusing the bind with EPERM.
 
@@ -258,7 +258,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
 
     _titleLabel = LWScrollingLabel.new;
-    _titleLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:18.0];
+    _titleLabel.font = [NSFont fontWithName:NSFont.playableMediumFontName size:18.0];
     [self.contentContainer addSubview:_titleLabel];
 
 
@@ -277,14 +277,14 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [self.contentContainer addSubview:_spectrumView];
 
     _listenerTextField = [self defaultTextField];
-    _listenerTextField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+    _listenerTextField.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
     _listenerTextField.stringValue = @"";
     [_listenerTextField sizeToFit];
     [self.contentContainer addSubview:_listenerTextField];
 
 
     _timeTextField = [self defaultTextField];
-    _timeTextField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+    _timeTextField.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
     _timeTextField.stringValue = @"00:00:00";
     [_timeTextField sizeToFit];
     [self.contentContainer addSubview:_timeTextField];
@@ -470,7 +470,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    return NSTextField.podliveLabel;
+    return NSTextField.playableLabel;
 }
 
 - (NSString *)listenerCountTextForCount:(NSInteger)listenerCount {

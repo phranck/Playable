@@ -53,7 +53,7 @@ for flag, value_count in [('-alias', 2), ('-object_path_lto', 1), ('-dependency_
         index = arguments.index(flag)
         del arguments[index - 1:index + 1 + 2 * value_count]
 
-with tempfile.TemporaryDirectory(prefix='podlive-toolbar-check-') as temporary:
+with tempfile.TemporaryDirectory(prefix='playable-toolbar-check-') as temporary:
     directory = pathlib.Path(temporary)
     executable = directory / 'check'
     object_file = directory / 'check.o'

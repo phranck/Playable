@@ -5,9 +5,9 @@
 
 #import "LWPlayerTint.h"
 
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSUserDefaults+Playable.h"
 
 NSString *const LWDidChangePlayerTintNotification = @"LWDidChangePlayerTintNotification";
 

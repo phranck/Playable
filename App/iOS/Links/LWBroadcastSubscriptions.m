@@ -2,7 +2,7 @@
 #import <CommonCrypto/CommonDigest.h>
 #import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "LWUserManager.h"
 #import "Macros.h"
 

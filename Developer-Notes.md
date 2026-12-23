@@ -1,7 +1,7 @@
 # Playable for macOS
 ### Developer Notes
 
-These notes cover the Mac target, which is still called `Podlive`, and its Objective-C code in `App/macOS/Objective-C`. The Swift and SwiftUI code follows the rules in [its own README](App/macOS/Swift/README.md).
+These notes cover the Mac target `PlayableMac` and its Objective-C code in `App/macOS/Objective-C`. The Swift and SwiftUI code follows the rules in [its own README](App/macOS/Swift/README.md).
 
 #### 0. A build you try out comes from the staging script
 

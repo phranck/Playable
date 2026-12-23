@@ -6,7 +6,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /**
- One of the sounds Podlive plays when a podcast goes live, and the means of choosing between them.
+ One of the sounds Playable plays when a podcast goes live, and the means of choosing between them.
 
  The choice is built and kept, but it is not offered: the row that shows it in the Audio settings is
  commented out, because macOS cannot carry it through. The system has a single alert sound for every
@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
  the one mechanism that could replace the sound before delivery, is killed by the system before it is
  ever asked. Issue #16 holds the measurements.
 
- What remains true is the part the system leaves alone: whilst Podlive is running it can play a sound
+ What remains true is the part the system leaves alone: whilst Playable is running it can play a sound
  itself, and that is what this class does. On iOS the whole feature works as documented, which is why
  the sounds and their names are kept rather than thrown away.
  */

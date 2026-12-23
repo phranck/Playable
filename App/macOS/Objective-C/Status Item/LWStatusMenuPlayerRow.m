@@ -12,9 +12,9 @@
 #import "LWPlayerStopButton.h"
 #import "LWSpectrumView.h"
 
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSUserDefaults+Playable.h"
 
 // Stated as a macro, because the cover is worked out from it and a constant cannot be built from
 // another constant in C.
@@ -90,7 +90,7 @@ static const CGFloat kSpectrumInset = 6.0;
 // MARK: - Setup
 
 - (void)setupUI {
-    let coverView = NSImageView.podliveRoundedImageView;
+    let coverView = NSImageView.playableRoundedImageView;
     [coverView setCoverOfChannel:self.channel
                          drawnAt:kCoverEdgeLength
                      placeholder:NSImage.channelPlaceholder

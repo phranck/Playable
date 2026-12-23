@@ -19,7 +19,7 @@ final class AboutWindow: NSWindow {
 }
 
 /**
- Podlive's own About panel, in place of the one `orderFrontStandardAboutPanel:` puts up.
+ Playable's own About panel, in place of the one `orderFrontStandardAboutPanel:` puts up.
 
  Reachable from the Objective-C side as `LWAboutWindowController`, which is how the About menu item
  opens it. That menu item is the only thing about the panel that crosses the boundary between the two

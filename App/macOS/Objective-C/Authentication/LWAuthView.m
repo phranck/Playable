@@ -4,7 +4,7 @@
 //
 
 #import "LWAuthView.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 #import "NSButton+Tools.h"
 #import "NSTextField+Tools.h"
 
@@ -220,7 +220,7 @@ static NSString *const kForwardSymbolName = @"arrow.right";
 }
 
 - (NSTextField *)labelWithFont:(NSFont *)font color:(NSColor *)color {
-    let label = NSTextField.podliveLabel;
+    let label = NSTextField.playableLabel;
     label.font = font;
     label.textColor = color;
     label.alignment = NSTextAlignmentCenter;

@@ -6,7 +6,7 @@
 #import "LWPreferencesBase.h"
 #import "LWPreferencesWindowControllerProtocol.h"
 
-/// Everything about how Podlive looks: the appearance, what an inactive window does to the covers, what
+/// Everything about how Playable looks: the appearance, what an inactive window does to the covers, what
 /// colour the player takes and what is drawn on it.
 @interface LWPreferencesAppearance : LWPreferencesBase <LWPreferencesWindowControllerProtocol>
 

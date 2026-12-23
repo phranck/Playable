@@ -25,7 +25,7 @@ set -euo pipefail
 # Return its status even when the filter finds no matching line.
 run_xcodebuild() {
     xcodebuild "$@" 2>&1 |
-        grep -E "error:|warning: .*PodliveTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
+        grep -E "error:|warning: .*PlayableMacTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
         return "${PIPESTATUS[0]}"
 }
 
@@ -49,8 +49,8 @@ bundle_prefix=work.layered.tests
 # Keep the sandbox and leave out push, network access and backend credentials.
 build_arguments=(
     build-for-testing
-    -project App/Podlive.xcodeproj
-    -scheme Podlive
+    -project App/Playable.xcodeproj
+    -scheme PlayableMac
     -destination "$destination"
     -derivedDataPath "$derived"
     -skipPackageUpdates -disableAutomaticPackageResolution
@@ -65,12 +65,12 @@ run_xcodebuild "${build_arguments[@]}"
 
 # Select only the plan for the active SDK, even if older builds are present.
 products="$derived/Build/Products"
-plan="$products/Podlive_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
+plan="$products/PlayableMac_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
 # The Debug entry point skips the application delegate under XCTest.
 host_path=Debug/Playable.app
-host_id="$bundle_prefix.Podlive"
-if [[ $(plutil -extract PodliveTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
-      $(plutil -extract PodliveTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
+host_id="$bundle_prefix.PlayableMac"
+if [[ $(plutil -extract PlayableMacTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
+      $(plutil -extract PlayableMacTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
     echo "The test plan does not select the isolated Playable host." >&2
     exit 1
 fi
@@ -100,7 +100,7 @@ arguments=(
 )
 
 if [ $# -gt 0 ]; then
-    arguments+=(-only-testing:"PodliveTests/$1")
+    arguments+=(-only-testing:"PlayableMacTests/$1")
 fi
 
 run_xcodebuild "${arguments[@]}"

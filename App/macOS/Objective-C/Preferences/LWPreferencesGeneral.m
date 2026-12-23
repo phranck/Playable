@@ -6,8 +6,8 @@
 @import ServiceManagement;
 
 #import "LWPreferencesGeneral.h"
-#import "NSImage+Podlive.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSImage+Playable.h"
+#import "NSUserDefaults+Playable.h"
 
 // What the language list says for following the system, which is not a language and therefore not in
 // the bundle.
@@ -43,7 +43,7 @@ static NSString *const kSystemLanguageItem = @"";
 - (void)viewWillAppear {
     [super viewWillAppear];
 
-    // Somebody can take Podlive out of the login items in System Settings whilst this pane is shut, and
+    // Somebody can take Playable out of the login items in System Settings whilst this pane is shut, and
     // the system is what holds that answer, so it is asked again every time the pane is looked at.
     [self updateUI];
 }
@@ -92,7 +92,7 @@ static NSString *const kSystemLanguageItem = @"";
 }
 
 /**
- What Podlive is translated into, plus following the system.
+ What Playable is translated into, plus following the system.
 
  The list is asked of the bundle rather than written down, so a language added later stands here without
  anything being changed. Each is named in its own tongue, which is how somebody looking for their own
@@ -141,7 +141,7 @@ static NSString *const kSystemLanguageItem = @"";
 
 // MARK: - Actions
 
-// The system holds whether Podlive is a login item, so the checkbox is put back to what the system says
+// The system holds whether Playable is a login item, so the checkbox is put back to what the system says
 // rather than to what was clicked. A refusal then shows as the box springing back, which is the truth.
 - (void)toggleLaunchAtLogin:(NSButton *)sender {
     NSError *error = nil;

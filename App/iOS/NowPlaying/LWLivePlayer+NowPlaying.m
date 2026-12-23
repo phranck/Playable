@@ -2,7 +2,7 @@
 #import "LWAppLanguage.h"
 #import "LWChannelManager.h"
 #import "LWPodcastPresentation.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 @implementation LWLivePlayer (NowPlaying)
 

@@ -1,5 +1,5 @@
 #import "LWUserManager+Avatar.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "LWImageCache.h"
 
 @implementation LWUserManager (Avatar)

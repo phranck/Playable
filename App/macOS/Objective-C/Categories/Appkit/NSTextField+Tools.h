@@ -11,7 +11,7 @@
  beside it, which is an image view and gets no such treatment, stays perfectly readable. Anywhere the
  two stand together, this is the label to use.
 
- Built with +podliveLabel, like every other label in the app.
+ Built with +playableLabel, like every other label in the app.
  */
 @interface LWPlainLabel : NSTextField
 @end
@@ -26,7 +26,7 @@
  Font, colour, alignment and line count stay with the caller, because every place that shows a label
  wants those differently.
  */
-+ (nonnull instancetype)podliveLabel;
++ (nonnull instancetype)playableLabel;
 
 - (void)setStringValue:(NSString *_Nonnull)stringValue animated:(BOOL)animated;
 

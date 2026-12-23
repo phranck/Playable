@@ -5,9 +5,9 @@
 
 #import "LWPreferencesAudio.h"
 #import "LWNotificationSound.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 #import "LWPlayer.h"
 
 // What the play button beside the sound list shows. Drawn at the size a push button of this height
@@ -79,9 +79,9 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
         [LWPreferencesBase settingsDescriptionWithString:NSLocalizedString(@"Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten.", @"Prefs: AirPlay Volume")]
     ]];
 
-    // What is chosen here is played by Podlive itself, because macOS plays one alert sound for every
+    // What is chosen here is played by Playable itself, because macOS plays one alert sound for every
     // notification on the machine and ignores the sound that is asked for. That leaves the choice
-    // silent whilst Podlive is not running. Issue #16 holds what was measured, and on iOS the same
+    // silent whilst Playable is not running. Issue #16 holds what was measured, and on iOS the same
     // feature works as documented.
     [self addAnnouncementRowsForScope:LWLiveAnnouncementScopeFollowed];
     [self addAnnouncementRowsForScope:LWLiveAnnouncementScopeOther];
@@ -99,7 +99,7 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
     announcementPopup.translatesAutoresizingMaskIntoConstraints = NO;
 
     // Nothing at all is offered for the podcasts somebody does not follow only. The other
-    // notification is sent by the backend and shown by the system before Podlive is asked.
+    // notification is sent by the backend and shown by the system before Playable is asked.
     if (!followed) {
         [announcementPopup addItemWithTitle:NSLocalizedString(@"Nothing", @"Prefs: Live Announcement")];
     }

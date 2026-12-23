@@ -10,9 +10,9 @@
 #import "LWSpectrumView.h"
 
 #import "NSApplication+Tools.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
-// The symbol Podlive is known by in the menu bar.
+// The symbol Playable is known by in the menu bar.
 static NSString *const kStatusItemSymbolName = @"waveform.path";
 
 // How large it is drawn. The bar stands 22 points tall on every Mac, and a symbol of this size keeps

@@ -3,7 +3,7 @@
 #import "LWChannel+Convenience.h"
 #import "LWChannelManager.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// Podcast and state, the same form as on the Mac.
 static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";

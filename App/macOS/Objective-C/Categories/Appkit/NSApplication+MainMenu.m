@@ -10,7 +10,7 @@
 #import "NSBundle+Localization.h"
 
 // The generated header exposes the Swift controller for the About panel to Objective-C.
-#import "Podlive-Swift.h"
+#import "PlayableMac-Swift.h"
 
 
 #pragma clang diagnostic push

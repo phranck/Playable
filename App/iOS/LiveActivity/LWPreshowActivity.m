@@ -6,7 +6,7 @@
 #import "LWPodcastCover.h"
 #import "LWPodcastPresentation.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// A preshow often lasts only a quarter of an hour. Five minutes keep a wrong claim short.
 static const NSTimeInterval LWPreshowLifetime = 5 * 60;

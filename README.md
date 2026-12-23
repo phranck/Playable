@@ -38,7 +38,7 @@ Playable for iPhone also has these features:
 | App | Scheme | System |
 | --- | --- | --- |
 | Playable for iPhone | `Playable` | iOS 18 or later |
-| Playable for the Mac | `Podlive` | macOS 15 or later |
+| Playable for the Mac | `PlayableMac` | macOS 15 or later |
 
 Swift Package Manager loads the [Parse SDK](https://github.com/parse-community/Parse-SDK-iOS-OSX) and [AirplayKit](https://github.com/phranck/AirplayKit).
 
@@ -52,7 +52,7 @@ git clone git@github.com:phranck/Playable.git
 cd Playable
 git lfs install --local
 git lfs pull
-open App/Podlive.xcodeproj
+open App/Playable.xcodeproj
 ```
 
 Both apps read the server address and keys from `App/iOS/Parse.plist`. Git ignores the file, so you add it yourself. Its list `Backends` holds one entry for production with `ParseServerUrl`, `ParseApplicationId` and `ParseClientKey`.
@@ -105,7 +105,7 @@ Scripts/run-tests.sh LWAudioStreamTapTests
 The iPhone tests belong to the `Playable` scheme and need an iOS Simulator.
 
 ```bash
-xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'platform=iOS Simulator,name=iPhone 17e' EXCLUDED_SOURCE_FILE_NAMES=Parse.plist CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project App/Playable.xcodeproj -scheme Playable -destination 'platform=iOS Simulator,name=iPhone 17e' EXCLUDED_SOURCE_FILE_NAMES=Parse.plist CODE_SIGNING_ALLOWED=NO
 ```
 
 ## Where things are

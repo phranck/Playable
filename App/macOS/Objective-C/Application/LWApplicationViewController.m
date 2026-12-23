@@ -14,18 +14,18 @@
 
 #import "LWPreferencesWindowController.h"
 
-#import "NSAppearance+Podlive.h"
+#import "NSAppearance+Playable.h"
 #import "NSApplication+MainMenu.h"
 #import "NSApplication+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
 #import "NSImage+Tools.h"
 #import "NSString+UILabels.h"
-#import "NSView+Podlive.h"
-#import "NSViewController+Podlive.h"
-#import "NSWindow+Podlive.h"
+#import "NSView+Playable.h"
+#import "NSViewController+Playable.h"
+#import "NSWindow+Playable.h"
 
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 
 typedef void(^LWLoginLogoutButtonAction)(__kindof NSButton *actionButton);

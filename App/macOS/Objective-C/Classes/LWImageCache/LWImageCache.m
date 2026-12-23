@@ -5,7 +5,7 @@
 
 #import "LWImageCache.h"
 #import "LWChannel.h"
-#import "Podlive-Swift.h"
+#import "PlayableMac-Swift.h"
 
 @import ImageIO;
 

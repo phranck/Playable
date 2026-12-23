@@ -8,7 +8,7 @@
 #import "LWChannel.h"
 #import "Macros.h"
 
-// The site whose links Podlive writes and opens, and the path below which they carry an identifier.
+// The site whose links Playable writes and opens, and the path below which they carry an identifier.
 // The first host is the one a link is minted with; the rest are accepted when one arrives.
 static NSString *const kShareLinkHosts[] = { @"playable.at", @"www.playable.at" };
 static NSString *const kShareLinkChannelPathComponent = @"live";

@@ -48,7 +48,7 @@ private struct AboutIdentityView: View {
 
             VStack(spacing: AboutMetrics.gapTight) {
                 Text(AboutContent.versionLine)
-                    .font(.podliveMedium(AboutMetrics.captionSize))
+                    .font(.playableMedium(AboutMetrics.captionSize))
                     .foregroundStyle(AboutPalette.text)
 
                 AboutCopyrightView()
@@ -66,7 +66,7 @@ private struct AboutCopyrightView: View {
             Text(AboutContent.copyright)
             Text(AboutContent.rightsReserved)
         }
-        .font(.podliveRegular(AboutMetrics.captionSize))
+        .font(.playableRegular(AboutMetrics.captionSize))
         .foregroundStyle(AboutPalette.dimmedText)
         .multilineTextAlignment(.center)
     }
@@ -105,10 +105,10 @@ private struct AboutProjectRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AboutMetrics.gapTight) {
             Link(project.name, destination: project.url)
-                .font(.podliveMedium(AboutMetrics.bodySize))
+                .font(.playableMedium(AboutMetrics.bodySize))
 
             Text(project.summary)
-                .font(.podliveRegular(AboutMetrics.captionSize))
+                .font(.playableRegular(AboutMetrics.captionSize))
                 .foregroundStyle(AboutPalette.text)
                 .lineSpacing(2)
         }

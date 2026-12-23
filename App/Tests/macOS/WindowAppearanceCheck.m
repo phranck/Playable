@@ -2,7 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "LWChannelManager.h"
 #import "Authentication/LWLoginLogoutButton.h"
-#import "Categories/Appkit/NSImage+Podlive.h"
+#import "Categories/Appkit/NSImage+Playable.h"
 #import "Application/LWApplicationViewController.h"
 
 @interface LWApplicationViewController (FilterCheck)
@@ -130,12 +130,12 @@ static void CheckToolbarButtonAppearance(NSButton *button, BOOL feedback) {
 }
 
 static void CaptureControls(NSView *view, NSString *name) {
-    NSString *directory = NSProcessInfo.processInfo.environment[@"PODLIVE_CHECK_IMAGES"];
+    NSString *directory = NSProcessInfo.processInfo.environment[@"PLAYABLE_CHECK_IMAGES"];
     if (!directory)
         return;
     // Layer-cached snapshots omit the selected segment's Liquid Glass content. Capture only this
     // isolated test window from the compositor so the complete toolbar is visible for inspection.
-    if (NSProcessInfo.processInfo.environment[@"PODLIVE_CHECK_ACTIVATE"]) {
+    if (NSProcessInfo.processInfo.environment[@"PLAYABLE_CHECK_ACTIVATE"]) {
         [NSApp activateIgnoringOtherApps:YES];
     }
     [view.window makeKeyAndOrderFront:nil];
@@ -191,7 +191,7 @@ static void CheckRenderedBorder(CALayer *layer, CGFloat scale) {
 int main(void) {
     @autoreleasepool {
         [NSApplication sharedApplication];
-        if (NSProcessInfo.processInfo.environment[@"PODLIVE_CHECK_ACTIVATE"]) {
+        if (NSProcessInfo.processInfo.environment[@"PLAYABLE_CHECK_ACTIVATE"]) {
             [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
             [NSApp finishLaunching];
         }
@@ -403,7 +403,7 @@ int main(void) {
                       @"Expanded search accepts keyboard focus");
                 CheckToolbarButtonAppearance(search, NO);
                 CaptureControls(preview, [appearance stringByAppendingString:@"-toolbar-focused.png"]);
-                if (NSProcessInfo.processInfo.environment[@"PODLIVE_CHECK_ACTIVATE"]) {
+                if (NSProcessInfo.processInfo.environment[@"PLAYABLE_CHECK_ACTIVATE"]) {
                     Check(NSApp.isActive && toolbarWindow.isKeyWindow,
                           [NSString stringWithFormat:@"Focus outline inspected in an active window (app: %d, key: %d)",
                                                      NSApp.isActive, toolbarWindow.isKeyWindow]);

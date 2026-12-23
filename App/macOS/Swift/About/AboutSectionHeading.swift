@@ -13,7 +13,7 @@ struct AboutSectionHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AboutMetrics.gapTight) {
             Text(title)
-                .font(.podliveBold(AboutMetrics.captionSize))
+                .font(.playableBold(AboutMetrics.captionSize))
                 .foregroundStyle(AboutPalette.text)
 
             Rectangle()

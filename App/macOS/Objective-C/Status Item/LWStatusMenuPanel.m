@@ -93,7 +93,7 @@ static const CGFloat kScreenEdgeMargin = 8.0;
 
 // A click anywhere else puts the panel away, which is what a menu does. Two watchers are needed: the
 // global one hears clicks in other applications, which never reach this process, and the local one
-// hears clicks in Podlive's own windows, which do.
+// hears clicks in Playable's own windows, which do.
 - (void)startWatchingForClicksElsewhere {
     [self stopWatchingForClicksElsewhere];
 

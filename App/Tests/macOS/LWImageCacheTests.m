@@ -9,7 +9,7 @@
 
 #import "LWPrivateInterfaces.h"
 #import "LWChannel.h"
-#import "NSImageView+Podlive.h"
+#import "NSImageView+Playable.h"
 
 /// The test controls when the cache, download and fade finish. No window or URL is needed.
 @interface LWDeferredCoverView : NSImageView
@@ -58,7 +58,7 @@ static const size_t kGridEdge = 312;
 /// What the backend makes its thumbnails at.
 static const size_t kThumbnailEdge = 200;
 
-/// What a feed cover typically arrives at, far larger than anything Podlive draws.
+/// What a feed cover typically arrives at, far larger than anything Playable draws.
 static const size_t kArrivingEdge = 1400;
 
 - (void)testACoverIsDecodedNoLargerThanItIsDrawn {

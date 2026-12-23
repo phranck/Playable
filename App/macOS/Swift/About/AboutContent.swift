@@ -15,7 +15,7 @@ struct AboutProject: Identifiable {
 }
 
 /**
- Something Podlive ships that somebody else wrote.
+ Something Playable ships that somebody else wrote.
 
  `licence` carries the licence's own name rather than a translation of it, because that is what the
  licence is called wherever a reader goes looking for it.
@@ -68,7 +68,7 @@ enum AboutContent {
 
      The end of the range is worked out rather than written down, because a written one goes stale every
      January and nobody notices until a person reads it. `NSHumanReadableCopyright` in
-     `Podlive-Info.plist` says the same sentence for Finder's Get Info panel and for the App Store; a
+     `Playable-Info.plist` says the same sentence for Finder's Get Info panel and for the App Store; a
      plist cannot work out a year, so that copy carries a fixed end whilst this one does not. What the
      two must agree on is the holder, and they do.
 
@@ -131,7 +131,7 @@ enum AboutContent {
      */
     static let projects: [AboutProject] = makeProjects()
 
-    // MARK: - What Podlive ships that somebody else wrote
+    // MARK: - What Playable ships that somebody else wrote
 
     /**
      Every third-party component that ends up in the built app, with the holder and the licence its own

@@ -14,7 +14,7 @@
 #import "LWContentUnavailableView.h"
 
 #import "NSApplication+Tools.h"
-#import "NSFont+Podlive.h"
+#import "NSFont+Playable.h"
 #import "NSTextField+Tools.h"
 
 // How many podcasts the panel lists before it sends the rest to the window. A panel taller than the
@@ -290,8 +290,8 @@ static NSString *const kQuitSymbolName = @"power";
 }
 
 - (NSTextField *)secondaryLabelWithString:(NSString *)string {
-    let label = LWPlainLabel.podliveLabel;
-    label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:LWStatusMenuSecondaryFontSize()];
+    let label = LWPlainLabel.playableLabel;
+    label.font = [NSFont fontWithName:NSFont.playableRegularFontName size:LWStatusMenuSecondaryFontSize()];
     label.textColor = NSColor.secondaryLabelColor;
     label.stringValue = string;
 

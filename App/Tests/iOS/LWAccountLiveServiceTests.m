@@ -1,6 +1,6 @@
 #import <XCTest/XCTest.h>
 #import "../../iOS/Account/LWAccountLiveService.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "LWCatalogNotifications.h"
 #import "LWChannel.h"
 

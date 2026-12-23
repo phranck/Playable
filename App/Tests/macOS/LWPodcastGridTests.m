@@ -22,9 +22,9 @@
 #import "LWChannelGridViewController.h"
 #import "LWLiveAnnouncer.h"
 #import "LWPlayerPlayPauseButton.h"
-#import "NSDictionary+Podlive.h"
-#import "NSString+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSDictionary+Playable.h"
+#import "NSString+Playable.h"
+#import "PFUser+Playable.h"
 
 /// `LWChannelManager.m`
 @interface LWChannelManager (PodcastGridTesting)

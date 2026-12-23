@@ -26,7 +26,7 @@ import Synchronization
  and has to be: the channel list is turned into channels off the main thread, and the live covers are
  fetched from there.
  */
-/// `public` puts this into `Podlive-Swift.h`, where `LWImageCache.m` reaches it.
+/// `public` puts this into `PlayableMac-Swift.h`, where `LWImageCache.m` reaches it.
 @objc(LWFeedCoverResolver)
 nonisolated public final class FeedCoverResolver: NSObject, Sendable {
     @objc public static let shared = FeedCoverResolver(store: FeedCoverResolver.defaultStore)
@@ -45,7 +45,7 @@ nonisolated public final class FeedCoverResolver: NSObject, Sendable {
     /// on every request.
     static let defaultPatience: Duration = .seconds(2)
 
-    /// Where the answers are kept between launches. Podlive's caches, because losing the file costs one
+    /// Where the answers are kept between launches. Playable's caches, because losing the file costs one
     /// lookup per feed and nothing else.
     static var defaultStore: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?

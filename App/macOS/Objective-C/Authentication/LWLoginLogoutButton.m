@@ -4,7 +4,7 @@
 //
 
 #import "LWLoginLogoutButton.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
 @interface LWLoginLogoutButtonCell : NSButtonCell
 @end

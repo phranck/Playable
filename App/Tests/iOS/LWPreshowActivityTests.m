@@ -4,7 +4,7 @@
 #import "LWPodcastCard.h"
 #import "LWPreshowActivity.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 @interface LWUserManager (PreshowFixture)
 - (instancetype)initSingleton;

@@ -9,7 +9,7 @@
 
 #import "LWChannelManager.h"
 #import "LWConstants.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
 /// The test host skips the app delegate. Exercise the version check if the build includes it.
 @interface NSUserDefaults (SpectrumStyleTests)

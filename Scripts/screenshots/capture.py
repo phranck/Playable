@@ -43,14 +43,14 @@ RUNS = [
 def build() -> Path:
     """Builds the Debug app and answers where it landed."""
     subprocess.run([
-        "xcodebuild", "-project", str(PROJECT / "App" / "Podlive.xcodeproj"),
-        "-scheme", "Podlive", "-configuration", "Debug",
+        "xcodebuild", "-project", str(PROJECT / "App" / "Playable.xcodeproj"),
+        "-scheme", "PlayableMac", "-configuration", "Debug",
         "EXCLUDED_SOURCE_FILE_NAMES=Parse.plist", "build",
     ], check=True, capture_output=True)
 
     settings = subprocess.run([
-        "xcodebuild", "-project", str(PROJECT / "App" / "Podlive.xcodeproj"),
-        "-scheme", "Podlive", "-configuration", "Debug", "-showBuildSettings", "-json",
+        "xcodebuild", "-project", str(PROJECT / "App" / "Playable.xcodeproj"),
+        "-scheme", "PlayableMac", "-configuration", "Debug", "-showBuildSettings", "-json",
     ], check=True, capture_output=True, text=True).stdout
 
     for entry in json.loads(settings):

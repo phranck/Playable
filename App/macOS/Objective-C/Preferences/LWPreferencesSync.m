@@ -6,7 +6,7 @@
 #import "LWPreferencesSync.h"
 #import "NSApplication+Tools.h"
 #import "NSButton+Tools.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
 static const CGFloat kButtonRowSpacing = 8.0;
 

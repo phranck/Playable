@@ -23,7 +23,7 @@ struct AboutStoryPage: View {
             }
             // No tint, so a link keeps the system accent colour, which is the one colour this panel
             // takes from outside and the one thing on it that is not white.
-            .font(.podliveRegular(AboutMetrics.bodySize))
+            .font(.playableRegular(AboutMetrics.bodySize))
             .foregroundStyle(AboutPalette.text)
             .lineSpacing(3)
             .padding(.trailing, AboutMetrics.gapSmall)

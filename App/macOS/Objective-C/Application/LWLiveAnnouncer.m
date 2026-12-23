@@ -11,8 +11,8 @@
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
 #import "LWNotificationSound.h"
-#import "NSUserDefaults+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSUserDefaults+Playable.h"
+#import "PFUser+Playable.h"
 
 // The same keys the backend names in its own push, so the two notifications read identically.
 static NSString *const kLiveTitleKeyFormat   = @"channel_state_title_%@";
@@ -222,7 +222,7 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
     }
 }
 
-// Only where the system would sound a notification of its own. Podlive's notification sound switched
+// Only where the system would sound a notification of its own. Playable's notification sound switched
 // off in System Settings is a request for silence, and swapping one sound for another is not a way
 // round it.
 - (void)playSoundForScope:(LWLiveAnnouncementScope)scope {

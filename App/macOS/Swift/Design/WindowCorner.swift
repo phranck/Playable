@@ -26,7 +26,7 @@ public final class WindowCorner: NSObject {
     /// figure. Read on 26.6.2, build 25G83.
     private static let radiusOnTwentySixPlain: CGFloat = 16
 
-    /// The same version with a toolbar, unified or not. Podlive's main window is one of these; the
+    /// The same version with a toolbar, unified or not. Playable's main window is one of these; the
     /// About panel is not.
     private static let radiusOnTwentySixWithToolbar: CGFloat = 26
 

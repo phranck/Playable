@@ -9,18 +9,18 @@
 #import "LWShareLink.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
+#import "PFUser+Playable.h"
 #import "NSImage+Tools.h"
-#import "NSView+Podlive.h"
+#import "NSView+Playable.h"
 
 static const CGFloat kOverlayHeight = 55.0;
 
 /**
  Whether a card offers sharing at all.
 
- Off whilst playable.at is not serving the addresses Podlive would hand out. A button that produces a
+ Off whilst playable.at is not serving the addresses Playable would hand out. A button that produces a
  link nobody can open promises something that does not exist yet, and a link like that is worse in
  somebody else's hands than no button is in this one.
 
