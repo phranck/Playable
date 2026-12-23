@@ -23,6 +23,15 @@ final class PendingDelivery: @unchecked Sendable {
     }
 
     /**
+     Changes the content unless it was already delivered.
+     - Parameter change: Receives the content and returns the address of its cover.
+     - Returns: The address, or `nil` after the delivery.
+     */
+    func update(_ change: (UNMutableNotificationContent) -> URL?) -> URL? {
+        lock.withLock { handler == nil ? nil : change(content) }
+    }
+
+    /**
      Delivers the content. Later calls have no effect.
      - Parameter cover: Image file, or `nil` to deliver the text alone. An unreadable image is left out.
      */

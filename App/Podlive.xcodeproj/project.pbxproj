@@ -590,6 +590,7 @@
 		172000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				FollowedPodcast.swift,
 				NotificationSettings.swift,
 			);
 			target = FD888A6A30D9E662000F2225 /* Playable */;
@@ -597,7 +598,10 @@
 		172000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				AnnouncementHistory.swift,
+				BroadcastCheck.swift,
 				CoverDownload.swift,
+				FollowedPodcast.swift,
 				NotificationSettings.swift,
 				PendingDelivery.swift,
 				PushAnnouncement.swift,
@@ -648,6 +652,7 @@
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
 				InfoPlist.xcstrings,
+				Links/FollowedPodcastsMirror.swift,
 				Links/Links.xcstrings,
 				Links/LWBroadcastSubscriptions.m,
 				Links/LWLinkRouter.m,

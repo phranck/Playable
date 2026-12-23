@@ -12,11 +12,13 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWBroadcastReporter : NSObject
 /**
  Observes the catalog's state reports.
- @param catalog Supplies the podcast's title, cover and registrations.
+ @param catalog Supplies the podcast's registrations.
  @param store Receives the reports.
  @param server Server the catalog belongs to.
+ @param defaults Remembers the reports to remove later.
  */
-- (instancetype)initWithCatalog:(LWChannelManager *)catalog store:(id<LWBroadcastStoring>)store server:(NSString *)server;
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog store:(id<LWBroadcastStoring>)store server:(NSString *)server
+                       defaults:(NSUserDefaults *)defaults;
 - (instancetype)init NS_UNAVAILABLE;
 /// Called after this device has created a report. iCloud sends no push for it to the same device.
 @property (nonatomic, copy, nullable) void (^didReport)(NSString *channelId, LWChannelState state);

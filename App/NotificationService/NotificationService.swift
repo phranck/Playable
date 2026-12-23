@@ -1,33 +1,42 @@
 import UserNotifications
 
-/// Adapts a broadcast push to the listener's settings and adds the cover before iOS shows it.
+/// Checks a broadcast push and adapts it to the listener's settings before iOS shows it.
 final class NotificationService: UNNotificationServiceExtension {
-    /// Content waiting for its cover.
+    /// Content waiting for the server's answer or its cover.
     private var delivery: PendingDelivery?
-    /// Download to stop when the time is up.
-    private var download: URLSession?
+    /// Check and download to stop when the time is up.
+    private var work: Task<Void, Never>?
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
-        guard let announcement = PushAnnouncement(userInfo: request.content.userInfo),
+        let shared = NotificationSettings.shared
+        guard let announcement = PushAnnouncement(userInfo: request.content.userInfo, podcasts: FollowedPodcast.all(in: shared)),
               let content = request.content.mutableCopy() as? UNMutableNotificationContent
         else {
             contentHandler(request.content)
             return
         }
-        announcement.apply(NotificationSettings(defaults: NotificationSettings.shared), to: content)
+        let settings = NotificationSettings(defaults: shared)
+        /// Applies if the time runs out before the server has answered.
+        _ = announcement.apply(.unavailable, settings: settings, to: content)
         let delivery = PendingDelivery(content: content, handler: contentHandler)
-        guard let cover = announcement.cover else {
-            delivery.deliver()
-            return
-        }
         self.delivery = delivery
-        download = CoverDownload.start(cover) { delivery.deliver(cover: $0) }
+        work = Task {
+            let answer = await BroadcastCheck.containingApp?.answer(for: announcement.channelId) ?? .unavailable
+            let repeated = announcement.isConfirmed(by: answer)
+                && AnnouncementHistory(defaults: shared).record(announcement.channelId, state: announcement.state)
+            let cover = delivery.update { announcement.apply(answer, settings: settings, repeated: repeated, to: $0) }
+            guard let cover, !Task.isCancelled else {
+                delivery.deliver()
+                return
+            }
+            _ = CoverDownload.start(cover) { delivery.deliver(cover: $0) }
+        }
     }
 
     /// Delivers the text without the cover, just before iOS would show the unchanged push.
     override func serviceExtensionTimeWillExpire() {
         delivery?.deliver()
-        download?.invalidateAndCancel()
+        work?.cancel()
     }
 }

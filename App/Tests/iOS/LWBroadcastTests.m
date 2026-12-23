@@ -5,10 +5,15 @@
 #import "LWChannelManager.h"
 #import "PFUser+Podlive.h"
 #import "LWUserManager.h"
+#import "Playable-Swift.h"
 
 /// Keeps records and subscriptions in memory and answers at once.
 @interface LWBroadcastFixtureStore : NSObject <LWBroadcastStoring>
 @property (nonatomic, strong) NSMutableArray<CKRecord *> *records;
+/// Names of the records removed with the latest report.
+@property (nonatomic, copy) NSArray<NSString *> *removed;
+/// Latest search for an earlier report.
+@property (nonatomic, strong) NSPredicate *search;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, CKSubscription *> *subscriptions;
 /// Answer to the search for an earlier report.
 @property (nonatomic) BOOL found;
@@ -22,9 +27,13 @@
     _subscriptions = NSMutableDictionary.new;
     return self;
 }
-- (void)findBroadcast:(NSPredicate *)predicate completion:(void (^)(BOOL, NSError *))completion { completion(self.found, nil); }
-- (void)createRecord:(CKRecord *)record completion:(void (^)(NSError *))completion {
+- (void)findBroadcast:(NSPredicate *)predicate completion:(void (^)(BOOL, NSError *))completion {
+    self.search = predicate;
+    completion(self.found, nil);
+}
+- (void)createRecord:(CKRecord *)record deleteRecords:(NSArray<NSString *> *)names completion:(void (^)(NSError *))completion {
     [self.records addObject:record];
+    self.removed = names;
     completion(self.failure);
 }
 - (void)loadSubscriptions:(void (^)(NSSet<NSString *> *, NSError *))completion {
@@ -94,7 +103,7 @@
 }
 
 - (LWBroadcastReporter *)reporter {
-    return [[LWBroadcastReporter alloc] initWithCatalog:(id)self.catalog store:self.store server:@"staging"];
+    return [[LWBroadcastReporter alloc] initWithCatalog:(id)self.catalog store:self.store server:@"staging" defaults:self.defaults];
 }
 
 - (void)testOnlyTheObservedStartIsReported {
@@ -109,7 +118,6 @@
     CKRecord *record = self.store.records.firstObject;
     XCTAssertEqualObjects(record.recordID.recordName, @"staging.show.live.2026-12-23T01:42:16.054Z");
     XCTAssertEqualObjects(record[LWBroadcastPodcastKey], @"show");
-    XCTAssertEqualObjects(record[LWBroadcastNameKey], @"Freak Show");
     self.store.found = YES;
     [self reportState:@"live" date:@"2026-12-23T01:42:40.000Z"];
     XCTAssertEqual(self.store.records.count, 1U);
@@ -124,6 +132,45 @@
     [self reportState:@"live" date:@"2026-12-23T01:42:16.054Z"];
     XCTAssertEqual(self.store.records.count, 1U);
     XCTAssertEqual(reports, 0U);
+}
+
+- (void)testLaterReportRemovesOwnOldOnes {
+    LWBroadcastReporter *reporter = self.reporter;
+    [self reportState:@"live" date:@"2026-12-21T01:00:00.000Z"];
+    [self reportState:@"live" date:@"2026-12-21T20:00:00.000Z"];
+    XCTAssertEqualObjects(self.store.removed, @[]);
+    [self reportState:@"live" date:@"2026-12-22T10:00:00.000Z"];
+    XCTAssertEqualObjects(self.store.removed, @[@"staging.show.live.2026-12-21T01:00:00.000Z"]);
+    [self reportState:@"live" date:@"2026-12-22T12:00:00.000Z"];
+    XCTAssertEqualObjects(self.store.removed, @[]);
+    XCTAssertNotNil(reporter);
+}
+
+/// Otherwise one false report could hold back every later one.
+- (void)testReportDatedInTheFutureHoldsNothingBack {
+    LWBroadcastReporter *reporter = self.reporter;
+    [self reportState:@"live" date:@"2026-12-23T01:42:16.054Z"];
+    CKRecord *report = self.store.records.firstObject;
+    NSDate *date = report[LWBroadcastDateKey];
+    XCTAssertTrue([self.store.search evaluateWithObject:report]);
+    report[LWBroadcastDateKey] = [date dateByAddingTimeInterval:3600];
+    XCTAssertFalse([self.store.search evaluateWithObject:report]);
+    XCTAssertNotNil(reporter);
+}
+
+/// The extension shows names from this copy only, so it has to follow the selection.
+- (void)testExtensionKnowsTheFollowedPodcasts {
+    LWFollowedPodcastsMirror *mirror = [[LWFollowedPodcastsMirror alloc] initWithCatalog:(id)self.catalog
+                                                                               favorites:(id)self.favorites shared:self.defaults];
+    void (^select)(NSSet *) = ^(NSSet *identifiers) {
+        self.favorites.channelIDs = identifiers;
+        [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastFavoritesDidChangeNotification object:self.favorites];
+    };
+    select([NSSet setWithObjects:@"show", @"unknown", nil]);
+    XCTAssertEqualObjects([self.defaults dictionaryForKey:@"FollowedPodcasts"], @{@"show": @{@"name": @"Freak Show"}});
+    select(NSSet.set);
+    XCTAssertEqualObjects([self.defaults dictionaryForKey:@"FollowedPodcasts"], @{});
+    XCTAssertNotNil(mirror);
 }
 
 - (void)testSubscriptionsFollowTheSelection {

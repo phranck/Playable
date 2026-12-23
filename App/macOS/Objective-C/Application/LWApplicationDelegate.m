@@ -183,7 +183,8 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     // Tells iCloud about every broadcast, and Apple then notifies the iPhones that follow it.
     self.broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:LWChannelManager.sharedManager
                                                                     store:LWBroadcastCloud.new
-                                                                   server:LWBroadcastCloud.server];
+                                                                   server:LWBroadcastCloud.server
+                                                                 defaults:NSUserDefaults.standardUserDefaults];
 
     // The silent pushes stay subscribed for now so the two can be compared whilst LiveQuery is on
     // trial. Both routes end in the same notifications, so a duplicate costs one extra refresh.

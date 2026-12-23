@@ -6,25 +6,28 @@
 
 /// An app with an old catalog can take a later change for the start. A report this recent already covers it.
 static const NSTimeInterval LWBroadcastRepeatInterval = 120;
-/// Length CloudKit delivers unshortened in a push.
-static const NSUInteger LWBroadcastTextLimit = 100;
-/// Large enough for the opened notification. The catalog itself only needs smaller ones.
-static NSString *const LWBroadcastCoverField = @"coverartThumbnail800";
+/// Nobody needs a report after this time. Only the app that created one may remove it.
+static const NSTimeInterval LWBroadcastLifetime = 24 * 60 * 60;
+/// Reports of this app that still exist, with the time of the change.
+static NSString *const LWBroadcastOwnReportsKey = @"BroadcastReports";
 
 @interface LWBroadcastReporter ()
 @property (nonatomic, strong) LWChannelManager *catalog;
 @property (nonatomic, strong) id<LWBroadcastStoring> store;
 @property (nonatomic, copy) NSString *server;
+@property (nonatomic, strong) NSUserDefaults *defaults;
 @end
 
 @implementation LWBroadcastReporter
 
-- (instancetype)initWithCatalog:(LWChannelManager *)catalog store:(id<LWBroadcastStoring>)store server:(NSString *)server {
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog store:(id<LWBroadcastStoring>)store server:(NSString *)server
+                       defaults:(NSUserDefaults *)defaults {
     self = [super init];
     if (!self) return nil;
     _catalog = catalog;
     _store = store;
     _server = [server copy];
+    _defaults = defaults;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(stateReported:)
                                                name:LWPushNotificationChannelStateUpdated object:nil];
     return self;
@@ -70,16 +73,8 @@ static NSString *const LWBroadcastCoverField = @"coverartThumbnail800";
     record[LWBroadcastPodcastKey] = podcastId;
     record[LWBroadcastChannelKey] = channel.channelId;
     record[LWBroadcastStateKey] = name;
-    record[LWBroadcastNameKey] = podcast.name ?: @"";
     record[LWBroadcastDateKey] = date;
     record[LWBroadcastCollapseKey] = [@[podcastId, name] componentsJoinedByString:@"."];
-    PFFileObject *file = podcast.leader.parseObject[LWBroadcastCoverField];
-    NSString *cover = ([file isKindOfClass:PFFileObject.class] ? file.url : nil) ?: podcast.coverartThumbnail200URL.absoluteString;
-    if (cover.length && cover.length <= 2 * LWBroadcastTextLimit) {
-        NSUInteger half = MIN(cover.length, LWBroadcastTextLimit);
-        record[LWBroadcastCoverStartKey] = [cover substringToIndex:half];
-        record[LWBroadcastCoverEndKey] = [cover substringFromIndex:half];
-    }
     return record;
 }
 
@@ -90,16 +85,28 @@ static NSString *const LWBroadcastCoverField = @"coverartThumbnail800";
  @param state Preshow or live.
  */
 - (void)createRecord:(CKRecord *)record channelId:(NSString *)channelId state:(LWChannelState)state {
-    NSDate *earliest = [(NSDate *)record[LWBroadcastDateKey] dateByAddingTimeInterval:-LWBroadcastRepeatInterval];
-    NSPredicate *recent = [NSPredicate predicateWithFormat:@"%K == %@ AND %K == %@ AND %K == %@ AND %K > %@",
+    NSDate *date = record[LWBroadcastDateKey];
+    NSDate *earliest = [date dateByAddingTimeInterval:-LWBroadcastRepeatInterval];
+    /// A false report dated in the future would otherwise hold back all real ones.
+    NSDate *latest = [date dateByAddingTimeInterval:LWBroadcastRepeatInterval];
+    NSPredicate *recent = [NSPredicate predicateWithFormat:@"%K == %@ AND %K == %@ AND %K == %@ AND %K > %@ AND %K < %@",
                            LWBroadcastServerKey, record[LWBroadcastServerKey], LWBroadcastPodcastKey, record[LWBroadcastPodcastKey],
-                           LWBroadcastStateKey, record[LWBroadcastStateKey], LWBroadcastDateKey, earliest];
+                           LWBroadcastStateKey, record[LWBroadcastStateKey], LWBroadcastDateKey, earliest,
+                           LWBroadcastDateKey, latest];
     [self.store findBroadcast:recent completion:^(BOOL found, NSError *searchError) {
         if (found) return;
         /// The identifier still prevents a second report of the same change.
         if (searchError) LWLogError(@"could not look for a broadcast: %@", searchError.localizedDescription);
-        [self.store createRecord:record completion:^(NSError *error) {
+        NSDictionary<NSString *, NSDate *> *reports = [self.defaults dictionaryForKey:LWBroadcastOwnReportsKey] ?: @{};
+        NSArray<NSString *> *obsolete = [reports keysOfEntriesPassingTest:^BOOL(NSString *name, NSDate *created, BOOL *stop) {
+            return [date timeIntervalSinceDate:created] > LWBroadcastLifetime;
+        }].allObjects;
+        [self.store createRecord:record deleteRecords:obsolete completion:^(NSError *error) {
             if (!error) {
+                NSMutableDictionary *remaining = [[self.defaults dictionaryForKey:LWBroadcastOwnReportsKey] ?: @{} mutableCopy];
+                [remaining removeObjectsForKeys:obsolete];
+                remaining[record.recordID.recordName] = date;
+                [self.defaults setObject:remaining forKey:LWBroadcastOwnReportsKey];
                 LWLog(@"reported a broadcast of %@", channelId);
                 if (self.didReport) self.didReport(channelId, state);
             } else if (error.code != CKErrorServerRecordChanged || ![error.domain isEqualToString:CKErrorDomain]) {
