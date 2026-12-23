@@ -276,6 +276,16 @@
     XCTAssertEqual(self.center.requests.count, 1U);
 }
 
+/// Playback keeps the catalog connected behind a locked screen, where nothing is announced.
+- (void)testHiddenAppAnnouncesNothing {
+    [self.favorites reload];
+    [self loadCatalog];
+    [self.announcer suspend];
+    [self loadCatalog];
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual(self.center.requests.count, 0U);
+}
+
 /// An empty selection is no answer while nobody is signed in.
 - (void)testReportsWaitForAKnownListener {
     LWAnnouncementListener *listener = self.users.listener;

@@ -191,6 +191,15 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
     [self assertCleared];
 }
 
+/// Next and Previous belong to the iPhone.
+- (void)testChangeOfPodcastIsRejected {
+    LWFixtureChannel *channel = [self playPodcast];
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusCommandFailed);
+    XCTAssertEqual(self.output.commandHandler(LWRemotePrevious), MPRemoteCommandHandlerStatusCommandFailed);
+    XCTAssertEqual(self.player.currentChannel, channel);
+    [self assertState:MPNowPlayingPlaybackStatePlaying rate:1 commands:LWRemoteStop | LWRemotePause | LWRemoteToggle];
+}
+
 - (void)testFailureWithoutWindowOffersPlayAgain {
     [self playPodcast];
     [self report:LWAudioStreamStatusFailed];

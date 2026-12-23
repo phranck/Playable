@@ -5,6 +5,11 @@
 #import "LWNowPlayingFixtures.h"
 #import "LWNowPlayingOutput.h"
 #import "LWPlaybackAudioSession_Private.h"
+#import "LWAppLanguage.h"
+#import "LWChannel+Convenience.h"
+#import "LWPodcastCard.h"
+#import "LWUserManager.h"
+#import "PFUser+Podlive.h"
 
 /// The latest address must be read from the catalog on live resume.
 static NSString *const LWReplacementStream = @"https://example.invalid/next.mp3";
@@ -23,8 +28,14 @@ static const CGFloat LWSecondEdge = 96;
 @property (nonatomic, copy) NSDictionary<NSString *, id> *nowPlayingInfo;
 /// The last stated transport, which only the Mac adapter forwards to the system.
 @property (nonatomic) MPNowPlayingPlaybackState playbackState;
+/// Counts every item handed to the system, including `nil`.
+@property (nonatomic) NSUInteger publications;
 @end
 @implementation LWRecordingOutput
+- (void)setNowPlayingInfo:(NSDictionary<NSString *, id> *)info {
+    _nowPlayingInfo = [info copy];
+    self.publications++;
+}
 @end
 
 /// These hostless tests never create the system adapter, activate audio or use an app service.
@@ -151,12 +162,13 @@ static const CGFloat LWSecondEdge = 96;
     XCTAssertNotNil(old.reply);
     if (!previous || !old.reply) return;
     XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyTitle], self.first.titleText);
-    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyArtist], self.first.artistText);
+    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyArtist],
+                          ([NSString stringWithFormat:@"%@ · %@", self.first.artistText, self.first.audienceText]));
     XCTAssertEqualObjects(self.output.nowPlayingInfo[MPNowPlayingInfoPropertyIsLiveStream], @YES);
     self.second.artistText = nil;
     [self.player requestIdentifier:self.second.channelId];
     XCTAssertTrue(old.canceled);
-    XCTAssertNil(self.output.nowPlayingInfo[MPMediaItemPropertyArtist]);
+    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyArtist], self.second.audienceText);
     XCTAssertNil(self.output.nowPlayingInfo[MPMediaItemPropertyArtwork]);
     XCTAssertEqualObjects(self.loader.requests.lastObject.source, self.second.original);
     self.loader.requests.lastObject.reply(LWTestCover(LWSecondEdge));
@@ -200,7 +212,7 @@ static const CGFloat LWSecondEdge = 96;
     retry.reply(nil);
     XCTAssertEqual(self.loader.requests.count, 3U);
     XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyTitle], self.first.channelId);
-    XCTAssertNil(self.output.nowPlayingInfo[MPMediaItemPropertyArtist]);
+    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyArtist], self.first.audienceText);
     self.loader.requests.lastObject.reply(LWTestCover(LWSecondEdge));
     [self.catalog publish];
     XCTAssertEqual(self.loader.requests.count, 3U);
@@ -306,6 +318,252 @@ static const CGFloat LWSecondEdge = 96;
     self.player.latest.statusHandler(LWAudioStreamStatusPlaying, nil);
     XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
     XCTAssertNil(self.output.nowPlayingInfo);
+}
+@end
+
+@interface LWUserManager (FavoriteFixture)
+/// Returns an independent manager without reading a stored session.
+- (instancetype)initSingleton;
+@end
+
+/// Detached listeners implemented in `LWAnnouncementTests.m`.
+@interface LWAnnouncementListener : PFUser
+/// Subscriptions as if loaded from the server.
+@property (nonatomic, copy) NSArray<NSString *> *loaded;
+@end
+@interface LWAnnouncementUsers : LWUserManager
+/// Owner of the favorites.
+@property (nonatomic, strong) LWAnnouncementListener *listener;
+@end
+
+/// Holds the playlist check of a replacement until the test answers it.
+@interface LWFavoritePlayer : LWNowPlayingPlayer
+/// Latest unanswered check.
+@property (nonatomic, copy) void (^reply)(NSURL *address);
+@end
+@implementation LWFavoritePlayer
+- (NSURLSessionDataTask *)resolvePlaylist:(NSURL *)url completion:(void (^)(NSURL *))completion {
+    self.reply = completion;
+    return nil;
+}
+@end
+
+/// Next and Previous on an in-memory catalog, listener and player. No test reaches the system or a server.
+@interface LWFavoriteCommandTests : XCTestCase
+/// Four live podcasts in the order of the catalog.
+@property (nonatomic, copy) NSArray<LWNowPlayingChannel *> *shows;
+@property (nonatomic, strong) LWNowPlayingCatalog *catalog;
+@property (nonatomic, strong) LWAnnouncementUsers *users;
+@property (nonatomic, strong) LWPodcastFavorites *favorites;
+@property (nonatomic, strong) LWFavoritePlayer *player;
+@property (nonatomic, strong) LWRecordingOutput *output;
+@property (nonatomic, strong) LWNowPlaying *binding;
+@end
+
+@implementation LWFavoriteCommandTests
+
+- (void)setUp {
+    [super setUp];
+    self.shows = @[LWNowPlayingChannel.broadcast, LWNowPlayingChannel.broadcast, LWNowPlayingChannel.broadcast, LWNowPlayingChannel.broadcast];
+    self.catalog = [[LWNowPlayingCatalog alloc] initSingleton];
+    self.catalog.channels = self.shows;
+    self.users = [[LWAnnouncementUsers alloc] initSingleton];
+    self.users.listener = [[LWAnnouncementListener alloc] initWithClassName:PFUser.parseClassName];
+    self.favorites = [[LWPodcastFavorites alloc] initWithUsers:self.users defaults:nil];
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    self.player = [[LWFavoritePlayer alloc] initWithCatalog:self.catalog defaults:defaults];
+    self.player.favorites = self.favorites;
+    LWNowPlayingLoader *loader = LWNowPlayingLoader.new;
+    loader.requests = NSMutableArray.new;
+    self.output = LWRecordingOutput.new;
+    self.binding = [[LWNowPlaying alloc] initWithPlayer:self.player output:self.output loader:loader];
+}
+
+- (void)tearDown {
+    self.binding = nil;
+    [self.player stop];
+    self.player = nil;
+    [super tearDown];
+}
+
+/**
+ Replaces the selection as the server would.
+ @param shows New favorites in any order.
+ */
+- (void)follow:(NSArray<LWNowPlayingChannel *> *)shows {
+    self.users.listener.loaded = [shows valueForKey:@"channelId"];
+    [self.favorites reload];
+}
+
+/**
+ Starts a podcast and reports its audio.
+ @param show Playable podcast from the catalog.
+ */
+- (void)play:(LWNowPlayingChannel *)show {
+    [self.player requestIdentifier:show.channelId];
+    self.player.latest.statusHandler(LWAudioStreamStatusPlaying, nil);
+}
+
+/**
+ Reports a changed state the way the catalog does.
+ @param state New broadcast state.
+ @param show Podcast from the catalog.
+ */
+- (void)report:(LWChannelState)state show:(LWNowPlayingChannel *)show {
+    show.phase = state;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self.catalog userInfo:@{
+        kUserInfoChannelIdKey: show.channelId, kUserInfoChannelStateKey: [LWChannel stateStringForChannelState:state]
+    }];
+}
+
+/// Expects both directions or neither.
+- (void)assertOffered:(BOOL)offered {
+    LWRemoteCommands both = LWRemoteNext | LWRemotePrevious;
+    XCTAssertEqual(self.output.enabledCommands & both, offered ? both : 0U);
+}
+
+/// The order of the catalog decides, not the order in which podcasts were followed.
+- (void)testBothDirectionsFollowTheCatalogAndWrap {
+    [self follow:@[self.shows[3], self.shows[0], self.shows[2]]];
+    [self play:self.shows[0]];
+    XCTAssertEqual(self.output.enabledCommands, LWRemotePause | LWRemoteToggle | LWRemoteNext | LWRemotePrevious);
+    for (NSNumber *index in @[@2, @3, @0]) {
+        XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+        XCTAssertEqual(self.player.currentChannel, self.shows[index.unsignedIntegerValue]);
+        XCTAssertEqual(self.output.enabledCommands, LWRemoteStop | LWRemoteNext | LWRemotePrevious);
+        self.player.latest.statusHandler(LWAudioStreamStatusPlaying, nil);
+    }
+    for (NSNumber *index in @[@3, @2, @0]) {
+        XCTAssertEqual(self.output.commandHandler(LWRemotePrevious), MPRemoteCommandHandlerStatusSuccess);
+        XCTAssertEqual(self.player.currentChannel, self.shows[index.unsignedIntegerValue]);
+        self.player.latest.statusHandler(LWAudioStreamStatusPlaying, nil);
+    }
+}
+
+/// A podcast outside the favorites has no place among them.
+- (void)testOtherPodcastEntersAtEitherEnd {
+    [self follow:@[self.shows[0], self.shows[1], self.shows[3]]];
+    [self play:self.shows[2]];
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.currentChannel, self.shows[0]);
+    [self play:self.shows[2]];
+    XCTAssertEqual(self.output.commandHandler(LWRemotePrevious), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.currentChannel, self.shows[3]);
+}
+
+/// Each source of change reaches the buttons without a transition of the player.
+- (void)testAvailabilityFollowsFavoritesStatesAndCatalog {
+    [self play:self.shows[0]];
+    [self assertOffered:NO];
+    [self follow:@[self.shows[0]]];
+    [self assertOffered:NO];
+    [self follow:@[self.shows[0], self.shows[1]]];
+    [self assertOffered:YES];
+    [self report:LWChannelStateOffline show:self.shows[1]];
+    [self assertOffered:NO];
+    [self report:LWChannelStatePreshow show:self.shows[1]];
+    [self assertOffered:YES];
+    /// A push without a catalog revokes the podcast before the catalog knows.
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:nil userInfo:@{
+        kUserInfoChannelIdKey: self.shows[1].channelId,
+        kUserInfoChannelStateKey: [LWChannel stateStringForChannelState:LWChannelStateOffline]
+    }];
+    [self assertOffered:NO];
+    [self.catalog publish];
+    [self assertOffered:YES];
+    self.catalog.channels = @[self.shows[0], self.shows[2]];
+    [self.catalog publish];
+    [self assertOffered:NO];
+    [self.player stop];
+    XCTAssertEqual(self.output.enabledCommands, 0U);
+}
+
+/// The state can change between the press and its delivery.
+- (void)testLateCommandNeverOpensAnUnplayablePodcast {
+    [self follow:@[self.shows[0], self.shows[1], self.shows[2]]];
+    [self play:self.shows[0]];
+    self.shows[1].address = nil;
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.currentChannel, self.shows[2]);
+    [self play:self.shows[0]];
+    self.shows[2].phase = LWChannelStateOffline;
+    NSUInteger attempts = self.player.attempts;
+    XCTAssertEqual(self.output.commandHandler(LWRemotePrevious), MPRemoteCommandHandlerStatusCommandFailed);
+    XCTAssertEqual(self.player.currentChannel, self.shows[0]);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.player.attempts, attempts);
+}
+
+/// Another registration of the playing podcast is not another podcast.
+- (void)testRegistrationsOfOnePodcastCountOnce {
+    LWPodcastCard *card = [[LWPodcastCard alloc] initWithMembers:@[self.shows[0], self.shows[1]] identifier:self.shows[0].channelId];
+    self.catalog.channels = @[card, self.shows[2]];
+    [self follow:@[self.shows[0]]];
+    [self play:self.shows[1]];
+    [self assertOffered:NO];
+    [self follow:@[self.shows[0], self.shows[2]]];
+    [self assertOffered:YES];
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.currentChannel, self.shows[2]);
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertTrue([card.members containsObject:self.player.currentChannel]);
+}
+
+/// A paused broadcast and a lost connection leave the way to the other favorites open.
+- (void)testPauseAndFailureKeepBothDirections {
+    [self follow:@[self.shows[0], self.shows[1]]];
+    [self play:self.shows[0]];
+    [self.player pause];
+    XCTAssertEqual(self.output.enabledCommands, LWRemotePlay | LWRemoteToggle | LWRemoteNext | LWRemotePrevious);
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    self.player.latest.statusHandler(LWAudioStreamStatusFailed, nil);
+    XCTAssertEqual(self.player.currentChannel, self.shows[1]);
+    XCTAssertEqual(self.player.status, LWPlayerStatusEnded);
+    [self assertOffered:YES];
+}
+
+/// The current broadcast plays on during the check of a playlist. A second press goes one further.
+- (void)testPlaylistKeepsThePodcastUntilItsStreamIsKnown {
+    [self follow:@[self.shows[0], self.shows[1], self.shows[2]]];
+    [self play:self.shows[0]];
+    self.shows[1].address = [NSURL URLWithString:@"https://example.invalid/live.m3u"];
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.currentChannel, self.shows[0]);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    XCTAssertNotNil(self.player.reply);
+    if (!self.player.reply) return;
+    self.player.reply(nil);
+    XCTAssertEqual(self.player.currentChannel, self.shows[0]);
+    XCTAssertEqual(self.player.status, LWPlayerStatusPlaying);
+    [self assertOffered:YES];
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.output.commandHandler(LWRemoteNext), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.currentChannel, self.shows[2]);
+}
+
+/// Only a different text is handed to the system again.
+- (void)testSecondLineFollowsListenersCreatorAndLanguage {
+    LWNowPlayingChannel *show = self.shows[0];
+    show.audience = 123;
+    [self play:show];
+    NSString *detail = self.output.nowPlayingInfo[MPMediaItemPropertyArtist];
+    XCTAssertEqualObjects(detail, ([NSString stringWithFormat:@"%@ · %@", show.artistText, show.audienceText]));
+    XCTAssertTrue([detail containsString:@"123"]);
+    NSUInteger publications = self.output.publications;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWAppLanguageDidChangeNotification object:nil];
+    [self follow:@[show, self.shows[1]]];
+    XCTAssertEqual(self.output.publications, publications);
+    show.audience = 124;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil
+                                                    userInfo:@{kUserInfoChannelIdKey: show.channelId, kUserInfoListenerCountKey: @124}];
+    XCTAssertTrue([self.output.nowPlayingInfo[MPMediaItemPropertyArtist] containsString:@"124"]);
+    XCTAssertEqual(self.output.publications, publications + 1);
+    /// The next publication reads the text again, which a new language would have changed.
+    show.artistText = nil;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWAppLanguageDidChangeNotification object:nil];
+    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyArtist], show.audienceText);
 }
 @end
 

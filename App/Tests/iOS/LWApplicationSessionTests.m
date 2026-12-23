@@ -63,8 +63,20 @@
 @interface LWScenePlayer : LWLivePlayer
 /// Increases only if a lifecycle transition unexpectedly sends Stop.
 @property (nonatomic) NSUInteger stops;
+/// Stopped until the test reports a transition.
+@property (nonatomic) LWPlayerStatus transport;
+/**
+ Publishes a transition without a stream.
+ @param transport New status of the shared player.
+ */
+- (void)report:(LWPlayerStatus)transport;
 @end
 @implementation LWScenePlayer
+- (LWPlayerStatus)status { return self.transport; }
+- (void)report:(LWPlayerStatus)transport {
+    self.transport = transport;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self];
+}
 - (void)stop { self.stops++; }
 @end
 
@@ -137,6 +149,35 @@
     XCTAssertEqual(self.player.stops, 0U);
 }
 
+/// The system player on a locked phone needs current listeners and favorites, but only while something plays.
+- (void)testLockedPhoneListensOnlyDuringPlayback {
+    [self.app setVisible:YES forDisplay:self.phone];
+    [self.users finish];
+    [self.player report:LWPlayerStatusPlaying];
+    [self.app setVisible:NO forDisplay:self.phone];
+    [self.player report:LWPlayerStatusWaiting];
+    [self.player report:LWPlayerStatusPlaying];
+    XCTAssertEqual(self.catalog.stops, 0U);
+    XCTAssertEqual(self.catalog.starts, 1U);
+    [self.player report:LWPlayerStatusPaused];
+    [self.player report:LWPlayerStatusPaused];
+    XCTAssertEqual(self.catalog.stops, 1U);
+    [self.player report:LWPlayerStatusWaiting];
+    [self.player report:LWPlayerStatusPlaying];
+    XCTAssertEqual(self.catalog.starts, 2U);
+    [self.player report:LWPlayerStatusUndefined];
+    XCTAssertEqual(self.catalog.stops, 2U);
+    XCTAssertEqual(self.catalog.refreshes, 1U);
+}
+
+/// Playback of an app that never prepared its session opens no subscription.
+- (void)testPlaybackAloneNeverStartsListening {
+    [self.player report:LWPlayerStatusPlaying];
+    [self.player report:LWPlayerStatusPaused];
+    [self.player report:LWPlayerStatusPlaying];
+    XCTAssertEqual(self.catalog.starts, 0U);
+}
+
 /// Neither a delayed guest response nor recovery can reopen a hidden catalog.
 - (void)testLatePreparationAndRecoveryWaitForVisibleDisplay {
     [self.app setVisible:YES forDisplay:self.phone];
@@ -175,6 +216,7 @@
     /// The catalog already has the car's player and pending changes before creating any tabs.
     UITabBarController *tabs = [phone catalogTabsWithPlayer:self.app.player favorites:self.app.favorites account:self.app.accountSession];
     XCTAssertGreaterThan(tabs.viewControllers.count, 0U);
+    XCTAssertEqual(self.player.favorites, self.app.favorites);
     for (UINavigationController *stack in tabs.viewControllers) {
         /// No tab should create an independent save queue.
         LWCatalogViewController *root = (LWCatalogViewController *)stack.viewControllers.firstObject;
