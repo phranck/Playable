@@ -8,6 +8,10 @@
 
 /// Part of every identifier. Raise it when the content of the notifications changes, so that saved ones are replaced.
 static NSString *const LWBroadcastSubscriptionsVersion = @"3";
+/// Name of the silent subscription in its identifier, where the others have a state.
+static NSString *const LWBroadcastCountName = @"count";
+/// Like the version above, for the silent subscription alone.
+static NSString *const LWBroadcastCountVersion = @"1";
 /// Subscriptions created on this device. Another device with the same iCloud account can have its own.
 static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
 
@@ -18,6 +22,10 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
 @property (nonatomic, strong) id<LWBroadcastStoring> store;
 @property (nonatomic, copy) NSString *server;
 @property (nonatomic, strong) NSUserDefaults *defaults;
+/// The listener allows and wants announcements of followed podcasts.
+@property (nonatomic) BOOL wanted;
+/// The listener allows the number on the app icon.
+@property (nonatomic) BOOL counting;
 /// The permission is known.
 @property (nonatomic) BOOL decided;
 /// The selection was read at least once. Until then an empty one means nothing.
@@ -47,8 +55,13 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     return self;
 }
 
-- (void)setWanted:(BOOL)wanted {
-    _wanted = wanted;
++ (BOOL)isCountSubscription:(NSString *)identifier {
+    return [[identifier componentsSeparatedByString:@"."] containsObject:LWBroadcastCountName];
+}
+
+- (void)updateWanted:(BOOL)wanted counting:(BOOL)counting {
+    self.wanted = wanted;
+    self.counting = counting;
     self.decided = YES;
     [self compare];
 }
@@ -120,6 +133,22 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     return subscription;
 }
 
+/**
+ Builds the subscription to the start and the end of every broadcast on this server.
+ @returns A subscription without a text or a sound, so that iCloud sends its pushes silently and only wakes the app.
+ */
+- (CKSubscription *)countSubscription {
+    NSString *identifier = [@[self.server, LWBroadcastCountName, LWBroadcastCountVersion] componentsJoinedByString:@"."];
+    CKQuerySubscription *subscription = [[CKQuerySubscription alloc] initWithRecordType:LWBroadcastRecordType
+                                                                              predicate:[NSPredicate predicateWithFormat:@"%K == %@", LWBroadcastServerKey, self.server]
+                                                                         subscriptionID:identifier
+                                                                                options:CKQuerySubscriptionOptionsFiresOnRecordCreation];
+    CKNotificationInfo *info = CKNotificationInfo.new;
+    info.shouldSendContentAvailable = YES;
+    subscription.notificationInfo = info;
+    return subscription;
+}
+
 /// Brings iCloud in line with the selection. A failure is repeated at the next return to the foreground.
 - (void)compare {
     if (!self.decided || (self.wanted && !self.selected)) return;
@@ -133,6 +162,10 @@ static NSString *const LWBroadcastSubscriptionsKey = @"BroadcastSubscriptions";
     NSMutableDictionary<NSString *, CKSubscription *> *missing = NSMutableDictionary.new;
     for (NSString *state in podcasts.count ? @[@"preshow", @"live"] : @[]) {
         CKSubscription *subscription = [self subscriptionForState:state podcasts:podcasts];
+        missing[subscription.subscriptionID] = subscription;
+    }
+    if (self.counting) {
+        CKSubscription *subscription = self.countSubscription;
         missing[subscription.subscriptionID] = subscription;
     }
     NSArray<NSString *> *current = missing.allKeys;

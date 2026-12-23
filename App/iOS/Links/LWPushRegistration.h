@@ -17,13 +17,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  Asks for the current permission without showing a question.
- @param completion Receives the status on any thread.
+ @param completion Receives the status and the setting for the number on the app icon on any thread.
  */
-typedef void (^LWPushAuthorization)(void (^completion)(UNAuthorizationStatus status));
+typedef void (^LWPushAuthorization)(void (^completion)(UNAuthorizationStatus status, UNNotificationSetting badge));
 
 /**
  Keeps this device registered for pushes exactly while the listener allows notifications and wants them for
- followed podcasts. It never asks for permission. Main thread only.
+ followed podcasts, which also covers the pushes for the number on the app icon. It never shows a question. Main thread only.
  */
 @interface LWPushRegistration : NSObject
 /**
@@ -36,8 +36,12 @@ typedef void (^LWPushAuthorization)(void (^completion)(UNAuthorizationStatus sta
                      application:(id<LWRemoteNotificationRegistering>)application
                    authorization:(LWPushAuthorization)authorization;
 - (instancetype)init NS_UNAVAILABLE;
-/// Called on the main thread after every check with whether the listener allows and wants pushes.
-@property (nonatomic, copy, nullable) void (^didCheck)(BOOL wanted);
+/// Called on the main thread after every check with whether the listener allows and wants announcements of followed
+/// podcasts, and whether the app icon may show a number.
+@property (nonatomic, copy, nullable) void (^didCheck)(BOOL wanted, BOOL counting);
+/// Adds the number on the app icon to a permission from an earlier version, which did not ask for it. Called at most
+/// once per launch and only after the listener has allowed notifications, when the system shows no question anymore.
+@property (nonatomic, copy, nullable) void (^extendPermission)(dispatch_block_t completion);
 /**
  Registers or unregisters according to the current permission and mode. Call it at launch, on every return to the
  foreground and after the listener has answered the system's question.

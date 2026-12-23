@@ -92,7 +92,7 @@ Playable needs three identifiers in the developer account:
 | `<bundle identifier>.LiveActivity` | App Groups |
 | `<bundle identifier>.NotificationService` | App Groups |
 
-The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Podlive or Playable reports the start of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone subscribes to its favorites there. The same push updates the catalog of a suspended app. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
+The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. Announcements come from iCloud: a running Podlive or Playable reports the start and the end of a broadcast to the shared database of the container `iCloud.work.layered.playable`, and every iPhone subscribes to its favorites there. The same push updates the catalog of a suspended app. A second, silent subscription covers every podcast. It wakes the app to ask the Podlive server how many podcasts are on air, for the number on the app icon. iOS limits silent pushes and sends none to an app that was swiped away, so the number can be late until the next announcement, background refresh or launch. Playable uses the production data, and test builds use the development data. A change to the reported fields has to be deployed to production in the CloudKit Console first.
 
 To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because iCloud cannot reach it.
 
@@ -119,7 +119,7 @@ xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'pl
 | `App/iOS` | Playable for iPhone and CarPlay |
 | `App/iOS/AppIcons` | The app icons of Playable. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new picture |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
-| `App/NotificationService` | Adds the cover to push notifications of Playable and applies the language and sound chosen in the app |
+| `App/NotificationService` | Adds the cover and the number for the app icon to push notifications of Playable and applies the language and sound chosen in the app |
 | `App/macOS` | Podlive for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |

@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import "LWApplicationSession.h"
+#import "LWBadgeRefresh.h"
 #import "LWNotificationResponder.h"
 #import "Macros.h"
 #import "Playable-Swift.h"
@@ -11,8 +12,9 @@
 @implementation LWAppDelegate
 
 /**
- Installs the notification delegate, which the system requires before launch finishes, and accepts taps on the
- preshow card, for which the system launches the app without a window.
+ Installs the notification delegate and accepts wake-ups for the number on the icon, both of which the system
+ requires before launch finishes. Also accepts taps on the preshow card, for which the system launches the app
+ without a window.
  @param application The starting app.
  @param launchOptions Unused, because each scene receives its own launch context.
  @returns Always `YES`.
@@ -20,6 +22,7 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id> *)launchOptions {
     UNUserNotificationCenter.currentNotificationCenter.delegate = LWNotificationResponder.sharedResponder;
     [LWPreshowActivityCenter prepareListening:^{ (void)LWApplicationSession.sharedSession; }];
+    [LWBadgeRefresh registerWork:^(void (^completion)(BOOL)) { [LWApplicationSession.sharedSession refreshBadgeWithCompletion:completion]; }];
     return YES;
 }
 

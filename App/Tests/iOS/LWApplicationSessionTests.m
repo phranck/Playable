@@ -4,6 +4,7 @@
 #import "LWLivePlayer.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
+#import "Playable-Swift.h"
 
 #if DEBUG
 /// Construct isolated managers without consulting the configured singletons.
@@ -136,6 +137,37 @@
     [self.app receivePush:live completion:^(UIBackgroundFetchResult result) { ignored = result; }];
     XCTAssertEqual(ignored, UIBackgroundFetchResultNoData);
     XCTAssertEqual(self.catalog.refreshes, 1U);
+}
+
+/// The silent push asks only for the number and is always answered, also when the server stays silent.
+- (void)testSilentPushOnlyCounts {
+    NSMutableArray<void (^)(NSNumber *)> *requests = NSMutableArray.new;
+    NSMutableArray<NSNumber *> *shown = NSMutableArray.new, *results = NSMutableArray.new;
+    LWBroadcastBadge *badge = [[LWBroadcastBadge alloc] initWithCatalog:self.catalog shared:nil load:^(void (^completion)(NSNumber *)) {
+        [requests addObject:completion];
+    } show:^(NSInteger number) { [shown addObject:@(number)]; }];
+    [self.app setValue:badge forKey:@"badge"];
+    NSDictionary *query = @{@"dbs": @2, @"fo": @1, @"rid": @"record", @"sid": @"staging.count.1", @"zid": @"_defaultZone", @"zoid": @"_defaultOwner"};
+    NSDictionary *push = @{@"aps": @{@"content-available": @1}, @"ck": @{@"ce": @2, @"cid": @"iCloud.test", @"nid": @"1", @"qry": query}};
+    void (^receive)(void) = ^{ [self.app receivePush:push completion:^(UIBackgroundFetchResult result) { [results addObject:@(result)]; }]; };
+    receive();
+    requests.lastObject(@2);
+    receive();
+    requests.lastObject(nil);
+    XCTAssertEqualObjects(results, (@[@(UIBackgroundFetchResultNewData), @(UIBackgroundFetchResultFailed)]));
+    XCTAssertEqualObjects(shown, @[@2]);
+    [self.app setVisible:YES forDisplay:self.phone];
+    receive();
+    XCTAssertEqual(results.count, 3U);
+    XCTAssertEqual(requests.count, 2U);
+    XCTAssertEqual(self.catalog.refreshes, 0U);
+    [self.app setVisible:NO forDisplay:self.phone];
+    receive();
+    NSPredicate *answered = [NSPredicate predicateWithBlock:^BOOL(id object, NSDictionary *bindings) { return results.count == 4; }];
+    [self waitForExpectations:@[[self expectationForPredicate:answered evaluatedWithObject:self handler:nil]] timeout:25];
+    XCTAssertEqualObjects(results.lastObject, @(UIBackgroundFetchResultFailed));
+    requests.lastObject(@1);
+    XCTAssertEqual(results.count, 4U);
 }
 
 /// CarPlay can prepare a guest before the phone connects. Both displays share that one attempt.

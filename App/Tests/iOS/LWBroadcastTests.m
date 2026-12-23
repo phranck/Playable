@@ -224,7 +224,7 @@
     self.store.subscriptions[@"other-device"] = (id)NSNull.null;
     LWBroadcastSubscriptions *subscriptions = [[LWBroadcastSubscriptions alloc] initWithCatalog:(id)self.catalog
         userManager:(id)self.favorites favorites:(id)self.favorites store:self.store server:@"staging" defaults:self.defaults];
-    subscriptions.wanted = YES;
+    [subscriptions updateWanted:YES counting:NO];
     XCTAssertEqual(self.store.subscriptions.count, 1U);
     void (^select)(NSSet *) = ^(NSSet *identifiers) {
         self.favorites.channelIDs = identifiers;
@@ -238,10 +238,37 @@
     select([NSSet setWithObjects:@"show", @"second", nil]);
     XCTAssertEqualObjects([NSSet setWithArray:self.store.subscriptions.allKeys], first);
     self.store.failure = nil;
-    subscriptions.wanted = YES;
+    [subscriptions updateWanted:YES counting:NO];
     XCTAssertEqual(self.store.subscriptions.count, 3U);
     XCTAssertNotEqualObjects([NSSet setWithArray:self.store.subscriptions.allKeys], first);
-    subscriptions.wanted = NO;
+    [subscriptions updateWanted:NO counting:NO];
     XCTAssertEqualObjects(self.store.subscriptions.allKeys, @[@"other-device"]);
+}
+
+/// The icon counts every podcast, also for a listener who follows none, and nothing of it may be seen or heard.
+- (void)testSilentSubscriptionExistsOnlyForTheIcon {
+    LWBroadcastSubscriptions *subscriptions = [[LWBroadcastSubscriptions alloc] initWithCatalog:(id)self.catalog
+        userManager:(id)self.favorites favorites:(id)self.favorites store:self.store server:@"staging" defaults:self.defaults];
+    [subscriptions updateWanted:NO counting:YES];
+    CKQuerySubscription *silent = (CKQuerySubscription *)self.store.subscriptions.allValues.firstObject;
+    XCTAssertTrue([LWBroadcastSubscriptions isCountSubscription:silent.subscriptionID]);
+    XCTAssertEqual(silent.querySubscriptionOptions, CKQuerySubscriptionOptionsFiresOnRecordCreation);
+    CKNotificationInfo *info = silent.notificationInfo;
+    XCTAssertTrue(info.shouldSendContentAvailable);
+    XCTAssertFalse(info.shouldBadge || info.shouldSendMutableContent);
+    for (NSString *key in @[@"alertBody", @"alertLocalizationKey", @"title", @"titleLocalizationKey", @"subtitle", @"soundName"]) {
+        XCTAssertNil([info valueForKey:key], @"%@", key);
+    }
+    /// Every state of every podcast, but only on this server.
+    XCTAssertEqualObjects(silent.predicate.predicateFormat, @"server == \"staging\"");
+    self.favorites.channelIDs = [NSSet setWithObject:@"show"];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastFavoritesDidChangeNotification object:self.favorites];
+    [subscriptions updateWanted:YES counting:YES];
+    XCTAssertEqual(self.store.subscriptions.count, 3U);
+    [subscriptions updateWanted:YES counting:NO];
+    XCTAssertEqual(self.store.subscriptions.count, 2U);
+    for (NSString *identifier in self.store.subscriptions) XCTAssertFalse([LWBroadcastSubscriptions isCountSubscription:identifier]);
+    [subscriptions updateWanted:NO counting:NO];
+    XCTAssertEqual(self.store.subscriptions.count, 0U);
 }
 @end

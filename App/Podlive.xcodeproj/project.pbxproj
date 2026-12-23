@@ -24,6 +24,7 @@
 		172000000000000000001015 /* LWBroadcastCloud.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000001012 /* LWBroadcastCloud.m */; };
 		172000000000000000002015 /* LWBroadcastReporter.m in Sources */ = {isa = PBXBuildFile; fileRef = 172000000000000000002012 /* LWBroadcastReporter.m */; };
 		008000000000000000000015 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
+		008000000000000000000016 /* LWPodcastGrouping.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000012 /* LWPodcastGrouping.m */; };
 		034000000000000000000011 /* LWNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000002 /* LWNowPlaying.m */; };
 		034000000000000000000012 /* LWSystemNowPlaying.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000005 /* LWSystemNowPlaying.m */; };
 		034000000000000000000013 /* LWChannel+PodcastText.m in Sources */ = {isa = PBXBuildFile; fileRef = 034000000000000000000007 /* LWChannel+PodcastText.m */; };
@@ -597,8 +598,11 @@
 		172000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				BroadcastCount.swift,
 				FollowedPodcast.swift,
+				KnownPodcasts.swift,
 				NotificationSettings.swift,
+				PodliveServer.swift,
 			);
 			target = FD888A6A30D9E662000F2225 /* Playable */;
 		};
@@ -607,11 +611,15 @@
 			membershipExceptions = (
 				AnnouncementHistory.swift,
 				BroadcastCheck.swift,
+				BroadcastCount.swift,
 				CoverDownload.swift,
 				FollowedPodcast.swift,
+				KnownPodcasts.swift,
 				NotificationSettings.swift,
 				PendingDelivery.swift,
+				PodliveServer.swift,
 				PushAnnouncement.swift,
+				TaskPatience.swift,
 			);
 			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
 		};
@@ -661,8 +669,10 @@
 				Catalog/LWPodcastDetailsViewController.m,
 				Catalog/LWPodcastPresentation.m,
 				InfoPlist.xcstrings,
+				Links/BroadcastBadge.swift,
 				Links/FollowedPodcastsMirror.swift,
 				Links/Links.xcstrings,
+				Links/LWBadgeRefresh.m,
 				Links/LWBroadcastSubscriptions.m,
 				Links/LWLinkRouter.m,
 				Links/LWLiveAnnouncementPolicy.m,
@@ -1665,6 +1675,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				008000000000000000000016 /* LWPodcastGrouping.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2491,6 +2502,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "NotificationService/PlayableNotificationService-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -2522,6 +2534,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "NotificationService/PlayableNotificationService-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				VALIDATE_PRODUCT = YES;
