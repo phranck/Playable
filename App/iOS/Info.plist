@@ -15,6 +15,10 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Playable looks for AirPlay speakers on your network so you can listen to podcasts on them.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Playable does not use your location.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Playable does not use your location.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
