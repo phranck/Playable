@@ -117,7 +117,7 @@ xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'pl
 | --- | --- |
 | `App/Shared` | Code that both apps use, and the app icon of Podlive |
 | `App/iOS` | Playable for iPhone and CarPlay |
-| `App/iOS/AppIcons` | The app icons of Playable. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new picture |
+| `App/iOS/AppIcons` | The app icons of Playable. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new light pictures for iOS 18, 26 and 27 |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
 | `App/NotificationService` | Adds the cover to push notifications of Playable and applies the language and sound chosen in the app |
 | `App/macOS` | Podlive for the Mac |

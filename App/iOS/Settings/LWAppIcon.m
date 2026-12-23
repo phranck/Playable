@@ -1,10 +1,27 @@
 #import "LWAppIcon.h"
 #import "LWSettingsUI.h"
 
-/// `Scripts/render-app-icons.sh` creates one picture set per icon with this ending.
-static NSString *const LWPreviewSuffix = @"-Preview";
 /// The primary icon has no alternate name, so its picture needs this one.
 static NSString *const LWPrimaryIconName = @"LiveLight";
+
+/// Size of the larger pictures from `Scripts/render-app-icons.sh`.
+static const CGFloat LWLargeSide = 80;
+
+LWAppIconLook LWAppIconLookMake(NSInteger version, CGSize screen, CGFloat scale) {
+    const NSInteger flat = 18, glass = 26, newest = 27;
+    LWAppIconLook look = {.design = version < glass ? flat : MIN(version, newest)};
+    const BOOL large = screen.width >= 414;
+    if (scale > 2) {
+        /// Since iOS 26 the icons on these iPhones are larger. Max, Plus and Air have the widest screens.
+        look.side = look.design == flat ? (large ? 64 : 60) : (large ? 68 : 64);
+    } else {
+        /// iPhone XR and 11 have the wide screen, iPhone SE the narrow one.
+        look.side = large ? 64 : 60;
+    }
+    /// Measured on the icon masks of iOS.
+    look.cornerRadius = look.side * (look.design == flat ? 0.2245 : 0.26);
+    return look;
+}
 
 @interface LWAppIcon ()
 /// English name, also the key for the translations.
@@ -62,13 +79,28 @@ static NSString *const LWPrimaryIconName = @"LiveLight";
     return LWSettingsText(self.titleKey, @"Name of an app icon");
 }
 
-- (UIImage *)image {
-    return [self imageForTraits:nil];
++ (LWAppIconLook)currentLook {
+    UIScreen *screen = UIScreen.mainScreen;
+    return LWAppIconLookMake(NSProcessInfo.processInfo.operatingSystemVersion.majorVersion, screen.fixedCoordinateSpace.bounds.size, screen.scale);
 }
 
-- (UIImage *)imageForTraits:(UITraitCollection *)traits {
-    NSString *name = [self.alternateName ?: LWPrimaryIconName stringByAppendingString:LWPreviewSuffix];
-    return [UIImage imageNamed:name inBundle:[NSBundle bundleForClass:LWAppIcon.class] compatibleWithTraitCollection:traits];
+- (UIImage *)image {
+    return [self imageForDesign:LWAppIcon.currentLook.design side:LWLargeSide];
+}
+
+- (UIImage *)imageForLook:(LWAppIconLook)look {
+    return [self imageForDesign:look.design side:look.side];
+}
+
+/**
+ Loads one of the pictures from `Scripts/render-app-icons.sh`.
+ @param design First iOS version with the look.
+ @param side Width in points.
+ @return The picture, or `nil` if the script does not create it.
+ */
+- (UIImage *)imageForDesign:(NSInteger)design side:(CGFloat)side {
+    NSString *name = [NSString stringWithFormat:@"%@-%ld-%.0f", self.alternateName ?: LWPrimaryIconName, (long)design, side];
+    return [UIImage imageNamed:name inBundle:[NSBundle bundleForClass:LWAppIcon.class] compatibleWithTraitCollection:nil];
 }
 
 @end

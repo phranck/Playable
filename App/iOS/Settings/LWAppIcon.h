@@ -18,6 +18,25 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UIApplication (LWAppIcon) <LWAppIconHost>
 @end
 
+/// How the Home Screen draws every icon on this iPhone.
+typedef struct {
+    /// First iOS version with this look: 18, 26 or 27.
+    NSInteger design;
+    /// Width and height in points.
+    CGFloat side;
+    /// Radius of the continuous corners in points.
+    CGFloat cornerRadius;
+} LWAppIconLook;
+
+/**
+ Finds the look of the icons on the Home Screen.
+ @param version Major version of iOS. Versions after the newest known look use that one.
+ @param screen Size of the upright screen in points.
+ @param scale Pixels per point.
+ @return A look for which every icon has a picture.
+ */
+FOUNDATION_EXPORT LWAppIconLook LWAppIconLookMake(NSInteger version, CGSize screen, CGFloat scale);
+
 /**
  One of the icons that the listener can choose for Playable.
 
@@ -32,7 +51,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly, nullable) NSString *alternateName;
 /// Name in the current app language.
 @property (nonatomic, copy, readonly) NSString *title;
-/// Picture with rounded corners that adapts to light and dark surroundings.
+/// The look of the icons on this iPhone.
+@property (class, nonatomic, readonly) LWAppIconLook currentLook;
+/**
+ Light picture with the corners of this iOS version, 80 points wide, for places that show the icon larger.
+
+ The Home Screen can show icons light, dark or tinted regardless of the iPhone's appearance, and an app cannot read
+ this setting. All pictures therefore show the light icon.
+ */
 @property (nonatomic, readonly, nullable) UIImage *image;
 /**
  Finds the icon for a name reported by iOS.
@@ -41,11 +67,11 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (LWAppIcon *)iconNamed:(nullable NSString *)name;
 /**
- Loads the picture for a drawing that does not adapt by itself.
- @param traits Supplies the light or dark appearance.
+ Loads the light picture at the size of the Home Screen.
+ @param look The look to show, usually `currentLook`.
  @return A picture with rounded corners, or `nil` if it is missing from the bundle.
  */
-- (nullable UIImage *)imageForTraits:(nullable UITraitCollection *)traits;
+- (nullable UIImage *)imageForLook:(LWAppIconLook)look;
 @end
 
 NS_ASSUME_NONNULL_END

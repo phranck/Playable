@@ -6,6 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Graphical choices for appearance, app icon, player colors and controls, plus the shared analyzer switch.
 @interface LWAppearanceViewController : UIViewController
+/// How the page draws the app icons, initially as on this iPhone's Home Screen. Set it before the view loads.
+@property (nonatomic) LWAppIconLook iconLook;
 /**
  Opens the page with the current selections.
  @param preferences The store shared with the settings root.

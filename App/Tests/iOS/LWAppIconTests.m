@@ -121,17 +121,107 @@
     XCTAssertEqualObjects([[self tilesIn:self.page.view] valueForKey:@"accessibilityLabel"], titles);
 }
 
-/// Every icon has its own picture for light and dark surroundings.
+/// Each iOS shows its own look. Later versions keep the newest one, and larger iPhones show larger icons.
+- (void)testLookFollowsTheSystemAndTheScreen {
+    const struct { NSInteger version; CGSize screen; CGFloat scale; NSInteger design; CGFloat side; } cases[] = {
+        {18, {375, 667}, 2, 18, 60}, {18, {414, 896}, 2, 18, 64}, {18, {393, 852}, 3, 18, 60}, {18, {430, 932}, 3, 18, 64},
+        {26, {375, 667}, 2, 26, 60}, {26, {414, 896}, 2, 26, 64}, {26, {393, 852}, 3, 26, 64}, {26, {440, 956}, 3, 26, 68},
+        {27, {390, 844}, 3, 27, 64}, {31, {440, 956}, 3, 27, 68}
+    };
+    for (NSUInteger index = 0; index < sizeof(cases) / sizeof(*cases); index++) {
+        LWAppIconLook look = LWAppIconLookMake(cases[index].version, cases[index].screen, cases[index].scale);
+        XCTAssertEqual(look.design, cases[index].design, @"%lu", index);
+        XCTAssertEqual(look.side, cases[index].side, @"%lu", index);
+        /// iOS 26 made the icons rounder.
+        XCTAssertEqualWithAccuracy(look.cornerRadius / look.side, look.design == 18 ? 0.2245 : 0.26, 0.0001, @"%lu", index);
+    }
+}
+
+/// Every icon has its own picture in each look, at exactly the size of the Home Screen.
 - (void)testEveryIconHasItsOwnPictures {
     NSMutableSet *pictures = NSMutableSet.new;
-    for (LWAppIcon *icon in LWAppIcon.all) {
-        for (NSNumber *style in @[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark)]) {
-            UIImage *image = [icon imageForTraits:[UITraitCollection traitCollectionWithUserInterfaceStyle:style.integerValue]];
-            XCTAssertNotNil(image, @"%@", icon.title);
+    for (NSNumber *version in @[@18, @26, @27]) {
+        LWAppIconLook look = LWAppIconLookMake(version.integerValue, CGSizeMake(390, 844), 3);
+        for (LWAppIcon *icon in LWAppIcon.all) {
+            UIImage *image = [icon imageForLook:look];
+            XCTAssertNotNil(image, @"%@ %@", icon.title, version);
+            XCTAssertEqual(CGImageGetWidth(image.CGImage), (size_t)(3 * look.side), @"%@ %@", icon.title, version);
             if (image) [pictures addObject:UIImagePNGRepresentation(image)];
         }
     }
-    XCTAssertEqual(pictures.count, 2 * LWAppIcon.all.count);
+    XCTAssertEqual(pictures.count, 3 * LWAppIcon.all.count);
+}
+
+/**
+ Collects the pictures of all tiles.
+ @return Image views in reading order.
+ */
+- (NSArray<UIImageView *> *)tilePictures {
+    NSMutableArray *pictures = NSMutableArray.new;
+    for (UIControl *tile in [self tilesIn:self.page.view]) {
+        for (UIView *view in tile.subviews) if ([view isKindOfClass:UIImageView.class]) [pictures addObject:view];
+    }
+    return pictures;
+}
+
+/**
+ Draws a view as it appears in its window.
+ @param view A view with a finished layout.
+ @return PNG data for an exact comparison.
+ */
+- (NSData *)drawingOf:(UIView *)view {
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:view.bounds.size];
+    return [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *context) { [view.layer renderInContext:context.CGContext]; }];
+}
+
+/// An app cannot read the icon style of the Home Screen. The light icon stays, whatever the device and the theme show.
+- (void)testPicturesStayLight {
+    /// The window takes the part of the device, the page that of the theme chosen in Playable.
+    UIWindow *device = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+    NSArray<NSData *> *light;
+    for (NSNumber *deviceStyle in @[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark)]) {
+        for (NSNumber *theme in @[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark)]) {
+            [self openPage];
+            device.overrideUserInterfaceStyle = deviceStyle.integerValue;
+            self.page.overrideUserInterfaceStyle = theme.integerValue;
+            device.rootViewController = self.page;
+            [device addSubview:self.page.view];
+            self.page.view.frame = device.bounds;
+            [device layoutIfNeeded];
+            NSMutableArray<NSData *> *drawings = NSMutableArray.new;
+            for (UIImageView *picture in [self tilePictures]) {
+                XCTAssertEqual(picture.traitCollection.userInterfaceStyle, theme.integerValue);
+                [drawings addObject:[self drawingOf:picture]];
+            }
+            /// About and the account sheet use this picture.
+            UIImageView *large = [[UIImageView alloc] initWithImage:LWAppIcon.current.image];
+            [self.page.view addSubview:large];
+            [drawings addObject:[self drawingOf:large]];
+            XCTAssertEqual(drawings.count, LWAppIcon.all.count + 1);
+            light = light ?: drawings;
+            XCTAssertEqualObjects(drawings, light, @"Device %@, theme %@", deviceStyle, theme);
+        }
+    }
+}
+
+/// A picture between two pixels would look softer than on the Home Screen.
+- (void)testPicturesCoverWholePixels {
+    for (NSNumber *version in @[@18, @26, @27]) {
+        for (NSNumber *width in @[@375, @390, @393, @402, @414, @430, @440]) {
+            [self openPage];
+            self.page.iconLook = LWAppIconLookMake(version.integerValue, CGSizeMake(width.doubleValue, 900), 3);
+            [self.page loadView];
+            XCTAssertEqual([self columnsAtWidth:width.doubleValue size:UIContentSizeCategoryLarge], 4U, @"%@ %@", version, width);
+            for (UIImageView *picture in [self tilePictures]) {
+                CGFloat scale = picture.traitCollection.displayScale;
+                CGRect frame = [picture convertRect:picture.bounds toView:self.page.view];
+                XCTAssertEqualWithAccuracy(CGRectGetWidth(frame), self.page.iconLook.side, 0.001);
+                XCTAssertEqualWithAccuracy(CGRectGetHeight(frame), self.page.iconLook.side, 0.001);
+                XCTAssertEqualWithAccuracy(CGRectGetMinX(frame) * scale, round(CGRectGetMinX(frame) * scale), 0.001, @"%@ %@", version, width);
+                XCTAssertEqualWithAccuracy(CGRectGetMinY(frame) * scale, round(CGRectGetMinY(frame) * scale), 0.001, @"%@ %@", version, width);
+            }
+        }
+    }
 }
 
 /// Without a choice, and with a name this version does not know, the app shows Live Light.

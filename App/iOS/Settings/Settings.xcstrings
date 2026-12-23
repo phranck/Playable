@@ -1141,32 +1141,32 @@
         }
       }
     },
-    "This is how Playable appears on your Home Screen." : {
+    "iOS may show your icon dark or tinted, depending on your Home Screen settings." : {
       "comment" : "App icon",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "So erscheint Playable auf deinem Home-Bildschirm."
+            "value" : "Je nach Einstellung deines Home-Bildschirms zeigt iOS das Icon auch dunkel oder eingefärbt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Así aparece Playable en tu pantalla de inicio."
+            "value" : "Según los ajustes de tu pantalla de inicio, iOS puede mostrar el icono oscuro o tintado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Playable apparaît ainsi sur ton écran d’accueil."
+            "value" : "Selon les réglages de ton écran d’accueil, iOS peut afficher l’icône en version sombre ou teintée."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Playable, Ana Ekranında böyle görünür."
+            "value" : "Ana Ekran ayarlarına göre iOS, simgeyi koyu veya renklendirilmiş gösterebilir."
           }
         }
       }

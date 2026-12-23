@@ -15,12 +15,14 @@ typedef NS_ENUM(NSInteger, LWPreviewGroup) {
 
 /// The selection ring surrounds a 70 by 42 point preview.
 static const CGSize LWPreviewSize = {76, 48};
-/// The selection ring surrounds a 60 point app icon.
-static const CGSize LWIconPreviewSize = {66, 66};
 /// Two rows of icons at the default text size.
 static const NSUInteger LWIconColumns = 4;
 /// Space reserved for the ring, even on unselected previews.
 static const CGFloat LWRingWidth = 3;
+/// The page shows between the ring and an app icon, so the ring leaves the edge of the icon as on the Home Screen.
+static const CGFloat LWIconGap = 2;
+/// Four of the largest icons fit next to each other.
+static const CGFloat LWIconSpacing = 4;
 /// Adjacent rings are 88 points apart from center to center.
 static const CGFloat LWChoiceSpacing = 12;
 /// The caption sits below the ring.
@@ -51,15 +53,6 @@ static UILabel *LWAppearanceLabel(NSString *text, UIFontTextStyle style, BOOL bo
 }
 
 /**
- Returns the space for a preview and its ring.
- @param group Appearance setting represented by the preview.
- @return Size in points, the same for all previews of a group.
- */
-static CGSize LWSizeForPreview(LWPreviewGroup group) {
-    return group == LWPreviewIcon ? LWIconPreviewSize : LWPreviewSize;
-}
-
-/**
  Fills a detail in the local coordinate system of the preview.
  @param frame Bounds in points relative to the ring.
  @param radius Corner radius in points.
@@ -85,9 +78,10 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
  @param title Localized choice name.
  @param group Appearance setting represented by this row.
  @param value Preference to write when activated.
+ @param height Space for the preview and its ring in points.
  @return A control whose selected state is also available to VoiceOver.
  */
-- (instancetype)initWithTitle:(NSString *)title group:(LWPreviewGroup)group value:(NSInteger)value {
+- (instancetype)initWithTitle:(NSString *)title group:(LWPreviewGroup)group value:(NSInteger)value previewHeight:(CGFloat)height {
     self = [super initWithFrame:CGRectZero];
     if (!self) return nil;
     _group = group;
@@ -102,7 +96,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     caption.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:caption];
     [NSLayoutConstraint activateConstraints:@[
-        [caption.topAnchor constraintEqualToAnchor:self.topAnchor constant:LWSizeForPreview(group).height + LWCaptionSpacing],
+        [caption.topAnchor constraintEqualToAnchor:self.topAnchor constant:height + LWCaptionSpacing],
         [caption.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [caption.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [caption.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
@@ -182,16 +176,10 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGContextSaveGState(context);
-    const CGRect ring = {CGPointZero, LWSizeForPreview(self.group)};
+    const CGRect ring = {CGPointZero, LWPreviewSize};
     CGContextTranslateCTM(context, CGRectGetMidX(self.bounds) - CGRectGetMidX(ring), 0);
-    /// An app icon is much rounder than the other previews. The ring runs parallel to its edge.
-    const CGFloat ringRadius = self.group == LWPreviewIcon ? 19 : 9;
+    const CGFloat ringRadius = 9;
     if (self.selected) LWFillPreview(ring, ringRadius, UIColor.systemBlueColor);
-    if (self.group == LWPreviewIcon) {
-        [[LWAppIcon.all[self.value] imageForTraits:self.traitCollection] drawInRect:CGRectInset(ring, LWRingWidth, LWRingWidth)];
-        CGContextRestoreGState(context);
-        return;
-    }
     BOOL dark = self.group == LWPreviewStyle ? self.value == UIUserInterfaceStyleDark : self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     [self drawSampleDark:dark];
     if (self.group == LWPreviewStyle && self.value == UIUserInterfaceStyleUnspecified) {
@@ -199,6 +187,54 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
         [self drawSampleDark:YES];
     }
     CGContextRestoreGState(context);
+}
+
+@end
+
+/// Shows an app icon exactly as the Home Screen does, with the selection ring around it.
+@interface LWAppIconChoice : LWAppearanceChoice
+/// Draws the picture without any change to its pixels and colors.
+@property (nonatomic, strong) UIImageView *picture;
+/// Size and corners of the icon.
+@property (nonatomic) LWAppIconLook look;
+@end
+
+@implementation LWAppIconChoice
+
+/**
+ Creates a tile with the light picture of an icon.
+ @param icon The icon to choose.
+ @param index Its position in `LWAppIcon.all`.
+ @param look How the Home Screen draws icons.
+ @return A tile with the name of the icon as its caption.
+ */
+- (instancetype)initWithIcon:(LWAppIcon *)icon index:(NSInteger)index look:(LWAppIconLook)look {
+    self = [super initWithTitle:icon.title group:LWPreviewIcon value:index previewHeight:look.side + 2 * (LWIconGap + LWRingWidth)];
+    if (!self) return nil;
+    _look = look;
+    _picture = [[UIImageView alloc] initWithImage:[icon imageForLook:look]];
+    [self addSubview:_picture];
+    return self;
+}
+
+/// A centered picture can start between two pixels, which would blur it.
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat scale = MAX(self.traitCollection.displayScale, 1);
+    CGFloat left = round((CGRectGetWidth(self.bounds) - self.look.side) / 2 * scale) / scale;
+    self.picture.frame = CGRectMake(left, LWIconGap + LWRingWidth, self.look.side, self.look.side);
+    [self setNeedsDisplay];
+}
+
+- (void)drawRect:(CGRect)rect {
+    if (!self.selected) return;
+    /// Both edges of the ring run parallel to the edge of the icon.
+    const CGFloat outer = LWIconGap + LWRingWidth;
+    UIBezierPath *ring = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.picture.frame, -outer, -outer) cornerRadius:self.look.cornerRadius + outer];
+    [ring appendPath:[UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.picture.frame, -LWIconGap, -LWIconGap) cornerRadius:self.look.cornerRadius + LWIconGap]];
+    ring.usesEvenOddFillRule = YES;
+    [UIColor.systemBlueColor setFill];
+    [ring fill];
 }
 
 @end
@@ -231,6 +267,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     if (self) {
         _preferences = preferences;
         _iconHost = iconHost;
+        _iconLook = LWAppIcon.currentLook;
         _choiceWidths = NSMutableArray.new;
         self.title = LWSettingsText(@"Appearance", @"Appearance page and settings row");
     }
@@ -262,7 +299,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
                        values:@[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark), @(UIUserInterfaceStyleUnspecified)]]
         footer:LWSettingsText(@"Auto follows your iOS appearance setting.", @"Automatic appearance")]];
     [sections addArrangedSubview:[self section:LWSettingsText(@"App Icon", @"Icon on the Home Screen") control:[self inset:self.buildIconGrid]
-        footer:LWSettingsText(@"This is how Playable appears on your Home Screen.", @"App icon")]];
+        footer:LWSettingsText(@"iOS may show your icon dark or tinted, depending on your Home Screen settings.", @"App icon")]];
     [sections addArrangedSubview:[self section:LWSettingsText(@"Player Color", @"Player background")
         control:[self choices:LWPreviewPlayer selected:self.preferences.playerColor
                        titles:@[LWSettingsText(@"None", @"Neutral player"), LWSettingsText(@"Dynamic", @"Color from cover art"),
@@ -323,7 +360,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     row.spacing = LWChoiceSpacing;
     row.distribution = UIStackViewDistributionFillEqually;
     for (NSUInteger index = 0; index < titles.count; index++) {
-        LWAppearanceChoice *choice = [[LWAppearanceChoice alloc] initWithTitle:titles[index] group:group value:values[index].integerValue];
+        LWAppearanceChoice *choice = [[LWAppearanceChoice alloc] initWithTitle:titles[index] group:group value:values[index].integerValue previewHeight:LWPreviewSize.height];
         choice.selected = choice.value == selected;
         [choice addTarget:self action:@selector(selectChoice:) forControlEvents:UIControlEventTouchUpInside];
         [row addArrangedSubview:choice];
@@ -342,7 +379,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
 - (UIStackView *)buildIconGrid {
     NSMutableArray<LWAppearanceChoice *> *choices = NSMutableArray.new;
     for (LWAppIcon *icon in LWAppIcon.all) {
-        LWAppearanceChoice *choice = [[LWAppearanceChoice alloc] initWithTitle:icon.title group:LWPreviewIcon value:choices.count];
+        LWAppearanceChoice *choice = [[LWAppIconChoice alloc] initWithIcon:icon index:choices.count look:self.iconLook];
         [choice addTarget:self action:@selector(selectIcon:) forControlEvents:UIControlEventTouchUpInside];
         [choices addObject:choice];
     }
@@ -367,7 +404,7 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     if (previous.firstObject.arrangedSubviews.count == columns) return;
     for (NSUInteger start = 0; start < self.iconChoices.count; start += columns) {
         UIStackView *row = UIStackView.new;
-        row.spacing = LWGroupSpacing;
+        row.spacing = LWIconSpacing;
         row.distribution = UIStackViewDistributionFillEqually;
         row.alignment = UIStackViewAlignmentTop;
         for (NSUInteger index = start; index < start + columns; index++) {
@@ -387,12 +424,12 @@ static void LWFillPreview(CGRect frame, CGFloat radius, UIColor *color) {
     UIFontDescriptor *caption = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleFootnote compatibleWithTraitCollection:self.traitCollection];
     caption = [caption fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] ?: caption;
     NSDictionary *attributes = @{NSFontAttributeName: [UIFont fontWithDescriptor:caption size:0]};
-    CGFloat needed = LWIconPreviewSize.width;
+    CGFloat needed = self.iconLook.side + 2 * (LWIconGap + LWRingWidth);
     for (LWAppIcon *icon in LWAppIcon.all) {
         for (NSString *word in [icon.title componentsSeparatedByString:@" "]) needed = MAX(needed, ceil([word sizeWithAttributes:attributes].width));
     }
     NSUInteger columns = LWIconColumns;
-    while (columns > 1 && (width - (columns - 1) * LWGroupSpacing) / columns < needed) columns--;
+    while (columns > 1 && (width - (columns - 1) * LWIconSpacing) / columns < needed) columns--;
     [self arrangeIconsInColumns:columns];
     self.iconGridWidth.constant = width;
 }
