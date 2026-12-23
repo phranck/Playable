@@ -12,21 +12,23 @@ static const NSTimeInterval LWArrivalDuration = 0.25;
 static NSString *const LWArrivalKey = @"LWHeadingArrival";
 
 @interface LWCatalogSectionHeading ()
-/// Title and count share one text, so both wrap together.
+/// Title, count and period share one text, so they wrap together.
 @property (nonatomic, strong) UILabel *label;
 /// Points at the title while collapsed and down while expanded.
 @property (nonatomic, strong) UIImageView *arrow;
 /// Covers the whole heading and stays invisible.
 @property (nonatomic, strong) UIButton *control;
 @property (nonatomic, copy) NSString *title;
+/// Second line, absent for a section without a period.
+@property (nonatomic, copy) NSString *period;
 @property (nonatomic) NSUInteger count;
 @end
 
 @implementation LWCatalogSectionHeading
 
-/// The bold section heading that Favorites uses as well.
+/// One text style above the names in the list.
 + (UIFont *)fontForTraits:(UITraitCollection *)traits {
-    UIFontDescriptor *heading = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleHeadline compatibleWithTraitCollection:traits];
+    UIFontDescriptor *heading = [UIFontDescriptor preferredFontDescriptorWithTextStyle:UIFontTextStyleTitle3 compatibleWithTraitCollection:traits];
     return [UIFont fontWithDescriptor:[heading fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
 }
 
@@ -39,11 +41,15 @@ static NSString *const LWArrivalKey = @"LWHeadingArrival";
     return [[NSString alloc] initWithFormat:@"%lu" locale:LWAppLanguage.locale, (unsigned long)count];
 }
 
-+ (NSAttributedString *)textForTitle:(NSString *)title count:(NSUInteger)count traits:(UITraitCollection *)traits {
++ (NSAttributedString *)textForTitle:(NSString *)title period:(NSString *)period count:(NSUInteger)count traits:(UITraitCollection *)traits {
     UIFont *font = [self fontForTraits:traits];
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.labelColor}];
     [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:[self textForCount:count]]
         attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.secondaryLabelColor}]];
+    if (period) [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"\n" stringByAppendingString:period] attributes:@{
+        NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline compatibleWithTraitCollection:traits],
+        NSForegroundColorAttributeName: UIColor.secondaryLabelColor
+    }]];
     return text;
 }
 
@@ -51,9 +57,10 @@ static NSString *const LWArrivalKey = @"LWHeadingArrival";
     return MAX(1, width - 2 * LWHeadingInset - (collapsible ? [self arrowEdgeForTraits:traits] + LWHeadingInset : 0));
 }
 
-+ (CGFloat)heightForTitle:(NSString *)title count:(NSUInteger)count collapsible:(BOOL)collapsible width:(CGFloat)width traits:(UITraitCollection *)traits {
++ (CGFloat)heightForTitle:(NSString *)title period:(NSString *)period count:(NSUInteger)count
+              collapsible:(BOOL)collapsible width:(CGFloat)width traits:(UITraitCollection *)traits {
     CGSize space = CGSizeMake([self textWidthForWidth:width collapsible:collapsible traits:traits], CGFLOAT_MAX);
-    CGRect text = [[self textForTitle:title count:count traits:traits] boundingRectWithSize:space options:NSStringDrawingUsesLineFragmentOrigin context:nil];
+    CGRect text = [[self textForTitle:title period:period count:count traits:traits] boundingRectWithSize:space options:NSStringDrawingUsesLineFragmentOrigin context:nil];
     return MAX(LWHeadingHeight, ceil(CGRectGetHeight(text)) + 2 * LWHeadingInset);
 }
 
@@ -89,25 +96,26 @@ static NSString *const LWArrivalKey = @"LWHeadingArrival";
     if (self.toggle) self.toggle();
 }
 
-- (void)showTitle:(NSString *)title count:(NSUInteger)count {
+- (void)showTitle:(NSString *)title period:(NSString *)period count:(NSUInteger)count {
     self.control.hidden = YES;
-    [self bindTitle:title count:count];
+    [self bindTitle:title period:period count:count];
 }
 
-- (void)showTitle:(NSString *)title count:(NSUInteger)count expanded:(BOOL)expanded {
+- (void)showTitle:(NSString *)title period:(NSString *)period count:(NSUInteger)count expanded:(BOOL)expanded {
     self.control.hidden = NO;
     self.arrow.transform = expanded ? CGAffineTransformMakeRotation(M_PI_2) : CGAffineTransformIdentity;
     self.control.accessibilityExpandedStatus = expanded ? UIAccessibilityExpandedStatusExpanded : UIAccessibilityExpandedStatusCollapsed;
-    [self bindTitle:title count:count];
+    [self bindTitle:title period:period count:count];
 }
 
-- (void)bindTitle:(NSString *)title count:(NSUInteger)count {
+- (void)bindTitle:(NSString *)title period:(NSString *)period count:(NSUInteger)count {
     self.title = title;
+    self.period = period;
     self.count = count;
     self.arrow.hidden = self.control.hidden;
     self.label.isAccessibilityElement = self.control.hidden;
     for (UIView *element in @[self.label, self.control]) {
-        element.accessibilityLabel = title;
+        element.accessibilityLabel = period ? [NSString stringWithFormat:@"%@, %@", title, period] : title;
         element.accessibilityValue = [LWCatalogSectionHeading textForCount:count];
     }
     [self updateText];
@@ -115,7 +123,7 @@ static NSString *const LWArrivalKey = @"LWHeadingArrival";
 
 - (void)updateText {
     if (!self.title) return;
-    self.label.attributedText = [LWCatalogSectionHeading textForTitle:self.title count:self.count traits:self.traitCollection];
+    self.label.attributedText = [LWCatalogSectionHeading textForTitle:self.title period:self.period count:self.count traits:self.traitCollection];
     self.arrow.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithFont:[LWCatalogSectionHeading fontForTraits:self.traitCollection]
                                                                                          scale:UIImageSymbolScaleSmall];
     [self setNeedsLayout];

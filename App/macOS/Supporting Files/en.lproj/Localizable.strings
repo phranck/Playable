@@ -362,6 +362,12 @@
 /* Grid Section Header */
 "Silent for over a Year" = "Silent for over a Year";
 
+/* Period of a grid section, after its title */
+"last 30 days" = "last 30 days";
+
+/* Period of a grid section, after its title */
+"30 days to 1 year" = "30 days to 1 year";
+
 /* Collapsible grid section, singular */
 "%@, %@ podcast" = "%@, %@ podcast";
 

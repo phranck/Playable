@@ -1740,16 +1740,39 @@
     XCTAssertEqualObjects(text(@"old", [NSLocale localeWithLocaleIdentifier:@"fr_FR"]), @"5 mars 2024");
 }
 
-/// A detached store starts collapsed, and none at all remembers nothing.
-- (void)testSilentSectionStartsCollapsedAndRemembersTheChoice {
+/// Only the last section starts collapsed, each choice stands alone, and no store remembers nothing.
+- (void)testEachCollapsibleSectionRemembersItsOwnChoice {
     NSString *suite = NSUUID.UUID.UUIDString;
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
     [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
-    XCTAssertFalse([LWActivitySections showsSilentPodcastsInDefaults:defaults]);
-    [LWActivitySections setShowsSilentPodcasts:YES inDefaults:defaults];
-    XCTAssertTrue([LWActivitySections showsSilentPodcastsInDefaults:[[NSUserDefaults alloc] initWithSuiteName:suite]]);
-    [LWActivitySections setShowsSilentPodcasts:YES inDefaults:nil];
-    XCTAssertFalse([LWActivitySections showsSilentPodcastsInDefaults:nil]);
+    NSIndexSet *(^stored)(void) = ^{ return [LWActivitySections collapsedSectionsInDefaults:[[NSUserDefaults alloc] initWithSuiteName:suite]]; };
+    NSIndexSet *start = [NSIndexSet indexSetWithIndex:LWActivitySectionSilent];
+    XCTAssertEqualObjects(stored(), start);
+    XCTAssertEqualObjects([LWActivitySections collapsedSectionsInDefaults:nil], start);
+
+    NSIndexSet *collapsed = start;
+    for (NSNumber *section in @[@(LWActivitySectionOnAir), @(LWActivitySectionEarlier), @(LWActivitySectionSilent), @(LWActivitySectionOnAir)]) {
+        XCTAssertTrue([LWActivitySections canCollapseSection:section.integerValue]);
+        NSIndexSet *before = collapsed;
+        collapsed = [LWActivitySections sectionsAfterTogglingSection:section.integerValue inCollapsed:before defaults:defaults];
+        XCTAssertNotEqual([collapsed containsIndex:section.integerValue], [before containsIndex:section.integerValue]);
+        XCTAssertEqualObjects(stored(), collapsed);
+    }
+    XCTAssertEqualObjects(collapsed, [NSIndexSet indexSetWithIndex:LWActivitySectionEarlier]);
+
+    XCTAssertFalse([LWActivitySections canCollapseSection:LWActivitySectionRecent]);
+    XCTAssertEqualObjects([LWActivitySections sectionsAfterTogglingSection:LWActivitySectionRecent inCollapsed:collapsed defaults:defaults], collapsed);
+    XCTAssertEqualObjects([LWActivitySections sectionsAfterTogglingSection:LWActivitySectionSilent inCollapsed:start defaults:nil], NSIndexSet.indexSet);
+    XCTAssertEqualObjects(stored(), collapsed);
+}
+
+/// The first version stored a single choice, which still counts.
+- (void)testTheEarlierChoiceForTheLastSectionStillCounts {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    [defaults setBool:YES forKey:@"LWShowsSilentPodcasts"];
+    XCTAssertEqualObjects([LWActivitySections collapsedSectionsInDefaults:defaults], NSIndexSet.indexSet);
 }
 
 @end

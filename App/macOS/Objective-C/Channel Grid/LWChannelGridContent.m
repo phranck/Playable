@@ -9,8 +9,11 @@
 #import "LWChannel.h"
 
 @interface LWChannelGridContent ()
-/// How many podcasts a collapsed last section keeps back.
-@property (nonatomic, readonly) NSUInteger collapsedCount;
+/// Whether the headings answer to a click at all, which they do outside a search.
+@property (nonatomic, readonly, getter=isCollapsible) BOOL collapsible;
+
+/// How many podcasts each collapsed section keeps back, keyed by its number. Nothing for any other section.
+@property (nonatomic, copy, readonly) NSDictionary<NSNumber *, NSNumber *> *hiddenCounts;
 @end
 
 @implementation LWChannelGridContent
@@ -18,7 +21,7 @@
 - (instancetype)initWithChannels:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)channels
                groupedByActivity:(BOOL)groupedByActivity
                      collapsible:(BOOL)collapsible
-                  collapsedCount:(NSUInteger)collapsedCount {
+                    hiddenCounts:(NSDictionary<NSNumber *, NSNumber *> *)hiddenCounts {
     self = [super init];
     if (!self) return nil;
 
@@ -30,46 +33,59 @@
     _channels = [sections copy];
     _groupedByActivity = groupedByActivity;
     _collapsible = collapsible;
-    _collapsedCount = collapsedCount;
+    _hiddenCounts = [hiddenCounts copy];
 
     return self;
 }
 
 + (instancetype)contentWithCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog {
-    return [[self alloc] initWithChannels:catalog groupedByActivity:NO collapsible:NO collapsedCount:0];
+    return [[self alloc] initWithChannels:catalog groupedByActivity:NO collapsible:NO hiddenCounts:@{}];
 }
 
 + (instancetype)contentByActivityWithCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog
                                          now:(NSDate *)now
                                    searching:(BOOL)searching
-                         showsSilentPodcasts:(BOOL)showsSilentPodcasts {
+                           collapsedSections:(NSIndexSet *)collapsedSections {
     NSMutableDictionary<NSNumber *, NSArray<LWChannel *> *> *sections = [[LWActivitySections sectionsForCatalog:catalog now:now] mutableCopy];
-    var collapsedCount = (NSUInteger)0;
-    if (!searching && !showsSilentPodcasts) {
-        collapsedCount = sections[@(LWActivitySectionSilent)].count;
-        sections[@(LWActivitySectionSilent)] = @[];
+    let hiddenCounts = [NSMutableDictionary<NSNumber *, NSNumber *> dictionary];
+    if (!searching) {
+        [collapsedSections enumerateIndexesUsingBlock:^(NSUInteger section, BOOL *stop) {
+            let count = sections[@(section)].count;
+            if (count > 0) {
+                hiddenCounts[@(section)] = @(count);
+                sections[@(section)] = @[];
+            }
+        }];
     }
 
-    return [[self alloc] initWithChannels:sections groupedByActivity:YES collapsible:!searching collapsedCount:collapsedCount];
+    return [[self alloc] initWithChannels:sections groupedByActivity:YES collapsible:!searching hiddenCounts:hiddenCounts];
 }
 
 - (NSUInteger)countInSection:(NSInteger)section {
-    let shown = self.channels[@(section)].count;
+    return self.channels[@(section)].count + self.hiddenCounts[@(section)].unsignedIntegerValue;
+}
 
-    return (section == LWActivitySectionSilent ? shown + self.collapsedCount : shown);
+- (BOOL)canCollapseSection:(NSInteger)section {
+    return self.isCollapsible && [LWActivitySections canCollapseSection:section];
+}
+
+- (BOOL)hidesPodcastsInSection:(NSInteger)section {
+    return self.hiddenCounts[@(section)] != nil;
 }
 
 - (instancetype)contentWithoutLiveChannels {
     NSMutableDictionary<NSNumber *, NSArray<LWChannel *> *> *channels = [self.channels mutableCopy];
     channels[@(LWActivitySectionOnAir)] = @[];
+    NSMutableDictionary<NSNumber *, NSNumber *> *hiddenCounts = [self.hiddenCounts mutableCopy];
+    hiddenCounts[@(LWActivitySectionOnAir)] = nil;
 
     return [[self.class alloc] initWithChannels:channels
                               groupedByActivity:self.groupedByActivity
                                     collapsible:self.collapsible
-                                 collapsedCount:self.collapsedCount];
+                                   hiddenCounts:hiddenCounts];
 }
 
-// Both lists are read by identifier, which is what makes two channels the same podcast. Expanding the last
+// Both lists are read by identifier, which is what makes two channels the same podcast. Expanding a
 // section compares several hundred of them, too many to search one list for each entry of the other.
 - (void)compareWithContent:(LWChannelGridContent *)updated completion:(NS_NOESCAPE LWChannelGridContentDifference)completion {
     let itemsToDelete = [NSMutableSet<NSIndexPath *> set];

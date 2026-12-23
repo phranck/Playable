@@ -42,8 +42,8 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 /// What the grid shows at this moment, or nil until the first catalog has arrived.
 @property (nullable, nonatomic, strong) LWChannelGridContent *content;
 
-/// Whether the section of the podcasts silent for over a year is expanded.
-@property (nonatomic, assign) BOOL showsSilentPodcasts;
+/// The values of `LWActivitySection` the listener has collapsed.
+@property (nonatomic, copy) NSIndexSet *collapsedSections;
 
 /// What stands over the grid whilst the subscribed podcasts are empty, and nothing otherwise.
 @property (nullable, nonatomic, strong) LWContentUnavailableView *nothingSubscribedView;
@@ -222,10 +222,19 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
 // MARK: - Custom Accessors
 
+// A grid without a store starts the way one with an empty store does.
+- (NSIndexSet *)collapsedSections {
+    if (!_collapsedSections) {
+        _collapsedSections = [LWActivitySections collapsedSectionsInDefaults:nil];
+    }
+
+    return _collapsedSections;
+}
+
 - (void)setDefaults:(NSUserDefaults *)defaults {
     _defaults = defaults;
 
-    self.showsSilentPodcasts = [LWActivitySections showsSilentPodcastsInDefaults:defaults];
+    self.collapsedSections = [LWActivitySections collapsedSectionsInDefaults:defaults];
 }
 
 // Every route that puts a list in place assigns this, from the first fetch to each step of a change, so
@@ -290,7 +299,7 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     return [LWChannelGridContent contentByActivityWithCatalog:catalog
                                                           now:NSDate.date
                                                     searching:(manager.searchTerm != nil)
-                                          showsSilentPodcasts:self.showsSilentPodcasts];
+                                            collapsedSections:self.collapsedSections];
 }
 
 /// Rebuilds the grid outright, for a list that differs from the last one in ways no movement explains.
@@ -354,9 +363,15 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     }];
 }
 
-/// Whether all of these places lie in the section that can be collapsed.
-- (BOOL)areOnlySilentPodcastsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
-    return [self indexPaths:indexPaths inSection:LWActivitySectionSilent].count == indexPaths.count;
+/// Whether all of these places lie in sections that are being collapsed or expanded.
+- (BOOL)areOnlyTogglingAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths inContent:(LWChannelGridContent *)updated {
+    for (NSIndexPath *indexPath in indexPaths) {
+        if ([self.content hidesPodcastsInSection:indexPath.section] == [updated hidesPodcastsInSection:indexPath.section]) {
+            return NO;
+        }
+    }
+
+    return YES;
 }
 
 - (void)showContent:(LWChannelGridContent *)updated
@@ -367,8 +382,8 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
     // Expanding and collapsing explains itself through the chevron, so it does without movement on request.
     let still = (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion
-                 && [self areOnlySilentPodcastsAtIndexPaths:itemsToDelete]
-                 && [self areOnlySilentPodcastsAtIndexPaths:itemsToInsert]);
+                 && [self areOnlyTogglingAtIndexPaths:itemsToDelete inContent:updated]
+                 && [self areOnlyTogglingAtIndexPaths:itemsToInsert inContent:updated]);
 
     @weakify(self);
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -495,18 +510,6 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
                              animated:YES];
 }
 
-// The places amongst these that lie in one section.
-- (NSSet<NSIndexPath *> *)indexPaths:(NSSet<NSIndexPath *> *)indexPaths inSection:(NSUInteger)section {
-    let kept = NSMutableSet.new;
-    for (NSIndexPath *indexPath in indexPaths) {
-        if (indexPath.section == section) {
-            [kept addObject:indexPath];
-        }
-    }
-
-    return kept;
-}
-
 /**
  Shrinks the items at these places away, and calls back once the last of them has gone.
 
@@ -585,8 +588,18 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     }
 }
 
+/// How many podcasts a content knows off air, collapsed or not.
+- (NSUInteger)offlineCountOfContent:(LWChannelGridContent *)content {
+    var count = (NSUInteger)0;
+    for (NSInteger section = LWActivitySectionOnAir + 1; section < LWActivitySectionCount; section++) {
+        count += [content countInSection:section];
+    }
+
+    return count;
+}
+
 /**
- Whether this change is one podcast crossing between the two lists.
+ Whether this change is one podcast crossing between the two lists where both ends can be seen.
 
  That is the change the two sequences in -applyContent:departures:arrivals:otherwise:completion: are
  drawn for, and each of them tells the grid about a single departure and a single arrival. A change
@@ -599,10 +612,14 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
  @param arrivals   Where podcasts are arriving, in the list being put in place.
  @param updated    The content being put in place.
 
- A podcast that comes on air out of the collapsed section leaves no place behind, because the grid does
- not hold what is collapsed. The section counts one less, which tells it from a podcast that is new.
+ A podcast that comes on air out of a collapsed section leaves no place behind, because the grid does
+ not hold what is collapsed. There is one less off air, which tells it from a podcast that is new.
 
- @return YES where exactly one podcast arrives and the same one leaves another section.
+ Whilst the live section is collapsed no cover arrives in it or leaves it, so there is nothing for either
+ sequence to carry and its heading comes and goes the ordinary way.
+
+ @return YES where exactly one podcast arrives, the same one leaves another section, and one of the two is
+         the live one.
  */
 - (BOOL)isOnePodcastMovingFrom:(NSSet<NSIndexPath *> *)departures
                             to:(NSSet<NSIndexPath *> *)arrivals
@@ -611,10 +628,15 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
         return NO;
     }
 
+    let livePlace = ([updated countInSection:LWActivitySectionOnAir] > 0 ? arrivals : departures).anyObject;
+    if (!livePlace || livePlace.section != LWActivitySectionOnAir) {
+        return NO;
+    }
+
     if (departures.count == 0) {
         return (updated.isGroupedByActivity
                 && self.content.isGroupedByActivity
-                && [updated countInSection:LWActivitySectionSilent] < [self.content countInSection:LWActivitySectionSilent]);
+                && [self offlineCountOfContent:updated] < [self offlineCountOfContent:self.content]);
     }
 
     return departures.anyObject.section != arrivals.anyObject.section;
@@ -796,19 +818,53 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     @weakify(self);
     header.toggleHandler = ^{
         @strongify(self);
-        [self toggleSilentPodcasts];
+        [self toggleSection:indexPath.section];
     };
-    [header showSection:indexPath.section ofContent:self.content expanded:self.showsSilentPodcasts];
+    [header showSection:indexPath.section ofContent:self.content expanded:![self.collapsedSections containsIndex:indexPath.section]];
 }
 
-/// Expands or collapses the last section and remembers the choice.
-- (void)toggleSilentPodcasts {
-    self.showsSilentPodcasts = !self.showsSilentPodcasts;
-    [LWActivitySections setShowsSilentPodcasts:self.showsSilentPodcasts inDefaults:self.defaults];
+/**
+ Expands or collapses a section and remembers the choice.
+
+ A panel open in that section or below it closes first, because the row it belongs to leaves or moves. One
+ above stays where it is.
+
+ @param section The value of `LWActivitySection` whose heading was clicked.
+ */
+- (void)toggleSection:(NSInteger)section {
+    self.collapsedSections = [LWActivitySections sectionsAfterTogglingSection:section inCollapsed:self.collapsedSections defaults:self.defaults];
 
     // The chevron answers the click at once, even where a movement in hand has to finish first.
     [self updateHeaderViews];
-    [self showCurrentContent];
+
+    let openIndexPath = ((LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout).selectedIndexPath;
+    if (!openIndexPath || openIndexPath.section < section) {
+        [self showCurrentContent];
+        return;
+    }
+
+    @weakify(self);
+    [self closeOpenDetailViewThen:^{
+        @strongify(self);
+        [self showCurrentContent];
+    }];
+}
+
+/**
+ Stops the player where the registration it plays has gone off air.
+
+ The registration that plays, not its podcast: another one of it can be on air, and one that ends beside the
+ playing one is no reason to stop.
+
+ @param channelId  The registration whose state changed.
+ @param theChannel The podcast it belongs to, whether or not the grid shows it.
+ */
+- (void)stopPlayerIfChannelWithId:(NSString *)channelId hasEndedInPodcast:(LWChannel *)theChannel {
+    let player = LWPlayer.sharedInstance;
+    let registration = [theChannel memberWithId:channelId];
+    if (registration && [player.currentChannel isEqual:registration] && !registration.isLive) {
+        [player stop];
+    }
 }
 
 // MARK: - Notifications
@@ -821,12 +877,13 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
     let channelManager = LWChannelManager.sharedManager;
     if (!channelIndexPathOld) {
-        // A podcast in the collapsed section has no place in the grid either and takes the same way.
+        // A podcast in a collapsed section has no place in the grid either and takes the same way.
         // A new podcast can arrive before publication. Join the fetch and respect both filters.
         if (!channelManager.liveChannels) return;
         @weakify(self);
         [channelManager refreshWithCompletion:^(NSError *error) {
             @strongify(self);
+            [self stopPlayerIfChannelWithId:theChannelId hasEndedInPodcast:[channelManager podcastWithId:theChannelId]];
             if (error || ![channelManager channelWithId:theChannelId]) return;
             [self handleDidChangeChannelFilterCriteriaNotification:note];
         }];
@@ -849,14 +906,7 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
             void (^disableHandler)(void) = ^{
                 @strongify(self);
-                let player = LWPlayer.sharedInstance;
-
-                // The registration that plays, not its podcast: another one of it can be on air, and one
-                // that ends beside the playing one is no reason to stop.
-                let registration = [theChannel memberWithId:theChannelId];
-                if (registration && [player.currentChannel isEqual:registration] && !registration.isLive) {
-                    [player stop];
-                }
+                [self stopPlayerIfChannelWithId:theChannelId hasEndedInPodcast:theChannel];
 
                 // The list is read but not put in place yet. Where this change empties the live section,
                 // the stream that has gone offline has to stay in the grid until it has left the window.
@@ -1006,10 +1056,11 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
     return NSMakeSize(CGFLOAT_MAX, kSectionHeaderHeight);
 }
 
-// An empty section takes no room between its neighbors. The live one keeps its own, because its
-// movements in and out of the window are measured against it.
+// An empty or collapsed section takes no room between its neighbors. The live one keeps its own whilst
+// nothing is live, because its movements in and out of the window are measured against it.
 - (NSEdgeInsets)collectionView:(NSCollectionView *)collectionView layout:(NSCollectionViewLayout *)collectionViewLayout insetForSectionAtIndex:(NSInteger)section {
-    if (section != LWActivitySectionOnAir && self.content.channels[@(section)].count == 0) {
+    let nothingIsLive = (section == LWActivitySectionOnAir && [self.content countInSection:section] == 0);
+    if (!nothingIsLive && self.content.channels[@(section)].count == 0) {
         return NSEdgeInsetsZero;
     }
 

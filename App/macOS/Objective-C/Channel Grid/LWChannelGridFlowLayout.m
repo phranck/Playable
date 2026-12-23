@@ -18,7 +18,7 @@ const CGFloat kGridItemPadding = 16.0;
 static const CGFloat kDisplacementTolerance = 0.5;
 
 const CGFloat kLinePadding = 10.0;
-const CGFloat kSectionHeaderHeight = 40.0;
+const CGFloat kSectionHeaderHeight = 44.0;
 
 // How much of the way out a cover in the live section has faded away by. Short of the whole journey,
 // so it has gone before the section has, rather than still being there as it slips under the title bar.

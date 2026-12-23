@@ -5,10 +5,10 @@
 
 @class LWChannelGridContent;
 
-/// The header above a grid section, showing how many podcasts are in it.
+/// The header above a grid section, showing its period and how many podcasts are in it.
 @interface LWChannelGridSectionHeaderView : NSView <NSCollectionViewElement>
 
-/// Called when somebody clicks the heading of the section that collapses.
+/// Called when somebody clicks the heading of a section that collapses.
 @property (nullable, nonatomic, copy) void (^toggleHandler)(void);
 
 /**
@@ -16,7 +16,7 @@
 
  @param section  The section it stands above.
  @param content  What the grid shows, which decides the wording, the number and whether this heading can be clicked.
- @param expanded Whether the section that collapses is expanded. No other heading reads it.
+ @param expanded Whether the section is expanded. Only a heading that can be clicked reads it.
  */
 - (void)showSection:(NSInteger)section ofContent:(nonnull LWChannelGridContent *)content expanded:(BOOL)expanded;
 

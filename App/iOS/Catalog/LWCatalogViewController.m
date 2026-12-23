@@ -327,8 +327,8 @@ static const CGFloat LWBadgeOverhang = 12;
 @property (nonatomic, copy) NSArray<NSArray<LWChannel *> *> *groups;
 /// The same podcasts in one list, initially empty.
 @property (nonatomic, copy, readonly) NSArray<LWChannel *> *rows;
-/// Whether the last activity section is expanded. Only the complete catalog has one.
-@property (nonatomic) BOOL showsSilentPodcasts;
+/// Activity sections the listener has collapsed. Only the complete catalog has any.
+@property (nonatomic, copy) NSIndexSet *collapsedSections;
 /// A detail page stays bound to its identifier even when the podcast moves out of the selected filter.
 @property (nonatomic, weak) LWPodcastDetailsViewController *details;
 /// A failed first attempt and a failed refresh use different views. Only a successful fetch resets this flag.
@@ -356,7 +356,7 @@ static const CGFloat LWBadgeOverhang = 12;
     _failed = catalog.lastError != nil || userManager.sessionRecoveryError != nil;
     _groups = @[@[]];
     _rows = @[];
-    _showsSilentPodcasts = [LWActivitySections showsSilentPodcastsInDefaults:defaults];
+    _collapsedSections = [LWActivitySections collapsedSectionsInDefaults:defaults];
     self.title = [NSBundle.mainBundle objectForInfoDictionaryKey:(__bridge NSString *)kCFBundleNameKey];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.navigationItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
@@ -479,7 +479,7 @@ static const CGFloat LWBadgeOverhang = 12;
     self.retrying = page.retrying;
     self.artworkRevision = page.artworkRevision;
     self.showsList = page.showsList;
-    self.showsSilentPodcasts = page.showsSilentPodcasts;
+    self.collapsedSections = page.collapsedSections;
     if (!page.isViewLoaded) return;
     [self loadViewIfNeeded];
     self.filter.selectedSegmentIndex = page.filter.selectedSegmentIndex;
@@ -1178,7 +1178,7 @@ static const CGFloat LWBadgeOverhang = 12;
  */
 - (NSArray<LWChannel *> *)shownPodcastsInSection:(NSInteger)section {
     if ((NSUInteger)section >= self.groups.count) return @[];
-    return self.hasHeadings && section == LWActivitySectionSilent && !self.showsSilentPodcasts ? @[] : self.groups[section];
+    return self.hasHeadings && [self.collapsedSections containsIndex:section] ? @[] : self.groups[section];
 }
 
 /**
@@ -1420,8 +1420,8 @@ static const CGFloat LWBadgeOverhang = 12;
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout referenceSizeForHeaderInSection:(NSInteger)section {
     if (!self.hasHeadings || !self.groups[section].count) return CGSizeZero;
     CGFloat width = CGRectGetWidth(collectionView.bounds);
-    CGFloat height = [LWCatalogSectionHeading heightForTitle:[self titleOfSection:section] count:self.groups[section].count
-                                                 collapsible:section == LWActivitySectionSilent width:width traits:collectionView.traitCollection];
+    CGFloat height = [LWCatalogSectionHeading heightForTitle:[self titleOfSection:section] period:[self periodOfSection:section] count:self.groups[section].count
+                                                 collapsible:[LWActivitySections canCollapseSection:section] width:width traits:collectionView.traitCollection];
     return CGSizeMake(width, height);
 }
 
@@ -1435,6 +1435,13 @@ static const CGFloat LWBadgeOverhang = 12;
     return @"";
 }
 
+/// Returns the time span below a title, or `nil` where the title says enough.
+- (NSString *)periodOfSection:(LWActivitySection)section {
+    if (section == LWActivitySectionRecent) return NSLocalizedString(@"last 30 days", @"Period below the heading Recently on Air");
+    if (section == LWActivitySectionEarlier) return NSLocalizedString(@"30 days to 1 year", @"Period below the heading A While Ago");
+    return nil;
+}
+
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
     LWCatalogSectionHeading *heading = [collectionView dequeueReusableSupplementaryViewOfKind:kind
         withReuseIdentifier:NSStringFromClass(LWCatalogSectionHeading.class) forIndexPath:indexPath];
@@ -1443,20 +1450,21 @@ static const CGFloat LWBadgeOverhang = 12;
 }
 
 /**
- Binds the title, the complete count and, for the last section, its state.
+ Binds the title, its period, the complete count and, where the listener can collapse the section, its state.
  @param heading New or visible heading.
  @param section Activity section it belongs to.
  */
 - (void)configureHeading:(LWCatalogSectionHeading *)heading inSection:(NSInteger)section {
     NSString *title = [self titleOfSection:section];
+    NSString *period = [self periodOfSection:section];
     NSUInteger count = self.groups[section].count;
-    if (section != LWActivitySectionSilent) {
-        [heading showTitle:title count:count];
+    if (![LWActivitySections canCollapseSection:section]) {
+        [heading showTitle:title period:period count:count];
         return;
     }
-    [heading showTitle:title count:count expanded:self.showsSilentPodcasts];
+    [heading showTitle:title period:period count:count expanded:![self.collapsedSections containsIndex:section]];
     __weak typeof(self) weakSelf = self;
-    heading.toggle = ^{ [weakSelf toggleSilentPodcasts]; };
+    heading.toggle = ^{ [weakSelf toggleSection:section]; };
 }
 
 - (NSArray<LWCatalogSectionHeading *> *)visibleHeadings {
@@ -1464,36 +1472,37 @@ static const CGFloat LWBadgeOverhang = 12;
 }
 
 /// Read the motion preference on every tap, like the layout switch.
-- (void)toggleSilentPodcasts {
-    [self toggleSilentPodcastsWithMotion:LWMotionForView(self.grid)];
+- (void)toggleSection:(LWActivitySection)section {
+    [self toggleSection:section withMotion:LWMotionForView(self.grid)];
 }
 
 /**
- Expands or collapses the last section and remembers the choice. The heading keeps its identity and VoiceOver its focus.
+ Expands or collapses a section and remembers the choice. The heading keeps its place, its identity and VoiceOver its focus.
+ @param section Activity section whose heading was tapped.
  @param motion Current UIKit policy. Only full motion lets the covers slide in and out.
  */
-- (void)toggleSilentPodcastsWithMotion:(LWViewMotion)motion {
+- (void)toggleSection:(LWActivitySection)section withMotion:(LWViewMotion)motion {
     if (!self.hasHeadings) return;
     [self finishLayoutTransition];
     /// A pending publication has to reach UIKit before the counts change again.
     [self.view layoutIfNeeded];
-    /// Index paths of the last section are about to lose their meaning.
+    /// Index paths of this section are about to lose their meaning.
     [self cancelAllPrefetches];
-    if (self.layoutAnchor.section == LWActivitySectionSilent) self.layoutAnchor = nil;
+    if (self.layoutAnchor.section == section) self.layoutAnchor = nil;
     NSMutableArray<NSIndexPath *> *paths = NSMutableArray.new;
-    for (NSUInteger item = 0; item < self.groups[LWActivitySectionSilent].count; item++) {
-        [paths addObject:[NSIndexPath indexPathForItem:item inSection:LWActivitySectionSilent]];
+    for (NSUInteger item = 0; item < self.groups[section].count; item++) {
+        [paths addObject:[NSIndexPath indexPathForItem:item inSection:section]];
     }
     dispatch_block_t change = ^{
         [self.grid performBatchUpdates:^{
-            self.showsSilentPodcasts = !self.showsSilentPodcasts;
-            if (self.showsSilentPodcasts) [self.grid insertItemsAtIndexPaths:paths];
-            else [self.grid deleteItemsAtIndexPaths:paths];
+            self.collapsedSections = [LWActivitySections sectionsAfterTogglingSection:section inCollapsed:self.collapsedSections defaults:self.defaults];
+            if ([self.collapsedSections containsIndex:section]) [self.grid deleteItemsAtIndexPaths:paths];
+            else [self.grid insertItemsAtIndexPaths:paths];
         } completion:nil];
     };
     LWCatalogSectionHeading *heading = (LWCatalogSectionHeading *)[self.grid supplementaryViewForElementKind:UICollectionElementKindSectionHeader
-        atIndexPath:[NSIndexPath indexPathForItem:0 inSection:LWActivitySectionSilent]];
-    dispatch_block_t turn = ^{ if (heading) [self configureHeading:heading inSection:LWActivitySectionSilent]; };
+        atIndexPath:[NSIndexPath indexPathForItem:0 inSection:section]];
+    dispatch_block_t turn = ^{ if (heading) [self configureHeading:heading inSection:section]; };
     if (motion == LWViewMotionMove) {
         change();
         [UIView animateWithDuration:LWFadeDuration animations:turn];
@@ -1501,7 +1510,6 @@ static const CGFloat LWBadgeOverhang = 12;
         if (motion == LWViewMotionFade) LWApplyFade(self.grid);
         [UIView performWithoutAnimation:^{ change(); turn(); }];
     }
-    [LWActivitySections setShowsSilentPodcasts:self.showsSilentPodcasts inDefaults:self.defaults];
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, heading.button);
 }
 

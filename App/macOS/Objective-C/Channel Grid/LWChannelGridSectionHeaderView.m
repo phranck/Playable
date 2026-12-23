@@ -10,13 +10,27 @@
 #import "NSFont+Podlive.h"
 #import "NSTextField+Tools.h"
 
-/// Room between the title, the number and the chevron.
-static const CGFloat kElementSpacing = 6.0;
+/// Room between the title, the period, the number and the chevron.
+static const CGFloat kElementSpacing = 8.0;
+
+static const CGFloat kTitleFontSize = 18.0;
+
+/// Smaller than the title it belongs to, which also keeps its figures apart from the number.
+static const CGFloat kPeriodFontSize = 14.0;
 
 @interface LWChannelGridSectionHeaderView ()
 @property (nonatomic, strong) NSTextField *titleTextField;
 @property (nonatomic, strong) NSTextField *countTextField;
+
+/// Names how long ago the podcasts were last active. Takes no room where a section names no period.
+@property (nonatomic, strong) NSTextField *periodTextField;
 @property (nonatomic, strong) NSImageView *chevronView;
+
+/// The gap before the period, which goes with it.
+@property (nonatomic, strong) NSLayoutConstraint *periodSpacing;
+
+/// Closes the period where there is none, because an empty label keeps a few points of its own.
+@property (nonatomic, strong) NSLayoutConstraint *periodWidth;
 
 /// Lies over the whole heading, so all of it can be clicked, and only where the section collapses.
 @property (nonatomic, strong) NSButton *toggleButton;
@@ -35,12 +49,13 @@ static const CGFloat kElementSpacing = 6.0;
 }
 
 - (void)setupUI {
-    self.titleTextField = [self newLabel];
-    self.countTextField = [self newLabel];
+    self.titleTextField = [self newLabelWithSize:kTitleFontSize];
+    self.periodTextField = [self newLabelWithSize:kPeriodFontSize];
+    self.countTextField = [self newLabelWithSize:kTitleFontSize];
 
     let chevronView = NSImageView.new;
     chevronView.translatesAutoresizingMaskIntoConstraints = NO;
-    chevronView.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12.0 weight:NSFontWeightSemibold];
+    chevronView.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:14.0 weight:NSFontWeightSemibold];
     chevronView.accessibilityElement = NO;
     self.chevronView = chevronView;
     [self addSubview:chevronView];
@@ -55,9 +70,9 @@ static const CGFloat kElementSpacing = 6.0;
     [self updateColors];
 }
 
-- (NSTextField *)newLabel {
+- (NSTextField *)newLabelWithSize:(CGFloat)size {
     let label = NSTextField.podliveLabel;
-    label.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:16.0];
+    label.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:size];
     label.alignment = NSTextAlignmentLeft;
     [self addSubview:label];
 
@@ -67,11 +82,19 @@ static const CGFloat kElementSpacing = 6.0;
 // MARK: - Auto Layout
 
 - (void)setupConstraints {
+    let periodSpacing = [self.periodTextField.leftAnchor constraintEqualToAnchor:self.titleTextField.rightAnchor];
+    let periodWidth = [self.periodTextField.widthAnchor constraintEqualToConstant:0];
+    self.periodSpacing = periodSpacing;
+    self.periodWidth = periodWidth;
+
     [NSLayoutConstraint activateConstraints:@[
         [self.titleTextField.leftAnchor constraintEqualToAnchor:self.leftAnchor constant:kOuterEdgeMargin/2],
         [self.titleTextField.centerYAnchor constraintEqualToAnchor:self.centerYAnchor constant:-2],
 
-        [self.countTextField.leftAnchor constraintEqualToAnchor:self.titleTextField.rightAnchor constant:kElementSpacing],
+        periodSpacing,
+        [self.periodTextField.firstBaselineAnchor constraintEqualToAnchor:self.titleTextField.firstBaselineAnchor],
+
+        [self.countTextField.leftAnchor constraintEqualToAnchor:self.periodTextField.rightAnchor constant:kElementSpacing],
         [self.countTextField.firstBaselineAnchor constraintEqualToAnchor:self.titleTextField.firstBaselineAnchor],
 
         [self.chevronView.leftAnchor constraintEqualToAnchor:self.countTextField.rightAnchor constant:kElementSpacing],
@@ -88,10 +111,15 @@ static const CGFloat kElementSpacing = 6.0;
 
 - (void)showSection:(NSInteger)section ofContent:(LWChannelGridContent *)content expanded:(BOOL)expanded {
     let count = [content countInSection:section];
-    let collapsible = (content.collapsible && section == LWActivitySectionSilent);
+    let collapsible = [content canCollapseSection:section];
     let title = (content.groupedByActivity ? [self titleOfActivitySection:section] : [self titleOfFavoritesSection:section count:count]);
 
+    let period = (content.groupedByActivity ? [self periodOfActivitySection:section] : @"");
+
     self.titleTextField.stringValue = title.uppercaseString;
+    self.periodTextField.stringValue = period.uppercaseString;
+    self.periodSpacing.constant = (period.length > 0 ? kElementSpacing : 0);
+    self.periodWidth.active = (period.length == 0);
     self.countTextField.stringValue = (content.groupedByActivity ? @(count).stringValue : @"");
     self.chevronView.image = [NSImage imageWithSystemSymbolName:(expanded ? @"chevron.down" : @"chevron.right") accessibilityDescription:nil];
     self.chevronView.hidden = !collapsible;
@@ -99,11 +127,12 @@ static const CGFloat kElementSpacing = 6.0;
 
     // The button speaks for the whole heading, so its parts are not read a second time.
     self.titleTextField.accessibilityElement = !collapsible;
+    self.periodTextField.accessibilityElement = (!collapsible && period.length > 0);
     self.countTextField.accessibilityElement = (!collapsible && content.groupedByActivity);
     let format = (count == 1
                   ? NSLocalizedString(@"%@, %@ podcast", @"Collapsible grid section, singular")
                   : NSLocalizedString(@"%@, %@ podcasts", @"Collapsible grid section, plural"));
-    self.toggleButton.accessibilityLabel = [NSString stringWithFormat:format, title, @(count)];
+    self.toggleButton.accessibilityLabel = [NSString stringWithFormat:format, (period.length > 0 ? [NSString stringWithFormat:@"%@, %@", title, period] : title), @(count)];
     self.toggleButton.accessibilityValue = (expanded
                                             ? NSLocalizedString(@"Expanded", @"State of a grid section")
                                             : NSLocalizedString(@"Collapsed", @"State of a grid section"));
@@ -115,6 +144,18 @@ static const CGFloat kElementSpacing = 6.0;
         case LWActivitySectionRecent:  return NSLocalizedString(@"Recently on Air", @"Grid Section Header");
         case LWActivitySectionEarlier: return NSLocalizedString(@"A While Ago", @"Grid Section Header");
         case LWActivitySectionSilent:  return NSLocalizedString(@"Silent for over a Year", @"Grid Section Header");
+    }
+
+    return @"";
+}
+
+// The live podcasts need no period, and the last title names its own.
+- (NSString *)periodOfActivitySection:(NSInteger)section {
+    switch ((LWActivitySection)section) {
+        case LWActivitySectionRecent:  return NSLocalizedString(@"last 30 days", @"Period of a grid section, after its title");
+        case LWActivitySectionEarlier: return NSLocalizedString(@"30 days to 1 year", @"Period of a grid section, after its title");
+        case LWActivitySectionOnAir:
+        case LWActivitySectionSilent:  return @"";
     }
 
     return @"";
@@ -144,6 +185,7 @@ static const CGFloat kElementSpacing = 6.0;
 
 - (void)updateColors {
     self.titleTextField.textColor = NSColor.secondaryLabelColor;
+    self.periodTextField.textColor = NSColor.tertiaryLabelColor;
     self.countTextField.textColor = NSColor.tertiaryLabelColor;
     self.chevronView.contentTintColor = NSColor.secondaryLabelColor;
 }

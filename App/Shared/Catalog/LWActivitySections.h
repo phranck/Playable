@@ -12,14 +12,14 @@ typedef NS_ENUM(NSInteger, LWActivitySection) {
     LWActivitySectionRecent = 1,
     /// Active within the last 365 days, latest first.
     LWActivitySectionEarlier = 2,
-    /// Longer ago or never seen active, by name. The only section a listener can collapse.
+    /// Longer ago or never seen active, by name.
     LWActivitySectionSilent = 3
 };
 
 /// How many sections there are, including empty ones.
 FOUNDATION_EXPORT const NSInteger LWActivitySectionCount;
 
-/// Divides the published catalog by activity. Pure, except for the one stored choice below.
+/// Divides the published catalog by activity. Pure, except for the stored choices below.
 @interface LWActivitySections : NSObject
 
 /**
@@ -31,19 +31,26 @@ FOUNDATION_EXPORT const NSInteger LWActivitySectionCount;
 + (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)sectionsForCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog
                                                                      now:(NSDate *)now;
 
-/**
- Reads whether the listener expanded the last section. Both apps use the same key in their own defaults.
- @param defaults Store of the app. Previews and tests pass their own or `nil`.
- @returns `NO` until the listener expands it.
- */
-+ (BOOL)showsSilentPodcastsInDefaults:(nullable NSUserDefaults *)defaults;
+/// Whether a listener can collapse a section. The recent podcasts always stay open.
++ (BOOL)canCollapseSection:(LWActivitySection)section;
 
 /**
- Remembers the choice for the next launch.
- @param shows Whether the last section is expanded.
- @param defaults Store of the app, or `nil` to forget it with the view.
+ Reads which sections the listener left collapsed. Both apps use the same keys in their own defaults.
+ @param defaults Store of the app. Previews and tests pass their own or `nil`.
+ @returns Values of `LWActivitySection`. Only the last one until the listener chooses otherwise.
  */
-+ (void)setShowsSilentPodcasts:(BOOL)shows inDefaults:(nullable NSUserDefaults *)defaults;
++ (NSIndexSet *)collapsedSectionsInDefaults:(nullable NSUserDefaults *)defaults;
+
+/**
+ Collapses an open section or opens a collapsed one, and remembers the choice for the next launch.
+ @param section The section to change. One that always stays open changes nothing.
+ @param collapsed The sections collapsed so far.
+ @param defaults Store of the app, or `nil` to forget the choice with the view.
+ @returns The sections collapsed from now on.
+ */
++ (NSIndexSet *)sectionsAfterTogglingSection:(LWActivitySection)section
+                                 inCollapsed:(NSIndexSet *)collapsed
+                                    defaults:(nullable NSUserDefaults *)defaults;
 
 @end
 

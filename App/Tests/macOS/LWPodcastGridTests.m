@@ -40,7 +40,7 @@
 @interface LWChannelGridViewController (PodcastGridTesting)
 - (void)setupNotifications;
 - (LWChannelGridContent *)currentContent;
-- (void)toggleSilentPodcasts;
+- (void)toggleSection:(NSInteger)section;
 - (void)showCurrentContent;
 @property (nonatomic, strong) LWChannelGridContent *content;
 @property (nonatomic, readonly) NSCollectionView *collectionView;
@@ -50,7 +50,9 @@
 /// `LWChannelGridSectionHeaderView.m`
 @interface LWChannelGridSectionHeaderView (PodcastGridTesting)
 @property (nonatomic, readonly) NSTextField *titleTextField;
+@property (nonatomic, readonly) NSTextField *periodTextField;
 @property (nonatomic, readonly) NSTextField *countTextField;
+@property (nonatomic, readonly) NSImageView *chevronView;
 @property (nonatomic, readonly) NSButton *toggleButton;
 @end
 
@@ -138,11 +140,11 @@
     return [self.manager podcastWithId:@"grid-a"];
 }
 
-/// A grid that shows what the manager holds, with the last section expanded.
+/// A grid that shows what the manager holds, with every section expanded.
 - (LWChannelGridViewController *)grid {
     LWChannelGridViewController *grid = LWChannelGridViewController.new;
     [grid setupNotifications];
-    [grid setValue:@YES forKey:@"showsSilentPodcasts"];
+    [grid setValue:NSIndexSet.indexSet forKey:@"collapsedSections"];
     grid.content = grid.currentContent;
     return grid;
 }
@@ -225,16 +227,25 @@
     return grid;
 }
 
+/// Lets the main run loop turn until this holds. A predicate expectation looks once a second, longer than most movements take.
+- (BOOL)waitUntil:(BOOL (^)(void))condition {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (!condition() && deadline.timeIntervalSinceNow > 0) {
+        [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    }
+    return condition();
+}
+
 /// Waits until nothing moves and compares what AppKit counts with what the grid should show.
 - (void)waitForGrid:(LWChannelGridViewController *)grid toCount:(NSArray<NSNumber *> *)counts {
-    NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(id object, NSDictionary *bindings) {
+    BOOL settled = [self waitUntil:^BOOL {
         if (grid.isShowingAChange) return NO;
         for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
             if ([grid.collectionView numberOfItemsInSection:section] != counts[section].integerValue) return NO;
         }
         return YES;
     }];
-    [self waitForExpectations:@[ [self expectationForPredicate:settled evaluatedWithObject:grid handler:nil] ] timeout:10];
+    XCTAssertTrue(settled, @"%@", counts);
     XCTAssertEqual(grid.collectionView.numberOfSections, LWActivitySectionCount);
 }
 
@@ -266,19 +277,21 @@
 
     [header.toggleButton performClick:nil];
     [self waitForGrid:grid toCount:@[ @0, @1, @0, @2 ]];
-    XCTAssertTrue([LWActivitySections showsSilentPodcastsInDefaults:defaults]);
+    XCTAssertEqual([LWActivitySections collapsedSectionsInDefaults:defaults].count, 0u);
     XCTAssertEqualObjects([self headerOfSection:LWActivitySectionSilent inGrid:grid].toggleButton.accessibilityValue, NSLocalizedString(@"Expanded", nil));
 
     // A detail panel in the section closes with it.
     NSIndexPath *open = [NSIndexPath indexPathForItem:1 inSection:LWActivitySectionSilent];
     LWChannelGridFlowLayout *layout = (LWChannelGridFlowLayout *)grid.collectionView.collectionViewLayout;
     [layout expandDetailViewAtIndexPath:open completion:nil];
-    [grid toggleSilentPodcasts];
+    [grid toggleSection:LWActivitySectionSilent];
     [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
     XCTAssertNil(layout.selectedIndexPath);
 
     LWChannelGridViewController *next = LWChannelGridViewController.new;
-    [LWActivitySections setShowsSilentPodcasts:YES inDefaults:defaults];
+    next.defaults = defaults;
+    XCTAssertEqual(next.currentContent.channels[@(LWActivitySectionSilent)].count, 0u);
+    [grid toggleSection:LWActivitySectionSilent];
     next.defaults = defaults;
     XCTAssertEqual(next.currentContent.channels[@(LWActivitySectionSilent)].count, 2u);
 }
@@ -339,9 +352,9 @@
 - (void)testCollapsingDuringAMovementWaitsForIt {
     NSArray *podcasts = @[ [self podcast:@"r" state:@"offline" days:1], [self podcast:@"s" state:@"offline" days:-1] ];
     LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:nil];
-    [grid toggleSilentPodcasts];
+    [grid toggleSection:LWActivitySectionSilent];
     XCTAssertTrue(grid.isShowingAChange);
-    [grid toggleSilentPodcasts];
+    [grid toggleSection:LWActivitySectionSilent];
     [self waitForGrid:grid toCount:@[ @0, @1, @0, @0 ]];
 }
 
@@ -369,6 +382,104 @@
     XCTAssertEqualObjects([self headerOfSection:LWActivitySectionSilent inGrid:grid].countTextField.stringValue, @"2");
 }
 
+/// Shows start and end behind every combination of collapsed headings, and the full counts stay right.
+- (void)testShowsStartAndEndWhilstSectionsAreCollapsed {
+    NSArray *(^catalog)(NSArray<NSString *> *) = ^(NSArray<NSString *> *live) {
+        NSMutableArray *podcasts = NSMutableArray.new;
+        [@{ @"r": @1, @"e1": @90, @"e2": @91, @"s": @800 } enumerateKeysAndObjectsUsingBlock:^(NSString *name, NSNumber *days, BOOL *stop) {
+            [podcasts addObject:[self podcast:name state:([live containsObject:name] ? @"live" : @"offline") days:days.integerValue]];
+        }];
+        return podcasts;
+    };
+    // Bits name the collapsed ones among On Air Now, A While Ago and the last section.
+    NSArray *collapsible = @[ @(LWActivitySectionOnAir), @(LWActivitySectionEarlier), @(LWActivitySectionSilent) ];
+    for (NSUInteger bits = 0; bits < 8; bits++) {
+        NSMutableIndexSet *collapsed = NSMutableIndexSet.new;
+        for (NSUInteger bit = 0; bit < 3; bit++) {
+            if (bits & (1 << bit)) [collapsed addIndex:[collapsible[bit] unsignedIntegerValue]];
+        }
+        LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:catalog(@[]) defaults:nil];
+        [grid setValue:collapsed forKey:@"collapsedSections"];
+        [grid showCurrentContent];
+        void (^expect)(NSArray<NSNumber *> *) = ^(NSArray<NSNumber *> *counts) {
+            NSMutableArray *shown = NSMutableArray.new;
+            for (NSUInteger section = 0; section < counts.count; section++) [shown addObject:([collapsed containsIndex:section] ? @0 : counts[section])];
+            [self waitForGrid:grid toCount:shown];
+            for (NSUInteger section = 0; section < counts.count; section++) {
+                XCTAssertEqual([grid.content countInSection:section], counts[section].unsignedIntegerValue, @"%lu, section %lu", bits, section);
+                if (counts[section].integerValue == 0) continue;
+                // AppKit brings a heading in with the movement around it.
+                XCTAssertTrue([self waitUntil:^BOOL {
+                    LWChannelGridSectionHeaderView *header = [self headerOfSection:section inGrid:grid];
+                    return [header.countTextField.stringValue isEqualToString:counts[section].stringValue] && NSHeight(header.frame) > 0;
+                }], @"%lu, section %lu", bits, section);
+            }
+        };
+        expect(@[ @0, @1, @2, @1 ]);
+        // The first show starts, others join it, and all end again, the last one alone.
+        NSArray *steps = @[ @[ @[ @"e1" ], @[ @1, @1, @1, @1 ] ], @[ @[ @"e1", @"s", @"r" ], @[ @3, @0, @1, @0 ] ],
+                            @[ @[ @"s" ], @[ @1, @2, @1, @0 ] ], @[ @[], @[ @0, @3, @1, @0 ] ] ];
+        for (NSArray *step in steps) {
+            [self.manager takeFetchedObjects:catalog(step[0]) error:nil];
+            [grid showCurrentContent];
+            expect(step[1]);
+        }
+        // The grid still listens to the shared manager, and the next one starts from an empty catalog.
+        [NSNotificationCenter.defaultCenter removeObserver:grid];
+        [self.manager takeFetchedObjects:@[] error:nil];
+    }
+}
+
+/// A panel closes with its own section and with one above it, whose rows carry it along, and stays open otherwise.
+- (void)testAPanelClosesOnlyWhereItsRowLeavesOrMoves {
+    NSArray *podcasts = @[ [self podcast:@"l" state:@"live" days:0], [self podcast:@"r" state:@"offline" days:1], [self podcast:@"e" state:@"offline" days:90] ];
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:nil];
+    LWChannelGridFlowLayout *layout = (LWChannelGridFlowLayout *)grid.collectionView.collectionViewLayout;
+    NSMutableArray *counts = [@[ @1, @1, @1, @0 ] mutableCopy];
+    [self waitForGrid:grid toCount:counts];
+    for (NSArray<NSNumber *> *pair in @[ @[ @0, @0 ], @[ @2, @2 ], @[ @1, @2 ], @[ @1, @0 ] ]) {
+        NSInteger section = pair[1].integerValue;
+        NSIndexPath *open = [NSIndexPath indexPathForItem:0 inSection:pair[0].integerValue];
+        [layout expandDetailViewAtIndexPath:open completion:nil];
+        [grid toggleSection:section];
+        counts[section] = @(1 - [counts[section] integerValue]);
+        [self waitForGrid:grid toCount:counts];
+        if (open.section < section) XCTAssertEqualObjects(layout.selectedIndexPath, open);
+        else XCTAssertNil(layout.selectedIndexPath);
+    }
+}
+
+/// The heading fits the smallest window in both languages and speaks its title, period and number.
+- (void)testHeadingsNameTheirPeriod {
+    NSArray *podcasts = @[ [self podcast:@"l" state:@"live" days:0], [self podcast:@"r" state:@"offline" days:1],
+                           [self podcast:@"e" state:@"offline" days:90], [self podcast:@"s" state:@"offline" days:-1] ];
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:nil];
+    [self waitForGrid:grid toCount:@[ @1, @1, @1, @0 ]];
+    NSArray *periods = @[ @"", NSLocalizedString(@"last 30 days", nil), NSLocalizedString(@"30 days to 1 year", nil), @"" ];
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        LWChannelGridSectionHeaderView *header = [self headerOfSection:section inGrid:grid];
+        [header layoutSubtreeIfNeeded];
+        XCTAssertEqualObjects(header.periodTextField.stringValue, [periods[section] uppercaseString]);
+        XCTAssertEqual(header.toggleButton.hidden, section == LWActivitySectionRecent);
+        XCTAssertEqual(header.periodTextField.isAccessibilityElement, section == LWActivitySectionRecent);
+        XCTAssertTrue([header.toggleButton.accessibilityLabel containsString:periods[section]] || [periods[section] length] == 0);
+        XCTAssertGreaterThan(NSMinX(header.countTextField.frame), NSMaxX(header.titleTextField.frame));
+        XCTAssertFalse(header.hasAmbiguousLayout);
+    }
+    for (NSString *language in @[ @"de", @"en" ]) {
+        NSBundle *strings = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
+        for (NSString *key in @[ @"last 30 days", @"30 days to 1 year" ]) XCTAssertNotNil([strings localizedStringForKey:key value:nil table:nil]);
+        LWChannelGridSectionHeaderView *header = [self headerOfSection:LWActivitySectionEarlier inGrid:grid];
+        for (NSArray<NSString *> *pair in @[ @[ @"Recently on Air", @"last 30 days" ], @[ @"A While Ago", @"30 days to 1 year" ] ]) {
+            header.titleTextField.stringValue = [strings localizedStringForKey:pair[0] value:nil table:nil].uppercaseString;
+            header.periodTextField.stringValue = [strings localizedStringForKey:pair[1] value:nil table:nil].uppercaseString;
+            header.countTextField.stringValue = @"1234";
+            [header layoutSubtreeIfNeeded];
+            XCTAssertLessThan(NSMaxX(header.chevronView.frame), LWGridWindowWidthForColumns(4), @"%@ %@", language, pair[0]);
+        }
+    }
+}
+
 - (void)testFavoritesAndSearchKeepTheNumberOfSections {
     self.user[kChannelsKeyPath] = @[ @"silent one", @"live" ];
     NSArray *podcasts = @[ [self podcast:@"live" state:@"live" days:0], [self podcast:@"recent" state:@"offline" days:1],
@@ -379,15 +490,28 @@
 
     self.manager.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
     [self waitForGrid:grid toCount:@[ @1, @1, @0, @0 ]];
-    XCTAssertTrue([self headerOfSection:LWChannelSectionOffline inGrid:grid].toggleButton.hidden);
+    for (NSInteger section = 0; section < 2; section++) {
+        XCTAssertTrue([self headerOfSection:section inGrid:grid].toggleButton.hidden);
+        XCTAssertEqualObjects([self headerOfSection:section inGrid:grid].periodTextField.stringValue, @"");
+    }
     self.manager.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
     [self waitForGrid:grid toCount:@[ @1, @1, @1, @0 ]];
 
     self.manager.searchTerm = @"silent";
     [self waitForGrid:grid toCount:@[ @0, @0, @0, @2 ]];
-    XCTAssertTrue([self headerOfSection:LWActivitySectionSilent inGrid:grid].toggleButton.hidden);
+    XCTAssertTrue([self waitUntil:^BOOL { return [self headerOfSection:LWActivitySectionSilent inGrid:grid].toggleButton.hidden; }]);
     self.manager.searchTerm = nil;
     [self waitForGrid:grid toCount:@[ @1, @1, @1, @0 ]];
+
+    // A collapsed live section hides nothing from a search or from the favorites.
+    [grid toggleSection:LWActivitySectionOnAir];
+    [self waitForGrid:grid toCount:@[ @0, @1, @1, @0 ]];
+    self.manager.searchTerm = @"live";
+    [self waitForGrid:grid toCount:@[ @1, @0, @0, @0 ]];
+    self.manager.searchTerm = nil;
+    [self waitForGrid:grid toCount:@[ @0, @1, @1, @0 ]];
+    self.manager.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
+    [self waitForGrid:grid toCount:@[ @1, @1, @0, @0 ]];
 }
 
 // MARK: - Item

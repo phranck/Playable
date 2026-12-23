@@ -273,6 +273,35 @@
         }
       }
     },
+    "30 days to 1 year" : {
+      "comment" : "Period below the heading A While Ago",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "30 Tage bis 1 Jahr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "de 30 días a 1 año"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "de 30 jours à 1 an"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "30 gün ile 1 yıl arası"
+          }
+        }
+      }
+    },
     "A While Ago" : {
       "comment" : "Heading above podcasts active within the last year",
       "localizations" : {
@@ -925,6 +954,35 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Podcast’i Takip Et"
+          }
+        }
+      }
+    },
+    "last 30 days" : {
+      "comment" : "Period below the heading Recently on Air",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "letzte 30 Tage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "últimos 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "30 derniers jours"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "son 30 gün"
           }
         }
       }

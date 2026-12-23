@@ -40,9 +40,6 @@ typedef void(^LWChannelGridContentDifference)(NSSet<NSIndexPath *> *itemsToDelet
 /// Whether the sections are those of `LWActivitySection` rather than live and offline.
 @property (nonatomic, readonly, getter=isGroupedByActivity) BOOL groupedByActivity;
 
-/// Whether the last section can be collapsed. A search always shows what it found.
-@property (nonatomic, readonly, getter=isCollapsible) BOOL collapsible;
-
 /**
  @param catalog Live and offline podcasts, as the channel manager filters them.
  @return Two sections in the order of the catalog.
@@ -50,21 +47,27 @@ typedef void(^LWChannelGridContentDifference)(NSSet<NSIndexPath *> *itemsToDelet
 + (instancetype)contentWithCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog;
 
 /**
- @param catalog             Live and offline podcasts, as the channel manager filters them.
- @param now                 The moment activity is measured from.
- @param searching           Whether a search narrowed the catalog, which expands every section.
- @param showsSilentPodcasts Whether the last section is expanded outside a search.
+ @param catalog           Live and offline podcasts, as the channel manager filters them.
+ @param now               The moment activity is measured from.
+ @param searching         Whether a search narrowed the catalog, which expands every section.
+ @param collapsedSections The values of `LWActivitySection` that are collapsed outside a search.
  @return The sections of `LWActivitySections`.
  */
 + (instancetype)contentByActivityWithCatalog:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)catalog
                                          now:(NSDate *)now
                                    searching:(BOOL)searching
-                         showsSilentPodcasts:(BOOL)showsSilentPodcasts;
+                           collapsedSections:(NSIndexSet *)collapsedSections;
 
 - (instancetype)init NS_UNAVAILABLE;
 
 /// How many podcasts belong to a section, collapsed or not.
 - (NSUInteger)countInSection:(NSInteger)section;
+
+/// Whether a click on the heading collapses or expands this section. A search always shows what it found.
+- (BOOL)canCollapseSection:(NSInteger)section;
+
+/// Whether a section keeps its podcasts behind its heading.
+- (BOOL)hidesPodcastsInSection:(NSInteger)section;
 
 /// The same content whilst nothing is live, for the step in which a podcast has left one section and not yet reached the other.
 - (instancetype)contentWithoutLiveChannels;

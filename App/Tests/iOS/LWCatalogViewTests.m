@@ -84,8 +84,9 @@ FOUNDATION_EXPORT LWLivePlayer *LWOfflineCatalogPlayer(LWChannelManager *catalog
 @property (nonatomic, readonly) UIButton *warning;
 @property (nonatomic, readonly) LWCatalogMessageView *message;
 @property (nonatomic, readonly) NSArray<LWChannel *> *rows;
+@property (nonatomic, readonly) NSArray<NSArray<LWChannel *> *> *groups;
 /// Exercise every motion policy without a window.
-- (void)toggleSilentPodcastsWithMotion:(LWViewMotion)motion;
+- (void)toggleSection:(LWActivitySection)section withMotion:(LWViewMotion)motion;
 - (NSIndexPath *)indexPathOfChannel:(LWChannel *)channel;
 - (void)adoptStateOfPage:(LWCatalogViewController *)page;
 - (BOOL)follows:(LWChannel *)channel;
@@ -461,18 +462,95 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     heading.toggle();
     XCTAssertEqualObjects([self itemCountsOnPage:page], (@[@3, @12, @12, @12]));
     XCTAssertEqual([self headingOfSection:LWActivitySectionSilent onPage:page].button.accessibilityExpandedStatus, UIAccessibilityExpandedStatusExpanded);
-    XCTAssertTrue([LWActivitySections showsSilentPodcastsInDefaults:defaults]);
+    XCTAssertEqual([LWActivitySections collapsedSectionsInDefaults:defaults].count, 0u);
     XCTAssertEqualObjects([self itemCountsOnPage:[self datedPageWithDefaults:defaults]], (@[@3, @12, @12, @12]));
 
     /// Taps in a row never leave UIKit and the catalog with different counts, whatever moves.
     for (NSNumber *motion in @[@(LWViewMotionMove), @(LWViewMotionMove), @(LWViewMotionFade), @(LWViewMotionMove), @(LWViewMotionNone)]) {
-        [page toggleSilentPodcastsWithMotion:motion.integerValue];
+        [page toggleSection:LWActivitySectionSilent withMotion:motion.integerValue];
         [page.catalog takeFetchedObjects:[self datedPodcastsWithLive:@[@"s03"]] error:nil];
         [page.view layoutIfNeeded];
     }
     XCTAssertEqualObjects([self itemCountsOnPage:page], (@[@4, @12, @12, @0]));
     XCTAssertEqualObjects([self headingOfSection:LWActivitySectionSilent onPage:page].button.accessibilityValue, @"11");
-    XCTAssertFalse([LWActivitySections showsSilentPodcastsInDefaults:defaults]);
+    XCTAssertEqualObjects([LWActivitySections collapsedSectionsInDefaults:defaults], [NSIndexSet indexSetWithIndex:LWActivitySectionSilent]);
+}
+
+/// Shows start and end behind every combination of collapsed headings, and the other pages stay complete.
+- (void)testShowsStartAndEndWhileSectionsAreCollapsed {
+    NSArray *steps = @[@[@"e03"], @[@"e03", @"s01", @"r02"], @[@"s01"], @[]];
+    for (NSUInteger bits = 0; bits < 8; bits++) {
+        LWCatalogViewController *page = [self datedPageWithDefaults:nil];
+        if (bits & 1) [page toggleSection:LWActivitySectionOnAir withMotion:LWViewMotionMove];
+        if (bits & 2) [page toggleSection:LWActivitySectionEarlier withMotion:LWViewMotionFade];
+        if (bits & 4) [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
+        NSArray *collapsed = @[@((bits & 1) != 0), @NO, @((bits & 2) != 0), @((bits & 4) == 0)];
+        for (NSArray *live in steps) {
+            [page.catalog takeFetchedObjects:[self datedPodcastsWithLive:live] error:nil];
+            [page.view layoutIfNeeded];
+            NSUInteger total = 0;
+            for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+                NSUInteger count = page.groups[section].count;
+                total += count;
+                XCTAssertEqual([page.grid numberOfItemsInSection:section], [collapsed[section] boolValue] ? 0 : (NSInteger)count, @"%lu, section %ld", (unsigned long)bits, (long)section);
+                XCTAssertGreaterThanOrEqual([self headingHeightOfSection:section onPage:page], 44);
+            }
+            XCTAssertEqual(total, 39u);
+            XCTAssertEqual(page.groups[LWActivitySectionOnAir].count, 3 + live.count);
+            NSString *spoken = [NSString stringWithFormat:@"%lu", (unsigned long)(3 + live.count)];
+            XCTAssertEqualObjects([self headingOfSection:LWActivitySectionOnAir onPage:page].button.accessibilityValue, spoken);
+        }
+        [self selectLive:page];
+        XCTAssertEqualObjects([self itemCountsOnPage:page], @[@3]);
+    }
+}
+
+/// The tapped heading stays under the finger, in both directions and with a collapsed section above it.
+- (void)testATappedHeadingKeepsItsPlace {
+    LWCatalogViewController *page = [self datedPageWithDefaults:nil];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
+    for (NSNumber *section in @[@(LWActivitySectionEarlier), @(LWActivitySectionEarlier), @(LWActivitySectionOnAir), @(LWActivitySectionEarlier)]) {
+        NSIndexPath *path = [NSIndexPath indexPathForItem:0 inSection:section.integerValue];
+        [self headingOfSection:section.integerValue onPage:page];
+        /// The first heading cannot rest below the top of the page.
+        if (page.grid.contentOffset.y < -page.grid.adjustedContentInset.top) page.grid.contentOffset = CGPointMake(0, -page.grid.adjustedContentInset.top);
+        CGFloat (^place)(void) = ^{
+            return CGRectGetMinY([page.grid layoutAttributesForSupplementaryElementOfKind:UICollectionElementKindSectionHeader atIndexPath:path].frame) - page.grid.contentOffset.y;
+        };
+        CGFloat before = place();
+        [page toggleSection:section.integerValue withMotion:LWViewMotionNone];
+        [page.view layoutIfNeeded];
+        XCTAssertEqualWithAccuracy(place(), before, 0.5, @"%@", section);
+    }
+}
+
+/// Collapsing above the viewport is only possible with VoiceOver or a keyboard, and the podcasts being read stay.
+- (void)testCollapsingAboveTheViewportKeepsTheReadingPosition {
+    LWCatalogViewController *page = [self datedPageWithDefaults:nil];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
+    LWScroll(page, page.readingOffset + [self positionOf:@"s03" onPage:page] + 9);
+    [page.view layoutIfNeeded];
+    [page.grid.delegate scrollViewWillBeginDragging:page.grid];
+    for (NSUInteger turn = 0; turn < 2; turn++) {
+        [page toggleSection:LWActivitySectionEarlier withMotion:LWViewMotionNone];
+        [page.view layoutIfNeeded];
+        XCTAssertEqualWithAccuracy([self positionOf:@"s03" onPage:page], -9, 0.5);
+    }
+}
+
+/// VoiceOver hears the title, the period and the count.
+- (void)testHeadingsSpeakTheirPeriod {
+    LWCatalogViewController *page = [self datedPageWithDefaults:nil];
+    LWCatalogSectionHeading *recent = [self headingOfSection:LWActivitySectionRecent onPage:page];
+    UILabel *label = recent.subviews.firstObject;
+    XCTAssertTrue(label.isAccessibilityElement);
+    XCTAssertTrue([label.accessibilityLabel containsString:NSLocalizedString(@"last 30 days", nil)]);
+    XCTAssertTrue([label.text containsString:NSLocalizedString(@"last 30 days", nil)]);
+    XCTAssertEqualObjects(label.accessibilityValue, @"12");
+    LWCatalogSectionHeading *earlier = [self headingOfSection:LWActivitySectionEarlier onPage:page];
+    XCTAssertTrue([earlier.button.accessibilityLabel containsString:NSLocalizedString(@"30 days to 1 year", nil)]);
+    XCTAssertEqualObjects(earlier.button.accessibilityValue, @"12");
+    XCTAssertFalse([[self headingOfSection:LWActivitySectionSilent onPage:page].button.accessibilityLabel containsString:@","]);
 }
 
 /// Six more shows start above the viewport, and even the anchor itself may leave.
@@ -480,7 +558,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     for (NSUInteger layout = 0; layout < 2; layout++) {
         /// A show that ended counts as recent from then on, so each layout needs a catalog of its own.
         LWCatalogViewController *page = [self datedPageWithDefaults:nil];
-        [page toggleSilentPodcastsWithMotion:LWViewMotionNone];
+        [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
         if (layout) [self toggle:page];
         LWScroll(page, page.readingOffset + [self positionOf:@"e03" onPage:page] + 9);
         [page.view layoutIfNeeded];
@@ -504,14 +582,14 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 /// A new language replaces the page. Without stored defaults it still opens the same section.
 - (void)testTheNextLanguageKeepsTheOpenSection {
     LWCatalogViewController *page = [self datedPageWithDefaults:nil];
-    [page toggleSilentPodcastsWithMotion:LWViewMotionNone];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
     LWCatalogViewController *next = [[LWCatalogViewController alloc] initWithCatalog:page.catalog userManager:page.users defaults:nil refresh:^{}];
     next.view.frame = page.view.frame;
     [next adoptStateOfPage:page];
     [next.view layoutIfNeeded];
     XCTAssertEqualObjects([self itemCountsOnPage:next], (@[@3, @12, @12, @12]));
 
-    NSArray *titles = @[@"On Air Now", @"Recently on Air", @"A While Ago", @"Silent for over a Year", @"Last activity"];
+    NSArray *titles = @[@"On Air Now", @"Recently on Air", @"A While Ago", @"Silent for over a Year", @"Last activity", @"last 30 days", @"30 days to 1 year"];
     for (NSString *language in @[@"de", @"es", @"fr", @"tr"]) {
         NSBundle *strings = [NSBundle bundleWithPath:[[NSBundle bundleForClass:LWCatalogViewController.class] pathForResource:language ofType:@"lproj"]];
         XCTAssertNotNil(strings, @"%@", language);
@@ -585,12 +663,18 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     LWCatalogSectionHeading *heading = [[LWCatalogSectionHeading alloc] initWithFrame:CGRectMake(0, 0, 393, large)];
     heading.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraExtraExtraLarge;
     [heading updateTraitsIfNeeded];
-    [heading showTitle:@"Seit über einem Jahr still" count:123 expanded:NO];
-    [heading layoutIfNeeded];
     UILabel *label = heading.subviews.firstObject;
-    CGFloat height = [LWCatalogSectionHeading heightForTitle:@"Seit über einem Jahr still" count:123 collapsible:YES width:393 traits:heading.traitCollection];
-    XCTAssertLessThanOrEqual([label sizeThatFits:CGSizeMake(CGRectGetWidth(label.frame), CGFLOAT_MAX)].height, height);
-    XCTAssertLessThan(CGRectGetMaxX(label.frame), CGRectGetMinX(heading.subviews[1].frame));
+    for (NSNumber *width in @[@320, @393]) {
+        for (NSString *period in @[@"", @"30 Tage bis 1 Jahr"]) {
+            NSString *shown = period.length ? period : nil;
+            CGFloat height = [LWCatalogSectionHeading heightForTitle:@"Seit über einem Jahr still" period:shown count:123 collapsible:YES width:width.doubleValue traits:heading.traitCollection];
+            heading.frame = CGRectMake(0, 0, width.doubleValue, height);
+            [heading showTitle:@"Seit über einem Jahr still" period:shown count:123 expanded:NO];
+            [heading layoutIfNeeded];
+            XCTAssertLessThanOrEqual([label sizeThatFits:CGSizeMake(CGRectGetWidth(label.frame), CGFLOAT_MAX)].height, height);
+            XCTAssertLessThan(CGRectGetMaxX(label.frame), CGRectGetMinX(heading.subviews[1].frame));
+        }
+    }
 }
 
 /// Recreate the controller with the same isolated preferences to simulate relaunch in both modes.
@@ -885,7 +969,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
         XCTAssertLessThanOrEqual(CGRectGetMaxY(cell.audience.frame), CGRectGetHeight(cell.bounds));
     }
     LWPodcastCell *other = LWPodcastCell.new;
-    [page toggleSilentPodcastsWithMotion:LWViewMotionNone];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
     for (NSUInteger i = 5; i < page.rows.count; i++) {
         [page.grid.delegate collectionView:page.grid willDisplayCell:other forItemAtIndexPath:[page indexPathOfChannel:page.rows[i]]];
         XCTAssertTrue(other.creator.hidden);
@@ -1732,7 +1816,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     [tabs.view layoutIfNeeded];
     [page.view layoutIfNeeded];
     UICollectionView *grid = page.grid;
-    [page toggleSilentPodcastsWithMotion:LWViewMotionNone];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
     NSIndexPath *last = [page indexPathOfChannel:page.rows.lastObject];
     /// Either layout must let the last item scroll fully into view on a short viewport.
     [grid scrollToItemAtIndexPath:last atScrollPosition:UICollectionViewScrollPositionBottom animated:NO];
@@ -1849,7 +1933,7 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
     XCTAssertTrue(details.followed);
     XCTAssertEqual(show.followerCount, 91);
     LWPodcastCell *cell = LWPodcastCell.new;
-    [page toggleSilentPodcastsWithMotion:LWViewMotionNone];
+    [page toggleSection:LWActivitySectionSilent withMotion:LWViewMotionNone];
     NSIndexPath *position = [page indexPathOfChannel:show];
     [page.grid.delegate collectionView:page.grid willDisplayCell:cell forItemAtIndexPath:position];
     XCTAssertFalse(cell.cover.disc.hidden);

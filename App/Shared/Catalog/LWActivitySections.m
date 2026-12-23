@@ -9,7 +9,20 @@ static const NSTimeInterval LWDay = 24 * 60 * 60;
 static const NSTimeInterval LWRecentAge = 30 * LWDay;
 static const NSTimeInterval LWEarlierAge = 365 * LWDay;
 
-static NSString *const LWShowsSilentPodcastsKey = @"LWShowsSilentPodcasts";
+/**
+ Names the stored choice of a section. Each key says whether the section is open.
+ @param section Any activity section.
+ @returns `nil` for the section that always stays open.
+ */
+static NSString *LWShownKey(LWActivitySection section) {
+    switch (section) {
+        case LWActivitySectionOnAir:   return @"LWShowsLivePodcasts";
+        case LWActivitySectionRecent:  return nil;
+        case LWActivitySectionEarlier: return @"LWShowsEarlierPodcasts";
+        case LWActivitySectionSilent:  return @"LWShowsSilentPodcasts";
+    }
+    return nil;
+}
 
 @implementation LWActivitySections
 
@@ -40,12 +53,32 @@ static NSString *const LWShowsSilentPodcastsKey = @"LWShowsSilentPodcasts";
     };
 }
 
-+ (BOOL)showsSilentPodcastsInDefaults:(NSUserDefaults *)defaults {
-    return [defaults boolForKey:LWShowsSilentPodcastsKey];
++ (BOOL)canCollapseSection:(LWActivitySection)section {
+    return LWShownKey(section) != nil;
 }
 
-+ (void)setShowsSilentPodcasts:(BOOL)shows inDefaults:(NSUserDefaults *)defaults {
-    [defaults setBool:shows forKey:LWShowsSilentPodcastsKey];
++ (NSIndexSet *)collapsedSectionsInDefaults:(NSUserDefaults *)defaults {
+    NSMutableIndexSet *collapsed = NSMutableIndexSet.new;
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        NSString *key = LWShownKey(section);
+        if (!key) continue;
+        BOOL shown = [defaults objectForKey:key] ? [defaults boolForKey:key] : section != LWActivitySectionSilent;
+        if (!shown) [collapsed addIndex:section];
+    }
+    return collapsed.copy;
+}
+
++ (NSIndexSet *)sectionsAfterTogglingSection:(LWActivitySection)section
+                                 inCollapsed:(NSIndexSet *)collapsed
+                                    defaults:(NSUserDefaults *)defaults {
+    NSString *key = LWShownKey(section);
+    if (!key) return collapsed;
+    BOOL wasCollapsed = [collapsed containsIndex:section];
+    NSMutableIndexSet *updated = collapsed.mutableCopy;
+    if (wasCollapsed) [updated removeIndex:section];
+    else [updated addIndex:section];
+    [defaults setBool:wasCollapsed forKey:key];
+    return updated.copy;
 }
 
 @end
