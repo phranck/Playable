@@ -254,11 +254,13 @@
 }
 @end
 
-/// Exercise iPhone backend selection with local dictionaries on both platforms.
+#if TARGET_OS_IOS
+/// Exercise iPhone backend selection with local dictionaries.
 @interface LWBackendSwitch (CatalogTesting)
 + (nullable NSDictionary *)previewBackendForConfiguration:(nullable NSDictionary *)configuration
                                          bundleIdentifier:(nullable NSString *)bundleIdentifier;
 @end
+#endif
 
 /// A bundle with staging alone, and a Mac bundle with a second entry.
 @interface LWStagingFixture : LWBackendSwitch
@@ -1377,6 +1379,8 @@
     XCTAssertNil(self.catalog.reply);
 }
 
+#if TARGET_OS_IOS
+
 /// The standard app requires one complete entry with the exact production endpoint.
 - (void)testPreviewBackendRequiresOneProductionConfiguration {
     /// Both Debug and Release use this identifier for the standard app.
@@ -1417,6 +1421,8 @@
     entry[@"ParseServerUrl"] = [entry[@"ParseServerUrl"] stringByAppendingString:@"/"];
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle]);
 }
+
+#endif
 
 - (void)testBackendSelection {
     XCTAssertNil(LWBackendSwitch.applicationId);

@@ -6,6 +6,8 @@
 #import "LWBackendSwitch.h"
 #import "Macros.h"
 
+#if TARGET_OS_IOS
+
 /// Only the standard iPhone app may use production in either build configuration.
 static NSString *const kProductionBundle = @"work.layered.playable-ios";
 /// The scheme, host and mount path must match exactly.
@@ -14,6 +16,8 @@ static NSString *const kProductionServer = @"https://parse-server.podlive.eu/par
 static NSString *const kStagingBundle = @"work.layered.playable-ios.staging";
 /// Playable Test accepts only this exact endpoint, including the mount path.
 static NSString *const kStagingServer = @"https://parse-server-staging.podlive.eu/parse";
+
+#endif
 
 // The position in the Backends array, which carries staging first and production second.
 typedef NS_ENUM(NSInteger, LWBackendType) {
@@ -48,7 +52,7 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 + (BOOL)isStaging {
 #if TARGET_OS_IOS
     return [kStagingServer isEqual:self.serverUrl];
-#elif !TARGET_OS_IOS && (DEBUG || PODLIVE_STAGING)
+#elif (DEBUG || PODLIVE_STAGING)
     return YES;
 #else
     return NO;
@@ -63,6 +67,8 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     if (NSClassFromString(@"XCTestCase") || getenv("XCTestConfigurationFilePath") || getenv("XCInjectBundleInto")) return nil;
     return [NSBundle.mainBundle pathForResource:@"Parse" ofType:@"plist"];
 }
+
+#if TARGET_OS_IOS
 
 /**
  Validates the complete iPhone entry before exposing any field.
@@ -87,7 +93,7 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     return entry;
 }
 
-#if !TARGET_OS_IOS
+#else
 
 /**
  Reads the backend list in staging first order. Older files use the array as their root.
