@@ -139,7 +139,7 @@ FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldDescription;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldStreamUrl;
 /// Time of the latest change on the server. Only a LiveQuery event carries it under this key, as text.
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldUpdatedAt;
-/// Time of the latest broadcast. Absent for a podcast that was never on air.
+/// Time of the latest activity as the server records it. Can be absent.
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldLastActivityAt;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldState;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldStreamingBackend;
