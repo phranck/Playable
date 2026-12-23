@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		191000000000000000000001 /* PlayableLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 191000000000000000000002 /* PlayableLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		172000000000000000000001 /* PlayableNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 172000000000000000000002 /* PlayableNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		008000000000000000000023 /* LWPodcastCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000022 /* LWPodcastCard.m */; };
 		008000000000000000000024 /* LWPodcastCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000022 /* LWPodcastCard.m */; };
 		008000000000000000000025 /* LWPodcastCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 008000000000000000000022 /* LWPodcastCard.m */; };
@@ -225,6 +226,13 @@
 			remoteGlobalIDString = 191000000000000000000004;
 			remoteInfo = PlayableLiveActivity;
 		};
+		172000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FDF6427D1E5CC4870005EA72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 172000000000000000000004;
+			remoteInfo = PlayableNotificationService;
+		};
 		E07FDF5A1C563983AE2FEF8F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = FDF6427D1E5CC4870005EA72 /* Project object */;
@@ -242,6 +250,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				191000000000000000000001 /* PlayableLiveActivity.appex in Embed Foundation Extensions */,
+				172000000000000000000001 /* PlayableNotificationService.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -252,6 +261,8 @@
 		191000000000000000000002 /* PlayableLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlayableLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		191000000000000000000006 /* Playable.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Playable.xcconfig; sourceTree = "<group>"; };
 		191000000000000000000007 /* Playable.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Playable.entitlements; sourceTree = "<group>"; };
+		172000000000000000000002 /* PlayableNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlayableNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		172000000000000000000007 /* PlayableExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PlayableExtension.entitlements; sourceTree = "<group>"; };
 		008000000000000000000021 /* LWPodcastCard.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPodcastCard.h; sourceTree = "<group>"; };
 		008000000000000000000022 /* LWPodcastCard.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LWPodcastCard.m; sourceTree = "<group>"; };
 		008000000000000000000011 /* LWPodcastGrouping.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWPodcastGrouping.h; sourceTree = "<group>"; };
@@ -559,6 +570,37 @@
 			);
 			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
 		};
+		172000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 172000000000000000000004 /* PlayableNotificationService */;
+		};
+		172000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				NotificationSettings.swift,
+			);
+			target = FD888A6A30D9E662000F2225 /* Playable */;
+		};
+		172000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				CoverDownload.swift,
+				NotificationSettings.swift,
+				PendingDelivery.swift,
+				PushAnnouncement.swift,
+			);
+			target = FD888AA630D9EFF1000F2225 /* PlayableTests */;
+		};
+		172000000000000000000015 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Catalog/Localizable.xcstrings,
+			);
+			target = 172000000000000000000004 /* PlayableNotificationService */;
+		};
 		DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -601,6 +643,8 @@
 				Links/LWLiveAnnouncementPolicy.m,
 				Links/LWLocalAnnouncer.m,
 				Links/LWNotificationResponder.m,
+				Links/LWPushRegistration.m,
+				Links/NotificationSettingsMirror.swift,
 				LWApplicationSession.m,
 				LWSceneDelegate.m,
 				LiveActivity/CardQueue.swift,
@@ -636,13 +680,21 @@
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		191000000000000000000011 /* LiveActivity */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (191000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 191000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 191000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = LiveActivity; sourceTree = "<group>"; };
+		172000000000000000000011 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (172000000000000000000008 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000009 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000010 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = NotificationService; sourceTree = "<group>"; };
 		DC7F8F06F8C3454084E54E65 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
-		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
+		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000015 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
 		FD888AA830D9EFF1000F2225 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		191000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		172000000000000000000012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1172,9 +1224,11 @@
 				B3E88F2A6D1C4F17A0D95502 /* THIRD-PARTY-NOTICES.md */,
 				FD9A90782058637700B9A5BE /* .gitignore */,
 				191000000000000000000007 /* Playable.entitlements */,
+				172000000000000000000007 /* PlayableExtension.entitlements */,
 				191000000000000000000006 /* Playable.xcconfig */,
 				FD888A6C30D9E662000F2225 /* iOS */,
 				191000000000000000000011 /* LiveActivity */,
+				172000000000000000000011 /* NotificationService */,
 				FDF642AE1E5CC6300005EA72 /* Frameworks */,
 				FDF642861E5CC4870005EA72 /* Products */,
 				FD888A9730D9EB4F000F2225 /* Shared */,
@@ -1191,6 +1245,7 @@
 				CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */,
 				FD888A6B30D9E662000F2225 /* Playable.app */,
 				191000000000000000000002 /* PlayableLiveActivity.appex */,
+				172000000000000000000002 /* PlayableNotificationService.appex */,
 				FD888AA730D9EFF1000F2225 /* PlayableTests.xctest */,
 			);
 			name = Products;
@@ -1319,6 +1374,26 @@
 			productReference = 191000000000000000000002 /* PlayableLiveActivity.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		172000000000000000000004 /* PlayableNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 172000000000000000000017 /* Build configuration list for PBXNativeTarget "PlayableNotificationService" */;
+			buildPhases = (
+				172000000000000000000014 /* Sources */,
+				172000000000000000000012 /* Frameworks */,
+				172000000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				172000000000000000000011 /* NotificationService */,
+			);
+			name = PlayableNotificationService;
+			productName = PlayableNotificationService;
+			productReference = 172000000000000000000002 /* PlayableNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		B6AA36690EB69A87BFDC9FF1 /* PodliveTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8677E422D6182F953F3C6193 /* Build configuration list for PBXNativeTarget "PodliveTests" */;
@@ -1374,6 +1449,7 @@
 			);
 			dependencies = (
 				191000000000000000000018 /* PBXTargetDependency */,
+				172000000000000000000018 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				FD888A6C30D9E662000F2225 /* iOS */,
@@ -1425,6 +1501,9 @@
 					191000000000000000000004 = {
 						CreatedOnToolsVersion = 27.0;
 					};
+					172000000000000000000004 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 					FD4BF7E01EDC1E9B00BC15E9 = {
 						ProvisioningStyle = Automatic;
 						SystemCapabilities = {
@@ -1466,6 +1545,7 @@
 				B6AA36690EB69A87BFDC9FF1 /* PodliveTests */,
 				FD888A6A30D9E662000F2225 /* Playable */,
 				191000000000000000000004 /* PlayableLiveActivity */,
+				172000000000000000000004 /* PlayableNotificationService */,
 				FD888AA630D9EFF1000F2225 /* PlayableTests */,
 			);
 		};
@@ -1473,6 +1553,13 @@
 
 /* Begin PBXResourcesBuildPhase section */
 		191000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		172000000000000000000013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1535,6 +1622,13 @@
 
 /* Begin PBXSourcesBuildPhase section */
 		191000000000000000000014 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		172000000000000000000014 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1754,6 +1848,11 @@
 			isa = PBXTargetDependency;
 			target = 191000000000000000000004 /* PlayableLiveActivity */;
 			targetProxy = 191000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		172000000000000000000018 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 172000000000000000000004 /* PlayableNotificationService */;
+			targetProxy = 172000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -2255,6 +2354,7 @@
 			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(PLAYABLE_EXTENSION_ENTITLEMENTS)";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -2285,6 +2385,7 @@
 			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(PLAYABLE_EXTENSION_ENTITLEMENTS)";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -2301,6 +2402,70 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).LiveActivity";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		172000000000000000000019 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(PLAYABLE_EXTENSION_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Playable;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).NotificationService";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		172000000000000000000020 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 191000000000000000000006 /* Playable.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(PLAYABLE_EXTENSION_ENTITLEMENTS)";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Playable;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).NotificationService";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -2363,6 +2528,15 @@
 			buildConfigurations = (
 				191000000000000000000019 /* Debug */,
 				191000000000000000000020 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		172000000000000000000017 /* Build configuration list for PBXNativeTarget "PlayableNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				172000000000000000000019 /* Debug */,
+				172000000000000000000020 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

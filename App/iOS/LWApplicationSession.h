@@ -34,6 +34,11 @@ NS_ASSUME_NONNULL_BEGIN
  @param display Identity of the scene delegate. Repeated transitions have no effect.
  */
 - (void)setVisible:(BOOL)visible forDisplay:(NSObject *)display;
+/**
+ Passes on a device token. Without a backend it is ignored.
+ @param token Token from the application delegate.
+ */
+- (void)receiveDeviceToken:(NSData *)token;
 /// Refreshes the visible catalog after a manual retry or session recovery.
 - (void)refreshCatalog;
 @end

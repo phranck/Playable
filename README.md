@@ -20,7 +20,7 @@ This repository contains two apps in one Xcode project. **Playable** runs on iPh
 - **Favorites.** You can follow podcasts as a guest or with an account.
 - **Search.** It covers the names and creators of the whole catalog.
 - **AirPlay groups.** One broadcast can play on several speakers. Each speaker has its own volume, and a group slider moves them together.
-- **Announcements.** The app can tell you when a podcast you follow goes live.
+- **Announcements.** The app can tell you when a podcast you follow goes live, even while it is closed.
 - **Volume.** The app can use one level for all podcasts or remember a level for each.
 
 Playable for iPhone also has these features:
@@ -81,9 +81,19 @@ Scripts/install-staging-build.sh
 
 **A Release build of Podlive from Xcode talks to the production server.** Use the script to try something out.
 
-### Show the cover in the Live Activity
+### Sign with another developer account
 
-The Live Activity gets the cover through the App Group `group.<bundle identifier>`, which the app and its extension share. To sign with a developer account that does not have this group, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The card then shows a placeholder instead of the cover.
+Playable needs three identifiers in the developer account:
+
+| Identifier | Capabilities |
+| --- | --- |
+| `<bundle identifier>` | App Groups, Push Notifications |
+| `<bundle identifier>.LiveActivity` | App Groups |
+| `<bundle identifier>.NotificationService` | App Groups |
+
+The App Group is `group.<bundle identifier>`. Through it, the Live Activity gets the cover, and the notifications get the language and the sound chosen in the app. The server also needs a push key for each bundle identifier.
+
+To sign with a developer account that has neither the group nor push notifications, set `PLAYABLE_ENTITLEMENTS` in `App/Playable.xcconfig` to an empty value. The Live Activity then shows a placeholder instead of the cover. Podcasts you follow are announced only while the app is open, because the server cannot reach it.
 
 ## Run the tests
 
@@ -107,6 +117,7 @@ xcodebuild test -project App/Podlive.xcodeproj -scheme Playable -destination 'pl
 | `App/Shared` | Code and app icon that both apps use |
 | `App/iOS` | Playable for iPhone and CarPlay |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
+| `App/NotificationService` | Adds the cover to push notifications of Playable and applies the language and sound chosen in the app |
 | `App/macOS` | Podlive for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |

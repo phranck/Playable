@@ -1,4 +1,5 @@
 #import <UserNotifications/UserNotifications.h>
+#import "LWAudioSettingsPreferences.h"
 
 NS_ASSUME_NONNULL_BEGIN
 @class LWChannelManager, LWLiveAnnouncementPolicy, LWPodcastFavorites, LWUserManager;
@@ -45,6 +46,15 @@ NS_ASSUME_NONNULL_BEGIN
                       favorites:(LWPodcastFavorites *)favorites policy:(LWLiveAnnouncementPolicy *)policy
                          center:(id<LWNotificationRequesting>)center;
 - (instancetype)init NS_UNAVAILABLE;
+/// Called on the main thread after the listener has answered the question for permission.
+@property (nonatomic, copy, nullable) dispatch_block_t didAnswerPermission;
+/**
+ Decides how a push that arrived in the open app is shown, so that no phase of a broadcast is announced twice.
+ @param state Name of the new state as the backend sends it.
+ @param identifier Registration that went on air.
+ @returns `LWAudioAnnouncementNone` if this phase was already announced or running.
+ */
+- (LWAudioAnnouncement)announcementForPushedState:(NSString *)state identifier:(NSString *)identifier;
 /// Takes the next loaded catalog as a new starting point. Call it when the app becomes visible.
 - (void)awaitCatalog;
 /// Announces nothing until `awaitCatalog`. Call it when the app is hidden, because playback keeps the catalog connected.

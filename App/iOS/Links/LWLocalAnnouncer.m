@@ -51,7 +51,16 @@ static NSString *const LWAnnouncementIdentifierFormat = @"live-%@-%ld";
     if (self.asked) return;
     self.asked = YES;
     [self.center requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
-                               completionHandler:^(BOOL granted, NSError *error) {}];
+                               completionHandler:^(BOOL granted, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.didAnswerPermission) self.didAnswerPermission();
+        });
+    }];
+}
+
+- (LWAudioAnnouncement)announcementForPushedState:(NSString *)state identifier:(NSString *)identifier {
+    return [self.policy announcementForState:[LWChannel channelStateForStateString:state] identifier:identifier
+                                      source:LWAnnouncementSourcePush];
 }
 
 - (void)awaitCatalog {

@@ -21,6 +21,9 @@ typedef NS_ENUM(NSInteger, LWAudioAnnouncement) {
     LWAudioAnnouncementWithSound
 };
 
+/// A saved mode changed. The notification object is the injected defaults store.
+FOUNDATION_EXPORT NSNotificationName const LWAudioAnnouncementModeDidChangeNotification;
+
 /// Immutable bundle identity. Both scopes use the same catalog and default to Lyra.
 @interface LWAudioSettingsSound : NSObject
 /// Proper name in every language.

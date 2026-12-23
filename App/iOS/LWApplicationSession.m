@@ -5,8 +5,10 @@
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWLivePlayer+NowPlaying.h"
 #import "LWLocalAnnouncer.h"
+#import "LWNotificationResponder.h"
 #import "LWNowPlaying.h"
 #import "LWPreshowActivity.h"
+#import "LWPushRegistration.h"
 #import "LWUserManager.h"
 #import "PFUser+Podlive.h"
 #import "Macros.h"
@@ -27,6 +29,10 @@
     LWPreshowActivity *_preshowActivity;
     /// Announces broadcasts for a configured app. Isolated sessions never reach the notification center.
     LWLocalAnnouncer *_announcer;
+    /// Registers a configured app for pushes. Isolated sessions never reach the push service.
+    LWPushRegistration *_pushRegistration;
+    /// Keeps the notification extension's copy of the settings current, `nil` without an App Group.
+    LWNotificationSettingsMirror *_settingsMirror;
     /// A car-only launch never creates account forms or touches the phone's session adapter.
     LWAccountSession *_accountSession;
 }
@@ -55,7 +61,22 @@ LW_SINGLETON(sharedSession)
     _announcer = [[LWLocalAnnouncer alloc] initWithCatalog:catalog userManager:users favorites:_favorites
                                                     policy:[[LWLiveAnnouncementPolicy alloc] initWithPreferences:preferences]
                                                     center:UNUserNotificationCenter.currentNotificationCenter];
+    LWNotificationResponder.sharedResponder.announcer = _announcer;
+    LWPushRegistration *registration = [[LWPushRegistration alloc] initWithUsers:users defaults:NSUserDefaults.standardUserDefaults
+                                                                     application:UIApplication.sharedApplication
+                                                                   authorization:^(void (^completion)(UNAuthorizationStatus)) {
+        [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+            completion(settings.authorizationStatus);
+        }];
+    }];
+    _pushRegistration = registration;
+    _announcer.didAnswerPermission = ^{ [registration update]; };
+    _settingsMirror = [LWNotificationSettingsMirror mirrorWithDefaults:NSUserDefaults.standardUserDefaults];
     return self;
+}
+
+- (void)receiveDeviceToken:(NSData *)token {
+    [_pushRegistration receiveDeviceToken:token];
 }
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog userManager:(LWUserManager *)users
@@ -99,6 +120,8 @@ LW_SINGLETON(sharedSession)
     if (_displays.count == 1) {
         [_announcer awaitCatalog];
         [_preshowActivity awaitCatalog];
+        /// The listener can have changed the permission in the system's settings meanwhile.
+        [_pushRegistration update];
     }
     if (_preparing || self.users.isRecoveringSession) return;
     if (self.users.sessionRecoveryError) {

@@ -46,6 +46,11 @@ static NSString *LWAnonymousID(PFUser *user) {
 }
 #endif
 
+#if TARGET_OS_IOS
+/// Field of the installation that the backend sends pushes to.
+static NSString *const LWDeviceTokenKey = @"deviceToken";
+#endif
+
 @interface LWUserManager ()
 @property id notificationObserver;
 @property (nonatomic, readwrite, getter=isRecoveringSession) BOOL recoveringSession;
@@ -56,6 +61,10 @@ static NSString *LWAnonymousID(PFUser *user) {
 @property (nonatomic, strong) NSMutableArray<LWSessionOperation> *sessionOperations;
 /// Only explicit installation updates need a write. Ordinary foreground preparation leaves push state alone.
 @property (nonatomic, weak) PFUser *installationListener;
+/// Token waiting for a confirmed save, empty to remove the stored one. Every installation save includes it.
+@property (nonatomic, copy) NSString *unsavedDeviceToken;
+/// Last value the backend confirmed in this launch. The local installation can be ahead of the backend.
+@property (nonatomic, copy) NSString *savedDeviceToken;
 /// Original guest while the save is pending and until observers adopt a confirmed replacement.
 @property (nonatomic, weak) PFUser *localGuest;
 /// Only the active instance is guaranteed to expose its linked providers. Clear the ID at completion.
@@ -334,10 +343,45 @@ LW_SINGLETON(sharedManager)
         self.installationListener = installation ? nil : listener;
         installation[kUserKeyPath] = [self installationUserReferenceWithID:listener.objectId];
     }
+    NSString *token = self.unsavedDeviceToken;
+    if (token) installation[LWDeviceTokenKey] = token;
     [installation saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+        /// A newer token can have replaced this one while the save was running.
+        if (succeeded && !error && token && [token isEqualToString:self.unsavedDeviceToken]) {
+            self.savedDeviceToken = token;
+            self.unsavedDeviceToken = nil;
+        }
         // Retry only for the same listener on the next foreground transition.
         if ((!succeeded || error) && listener && listener == self.currentUser) self.installationListener = listener;
     }];
+}
+
+- (void)storeDeviceToken:(NSString *)token {
+    [self performSessionOperation:^(dispatch_block_t done) {
+        [self saveDeviceToken:token];
+        done();
+    }];
+}
+
+/**
+ Saves a token together with the listener, because the backend finds the followers' devices through the listener.
+ @param token Hexadecimal token, or `nil` to remove it.
+ */
+- (void)saveDeviceToken:(NSString *)token {
+    /// Parse Server 4.5 rejects a deleted token as an invalid query. It accepts an empty one and never sends to it.
+    NSString *value = token ?: @"";
+    if ([value isEqualToString:self.savedDeviceToken]) return;
+    if (!token && !self.currentInstallation[LWDeviceTokenKey]) {
+        self.unsavedDeviceToken = nil;
+        return;
+    }
+    self.savedDeviceToken = nil;
+    self.unsavedDeviceToken = value;
+    PFUser *listener = self.currentUser;
+    BOOL confirmed = listener.objectId.length > 0;
+    /// A guest without an ID is attached after its first save.
+    if (listener && !confirmed) self.installationListener = listener;
+    [self persistInstallationForListener:confirmed ? listener : nil];
 }
 
 /**

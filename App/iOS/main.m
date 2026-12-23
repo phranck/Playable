@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "LWApplicationSession.h"
 #import "LWNotificationResponder.h"
+#import "Macros.h"
 #import "Playable-Swift.h"
 
 /// UIKit uses the scene configuration in `Info.plist` to create the iPhone window.
@@ -20,6 +21,24 @@
     UNUserNotificationCenter.currentNotificationCenter.delegate = LWNotificationResponder.sharedResponder;
     [LWPreshowActivityCenter prepareListening:^{ (void)LWApplicationSession.sharedSession; }];
     return YES;
+}
+
+/**
+ Passes on the token that only a configured session requests.
+ @param application The running app.
+ @param deviceToken Current token of this device.
+ */
+- (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
+    [LWApplicationSession.sharedSession receiveDeviceToken:deviceToken];
+}
+
+/**
+ Records a failed registration. The next return to the foreground tries again.
+ @param application The running app.
+ @param error Reason, such as a missing push entitlement.
+ */
+- (void)application:(UIApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
+    LWLogError(@"could not register for remote notifications: %@", error.localizedDescription);
 }
 @end
 

@@ -106,10 +106,12 @@
 + (UNNotificationContent *)contentForChannel:(LWChannel *)channel state:(LWChannelState)state mode:(LWAudioAnnouncement)mode {
     BOOL live = state == LWChannelStateLive;
     UNMutableNotificationContent *content = UNMutableNotificationContent.new;
-    content.title = live ? NSLocalizedStringFromTable(@"New Live Stream", @"Links", @"Title of an announcement")
-                         : NSLocalizedStringFromTable(@"New Preshow", @"Links", @"Title of an announcement");
-    NSString *format = live ? NSLocalizedStringFromTable(@"'%@' has started live stream.", @"Links", @"Text of an announcement")
-                            : NSLocalizedStringFromTable(@"'%@' has started preshow.", @"Links", @"Text of an announcement");
+    /// The backend names the same keys in its pushes, for which iOS searches the default table.
+    NSBundle *bundle = [NSBundle bundleForClass:self];
+    content.title = live ? NSLocalizedStringFromTableInBundle(@"channel_state_title_live", nil, bundle, @"Title of an announcement")
+                         : NSLocalizedStringFromTableInBundle(@"channel_state_title_preshow", nil, bundle, @"Title of an announcement");
+    NSString *format = live ? NSLocalizedStringFromTableInBundle(@"channel_state_message_live", nil, bundle, @"Text of an announcement")
+                            : NSLocalizedStringFromTableInBundle(@"channel_state_message_preshow", nil, bundle, @"Text of an announcement");
     content.body = [NSString stringWithFormat:format, channel.podcastTitle];
     /// The same shape as the backend's payload, so both are opened the same way.
     content.userInfo = @{kRemoteNotificationPayloadKey: @{kUserInfoChannelIdKey: channel.channelId}};

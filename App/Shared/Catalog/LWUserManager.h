@@ -65,6 +65,13 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
  @param operation Starts when the previous SDK operation has delivered its final callback.
  */
 - (void)performSessionOperation:(LWSessionOperation)operation;
+/**
+ Stores the token for pushes in the installation after all earlier session operations, together with the current
+ listener. A value the backend confirmed in this launch is not sent again. After a failed save, the next
+ installation save or the next call sends it.
+ @param token Hexadecimal token, or `nil` to stop the backend from sending to this device.
+ */
+- (void)storeDeviceToken:(nullable NSString *)token;
 
 /// The exact SDK owner, including a removed account available only for cleanup. Read within the queue.
 @property (nullable, nonatomic, readonly) PFUser *accountSessionUser;

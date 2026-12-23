@@ -57,10 +57,14 @@ xcodebuild -project "$work/App/Podlive.xcodeproj" -scheme Playable -configuratio
 # Check the actual signed product before offering it for installation.
 readonly app="$work/DerivedData/Build/Products/$build_configuration-iphoneos/Playable.app"
 codesign --verify --strict -R="identifier \"$identifier\"" "$app"
-# The extension carries its own identifier below the app's, and iOS installs it only with the same build number.
-readonly extension="$app/PlugIns/PlayableLiveActivity.appex"
-codesign --verify --strict -R="identifier \"$identifier.LiveActivity\"" "$extension"
-[[ $(plutil -extract CFBundleVersion raw "$extension/Info.plist") == "$build_number" ]]
+# Without this entitlement the app receives no pushes.
+codesign --verify --strict -R='entitlement["aps-environment"] exists' "$app"
+# Each extension carries its own identifier below the app's, and iOS installs it only with the same build number.
+for name in LiveActivity NotificationService; do
+    extension="$app/PlugIns/Playable$name.appex"
+    codesign --verify --strict -R="identifier \"$identifier.$name\"" "$extension"
+    [[ $(plutil -extract CFBundleVersion raw "$extension/Info.plist") == "$build_number" ]]
+done
 [[ $(plutil -extract CFBundleDisplayName raw "$app/Info.plist") == "$display_name" ]]
 [[ $(plutil -extract CFBundleVersion raw "$app/Info.plist") == "$build_number" ]]
 has_staging_endpoint "$app/Parse.plist"

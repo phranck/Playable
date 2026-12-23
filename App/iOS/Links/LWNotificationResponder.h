@@ -1,7 +1,7 @@
 #import <UserNotifications/UserNotifications.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWLinkRouter;
+@class LWLinkRouter, LWLocalAnnouncer;
 
 /**
  Shows notifications while the app is open and opens the selected ones, on the main thread.
@@ -14,6 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)sharedResponder;
 /// Route of the phone window used last. Setting it opens a selection that was waiting for a window.
 @property (nonatomic, weak, nullable) LWLinkRouter *links;
+/// Decides about broadcast pushes in the open app. Without it, they are shown like any other notification.
+@property (nonatomic, weak, nullable) LWLocalAnnouncer *announcer;
 /**
  Opens a selected notification once, however many callbacks deliver it.
  @param response Response from the notification center or from a connecting scene. Dismissals open nothing.

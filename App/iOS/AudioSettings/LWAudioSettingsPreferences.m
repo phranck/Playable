@@ -1,6 +1,8 @@
 #import "LWAudioSettingsPreferences.h"
 #import "../../Shared/Playback/LWNotificationSoundCatalog.h"
 
+NSNotificationName const LWAudioAnnouncementModeDidChangeNotification = @"LWAudioAnnouncementModeDidChangeNotification";
+
 /// The Mac keeps followed tones under the original single sound key.
 static NSString *const LWFollowedSoundKey = @"NotificationSound";
 /// Other podcasts have their own tone even when announcements are off.
@@ -91,6 +93,7 @@ static NSString *const LWOtherModeKey = @"OtherLiveAnnouncement";
 - (void)setMode:(LWAudioAnnouncement)mode forScope:(LWAudioScope)scope {
     if (![[self modesForScope:scope] containsObject:@(mode)]) return;
     [self.defaults setInteger:mode forKey:scope == LWAudioScopeFollowed ? LWFollowedModeKey : LWOtherModeKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWAudioAnnouncementModeDidChangeNotification object:self.defaults];
 }
 
 - (LWAudioSettingsSound *)soundForScope:(LWAudioScope)scope {
