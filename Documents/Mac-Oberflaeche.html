@@ -394,7 +394,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Rahmen</h3>
 <table><tbody>
 <tr><th>System</th><td>macOS 26 oder neuer</td></tr>
-<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei der Spracherkennung und der Trennung der Stimmen.</td></tr>
+<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei Spracherkennung, Trennung der Stimmen, Apple Intelligence, Übersetzung und Siri.</td></tr>
 <tr><th>Bedienelemente</th><td>Alle selbst gezeichnet, keine Standardknöpfe, keine Werkzeugleiste, kein Seitenbereich</td></tr>
 <tr><th>Texte</th><td>Deutsch und Englisch, sofort umschaltbar, während die Wiedergabe weiterläuft</td></tr>
 <tr><th>Umfang</th><td>Ausgelegt auf 37 Abos wie heute, geprüft mit 50 und mit 200</td></tr>
@@ -558,7 +558,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Wer im Regal steht</h3>
 <ol>
 <li>Alle abonnierten Podcasts, die gerade live sind</li>
-<li>Alle, die du mit „Ins Regal“ festgehalten hast</li>
+<li>Alle, die du mit „Ins Regal“ festgehalten hast. Sie bekommen <kbd>⌘4</kbd> bis <kbd>⌘9</kbd>, solange Ziffern frei sind.</li>
 <li>Alle mit neuen, ungehörten Folgen, die neuesten zuerst</li>
 </ol>
 <p>Bei 20 ist Schluss. Die Auswahl folgt dieser Reihenfolge, aufgestellt wird aber nach dem Alphabet, damit jeder Podcast seinen gewohnten Platz behält. Öffnest du einen Podcast, der nicht im Regal steht, steht er als Gast dort, bis du etwas anderes öffnest.</p>
@@ -611,7 +611,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><tbody>
 <tr><th>Cover</th><td>150 × 150, Rundung 16, Schatten 0 / 8 / 22 mit 20 % Schwarz</td></tr>
 <tr><th>Beschreibung</th><td>Aus dem Feed, höchstens drei Zeilen. Ein Klick zeigt sie ganz.</td></tr>
-<tr><th>Knöpfe</th><td>42 hoch, Rundung 21, Innenrand 20. Live kommen „Live hören“ und „Mitlesen“ dazu. Sonst „Abonniert“ und „Ins Regal“, bei fremden Podcasts nur „Abonnieren“.</td></tr>
+<tr><th>Knöpfe</th><td>42 hoch, Rundung 21, Innenrand 12, Schrift 14. Live kommen „Live hören“ und „Mitlesen“ dazu. Sonst „Abonniert“, „Ins Regal“ und „Ähnliche“, bei fremden Podcasts nur „Abonnieren“. Hältst du den Podcast fest, heißt der Knopf „Im Regal“, und daneben steht sein Kürzel, etwa „⌘4“.</td></tr>
+<tr><th>Kürzel ändern</th><td>Ein Klick auf „⌘4“ zeigt an derselben Stelle ⌘4 bis ⌘9. Gehört die gewählte Ziffer schon einem anderen, tauschen beide.</td></tr>
 </tbody></table>
 <h3>Folgenliste</h3>
 <ul>
@@ -647,6 +648,14 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h2>Stöbern</h2>
 <p>Hier findest du Neues, ohne einen Namen zu kennen. Du wählst ein Thema und verfeinerst einen Satz, der sagt, was du suchst.</p>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Stöbern vergrößern"><img loading="lazy" src="Bilder/stoebern.jpg" width="2080" height="1280" data-f="stoebern" data-d="dunkel-stoebern" alt="Stöbern"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Das Thema „Technik“ mit einem geöffneten Profil.</figcaption></figure>
+<h3>Drei Wege zu Neuem</h3>
+<p>Alle drei sind gleichwertig, und von jedem kommst du mit einem Klick zu den anderen.</p>
+<table><thead><tr><th>Weg</th><th>Wo er beginnt</th><th>Was du siehst</th></tr></thead><tbody>
+<tr><td>Thema</td><td>Ein Themenrücken beim Stöbern</td><td>Podcasts zum Thema, mit dem Satz verfeinert</td></tr>
+<tr><td>Leute</td><td>Ein Name im Profil oder in der Suche</td><td>„Alles mit Miriam Feld“, quer durch alle Themen</td></tr>
+<tr><td>Ähnliche</td><td>„Ähnliche“ in einem deiner Podcasts oder ein Name unter „Ähnlich“ im Profil</td><td>„Ähnlich wie CleanElectric“ mit bis zu 20 Podcasts. Was du schon abonniert hast, steht am Ende.</td></tr>
+</tbody></table>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Ähnliche Podcasts vergrößern"><img loading="lazy" src="Bilder/aehnliche.jpg" width="2080" height="1280" data-f="aehnliche" alt="Ähnliche Podcasts"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>„Ähnliche“ führt von einem eigenen Podcast direkt zu passenden neuen.</figcaption></figure>
 <h3>Der Satz</h3>
 <p>„Ich suche etwas über Technik, <strong>auf Deutsch</strong>, <strong>egal wo beliebt</strong>, <strong>egal wie lang</strong>, und zwar Podcasts, <strong>die noch laufen</strong>.“ Jedes unterstrichene Wort lässt sich anklicken und öffnet darunter seine Auswahl.</p>
 <table><thead><tr><th>Wort</th><th>Auswahl</th><th>Start</th></tr></thead><tbody>
@@ -671,10 +680,11 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 
 <section id="suche" data-i="search">
 <h2>Suche</h2>
-<p>Schreib einfach los, egal wo du gerade bist. Die Suche klappt auf und zeigt drei Gruppen.</p>
-<figure><div class="drawing" role="button" tabindex="0" aria-label="Suche vergrößern"><img loading="lazy" src="Bilder/suche.jpg" width="2080" height="1280" data-f="suche" alt="Suche"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Ein Wort, drei Arten von Treffern.</figcaption></figure>
+<p>Schreib einfach los, egal wo du gerade bist. Die Suche klappt auf und zeigt bis zu vier Gruppen.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Suche vergrößern"><img loading="lazy" src="Bilder/suche.jpg" width="2080" height="1280" data-f="suche" alt="Suche"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Ein Wort, vier Arten von Treffern.</figcaption></figure>
 <table><thead><tr><th>Gruppe</th><th>Durchsucht</th><th>Zeigt</th></tr></thead><tbody>
 <tr><td>Deine Podcasts</td><td>Namen, Leute und Folgentitel deiner Abos</td><td>Bis zu sechs Cover</td></tr>
+<tr><td>Leute</td><td>Personen und Autoren aus Feeds und Verzeichnis</td><td>Bis zu vier Namen. Ein Klick zeigt alle ihre Podcasts.</td></tr>
 <tr><td>Gesagt</td><td>Transkripte auf deinem Mac</td><td>Drei Stellen mit markiertem Wort und Zeit. Ein Klick spielt ab dort.</td></tr>
 <tr><td>Noch nicht abonniert</td><td>Das Verzeichnis in deinen Sprachen</td><td>Drei Podcasts mit „Abonnieren“</td></tr>
 </tbody></table>
@@ -764,6 +774,50 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 </ul>
 </section>
 
+<section id="intelligenz" data-i="overview">
+<h2>Apple Intelligence</h2>
+<p>Playable nutzt die Modelle, die Apple mit dem Mac liefert. Sie laufen auf dem Gerät, kosten nichts, brauchen kein Abo und haben kein Tageslimit.</p>
+<h3>Was es dir bringt</h3>
+<table><thead><tr><th>Funktion</th><th>Wo</th><th>Was passiert</th></tr></thead><tbody>
+<tr><td>1. Kurz gesagt</td><td>In der Folge, unter der Beschreibung</td><td>Drei Sätze zum Inhalt. Ein Klick auf einen Satz spielt die passende Stelle.</td></tr>
+<tr><td>2. Kapitel finden</td><td>Im Player unter „Kapitel“, wenn der Podcast keine mitliefert</td><td>Playable teilt das Gespräch nach Themen und gibt jedem Teil einen Namen.</td></tr>
+<tr><td>3. Was war los?</td><td>Im Mitlesen, wenn du mindestens fünf Minuten pausiert oder den Ton aus hattest</td><td>Drei Sätze zu dem, was seitdem gesagt wurde, danach weiter mit der Sendung.</td></tr>
+<tr><td>4. Frag die Folge</td><td>In der Folge, neben „Kurz gesagt“</td><td>„Wann ging es um Wärmepumpen?“ bringt eine kurze Antwort und bis zu drei Stellen zum Anspielen.</td></tr>
+<tr><td>5. In eigenen Worten stöbern</td><td>Beim Stöbern, am Ende des Satzes</td><td>„Etwas Lustiges über Fußball, höchstens eine halbe Stunde“ stellt Thema, Länge und Sprache ein. Jeden Teil kannst du danach ändern.</td></tr>
+<tr><td>6. Übersetzt mitlesen</td><td>Im Mitlesen, neben den Stimmen</td><td>Unter jedem Absatz steht die Übersetzung in deiner Sprache.</td></tr>
+<tr><td>7. Namen vorschlagen</td><td>Bei „Wer ist das?“</td><td>Sagt jemand „Ich bin Miriam“, steht dieser Name als erster Vorschlag da. Du bestätigst ihn.</td></tr>
+<tr><td>8. Siri, Kurzbefehle, Spotlight</td><td>Außerhalb von Playable</td><td>„Was ist gerade live?“, „Spiel die neue Folge von CleanElectric“ und deine Podcasts als Treffer in Spotlight.</td></tr>
+</tbody></table>
+<h3>Regeln</h3>
+<ul>
+<li>Es rechnet nur, wenn du klickst, fragst oder tippst. Das Ergebnis bleibt gespeichert.</li>
+<li>Über erzeugtem Text steht klein „Vom Mac zusammengefasst“. Kapitel tragen „Vom Mac gefunden“.</li>
+<li>Jede Aussage führt zu ihrer Stelle im Gespräch. Findet Playable keine, zeigt es die Aussage nicht.</li>
+<li>Was der Podcast selbst liefert, hat Vorrang: eigene Kapitel, eigene Texte, eigene Transkripte.</li>
+<li>1 bis 4, 6 und 7 brauchen ein Transkript. Fehlt es, heißt der Knopf „Erst mitschreiben“.</li>
+<li>Kann ein Mac etwas nicht, fehlt der Knopf. Alles andere funktioniert ohne diese Modelle.</li>
+<li>Lädt macOS das Modell noch, steht am Knopf „Gleich bereit“.</li>
+</ul>
+<h3>Technik</h3>
+<table><thead><tr><th>Baustein von Apple</th><th>Für</th><th>Braucht</th></tr></thead><tbody>
+<tr><td><code>FoundationModels</code></td><td>1 bis 5 und 7</td><td>macOS 26 und einen Mac mit Apple-Chip, der Apple Intelligence unterstützt. Deutsch und Englisch sind dabei.</td></tr>
+<tr><td><code>Translation</code></td><td>6</td><td>macOS 26. Die Sprachen lädt macOS einmal.</td></tr>
+<tr><td><code>AppIntents</code> und <code>CoreSpotlight</code></td><td>8</td><td>macOS 26. Freier formulierte Wünsche an Siri ab macOS 27.</td></tr>
+</tbody></table>
+<ul>
+<li>Das Modell fasst je nach Mac nur 4.000 oder 8.000 Textbausteine auf einmal. Lange Gespräche gehen deshalb in Abschnitten von rund fünf Minuten hinein, danach fasst es die Ergebnisse zusammen.</li>
+<li>Beim Stöbern darf das Modell nur aus den 17 Themen und den vorhandenen Sprachen, Ländern und Längen wählen. Die Podcasts selbst kommen immer aus dem Verzeichnis.</li>
+<li>Auf dem iPhone und iPad gelten dieselben Bausteine, ab iPhone 15 Pro und iPad mit M1. Ältere Geräte zeigen die Knöpfe nicht.</li>
+</ul>
+<h3>Was Playable nicht macht</h3>
+<ul>
+<li><strong>Apples Modell auf Servern:</strong> Es hat ein Tageslimit, das nur ein iCloud+-Abo erhöht.</li>
+<li><strong>Dienste anderer Anbieter:</strong> Sie kosten Geld, und Gespräche würden den Mac verlassen.</li>
+<li><strong>Erzeugte Cover oder Stimmen:</strong> Podcasts klingen und sehen aus, wie ihre Macher sie wollten.</li>
+</ul>
+<aside>Noch nicht ausprobiert: Wie gut die deutschen Sätze, Kapitelnamen und Antworten sind, zeigt erst ein Versuch mit echten Folgen. Was dabei nicht überzeugt, fliegt wieder raus.</aside>
+</section>
+
 <section id="einstellungen" data-i="settings">
 <h2>Einstellungen</h2>
 <p>Die Einstellungen klappen links im Regal auf. Jede Änderung wirkt sofort.</p>
@@ -814,7 +868,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Überall</h3>
 <table><thead><tr><th>Taste</th><th>Wirkung</th></tr></thead><tbody>
 <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td><td>Heute, Alle Podcasts, Stöbern</td></tr>
-<tr><td><kbd>⌘4</kbd> bis <kbd>⌘9</kbd></td><td>Die ersten sechs Podcasts im Regal</td></tr>
+<tr><td><kbd>⌘4</kbd> bis <kbd>⌘9</kbd></td><td>Sechs Podcasts, die im Regal bleiben. Jeder behält seine Ziffer.</td></tr>
 <tr><td><kbd>⌘←</kbd> <kbd>⌘→</kbd></td><td>Ein Rücken weiter nach links oder rechts</td></tr>
 <tr><td><kbd>⌘F</kbd> oder einfach tippen</td><td>Suchen</td></tr>
 <tr><td><kbd>⌘P</kbd></td><td>Player groß oder klein</td></tr>
@@ -826,6 +880,15 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td><kbd>Esc</kbd></td><td>Schließt genau eine Ebene</td></tr>
 <tr><td><kbd>⌘W</kbd> <kbd>⌘M</kbd> <kbd>⌘H</kbd> <kbd>⌘Q</kbd></td><td>Wie in jeder Mac-App</td></tr>
 </tbody></table>
+<h3>Feste Ziffern</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Ziffer ändern vergrößern"><img loading="lazy" src="Bilder/ziffer.jpg" width="2080" height="1280" data-f="ziffer" alt="Ziffer ändern"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Ziffer änderst du dort, wo sie steht: im Kopf des Podcasts.</figcaption></figure>
+<ul>
+<li>Hältst du einen Podcast mit „Ins Regal“ fest, bekommt er die niedrigste freie Ziffer.</li>
+<li>Seine Ziffer bleibt, egal wer live geht oder neue Folgen hat.</li>
+<li>Nimmst du ihn aus dem Regal, wird die Ziffer frei. Der erste festgehaltene Podcast ohne Ziffer rückt nach, alle anderen behalten ihre.</li>
+<li>Andere Podcasts erreichst du mit den Pfeilen oder indem du ihren Namen tippst.</li>
+<li>Die Ziffern liegen mit dem Regal in deiner privaten iCloud und gelten auch auf dem iPad.</li>
+</ul>
 <h3>Je nachdem, was offen ist</h3>
 <table><thead><tr><th>Ort</th><th>Ziffern mit ⌘</th><th>Pfeile</th><th>Enter</th></tr></thead><tbody>
 <tr><td>Heute</td><td>wie überall</td><td>hoch, runter: Zeile</td><td>öffnet oder spielt</td></tr>
@@ -1024,6 +1087,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Verzeichnis</td><td>gewählte Sprachen</td><td>öffentliche iCloud-Datenbank von Playable</td></tr>
 <tr><td>Geladene Folgen</td><td>ja, Ort im Bereich der App</td><td>nirgends</td></tr>
 <tr><td>Transkripte</td><td>ja</td><td>nirgends</td></tr>
+<tr><td>Zusammenfassungen, gefundene Kapitel, Übersetzungen</td><td>ja, bis das Transkript gelöscht wird</td><td>nirgends</td></tr>
 <tr><td>Namen und Merkmale der Stimmen</td><td>ja, verschlüsselt mit einem Schlüssel aus dem Schlüsselbund</td><td>nirgends</td></tr>
 </tbody></table>
 <ul>
@@ -1036,7 +1100,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><tbody>
 <tr><th>Text</th><td>Apples <code>SpeechTranscriber</code>, ab macOS 26</td></tr>
 <tr><th>Stimmen trennen</th><td>FluidAudio, ebenfalls direkt auf dem Mac</td></tr>
-<tr><th>Im Versuch gemessen</th><td>99 % der Zeilen bei der richtigen Stimme, etwa 9 % abweichende Wörter, etwa 1 Sekunde Verzug</td></tr>
+<tr><th>Im Versuch gemessen</th><td>Freak Show 316 mit drei Stimmen und 4,6 Stunden, verarbeitet wie eine Live-Sendung: 99 % der Zeilen bei der richtigen Stimme, etwa 9 % abweichende Wörter, etwa 1 Sekunde Verzug</td></tr>
 <tr><th>Noch zu messen</th><td>Stromverbrauch, Wärme und ein echter Stream von Studio Link</td></tr>
 <tr><th>Fertige Transkripte</th><td>Liefert der Feed eines mit, nutzt Playable dieses und rechnet nicht selbst</td></tr>
 <tr><th>Neue Folgen</th><td>Sobald die Sprachmodelle geladen sind. Sie entstehen nur am Netzteil und nacheinander, nie während einer Live-Sendung mit Mitlesen</td></tr>
@@ -1058,7 +1122,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td><code>LWUndoBar</code></td><td>Die Meldung unten mit „Rückgängig“</td></tr>
 <tr><td><code>LWDirectory</code></td><td>Katalog laden, filtern, suchen, ähnliche finden</td></tr>
 <tr><td><code>LWFeedReader</code></td><td>Feeds lesen und Folgen speichern</td></tr>
-<tr><td><code>LWTranscript</code></td><td>Text und Stimmen, dahinter der kleine Teil in Swift</td></tr>
+<tr><td><code>LWTranscript</code></td><td>Text und Stimmen, dahinter ein kleiner Teil in Swift</td></tr>
+<tr><td><code>LWIntelligence</code></td><td>Zusammenfassen, Kapitel, Fragen, Wünsche und Übersetzung. In Swift, weil Apple es nur dort anbietet. Meldet auch, was dieser Mac kann.</td></tr>
 </tbody></table>
 <h3>Was bleibt</h3>
 <p><code>LWPlaybackSession</code>, <code>LWNowPlaying</code>, <code>LWChannelManager</code>, <code>LWUserManager</code>, <code>LWPodcastGrouping</code>, <code>LWImageCache</code>, alles unter <code>Announcements</code> und die AirPlay-Ausgabe. Verzeichnis, Feeds, Farben, Breiten und Zustand kommen nach <code>App/Shared</code>, damit iPad und iPhone sie mitbenutzen.</p>
@@ -1104,7 +1169,9 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>8. Stöbern</td><td>Themen, Satz, Profile, Ähnlich, Kostprobe, erster Start mit Vorschlägen</td><td>7</td></tr>
 <tr><td>9. Mitlesen</td><td>Text und Stimmen, dann Namen, dann Bilder</td><td>2, 6</td></tr>
 <tr><td>10. Suche im Gesagten</td><td>Transkripte für Folgen und ihre Treffer</td><td>9</td></tr>
-<tr><td>11. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
+<tr><td>11. Siri, Kurzbefehle, Spotlight</td><td>Abfragen und Abspielen von außen</td><td>6</td></tr>
+<tr><td>12. Apple Intelligence</td><td>Erst Versuch mit echten Folgen, dann Kurz gesagt und Kapitel, danach der Rest</td><td>8, 9</td></tr>
+<tr><td>13. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
 </tbody></table>
 </section>
 
@@ -1135,20 +1202,14 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <label><input type="checkbox">Bei 1080 × 680, 1480 × 900 und im Vollbild passt alles.</label>
 <label><input type="checkbox">Deutsch und Englisch passen, und der Wechsel unterbricht den Ton nicht.</label>
 <label><input type="checkbox">Mit „Bewegung reduzieren“ und „Kontrast erhöhen“ bleibt alles verständlich.</label>
-<label><input type="checkbox">Kein Ton und keine Stimme verlässt den Mac.</label>
+<label><input type="checkbox">Kein Ton, keine Stimme und kein mitgeschriebener Text verlässt den Mac.</label>
 <div><output aria-live="polite"></output><button type="reset">Zurücksetzen</button></div>
 </form>
 </section>
 
 <section id="offen" data-i="interaction">
 <h2>Noch offen</h2>
-<p>Drei Fragen brauchen deine Antwort, der Rest klärt sich beim Bauen.</p>
-<h3>Deine Entscheidung</h3>
-<ol>
-<li><strong>Passt ⌘P für den Player?</strong> In vielen Apps druckt es, in Playable gibt es nichts zu drucken. Der Plan geht von Ja aus.</li>
-<li><strong>Sollen ⌘4 bis ⌘9 fest vergeben sein?</strong> Dann behält jeder Podcast seine Ziffer, auch wenn andere live gehen. Ich empfehle das. Gezeichnet ist die Reihenfolge im Regal.</li>
-<li><strong>Wie stöberst du am liebsten?</strong> Nach Thema, nach Leuten oder über ähnliche Podcasts. Danach richtet sich, was beim Stöbern zuerst kommt.</li>
-</ol>
+<p>Alle Entscheidungen zur Oberfläche sind getroffen. Diese Punkte klären sich vor der Veröffentlichung oder beim Bauen.</p>
 <h3>Vor der Veröffentlichung</h3>
 <ul>
 <li>Podcast Index bestätigt kurz, dass Playable den wöchentlichen Auszug weitergeben darf.</li>
@@ -1158,6 +1219,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <ul>
 <li>Strom und Wärme beim Mitlesen über zwei Stunden</li>
 <li>Mitlesen bei einem echten Stream von Studio Link</li>
+<li>Qualität und Dauer der Zusammenfassungen, Kapitel und Antworten auf Deutsch, auf einem Mac mit M1 und einem neueren</li>
 <li>Berechnete Farben für alle 37 Cover</li>
 <li>Die vier Zielwerte aus „Aufbau im Code“</li>
 </ul>
@@ -1177,7 +1239,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 "use strict";
 const $=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
 const node=(t,l,p)=>{const n=document.createElement(t);n.textContent=l;p?.append(n);return n};
-const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
+const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
 const dark=$("#dunkel"),src=f=>`Bilder/${f}.jpg`;
 const pick=(f,d)=>dark.checked&&d?d:f;
 // Navigation
