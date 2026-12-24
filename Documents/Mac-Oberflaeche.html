@@ -1600,9 +1600,15 @@ let active,target=null,rest;
 // Ein Klick in der Seitenleiste scrollt sichtbar hin. Bis die Seite steht, bleibt die angeklickte Zeile markiert.
 function mark(c){if(c===active)return;active?.removeAttribute("aria-current");active=c;c.setAttribute("aria-current","location");reveal(c,nav)}
 const settle=()=>{clearTimeout(rest);rest=setTimeout(()=>{target=null;position()},200)};
+// Fährt sanft an und läuft aus, bei weiten Wegen etwas länger. Das Ziel bestimmt der Browser, darum kurz hin und zurück, bevor er zeichnet.
+let ride=0;
+function glide(s){cancelAnimationFrame(ride);const from=scrollY;s.scrollIntoView({behavior:"instant",block:"start"});const way=scrollY-from;
+ if(!way||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+ scrollTo({top:from,behavior:"instant"});const time=Math.min(1200,500+Math.abs(way)/20);let start;
+ const step=now=>{start??=now;const t=Math.min(1,(now-start)/time),e=t<.5?4*t**3:1-(2-2*t)**3/2;scrollTo({top:from+way*e,behavior:"instant"});if(t<1)ride=requestAnimationFrame(step)};ride=requestAnimationFrame(step)}
 links.forEach((a,i)=>a.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();target=a;mark(a);
- chapters[i].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});settle();try{history.pushState(null,"",a.hash)}catch{}}));
-for(const t of ["wheel","touchstart","keydown"])addEventListener(t,()=>{target=null},{passive:true});
+ glide(chapters[i]);settle();try{history.pushState(null,"",a.hash)}catch{}}));
+for(const t of ["wheel","touchstart","keydown"])addEventListener(t,()=>{target=null;cancelAnimationFrame(ride)},{passive:true});
 function position(){const max=document.documentElement.scrollHeight-innerHeight;$(".progress").style.width=100*scrollY/Math.max(1,max)+"%";
  const c=max>0&&scrollY>=max-1?links.at(-1):links[chapters.findLastIndex(s=>s.getBoundingClientRect().top<=104)]||links[0];
  if(!target)mark(c)}
