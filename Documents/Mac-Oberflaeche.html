@@ -365,7 +365,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 </div>
 </div>
 <h2>Ein Regal voller Podcasts</h2>
-<p class="lead">Jeder Podcast ist ein farbiger Rücken in einem Regal. Ein Klick klappt ihn an Ort und Stelle auf. Es gibt keine Seitenleiste, keinen Zurück-Knopf und kein zweites Fenster.</p>
+<p class="lead">Jeder Podcast ist ein Buch in einem Regal. Ein Klick zieht es heraus und stellt es mit dem Deckel nach vorn hin. Es gibt keine Seitenleiste, keinen Zurück-Button und kein zweites Fenster.</p>
 <div class="inspect">
 <div class="segments" role="group" aria-label="Ansicht wählen">
 <button data-show="regal">Regal</button>
@@ -382,9 +382,10 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h2>Grundsätze</h2>
 <p>Diese Sätze entscheiden, wenn eine Stelle im Plan eine Frage offen lässt.</p>
 <ul>
-<li><strong>Aufklappen statt wechseln.</strong> Was du öffnest, wächst aus der Stelle heraus, die du angeklickt hast. Alles andere rückt zusammen und bleibt sichtbar.</li>
-<li><strong>Live fällt zuerst auf.</strong> Wer gerade sendet, bekommt einen breiteren Rücken, bewegte Balken und einen eigenen Knopf zum Hören.</li>
+<li><strong>Aufklappen statt wechseln.</strong> Was du öffnest, kommt aus der Stelle heraus, die du angeklickt hast. Das Regal bleibt dahinter sichtbar.</li>
+<li><strong>Live fällt zuerst auf.</strong> Wer gerade sendet, bekommt einen breiteren Rücken, bewegte Balken und einen eigenen Button zum Hören.</li>
 <li><strong>Das Regal bleibt klein.</strong> Darin steht nur, was gerade zählt: live, von dir festgehalten oder mit neuen Folgen, höchstens 20 Podcasts. Alle anderen sind einen Klick entfernt.</li>
+<li><strong>Jedes Buch ist einmalig und bleibt es.</strong> Derselbe Podcast sieht in jedem Regal gleich aus, bei dir und bei allen anderen.</li>
 <li><strong>Tippen heißt suchen.</strong> Du musst kein Suchfeld treffen, sondern schreibst einfach los.</li>
 <li><strong>Rückgängig statt Nachfragen.</strong> Kein Dialog fragt „Bist du sicher?“. Jede Änderung wirkt sofort und lässt sich sechs Sekunden lang zurücknehmen.</li>
 <li><strong>Alles geht mit der Tastatur.</strong> Wer ⌘ gedrückt hält, sieht die Kürzel genau dort, wo sie wirken.</li>
@@ -395,25 +396,25 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><tbody>
 <tr><th>System</th><td>macOS 26 oder neuer</td></tr>
 <tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei Spracherkennung, Trennung der Stimmen, Apple Intelligence, Übersetzung, Siri und dem Kauf der Vollversion.</td></tr>
-<tr><th>Bedienelemente</th><td>Alle selbst gezeichnet, keine Standardknöpfe, keine Werkzeugleiste, kein Seitenbereich</td></tr>
+<tr><th>Bedienelemente</th><td>Alle selbst gezeichnet, keine Standardbuttons, keine Werkzeugleiste, kein Seitenbereich</td></tr>
 <tr><th>Texte</th><td>Deutsch und Englisch, sofort umschaltbar, während die Wiedergabe weiterläuft</td></tr>
-<tr><th>Umfang</th><td>Ausgelegt auf 37 Abos wie heute, geprüft mit 50 und mit 200</td></tr>
+<tr><th>Umfang</th><td>Ausgelegt auf 37 Abos wie heute, geprüft mit 50 und mit 200. Ein geteiltes Regal zeigt 80 Podcasts in zwei Reihen.</td></tr>
 <tr><th>Preis</th><td>Hören ist kostenlos, live und jederzeit. Mitlesen, Suche im Gesagten, KI und Abgleich gehören zur <a href="#vollversion">Vollversion</a>.</td></tr>
 </tbody></table>
 </section>
 
 <section id="masse" data-g="Grundlagen" data-i="layout">
 <h2>Maße und Aufteilung</h2>
-<p>Das Fenster besteht aus Rücken nebeneinander, die immer die ganze Höhe füllen. Links stehen die festen Rücken, in der Mitte das Regal, ganz rechts der Player.</p>
-<figure><div class="plan"><svg viewBox="0 0 1580 750" role="img" aria-label="Maße der Rücken im Ruhezustand" font-family="-apple-system,BlinkMacSystemFont,sans-serif"><clipPath id="ecke"><rect x="70" y="70" width="1480" height="560" rx="22"/></clipPath><g clip-path="url(#ecke)"><rect x="70.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(93.0 96) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Heute</text><rect x="128.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(151.0 96) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Alle Podcasts</text><rect x="186.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(209.0 96) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Stöbern</text><rect x="244.0" y="70" width="138.9" height="560" fill="#262626"/><text transform="translate(307.4 96) rotate(90)" fill="#ff4a6e" font-size="18" font-weight="650">Live</text><rect x="382.9" y="70" width="60.4" height="560" fill="#1d7486"/><text transform="translate(407.1 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="443.3" y="70" width="138.9" height="560" fill="#ffcc00"/><text transform="translate(506.8 96) rotate(90)" fill="#1a1500" font-size="18" font-weight="650">Live</text><rect x="582.2" y="70" width="60.4" height="560" fill="#3a63ab"/><text transform="translate(606.4 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="642.6" y="70" width="60.4" height="560" fill="#ea7a30"/><text transform="translate(666.8 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="703.0" y="70" width="60.4" height="560" fill="#62b24a"/><text transform="translate(727.2 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="763.4" y="70" width="60.4" height="560" fill="#16425e"/><text transform="translate(787.6 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="823.8" y="70" width="60.4" height="560" fill="#c9601f"/><text transform="translate(848.0 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="884.2" y="70" width="60.4" height="560" fill="#111"/><text transform="translate(908.4 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="944.6" y="70" width="60.4" height="560" fill="#ee6676"/><text transform="translate(968.8 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1005.0" y="70" width="138.9" height="560" fill="#cdb273"/><text transform="translate(1068.4 96) rotate(90)" fill="#231b0a" font-size="18" font-weight="650">Live</text><rect x="1143.9" y="70" width="60.4" height="560" fill="#24346f"/><text transform="translate(1168.1 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1204.3" y="70" width="60.4" height="560" fill="#7c8790"/><text transform="translate(1228.5 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1264.7" y="70" width="60.4" height="560" fill="#8d979e"/><text transform="translate(1288.9 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1325.1" y="70" width="60.4" height="560" fill="#355c40"/><text transform="translate(1349.3 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1385.5" y="70" width="60.4" height="560" fill="#a6512a"/><text transform="translate(1409.7 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1445.9" y="70" width="104" height="560" fill="#ea7a30"/><text transform="translate(1491.9 96) rotate(90)" fill="#2a1203" font-size="18" font-weight="650">Player</text></g><path d="M70.0 36H1550.0M70.0 29v14M1550.0 29v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="810.0" y="24" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">1480</text><path d="M71.0 654H127.0M71.0 647v14M127.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="99.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M129.0 654H185.0M129.0 647v14M185.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="157.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M187.0 654H243.0M187.0 647v14M243.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="215.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M245.0 654H381.9M245.0 647v14M381.9 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="313.4" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">138,9</text><path d="M383.9 654H442.3M383.9 647v14M442.3 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="413.1" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">60,4</text><path d="M1446.9 654H1548.9M1446.9 647v14M1548.9 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="1497.9" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">104</text><path d="M245.0 706H1444.9M245.0 699v14M1444.9 699v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="845.0" y="732" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">Regal 1202</text><path d="M38 70V630M31 70h14M31 630h14" stroke="#0871d4" stroke-width="1.500"/><text transform="translate(26 350) rotate(-90)" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">ganze Höhe, 900</text></svg></div><figcaption>16 Podcasts im Regal, drei davon live. Die Höhe ist hier gekürzt.</figcaption></figure>
+<p>Links stehen die festen Rücken, in der Mitte die Bücher, ganz rechts der Player. Zwei gelochte Aluschienen trennen die drei Bereiche.</p>
+<figure><div class="plan"><svg viewBox="0 0 1580 750" role="img" aria-label="Maße der Rücken im Ruhezustand" font-family="-apple-system,BlinkMacSystemFont,sans-serif"><clipPath id="ecke"><rect x="70" y="70" width="1480" height="560" rx="22"/></clipPath><g clip-path="url(#ecke)"><rect x="70" y="70" width="1480" height="560" fill="#23282c"/><rect x="70.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(93.0 98) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Heute</text><rect x="128.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(151.0 98) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Alle Podcasts</text><rect x="186.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(209.0 98) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Stöbern</text><rect x="244.0" y="70" width="20" height="560" fill="#c9ccce"/><circle cx="254.0" cy="95" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="145" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="195" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="245" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="295" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="345" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="395" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="445" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="495" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="545" r="2.6" fill="#4a4f53"/><circle cx="254.0" cy="595" r="2.6" fill="#4a4f53"/><rect x="264.0" y="76" width="134.3" height="547" fill="#262626"/><text transform="translate(325.1 98) rotate(90)" fill="#ff4a6e" font-size="18" font-weight="650">Live</text><rect x="398.3" y="76" width="58.4" height="547" fill="#1d7486"/><text transform="translate(421.5 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="456.7" y="76" width="134.3" height="547" fill="#ffcc00"/><text transform="translate(517.9 98) rotate(90)" fill="#1a1500" font-size="18" font-weight="650">Live</text><rect x="591.0" y="76" width="58.4" height="547" fill="#3a63ab"/><text transform="translate(614.2 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="649.4" y="76" width="58.4" height="547" fill="#ea7a30"/><text transform="translate(672.6 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="707.8" y="76" width="58.4" height="547" fill="#62b24a"/><text transform="translate(731.0 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="766.2" y="76" width="58.4" height="547" fill="#16425e"/><text transform="translate(789.4 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="824.6" y="76" width="58.4" height="547" fill="#c9601f"/><text transform="translate(847.8 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="883.0" y="76" width="58.4" height="547" fill="#111"/><text transform="translate(906.2 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="941.4" y="76" width="58.4" height="547" fill="#ee6676"/><text transform="translate(964.6 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="999.8" y="76" width="134.3" height="547" fill="#cdb273"/><text transform="translate(1060.9 98) rotate(90)" fill="#231b0a" font-size="18" font-weight="650">Live</text><rect x="1134.1" y="76" width="58.4" height="547" fill="#24346f"/><text transform="translate(1157.3 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1192.5" y="76" width="58.4" height="547" fill="#7c8790"/><text transform="translate(1215.7 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1250.9" y="76" width="58.4" height="547" fill="#8d979e"/><text transform="translate(1274.1 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1309.3" y="76" width="58.4" height="547" fill="#355c40"/><text transform="translate(1332.5 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1367.7" y="76" width="58.4" height="547" fill="#a6512a"/><text transform="translate(1390.9 98) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1426.1" y="70" width="20" height="560" fill="#c9ccce"/><circle cx="1436.1" cy="95" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="145" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="195" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="245" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="295" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="345" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="395" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="445" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="495" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="545" r="2.6" fill="#4a4f53"/><circle cx="1436.1" cy="595" r="2.6" fill="#4a4f53"/><rect x="1446.0" y="70" width="104" height="560" fill="#ea7a30"/><text transform="translate(1492.0 98) rotate(90)" fill="#2a1203" font-size="18" font-weight="650">Player</text><rect x="70" y="623" width="1376" height="7" fill="#f1efe9"/></g><path d="M70 36H1550M70 29v14M1550 29v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="810" y="24" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">1480</text><path d="M71.0 654H127.0M71.0 647v14M127.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="99.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M129.0 654H185.0M129.0 647v14M185.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="157.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M187.0 654H243.0M187.0 647v14M243.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="215.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M245.0 654H263.0M245.0 647v14M263.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="254.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">20</text><path d="M265.0 654H397.3M265.0 647v14M397.3 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="331.1" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">134,3</text><path d="M399.3 654H455.7M399.3 647v14M455.7 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="427.5" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58,4</text><path d="M1427.0 654H1445.0M1427.0 647v14M1445.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="1436.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">20</text><path d="M1447.0 654H1549.0M1447.0 647v14M1549.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="1498.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">104</text><path d="M265.0 706H1425.0M265.0 699v14M1425.0 699v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="845.0" y="732" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">Regal 1162</text><path d="M38 70V630M31 70h14M31 630h14" stroke="#0871d4" stroke-width="1.500"/><text transform="translate(26 350) rotate(-90)" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">ganze Höhe, 900</text></svg></div><figcaption>16 Podcasts im Regal, drei davon live. Die Höhe ist hier gekürzt.</figcaption></figure>
 <h3>Fenster</h3>
 <table><tbody>
 <tr><th>Startgröße</th><td>1480 × 900, mittig auf dem Bildschirm. Playable merkt sich danach Größe und Ort.</td></tr>
 <tr><th>Kleinste Größe</th><td>1080 × 680</td></tr>
 <tr><th>Rahmen</th><td>Kein Titelbalken. Der Inhalt reicht bis an den Rand, die runden Ecken kommen vom System.</td></tr>
-<tr><th>Fensterknöpfe</th><td>Die drei Knöpfe von macOS, enger gestellt, damit sie in den 58 Punkt breiten Rücken „Heute“ passen. Abstand oben 18.</td></tr>
+<tr><th>Fensterbuttons</th><td>Die drei Buttons von macOS, enger gestellt, damit sie in den 58 Punkt breiten Rücken „Heute“ passen. Abstand oben 18.</td></tr>
 <tr><th>Verschieben</th><td>An den freien Flächen der festen Rücken und des Players. Ein Klick ohne Bewegung zählt als Klick.</td></tr>
-<tr><th>Vollbild</th><td>Erlaubt. Die Fensterknöpfe verschwinden, alles andere bleibt.</td></tr>
+<tr><th>Vollbild</th><td>Erlaubt. Die Fensterbuttons verschwinden, alles andere bleibt.</td></tr>
 </tbody></table>
 <h3>Breite der Rücken</h3>
 <table><thead><tr><th>Rücken</th><th>Zu</th><th>Offen</th><th>Davon Inhalt</th></tr></thead><tbody>
@@ -422,19 +423,19 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Alle Podcasts</td><td>58</td><td>826</td><td>768</td></tr>
 <tr><td>Stöbern</td><td>58</td><td>1138</td><td>616 und 16 Rücken zu je 29</td></tr>
 <tr><td>Suche</td><td>0</td><td>758</td><td>700</td></tr>
-<tr><td>Podcast</td><td>nach Anteil</td><td>638</td><td>580</td></tr>
-<tr><td>Podcast mit Folge</td><td></td><td>1010</td><td>580 und 372</td></tr>
-<tr><td>Lücke vor und hinter dem Regal</td><td>je 20</td><td></td><td></td></tr>
+<tr><td>Podcast</td><td>nach Anteil</td><td>580</td><td>Der Deckel steht vor dem Regal, die Breiten dahinter ändern sich nicht</td></tr>
+<tr><td>Podcast mit Folge</td><td></td><td>952</td><td>Deckel 580, Blatt 372</td></tr>
+<tr><td>Schiene vor und hinter dem Regal</td><td>je 20</td><td></td><td></td></tr>
 <tr><td>Player</td><td>104</td><td>520</td><td>452</td></tr>
 <tr><td>Player mit Seite</td><td></td><td>1060</td><td>520 und 540</td></tr>
 </tbody></table>
 <h3>So verteilt sich der Rest</h3>
-<p>Von der Fensterbreite gehen zuerst die festen und die offenen Rücken und die beiden Lücken ab. Was übrig bleibt, teilen sich die Podcasts im Regal: Ein normaler Podcast zählt 1, ein laufender 2,3. Alle anderen sind also immer gleich breit.</p>
+<p>Von der Fensterbreite gehen zuerst die festen und die offenen Rücken und die beiden Schienen ab. Was übrig bleibt, teilen sich die Podcasts im Regal: Ein normaler Podcast zählt 1, ein laufender 2,3. Alle anderen sind also immer gleich breit.</p>
 <aside>Beispiel mit 16 Podcasts, drei davon live: 1480 − 3 × 58 − 104 − 2 × 20 = 1162 Punkte für 13 × 1 + 3 × 2,3 = 19,9 Anteile. Ein normaler Rücken wird 58,4 breit, ein laufender 134,3.</aside>
 <ul>
 <li>Wird ein Rücken schmaler als 38, verschwindet der kleine Zusatz hinter dem Namen.</li>
-<li>Bei wenig Platz fallen Name, Zahl und Cover weg, und es bleibt ein reiner Farbstreifen. Das gilt beim Stöbern, bei einer offenen Folge und bei jeder offenen Seite des Players.</li>
-<li>Unter dem Zeiger wächst ein Rücken auf das 1,7-fache seines Anteils. Ein Farbstreifen wächst auf 52 und zeigt dann seinen Namen.</li>
+<li>Bei wenig Platz fallen Name, Zahl und Cover weg, und es bleibt ein reiner Farbstreifen. Das gilt beim Stöbern und bei jeder offenen Seite des Players.</li>
+<li>Die Breite eines Buchs ändert sich unter dem Zeiger nie. Ein Farbstreifen zeigt seinen Namen als kleines Schild.</li>
 </ul>
 <h3>Kleinere Fenster</h3>
 <table><thead><tr><th>Fensterbreite</th><th>Was sich ändert</th></tr></thead><tbody>
@@ -446,9 +447,10 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Abstände</h3>
 <table><tbody>
 <tr><th>Rand im offenen Rücken</th><td>34 auf allen Seiten, bei „Heute“ und „Suche“ ebenso</td></tr>
-<tr><th>Name auf dem Rücken</th><td>26 von oben, mittig, bei „Heute“ 54 wegen der Fensterknöpfe</td></tr>
-<tr><th>Fuß des Rückens</th><td>22 von unten: Cover 38, darüber mit 10 Abstand Zahl oder „Live“</td></tr>
-<tr><th>Knopf zum Live-Hören</th><td>46 rund, 142 von unten</td></tr>
+<tr><th>Name auf festen Rücken</th><td>26 von oben, mittig, bei „Heute“ 54 wegen der Fensterbuttons</td></tr>
+<tr><th>Name auf einem Buch</th><td>18 bis 56 von oben, je nach Buch</td></tr>
+<tr><th>Fuß des Rückens</th><td>Bild in voller Breite des Rückens, darüber mit 10 Abstand Zahl oder „Live“</td></tr>
+<tr><th>Button zum Live-Hören</th><td>46 rund, 12 über den Tonbalken</td></tr>
 <tr><th>Suchen und Einstellungen</th><td>40 rund, im Rücken „Heute“, 66 und 20 von unten</td></tr>
 <tr><th>Überschrift zum Inhalt</th><td>18 bis 26</td></tr>
 <tr><th>Zeilen in Listen</th><td>58 hoch, 12 Innenrand, Rundung 12. Die Markierung ragt 12 über den Text hinaus.</td></tr>
@@ -460,8 +462,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Die Farbe kommt von den Podcasts. Playable selbst hält sich mit Grau, Weiß und fast schwarzer Schrift zurück.</p>
 <h3>Farben der Oberfläche</h3>
 <table><thead><tr><th>Name</th><th>Hell</th><th>Dunkel</th><th>Wofür</th></tr></thead><tbody>
-<tr><td>Schrift</td><td><span class="farbe"><i style="background:#15181c"></i>#15181c</span></td><td><span class="farbe"><i style="background:#eef1f2"></i>#eef1f2</span></td><td>Text und gefüllte Knöpfe</td></tr>
-<tr><td>Papier</td><td><span class="farbe"><i style="background:#ffffff"></i>#ffffff</span></td><td><span class="farbe"><i style="background:#15181b"></i>#15181b</span></td><td>Folgentext und Schrift auf gefüllten Knöpfen</td></tr>
+<tr><td>Schrift</td><td><span class="farbe"><i style="background:#15181c"></i>#15181c</span></td><td><span class="farbe"><i style="background:#eef1f2"></i>#eef1f2</span></td><td>Text und gefüllte Buttons</td></tr>
+<tr><td>Papier</td><td><span class="farbe"><i style="background:#ffffff"></i>#ffffff</span></td><td><span class="farbe"><i style="background:#15181b"></i>#15181b</span></td><td>Folgentext und Schrift auf gefüllten Buttons</td></tr>
 <tr><td>Blatt</td><td><span class="farbe"><i style="background:#f8f9fa"></i>#f8f9fa</span></td><td><span class="farbe"><i style="background:#1b1f23"></i>#1b1f23</span></td><td>Heute, Suche, Alle Podcasts, Einstellungen, Seiten des Players</td></tr>
 <tr><td>Rücken</td><td><span class="farbe"><i style="background:#dfe4e7"></i>#dfe4e7</span></td><td><span class="farbe"><i style="background:#2b3136"></i>#2b3136</span></td><td>Die festen Rücken links</td></tr>
 <tr><td>Hervorgehoben</td><td><span class="farbe"><i style="background:#ffffff"></i>#ffffff</span></td><td><span class="farbe"><i style="background:#262b30"></i>#262b30</span></td><td>Aufgeklapptes Profil beim Stöbern, Eingabefelder</td></tr>
@@ -469,7 +471,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Fundstelle</td><td><span class="farbe"><i style="background:#ffd84d"></i>#ffd84d</span></td><td><span class="farbe"><i style="background:#ffd84d"></i>#ffd84d</span></td><td>Gefundene Wörter in der Suche, Schrift darauf immer dunkel</td></tr>
 <tr><td>Fokus</td><td><span class="farbe"><i style="background:#2b7cff"></i>#2b7cff</span></td><td><span class="farbe"><i style="background:#2b7cff"></i>#2b7cff</span></td><td>Rahmen beim Weitergehen mit der Tabulatortaste, 3 stark</td></tr>
 </tbody></table>
-<p>Abstufungen entstehen aus der Schriftfarbe: 69 % für Nebentexte, 60 % für Zeiten und Zahlen, 6 % für ruhende Knöpfe, 5 % für Zeilen unter dem Zeiger, 8 % für Trennlinien.</p>
+<p>Abstufungen entstehen aus der Schriftfarbe: 69 % für Nebentexte, 60 % für Zeiten und Zahlen, 6 % für ruhende Buttons, 5 % für Zeilen unter dem Zeiger, 8 % für Trennlinien.</p>
 <h3>Farbe eines Podcasts</h3>
 <p>Jeder Podcast hat eine Grundfarbe und eine Schriftfarbe. Playable rechnet beide einmal aus dem Cover aus und speichert sie. So wechselt eine Farbe nur, wenn sich das Cover ändert.</p>
 <ol>
@@ -483,17 +485,17 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 </div>
 <p class="hint">Diese sechs dienen als Prüfbeispiele für die Berechnung.</p>
 <ul>
-<li>Der Inhalt eines offenen Podcasts liegt auf 13 % seiner Farbe, gemischt mit „Papier“. Beim Stöbern sind es 11 %.</li>
-<li>Zwei gleiche Farben nebeneinander trennt eine feine Kante: links Weiß mit 15 %, rechts Schwarz mit 18 %.</li>
+<li>Das Blatt mit den Folgen liegt auf 13 % seiner Farbe, gemischt mit „Papier“. Beim Stöbern sind es 11 %.</li>
+<li>Zwei gleiche Farben nebeneinander trennt die Wölbung der Rücken: An beiden Seiten werden sie dunkler.</li>
 <li>Ein vorgeschlagener, noch nicht abonnierter Podcast zeigt nur 16 % seiner Farbe auf „Rücken“ und ein halb entsättigtes Cover.</li>
 </ul>
 <h3>Dunkle Ansicht</h3>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Podcast mit Folge, dunkel vergrößern"><img loading="lazy" src="Bilder/dunkel-podcast.jpg" width="2080" height="1280" data-f="dunkel-podcast" alt="Podcast mit Folge, dunkel"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Rücken behalten ihre Farbe, nur die Flächen dahinter werden dunkel.</figcaption></figure>
-<p>Die Rücken im Regal und der Player sehen hell wie dunkel gleich aus. Die Rücken der Einstellungen mischen 28 % ihrer hellen Farbe mit „Papier“.</p>
+<p>Die Bücher und der Player sehen hell wie dunkel gleich aus, Schienen und Boden werden dunkel. Die Rücken der Einstellungen mischen 28 % ihrer hellen Farbe mit „Papier“.</p>
 <h3>Hintergrund</h3>
 <p>Wechselst du in eine andere App, bleiben die Farben. Mit der Einstellung „Werden grau“ verlieren alle Rücken in 0,3 Sekunden ihre Sättigung, bis du zurückkommst.</p>
 <h3>Tiefe</h3>
-<p>Die Rücken sehen aus wie Hüllen, die in einem Regal stehen. Der Effekt liegt nur auf den Rücken und immer unter Schrift, Cover und Knöpfen. Aufgeschlagene Seiten bleiben flach.</p>
+<p>Feste Rücken, Themen, Einstellungen und Player bekommen Licht und Kanten aus dieser Tabelle. Bücher haben ihre eigene Wölbung, sie steht unter <a href="#buecher">Bücher</a>.</p>
 <table><thead><tr><th>Teil</th><th>Hell</th><th>Dunkel</th></tr></thead><tbody>
 <tr><td>Linke Kante, 1 breit, Weiß</td><td>24 %</td><td>16 %</td></tr>
 <tr><td>Lichtstreifen, am hellsten bei 4, zu Ende bei 13, Weiß</td><td>19 %</td><td>13 %</td></tr>
@@ -503,46 +505,120 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Schatten unten, 9 hoch, Schwarz</td><td>11 %</td><td>11 %</td></tr>
 </tbody></table>
 <ul>
-<li>Jeder Rücken hat eine Rundung von 3 und eine sehr feine graue Körnung. Sie ist ein einziges Bild von 160 × 160, das sich wiederholt.</li>
+<li>Jeder Rücken hat eine Rundung von 3 und eine sehr feine graue Körnung, Bücher haben stattdessen ihr Material. Sie ist ein einziges Bild von 160 × 160, das sich wiederholt.</li>
 <li>Ein offener Rücken wirft einen Schatten auf seine Nachbarn: 0 / 0 / 24 mit 28 % Schwarz.</li>
 <li>Kante, Licht und Schatten sind fertige Bilder, die nur in die Breite gezogen werden. Beim Auf- und Zuklappen wird nichts neu gezeichnet.</li>
 </ul>
-<h3>Lücken im Regal</h3>
-<p>Zwischen „Stöbern“ und dem ersten Podcast und zwischen dem letzten Podcast und dem Player bleibt ein Fach leer. So stehen Navigation, Podcasts und Player für sich.</p>
-<table><tbody>
-<tr><th>Breite</th><td>20, in jeder Ansicht gleich</td></tr>
-<tr><th>Rückwand</th><td><span class="farbe"><i style="background:#545d63"></i>#545d63</span> hell, <span class="farbe"><i style="background:#0c0e10"></i>#0c0e10</span> dunkel</td></tr>
-<tr><th>Schatten</th><td>von links 60 % Schwarz, von rechts 35 %, von oben 60 % über 60 Punkte</td></tr>
-<tr><th>Boden</th><td>10 hoch, 12 % Weiß</td></tr>
-<tr><th>Verhalten</th><td>Kein Knopf und kein Ziel für die Tastatur. Ohne Podcasts im Regal fehlen beide Lücken, ohne Player die rechte.</td></tr>
+<h3>Schienen und Boden</h3>
+<p>Vorbild ist das Regal 606 von Dieter Rams: gelochtes Aluminium und dünnes, gekantetes Blech. Eine Schiene steht zwischen „Stöbern“ und dem ersten Buch, eine zwischen dem letzten Buch und dem Player.</p>
+<table><thead><tr><th>Teil</th><th>Maß</th><th>Hell</th><th>Dunkel</th></tr></thead><tbody>
+<tr><td>Schiene</td><td>20 breit, ganze Höhe</td><td><span class="farbe"><i style="background:#c9ccce"></i>#c9ccce</span></td><td><span class="farbe"><i style="background:#33373a"></i>#33373a</span></td></tr>
+<tr><td>Kanten der Schiene, Licht</td><td>1 breit</td><td><span class="farbe"><i style="background:#eceeef"></i>#eceeef</span></td><td><span class="farbe"><i style="background:#4b5054"></i>#4b5054</span></td></tr>
+<tr><td>Kanten der Schiene, Schatten</td><td>1 breit</td><td><span class="farbe"><i style="background:#a3a8ab"></i>#a3a8ab</span></td><td><span class="farbe"><i style="background:#1d2022"></i>#1d2022</span></td></tr>
+<tr><td>Löcher</td><td>4 rund, alle 50</td><td><span class="farbe"><i style="background:#4a4f53"></i>#4a4f53</span></td><td><span class="farbe"><i style="background:#08090a"></i>#08090a</span></td></tr>
+<tr><td>Boden</td><td>7 hoch, davor stehen die Bücher</td><td><span class="farbe"><i style="background:#f1efe9"></i>#f1efe9</span></td><td><span class="farbe"><i style="background:#303437"></i>#303437</span></td></tr>
+<tr><td>Hinter den Büchern</td><td>sichtbar in Lücken und oben 6 hoch</td><td><span class="farbe"><i style="background:#23282c"></i>#23282c</span></td><td><span class="farbe"><i style="background:#23282c"></i>#23282c</span></td></tr>
 </tbody></table>
+<p>Die Schienen sind kein Ziel für Maus oder Tastatur. Ohne Podcasts im Regal fehlen beide, ohne Player die rechte.</p>
 </section>
 
 <section id="schrift" data-i="typography">
 <h2>Schrift</h2>
-<p>Playable nutzt überall die Systemschrift San Francisco. Größe und Gewicht zeigen, was wichtig ist.</p>
+<p>Playable selbst nutzt die Systemschrift San Francisco. Nur Titel auf Büchern haben eine eigene Schrift, die zum Einband passt.</p>
 <table><thead><tr><th>Rolle</th><th>Größe</th><th>Gewicht</th><th>Laufweite</th></tr></thead><tbody>
 <tr><td>Überschrift eines Rückens</td><td>44, Zeile 45</td><td>750</td><td>−1,5</td></tr>
 <tr><td>Name im offenen Podcast</td><td>42, ab 16 Zeichen 32, ab 27 Zeichen 25</td><td>750</td><td>−1,5</td></tr>
 <tr><td>Titel einer Folge</td><td>32</td><td>750</td><td>−1,5</td></tr>
 <tr><td>Titel im großen Player</td><td>27, höchstens zwei Zeilen</td><td>720</td><td>−0,7</td></tr>
 <tr><td>Satz beim Stöbern</td><td>25, Zeile 35,5</td><td>500, Wählbares 720</td><td>−0,6</td></tr>
-<tr><td>Name auf dem Rücken</td><td>21, live 27, höchstens 64 % der Breite</td><td>650</td><td>−0,2</td></tr>
+<tr><td>Name auf festen Rücken</td><td>21</td><td>650</td><td>−0,2</td></tr>
+<tr><td>Name auf einem Buch</td><td>17 bis 22, höchstens 66 % der Breite</td><td>500 bis 800, je Einband</td><td>−0,4 bis 0,9</td></tr>
 <tr><td>Zusatz auf dem Rücken</td><td>14,5</td><td>450, Deckkraft 82 %</td><td>0</td></tr>
 <tr><td>Mitlesen</td><td>20, groß 25, sehr groß 31, Zeile 142 %</td><td>400</td><td>−0,2</td></tr>
 <tr><td>Themen und Einstellungen auf dem Rücken</td><td>17</td><td>650</td><td>0</td></tr>
 <tr><td>Zwischenüberschrift</td><td>17</td><td>700</td><td>−0,2</td></tr>
 <tr><td>Titel in einer Liste</td><td>16</td><td>650, gehört 450</td><td>−0,15</td></tr>
-<tr><td>Knopf</td><td>15</td><td>650</td><td>0</td></tr>
+<tr><td>Button</td><td>15</td><td>650</td><td>0</td></tr>
 <tr><td>Nebentext</td><td>13,5</td><td>400</td><td>0</td></tr>
 <tr><td>Name unter einem Cover</td><td>12</td><td>400</td><td>0</td></tr>
 </tbody></table>
 <ul>
-<li>Text auf einem Rücken läuft von oben nach unten, die Buchstaben sind um 90 Grad im Uhrzeigersinn gedreht.</li>
-<li>Der Name darf 740 lang werden, bei laufenden Sendungen 670. Danach folgen drei Punkte.</li>
+<li>Text auf festen Rücken läuft von oben nach unten. Bei Büchern hängt die Richtung vom Buch ab.</li>
+<li>Der Name darf bis 16 über das Bild reichen, bei laufenden Sendungen bis über den Button. Danach folgen drei Punkte.</li>
 <li>Zeiten und Zahlen haben gleich breite Ziffern, damit nichts zittert.</li>
 <li>Namen werden nie verändert, auch nicht in Groß- und Kleinschreibung.</li>
 </ul>
+</section>
+
+<section id="buecher" data-i="libraries">
+<h2>Bücher</h2>
+<p>Jeder Podcast ist ein Buch mit eigenem Einband. Es gibt 20 Grundarten, und innerhalb jeder Art berechnet Playable Schrift, Material und Maße für jedes Buch einzeln.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Alle 20 Einbände vergrößern"><img loading="lazy" src="Bilder/einbaende.jpg" width="2080" height="1280" data-f="einbaende" alt="Alle 20 Einbände"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Alle 20 Einbände. Farben, Bild und Name kommen vom Podcast.</figcaption></figure>
+<h3>Immer dasselbe Buch</h3>
+<ul>
+<li>Grundlage ist die feste Kennung, die der Podcast in seinem Feed trägt (<code>podcast:guid</code>). Fehlt sie, entsteht sie nach derselben offenen Regel aus der Feed-Adresse.</li>
+<li>Aus der Kennung folgt eine Zahl, aus der Zahl folgen Einband und alle Maße. Nichts davon wird gespeichert oder übertragen.</li>
+<li>Mac, iPhone, iPad und Webseite rechnen gleich. Ein Podcast sieht deshalb in jedem Regal gleich aus.</li>
+<li>Anzahl, Reihenfolge und Werte der Einbände ändern sich nach der Veröffentlichung nicht mehr. Sonst bekämen alle Podcasts ein neues Buch.</li>
+</ul>
+<h3>Für jedes Buch berechnet</h3>
+<table><thead><tr><th>Was</th><th>Werte</th></tr></thead><tbody>
+<tr><td>Schrift</td><td>Eine aus der Gruppe des Einbands, siehe unten</td></tr>
+<tr><td>Größe des Namens</td><td>17 bis 22 in Schritten von 0,5</td></tr>
+<tr><td>Laufweite</td><td>−0,4 bis 0,9 in Schritten von 0,1</td></tr>
+<tr><td>Name von oben</td><td>18 bis 40 in Schritten von 2. Leder mit Bünden kommt 16 tiefer, Zierrahmen 10, Lederecken 24.</td></tr>
+<tr><td>Material</td><td>Glatt bei zwei von fünf Büchern, sonst Gewebe, feine Rippen oder Bütten</td></tr>
+<tr><td>Maße des Einbands</td><td>Zwei bis fünf Werte, siehe Tabelle</td></tr>
+</tbody></table>
+<h3>Die 20 Einbände</h3>
+<table><thead><tr><th>Nr.</th><th>Einband</th><th>Deckel auf der Webseite</th><th>Was sich von Buch zu Buch ändert</th></tr></thead><tbody>
+<tr><td>1</td><td>Leinen</td><td>Titel oben, eingeklebtes Bild in der Mitte</td><td>Linien vom Rand: 6 bis 16<br>Abstand der Linien: 3 bis 9<br>Linienart: 4 Varianten<br>Stärke des Rahmens: 1 bis 3<br>Rundung des Rahmens: 0 bis 16</td></tr>
+<tr><td>2</td><td>Halbleinen</td><td>Bild ohne Rand, Stoffrücken bleibt frei</td><td>Breite des Stoffs: 24 bis 50<br>Dunkelheit des Stoffs: 10 bis 46 %<br>Abstand der Linien: 2 bis 22<br>Linien von oben: 14 bis 64</td></tr>
+<tr><td>3</td><td>Leder mit Bünden</td><td>Medaillon im Rahmen</td><td>Abstand der Bünde: 42 bis 88<br>Zusätzlicher Versatz oben, mal 15: 0 bis 1<br>Korn: 4 bis 9<br>Linienart: 4 Varianten<br>Form des Medaillons: 3 Varianten</td></tr>
+<tr><td>4</td><td>Titelschild</td><td>Schild liegt über der Bildkante</td><td>Farbe des Schilds: 7 Varianten<br>Rand im Schild: 8 bis 20<br>Linienart: 4 Varianten<br>Rundung: 0 bis 10</td></tr>
+<tr><td>5</td><td>Farbfelder</td><td>Großer Titel oben, Bild unten rechts</td><td>Höhe der Felder: 38 bis 86<br>Feld oben: 0 bis 26<br>Kraft der Mitte: 8 bis 30 %<br>Neigung: 168 bis 192°<br>Kraft des dunkelsten: 24 bis 46 %</td></tr>
+<tr><td>6</td><td>Bauchbinde</td><td>Bild füllt den Deckel, Text auf der Binde</td><td>Höhe der Binde: 54 bis 84<br>Papier: 7 Varianten<br>Abstand der Linie: 4 bis 14<br>Stärke der Linie: 1 bis 6<br>Linienart: 4 Varianten</td></tr>
+<tr><td>7</td><td>Kreise</td><td>Großer runder Ausschnitt, rechts angeschnitten</td><td>Lage waagerecht: 0 bis 100 %<br>Lage senkrecht: 30 bis 95 %<br>Großer Kreis: 46 bis 116<br>Kleiner Kreis: 70 bis 160<br>Voll oder Ring: 4 Varianten</td></tr>
+<tr><td>8</td><td>Schrägstreifen</td><td>Schief aufgeklebtes Foto</td><td>Winkel: 8 Varianten<br>Streifen: 3 bis 18<br>Abstand: 6 bis 26<br>Feine Linie: 0 bis 3</td></tr>
+<tr><td>9</td><td>Marmorpapier</td><td>Alles auf einem großen Schild</td><td>Ausschnitt waagerecht: 0 bis 100 %<br>Ausschnitt senkrecht: 0 bis 100 %<br>Größe des Musters: 260 bis 620<br>Kursiv oder gerade: 2 Varianten</td></tr>
+<tr><td>10</td><td>Umschlagbild</td><td>Bild läuft nach unten in die Buchfarbe aus</td><td>Ausschnitt: 0 bis 100 %<br>Höhe des Bilds: 50 bis 92 %<br>Deckkraft: 0,24 bis 0,44<br>Beginn des Verlaufs: 10 bis 46 %</td></tr>
+<tr><td>11</td><td>Zierrahmen</td><td>Alles innerhalb des Rahmens</td><td>Größe der Ornamente: 6 bis 11<br>Form der Ornamente: 6 Varianten<br>Linienstärke: 1 bis 3<br>Ecken: 6 bis 15<br>Linienart: 4 Varianten</td></tr>
+<tr><td>12</td><td>Notizbuch</td><td>Etikett oben, Foto darunter, Gummiband rechts</td><td>Band vom Rand: 26 bis 60<br>Breite des Bands: 6 bis 12<br>Farbe des Bands: 5 Varianten<br>Band am Rücken von oben: 8 bis 15<br>Höhe am Rücken: 1 bis 5</td></tr>
+<tr><td>13</td><td>Großer Buchstabe</td><td>Der Anfangsbuchstabe zeigt das Bild</td><td>Größe: 180 bis 340<br>Vom Fuß: 30 bis 120<br>Deckkraft: 0,1 bis 0,22<br>Drehung: −16 bis 16°</td></tr>
+<tr><td>14</td><td>Punkte</td><td>Text oben, Bild wächst von unten herein</td><td>Raster: 10 bis 30<br>Größe im Raster: 0,12 bis 0,32<br>Versetzt oder gerade: 2 Varianten<br>Zweiter Punkt: 0,4 bis 1</td></tr>
+<tr><td>15</td><td>Stimme</td><td>Bild oben, Tonkurve quer über den Deckel</td><td>Deckkraft: 0,16 bis 0,36<br>Breite der Kurve: 0,7 bis 1,15</td></tr>
+<tr><td>16</td><td>Lederecken</td><td>Bild im Doppelrahmen zwischen den Ecken</td><td>Leder am Rücken: 20 bis 40<br>Größe der Ecken: 26 bis 50<br>Dunkelheit: 16 bis 36 %<br>Abstand der Linien: 0 bis 5</td></tr>
+<tr><td>17</td><td>Wellen</td><td>Bild im Rundbogen auf der Unterkante</td><td>Breite der Welle: 16 bis 44<br>Höhe im Verhältnis: 0,4 bis 0,62</td></tr>
+<tr><td>18</td><td>Karo</td><td>Aufgenähter Flicken</td><td>Streifen längs: 5 bis 18<br>Streifen quer: 5 bis 18<br>Drehung: 3 Varianten<br>Feine Linie: 0 bis 2</td></tr>
+<tr><td>19</td><td>Strahlen</td><td>Das Bild ist die Sonne</td><td>Mitte waagerecht: 15 bis 85 %<br>Breite der Strahlen: 7 Varianten<br>Größe der Sonne: 90 bis 210<br>Deckkraft: 14 bis 40 %</td></tr>
+<tr><td>20</td><td>Längsstreifen</td><td>Titel senkrecht neben dem Bild</td><td>Streifen: 2 bis 12<br>Abstand: 2 bis 8<br>Feine Linie: 1 bis 4<br>Abstand danach: 4 bis 14</td></tr>
+
+</tbody></table>
+<p class="hint">Maße in Punkten, wenn nichts anderes dabeisteht.</p>
+<h3>Schriften</h3>
+<table><tbody>
+<tr><th>Mit Serifen</th><td>New York, Georgia, Baskerville, Palatino, Hoefler Text, Iowan Old Style, Didot</td></tr>
+<tr><th>Ohne Serifen</th><td>San Francisco, Avenir Next, Futura, Gill Sans, Optima, Helvetica Neue</td></tr>
+<tr><th>Rund</th><td>SF Rounded, Avenir Next, Arial Rounded</td></tr>
+<tr><th>Schreibmaschine</th><td>SF Mono, American Typewriter, Courier New</td></tr>
+</tbody></table>
+<p>Alle sind auf Mac, iPhone und iPad vorhanden, Playable liefert keine mit. Fehlt eine auf einem anderen Gerät, zeigt die Webseite dort eine ähnliche.</p>
+<h3>Rücken</h3>
+<table><tbody>
+<tr><th>Wölbung</th><td>Leicht. Am linken Rand 30 % Schwarz, bei 34 % der Breite am hellsten mit 13 % Weiß, am rechten Rand wieder 30 % Schwarz. Oben und unten 6 hoch 18 % Schwarz.</td></tr>
+<tr><th>Bild am Fuß</th><td>So breit wie der Rücken und quadratisch, 94 % deckend. Oben läuft es auf 16 % seiner Höhe in die Buchfarbe aus. Wölbung und Material liegen darüber, darum wirkt es gedruckt.</td></tr>
+<tr><th>Bild bei Leder</th><td>Ein geprägtes Medaillon, höchstens 34 groß, rund, eckig oder mit runden Ecken</td></tr>
+<tr><th>Zierlinien unten</th><td>Das Bild steht über ihnen, nie darauf</td></tr>
+<tr><th>Laufrichtung</th><td>Englische Podcasts immer von oben nach unten. Bei allen anderen laufen zwei von fünf Büchern von unten nach oben. Die Sprache steht im Feed.</td></tr>
+<tr><th>Gebrauchte Kanten</th><td>Oben und unten feine Kerben und weiche, fleckige Aufhellungen, bei jedem Buch an anderer Stelle. Nur ausgebrochene Stellen sind scharf.</td></tr>
+</tbody></table>
+<h3>Lange Titel auf dem Deckel</h3>
+<ol>
+<li>Der Titel wird in Schritten von 5 % kleiner, bis kein Wort mehr bricht.</li>
+<li>Passt der Deckel dann noch nicht, werden Bild und Titel abwechselnd kleiner.</li>
+<li>Bild und großer Buchstabe weichen Titel und Buttons aus. Nur „Titelschild“, „Bauchbinde“, „Umschlagbild“ und „Punkte“ legen Schrift absichtlich über das Bild.</li>
+</ol>
+<p>Das geschieht einmal, bevor sich das Buch bewegt.</p>
 </section>
 
 <section id="bewegung" data-i="motion">
@@ -550,30 +626,50 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Jede sichtbare Änderung bewegt sich. Fast alles nutzt eine Kurve: schneller Start, langes Auslaufen, kein Nachfedern.</p>
 <aside>Kurve „Regal“: <code>CAMediaTimingFunction</code> mit den Punkten 0,2 / 0,85 / 0,2 / 1. Wo nichts anderes steht, gilt sie.</aside>
 <table><thead><tr><th>Was</th><th>Dauer</th><th>Wie</th></tr></thead><tbody>
-<tr><td>Rücken klappt auf oder zu</td><td>0,6 s</td><td>Alle Breiten ändern sich gleichzeitig</td></tr>
+<tr><td>Fester Rücken klappt auf oder zu</td><td>0,6 s</td><td>Alle Rücken gleiten gleichzeitig an ihren neuen Platz</td></tr>
+<tr><td>Buch kommt heraus oder geht zurück</td><td>0,82 s</td><td>Eigene Bahn, siehe unten</td></tr>
+<tr><td>Blatt mit der Folge</td><td>0,6 s</td><td>Kommt hinter dem Deckel hervor nach rechts</td></tr>
 <tr><td>Inhalt des Rückens erscheint</td><td>0,45 s</td><td>Einblenden, 0,12 s nach dem Aufklappen</td></tr>
 <tr><td>Inhalt verschwindet</td><td>0,3 s</td><td>Ausblenden, sofort</td></tr>
-<tr><td>Podcast kommt ins Regal oder geht</td><td>0,6 s</td><td>Wächst von Breite 0 oder schrumpft dorthin</td></tr>
-<tr><td>Podcast geht live</td><td>0,6 s</td><td>Rücken wird breiter, Balken und Knopf blenden in 0,3 s ein</td></tr>
+<tr><td>Podcast kommt ins Regal oder geht</td><td>0,6 s</td><td>Die Nachbarn gleiten zur Seite oder zusammen</td></tr>
+<tr><td>Podcast geht live</td><td>0,6 s</td><td>Rücken wird breiter, Balken und Button blenden in 0,3 s ein</td></tr>
 <tr><td>Thema oder Einstellung wechselt</td><td>0,5 s</td><td>Inhalt blendet nach 0,12 s in 0,4 s ein</td></tr>
 <tr><td>Auswahl im Satz öffnet sich</td><td>0,3 s</td><td>Höhe wächst</td></tr>
 <tr><td>Profil öffnet sich</td><td>0,4 s</td><td>Höhe wächst</td></tr>
 <tr><td>Player wird groß</td><td>0,6 s</td><td>Kleiner Player blendet in 0,25 s aus, großer nach 0,1 s in 0,4 s ein. Das Cover wächst von seinem alten Platz an den neuen.</td></tr>
 <tr><td>Seite des Players</td><td>0,6 s</td><td>Inhalt blendet nach 0,15 s in 0,45 s ein</td></tr>
-<tr><td>Zeiger auf einem Rücken</td><td>0,6 s</td><td>Breite wächst, Helligkeit plus 7 % in 0,3 s</td></tr>
+<tr><td>Zeiger auf einem Buch</td><td>0,16 s</td><td>Oben und unten zusammen 1,35 % höher, die Breite bleibt. Auf beide Nachbarn fällt ein weicher Schatten, links 15, rechts 17 breit.</td></tr>
+<tr><td>Zeiger auf einem Themenrücken</td><td>0,2 s</td><td>Helligkeit plus 8 %</td></tr>
 <tr><td>Cover unter dem Zeiger</td><td>0,18 s</td><td>6 % größer mit Schatten</td></tr>
 <tr><td>Kürzel erscheinen</td><td>0,25 s</td><td>Von halber Größe mit leichtem Überschwingen, Punkte 0,2 / 1,4 / 0,4 / 1</td></tr>
 <tr><td>Kürzel verschwinden</td><td>0,15 s</td><td>Ausblenden</td></tr>
 <tr><td>Meldung unten</td><td>0,35 s</td><td>Fährt herein und bleibt 6 s stehen</td></tr>
-<tr><td>Schalter</td><td>0,25 s</td><td>Knopf gleitet um 20</td></tr>
+<tr><td>Schalter</td><td>0,25 s</td><td>Der runde Griff gleitet um 20</td></tr>
 <tr><td>Hell und Dunkel</td><td>0,5 s</td><td>Farben gehen ineinander über</td></tr>
 </tbody></table>
+<h3>Ein Buch herausziehen</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Buch herausziehen vergrößern"><img loading="lazy" src="Bilder/herausziehen.jpg" width="2080" height="1280" data-f="herausziehen" alt="Buch herausziehen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Sechs Augenblicke: Das Buch kommt heraus, dreht sich und steht vor den anderen.</figcaption></figure>
+<p>Das Buch ist ein fester Körper aus Rücken und Deckel, die am Falz verbunden sind. Alles, was auf dem Deckel steht, ist von Anfang an da und bewegt sich mit ihm. Nichts blendet einzeln ein.</p>
+<table><thead><tr><th>Teil der Bewegung</th><th>Von</th><th>Bis</th></tr></thead><tbody>
+<tr><td>Nach vorn aus dem Regal, 55 % der Deckelbreite weit</td><td>0 %</td><td>46 %</td></tr>
+<tr><td>Zur Seite an den Platz, wo das Buch steht</td><td>16 %</td><td>94 %</td></tr>
+<tr><td>Drehung um 90 Grad, bis der Deckel nach vorn zeigt</td><td>20 %</td><td>90 %</td></tr>
+<tr><td>Abstellen</td><td>42 %</td><td>100 %</td></tr>
+</tbody></table>
+<ul>
+<li>Der Blickpunkt liegt 1900 vor dem Regal. Die Bahn hat 49 Stützpunkte und wird vor dem Start berechnet.</li>
+<li>Beim Drehen wird die abgewandte Seite bis zu 50 % dunkler, und auf das Regal fällt ein weicher Schatten.</li>
+<li>Die Lücke im Regal bleibt, solange das Buch draußen ist. Zurück läuft dieselbe Bahn rückwärts, auch mitten aus der Bewegung.</li>
+<li>Steht das Buch im Weg, etwa für das Blatt mit der Folge, gleitet es in 0,6 s zur Seite.</li>
+</ul>
+<h3>Wenn das Regal sich verschiebt</h3>
+<p>Jeder Rücken bekommt sofort seine neue Breite und gleitet dann nur noch an seinen Platz. Rücken, die schmaler werden oder gehen, bleiben als Bild stehen, bis ihr Nachbar sie verdeckt. So wird während der Bewegung nichts neu gezeichnet.</p>
 <h3>Balken bei Live-Sendungen</h3>
 <p>Fünf Balken, je 3 breit mit 3 Abstand und 26 hoch. Bei der Sendung, die du hörst, folgen sie dem Ton über <code>LWPlaybackSession</code>. Bei allen anderen schwingen sie in 1 s zwischen 25 % und 95 % der Höhe, um 0, 0,4, 0,75, 0,2 und 0,6 s versetzt.</p>
 <h3>Bewegung reduzieren</h3>
-<p>Ist das in macOS eingeschaltet, ändern sich Breiten ohne Bewegung. Inhalte blenden nur noch in 0,15 s über, und die Balken stehen still.</p>
+<p>Ist das in macOS eingeschaltet, ändern sich Breiten ohne Bewegung, und ein Buch steht sofort an seinem Platz. Inhalte blenden nur noch in 0,15 s über, und die Balken stehen still.</p>
 <h3>Flüssigkeit</h3>
-<p>Während des Aufklappens werden keine Texte neu umbrochen. Jeder Inhalt hat seine feste Breite und wird vom Rücken nur freigegeben. Ziel sind 120 Bilder pro Sekunde auf Geräten, die das können.</p>
+<p>Es bewegen sich nur Ebenen, nie Breiten, Schatten oder Texte. Jeder Inhalt hat seine feste Breite und wird nur freigegeben. Ziel sind 120 Bilder pro Sekunde auf Geräten, die das können.</p>
 </section>
 
 <section id="regal" data-g="Ansichten" data-i="shelf">
@@ -592,15 +688,15 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Ruhig</td><td>Name</td><td>Cover</td></tr>
 <tr><td>Neue Folgen</td><td>Name und Titel der neuesten Folge</td><td>Anzahl in einem Kreis, Cover</td></tr>
 <tr><td>Vor der Sendung</td><td>Name und „Gleich live“</td><td>Balken stehen still, Cover</td></tr>
-<tr><td>Live</td><td>Größerer Name und „Live seit 34 Min.“</td><td>Knopf zum Hören, bewegte Balken, „Live“, Cover</td></tr>
+<tr><td>Live</td><td>Größerer Name und „Live seit 34 Min.“</td><td>Button zum Hören, bewegte Balken, „Live“, Cover</td></tr>
 <tr><td>Pause in der Sendung</td><td>Name und „Macht gerade Pause“</td><td>Balken stehen still, Cover</td></tr>
 <tr><td>Nach der Sendung</td><td>Name und „Klingt gerade aus“</td><td>Wie live, solange noch gesendet wird</td></tr>
 <tr><td>Vorschlag</td><td>Name, blass</td><td>Plus, Cover</td></tr>
 </tbody></table>
 <h3>Verhalten</h3>
 <ul>
-<li>Ein Klick auf den Rücken klappt den Podcast auf, ein zweiter Klick wieder zu.</li>
-<li>Der runde Knopf startet die Live-Sendung, ohne etwas aufzuklappen.</li>
+<li>Ein Klick zieht das Buch heraus. <kbd>Esc</kbd>, das Kreuz oben rechts oder ein Klick auf die Lücke stellt es zurück.</li>
+<li>Der runde Button startet die Live-Sendung, ohne etwas aufzuklappen.</li>
 <li>Ziehst du einen Rücken auf den Player, spielt er die Live-Sendung oder die neueste Folge.</li>
 <li>Der Rechtsklick bietet Hören, Abbestellen, Ins Regal, Teilen und Website an.</li>
 <li>Endet eine Sendung, bleibt der Podcast bis zum nächsten Klick an seinem Platz. So verschwindet nichts unter dem Zeiger.</li>
@@ -630,13 +726,21 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 
 <section id="podcast" data-i="reading">
 <h2>Podcast und Folge</h2>
-<p>Ein Podcast klappt zu seiner Folgenliste auf. Eine Folge klappt rechts daneben ihre Beschreibung und die Kapitel auf.</p>
+<p>Das Buch steht mit dem Deckel nach vorn da, darauf klebt ein Blatt mit den Folgen. Eine Folge kommt als zweites Blatt rechts hinter dem Deckel hervor.</p>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Podcast mit Folge vergrößern"><img loading="lazy" src="Bilder/folge.jpg" width="2080" height="1280" data-f="folge" data-d="dunkel-podcast" alt="Podcast mit Folge"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Folgenliste links, die gewählte Folge rechts.</figcaption></figure>
+<h3>Das Buch vor dem Regal</h3>
+<table><tbody>
+<tr><th>Größe</th><td>580 breit, 892 hoch, 4 von oben. Es bleibt zwischen den beiden Schienen.</td></tr>
+<tr><th>Rand links</th><td>Der Falz, rund 34 breit. Der Rücken ist nicht mehr zu sehen.</td></tr>
+<tr><th>Kopf</th><td>Material, Verzierung und Schrift des Einbands. Anordnung und Form des Covers wechseln mit ihm.</td></tr>
+<tr><th>Blatt mit Folgen</th><td>Eingeklebt, 13 % der Buchfarbe auf „Papier“, dünner Schatten. Der Einband schaut an drei Seiten hervor.</td></tr>
+<tr><th>Schließen</th><td>Kreuz oben rechts, 34 × 34</td></tr>
+</tbody></table>
 <h3>Kopf</h3>
 <table><tbody>
-<tr><th>Cover</th><td>150 × 150, Rundung 16, Schatten 0 / 8 / 22 mit 20 % Schwarz</td></tr>
+<tr><th>Cover</th><td>150 × 150, je nach Einband eckig, rund oder als leicht schief aufgeklebtes Foto</td></tr>
 <tr><th>Beschreibung</th><td>Aus dem Feed, höchstens drei Zeilen. Ein Klick zeigt sie ganz.</td></tr>
-<tr><th>Knöpfe</th><td>42 hoch, Rundung 21, Innenrand 12, Schrift 14. Live kommen „Live hören“ und „Mitlesen“ dazu. Sonst „Abonniert“, „Ins Regal“ und „Ähnliche“, bei fremden Podcasts nur „Abonnieren“. Hältst du den Podcast fest, heißt der Knopf „Im Regal“, und daneben steht sein Kürzel, etwa „⌘4“.</td></tr>
+<tr><th>Buttons</th><td>42 hoch, Rundung 21, Innenrand 12, Schrift 14. Live kommen „Live hören“ und „Mitlesen“ dazu. Sonst „Abonniert“, „Ins Regal“ und „Ähnliche“, bei fremden Podcasts nur „Abonnieren“. Hältst du den Podcast fest, heißt der Button „Im Regal“, und daneben steht sein Kürzel, etwa „⌘4“.</td></tr>
 <tr><th>Kürzel ändern</th><td>Ein Klick auf „⌘4“ zeigt an derselben Stelle ⌘4 bis ⌘9. Gehört die gewählte Ziffer schon einem anderen, tauschen beide.</td></tr>
 </tbody></table>
 <h3>Folgenliste</h3>
@@ -650,7 +754,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Folge</h3>
 <ul>
 <li>„Hören“ spielt sofort, „Danach“ hängt die Folge an die Warteschlange, „Laden“ speichert sie auf dem Mac.</li>
-<li>Während des Ladens füllt sich der Knopf von links. Ist sie da, heißt er „Geladen“, und ein Klick löscht sie wieder.</li>
+<li>Während des Ladens füllt sich der Button von links. Ist sie da, heißt er „Geladen“, und ein Klick löscht sie wieder.</li>
 <li>Ein Klick auf ein Kapitel startet genau dort.</li>
 <li>Links in der Beschreibung öffnen sich im Browser. Bilder und Schriften aus dem Feed zeigt Playable nicht.</li>
 </ul>
@@ -658,7 +762,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 
 <section id="alle" data-i="gallery">
 <h2>Alle Podcasts</h2>
-<p>Die Wand aus Covern zeigt jedes Abo auf einen Blick.</p>
+<p>Die Wand aus Covern zeigt jedes Abo auf einen Blick. Oben rechts geht es zu „<a href="#teilen">Regal teilen</a>“.</p>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Alle Podcasts vergrößern"><img loading="lazy" src="Bilder/alle-podcasts.jpg" width="2080" height="1280" data-f="alle-podcasts" alt="Alle Podcasts"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>37 Abos in sieben Spalten.</figcaption></figure>
 <table><tbody>
 <tr><th>Raster</th><td>Sieben Spalten, Cover 92 × 92, Rundung 13, Abstand 9, eine Reihe ist 118 hoch</td></tr>
@@ -666,6 +770,107 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><th>Filter</th><td>Alle, Live, Neue Folgen, Im Regal. Wer nicht passt, wird auf 10 % ausgeblendet und bleibt an seinem Platz.</td></tr>
 <tr><th>Reihenfolge</th><td>Alphabet, ohne Rücksicht auf Groß- und Kleinschreibung</td></tr>
 <tr><th>Viele Abos</th><td>Ab der sechsten Reihe rollt die Wand. Bei 200 Abos sind es 29 Reihen.</td></tr>
+</tbody></table>
+</section>
+
+<section id="teilen" data-i="interaction">
+<h2>Regal teilen</h2>
+<p>Unter deiner eigenen Adresse sehen andere, was du hörst. Das ist kostenlos und aus, bis du es einschaltest.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Regal teilen vergrößern"><img loading="lazy" src="Bilder/teilen.jpg" width="2080" height="1280" data-f="teilen" alt="Regal teilen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Vor dem Teilen: verbergen, benennen, Adresse ansehen.</figcaption></figure>
+<h3>So geht es</h3>
+<ol>
+<li>„Alle Podcasts“ öffnen und oben rechts „Regal teilen“ wählen.</li>
+<li>Das Regal zeigt alle deine Abos im Kleinen. Ein Klick auf ein Buch verbirgt es für andere.</li>
+<li>Name eintragen, auf Wunsch eine Beschreibung, dann „Regal teilen“.</li>
+</ol>
+<table><tbody>
+<tr><th>Name</th><td>Schreibst du selbst, höchstens 40 Zeichen. Er steht genau so auf der Seite, ohne Zusatz und in jeder Sprache gleich.</td></tr>
+<tr><th>Beschreibung</th><td>Schreibst du selbst, höchstens 300 Zeichen, Zeilenumbrüche bleiben. Sie darf fehlen und wird nie übersetzt.</td></tr>
+<tr><th>Adresse</th><td><code>playable.at/shelf/lenas-hoerecke</code>. Sie entsteht aus dem Namen: Kleinbuchstaben, ä wird ae, ß wird ss, alles andere wird ein Bindestrich.</td></tr>
+<tr><th>Schon vergeben</th><td>Playable hängt eine Zahl an, etwa <code>lenas-hoerecke-2</code>, und zeigt das vor dem Teilen.</td></tr>
+<tr><th>Umbenennen</th><td>Jederzeit. Die Adresse bleibt, damit verschickte Links weiter funktionieren.</td></tr>
+</tbody></table>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Geteiltes Regal vergrößern"><img loading="lazy" src="Bilder/geteilt.jpg" width="2080" height="1280" data-f="geteilt" alt="Geteiltes Regal"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Geteilt: Oben steht, wie vielen dein Regal gefällt.</figcaption></figure>
+<ul>
+<li>„Link kopieren“, „Bild sichern“, „Seite ansehen“ und „Nicht mehr teilen“ ersetzen den Button. Das Bild zeigt dein Regal und erscheint auch als Vorschau, wenn jemand den Link verschickt.</li>
+<li>Kommt ein Podcast dazu, steht er sofort im geteilten Regal.</li>
+<li>Niemand erfährt, wann, wie viel oder welche Folge du hörst. Auf der Seite stehen nur deine Podcasts und was du selbst schreibst.</li>
+<li>„Nicht mehr teilen“ nimmt die Seite sofort weg.</li>
+</ul>
+<h3>Gefällt mir</h3>
+<ul>
+<li>Jeder kann einem Regal ein Herz geben, auf der Webseite und in Playable. Ein zweiter Klick nimmt es zurück.</li>
+<li>Ein Mensch zählt einmal. Dem eigenen Regal kann man kein Herz geben.</li>
+<li>Ab dem ersten Herz steht auf der Seite „Gefällt einer Person“, danach „Gefällt 23 Leuten“. Ohne Herz steht dort nichts.</li>
+<li>Du siehst die Zahl beim Teilen und auf dem Button „Dein geteiltes Regal“ in „Alle Podcasts“. Wer es war, sieht niemand.</li>
+</ul>
+<h3>Ein Regal besuchen</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Besuch in einem Regal vergrößern"><img loading="lazy" src="Bilder/besuch.jpg" width="2080" height="1280" data-f="besuch" alt="Besuch in einem Regal"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Ninas Regal steht für den Besuch an der Stelle des eigenen.</figcaption></figure>
+<ul>
+<li>Ein Link öffnet das Regal in Playable. Suchen findet es auch, wenn du die Adresse eintippst oder einfügst.</li>
+<li>Für den Besuch stehen dort die fremden Bücher. „Zurück zu deinem Regal“ oder <kbd>Esc</kbd> beendet ihn.</li>
+<li>Ein Haken heißt „Hörst du auch“, ein Plus holt den Podcast zu dir.</li>
+<li>Links steht, was ihr beide hört, und darunter, was neu für dich ist.</li>
+</ul>
+<h3>Melden</h3>
+<p>„Regal melden“ steht unter jedem fremden Regal. Wir sehen es uns an und können ein Regal sperren. Wer es geteilt hat, liest dann beim Teilen: „Dein Regal ist gerade nicht zu sehen.“ und den Grund.</p>
+</section>
+
+<section id="webseite" data-i="overview">
+<h2>Regal im Browser</h2>
+<p>Die Seite zeigt nur das Regal an einer Wand und darunter ein paar Zeilen. Zum Ansehen braucht niemand ein Konto, und sie merkt sich nur die Wahl von Sprache und Ansicht.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Regal im Browser vergrößern"><img loading="lazy" src="Bilder/web-regal.jpg" width="2080" height="1280" data-f="web-regal" data-d="web-dunkel" alt="Regal im Browser"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Das Regal steht etwas über der Mitte, alles andere hält sich zurück.</figcaption></figure>
+<h3>Aufbau</h3>
+<table><tbody>
+<tr><th>Oben rechts</th><td>Sprache und hell oder dunkel, klein und grau</td></tr>
+<tr><th>Regal</th><td>Höchstens 1420 breit, eine Reihe 55,5 % der Fensterhöhe, zwischen 340 und 680. Freie Fläche darüber zu darunter wie 2 zu 5.</td></tr>
+<tr><th>Schienen</th><td>9 bis 18 breit, gelocht, an beiden Seiten des Regals</td></tr>
+<tr><th>Breite eines Rückens</th><td>Höchstens 74, live das 1,5-fache</td></tr>
+<tr><th>Unter dem Regal</th><td>Name, Beschreibung, Herzen, Anzahl und Datum, laufende Sendungen. Rechts die Buttons „Gefällt mir“, „In Playable öffnen“ und „Playable laden“.</td></tr>
+<tr><th>Fußzeile</th><td>Immer ganz unten: ein Satz zu Playable, Regal melden, Datenschutz, Impressum</td></tr>
+<tr><th>Sprachen</th><td>Deutsch, Englisch, Spanisch, Französisch, Türkisch. Es beginnt mit der Sprache des Browsers.</td></tr>
+<tr><th>Hell und dunkel</th><td>Folgt dem System. Dunkel ist dieselbe Wand am Abend.</td></tr>
+</tbody></table>
+<h3>Viele Podcasts</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Browser, 80 Podcasts vergrößern"><img loading="lazy" src="Bilder/web-zweireihig.jpg" width="2080" height="1280" data-f="web-zweireihig" alt="Browser, 80 Podcasts"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>80 Podcasts stehen in zwei Reihen.</figcaption></figure>
+<p>Wird ein Rücken schmaler als 28, am Telefon 20, kommt eine Reihe dazu. Jede Reihe steht auf ihrem eigenen Blech und ist dann 240 bis 400 hoch. Die Seite rollt, wenn der Platz nicht reicht.</p>
+<h3>Ein Buch ansehen</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Browser, Buch offen vergrößern"><img loading="lazy" src="Bilder/web-offen.jpg" width="2080" height="1280" data-f="web-offen" alt="Browser, Buch offen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Der Deckel im Hochformat, 72 zu 100.</figcaption></figure>
+<ul>
+<li>Ein Klick zieht das Buch heraus wie in der App. Der Deckel ist immer 0,72-mal so breit wie hoch, höchstens 500 breit und in niedrigen Reihen mindestens 520 hoch.</li>
+<li>Auf dem Deckel stehen Bild, Name, Beschreibung und die Buttons „In Playable hören“, „Website“ und „Feed kopieren“. Läuft gerade eine Sendung, steht „Live“ dabei.</li>
+<li>Das Kreuz, <kbd>Esc</kbd> oder ein Klick daneben stellt es zurück.</li>
+<li>Unter dem Zeiger wird ein Buch 2,8 % höher, die Breite bleibt.</li>
+<li>Der Rechtsklick ist auf der ganzen Seite abgeschaltet.</li>
+</ul>
+<h3>Telefon</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Browser am iPhone vergrößern"><img loading="lazy" src="Bilder/web-telefon.jpg" width="2080" height="1280" data-f="web-telefon" alt="Browser am iPhone"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Regal, Deckel und dunkle Ansicht am iPhone.</figcaption></figure>
+<h3>Wand</h3>
+<table><thead><tr><th>Farbe</th><th>Hell</th></tr></thead><tbody>
+<tr><td>Salbei, im Entwurf</td><td><span class="farbe"><i style="background:#dde4d8"></i>#dde4d8</span></td></tr><tr><td>Nebelblau</td><td><span class="farbe"><i style="background:#d9e2e5"></i>#d9e2e5</span></td></tr><tr><td>Gipsrosa</td><td><span class="farbe"><i style="background:#ecdfd8"></i>#ecdfd8</span></td></tr><tr><td>Sand</td><td><span class="farbe"><i style="background:#ebe5d8"></i>#ebe5d8</span></td></tr>
+</tbody></table>
+<ul>
+<li>Darauf liegt ein feiner Rollputz als Bild, 440 × 440 und nahtlos. Unten rechts sind ein paar Kratzer, sichtbar erst ab 1240 Fensterbreite.</li>
+<li>Oben links fällt weiches Licht ein. In der dunklen Ansicht mischen sich 24 % der Wandfarbe mit <span class="farbe"><i style="background:#1c211e"></i>#1c211e</span>.</li>
+<li>Alle Farben unter dem Regal berechnet der Browser aus der Wandfarbe.</li>
+</ul>
+<h3>Schrift und Buttons</h3>
+<table><thead><tr><th>Teil</th><th>Aussehen</th><th>Helligkeit hell</th><th>Helligkeit dunkel</th></tr></thead><tbody>
+<tr><td>Name des Regals</td><td>In die Wand eingelassen, 32 bis 46, Gewicht 750. Oben links 1 Schatten, unten rechts 1 Licht, beides ohne Verlauf.</td><td>83 %</td><td>35 %</td></tr>
+<tr><td>Kleine Zeilen</td><td>Auf die Wand gedruckt, ohne Kanten, 15 bis 19</td><td>50 %</td><td>80 %</td></tr>
+<tr><td>Buttons</td><td>Stehen hervor: oben links 1 Licht, unten rechts 1 Schatten. Ihre Schrift ist eingelassen. 44 hoch, Rundung 22.</td><td>93,5 %</td><td>43 %</td></tr>
+</tbody></table>
+<ul>
+<li>Unter dem Zeiger wird ein Button sofort 6 % dunkler, ohne Übergang. Gedrückt tauschen Licht und Schatten die Seiten, und er wird 13 % dunkler.</li>
+<li>Der Button einer laufenden Sendung trägt links das Cover, 48 breit und von der Rundung beschnitten.</li>
+</ul>
+<h3>Technik</h3>
+<table><tbody>
+<tr><th>Seite</th><td>Eine einfache Webseite ohne eigenen Server und ohne Zähler. Sie liest das Regal aus der öffentlichen iCloud-Datenbank von Playable.</td></tr>
+<tr><th>Einbände</th><td>Dieselben Regeln und Werte wie in der App, aus einer gemeinsamen Datei</td></tr>
+<tr><th>Wer live ist</th><td>Aus den Meldungen, die Playable für Ankündigungen ohnehin in iCloud ablegt</td></tr>
+<tr><th>Herz im Browser</th><td>Lesen geht ohne Anmeldung. Für ein Herz verlangt iCloud eine Anmeldung mit dem Apple-Konto, sonst ließe sich nicht verhindern, dass jemand mehrfach zählt. Beim ersten Klick öffnet sich Apples Fenster.</td></tr>
+<tr><th>Regal melden</th><td>Öffnet eine vorbereitete Mail an uns, damit es ohne Konto geht</td></tr>
 </tbody></table>
 </section>
 
@@ -745,7 +950,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 </tbody></table>
 <h3>Kapitel</h3>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Kapitel vergrößern"><img loading="lazy" src="Bilder/kapitel.jpg" width="2080" height="1280" data-f="kapitel" alt="Kapitel"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Vergangene Kapitel sind blasser, das laufende zeigt seinen Fortschritt.</figcaption></figure>
-<p>Ohne Kapitel fehlt der Knopf. Ein Klick auf eine Zeile springt an ihren Anfang.</p>
+<p>Ohne Kapitel fehlt der Button. Ein Klick auf eine Zeile springt an ihren Anfang.</p>
 <h3>Danach</h3>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Danach vergrößern"><img loading="lazy" src="Bilder/danach.jpg" width="2080" height="1280" data-f="danach" alt="Danach"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Warteschlange mit der gesamten Dauer.</figcaption></figure>
 <ul>
@@ -772,7 +977,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Mitlesen gehört zur <a href="#vollversion">Vollversion</a>, live und bei fertigen Folgen.</p>
 <h3>Vor dem ersten Mal</h3>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen vorbereiten vergrößern"><img loading="lazy" src="Bilder/mitlesen-laden.jpg" width="2080" height="1280" data-f="mitlesen-laden" alt="Mitlesen vorbereiten"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Playable lädt die Sprachmodelle erst, wenn du es willst.</figcaption></figure>
-<p>Der Knopf „Laden und mitlesen“ zeigt den Fortschritt an derselben Stelle. Bricht der Download ab, setzt ihn der nächste Klick fort.</p>
+<p>Der Button „Laden und mitlesen“ zeigt den Fortschritt an derselben Stelle. Bricht der Download ab, setzt ihn der nächste Klick fort.</p>
 <h3>Aufbau</h3>
 <table><tbody>
 <tr><th>Kopf</th><td>Ein Kreis pro Stimme. Die sprechende ist größer und trägt einen Ring. Rechts steht „Miriam Feld spricht“ oder „Pause“.</td></tr>
@@ -788,7 +993,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Eine Stimme benennen</h3>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Stimme benennen vergrößern"><img loading="lazy" src="Bilder/stimme.jpg" width="2080" height="1280" data-f="stimme" alt="Stimme benennen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Vorschläge kommen aus den Mitwirkenden, die der Podcast nennt.</figcaption></figure>
 <ol>
-<li>Eine unbekannte Stimme heißt „Stimme 3“ und trägt den Knopf „Wer ist das?“.</li>
+<li>Eine unbekannte Stimme heißt „Stimme 3“ und trägt den Button „Wer ist das?“.</li>
 <li>Du tippst einen Namen oder wählst einen Vorschlag.</li>
 <li>Der Name gilt sofort für die ganze Sendung, auch rückwärts.</li>
 <li>Playable erkennt die Stimme danach in jedem Podcast wieder und lernt mit jeder Sendung dazu.</li>
@@ -822,9 +1027,9 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Über erzeugtem Text steht klein „Vom Mac zusammengefasst“. Kapitel tragen „Vom Mac gefunden“.</li>
 <li>Jede Aussage führt zu ihrer Stelle im Gespräch. Findet Playable keine, zeigt es die Aussage nicht.</li>
 <li>Was der Podcast selbst liefert, hat Vorrang: eigene Kapitel, eigene Texte, eigene Transkripte.</li>
-<li>1 bis 4, 6 und 7 brauchen ein Transkript. Fehlt es, heißt der Knopf „Erst mitschreiben“.</li>
-<li>Kann ein Mac weder mit Apples noch mit dem freien Modell rechnen, fehlt der Knopf. Alles andere funktioniert ohne diese Modelle.</li>
-<li>Lädt macOS das Modell noch, steht am Knopf „Gleich bereit“.</li>
+<li>1 bis 4, 6 und 7 brauchen ein Transkript. Fehlt es, heißt der Button „Erst mitschreiben“.</li>
+<li>Kann ein Mac weder mit Apples noch mit dem freien Modell rechnen, fehlt der Button. Alles andere funktioniert ohne diese Modelle.</li>
+<li>Lädt macOS das Modell noch, steht am Button „Gleich bereit“.</li>
 </ul>
 <h3>Technik</h3>
 <table><thead><tr><th>Baustein von Apple</th><th>Für</th><th>Braucht</th></tr></thead><tbody>
@@ -835,7 +1040,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <ul>
 <li>Das Modell fasst je nach Mac nur 4.000 oder 8.000 Textbausteine auf einmal. Lange Gespräche gehen deshalb in Abschnitten von rund fünf Minuten hinein, danach fasst es die Ergebnisse zusammen.</li>
 <li>Beim Stöbern darf das Modell nur aus den 17 Themen und den vorhandenen Sprachen, Ländern und Längen wählen. Die Podcasts selbst kommen immer aus dem Verzeichnis.</li>
-<li>Auf dem iPhone und iPad gelten dieselben Bausteine, ab iPhone 15 Pro und iPad mit M1. Ältere Geräte zeigen die Knöpfe nicht.</li>
+<li>Auf dem iPhone und iPad gelten dieselben Bausteine, ab iPhone 15 Pro und iPad mit M1. Ältere Geräte zeigen die Buttons nicht.</li>
 </ul>
 <h3>Das freie Modell</h3>
 <table><tbody>
@@ -845,7 +1050,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><th>Für</th><td>1 bis 5 und 7</td></tr>
 <tr><th>Braucht</th><td>Einen Mac mit Apple-Chip und 16 GB Speicher, auch ohne Apple Intelligence. Es belegt beim Rechnen rund 5 GB und wird danach wieder entladen.</td></tr>
 <tr><th>Laden</th><td>Nur auf Klick, mit Größe und Fortschritt wie bei den Sprachmodellen. Es kommt von Hugging Face und lässt sich jederzeit löschen.</td></tr>
-<tr><th>Welches rechnet</th><td>Ist das freie Modell geladen, nimmt Playable dieses. Sonst rechnet Apples Modell. Fehlen beide, bietet der Knopf das Laden an.</td></tr>
+<tr><th>Welches rechnet</th><td>Ist das freie Modell geladen, nimmt Playable dieses. Sonst rechnet Apples Modell. Fehlen beide, bietet der Button das Laden an.</td></tr>
 <tr><th>iPhone und iPad</th><td>Dort bleibt es bei Apples Modell. Das große Gemma ist zu schwer, und das kleine findet Kapitel nicht zuverlässig.</td></tr>
 </tbody></table>
 <h3>Im Versuch gemessen</h3>
@@ -874,7 +1079,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <section id="vollversion" data-i="libraries">
 <h2>Vollversion</h2>
 <p>Hören ist kostenlos. Mitlesen, Wiederfinden und auf jedem Gerät weiterhören gehören zur Vollversion. Es gibt genau diese zwei Stufen.</p>
-<figure><div class="drawing" role="button" tabindex="0" aria-label="Vollversion vergrößern"><img loading="lazy" src="Bilder/vollversion.jpg" width="2080" height="1280" data-f="vollversion" alt="Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Der eigene Rücken in den Einstellungen: was dazugehört, zwei Preise, ein Knopf.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Vollversion vergrößern"><img loading="lazy" src="Bilder/vollversion.jpg" width="2080" height="1280" data-f="vollversion" alt="Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Der eigene Rücken in den Einstellungen: was dazugehört, zwei Preise, ein Button.</figcaption></figure>
 <h3>Was kostet und was nicht</h3>
 <table><thead><tr><th>Kostenlos</th><th>Vollversion</th></tr></thead><tbody>
 <tr><td>Live hören und Ankündigungen</td><td>Live mitlesen, mit Namen und Stimmen</td></tr>
@@ -882,6 +1087,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Folgen hören und laden, Warteschlange, Tempo, Kapitel des Podcasts</td><td>Kurz gesagt, Kapitel finden, Was war los?, Frag die Folge, in eigenen Worten stöbern, übersetzt mitlesen, Namen vorschlagen</td></tr>
 <tr><td>Abos auf allen Geräten gleich</td><td>Regal, Warteschlange und Hörstand auf allen Geräten gleich</td></tr>
 <tr><td>AirPlay, CarPlay, Siri, Spotlight</td><td></td></tr>
+<tr><td>Regal teilen, andere Regale besuchen, Herzen geben</td><td></td></tr>
 </tbody></table>
 <h3>Preis</h3>
 <table><tbody>
@@ -893,7 +1099,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <aside>Die Preise sind ein Vorschlag. Die App zeigt immer den Preis, den der App Store für dein Land meldet, nie einen fest eingetragenen.</aside>
 <h3>Wo sie auftaucht</h3>
 <p>Der Hinweis steht nur dort, wo du eine dieser Funktionen antippst, und an derselben Stelle, an der sonst das Ergebnis steht.</p>
-<figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-mitlesen.jpg" width="2080" height="1280" data-f="voll-mitlesen" alt="Mitlesen ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Mitlesen ohne Vollversion: ein Beispiel, ein Satz, ein Knopf. Die Sendung läuft weiter.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-mitlesen.jpg" width="2080" height="1280" data-f="voll-mitlesen" alt="Mitlesen ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Mitlesen ohne Vollversion: ein Beispiel, ein Satz, ein Button. Die Sendung läuft weiter.</figcaption></figure>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Folge ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-folge.jpg" width="2080" height="1280" data-f="voll-folge" alt="Folge ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>„Kurz gesagt“ in einer Folge.</figcaption></figure>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Suche ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-suche.jpg" width="2080" height="1280" data-f="voll-suche" alt="Suche ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Suche zeigt alle anderen Treffer und darunter eine Zeile.</figcaption></figure>
 <table><thead><tr><th>Ort</th><th>Was du ohne Vollversion siehst</th></tr></thead><tbody>
@@ -909,7 +1115,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Kein Fenster, kein Banner, keine Erinnerung und kein Hinweis beim Start. Im Regal und bei „Heute“ steht nie etwas davon.</li>
 <li>Der Ton läuft weiter, während du liest, kaufst oder ablehnst.</li>
 <li>Nach dem Kauf geht es an derselben Stelle weiter: Aus dem Hinweis wird das Mitlesen oder die Antwort.</li>
-<li>Der Preis nach der Probezeit steht direkt am Knopf.</li>
+<li>Der Preis nach der Probezeit steht direkt am Button.</li>
 <li>Kann ein Gerät etwas nicht, fehlt es auch in der Liste der Vollversion. Niemand kauft etwas, das bei ihm nicht läuft.</li>
 </ul>
 <h3>Wenn das Abo endet</h3>
@@ -925,7 +1131,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><th>Kauf</th><td>Apples <code>StoreKit</code>, eine Abogruppe mit zwei Laufzeiten. Kein eigener Server und kein eigenes Konto.</td></tr>
 <tr><th>Prüfung</th><td>Eine einzige Stelle in <code>App/Shared</code> beantwortet, ob die Vollversion aktiv ist. Mac und iPhone fragen dieselbe.</td></tr>
 <tr><th>Abo verwalten</th><td>Öffnet die Abos im App Store</td></tr>
-<tr><th>Pflichtangaben</th><td>Laufzeit, Preis, Bedingungen, Datenschutz und „Käufe wiederherstellen“ stehen unter dem Knopf</td></tr>
+<tr><th>Pflichtangaben</th><td>Laufzeit, Preis, Bedingungen, Datenschutz und „Käufe wiederherstellen“ stehen unter dem Button</td></tr>
 </tbody></table>
 </section>
 
@@ -1028,8 +1234,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h2>Für alle bedienbar</h2>
 <p>Eigene Bedienelemente bringen von sich aus nichts mit. Deshalb gehört dieser Teil zu jedem Element und kommt nicht erst am Schluss.</p>
 <table><thead><tr><th>Element</th><th>Rolle</th><th>VoiceOver sagt</th></tr></thead><tbody>
-<tr><td>Rücken</td><td>Taste, auf- oder zugeklappt</td><td>„Chaosradio, live seit 8 Minuten, zugeklappt“</td></tr>
-<tr><td>Knopf zum Live-Hören</td><td>Taste</td><td>„Chaosradio live hören“</td></tr>
+<tr><td>Rücken</td><td>Taste, auf- oder zugeklappt</td><td>„Chaosradio, live seit 8 Minuten, im Regal“</td></tr>
+<tr><td>Button zum Live-Hören</td><td>Taste</td><td>„Chaosradio live hören“</td></tr>
 <tr><td>Folge</td><td>Zeile</td><td>Titel, Datum, Länge, gehört oder nicht</td></tr>
 <tr><td>Wort im Satz</td><td>Einblendmenü</td><td>„Sprache, Deutsch und Englisch“</td></tr>
 <tr><td>Fortschritt</td><td>Schieberegler</td><td>„41 Minuten von 1 Stunde 35, Kapitel Zuhause laden“</td></tr>
@@ -1042,7 +1248,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Kontrast: mindestens 4,5 zu 1 für Text und 3 zu 1 für Zeichen.</li>
 <li>„Kontrast erhöhen“ in macOS macht Nebentexte voll deckend und zieht zwischen alle Rücken eine Linie.</li>
 <li>Kein Zustand wird nur durch Farbe gezeigt. „Live“ steht immer auch als Wort da.</li>
-<li>Jede klickbare Fläche misst mindestens 28 × 28. Ausnahme sind die Farbstreifen, die unter dem Zeiger wachsen.</li>
+<li>Jede klickbare Fläche misst mindestens 28 × 28. Ausnahme sind die Farbstreifen. Mit den Pfeilen erreichst du sie genauso.</li>
 </ul>
 </section>
 
@@ -1061,7 +1267,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Noch kein Abo</td><td>Der erste Start mit Vorschlägen</td><td></td></tr>
 <tr><td>Nichts Neues</td><td>„Heute“ zeigt „Du hast alles gehört.“ und drei Vorschläge</td><td></td></tr>
 <tr><td>Verzeichnis nicht geladen</td><td>Stöbern zeigt die Themen und einen Balken</td><td>Lädt weiter, die Suche in den eigenen Abos geht schon</td></tr>
-<tr><td>Sprache nicht unterstützt</td><td>Der Knopf „Mitlesen“ fehlt</td><td></td></tr>
+<tr><td>Sprache nicht unterstützt</td><td>Der Button „Mitlesen“ fehlt</td><td></td></tr>
 <tr><td>Mitteilungen verboten</td><td>In „Ankündigungen“ steht „macOS blockiert die Mitteilungen.“ mit „Öffnen“</td><td>Führt zu den Systemeinstellungen</td></tr>
 <tr><td>Speicher voll</td><td>„Für diese Folge ist kein Platz.“</td><td>Hören ohne Laden geht weiter</td></tr>
 </tbody></table>
@@ -1196,6 +1402,9 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Abos mit Live-Sendungen</td><td>ja</td><td>Podlive-Konto, wie heute</td></tr>
 <tr><td>Alle anderen Abos</td><td>ja</td><td>deine private iCloud</td></tr>
 <tr><td>Regal, Warteschlange, gehört bis</td><td>ja</td><td>mit Vollversion deine private iCloud</td></tr>
+<tr><td>Geteiltes Regal: Name, Beschreibung, sichtbare Podcasts, Bild</td><td>ja</td><td>öffentliche iCloud-Datenbank, nur solange du teilst</td></tr>
+<tr><td>Herzen für andere Regale</td><td>ja</td><td>öffentliche iCloud-Datenbank, ein Eintrag je Mensch und Regal</td></tr>
+<tr><td>Einband eines Podcasts</td><td>wird berechnet</td><td>nirgends</td></tr>
 <tr><td>Stand der Vollversion</td><td>ja</td><td>bei Apple</td></tr>
 <tr><td>Einstellungen</td><td>ja</td><td>nirgends</td></tr>
 <tr><td>Verzeichnis</td><td>gewählte Sprachen</td><td>öffentliche iCloud-Datenbank von Playable</td></tr>
@@ -1226,7 +1435,11 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Die Oberfläche wird neu, die Logik darunter bleibt gemeinsam mit dem iPhone.</p>
 <table><thead><tr><th>Neuer Baustein</th><th>Aufgabe</th></tr></thead><tbody>
 <tr><td><code>LWShelfView</code></td><td>Verteilt die Breite, bewegt alle Rücken in einem Zug, hält genau einen offen</td></tr>
-<tr><td><code>LWSpineView</code></td><td>Ein Rücken: Name, Zusatz, Fuß, Knopf, Zeiger, VoiceOver</td></tr>
+<tr><td><code>LWSpineView</code></td><td>Ein Rücken: Name, Zusatz, Fuß, Button, Zeiger, VoiceOver</td></tr>
+<tr><td><code>LWBookBinding</code></td><td>Einband und alle Maße aus der Kennung. Rein rechnerisch, mit festen Prüfbeispielen, die auch die Webseite bestehen muss.</td></tr>
+<tr><td><code>LWBookSpineView</code></td><td>Zeichnet den Rücken eines Buchs einmal als Bild</td></tr>
+<tr><td><code>LWBookView</code></td><td>Das herausgezogene Buch: Rücken und Deckel als ein Körper, Bahn, Blätter</td></tr>
+<tr><td><code>LWSharedShelf</code></td><td>Teilen, Adresse, Herzen, Besuch und Melden über iCloud</td></tr>
 <tr><td><code>LWShelfState</code></td><td>Was offen ist, samt Weg zurück mit <kbd>Esc</kbd>. Rein rechnerisch und ohne Fenster prüfbar.</td></tr>
 <tr><td><code>LWShelfLayout</code></td><td>Breiten aus Fenster, Zustand und Anteilen. Ebenfalls ohne Fenster prüfbar.</td></tr>
 <tr><td><code>LWShortcutOverlay</code></td><td>Die Schilder beim Halten von ⌘</td></tr>
@@ -1240,7 +1453,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td><code>LWIntelligence</code></td><td>Zusammenfassen, Kapitel, Fragen, Wünsche und Übersetzung. In Swift, weil Apple es nur dort anbietet. Meldet auch, was dieser Mac kann.</td></tr>
 </tbody></table>
 <h3>Was bleibt</h3>
-<p><code>LWPlaybackSession</code>, <code>LWNowPlaying</code>, <code>LWChannelManager</code>, <code>LWUserManager</code>, <code>LWPodcastGrouping</code>, <code>LWImageCache</code>, alles unter <code>Announcements</code> und die AirPlay-Ausgabe. Verzeichnis, Feeds, Farben, Breiten und Zustand kommen nach <code>App/Shared</code>, damit iPad und iPhone sie mitbenutzen.</p>
+<p><code>LWPlaybackSession</code>, <code>LWNowPlaying</code>, <code>LWChannelManager</code>, <code>LWUserManager</code>, <code>LWPodcastGrouping</code>, <code>LWImageCache</code>, alles unter <code>Announcements</code> und die AirPlay-Ausgabe. Verzeichnis, Feeds, Farben, Einbände, geteiltes Regal, Breiten und Zustand kommen nach <code>App/Shared</code>, damit iPad und iPhone sie mitbenutzen.</p>
 <h3>Was entfällt</h3>
 <p>Das heutige Raster, <code>LWNavigationController</code>, das Einstellungsfenster mit seiner Leiste und das Fenster „Über Playable“. Sie gehen erst, wenn ihr Ersatz fertig ist.</p>
 <h3>Grenzen, die gelten</h3>
@@ -1273,7 +1486,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h2>Reihenfolge beim Bauen</h2>
 <p>Jeder Schritt lässt sich für sich ausprobieren. Bis Schritt 5 bleibt die heutige Oberfläche die normale.</p>
 <table><thead><tr><th>Schritt</th><th>Ergebnis</th><th>Braucht</th></tr></thead><tbody>
-<tr><td>1. Regal</td><td>Fenster, Rücken, Farben, Bewegung, helle und dunkle Ansicht mit den heutigen Live-Podcasts</td><td></td></tr>
+<tr><td>1. Regal</td><td>Fenster, Bücher mit Einbänden, Herausziehen, Farben, helle und dunkle Ansicht mit den heutigen Live-Podcasts</td><td></td></tr>
 <tr><td>2. Player</td><td>Klein und groß, Klang, Lautsprecher</td><td>1</td></tr>
 <tr><td>3. Tastatur</td><td>Alle Kürzel, Schilder, VoiceOver. Danach gilt beides für jeden weiteren Schritt.</td><td>1, 2</td></tr>
 <tr><td>4. Einstellungen und Konto</td><td>Im Regal statt im eigenen Fenster</td><td>1</td></tr>
@@ -1281,12 +1494,13 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>6. Folgen</td><td>Feeds, Folgenliste, Kapitel, Laden, Warteschlange, Tempo, OPML</td><td>5</td></tr>
 <tr><td>7. Verzeichnis</td><td>Wöchentlicher Auftrag, Katalog je Sprache, Suche</td><td>6</td></tr>
 <tr><td>8. Stöbern</td><td>Themen, Satz, Profile, Ähnlich, Kostprobe, erster Start mit Vorschlägen</td><td>7</td></tr>
-<tr><td>9. Mitlesen</td><td>Text und Stimmen, dann Namen, dann Bilder</td><td>2, 6</td></tr>
-<tr><td>10. Suche im Gesagten</td><td>Transkripte für Folgen und ihre Treffer</td><td>9</td></tr>
-<tr><td>11. Siri, Kurzbefehle, Spotlight</td><td>Abfragen und Abspielen von außen</td><td>6</td></tr>
-<tr><td>12. KI auf dem Mac</td><td>Erst Versuch mit weiteren Folgen, dann Kurz gesagt und Kapitel, danach der Rest</td><td>8, 9</td></tr>
-<tr><td>13. Vollversion</td><td>Kauf, Probezeit, Hinweise und Abgleich von Regal, Warteschlange und Hörstand. Bis dahin ist beim Testen alles offen.</td><td>9 bis 12</td></tr>
-<tr><td>14. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
+<tr><td>9. Regal teilen</td><td>Teilen, Webseite, Herzen, Besuch, Melden</td><td>6, Webspace für <code>playable.at</code></td></tr>
+<tr><td>10. Mitlesen</td><td>Text und Stimmen, dann Namen, dann Bilder</td><td>2, 6</td></tr>
+<tr><td>11. Suche im Gesagten</td><td>Transkripte für Folgen und ihre Treffer</td><td>10</td></tr>
+<tr><td>12. Siri, Kurzbefehle, Spotlight</td><td>Abfragen und Abspielen von außen</td><td>6</td></tr>
+<tr><td>13. KI auf dem Mac</td><td>Erst Versuch mit weiteren Folgen, dann Kurz gesagt und Kapitel, danach der Rest</td><td>8, 10</td></tr>
+<tr><td>14. Vollversion</td><td>Kauf, Probezeit, Hinweise und Abgleich von Regal, Warteschlange und Hörstand. Bis dahin ist beim Testen alles offen.</td><td>10 bis 13</td></tr>
+<tr><td>15. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
 </tbody></table>
 </section>
 
@@ -1299,7 +1513,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <div class="caption"><button class="tool" aria-label="Vorige Ansicht" id="prev"><svg><use href="#i-prev"/></svg></button><span id="counter" aria-live="polite"></span><button class="tool" aria-label="Nächste Ansicht" id="next"><svg><use href="#i-next"/></svg></button></div></div>
 </div>
 <h3>Zum Anfassen</h3>
-<p>Der bedienbare Entwurf liegt unter <code>~/Desktop/Playable-Mockups/Playable Entwurf.app</code>. Er spielt keinen Ton. Wo Entwurf und Bauplan sich unterscheiden, gilt der Bauplan.</p>
+<p>Der bedienbare Entwurf liegt unter <code>~/Desktop/Playable-Mockups/Playable Entwurf.app</code>. Er spielt keinen Ton. Die Webseite liegt daneben als <code>Regal-Webseite.html</code> und <code>Regal-Webseite-80-Podcasts.html</code>. Wo Entwurf und Bauplan sich unterscheiden, gilt der Bauplan.</p>
 </section>
 
 <section id="pruefen" data-i="review">
@@ -1308,6 +1522,9 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <form class="checks">
 <label><input type="checkbox">Maße, Farben und Schrift stimmen mit diesem Plan überein, hell und dunkel.</label>
 <label><input type="checkbox">Jede Änderung bewegt sich, und nichts ruckelt oder bricht dabei um.</label>
+<label><input type="checkbox">Ein Podcast hat auf Mac, iPhone, iPad und Webseite denselben Einband.</label>
+<label><input type="checkbox">Kein Titel bricht mitten im Wort, und nichts auf dem Deckel überdeckt sich ungewollt.</label>
+<label><input type="checkbox">Ein geteiltes Regal zeigt nichts Verborgenes und nichts darüber, wann oder wie viel jemand hört.</label>
 <label><input type="checkbox">Alles lässt sich ohne Maus erreichen, und die Schilder stehen am richtigen Ort.</label>
 <label><input type="checkbox">Esc schließt immer genau eine Ebene.</label>
 <label><input type="checkbox">VoiceOver liest jedes Element verständlich und in der richtigen Reihenfolge.</label>
@@ -1325,10 +1542,17 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 
 <section id="offen" data-i="interaction">
 <h2>Noch offen</h2>
-<p>Alle Entscheidungen zur Oberfläche sind getroffen. Diese Punkte klären sich vor der Veröffentlichung oder beim Bauen.</p>
+<p>Der Aufbau steht. Diese Punkte sind noch zu entscheiden, zu klären oder zu messen.</p>
+<h3>Zu entscheiden</h3>
+<ul>
+<li>Farbe der Wand im Browser: Salbei, Nebelblau, Gipsrosa oder Sand</li>
+<li>Darf auch das Regal in der App zwei Reihen bekommen? Bis dahin bleibt es bei 20 Büchern in einer.</li>
+<li>Tempo beim Herausziehen eines Buchs, im Entwurf 0,82 Sekunden</li>
+</ul>
 <h3>Vor der Veröffentlichung</h3>
 <ul>
 <li>Die Preise der Vollversion sind ein Vorschlag und werden noch festgelegt.</li>
+<li><code>playable.at</code> bekommt Webspace. Zuletzt war die Adresse nicht erreichbar.</li>
 <li>Der Vertrag für bezahlte Apps bei Apple steht, mit Bank- und Steuerdaten.</li>
 <li>Podcast Index bestätigt kurz, dass Playable den wöchentlichen Auszug weitergeben darf.</li>
 <li>Der Name „HomePod mini“ in der Geschichte unter „Über Playable“ wird geprüft.</li>
@@ -1339,6 +1563,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Mitlesen bei einem echten Stream von Studio Link</li>
 <li>Qualität und Dauer der Zusammenfassungen, Kapitel und Antworten auf Deutsch, auf einem Mac mit M1 und einem neueren</li>
 <li>Berechnete Farben für alle 37 Cover</li>
+<li>Langes Drücken auf der Webseite am iPhone, dort darf kein Menü erscheinen</li>
+<li>Flüssigkeit beim Herausziehen und Verschieben mit 20 Büchern in AppKit</li>
 <li>Die vier Zielwerte aus „Aufbau im Code“</li>
 </ul>
 </section>
@@ -1357,7 +1583,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 "use strict";
 const $=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
 const node=(t,l,p)=>{const n=document.createElement(t);n.textContent=l;p?.append(n);return n};
-const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "kurz-gesagt", "t": "Kurz gesagt", "c": "Kurz gesagt"}, {"f": "frag", "t": "Frag die Folge", "c": "Frag die Folge"}, {"f": "vollversion", "t": "Vollversion", "c": "Vollversion"}, {"f": "voll-mitlesen", "t": "Mitlesen ohne Vollversion", "c": "Mitlesen ohne Vollversion"}, {"f": "voll-folge", "t": "Folge ohne Vollversion", "c": "Folge ohne Vollversion"}, {"f": "voll-suche", "t": "Suche ohne Vollversion", "c": "Suche ohne Vollversion"}, {"f": "voll-aktiv", "t": "Vollversion aktiv", "c": "Vollversion aktiv"}, {"f": "konto", "t": "Konto", "c": "Konto"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
+const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "einbaende", "t": "Alle 20 Einbände", "c": "Alle 20 Einbände"}, {"f": "herausziehen", "t": "Buch herausziehen", "c": "Buch herausziehen"}, {"f": "teilen", "t": "Regal teilen", "c": "Regal teilen"}, {"f": "geteilt", "t": "Geteiltes Regal", "c": "Geteiltes Regal"}, {"f": "besuch", "t": "Besuch in einem Regal", "c": "Besuch in einem Regal"}, {"f": "web-regal", "t": "Regal im Browser", "c": "Regal im Browser", "d": "web-dunkel"}, {"f": "web-zweireihig", "t": "Browser, 80 Podcasts", "c": "Browser, 80 Podcasts"}, {"f": "web-offen", "t": "Browser, Buch offen", "c": "Browser, Buch offen"}, {"f": "web-telefon", "t": "Browser am iPhone", "c": "Browser am iPhone"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "kurz-gesagt", "t": "Kurz gesagt", "c": "Kurz gesagt"}, {"f": "frag", "t": "Frag die Folge", "c": "Frag die Folge"}, {"f": "vollversion", "t": "Vollversion", "c": "Vollversion"}, {"f": "voll-mitlesen", "t": "Mitlesen ohne Vollversion", "c": "Mitlesen ohne Vollversion"}, {"f": "voll-folge", "t": "Folge ohne Vollversion", "c": "Folge ohne Vollversion"}, {"f": "voll-suche", "t": "Suche ohne Vollversion", "c": "Suche ohne Vollversion"}, {"f": "voll-aktiv", "t": "Vollversion aktiv", "c": "Vollversion aktiv"}, {"f": "konto", "t": "Konto", "c": "Konto"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
 const dark=$("#dunkel"),src=f=>`Bilder/${f}.jpg`;
 const pick=(f,d)=>dark.checked&&d?d:f;
 // Navigation
