@@ -394,11 +394,11 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Rahmen</h3>
 <table><tbody>
 <tr><th>System</th><td>macOS 26 oder neuer</td></tr>
-<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei Spracherkennung, Trennung der Stimmen, Apple Intelligence, Übersetzung und Siri.</td></tr>
+<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei Spracherkennung, Trennung der Stimmen, Apple Intelligence, Übersetzung, Siri und dem Kauf der Vollversion.</td></tr>
 <tr><th>Bedienelemente</th><td>Alle selbst gezeichnet, keine Standardknöpfe, keine Werkzeugleiste, kein Seitenbereich</td></tr>
 <tr><th>Texte</th><td>Deutsch und Englisch, sofort umschaltbar, während die Wiedergabe weiterläuft</td></tr>
 <tr><th>Umfang</th><td>Ausgelegt auf 37 Abos wie heute, geprüft mit 50 und mit 200</td></tr>
-<tr><th>Preis</th><td>Kostenlos</td></tr>
+<tr><th>Preis</th><td>Hören ist kostenlos, live und jederzeit. Mitlesen, Suche im Gesagten, KI und Abgleich gehören zur <a href="#vollversion">Vollversion</a>.</td></tr>
 </tbody></table>
 </section>
 
@@ -418,7 +418,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Breite der Rücken</h3>
 <table><thead><tr><th>Rücken</th><th>Zu</th><th>Offen</th><th>Davon Inhalt</th></tr></thead><tbody>
 <tr><td>Heute</td><td>58</td><td>540</td><td>482</td></tr>
-<tr><td>Einstellungen</td><td>0</td><td>818</td><td>496 und sechs Rücken zu je 44</td></tr>
+<tr><td>Einstellungen</td><td>0</td><td>862</td><td>496 und sieben Rücken zu je 44</td></tr>
 <tr><td>Alle Podcasts</td><td>58</td><td>826</td><td>768</td></tr>
 <tr><td>Stöbern</td><td>58</td><td>1138</td><td>616 und 16 Rücken zu je 29</td></tr>
 <tr><td>Suche</td><td>0</td><td>758</td><td>700</td></tr>
@@ -685,7 +685,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><thead><tr><th>Gruppe</th><th>Durchsucht</th><th>Zeigt</th></tr></thead><tbody>
 <tr><td>Deine Podcasts</td><td>Namen, Leute und Folgentitel deiner Abos</td><td>Bis zu sechs Cover</td></tr>
 <tr><td>Leute</td><td>Personen und Autoren aus Feeds und Verzeichnis</td><td>Bis zu vier Namen. Ein Klick zeigt alle ihre Podcasts.</td></tr>
-<tr><td>Gesagt</td><td>Transkripte auf deinem Mac</td><td>Drei Stellen mit markiertem Wort und Zeit. Ein Klick spielt ab dort.</td></tr>
+<tr><td>Gesagt</td><td>Transkripte auf deinem Mac, nur mit <a href="#vollversion">Vollversion</a></td><td>Drei Stellen mit markiertem Wort und Zeit. Ein Klick spielt ab dort.</td></tr>
 <tr><td>Noch nicht abonniert</td><td>Das Verzeichnis in deinen Sprachen</td><td>Drei Podcasts mit „Abonnieren“</td></tr>
 </tbody></table>
 <ul>
@@ -694,7 +694,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Eine eingefügte Adresse, die mit http beginnt, wird als Feed gelesen und zeigt den Podcast mit „Abonnieren“.</li>
 <li>Findet das Verzeichnis nichts, fragt Playable zusätzlich Apple, frühestens 600 ms nach dem letzten Zeichen.</li>
 <li>Kleine Tippfehler und fehlende Umlaute stören nicht. „Koeln“ findet „Köln“.</li>
-<li>Unten steht, wie viele Folgen ein Transkript haben.</li>
+<li>Unten steht, wie viele Folgen ein Transkript haben. Ohne Vollversion steht dort „Playable findet auch, was in den Folgen gesagt wurde.“</li>
 </ul>
 </section>
 <section id="player" data-i="switcher">
@@ -744,6 +744,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h2>Mitlesen</h2>
 <p>Playable schreibt eine Sendung mit, während sie läuft, und zeigt, wer gerade spricht.</p>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen vergrößern"><img loading="lazy" src="Bilder/mitlesen.jpg" width="2080" height="1280" data-f="mitlesen" data-d="dunkel-mitlesen" alt="Mitlesen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Oben alle Stimmen, darunter das Gespräch.</figcaption></figure>
+<p>Mitlesen gehört zur <a href="#vollversion">Vollversion</a>, live und bei fertigen Folgen.</p>
 <h3>Vor dem ersten Mal</h3>
 <figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen vorbereiten vergrößern"><img loading="lazy" src="Bilder/mitlesen-laden.jpg" width="2080" height="1280" data-f="mitlesen-laden" alt="Mitlesen vorbereiten"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Playable lädt die Sprachmodelle erst, wenn du es willst.</figcaption></figure>
 <p>Der Knopf „Laden und mitlesen“ zeigt den Fortschritt an derselben Stelle. Bricht der Download ab, setzt ihn der nächste Klick fort.</p>
@@ -776,7 +777,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 
 <section id="intelligenz" data-i="overview">
 <h2>KI auf dem Mac</h2>
-<p>Playable nutzt Apples Modelle oder ein freies Modell, das du einmal lädst. Beide laufen auf dem Mac, kosten nichts, brauchen kein Abo und haben kein Tageslimit.</p>
+<p>Playable nutzt Apples Modelle oder ein freies Modell, das du einmal lädst. Beide laufen auf dem Mac, ohne fremden Dienst und ohne Tageslimit. 1 bis 7 gehören zur <a href="#vollversion">Vollversion</a>, Siri und Spotlight sind kostenlos.</p>
 <h3>Was es dir bringt</h3>
 <table><thead><tr><th>Funktion</th><th>Wo</th><th>Was passiert</th></tr></thead><tbody>
 <tr><td>1. Kurz gesagt</td><td>In der Folge, unter der Beschreibung</td><td>Drei Sätze zum Inhalt. Ein Klick auf einen Satz spielt die passende Stelle.</td></tr>
@@ -788,6 +789,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>7. Namen vorschlagen</td><td>Bei „Wer ist das?“</td><td>Sagt jemand „Ich bin Miriam“, steht dieser Name als erster Vorschlag da. Du bestätigst ihn.</td></tr>
 <tr><td>8. Siri, Kurzbefehle, Spotlight</td><td>Außerhalb von Playable</td><td>„Was ist gerade live?“, „Spiel die neue Folge von CleanElectric“ und deine Podcasts als Treffer in Spotlight.</td></tr>
 </tbody></table>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Kurz gesagt vergrößern"><img loading="lazy" src="Bilder/kurz-gesagt.jpg" width="2080" height="1280" data-f="kurz-gesagt" alt="Kurz gesagt"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>„Kurz gesagt“ klappt in der Folge auf. Jeder Satz führt zu seiner Stelle.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Frag die Folge vergrößern"><img loading="lazy" src="Bilder/frag.jpg" width="2080" height="1280" data-f="frag" alt="Frag die Folge"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Eine Frage, eine kurze Antwort und die Stellen dazu.</figcaption></figure>
 <h3>Regeln</h3>
 <ul>
 <li>Es rechnet nur, wenn du klickst, fragst oder tippst. Das Ergebnis bleibt gespeichert.</li>
@@ -843,10 +846,68 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <aside>Noch offen: Apples Modell ließ sich noch nicht vergleichen, weil macOS es auf dem Testgerät noch nicht geladen hat. Gemessen ist bisher eine einzige Sendung. Vor dem Bau kommen weitere dazu, auch auf Englisch. Was nicht überzeugt, fliegt wieder raus.</aside>
 </section>
 
+<section id="vollversion" data-i="libraries">
+<h2>Vollversion</h2>
+<p>Hören ist kostenlos. Mitlesen, Wiederfinden und auf jedem Gerät weiterhören gehören zur Vollversion. Es gibt genau diese zwei Stufen.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Vollversion vergrößern"><img loading="lazy" src="Bilder/vollversion.jpg" width="2080" height="1280" data-f="vollversion" alt="Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Der eigene Rücken in den Einstellungen: was dazugehört, zwei Preise, ein Knopf.</figcaption></figure>
+<h3>Was kostet und was nicht</h3>
+<table><thead><tr><th>Kostenlos</th><th>Vollversion</th></tr></thead><tbody>
+<tr><td>Live hören und Ankündigungen</td><td>Live mitlesen, mit Namen und Stimmen</td></tr>
+<tr><td>Beliebig viele Podcasts, Regal, Stöbern</td><td>Suche im Gesagten über alle Folgen</td></tr>
+<tr><td>Folgen hören und laden, Warteschlange, Tempo, Kapitel des Podcasts</td><td>Kurz gesagt, Kapitel finden, Was war los?, Frag die Folge, in eigenen Worten stöbern, übersetzt mitlesen, Namen vorschlagen</td></tr>
+<tr><td>Abos auf allen Geräten gleich</td><td>Regal, Warteschlange und Hörstand auf allen Geräten gleich</td></tr>
+<tr><td>AirPlay, CarPlay, Siri, Spotlight</td><td></td></tr>
+</tbody></table>
+<h3>Preis</h3>
+<table><tbody>
+<tr><th>Im Jahr</th><td>19,99 €, vorausgewählt</td></tr>
+<tr><th>Im Monat</th><td>1,99 €</td></tr>
+<tr><th>Ausprobieren</th><td>14 Tage kostenlos, einmal pro Apple-Konto. Danach verlängert sich das Abo, bis du kündigst. Wer schon ausprobiert hat, sieht „Vollversion holen“.</td></tr>
+<tr><th>Gilt für</th><td>Mac, iPhone und später iPad, mit einem Kauf</td></tr>
+</tbody></table>
+<aside>Die Preise sind ein Vorschlag. Die App zeigt immer den Preis, den der App Store für dein Land meldet, nie einen fest eingetragenen.</aside>
+<h3>Wo sie auftaucht</h3>
+<p>Der Hinweis steht nur dort, wo du eine dieser Funktionen antippst, und an derselben Stelle, an der sonst das Ergebnis steht.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-mitlesen.jpg" width="2080" height="1280" data-f="voll-mitlesen" alt="Mitlesen ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Mitlesen ohne Vollversion: ein Beispiel, ein Satz, ein Knopf. Die Sendung läuft weiter.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Folge ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-folge.jpg" width="2080" height="1280" data-f="voll-folge" alt="Folge ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>„Kurz gesagt“ in einer Folge.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Suche ohne Vollversion vergrößern"><img loading="lazy" src="Bilder/voll-suche.jpg" width="2080" height="1280" data-f="voll-suche" alt="Suche ohne Vollversion"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Suche zeigt alle anderen Treffer und darunter eine Zeile.</figcaption></figure>
+<table><thead><tr><th>Ort</th><th>Was du ohne Vollversion siehst</th></tr></thead><tbody>
+<tr><td>Player, „Mitlesen“</td><td>Drei Beispielzeilen, „14 Tage kostenlos ausprobieren“ und den Preis danach</td></tr>
+<tr><td>Player, „Kapitel“</td><td>Die Kapitel des Podcasts wie immer. Fehlen sie, steht dort der Hinweis zu „Kapitel finden“.</td></tr>
+<tr><td>Folge</td><td>„Kurz gesagt“ und „Frag die Folge“ klappen den Hinweis auf</td></tr>
+<tr><td>Suche</td><td>Eine Zeile ganz unten, die zur Vollversion führt</td></tr>
+<tr><td>Einstellungen</td><td>Ein gelbes Schild „Vollversion“ an vier Zeilen. Ein Klick öffnet den Rücken „Vollversion“.</td></tr>
+</tbody></table>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Konto vergrößern"><img loading="lazy" src="Bilder/konto.jpg" width="2080" height="1280" data-f="konto" alt="Konto"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Das Schild an einer Einstellung.</figcaption></figure>
+<h3>Regeln</h3>
+<ul>
+<li>Kein Fenster, kein Banner, keine Erinnerung und kein Hinweis beim Start. Im Regal und bei „Heute“ steht nie etwas davon.</li>
+<li>Der Ton läuft weiter, während du liest, kaufst oder ablehnst.</li>
+<li>Nach dem Kauf geht es an derselben Stelle weiter: Aus dem Hinweis wird das Mitlesen oder die Antwort.</li>
+<li>Der Preis nach der Probezeit steht direkt am Knopf.</li>
+<li>Kann ein Gerät etwas nicht, fehlt es auch in der Liste der Vollversion. Niemand kauft etwas, das bei ihm nicht läuft.</li>
+</ul>
+<h3>Wenn das Abo endet</h3>
+<ul>
+<li>Fertige Transkripte, Zusammenfassungen und Namen bleiben auf dem Mac und lassen sich weiter lesen. Neue kommen nicht dazu, und die Suche im Gesagten ruht.</li>
+<li>Regal, Warteschlange und Hörstand bleiben auf jedem Gerät, wie sie zuletzt waren. Sie gleichen sich nur nicht mehr ab.</li>
+<li>Schlägt eine Abbuchung fehl, bleibt alles bis zu 16 Tage offen. Im Rücken „Vollversion“ steht: „Die Zahlung hat nicht geklappt.“</li>
+<li>Ohne Internet gilt der letzte bekannte Stand.</li>
+</ul>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Vollversion aktiv vergrößern"><img loading="lazy" src="Bilder/voll-aktiv.jpg" width="2080" height="1280" data-f="voll-aktiv" alt="Vollversion aktiv"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Mit Vollversion steht dort, bis wann sie läuft.</figcaption></figure>
+<h3>Technik</h3>
+<table><tbody>
+<tr><th>Kauf</th><td>Apples <code>StoreKit</code>, eine Abogruppe mit zwei Laufzeiten. Kein eigener Server und kein eigenes Konto.</td></tr>
+<tr><th>Prüfung</th><td>Eine einzige Stelle in <code>App/Shared</code> beantwortet, ob die Vollversion aktiv ist. Mac und iPhone fragen dieselbe.</td></tr>
+<tr><th>Abo verwalten</th><td>Öffnet die Abos im App Store</td></tr>
+<tr><th>Pflichtangaben</th><td>Laufzeit, Preis, Bedingungen, Datenschutz und „Käufe wiederherstellen“ stehen unter dem Knopf</td></tr>
+</tbody></table>
+</section>
+
 <section id="einstellungen" data-i="settings">
 <h2>Einstellungen</h2>
 <p>Die Einstellungen klappen links im Regal auf. Jede Änderung wirkt sofort.</p>
-<figure><div class="drawing" role="button" tabindex="0" aria-label="Ankündigungen vergrößern"><img loading="lazy" src="Bilder/einstellungen.jpg" width="2080" height="1280" data-f="einstellungen" alt="Ankündigungen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Sieben Abschnitte, der offene zeigt seinen Inhalt.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Ankündigungen vergrößern"><img loading="lazy" src="Bilder/einstellungen.jpg" width="2080" height="1280" data-f="einstellungen" alt="Ankündigungen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Acht Abschnitte, der offene zeigt seinen Inhalt.</figcaption></figure>
 <h3>Alle Einstellungen</h3>
 <table><thead><tr><th>Abschnitt</th><th>Einstellung</th><th>Auswahl</th><th>Start</th></tr></thead><tbody>
 <tr><td>Aussehen</td><td>Helligkeit</td><td>Wie der Mac, Hell, Dunkel</td><td>Wie der Mac</td></tr>
@@ -872,11 +933,13 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td></td><td>Beim Anmelden starten<br><small>Playable ist da, sobald dein Mac läuft.</small></td><td>An, Aus</td><td>An</td></tr>
 <tr><td></td><td>Playable zeigen</td><td>Im Dock, In der Menüleiste, Beides</td><td>Beides</td></tr>
 <tr><td>Konto</td><td>Angemeldet als …<br><small>Deine Abos sind auf Mac und iPhone gleich.</small></td><td>Abmelden, Passwort ändern</td><td></td></tr>
+<tr><td></td><td>Regal, Warteschlange und Hörstand<br><small>Auf allen deinen Geräten gleich.</small></td><td>An, Aus</td><td>An</td></tr>
 <tr><td></td><td>Abos mitnehmen<br><small>Als OPML-Datei, die jeder Podcatcher versteht.</small></td><td>Importieren, Exportieren</td><td></td></tr>
 
 </tbody></table>
 <ul>
 <li>Vorhandene Einstellungen behalten ihre Schlüssel, etwa <code>CCNAppearanceMode</code>, <code>PlayerTintMode</code>, <code>FollowedLiveAnnouncement</code> und <code>RememberAirPlaySpeakerVolume</code>. So übersteht jede Wahl die Umstellung.</li>
+<li>„Live mitlesen“, „Bekannte Stimmen“, „Transkripte erstellen“ und „Regal, Warteschlange und Hörstand“ gehören zur <a href="#vollversion">Vollversion</a>. Ohne sie sind die vier blass.</li>
 <li>„Tonbalken zeigen“ ersetzt die Wahl zwischen mehreren Balkenarten.</li>
 <li>Ohne Konto zeigt „Konto“ die Felder zum Anmelden und „Konto erstellen“. Alles andere bleibt gleich.</li>
 <li>„Konto löschen“ steht klein am Ende von „Konto“. Weil es endgültig ist, verlangt es als einzige Stelle das Passwort.</li>
@@ -921,7 +984,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Alle Podcasts</td><td>wie überall</td><td>in vier Richtungen durch die Cover</td><td>öffnet den Podcast</td></tr>
 <tr><td>Stöbern</td><td>die ersten zehn Themen</td><td>links, rechts: Thema<br>hoch, runter: Podcast</td><td>holt den Podcast ins Regal</td></tr>
 <tr><td>Suche</td><td>wie überall</td><td>hoch, runter: Treffer</td><td>nimmt den ersten oder markierten</td></tr>
-<tr><td>Einstellungen</td><td>die sieben Abschnitte</td><td>links, rechts: Abschnitt</td><td></td></tr>
+<tr><td>Einstellungen</td><td>die acht Abschnitte</td><td>links, rechts: Abschnitt</td><td></td></tr>
 </tbody></table>
 <h3>Regeln für die Schilder</h3>
 <ul>
@@ -1107,7 +1170,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><thead><tr><th>Daten</th><th>Auf dem Mac</th><th>Anderswo</th></tr></thead><tbody>
 <tr><td>Abos mit Live-Sendungen</td><td>ja</td><td>Podlive-Konto, wie heute</td></tr>
 <tr><td>Alle anderen Abos</td><td>ja</td><td>deine private iCloud</td></tr>
-<tr><td>Regal, Warteschlange, gehört bis</td><td>ja</td><td>deine private iCloud</td></tr>
+<tr><td>Regal, Warteschlange, gehört bis</td><td>ja</td><td>mit Vollversion deine private iCloud</td></tr>
+<tr><td>Stand der Vollversion</td><td>ja</td><td>bei Apple</td></tr>
 <tr><td>Einstellungen</td><td>ja</td><td>nirgends</td></tr>
 <tr><td>Verzeichnis</td><td>gewählte Sprachen</td><td>öffentliche iCloud-Datenbank von Playable</td></tr>
 <tr><td>Geladene Folgen</td><td>ja, Ort im Bereich der App</td><td>nirgends</td></tr>
@@ -1196,7 +1260,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>10. Suche im Gesagten</td><td>Transkripte für Folgen und ihre Treffer</td><td>9</td></tr>
 <tr><td>11. Siri, Kurzbefehle, Spotlight</td><td>Abfragen und Abspielen von außen</td><td>6</td></tr>
 <tr><td>12. KI auf dem Mac</td><td>Erst Versuch mit weiteren Folgen, dann Kurz gesagt und Kapitel, danach der Rest</td><td>8, 9</td></tr>
-<tr><td>13. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
+<tr><td>13. Vollversion</td><td>Kauf, Probezeit, Hinweise und Abgleich von Regal, Warteschlange und Hörstand. Bis dahin ist beim Testen alles offen.</td><td>9 bis 12</td></tr>
+<tr><td>14. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
 </tbody></table>
 </section>
 
@@ -1227,6 +1292,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <label><input type="checkbox">Bei 1080 × 680, 1480 × 900 und im Vollbild passt alles.</label>
 <label><input type="checkbox">Deutsch und Englisch passen, und der Wechsel unterbricht den Ton nicht.</label>
 <label><input type="checkbox">Mit „Bewegung reduzieren“ und „Kontrast erhöhen“ bleibt alles verständlich.</label>
+<label><input type="checkbox">Ohne Vollversion steht ein Hinweis nur dort, wo man eine Funktion daraus antippt, und Hören geht immer.</label>
 <label><input type="checkbox">Kein Ton, keine Stimme und kein mitgeschriebener Text verlässt den Mac.</label>
 <div><output aria-live="polite"></output><button type="reset">Zurücksetzen</button></div>
 </form>
@@ -1237,6 +1303,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Alle Entscheidungen zur Oberfläche sind getroffen. Diese Punkte klären sich vor der Veröffentlichung oder beim Bauen.</p>
 <h3>Vor der Veröffentlichung</h3>
 <ul>
+<li>Die Preise der Vollversion sind ein Vorschlag und werden noch festgelegt.</li>
+<li>Der Vertrag für bezahlte Apps bei Apple steht, mit Bank- und Steuerdaten.</li>
 <li>Podcast Index bestätigt kurz, dass Playable den wöchentlichen Auszug weitergeben darf.</li>
 <li>Der Name „HomePod mini“ in der Geschichte unter „Über Playable“ wird geprüft.</li>
 </ul>
@@ -1264,7 +1332,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 "use strict";
 const $=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
 const node=(t,l,p)=>{const n=document.createElement(t);n.textContent=l;p?.append(n);return n};
-const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
+const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "kurz-gesagt", "t": "Kurz gesagt", "c": "Kurz gesagt"}, {"f": "frag", "t": "Frag die Folge", "c": "Frag die Folge"}, {"f": "vollversion", "t": "Vollversion", "c": "Vollversion"}, {"f": "voll-mitlesen", "t": "Mitlesen ohne Vollversion", "c": "Mitlesen ohne Vollversion"}, {"f": "voll-folge", "t": "Folge ohne Vollversion", "c": "Folge ohne Vollversion"}, {"f": "voll-suche", "t": "Suche ohne Vollversion", "c": "Suche ohne Vollversion"}, {"f": "voll-aktiv", "t": "Vollversion aktiv", "c": "Vollversion aktiv"}, {"f": "konto", "t": "Konto", "c": "Konto"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
 const dark=$("#dunkel"),src=f=>`Bilder/${f}.jpg`;
 const pick=(f,d)=>dark.checked&&d?d:f;
 // Navigation
