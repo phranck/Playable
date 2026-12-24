@@ -424,12 +424,13 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Suche</td><td>0</td><td>758</td><td>700</td></tr>
 <tr><td>Podcast</td><td>nach Anteil</td><td>638</td><td>580</td></tr>
 <tr><td>Podcast mit Folge</td><td></td><td>1010</td><td>580 und 372</td></tr>
+<tr><td>Lücke vor und hinter dem Regal</td><td>je 20</td><td></td><td></td></tr>
 <tr><td>Player</td><td>104</td><td>520</td><td>452</td></tr>
 <tr><td>Player mit Seite</td><td></td><td>1060</td><td>520 und 540</td></tr>
 </tbody></table>
 <h3>So verteilt sich der Rest</h3>
-<p>Von der Fensterbreite gehen zuerst die festen und die offenen Rücken ab. Was übrig bleibt, teilen sich die Podcasts im Regal: Ein normaler Podcast zählt 1, ein laufender 2,3. Alle anderen sind also immer gleich breit.</p>
-<aside>Beispiel mit 16 Podcasts, drei davon live: 1480 − 3 × 58 − 104 = 1202 Punkte für 13 × 1 + 3 × 2,3 = 19,9 Anteile. Ein normaler Rücken wird 60,4 breit, ein laufender 138,9.</aside>
+<p>Von der Fensterbreite gehen zuerst die festen und die offenen Rücken und die beiden Lücken ab. Was übrig bleibt, teilen sich die Podcasts im Regal: Ein normaler Podcast zählt 1, ein laufender 2,3. Alle anderen sind also immer gleich breit.</p>
+<aside>Beispiel mit 16 Podcasts, drei davon live: 1480 − 3 × 58 − 104 − 2 × 20 = 1162 Punkte für 13 × 1 + 3 × 2,3 = 19,9 Anteile. Ein normaler Rücken wird 58,4 breit, ein laufender 134,3.</aside>
 <ul>
 <li>Wird ein Rücken schmaler als 38, verschwindet der kleine Zusatz hinter dem Namen.</li>
 <li>Bei wenig Platz fallen Name, Zahl und Cover weg, und es bleibt ein reiner Farbstreifen. Das gilt beim Stöbern, bei einer offenen Folge und bei jeder offenen Seite des Players.</li>
@@ -491,6 +492,30 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Die Rücken im Regal und der Player sehen hell wie dunkel gleich aus. Die Rücken der Einstellungen mischen 28 % ihrer hellen Farbe mit „Papier“.</p>
 <h3>Hintergrund</h3>
 <p>Wechselst du in eine andere App, bleiben die Farben. Mit der Einstellung „Werden grau“ verlieren alle Rücken in 0,3 Sekunden ihre Sättigung, bis du zurückkommst.</p>
+<h3>Tiefe</h3>
+<p>Die Rücken sehen aus wie Hüllen, die in einem Regal stehen. Der Effekt liegt nur auf den Rücken und immer unter Schrift, Cover und Knöpfen. Aufgeschlagene Seiten bleiben flach.</p>
+<table><thead><tr><th>Teil</th><th>Hell</th><th>Dunkel</th></tr></thead><tbody>
+<tr><td>Linke Kante, 1 breit, Weiß</td><td>24 %</td><td>16 %</td></tr>
+<tr><td>Lichtstreifen, am hellsten bei 4, zu Ende bei 13, Weiß</td><td>19 %</td><td>13 %</td></tr>
+<tr><td>Schatten rechts, 11 breit, Schwarz</td><td>17 %</td><td>24 %</td></tr>
+<tr><td>Rechte Kante, 1 breit, Schwarz</td><td>29 %</td><td>41 %</td></tr>
+<tr><td>Schatten oben, 12 hoch, Schwarz</td><td>12 %</td><td>12 %</td></tr>
+<tr><td>Schatten unten, 9 hoch, Schwarz</td><td>11 %</td><td>11 %</td></tr>
+</tbody></table>
+<ul>
+<li>Jeder Rücken hat eine Rundung von 3 und eine sehr feine graue Körnung. Sie ist ein einziges Bild von 160 × 160, das sich wiederholt.</li>
+<li>Ein offener Rücken wirft einen Schatten auf seine Nachbarn: 0 / 0 / 24 mit 28 % Schwarz.</li>
+<li>Kante, Licht und Schatten sind fertige Bilder, die nur in die Breite gezogen werden. Beim Auf- und Zuklappen wird nichts neu gezeichnet.</li>
+</ul>
+<h3>Lücken im Regal</h3>
+<p>Zwischen „Stöbern“ und dem ersten Podcast und zwischen dem letzten Podcast und dem Player bleibt ein Fach leer. So stehen Navigation, Podcasts und Player für sich.</p>
+<table><tbody>
+<tr><th>Breite</th><td>20, in jeder Ansicht gleich</td></tr>
+<tr><th>Rückwand</th><td><span class="farbe"><i style="background:#545d63"></i>#545d63</span> hell, <span class="farbe"><i style="background:#0c0e10"></i>#0c0e10</span> dunkel</td></tr>
+<tr><th>Schatten</th><td>von links 60 % Schwarz, von rechts 35 %, von oben 60 % über 60 Punkte</td></tr>
+<tr><th>Boden</th><td>10 hoch, 12 % Weiß</td></tr>
+<tr><th>Verhalten</th><td>Kein Knopf und kein Ziel für die Tastatur. Ohne Podcasts im Regal fehlen beide Lücken, ohne Player die rechte.</td></tr>
+</tbody></table>
 </section>
 
 <section id="schrift" data-i="typography">
