@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die neue Mac-Oberfläche von Playable</title>
+<style>
+/* The look of an analysis, a report or a paper.
+
+   Stated once here, so that several documents of one set do not give several
+   answers to the same question. Whoever wants to change a colour changes it in
+   one place.
+
+   The model is an article typeset with LaTeX: justified text with hyphenation,
+   paragraphs without space between them and with an indented first line, and
+   tables ruled horizontally only. The typefaces are already on the machine, so
+   nothing is fetched. */
+
+:root {
+  --ink: #000;
+  --muted: #333;
+  --faint: #666;
+  --rule: #000;
+  --surface: #f7f7f5;
+  --accent: #7a1e1e;
+  --good: #1f5c14;
+  --bad: #8b1a1a;
+  --open: #14457f;
+
+  /* The source one has just jumped to. It appears once, on one line, and has
+     to be found in a long list, so it is allowed to be strong. */
+  --highlight: #f2e6c8;
+
+  /* The surface under an identifier in running text. It is the same colour
+     thinned with the page, because both mark something as other than prose,
+     but this one appears a hundred times on a page rather than once. At full
+     strength the paragraph turns into a row of tags. Derived rather than
+     stated a second time, so that changing the one above moves both. */
+  --highlight-soft: color-mix(in srgb, var(--highlight) 55%, #fff);
+
+  /* Palatino, because it sits on every Mac and is one of the most used LaTeX
+     font packages under the name mathpazo. A document needs to download
+     nothing for it. Behind it two further faces LaTeX also knows, for the case
+     where Palatino is missing. */
+  --serif: Palatino, "Palatino Linotype", "Book Antiqua", Charter, Georgia, serif;
+  --mono: Menlo, ui-monospace, monospace;
+
+  /* The indent of a paragraph's first line. LaTeX calls it parindent. */
+  --indent: 1.5em;
+
+  /* The gap to the right of a column that takes only its content width.
+
+     Every other column carries slack from the table being stretched to the
+     measure, and that slack is what parts it from its neighbour. A column
+     marked `tight` has none, so the gap has to be stated. At the body size this
+     is a little over two ems, which is the gutter a set table takes; measured,
+     it puts 41px between the longest label and the next column against 16px
+     with the ordinary cell padding. */
+  --tight-gutter: 2rem;
+
+  /* Two corners for two things that sit inside a line of text. The evidence
+     grade is a label and keeps the harder edge; an identifier is softer,
+     because its surface is faint and a rounder corner is what still says the
+     field is deliberate. Neither becomes a pill, which would read as a
+     button. */
+  --radius-mark: 2px;
+  --radius-code: 3px;
+
+  /* The inner spacing of a code block, stated here because two things read it:
+     the block itself and the copy button, whose corner sits exactly in that
+     space. Written twice it would drift, and the button would end up over the
+     first line of code. */
+  --code-padding-y: 0.6rem;
+  --code-padding-x: 0.9rem;
+
+  /* The copy button. Its size is the cap height of the code it sits beside, so
+     it reads as belonging to the block rather than floating over it. */
+  --copy-size: 0.95rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The one place the size of the whole document hangs on.
+
+   Every type size, every spacing and the column width are stated below in rem
+   and therefore compute against this value. Per cent rather than pixels, so
+   that a larger setting chosen by the reader survives instead of being
+   overridden. */
+html {
+  font-size: 128%;
+}
+
+body {
+  margin: 0 auto;
+  padding: 3rem 1.5rem 6rem;
+  max-width: 58rem;
+  /* The leading is above what a printed paper takes, because the column here
+     carries 112 characters rather than the 65 to 85 that read well. On a long
+     line the leading decides whether the eye finds the next line start. */
+  font: 400 1.0625rem / 1.6 var(--serif);
+  color: var(--ink);
+  background: #fff;
+  /* Justified with hyphenation, as in metal type. Without the hyphenation
+     justification tears holes between the words, which is the reason
+     justified text on the web usually looks worse than ragged right. */
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  /* A word longer than the column breaks rather than pushing the page sideways.
+     Hyphenation cannot help here, because the words this happens to are
+     addresses and paths, which carry no hyphenation opportunity. Measured on a
+     bibliography entry with a full Apple documentation address, which made the
+     page 1141 pixels wide in a 600 pixel window. */
+  overflow-wrap: break-word;
+}
+
+/* The title block, centred as on the first page of an article. */
+h1 {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  hyphens: none;
+  margin: 2.5rem 0 1rem;
+}
+
+/* Under the title stand the origin and the date, centred, the way an article
+   carries author and date there. */
+.byline {
+  text-align: center;
+  text-indent: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin: 0 0 2.2rem;
+}
+
+/* The version of an overview and the date it last changed. It stands in the
+   byline under what the page is called, and it is dimmed because it answers a
+   question about the list rather than naming the page. */
+.revision {
+  color: var(--faint);
+}
+
+/* The summary stands narrower than the measure and smaller than the body, the
+   way an abstract does. */
+.lead {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--ink);
+  margin: 0 auto 3rem;
+  padding: 0 3rem;
+  text-indent: 0;
+}
+.lead::before {
+  display: block;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 0.4rem;
+  text-indent: 0;
+}
+
+/* The heading is written in the language of the page, so there is one rule for
+   each language a paper is offered in, and a test holds the list to that. */
+.lead:lang(de)::before {
+  content: "Zusammenfassung";
+}
+
+.lead:lang(en)::before {
+  content: "Summary";
+}
+
+h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: left;
+  hyphens: none;
+  margin: 2.4rem 0 0.6rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: left;
+  hyphens: none;
+  margin: 1.6rem 0 0.4rem;
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  font-style: italic;
+  text-align: left;
+  hyphens: none;
+  margin: 1.2rem 0 0.3rem;
+}
+
+/* Paragraphs stand on each other without space, and the first line is
+   indented. That is the most visible difference between a typeset article and
+   a web page, and it is a decision: either space or indent, never both. */
+p {
+  margin: 0;
+  text-indent: var(--indent);
+}
+
+/* The first paragraph after a heading or a set-off block is not indented. The
+   indent separates paragraphs from one another, and after a heading there is
+   nothing to separate. */
+h1 + p,
+h2 + p,
+h3 + p,
+h4 + p,
+.table-wrap + p,
+.quote + p,
+.box + p,
+ul + p,
+ol + p,
+figure + p {
+  text-indent: 0;
+}
+
+ul,
+ol {
+  margin: 0.6rem 0;
+  padding-left: 2rem;
+}
+
+li {
+  margin: 0 0 0.2rem;
+  text-indent: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(122, 30, 30, 0.35);
+}
+a:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+/* The path back up, above the title on every page.
+
+   It is a breadcrumb and not a row of sibling pages: every entry is one level
+   up and the last one is the page itself. That is a list, so it is written as
+   one, which puts the separator between the items instead of inside a link
+   where it would be part of what gets clicked.
+
+   Display and padding are stated rather than left open, so that a page adding
+   rules of its own for its interactive parts cannot decide part of this block
+   by accident. The path has to look the same on every page. */
+.nav {
+  display: block;
+  padding: 0 0 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  /* A path never breaks. Split over two lines it reads as two paths, and the
+     step one is on stops being the last thing on the line. Where it does not
+     fit, it scrolls in itself rather than wrapping or widening the page. */
+  overflow-x: auto;
+}
+
+.nav ol {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--serif);
+  font-size: 0.8rem;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
+.nav li {
+  margin: 0;
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+.nav li + li::before {
+  content: "›";
+  color: var(--faint);
+  margin-right: 0.5rem;
+}
+
+.nav a {
+  color: var(--faint);
+  border-bottom: 0;
+  text-decoration: none;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+/* The page one is on carries no link, because a link to where one already
+   stands says nothing. It is marked instead, and that mark is what sets it
+   apart from the levels above it. */
+.nav [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The languages a paper is offered in, as a row directly above the path.
+
+   The build writes it for a paper that has a translation, so no paper states
+   it by hand. It stands above the path rather than inside it, because the path
+   says where one is in the library and this says which version of the page one
+   reads. The version one is on carries no link and is marked like the last step
+   of the path. */
+.languages {
+  display: block;
+  padding: 0 0 0.35rem;
+}
+
+.languages ul {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--serif);
+  font-size: 0.8rem;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
+.languages li {
+  margin: 0;
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+.languages a {
+  color: var(--faint);
+  border-bottom: 0;
+  text-decoration: none;
+}
+
+.languages a:hover {
+  color: var(--ink);
+}
+
+.languages [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The small link behind a title in an overview that leads to a translation of the paper. */
+td .language {
+  margin-left: 0.4rem;
+  color: var(--faint);
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  border-bottom: 0;
+  text-decoration: none;
+}
+
+td .language:hover {
+  color: var(--ink);
+}
+
+/* The pages of one document, as a row directly under the path.
+
+   A document that has subpages needs a way between them that does not run
+   through the parent every time. It is a second row rather than more entries in
+   the path, because a path says where one is and this says what else there is.
+
+   It joins the path rather than standing under it: where a subnav follows, the
+   path drops its own rule and the two read as one block with two lines. The
+   rule under the subnav then parts the whole head from the document. */
+.nav:has(+ .subnav) {
+  border-bottom: 0;
+  padding-bottom: 0.25rem;
+}
+
+.subnav {
+  display: block;
+  padding: 0 0 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  overflow-x: auto;
+}
+
+.subnav ol {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 1.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--serif);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+
+.subnav li {
+  margin: 0;
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+.subnav a {
+  color: var(--faint);
+  border-bottom: 0;
+}
+
+.subnav a:hover {
+  color: var(--ink);
+}
+
+/* The page one is on carries no link and holds a rule under itself, the way a
+   tab does. It is the accent rather than the ink, because the row is a set of
+   siblings and the mark says which one, not which is more important. */
+.subnav [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 0.15rem;
+}
+
+/* An identifier inside a sentence. Where it has to break it takes that from
+   the `overflow-wrap: break-word` on the body, because a file path or a symbol
+   name carries no hyphenation opportunity and would otherwise push the line
+   past the column and the page sideways with it.
+
+   Deliberately not `anywhere`, which reads the same in a paragraph and behaves
+   differently in a table: it lowers a cell's minimum width, so the column
+   shrinks below its longest word and every identifier in it breaks. Measured
+   on the roadmap, where a column of field names came out as `knopfZi` over
+   `el`. */
+code {
+  font-family: var(--mono);
+  /* Menlo runs larger than Palatino at the same size, so it is set below the
+     surrounding text rather than at it. That is what makes an identifier sit
+     in the line instead of standing a little proud of it. */
+  font-size: 0.88em;
+  /* The face alone does not carry it. Menlo beside Palatino is a difference a
+     reader notices when looking for it and misses when reading, so the surface
+     says it instead. It is faint on purpose: it has to mark the word without
+     making the paragraph a row of tags.
+
+     The padding is stated in em rather than rem, so that an identifier inside
+     a table or a source entry, where the type is smaller, keeps the same
+     proportion instead of growing a surface too big for its letters. */
+  background: var(--highlight-soft);
+  border-radius: var(--radius-code);
+  padding: 0.1em 0.3em;
+}
+
+/* Code and command lines, in the verbatim environment's shape but without the
+   colour that says old or new, because code is neither.
+
+   The block scrolls in itself. A `pre` reports the length of its longest line
+   as its minimum width, and in a flow that lets that figure through it widens
+   the whole page. The column here is a plain block with a stated maximum, so
+   the overflow is enough; anything that puts a `pre` into a flex or grid item
+   needs `min-width: 0` on that item as well. */
+pre {
+  font: 400 0.82rem / 1.45 var(--mono);
+  background: var(--surface);
+  border-left: 3px solid var(--faint);
+  padding: var(--code-padding-y) var(--code-padding-x);
+  margin: 0.9rem 0 0.9rem 1.5rem;
+  overflow-x: auto;
+  text-align: left;
+  text-indent: 0;
+  hyphens: none;
+  color: var(--muted);
+}
+
+/* The wrapper `copy.js` puts around each block, so the button has something to
+   be positioned against that does not scroll. It carries no look of its own:
+   the block keeps its margins, and those collapse through the wrapper, so the
+   page reads exactly as it did before the script ran.
+
+   A document opened without JavaScript therefore has no wrappers and no
+   buttons, and nothing else about it changes. */
+.code-block {
+  position: relative;
+}
+
+/* The copy button: the icon alone, no border and no background, as the code
+   block rule in the design skill asks for.
+
+   It rests faint and comes forward when the pointer is over the block or the
+   button has focus, so it is available without competing with the code. It is
+   never hidden outright, because a button that only exists on hover cannot be
+   reached by touch at all. */
+.code-block > .copy {
+  position: absolute;
+  /* The block's own inner spacing, so the icon sits in the margin the code
+     already leaves rather than over it. */
+  top: var(--code-padding-y);
+  right: var(--code-padding-x);
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+  opacity: 0.45;
+  /* The resting state carries the transition and the confirmed one below does
+     not, so the confirmation arrives at once and only the return is animated. */
+  transition:
+    opacity 0.35s ease,
+    color 0.35s ease;
+}
+
+.code-block > .copy svg {
+  width: var(--copy-size);
+  height: var(--copy-size);
+  display: block;
+}
+
+.code-block:hover > .copy,
+.code-block > .copy:focus-visible {
+  opacity: 1;
+}
+
+.code-block > .copy:focus-visible {
+  outline: 1px solid var(--faint);
+  outline-offset: 3px;
+}
+
+/* Confirmed. No transition, so the tick is simply there the moment the text is
+   on the clipboard; removing the class hands the button back to the rule above
+   and it fades out from here. */
+.code-block > .copy.copied {
+  opacity: 1;
+  color: var(--good);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-block > .copy {
+    transition: none;
+  }
+}
+
+/* Inside a block the surface belongs to the block. A `code` there would draw a
+   second, differently coloured field over the one the `pre` already carries,
+   line by line. */
+pre code {
+  font-size: inherit;
+  background: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+/* A paragraph after a code block starts a new thought and is therefore not
+   indented, exactly as after a table or a box.
+
+   Both shapes are named because `copy.js` wraps each block at load: without
+   JavaScript the paragraph follows the `pre`, with it the wrapper. Naming only
+   one would indent the paragraph in one of the two cases. */
+pre + p,
+.code-block + p {
+  text-indent: 0;
+}
+
+/* The verbatim environment: text reproduced unchanged, in the typewriter face,
+   on a surface of its own and against a vertical rule whose colour says
+   whether the text is the old one or the proposed one. */
+.quote {
+  font: 400 0.9rem / 1.4 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  text-indent: 0;
+  hyphens: none;
+  background: var(--surface);
+  border-left: 3px solid var(--faint);
+  padding: 0.6rem 0.9rem;
+  margin: 0.9rem 0 0.9rem 1.5rem;
+  color: var(--muted);
+}
+.quote.now {
+  border-left-color: var(--faint);
+}
+.quote.new {
+  border-left-color: var(--good);
+  background: #f2f7ec;
+  color: var(--ink);
+}
+
+/* The marker above a block of text: which state, which variant. */
+.label {
+  display: inline-block;
+  font-family: var(--serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  padding: 0.1em 0.5em;
+  margin-bottom: 0.35rem;
+  border: 0.5px solid currentColor;
+}
+.label.now {
+  color: var(--faint);
+  background: #f0f0ee;
+}
+.label.new {
+  color: var(--good);
+  background: #e6f0dc;
+}
+
+/* Tables after the manner of booktabs: a heavy rule on top, a fine one under
+   the head, a heavy one at the bottom. No vertical rules, none between the
+   rows, and no background. */
+.table-wrap {
+  overflow-x: auto;
+  margin: 1.2rem 0;
+}
+.table-wrap table {
+  margin: 0;
+}
+
+/* A column of short labels or of figures takes only the width it needs.
+
+   A table spans the measure, so its slack has to go somewhere, and auto layout
+   spreads it over every column in proportion. In a column of one-word labels
+   that slack becomes a void between the label and whatever stands right of it,
+   and where the neighbour is a right-aligned figure column the void is the
+   whole width of both. Measured on a three-column table: 263px for a column
+   whose longest cell was thirteen characters, against 128px marked.
+
+   Which columns those are cannot be read off the markup, because a first
+   column holds short labels in one table and running prose in the next.
+   Marking the prose one would collapse it to its longest word and make the
+   table twice as tall; measured at 1485px against 2209px. So the author says
+   it, on the heading and on every cell of that column, the same way `num` is
+   marked.
+
+   `num` implies it, because a column of figures is never the one that should
+   absorb the slack. */
+th.tight,
+td.tight,
+th.num,
+td.num {
+  width: 1%;
+}
+
+/* A cell never wraps. The 1% makes the column as narrow as its widest
+   unbreakable piece, and a hyphen is a place the browser may break, so an
+   identifier such as GHSA-pr99-f2q2-gj85 came out three lines high in
+   PAP-GRAT-004; measured, four lines in a 109px column against one line in
+   251px. With nowrap the widest piece is the whole cell. The heading needs
+   nothing here, because the `th` rule below already holds every heading on
+   one line. */
+td.tight,
+td.num {
+  white-space: nowrap;
+}
+
+/* The gap a tight column would otherwise not have. It sits on the cells rather
+   than on the heading alone, because the column is only as wide as its widest
+   cell and the padding has to be part of that measurement. */
+th.tight,
+td.tight,
+th.num,
+td.num {
+  padding-right: var(--tight-gutter);
+}
+
+/* The name of a table, above it as in a typeset article, where a table takes
+   its caption on top whilst a figure takes it underneath.
+
+   It is a `caption` rather than a paragraph above the table, because that is
+   the element made for it: a screen reader announces it as the table's name,
+   and it cannot come apart from the table it names.
+
+   Set below the body and in the muted ink, because it labels rather than
+   argues. It never breaks by hyphenation: a name split across a line reads as
+   two names. */
+caption {
+  caption-side: top;
+  text-align: left;
+  text-indent: 0;
+  hyphens: none;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--muted);
+  padding: 0 0 0.4rem;
+}
+
+/* The number is the handle somebody quotes when they want to talk about one
+   table, so it is set apart from the name that follows it and in the full ink.
+   Small caps rather than bold, matching the labels elsewhere in this
+   stylesheet, because a whole bold line would compete with the table head. */
+.table-number {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1.2rem 0;
+  font-size: 0.92rem;
+  text-align: left;
+  hyphens: none;
+}
+
+table tr:first-child th,
+table tr:first-child td {
+  border-top: 1.5px solid var(--rule);
+  border-bottom: 0.5px solid var(--rule);
+}
+
+table tr:last-child th,
+table tr:last-child td {
+  border-bottom: 1.5px solid var(--rule);
+}
+
+th,
+td {
+  padding: 0.35rem 0.8rem 0.35rem 0;
+  vertical-align: top;
+  text-indent: 0;
+}
+
+/* A column heading never breaks. It names the column, and a name split over
+   two lines reads as two names, which on a sortable head is worst of all
+   because the arrow drops away from the word it belongs to. The `div.table-wrap`
+   carries the scroll, so a heading that needs the room takes it without
+   widening the page. */
+th {
+  font-weight: 700;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+/* Numeric columns align at the right edge and use tabular figures. */
+th.num,
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Evidence grades. The colour never carries alone, the word always stands with
+   it. */
+.evidence {
+  font-family: var(--serif);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  padding: 0.1em 0.45em;
+  border-radius: var(--radius-mark);
+}
+.evidence.strong {
+  color: var(--good);
+  background: #e6f0dc;
+}
+.evidence.weak {
+  color: #7a4a08;
+  background: #f7ead6;
+}
+.evidence.none {
+  color: var(--open);
+  background: #e2ecf7;
+}
+.evidence.against {
+  color: var(--bad);
+  background: #f7e4e4;
+}
+
+/* Where a stated value came from.
+
+   This is a different question from the evidence grade above, and a hardware
+   paper needs both. The grade says how much weight a claim carries. The origin
+   says how it was arrived at, and for a physical device that is the difference
+   between a register read off the part in front of you and a line in a data
+   sheet describing what the part is supposed to be. A sheet can be right and
+   still not describe the specimen on the desk, which is the failure this mark
+   exists to make visible.
+
+   Four values and no more. `measured` was read back from this device in a named
+   session; `datasheet` comes from a data sheet, a board definition or a vendor
+   page; `derived` follows arithmetically from something measured; `open` is
+   carried over and confirmed by nothing. The word stands beside the colour, as
+   with every other mark in this stylesheet. */
+.origin {
+  font-family: var(--serif);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  padding: 0.1em 0.45em;
+  border-radius: var(--radius-mark);
+}
+.origin.measured {
+  color: var(--good);
+  background: #e6f0dc;
+}
+.origin.datasheet {
+  color: #7a4a08;
+  background: #f7ead6;
+}
+.origin.derived {
+  color: var(--open);
+  background: #e2ecf7;
+}
+.origin.open {
+  color: var(--faint);
+  background: #f0f0ee;
+}
+
+/* A quantity with its unit.
+
+   The figure is set in tabular numerals so it lines up with the one above it,
+   and the unit is set smaller and in the muted ink, because it repeats down a
+   column whilst the figure is what changes. A thin space parts them, which is
+   what typesetting asks for and what stops the unit reading as part of the
+   number.
+
+   It goes around the unit alone, so the figure keeps whatever the sentence or
+   the cell already gives it. */
+.unit {
+  font-size: 0.86em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.unit::before {
+  content: "\2009";
+}
+
+/* A signal in a pin table.
+
+   A pinout read as plain text is a wall of names, and what a reader wants first
+   is which group a line belongs to. The dot carries that, and the group name
+   stands beside it in the same cell, so the colour adds a second channel rather
+   than being the only one. The colour comes from a custom property set on the
+   cell, which keeps the palette in the document that uses it instead of naming
+   every possible function here. */
+td.signal {
+  white-space: nowrap;
+}
+
+td.signal::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 2px;
+  background: var(--signal, var(--faint));
+  vertical-align: baseline;
+}
+
+/* A set-off box, like a framed environment, with a surface behind it so that
+   it shows itself when the page is skimmed. */
+.box {
+  background: var(--surface);
+  border: 0.5px solid var(--rule);
+  padding: 0.8rem 1.2rem;
+  margin: 1.4rem 0;
+}
+.box h3,
+.box h4 {
+  margin-top: 0;
+}
+
+/* Three kinds, and the heading says which before the colour does. `warn` is an
+   objection, `info` an aside that gives context, `accent` the block the section
+   turns on. */
+.box.warn {
+  background: #f9ecec;
+  border-left-width: 3px;
+  border-left-color: var(--bad);
+}
+.box.warn h3,
+.box.warn h4 {
+  color: var(--bad);
+}
+.box.info {
+  background: #e2ecf7;
+  border-left-width: 3px;
+  border-left-color: var(--open);
+}
+.box.info h3,
+.box.info h4 {
+  color: var(--open);
+}
+.box.accent {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-left-width: 3px;
+  border-left-color: var(--accent);
+}
+.box.accent h3,
+.box.accent h4 {
+  color: var(--accent);
+}
+
+/* The fourth kind, and the one a hardware paper needs. `warn` is an objection
+   somebody could answer, `info` an aside. A limit is neither: it is a measured
+   or physical fact that the plan has to fit inside, such as the number of pins
+   a board leaves free or the frame rate its memory allows. It carries the ink
+   of a figure rather than of a warning, because it is not a problem, it is the
+   edge of the space. */
+.box.limit {
+  background: #f0f0ee;
+  border-left-width: 3px;
+  border-left-color: var(--ink);
+}
+.box.limit h3,
+.box.limit h4 {
+  color: var(--ink);
+}
+
+/* A figure, set in tabular numerals so that it lines up with the one above. */
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A date stands on one line. In a narrow table column it otherwise breaks
+   between the day and the month, and the reader reads two lines for one
+   statement. */
+.date {
+  white-space: nowrap;
+}
+
+/* The identifier of a document, unique across every project.
+
+   It stands under the byline so that it is where a reader looks for what a
+   document is called, and it is set in the typewriter face because it is a
+   value rather than prose. `user-select: all` makes one click select the whole
+   identifier, so quoting it costs no dragging and no button. */
+.paper-id {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+/* In an overview the identifier is a handle to grab rather than something to
+   read, so it is set smaller than anywhere else. On a papers list it stands
+   under the date and is therefore flush right with it; on the projects list it
+   stands under the project name and carries only the prefix, which is what
+   says where an identifier resolves. */
+td .paper-id {
+  font-size: 0.56rem;
+}
+
+/* The access note on a source: was the full text read or not. */
+.access {
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--faint);
+}
+
+/* The appendix: everything that is working material rather than a result.
+
+   A document of this kind carries two kinds of content. What was found and
+   what was decided is written for the person who asked for it. Code references
+   with line numbers, verification receipts and rules about how the documents
+   themselves are kept are the material the work was done with, and somebody
+   reading for the decision has to step over all of it.
+
+   So it goes behind one heavy rule, named as an appendix, and its sections are
+   lettered rather than numbered, which is what a typeset article does. The
+   break has to be recognisable from a scroll position rather than only from
+   the table of contents, so the title carries the weight of a part division
+   instead of a section heading.
+
+   Only the ink weakens, not the size. A line number that somebody has come
+   looking for still has to be legible. */
+.appendix {
+  margin-top: 4rem;
+  padding-top: 2rem;
+  border-top: 1.5px solid var(--rule);
+  color: var(--muted);
+}
+
+/* The part title, centred and in small caps, so that it reads as a division of
+   the document rather than as its next section. */
+.appendix > h2 {
+  text-align: center;
+  font-size: 1.15rem;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  margin: 0 0 0.4rem;
+}
+
+/* The one line under the part title that says what stands below and that
+   nobody has to read it. It sits there the way the summary sits under the
+   document title. */
+.appendix-note {
+  text-align: center;
+  text-indent: 0;
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--faint);
+  margin: 0 auto 2rem;
+  padding: 0 3rem;
+}
+
+/* The pages that belong to this document, listed in its table of contents
+   between the sections and the appendix.
+
+   A subpage is part of the result rather than working material, so it stands
+   above the appendix. It is set like the appendix line and not like a section,
+   because what follows it are addresses of other pages and not anchors within
+   this one, and a reader should see that before clicking.
+
+   A subpage carries its parent's identifier with a letter after it, such as
+   PAP-HW-001-A, the way an appendix section is lettered. It therefore takes no
+   number of its own and does not appear in the papers list: it is found through
+   the document it belongs to. */
+.subpage-toc {
+  text-indent: 0;
+  font-size: 0.85rem;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  margin: 0.8rem 0 0;
+}
+
+/* The same break inside the table of contents. Without it the appendix reads
+   as two further sections and the split is invisible until one scrolls into
+   it. */
+.appendix-toc {
+  text-indent: 0;
+  font-size: 0.85rem;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+  margin: 0.8rem 0 0;
+}
+
+footer {
+  margin-top: 3rem;
+  padding-top: 0.8rem;
+  border-top: 0.5px solid var(--rule);
+  font-size: 0.85rem;
+  color: var(--faint);
+}
+footer p {
+  text-indent: 0;
+  margin-bottom: 0.3rem;
+  text-align: center;
+  hyphens: none;
+}
+
+/* Citation markers in the text and the list of sources below.
+
+   The figure stands superscript and without an underline, so that it does not
+   tear the sentence apart. Whoever clicks it jumps down; from there an arrow
+   leads back to the place they were at. */
+sup.q {
+  font-size: 0.7rem;
+  line-height: 0;
+  vertical-align: super;
+}
+
+sup.q a {
+  border-bottom: 0;
+  padding: 0 0.05em;
+}
+
+/* The bibliography: set smaller, ragged right, and with a hanging indent, so
+   that the number stands alone on the first line. */
+.sources {
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ink);
+  text-align: left;
+  hyphens: none;
+  padding-left: 2.6rem;
+  margin-top: 1rem;
+}
+
+.sources li {
+  margin-bottom: 0.45rem;
+  padding-left: 0.2rem;
+}
+
+/* The source that has been jumped to lifts itself out briefly, because one
+   otherwise hunts for one's own line in a long list. */
+.sources li:target {
+  background: var(--highlight);
+}
+
+.sources .back {
+  border-bottom: 0;
+  color: var(--faint);
+  margin-left: 0.3em;
+}
+
+/* Ergänzungen für dieses Dokument */
+figure{margin:1.4rem 0}figure img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{font-size:.88rem;line-height:1.4;color:var(--muted);padding-top:.4rem}
+kbd{font:600 .86em system-ui,sans-serif;white-space:nowrap;border:1px solid var(--rule);border-radius:5px;padding:.05em .4em}
+</style>
+</head>
+<body>
+
+<h1>Die neue Mac-Oberfläche von Playable</h1>
+<p class="byline">Playable<br>24. Dezember 2026</p>
+<p class="lead">Das Konzept „Regal“, das Stöbern und die Bedienung mit der Tastatur auf einen Blick. Es ist ein Entwurf: In der App ist davon noch nichts gebaut.</p>
+
+<div class="box">
+<h4>Inhalt</h4>
+<ol>
+<li><a href="#idee">Die Idee</a></li>
+<li><a href="#tasten">Tastatur</a></li>
+<li><a href="#regal">Das Regal</a></li>
+<li><a href="#start">Der erste Start</a></li>
+<li><a href="#suche">Suchen</a></li>
+<li><a href="#stoebern">Stöbern</a></li>
+<li><a href="#einstellungen">Einstellungen und Über Playable</a></li>
+<li><a href="#daten">Was Podcasts über sich verraten</a></li>
+<li><a href="#offen">Was noch offen ist</a></li>
+<li><a href="#ausprobieren">Ausprobieren</a></li>
+</ol>
+</div>
+
+<h2 id="idee">1. Die Idee</h2>
+<p>Jeder Podcast ist ein Buchrücken in der Farbe seines Covers. Ein Klick klappt ihn an Ort und Stelle auf, die Nachbarn rücken zur Seite. Es gibt keine Seitenleiste und kein „Zurück“. Der Player ist der Rücken ganz rechts: immer da, und groß, wenn du ihn brauchst.</p>
+<figure><img src="Bilder/regal.jpg" alt="Das Regal mit farbigen Buchrücken, drei davon sind breit und live"><figcaption>Das volle Regal. Breite Rücken sind gerade live.</figcaption></figure>
+
+<h2 id="tasten">2. Tastatur</h2>
+<p>Hältst du nur ⌘ gedrückt, erscheint nach einer halben Sekunde jedes Kürzel direkt an der Stelle, zu der es gehört. Es sind immer die, die gerade gelten. Drückst du ein Kürzel schnell, blitzt nichts auf. Lässt du los, verschwinden sie.</p>
+<figure><img src="Bilder/kurzbefehle.jpg" alt="Das Regal bei gedrückter Befehlstaste, mit Kürzeln an Rücken, Lupe, Regler und Player"><figcaption>Das Regal, solange ⌘ gedrückt ist.</figcaption></figure>
+<figure><img src="Bilder/kurzbefehle-einstellungen.jpg" alt="Die Einstellungen bei gedrückter Befehlstaste, die Zahlen stehen jetzt an den Bereichen"><figcaption>In den Einstellungen wandern die Zahlen zu den Bereichen.</figcaption></figure>
+<p>Der Bereich, der gerade offen ist, trägt in Einstellungen und Stöbern keine Zahl.</p>
+
+<h3>Die Zahlen wechseln mit</h3>
+<div class="table-wrap"><table>
+<caption><span class="table-number">Tabelle 1</span> Was ⌘ und eine Zahl öffnet</caption>
+<tr><th class="tight">Tasten</th><th>Normal</th><th>Einstellungen</th><th>Stöbern</th></tr>
+<tr><td class="tight"><kbd>⌘1</kbd></td><td>Heute</td><td>Aussehen</td><td>Technik</td></tr>
+<tr><td class="tight"><kbd>⌘2</kbd></td><td>Alle Podcasts</td><td>Hören</td><td>Wissen</td></tr>
+<tr><td class="tight"><kbd>⌘3</kbd></td><td>Stöbern</td><td>Ankündigungen</td><td>Gesellschaft</td></tr>
+<tr><td class="tight"><kbd>⌘4</kbd></td><td>1. Podcast im Regal</td><td>Folgen</td><td>Film und Kultur</td></tr>
+<tr><td class="tight"><kbd>⌘5</kbd></td><td>2. Podcast im Regal</td><td>Allgemein</td><td>Spiele</td></tr>
+<tr><td class="tight"><kbd>⌘6</kbd></td><td>3. Podcast im Regal</td><td>Konto</td><td>Sport</td></tr>
+<tr><td class="tight"><kbd>⌘7</kbd></td><td>4. Podcast im Regal</td><td>Über Playable</td><td>Unterwegs</td></tr>
+<tr><td class="tight"><kbd>⌘8</kbd></td><td>5. Podcast im Regal</td><td></td><td>Humor</td></tr>
+<tr><td class="tight"><kbd>⌘9</kbd></td><td>6. Podcast im Regal</td><td></td><td>Essen</td></tr>
+<tr><td class="tight"><kbd>⌘0</kbd></td><td></td><td></td><td>Gesundheit</td></tr>
+</table></div>
+<p>Das elfte Thema, Beruf, erreichst du mit <kbd>→</kbd>. Aus Einstellungen und Stöbern kommst du mit <kbd>Esc</kbd> und dann <kbd>⌘1</kbd> zu „Heute“.</p>
+
+<h3>Immer gleich</h3>
+<div class="table-wrap"><table>
+<caption><span class="table-number">Tabelle 2</span> Kurzbefehle, die überall gelten</caption>
+<tr><th class="tight">Tasten</th><th>Was passiert</th><th>Wo das Kürzel erscheint</th></tr>
+<tr><td class="tight"><kbd>⌘P</kbd></td><td>Player groß auf und wieder zu</td><td>Am Cover im Player</td></tr>
+<tr><td class="tight"><kbd>⌘←</kbd> <kbd>⌘→</kbd></td><td>Im Regal zurück und vor</td><td>Auf dem Rücken, zu dem es geht</td></tr>
+<tr><td class="tight"><kbd>⌘F</kbd></td><td>Suchen. Einfach lostippen geht auch, außer in den Einstellungen</td><td>An der Lupe unten links</td></tr>
+<tr><td class="tight"><kbd>⌘,</kbd></td><td>Einstellungen auf und wieder zu</td><td>Am Regler unten links</td></tr>
+<tr><td class="tight"><kbd>Leertaste</kbd></td><td>Pause und weiter</td><td>Am Pause-Knopf</td></tr>
+<tr><td class="tight"><kbd>Esc</kbd></td><td>Einen Schritt zuklappen</td><td>Oben rechts in dem, was offen ist</td></tr>
+</table></div>
+
+<h3>In dem, was offen ist</h3>
+<div class="table-wrap"><table>
+<caption><span class="table-number">Tabelle 3</span> Pfeile und Enter ohne ⌘</caption>
+<tr><th>Wo</th><th><kbd>↑</kbd> <kbd>↓</kbd></th><th><kbd>←</kbd> <kbd>→</kbd></th><th><kbd>Enter</kbd></th></tr>
+<tr><td>Podcast</td><td>Durch die Folgen</td><td>Im Regal blättern</td><td>Folge spielen</td></tr>
+<tr><td>Alle Podcasts</td><td>Reihe hoch und runter</td><td>Ein Cover weiter</td><td>Podcast öffnen</td></tr>
+<tr><td>Suche</td><td>Durch die Treffer</td><td>Im Regal blättern</td><td>Treffer öffnen</td></tr>
+<tr><td>Stöbern</td><td>Durch die Podcasts</td><td>Thema wechseln</td><td>Podcast öffnen</td></tr>
+<tr><td>Einstellungen</td><td></td><td>Bereich wechseln</td><td></td></tr>
+</table></div>
+
+<h2 id="regal">3. Das Regal</h2>
+<p>Das Regal zeigt nur, was gerade zählt, höchstens 20 Podcasts. So bleibt es auch mit 50 und mehr Abos übersichtlich:</p>
+<ul>
+<li><b>Live:</b> Der Rücken ist breit, zeigt „Live seit …“ und hat einen Play-Knopf.</li>
+<li><b>Deine Favoriten:</b> Sie haben einen festen Platz.</li>
+<li><b>Neue Folgen:</b> Steht ein Folgentitel auf dem Rücken, gibt es dort etwas Neues.</li>
+</ul>
+<figure><img src="Bilder/podcast.jpg" alt="Ein aufgeklappter Podcast mit Cover, Folgenliste und Jahresleiste"><figcaption>Ein aufgeklappter Podcast mit seinen Folgen.</figcaption></figure>
+<p>„Alle Podcasts“ klappt eine Wand aus Covern auf, mit den Filtern Alle, Live, Neue Folgen und Im Regal. Ein angeklicktes Cover kommt vorübergehend ins Regal.</p>
+<figure><img src="Bilder/alle-podcasts.jpg" alt="Die Wand mit allen abonnierten Covern"><figcaption>Alle Podcasts.</figcaption></figure>
+
+<h2 id="start">4. Der erste Start</h2>
+<p>Playable fragt „Was hörst du gern?“ und zeigt blasse Vorschläge mit einem Plus. Live hören geht ohne Konto. Wer schon einen Podcatcher benutzt, holt seine Abos mit „Abos importieren“ aus einer OPML-Datei.</p>
+<figure><img src="Bilder/erster-start.jpg" alt="Der erste Start mit blassen Vorschlägen"><figcaption>Der erste Start.</figcaption></figure>
+
+<h2 id="suche">5. Suchen</h2>
+<p>Du tippst einfach los oder klickst auf die Lupe unten links. Die Treffer kommen aus drei Bereichen:</p>
+<ul>
+<li><b>Deine Podcasts</b></li>
+<li><b>Gesagt:</b> Stellen aus Transkripten, mit der genauen Zeit</li>
+<li><b>Noch nicht abonniert:</b> Treffer aus Apples Verzeichnis und unserem eigenen Katalog</li>
+</ul>
+<p>Auch die Adresse eines Feeds kannst du einfügen. Abonnieren und Abbestellen sitzen an derselben Stelle. Statt einer Rückfrage gibt es „Rückgängig“.</p>
+<figure><img src="Bilder/suche.jpg" alt="Die Suche nach Akku mit Treffern aus Gesagtem"><figcaption>Die Suche findet auch, was jemand gesagt hat.</figcaption></figure>
+
+<h2 id="stoebern">6. Stöbern</h2>
+<figure><img src="Bilder/stoebern.jpg" alt="Stöbern im Thema Technik mit Filtersatz und geöffnetem Steckbrief"><figcaption>Stöbern mit Filtersatz und Steckbrief.</figcaption></figure>
+<ul>
+<li><b>Themen:</b> Elf farbige Rücken, von Technik über Film und Kultur bis Beruf.</li>
+<li><b>Vorfiltern mit einem Satz:</b> „Ich suche etwas über Technik, <u>auf Deutsch</u>, <u>egal wo beliebt</u>, <u>egal wie lang</u>, und zwar Podcasts, <u>die noch laufen</u>.“ Jedes unterstrichene Wort lässt sich anklicken und ändern.</li>
+<li><b>Steckbrief:</b> Wer spricht, woher der Podcast kommt, seit wann es ihn gibt und was zuletzt lief.</li>
+<li><b>Von Stimme zu Stimme:</b> Ein Klick auf einen Namen zeigt alle Podcasts mit dieser Person, quer durch alle Themen.</li>
+<li><b>Kostprobe:</b> Soll eine Minute aus der neuesten Folge spielen, damit du nicht erst abonnieren musst.</li>
+</ul>
+
+<h2 id="einstellungen">7. Einstellungen und Über Playable</h2>
+<p>Beide haben kein eigenes Fenster. Sie klappen im Regal auf, über das Reglersymbol unten links oder mit <kbd>⌘,</kbd>. Alle Möglichkeiten stehen nebeneinander, nichts versteckt sich in einem Menü.</p>
+<figure><img src="Bilder/einstellungen.jpg" alt="Die Einstellungen im Regal, geöffnet ist Ankündigungen"><figcaption>Die Einstellungen, geöffnet bei Ankündigungen.</figcaption></figure>
+<div class="table-wrap"><table>
+<caption><span class="table-number">Tabelle 4</span> Was wo steht</caption>
+<tr><th>Bereich</th><th>Inhalt</th></tr>
+<tr><td>Aussehen</td><td>Helligkeit, Farbe des Players, Farben im Hintergrund, Tonbalken</td></tr>
+<tr><td>Hören</td><td>Tempo, Vor- und Zurückspringen, Lautstärke merken, auch für AirPlay-Lautsprecher</td></tr>
+<tr><td>Ankündigungen</td><td>Deine Podcasts live, Ton, alle anderen live, neue Folgen</td></tr>
+<tr><td>Folgen</td><td>Neue Folgen laden, gehörte löschen, Transkripte erstellen</td></tr>
+<tr><td>Allgemein</td><td>Sprache, beim Anmelden starten, Dock oder Menüleiste</td></tr>
+<tr><td>Konto</td><td>Anmeldung, Passwort, Abos importieren und exportieren</td></tr>
+<tr><td>Über Playable</td><td>Geschichte, Andere Projekte, Danke</td></tr>
+</table></div>
+
+<h2 id="daten">8. Was Podcasts über sich verraten</h2>
+<p>Von 183 Feeds aus unserem Katalog waren 110 lesbar. So viele davon liefern die Angaben, die das Stöbern braucht:</p>
+<div class="table-wrap"><table>
+<caption><span class="table-number">Tabelle 5</span> Angaben in 110 lesbaren Feeds</caption>
+<tr><th>Angabe</th><th class="num">Feeds</th><th>Folge für das Stöbern</th></tr>
+<tr><td>Thema</td><td class="num">103</td><td>Taugt als Einstieg</td></tr>
+<tr><td>Folgenlänge</td><td class="num">103</td><td>Taugt als Filter</td></tr>
+<tr><td>Sprache</td><td class="num">100</td><td>Taugt als Filter</td></tr>
+<tr><td>Brauchbare Beschreibung</td><td class="num">89</td><td>Steht in Liste und Steckbrief</td></tr>
+<tr><td>Wer spricht</td><td class="num">47</td><td>Fehlt oft, dann entfällt die Zeile</td></tr>
+<tr><td>Woher</td><td class="num">2</td><td>Kein Filter, nur im Steckbrief</td></tr>
+</table></div>
+<p>Statt nach der Herkunft filterst du deshalb nach „beliebt in Österreich“, denn Apple führt Bestenlisten je Land und Thema. Diese Listen zeigen nur die beliebtesten Podcasts. Kleine Perlen kommen eher über unseren Katalog und die Namen hinein. Wer spricht, könnten wir zum Teil aus den Beschreibungen lesen, später hilft die Stimmerkennung (<a href="https://github.com/phranck/Playable/issues/205">#205</a>).</p>
+
+<h2 id="offen">9. Was noch offen ist</h2>
+<h3>Fragen an dich</h3>
+<ol>
+<li>Passt <kbd>⌘P</kbd> für den Player?</li>
+<li>Willst du deine Podcasts selbst auf <kbd>⌘4</kbd> bis <kbd>⌘9</kbd> legen? Bisher verschieben sich die Zahlen, sobald ein Podcast neu ins Regal kommt. Ich empfehle feste Plätze.</li>
+<li>Wie stöberst du am liebsten: nach Thema, nach Personen oder nach „so ähnlich wie der, den ich mag“? Das Letzte fehlt noch.</li>
+<li>In der Geschichte unter „Über Playable“ steht „HomePod mini“. Meintest du „iPod mini“?</li>
+</ol>
+<h3>Im Entwurf noch zu zeichnen</h3>
+<ul>
+<li>Der große Player im Detail: Kapitel, Warteschlange, Tempo und wer gerade spricht</li>
+<li>Die dunkle Ansicht</li>
+</ul>
+
+<h2 id="ausprobieren">10. Ausprobieren</h2>
+<p>Der Entwurf läuft als kleine Mac-App: <code>~/Desktop/Playable-Mockups/Playable Entwurf.app</code>. Klick zuerst auf „Abos importieren“, damit das Regal voll ist. Folgen, Personen, Orte und Beschreibungen sind erfunden, und Ton gibt es noch nicht.</p>
+
+</body>
+</html>
