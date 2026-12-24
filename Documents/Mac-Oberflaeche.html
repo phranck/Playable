@@ -775,8 +775,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 </section>
 
 <section id="intelligenz" data-i="overview">
-<h2>Apple Intelligence</h2>
-<p>Playable nutzt die Modelle, die Apple mit dem Mac liefert. Sie laufen auf dem Gerät, kosten nichts, brauchen kein Abo und haben kein Tageslimit.</p>
+<h2>KI auf dem Mac</h2>
+<p>Playable nutzt Apples Modelle oder ein freies Modell, das du einmal lädst. Beide laufen auf dem Mac, kosten nichts, brauchen kein Abo und haben kein Tageslimit.</p>
 <h3>Was es dir bringt</h3>
 <table><thead><tr><th>Funktion</th><th>Wo</th><th>Was passiert</th></tr></thead><tbody>
 <tr><td>1. Kurz gesagt</td><td>In der Folge, unter der Beschreibung</td><td>Drei Sätze zum Inhalt. Ein Klick auf einen Satz spielt die passende Stelle.</td></tr>
@@ -795,7 +795,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Jede Aussage führt zu ihrer Stelle im Gespräch. Findet Playable keine, zeigt es die Aussage nicht.</li>
 <li>Was der Podcast selbst liefert, hat Vorrang: eigene Kapitel, eigene Texte, eigene Transkripte.</li>
 <li>1 bis 4, 6 und 7 brauchen ein Transkript. Fehlt es, heißt der Knopf „Erst mitschreiben“.</li>
-<li>Kann ein Mac etwas nicht, fehlt der Knopf. Alles andere funktioniert ohne diese Modelle.</li>
+<li>Kann ein Mac weder mit Apples noch mit dem freien Modell rechnen, fehlt der Knopf. Alles andere funktioniert ohne diese Modelle.</li>
 <li>Lädt macOS das Modell noch, steht am Knopf „Gleich bereit“.</li>
 </ul>
 <h3>Technik</h3>
@@ -809,13 +809,38 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Beim Stöbern darf das Modell nur aus den 17 Themen und den vorhandenen Sprachen, Ländern und Längen wählen. Die Podcasts selbst kommen immer aus dem Verzeichnis.</li>
 <li>Auf dem iPhone und iPad gelten dieselben Bausteine, ab iPhone 15 Pro und iPad mit M1. Ältere Geräte zeigen die Knöpfe nicht.</li>
 </ul>
+<h3>Das freie Modell</h3>
+<table><tbody>
+<tr><th>Modell</th><td>Gemma 4 E4B von Google, Lizenz Apache 2.0, 5,0 GB</td></tr>
+<tr><th>Suche nach Bedeutung</th><td>EmbeddingGemma 2 von Google, Lizenz Apache 2.0, 0,3 GB. Es findet die Stellen für „Frag die Folge“.</td></tr>
+<tr><th>Antrieb</th><td>llama.cpp, Lizenz MIT. Es hat eine C-Schnittstelle und lässt sich direkt aus Objective-C aufrufen.</td></tr>
+<tr><th>Für</th><td>1 bis 5 und 7</td></tr>
+<tr><th>Braucht</th><td>Einen Mac mit Apple-Chip und 16 GB Speicher, auch ohne Apple Intelligence. Es belegt beim Rechnen rund 5 GB und wird danach wieder entladen.</td></tr>
+<tr><th>Laden</th><td>Nur auf Klick, mit Größe und Fortschritt wie bei den Sprachmodellen. Es kommt von Hugging Face und lässt sich jederzeit löschen.</td></tr>
+<tr><th>Welches rechnet</th><td>Ist das freie Modell geladen, nimmt Playable dieses. Sonst rechnet Apples Modell. Fehlen beide, bietet der Knopf das Laden an.</td></tr>
+<tr><th>iPhone und iPad</th><td>Dort bleibt es bei Apples Modell. Das große Gemma ist zu schwer, und das kleine findet Kapitel nicht zuverlässig.</td></tr>
+</tbody></table>
+<h3>Im Versuch gemessen</h3>
+<p>Freak Show 316 mit 4,6 Stunden, auf einem Mac mit M4 Pro. Die Kapitel der Sendung waren die Vorlage: 13 Anfänge in den ersten 106 Minuten, getroffen heißt höchstens eine Minute daneben.</p>
+<table><thead><tr><th>Modell</th><th>Größe</th><th>Anfänge getroffen</th><th>Durch Zufall</th><th>Fragen richtig</th></tr></thead><tbody>
+<tr><td>Gemma 4 E4B</td><td>5,0 GB</td><td>12 von 13</td><td>6</td><td>6 von 6</td></tr>
+<tr><td>Qwen 3.5 4B</td><td>2,7 GB</td><td>10 von 13</td><td>6</td><td>6 von 6</td></tr>
+<tr><td>Gemma 4 E2B</td><td>2,6 GB</td><td>7 von 13</td><td>7</td><td>6 von 6</td></tr>
+<tr><td>Qwen 3.5 2B</td><td>1,3 GB</td><td>4 von 13</td><td>3</td><td>4 von 6</td></tr>
+</tbody></table>
+<ul>
+<li>Beim Fragen über die ganze Sendung lag die richtige Stelle bei 9 von 10 Fragen unter den ersten drei. Eine Antwort dauerte rund zwei Sekunden.</li>
+<li>Auf Fragen ohne Antwort im Gespräch sagte Gemma 4 E4B „Dazu wird nichts gesagt.“</li>
+<li>Es schlägt noch zu viele Kapitel vor, 32 statt 13. Playable fasst benachbarte zusammen, bevor es sie zeigt.</li>
+<li>Die Kapitelnamen passen meist, klingen aber nüchtern: „Joystick-Technik und Entwicklung“ statt „Dauerfeuer“.</li>
+</ul>
 <h3>Was Playable nicht macht</h3>
 <ul>
 <li><strong>Apples Modell auf Servern:</strong> Es hat ein Tageslimit, das nur ein iCloud+-Abo erhöht.</li>
 <li><strong>Dienste anderer Anbieter:</strong> Sie kosten Geld, und Gespräche würden den Mac verlassen.</li>
 <li><strong>Erzeugte Cover oder Stimmen:</strong> Podcasts klingen und sehen aus, wie ihre Macher sie wollten.</li>
 </ul>
-<aside>Noch nicht ausprobiert: Wie gut die deutschen Sätze, Kapitelnamen und Antworten sind, zeigt erst ein Versuch mit echten Folgen. Was dabei nicht überzeugt, fliegt wieder raus.</aside>
+<aside>Noch offen: Apples Modell ließ sich noch nicht vergleichen, weil macOS es auf dem Testgerät noch nicht geladen hat. Gemessen ist bisher eine einzige Sendung. Vor dem Bau kommen weitere dazu, auch auf Englisch. Was nicht überzeugt, fliegt wieder raus.</aside>
 </section>
 
 <section id="einstellungen" data-i="settings">
@@ -1133,7 +1158,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><tbody>
 <tr><th>Start bis zum Regal</th><td>höchstens 0,5 s mit gespeicherten Daten</td></tr>
 <tr><th>Suche im deutschen Verzeichnis</th><td>höchstens 50 ms</td></tr>
-<tr><th>Speicher in Ruhe</th><td>höchstens 200 MB ohne Mitlesen</td></tr>
+<tr><th>Speicher in Ruhe</th><td>höchstens 200 MB ohne Mitlesen und ohne freies Modell</td></tr>
 <tr><th>Prozessor in Ruhe</th><td>höchstens 1 %, bei verdecktem Fenster stehen alle Balken still</td></tr>
 </tbody></table>
 <p class="hint">Diese vier Werte sind Ziele und noch nicht gemessen.</p>
@@ -1170,7 +1195,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>9. Mitlesen</td><td>Text und Stimmen, dann Namen, dann Bilder</td><td>2, 6</td></tr>
 <tr><td>10. Suche im Gesagten</td><td>Transkripte für Folgen und ihre Treffer</td><td>9</td></tr>
 <tr><td>11. Siri, Kurzbefehle, Spotlight</td><td>Abfragen und Abspielen von außen</td><td>6</td></tr>
-<tr><td>12. Apple Intelligence</td><td>Erst Versuch mit echten Folgen, dann Kurz gesagt und Kapitel, danach der Rest</td><td>8, 9</td></tr>
+<tr><td>12. KI auf dem Mac</td><td>Erst Versuch mit weiteren Folgen, dann Kurz gesagt und Kapitel, danach der Rest</td><td>8, 9</td></tr>
 <tr><td>13. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
 </tbody></table>
 </section>
