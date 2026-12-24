@@ -292,6 +292,8 @@ dialog::backdrop {background:#15202e70;backdrop-filter:blur(4px)}
   .bar {gap:6px}
 }
 
+/* Auch der letzte Abschnitt kommt beim Anklicken bis nach oben. */
+@media screen{#manual>section:last-of-type{min-height:calc(100dvh - var(--bar))}}
 .brand img {width:34px;height:34px;border-radius:8px}
 .brand b {font:700 20px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.03em}
 .hero {background:#eef1f3}
@@ -800,6 +802,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Gefällt mir</h3>
 <ul>
 <li>Jeder kann einem Regal ein Herz geben, auf der Webseite und in Playable. Ein zweiter Klick nimmt es zurück.</li>
+<li>Beim Klick wird das Herz im Button sofort rot <span class="farbe"><i style="background:#ef4444"></i>#ef4444</span>, und sechs kleine Herzen steigen von ihm auf: 40 hoch, in 0,9 s, leicht versetzt und verschieden groß. Beim Zurücknehmen und bei „Bewegung reduzieren“ steigt nichts auf.</li>
 <li>Ein Mensch zählt einmal. Dem eigenen Regal kann man kein Herz geben.</li>
 <li>Ab dem ersten Herz steht auf der Seite „Gefällt einer Person“, danach „Gefällt 23 Leuten“. Ohne Herz steht dort nichts.</li>
 <li>Du siehst die Zahl beim Teilen und auf dem Button „Dein geteiltes Regal“ in „Alle Podcasts“. Wer es war, sieht niemand.</li>
@@ -1593,11 +1596,17 @@ function reveal(i,c){const r=i.getBoundingClientRect(),b=c.getBoundingClientRect
 function menu(o){document.body.classList.toggle("open",o);$(".menu").setAttribute("aria-expanded",o);$("#manual").inert=o}
 $(".menu").onclick=()=>menu(!document.body.classList.contains("open"));
 $("#veil").onclick=nav.onclick=$(".brand").onclick=()=>menu(false);
-let active;
+let active,target=null,rest;
+// Ein Klick in der Seitenleiste scrollt sichtbar hin. Bis die Seite steht, bleibt die angeklickte Zeile markiert.
+function mark(c){if(c===active)return;active?.removeAttribute("aria-current");active=c;c.setAttribute("aria-current","location");reveal(c,nav)}
+const settle=()=>{clearTimeout(rest);rest=setTimeout(()=>{target=null;position()},200)};
+links.forEach((a,i)=>a.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();target=a;mark(a);
+ chapters[i].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});settle();try{history.pushState(null,"",a.hash)}catch{}}));
+for(const t of ["wheel","touchstart","keydown"])addEventListener(t,()=>{target=null},{passive:true});
 function position(){const max=document.documentElement.scrollHeight-innerHeight;$(".progress").style.width=100*scrollY/Math.max(1,max)+"%";
  const c=max>0&&scrollY>=max-1?links.at(-1):links[chapters.findLastIndex(s=>s.getBoundingClientRect().top<=104)]||links[0];
- if(c===active)return;active?.removeAttribute("aria-current");active=c;c.setAttribute("aria-current","location");reveal(c,nav)}
-addEventListener("scroll",position,{passive:true});position();
+ if(!target)mark(c)}
+addEventListener("scroll",()=>{position();if(target)settle()},{passive:true});position();
 $(".print").onclick=()=>print();
 for(const t of all("main table")){const w=document.createElement("div");w.className="table";t.before(w);w.append(t)}
 // Vergrößern
