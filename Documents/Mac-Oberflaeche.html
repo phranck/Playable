@@ -1,1263 +1,1238 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Die neue Mac-Oberfläche von Playable</title>
+<meta name="color-scheme" content="light">
+<title>Playable am Mac: Bauplan</title>
+<link rel="icon" href="Bilder/icon.png">
 <style>
-/* The look of an analysis, a report or a paper.
-
-   Stated once here, so that several documents of one set do not give several
-   answers to the same question. Whoever wants to change a colour changes it in
-   one place.
-
-   The model is an article typeset with LaTeX: justified text with hyphenation,
-   paragraphs without space between them and with an indented first line, and
-   tables ruled horizontally only. The typefaces are already on the machine, so
-   nothing is fetched. */
-
 :root {
-  --ink: #000;
-  --muted: #333;
-  --faint: #666;
-  --rule: #000;
-  --surface: #f7f7f5;
-  --accent: #7a1e1e;
-  --good: #1f5c14;
-  --bad: #8b1a1a;
-  --open: #14457f;
-
-  /* The source one has just jumped to. It appears once, on one line, and has
-     to be found in a long list, so it is allowed to be strong. */
-  --highlight: #f2e6c8;
-
-  /* The surface under an identifier in running text. It is the same colour
-     thinned with the page, because both mark something as other than prose,
-     but this one appears a hundred times on a page rather than once. At full
-     strength the paragraph turns into a row of tags. Derived rather than
-     stated a second time, so that changing the one above moves both. */
-  --highlight-soft: color-mix(in srgb, var(--highlight) 55%, #fff);
-
-  /* Palatino, because it sits on every Mac and is one of the most used LaTeX
-     font packages under the name mathpazo. A document needs to download
-     nothing for it. Behind it two further faces LaTeX also knows, for the case
-     where Palatino is missing. */
-  --serif: Palatino, "Palatino Linotype", "Book Antiqua", Charter, Georgia, serif;
-  --mono: Menlo, ui-monospace, monospace;
-
-  /* The indent of a paragraph's first line. LaTeX calls it parindent. */
-  --indent: 1.5em;
-
-  /* The gap to the right of a column that takes only its content width.
-
-     Every other column carries slack from the table being stretched to the
-     measure, and that slack is what parts it from its neighbour. A column
-     marked `tight` has none, so the gap has to be stated. At the body size this
-     is a little over two ems, which is the gutter a set table takes; measured,
-     it puts 41px between the longest label and the next column against 16px
-     with the ordinary cell padding. */
-  --tight-gutter: 2rem;
-
-  /* Two corners for two things that sit inside a line of text. The evidence
-     grade is a label and keeps the harder edge; an identifier is softer,
-     because its surface is faint and a rounder corner is what still says the
-     field is deliberate. Neither becomes a pill, which would read as a
-     button. */
-  --radius-mark: 2px;
-  --radius-code: 3px;
-
-  /* The inner spacing of a code block, stated here because two things read it:
-     the block itself and the copy button, whose corner sits exactly in that
-     space. Written twice it would drift, and the button would end up over the
-     first line of code. */
-  --code-padding-y: 0.6rem;
-  --code-padding-x: 0.9rem;
-
-  /* The copy button. Its size is the cap height of the code it sits beside, so
-     it reads as belonging to the block rather than floating over it. */
-  --copy-size: 0.95rem;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-/* The one place the size of the whole document hangs on.
-
-   Every type size, every spacing and the column width are stated below in rem
-   and therefore compute against this value. Per cent rather than pixels, so
-   that a larger setting chosen by the reader survives instead of being
-   overridden. */
-html {
-  font-size: 128%;
-}
-
-body {
-  margin: 0 auto;
-  padding: 3rem 1.5rem 6rem;
-  max-width: 58rem;
-  /* The leading is above what a printed paper takes, because the column here
-     carries 112 characters rather than the 65 to 85 that read well. On a long
-     line the leading decides whether the eye finds the next line start. */
-  font: 400 1.0625rem / 1.6 var(--serif);
-  color: var(--ink);
-  background: #fff;
-  /* Justified with hyphenation, as in metal type. Without the hyphenation
-     justification tears holes between the words, which is the reason
-     justified text on the web usually looks worse than ragged right. */
-  text-align: justify;
-  hyphens: auto;
-  -webkit-hyphens: auto;
-  /* A word longer than the column breaks rather than pushing the page sideways.
-     Hyphenation cannot help here, because the words this happens to are
-     addresses and paths, which carry no hyphenation opportunity. Measured on a
-     bibliography entry with a full Apple documentation address, which made the
-     page 1141 pixels wide in a 600 pixel window. */
-  overflow-wrap: break-word;
-}
-
-/* The title block, centred as on the first page of an article. */
-h1 {
-  font-size: 1.8rem;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: center;
-  hyphens: none;
-  margin: 2.5rem 0 1rem;
-}
-
-/* Under the title stand the origin and the date, centred, the way an article
-   carries author and date there. */
-.byline {
-  text-align: center;
-  text-indent: 0;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  margin: 0 0 2.2rem;
-}
-
-/* The version of an overview and the date it last changed. It stands in the
-   byline under what the page is called, and it is dimmed because it answers a
-   question about the list rather than naming the page. */
-.revision {
-  color: var(--faint);
-}
-
-/* The summary stands narrower than the measure and smaller than the body, the
-   way an abstract does. */
-.lead {
-  font-size: 0.95rem;
-  line-height: 1.5;
-  color: var(--ink);
-  margin: 0 auto 3rem;
-  padding: 0 3rem;
-  text-indent: 0;
-}
-.lead::before {
-  display: block;
-  text-align: center;
-  font-weight: 700;
-  font-size: 0.9rem;
-  margin-bottom: 0.4rem;
-  text-indent: 0;
-}
-
-/* The heading is written in the language of the page, so there is one rule for
-   each language a paper is offered in, and a test holds the list to that. */
-.lead:lang(de)::before {
-  content: "Zusammenfassung";
-}
-
-.lead:lang(en)::before {
-  content: "Summary";
-}
-
-h2 {
-  font-size: 1.2rem;
-  font-weight: 700;
-  text-align: left;
-  hyphens: none;
-  margin: 2.4rem 0 0.6rem;
-}
-
-h3 {
-  font-size: 1.05rem;
-  font-weight: 700;
-  text-align: left;
-  hyphens: none;
-  margin: 1.6rem 0 0.4rem;
-}
-
-h4 {
-  font-size: 1rem;
-  font-weight: 700;
-  font-style: italic;
-  text-align: left;
-  hyphens: none;
-  margin: 1.2rem 0 0.3rem;
-}
-
-/* Paragraphs stand on each other without space, and the first line is
-   indented. That is the most visible difference between a typeset article and
-   a web page, and it is a decision: either space or indent, never both. */
-p {
-  margin: 0;
-  text-indent: var(--indent);
-}
-
-/* The first paragraph after a heading or a set-off block is not indented. The
-   indent separates paragraphs from one another, and after a heading there is
-   nothing to separate. */
-h1 + p,
-h2 + p,
-h3 + p,
-h4 + p,
-.table-wrap + p,
-.quote + p,
-.box + p,
-ul + p,
-ol + p,
-figure + p {
-  text-indent: 0;
-}
-
-ul,
-ol {
-  margin: 0.6rem 0;
-  padding-left: 2rem;
-}
-
-li {
-  margin: 0 0 0.2rem;
-  text-indent: 0;
-}
-
-a {
-  color: var(--accent);
-  text-decoration: none;
-  border-bottom: 1px solid rgba(122, 30, 30, 0.35);
-}
-a:hover {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-
-/* The path back up, above the title on every page.
-
-   It is a breadcrumb and not a row of sibling pages: every entry is one level
-   up and the last one is the page itself. That is a list, so it is written as
-   one, which puts the separator between the items instead of inside a link
-   where it would be part of what gets clicked.
-
-   Display and padding are stated rather than left open, so that a page adding
-   rules of its own for its interactive parts cannot decide part of this block
-   by accident. The path has to look the same on every page. */
-.nav {
-  display: block;
-  padding: 0 0 0.5rem;
-  border-bottom: 1px solid var(--rule);
-  /* A path never breaks. Split over two lines it reads as two paths, and the
-     step one is on stops being the last thing on the line. Where it does not
-     fit, it scrolls in itself rather than wrapping or widening the page. */
-  overflow-x: auto;
-}
-
-.nav ol {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--serif);
-  font-size: 0.8rem;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-}
-
-.nav li {
-  margin: 0;
-  text-indent: 0;
-  white-space: nowrap;
-}
-
-.nav li + li::before {
-  content: "›";
-  color: var(--faint);
-  margin-right: 0.5rem;
-}
-
-.nav a {
-  color: var(--faint);
-  border-bottom: 0;
-  text-decoration: none;
-}
-
-.nav a:hover {
-  color: var(--ink);
-}
-
-/* The page one is on carries no link, because a link to where one already
-   stands says nothing. It is marked instead, and that mark is what sets it
-   apart from the levels above it. */
-.nav [aria-current] {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* The languages a paper is offered in, as a row directly above the path.
-
-   The build writes it for a paper that has a translation, so no paper states
-   it by hand. It stands above the path rather than inside it, because the path
-   says where one is in the library and this says which version of the page one
-   reads. The version one is on carries no link and is marked like the last step
-   of the path. */
-.languages {
-  display: block;
-  padding: 0 0 0.35rem;
-}
-
-.languages ul {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  gap: 0.9rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--serif);
-  font-size: 0.8rem;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-}
-
-.languages li {
-  margin: 0;
-  text-indent: 0;
-  white-space: nowrap;
-}
-
-.languages a {
-  color: var(--faint);
-  border-bottom: 0;
-  text-decoration: none;
-}
-
-.languages a:hover {
-  color: var(--ink);
-}
-
-.languages [aria-current] {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* The small link behind a title in an overview that leads to a translation of the paper. */
-td .language {
-  margin-left: 0.4rem;
-  color: var(--faint);
-  font-size: 0.7em;
-  letter-spacing: 0.06em;
-  border-bottom: 0;
-  text-decoration: none;
-}
-
-td .language:hover {
-  color: var(--ink);
-}
-
-/* The pages of one document, as a row directly under the path.
-
-   A document that has subpages needs a way between them that does not run
-   through the parent every time. It is a second row rather than more entries in
-   the path, because a path says where one is and this says what else there is.
-
-   It joins the path rather than standing under it: where a subnav follows, the
-   path drops its own rule and the two read as one block with two lines. The
-   rule under the subnav then parts the whole head from the document. */
-.nav:has(+ .subnav) {
-  border-bottom: 0;
-  padding-bottom: 0.25rem;
-}
-
-.subnav {
-  display: block;
-  padding: 0 0 0.5rem;
-  border-bottom: 1px solid var(--rule);
-  overflow-x: auto;
-}
-
-.subnav ol {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: center;
-  gap: 1.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--serif);
-  font-size: 0.85rem;
-  letter-spacing: 0.02em;
-}
-
-.subnav li {
-  margin: 0;
-  text-indent: 0;
-  white-space: nowrap;
-}
-
-.subnav a {
-  color: var(--faint);
-  border-bottom: 0;
-}
-
-.subnav a:hover {
-  color: var(--ink);
-}
-
-/* The page one is on carries no link and holds a rule under itself, the way a
-   tab does. It is the accent rather than the ink, because the row is a set of
-   siblings and the mark says which one, not which is more important. */
-.subnav [aria-current] {
-  color: var(--ink);
-  font-weight: 700;
-  border-bottom: 2px solid var(--accent);
-  padding-bottom: 0.15rem;
-}
-
-/* An identifier inside a sentence. Where it has to break it takes that from
-   the `overflow-wrap: break-word` on the body, because a file path or a symbol
-   name carries no hyphenation opportunity and would otherwise push the line
-   past the column and the page sideways with it.
-
-   Deliberately not `anywhere`, which reads the same in a paragraph and behaves
-   differently in a table: it lowers a cell's minimum width, so the column
-   shrinks below its longest word and every identifier in it breaks. Measured
-   on the roadmap, where a column of field names came out as `knopfZi` over
-   `el`. */
-code {
-  font-family: var(--mono);
-  /* Menlo runs larger than Palatino at the same size, so it is set below the
-     surrounding text rather than at it. That is what makes an identifier sit
-     in the line instead of standing a little proud of it. */
-  font-size: 0.88em;
-  /* The face alone does not carry it. Menlo beside Palatino is a difference a
-     reader notices when looking for it and misses when reading, so the surface
-     says it instead. It is faint on purpose: it has to mark the word without
-     making the paragraph a row of tags.
-
-     The padding is stated in em rather than rem, so that an identifier inside
-     a table or a source entry, where the type is smaller, keeps the same
-     proportion instead of growing a surface too big for its letters. */
-  background: var(--highlight-soft);
-  border-radius: var(--radius-code);
-  padding: 0.1em 0.3em;
-}
-
-/* Code and command lines, in the verbatim environment's shape but without the
-   colour that says old or new, because code is neither.
-
-   The block scrolls in itself. A `pre` reports the length of its longest line
-   as its minimum width, and in a flow that lets that figure through it widens
-   the whole page. The column here is a plain block with a stated maximum, so
-   the overflow is enough; anything that puts a `pre` into a flex or grid item
-   needs `min-width: 0` on that item as well. */
-pre {
-  font: 400 0.82rem / 1.45 var(--mono);
-  background: var(--surface);
-  border-left: 3px solid var(--faint);
-  padding: var(--code-padding-y) var(--code-padding-x);
-  margin: 0.9rem 0 0.9rem 1.5rem;
-  overflow-x: auto;
-  text-align: left;
-  text-indent: 0;
-  hyphens: none;
-  color: var(--muted);
-}
-
-/* The wrapper `copy.js` puts around each block, so the button has something to
-   be positioned against that does not scroll. It carries no look of its own:
-   the block keeps its margins, and those collapse through the wrapper, so the
-   page reads exactly as it did before the script ran.
-
-   A document opened without JavaScript therefore has no wrappers and no
-   buttons, and nothing else about it changes. */
-.code-block {
-  position: relative;
-}
-
-/* The copy button: the icon alone, no border and no background, as the code
-   block rule in the design skill asks for.
-
-   It rests faint and comes forward when the pointer is over the block or the
-   button has focus, so it is available without competing with the code. It is
-   never hidden outright, because a button that only exists on hover cannot be
-   reached by touch at all. */
-.code-block > .copy {
-  position: absolute;
-  /* The block's own inner spacing, so the icon sits in the margin the code
-     already leaves rather than over it. */
-  top: var(--code-padding-y);
-  right: var(--code-padding-x);
-  display: flex;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--faint);
-  cursor: pointer;
-  opacity: 0.45;
-  /* The resting state carries the transition and the confirmed one below does
-     not, so the confirmation arrives at once and only the return is animated. */
-  transition:
-    opacity 0.35s ease,
-    color 0.35s ease;
-}
-
-.code-block > .copy svg {
-  width: var(--copy-size);
-  height: var(--copy-size);
-  display: block;
-}
-
-.code-block:hover > .copy,
-.code-block > .copy:focus-visible {
-  opacity: 1;
-}
-
-.code-block > .copy:focus-visible {
-  outline: 1px solid var(--faint);
-  outline-offset: 3px;
-}
-
-/* Confirmed. No transition, so the tick is simply there the moment the text is
-   on the clipboard; removing the class hands the button back to the rule above
-   and it fades out from here. */
-.code-block > .copy.copied {
-  opacity: 1;
-  color: var(--good);
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .code-block > .copy {
-    transition: none;
-  }
-}
-
-/* Inside a block the surface belongs to the block. A `code` there would draw a
-   second, differently coloured field over the one the `pre` already carries,
-   line by line. */
-pre code {
-  font-size: inherit;
-  background: none;
-  border-radius: 0;
-  padding: 0;
-}
-
-/* A paragraph after a code block starts a new thought and is therefore not
-   indented, exactly as after a table or a box.
-
-   Both shapes are named because `copy.js` wraps each block at load: without
-   JavaScript the paragraph follows the `pre`, with it the wrapper. Naming only
-   one would indent the paragraph in one of the two cases. */
-pre + p,
-.code-block + p {
-  text-indent: 0;
-}
-
-/* The verbatim environment: text reproduced unchanged, in the typewriter face,
-   on a surface of its own and against a vertical rule whose colour says
-   whether the text is the old one or the proposed one. */
-.quote {
-  font: 400 0.9rem / 1.4 var(--mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  text-align: left;
-  text-indent: 0;
-  hyphens: none;
-  background: var(--surface);
-  border-left: 3px solid var(--faint);
-  padding: 0.6rem 0.9rem;
-  margin: 0.9rem 0 0.9rem 1.5rem;
-  color: var(--muted);
-}
-.quote.now {
-  border-left-color: var(--faint);
-}
-.quote.new {
-  border-left-color: var(--good);
-  background: #f2f7ec;
-  color: var(--ink);
-}
-
-/* The marker above a block of text: which state, which variant. */
-.label {
-  display: inline-block;
-  font-family: var(--serif);
-  font-size: 0.78rem;
-  font-weight: 700;
-  font-variant: small-caps;
-  letter-spacing: 0.05em;
-  padding: 0.1em 0.5em;
-  margin-bottom: 0.35rem;
-  border: 0.5px solid currentColor;
-}
-.label.now {
-  color: var(--faint);
-  background: #f0f0ee;
-}
-.label.new {
-  color: var(--good);
-  background: #e6f0dc;
-}
-
-/* Tables after the manner of booktabs: a heavy rule on top, a fine one under
-   the head, a heavy one at the bottom. No vertical rules, none between the
-   rows, and no background. */
-.table-wrap {
-  overflow-x: auto;
-  margin: 1.2rem 0;
-}
-.table-wrap table {
-  margin: 0;
-}
-
-/* A column of short labels or of figures takes only the width it needs.
-
-   A table spans the measure, so its slack has to go somewhere, and auto layout
-   spreads it over every column in proportion. In a column of one-word labels
-   that slack becomes a void between the label and whatever stands right of it,
-   and where the neighbour is a right-aligned figure column the void is the
-   whole width of both. Measured on a three-column table: 263px for a column
-   whose longest cell was thirteen characters, against 128px marked.
-
-   Which columns those are cannot be read off the markup, because a first
-   column holds short labels in one table and running prose in the next.
-   Marking the prose one would collapse it to its longest word and make the
-   table twice as tall; measured at 1485px against 2209px. So the author says
-   it, on the heading and on every cell of that column, the same way `num` is
-   marked.
-
-   `num` implies it, because a column of figures is never the one that should
-   absorb the slack. */
-th.tight,
-td.tight,
-th.num,
-td.num {
-  width: 1%;
-}
-
-/* A cell never wraps. The 1% makes the column as narrow as its widest
-   unbreakable piece, and a hyphen is a place the browser may break, so an
-   identifier such as GHSA-pr99-f2q2-gj85 came out three lines high in
-   PAP-GRAT-004; measured, four lines in a 109px column against one line in
-   251px. With nowrap the widest piece is the whole cell. The heading needs
-   nothing here, because the `th` rule below already holds every heading on
-   one line. */
-td.tight,
-td.num {
-  white-space: nowrap;
-}
-
-/* The gap a tight column would otherwise not have. It sits on the cells rather
-   than on the heading alone, because the column is only as wide as its widest
-   cell and the padding has to be part of that measurement. */
-th.tight,
-td.tight,
-th.num,
-td.num {
-  padding-right: var(--tight-gutter);
-}
-
-/* The name of a table, above it as in a typeset article, where a table takes
-   its caption on top whilst a figure takes it underneath.
-
-   It is a `caption` rather than a paragraph above the table, because that is
-   the element made for it: a screen reader announces it as the table's name,
-   and it cannot come apart from the table it names.
-
-   Set below the body and in the muted ink, because it labels rather than
-   argues. It never breaks by hyphenation: a name split across a line reads as
-   two names. */
-caption {
-  caption-side: top;
-  text-align: left;
-  text-indent: 0;
-  hyphens: none;
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: var(--muted);
-  padding: 0 0 0.4rem;
-}
-
-/* The number is the handle somebody quotes when they want to talk about one
-   table, so it is set apart from the name that follows it and in the full ink.
-   Small caps rather than bold, matching the labels elsewhere in this
-   stylesheet, because a whole bold line would compete with the table head. */
-.table-number {
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1.2rem 0;
-  font-size: 0.92rem;
-  text-align: left;
-  hyphens: none;
-}
-
-table tr:first-child th,
-table tr:first-child td {
-  border-top: 1.5px solid var(--rule);
-  border-bottom: 0.5px solid var(--rule);
-}
-
-table tr:last-child th,
-table tr:last-child td {
-  border-bottom: 1.5px solid var(--rule);
-}
-
-th,
-td {
-  padding: 0.35rem 0.8rem 0.35rem 0;
-  vertical-align: top;
-  text-indent: 0;
-}
-
-/* A column heading never breaks. It names the column, and a name split over
-   two lines reads as two names, which on a sortable head is worst of all
-   because the arrow drops away from the word it belongs to. The `div.table-wrap`
-   carries the scroll, so a heading that needs the room takes it without
-   widening the page. */
-th {
-  font-weight: 700;
-  font-style: italic;
-  white-space: nowrap;
-}
-
-/* Numeric columns align at the right edge and use tabular figures. */
-th.num,
-td.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Evidence grades. The colour never carries alone, the word always stands with
-   it. */
-.evidence {
-  font-family: var(--serif);
-  font-size: 0.82rem;
-  font-weight: 700;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  padding: 0.1em 0.45em;
-  border-radius: var(--radius-mark);
-}
-.evidence.strong {
-  color: var(--good);
-  background: #e6f0dc;
-}
-.evidence.weak {
-  color: #7a4a08;
-  background: #f7ead6;
-}
-.evidence.none {
-  color: var(--open);
-  background: #e2ecf7;
-}
-.evidence.against {
-  color: var(--bad);
-  background: #f7e4e4;
-}
-
-/* Where a stated value came from.
-
-   This is a different question from the evidence grade above, and a hardware
-   paper needs both. The grade says how much weight a claim carries. The origin
-   says how it was arrived at, and for a physical device that is the difference
-   between a register read off the part in front of you and a line in a data
-   sheet describing what the part is supposed to be. A sheet can be right and
-   still not describe the specimen on the desk, which is the failure this mark
-   exists to make visible.
-
-   Four values and no more. `measured` was read back from this device in a named
-   session; `datasheet` comes from a data sheet, a board definition or a vendor
-   page; `derived` follows arithmetically from something measured; `open` is
-   carried over and confirmed by nothing. The word stands beside the colour, as
-   with every other mark in this stylesheet. */
-.origin {
-  font-family: var(--serif);
-  font-size: 0.82rem;
-  font-weight: 700;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  padding: 0.1em 0.45em;
-  border-radius: var(--radius-mark);
-}
-.origin.measured {
-  color: var(--good);
-  background: #e6f0dc;
-}
-.origin.datasheet {
-  color: #7a4a08;
-  background: #f7ead6;
-}
-.origin.derived {
-  color: var(--open);
-  background: #e2ecf7;
-}
-.origin.open {
-  color: var(--faint);
-  background: #f0f0ee;
-}
-
-/* A quantity with its unit.
-
-   The figure is set in tabular numerals so it lines up with the one above it,
-   and the unit is set smaller and in the muted ink, because it repeats down a
-   column whilst the figure is what changes. A thin space parts them, which is
-   what typesetting asks for and what stops the unit reading as part of the
-   number.
-
-   It goes around the unit alone, so the figure keeps whatever the sentence or
-   the cell already gives it. */
-.unit {
-  font-size: 0.86em;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.unit::before {
-  content: "\2009";
-}
-
-/* A signal in a pin table.
-
-   A pinout read as plain text is a wall of names, and what a reader wants first
-   is which group a line belongs to. The dot carries that, and the group name
-   stands beside it in the same cell, so the colour adds a second channel rather
-   than being the only one. The colour comes from a custom property set on the
-   cell, which keeps the palette in the document that uses it instead of naming
-   every possible function here. */
-td.signal {
-  white-space: nowrap;
-}
-
-td.signal::before {
-  content: "";
-  display: inline-block;
-  width: 0.55em;
-  height: 0.55em;
-  margin-right: 0.45em;
-  border-radius: 2px;
-  background: var(--signal, var(--faint));
-  vertical-align: baseline;
-}
-
-/* A set-off box, like a framed environment, with a surface behind it so that
-   it shows itself when the page is skimmed. */
-.box {
-  background: var(--surface);
-  border: 0.5px solid var(--rule);
-  padding: 0.8rem 1.2rem;
-  margin: 1.4rem 0;
-}
-.box h3,
-.box h4 {
-  margin-top: 0;
-}
-
-/* Three kinds, and the heading says which before the colour does. `warn` is an
-   objection, `info` an aside that gives context, `accent` the block the section
-   turns on. */
-.box.warn {
-  background: #f9ecec;
-  border-left-width: 3px;
-  border-left-color: var(--bad);
-}
-.box.warn h3,
-.box.warn h4 {
-  color: var(--bad);
-}
-.box.info {
-  background: #e2ecf7;
-  border-left-width: 3px;
-  border-left-color: var(--open);
-}
-.box.info h3,
-.box.info h4 {
-  color: var(--open);
-}
-.box.accent {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  border-left-width: 3px;
-  border-left-color: var(--accent);
-}
-.box.accent h3,
-.box.accent h4 {
-  color: var(--accent);
-}
-
-/* The fourth kind, and the one a hardware paper needs. `warn` is an objection
-   somebody could answer, `info` an aside. A limit is neither: it is a measured
-   or physical fact that the plan has to fit inside, such as the number of pins
-   a board leaves free or the frame rate its memory allows. It carries the ink
-   of a figure rather than of a warning, because it is not a problem, it is the
-   edge of the space. */
-.box.limit {
-  background: #f0f0ee;
-  border-left-width: 3px;
-  border-left-color: var(--ink);
-}
-.box.limit h3,
-.box.limit h4 {
-  color: var(--ink);
-}
-
-/* A figure, set in tabular numerals so that it lines up with the one above. */
-.number {
-  font-variant-numeric: tabular-nums;
-}
-
-/* A date stands on one line. In a narrow table column it otherwise breaks
-   between the day and the month, and the reader reads two lines for one
-   statement. */
-.date {
-  white-space: nowrap;
-}
-
-/* The identifier of a document, unique across every project.
-
-   It stands under the byline so that it is where a reader looks for what a
-   document is called, and it is set in the typewriter face because it is a
-   value rather than prose. `user-select: all` makes one click select the whole
-   identifier, so quoting it costs no dragging and no button. */
-.paper-id {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  color: var(--faint);
-  user-select: all;
-  -webkit-user-select: all;
-}
-
-/* In an overview the identifier is a handle to grab rather than something to
-   read, so it is set smaller than anywhere else. On a papers list it stands
-   under the date and is therefore flush right with it; on the projects list it
-   stands under the project name and carries only the prefix, which is what
-   says where an identifier resolves. */
-td .paper-id {
-  font-size: 0.56rem;
-}
-
-/* The access note on a source: was the full text read or not. */
-.access {
-  font-size: 0.85rem;
-  font-style: italic;
-  color: var(--faint);
-}
-
-/* The appendix: everything that is working material rather than a result.
-
-   A document of this kind carries two kinds of content. What was found and
-   what was decided is written for the person who asked for it. Code references
-   with line numbers, verification receipts and rules about how the documents
-   themselves are kept are the material the work was done with, and somebody
-   reading for the decision has to step over all of it.
-
-   So it goes behind one heavy rule, named as an appendix, and its sections are
-   lettered rather than numbered, which is what a typeset article does. The
-   break has to be recognisable from a scroll position rather than only from
-   the table of contents, so the title carries the weight of a part division
-   instead of a section heading.
-
-   Only the ink weakens, not the size. A line number that somebody has come
-   looking for still has to be legible. */
-.appendix {
-  margin-top: 4rem;
-  padding-top: 2rem;
-  border-top: 1.5px solid var(--rule);
-  color: var(--muted);
-}
-
-/* The part title, centred and in small caps, so that it reads as a division of
-   the document rather than as its next section. */
-.appendix > h2 {
-  text-align: center;
-  font-size: 1.15rem;
-  font-variant: small-caps;
-  letter-spacing: 0.06em;
-  margin: 0 0 0.4rem;
-}
-
-/* The one line under the part title that says what stands below and that
-   nobody has to read it. It sits there the way the summary sits under the
-   document title. */
-.appendix-note {
-  text-align: center;
-  text-indent: 0;
-  font-size: 0.9rem;
-  font-style: italic;
-  color: var(--faint);
-  margin: 0 auto 2rem;
-  padding: 0 3rem;
-}
-
-/* The pages that belong to this document, listed in its table of contents
-   between the sections and the appendix.
-
-   A subpage is part of the result rather than working material, so it stands
-   above the appendix. It is set like the appendix line and not like a section,
-   because what follows it are addresses of other pages and not anchors within
-   this one, and a reader should see that before clicking.
-
-   A subpage carries its parent's identifier with a letter after it, such as
-   PAP-HW-001-A, the way an appendix section is lettered. It therefore takes no
-   number of its own and does not appear in the papers list: it is found through
-   the document it belongs to. */
-.subpage-toc {
-  text-indent: 0;
-  font-size: 0.85rem;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-  color: var(--faint);
-  margin: 0.8rem 0 0;
-}
-
-/* The same break inside the table of contents. Without it the appendix reads
-   as two further sections and the split is invisible until one scrolls into
-   it. */
-.appendix-toc {
-  text-indent: 0;
-  font-size: 0.85rem;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-  color: var(--faint);
-  margin: 0.8rem 0 0;
-}
-
-footer {
-  margin-top: 3rem;
-  padding-top: 0.8rem;
-  border-top: 0.5px solid var(--rule);
-  font-size: 0.85rem;
-  color: var(--faint);
-}
-footer p {
-  text-indent: 0;
-  margin-bottom: 0.3rem;
-  text-align: center;
-  hyphens: none;
-}
-
-/* Citation markers in the text and the list of sources below.
-
-   The figure stands superscript and without an underline, so that it does not
-   tear the sentence apart. Whoever clicks it jumps down; from there an arrow
-   leads back to the place they were at. */
-sup.q {
-  font-size: 0.7rem;
-  line-height: 0;
-  vertical-align: super;
-}
-
-sup.q a {
-  border-bottom: 0;
-  padding: 0 0.05em;
-}
-
-/* The bibliography: set smaller, ragged right, and with a hanging indent, so
-   that the number stands alone on the first line. */
-.sources {
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: var(--ink);
-  text-align: left;
-  hyphens: none;
-  padding-left: 2.6rem;
-  margin-top: 1rem;
-}
-
-.sources li {
-  margin-bottom: 0.45rem;
-  padding-left: 0.2rem;
-}
-
-/* The source that has been jumped to lifts itself out briefly, because one
-   otherwise hunts for one's own line in a long list. */
-.sources li:target {
-  background: var(--highlight);
-}
-
-.sources .back {
-  border-bottom: 0;
-  color: var(--faint);
-  margin-left: 0.3em;
-}
-
-/* Ergänzungen für dieses Dokument */
-figure{margin:1.4rem 0}figure img{display:block;width:100%;height:auto;border-radius:6px}
-figcaption{font-size:.88rem;line-height:1.4;color:var(--muted);padding-top:.4rem}
-kbd{font:600 .86em system-ui,sans-serif;white-space:nowrap;border:1px solid var(--rule);border-radius:5px;padding:.05em .4em}
+  --ink: #1d1d1f; --muted: #565b62; --line: #dedfe3; --wash: #f5f6f8;
+  --blue: #075fb9; --selection: #e6f0fc; --bar: 64px; --side: 254px;
+  font: 17px/1.53 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink); background: white; scroll-padding-top: calc(var(--bar) + 22px);
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+}
+* {box-sizing:border-box}
+body,h1,h2,h3,p,figure,form {margin:0}
+body:has(dialog[open]),body.open {overflow:hidden}
+a {color:var(--blue);text-decoration:none}
+a:hover {text-decoration:underline}
+button,select,input {font:inherit;color:inherit}
+button,select {cursor:pointer}
+button {border:none;background:none;padding:0}
+button:hover {color:var(--blue)}
+:focus-visible {outline:3px solid #1977d7;outline-offset:3px}
+[hidden] {display:none!important}
+.tool svg,.box>svg,.search svg,.hero a svg,nav svg {
+  width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;
+}
+.skip {position:fixed;left:8px;top:-150px;background:white;padding:8px;z-index:10}
+.skip:focus {top:8px}
+.bar {
+  height:var(--bar);position:sticky;top:0;z-index:5;display:flex;align-items:center;
+  gap:20px;padding:0 clamp(16px,3vw,48px);background:rgba(255,255,255,.96);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
+}
+.progress {position:absolute;height:2px;left:0;bottom:-1px;width:0;background:#1476ce}
+.brand,.toggle,.tool,.search,.hero a,.box,.segments,.caption,.checks div,footer {display:flex;align-items:center}
+.brand {gap:11px;color:var(--ink);white-space:nowrap;margin-right:auto;font-size:16px;letter-spacing:-.02em;font-weight:550}
+.brand:hover {text-decoration:none}
+.brand b {font:400 21px/1 "Zen Dots",sans-serif;font-synthesis:none;letter-spacing:normal;text-box:trim-both cap alphabetic}
+.brand span {border-left:1px solid #cbced3;margin-left:4px;padding-left:16px;line-height:1.3}
+.search {gap:9px;justify-content:flex-start;background:#f1f2f5;border-radius:10px;height:36px;width:min(280px,23vw);padding:0 10px 0 12px;color:var(--muted);font-size:14px}
+.search svg {width:17px}
+kbd {font-family:inherit;font-size:12px;padding:1px 5px;background:white;border-radius:5px;border:1px solid var(--line);margin-left:auto}
+.toggle {gap:8px;cursor:pointer;font-size:14px;font-weight:500;min-height:42px}
+.toggle input {appearance:none;-webkit-appearance:none;margin:0;padding:3px;border-radius:20px;width:35px;background:#888b90;cursor:pointer}
+.toggle input:before {display:block;content:"";width:16px;height:16px;background:white;box-shadow:0 1px 2px #17253330;border-radius:50%}
+.toggle input:checked {background:#0871d4}
+.toggle input:checked:before {transform:translateX(13px)}
+.tool {width:36px;height:36px;justify-content:center;border-radius:9px}
+.tool:hover {background:var(--wash)}
+.menu,#veil {display:none}
+.shell {display:grid;grid-template-columns:var(--side) minmax(0,1fr);max-width:1450px;margin:auto}
+nav {position:sticky;top:var(--bar);height:calc(100dvh - var(--bar));overflow:auto;padding:28px 17px 32px 22px;border-right:1px solid #e8e9eb;scrollbar-width:thin}
+nav h2 {font-size:13px;font-weight:600;letter-spacing:0;color:#606670;margin:23px 12px 6px}
+nav a {color:#33363b;font-size:15px;display:flex;align-items:center;gap:12px;margin:2px 0;min-height:37px;padding:6px 12px;border-radius:9px;line-height:1.28}
+nav a:hover {background:var(--wash);text-decoration:none}
+nav a[aria-current] {background:var(--selection);color:#075bb0;font-weight:600}
+nav svg {width:18px;height:18px;color:#596575;stroke-width:1.55}
+nav [aria-current] svg {color:inherit}
+main {width:min(100% - 96px,930px);min-width:0;margin:0 auto}
+section {padding:56px 0 60px;border-bottom:1px solid var(--line)}
+section:first-child {padding-top:36px}
+.hero {position:relative;isolation:isolate;border-radius:24px;overflow:hidden;background:#f0f0f0;container-type:inline-size}
+.hero img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 45%;z-index:-1}
+.hero div {padding:5.2cqw;min-height:41.7cqw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+h1 {font-weight:710;font-size:5.45cqw;line-height:1.045;letter-spacing:-.054em;color:#151618}
+.hero p {font-size:2.33cqw;color:#34383c;margin:2cqw 0 3cqw;line-height:1.34;letter-spacing:-.018em}
+.hero a {font-size:max(15px,1.8cqw);font-weight:550;gap:3px}
+.hero a svg {height:15px;width:15px;stroke-width:2.3}
+h2,h3 {font-weight:680;line-height:1.12;letter-spacing:-.036em;text-wrap:balance}
+main h2 {font-size:clamp(34px,3.55vw,48px)}
+#overview h2 {font-size:clamp(28px,2.4vw,36px);margin-top:42px}
+h3 {font-size:clamp(22px,2.1vw,28px);margin-top:38px;letter-spacing:-.028em}
+p,main li {max-width:76ch;text-wrap:pretty}
+main section>p,p+p {margin-top:14px}
+section>h2+p {font-size:1.16rem;line-height:1.48;letter-spacing:-.011em;color:#383a3f;max-width:68ch}
+main ul,main ol {padding-left:1.35em}
+main li {margin:8px 0}
+strong {font-weight:650}
+aside {font-size:16px;background:#f4f8fc;border-left:3px solid #609adb;padding:16px 21px;margin:22px 0;border-radius:0 10px 10px 0}
+table {border-collapse:collapse;width:100%;font-size:15px;line-height:1.46;font-variant-numeric:tabular-nums;text-align:left}
+.table {overflow:auto;margin:22px 0;scrollbar-width:thin}
+th,td {padding:12px 16px 12px 0;vertical-align:top;min-width:92px;border-bottom:1px solid #e5e6e9;overflow-wrap:break-word}
+thead th {font-size:14px;color:#51565d;border-color:#cdd0d6}
+th {font-weight:620}
+td:first-child,th:first-child {min-width:120px}
+th:last-child,td:last-child {padding-right:0}
+caption {text-align:left;font-weight:600;margin-bottom:8px}
+figure,.inspect {margin:26px 0}
+.inspect {margin:26px 0 0}
+.segments {background:#edeef1;border-radius:10px;padding:3px;gap:3px;width:fit-content;margin:0 auto 16px}
+.segments button {border-radius:8px;min-width:99px;font-size:14px;padding:6px 14px;font-weight:540}
+.segments [aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 3px #0002}
+#example figure {margin:0}
+.layouts {margin-top:22px}
+.layouts button {min-width:52px}
+.layouts + figure {margin-top:0}
+.drawing {border-radius:18px;border:1px solid var(--line);overflow:hidden;background:white;position:relative;padding:2%;display:grid;justify-items:center}
+.drawing>svg,.drawing>img {width:100%;display:block;max-height:590px;object-fit:contain}
+[data-shot=icons] .drawing>img {max-width:620px}
+.drawing:has(.pair) {background:var(--wash);padding:24px}
+.pair {width:100%;display:flex;gap:clamp(10px,2vw,24px);justify-content:center}
+.pair img {width:min(47%,330px);height:auto;object-fit:contain;border:1px solid #c5c6cb;border-radius:8px}
+.drawing .expand {position:absolute;inset:auto 10px 10px auto;background:#f1f3f6cc;border:1px solid #0001;border-radius:50%;pointer-events:none}
+.drawing[role=button],#preview {cursor:zoom-in}
+.drawing:hover {border-color:#9cbbd6}
+.drawing:hover .expand {background:#deebfd;color:var(--blue)}
+.no-guides .guides {display:none}
+figcaption,.hint,footer {font-size:14px;line-height:1.5;color:var(--muted);margin:12px auto 0}
+figcaption {text-align:center;max-width:76ch}
+.hint {text-align:center}
+.gallery {display:grid;grid-template-columns:minmax(178px, .7fr) 1.5fr;gap:25px;margin-top:30px}
+#picker {display:grid;max-height:590px;overflow:auto;align-content:start;scrollbar-width:thin}
+#picker button {text-align:left;font-size:15px;padding:8px 14px;border-radius:9px}
+#picker [aria-pressed=true] {background:var(--selection);color:var(--blue);font-weight:620}
+.choice>label,.choice>select {display:none}
+.showcase {background:var(--wash);display:flex;align-items:center;flex-direction:column;padding:22px 15px 10px;border-radius:18px}
+#preview {width:min(100%,396px);display:block}
+#preview img {display:block;width:100%;height:auto;border-radius:9px;box-shadow:0 6px 25px #10263e19,0 0 0 1px #19273b25}
+.caption {gap:16px;justify-content:center;margin-top:12px;font-size:14px}
+.caption span {text-align:center;min-width:145px}
+.checks {margin:24px 0}
+.checks label {display:flex;gap:14px;align-items:start;cursor:pointer;padding:15px 0;border-bottom:1px solid var(--line)}
+.checks input {width:21px;height:21px;accent-color:var(--blue);flex:none;margin:3px 0 0}
+.checks div,footer {justify-content:space-between;font-size:15px}
+.checks div {padding-top:14px}
+.checks button {color:var(--blue)}
+#cover-credits {margin-top:24px;color:var(--muted);font-size:14px}
+#cover-credits summary {cursor:pointer;font-weight:600}
+#cover-credits p {overflow-wrap:anywhere;white-space:pre-line}
+footer {padding:14px 0 34px}
+dialog {width:min(640px,95vw);max-width:100%;max-height:90dvh;padding:0;border:0;border-radius:20px;box-shadow:0 24px 100px #0003;color:var(--ink);overflow:hidden}
+dialog::backdrop {background:#15202e70;backdrop-filter:blur(4px)}
+.box {gap:10px;padding:10px 16px;min-height:60px;border-bottom:1px solid var(--line)}
+.box .tool {flex-shrink:0}
+.box input {flex:1;min-width:0;background:none;font-size:19px;border:0;outline:0}
+#finder {margin:10dvh auto auto}
+#results {padding:8px;overflow:auto;max-height:60dvh}
+#results a,#results p {padding:10px 14px;display:block;border-radius:10px;font-size:15px;line-height:1.4}
+#results a:is(:hover,:focus) {background:var(--selection);text-decoration:none}
+#results span {display:block;color:var(--muted);font-size:14px;padding-top:4px}
+#lightbox {width:min(96vw,1500px);max-height:94dvh}
+#lightbox[open] {display:flex;flex-direction:column}
+#lightbox strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+#lightbox button {min-width:36px;min-height:36px;padding:4px;background:var(--wash);border-radius:9px}
+#lightbox button:disabled {opacity:.4}
+#lightbox #layers {padding:0 12px;font-size:14px}
+#layers[aria-pressed=true] {color:var(--blue);background:var(--selection)}
+#stage {height:calc(90dvh - 60px);min-height:0;overflow:auto;display:grid;align-items:safe center;justify-items:safe center}
+#stage>svg,#stage>img,#stage>.pair {display:block;max-width:none;flex:none;margin:auto}
+#stage>.pair {display:flex}
+#stage>.pair img {width:48%}
+@media(min-width:1500px) {:root{--side:280px}}
+@media(max-width:1100px) {
+  :root {--side:224px}
+  main {width:calc(100% - 58px)}
+  nav {padding:20px 10px}
+  nav a {font-size:14px;gap:9px;padding-left:10px}
+  .bar {padding:0 22px;gap:12px}
+  .search {width:210px}
+  .hero div {min-height:44cqw}
+}
+@media(max-width:900px) {
+  :root {--bar:56px;--side:min(320px,86vw)}
+  .menu {display:flex}
+  .bar {padding:0 12px;gap:9px}
+  .brand {font-size:15px;gap:7px}
+  .brand span {padding-left:12px}
+  .shell {display:block}
+  main {width:min(100% - 48px,760px)}
+  section:first-child {padding-top:22px}
+  nav {display:none;background:white;position:fixed;left:0;z-index:4;width:var(--side);padding:20px}
+  nav a {min-height:42px;font-size:16px}
+  .open nav {display:block}
+  .open #veil {display:block;position:fixed;inset:var(--bar) 0 0;z-index:3;background:#0004}
+  .search {width:36px;padding:6px;justify-content:center;background:transparent;color:inherit}
+  .search svg {width:21px}.search span,kbd {display:none}
+}
+@media(max-width:650px) {
+  :root {font-size:16px}
+  .brand span,.print {display:none}
+  .brand img {height:28px;width:28px}
+  .hero {border-radius:17px}
+  .hero div {padding:7cqw 5.5cqw;min-height:55cqw}
+  .hero img {width:100%;height:auto;inset:auto 0 0;mask-image:linear-gradient(to bottom,transparent,#000 22%)}
+  h1 {font-size:7.15cqw;letter-spacing:-.04em}
+  .hero p {font-size:max(14px,3.8cqw);margin:3cqw 0 4cqw}
+  .hero a {font-size:14px}
+  main {width:calc(100% - 32px)}
+  section {padding:38px 0}
+  #overview h2 {margin-top:32px}
+  .lead,section>h2+p {font-size:18px}
+  .segments {width:100%}.segments button {min-width:0;flex:1;padding:7px 4px;white-space:nowrap}
+  .gallery {display:block}
+  #picker {display:none}
+  .choice>label,.choice>select {display:block;width:100%;margin-bottom:10px;font-size:16px}
+  .choice>select {padding:10px;background:white;border:1px solid #b7c0c8;border-radius:9px}
+  .table {font-size:14px}
+  td,th {min-width:0;overflow-wrap:normal;padding:10px 8px 10px 0}
+  td:first-child,th:first-child {min-width:0}
+  table {font-size:14px}
+  table:has(thead tr th:nth-child(4)) {min-width:530px}
+  .drawing,.drawing:has(.pair) {padding:2px;border-radius:11px}
+  .drawing .expand {width:26px;height:26px;bottom:2px;right:2px}
+  .expand svg {width:15px;height:15px}
+  .pair {padding:6px 0}
+  .box {gap:5px;padding:8px}
+  #lightbox .box {flex-wrap:wrap}
+  #lightbox strong {font-size:14px;flex:0 0 100%;white-space:normal;line-height:1.28}
+  #lightbox .tool {margin-left:auto}
+  #lightbox {border-radius:12px}
+  footer {gap:12px;font-size:13px}
+}
+@media print {
+  .bar,nav,dialog,.skip,.segments,.expand,.checks div,.choice,footer,.hint,#example {display:none!important}
+  #cover-credits::details-content {content-visibility:visible}
+  :root {font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .shell,main,.gallery {display:block;width:100%}
+  section {padding:0;border:0;break-before:page}
+  section:first-child {break-before:auto}
+  table,th,td {font-size:9pt}
+  .table {overflow:visible}
+  h2,h3,thead {break-after:avoid}
+  tr,figure,aside,.showcase {break-inside:avoid}
+  .drawing>svg,.drawing>img {max-height:55vh}
+  .no-guides .guides {display:inline}
+  .caption button {display:none}
+}
+.tones {display:flex;overflow:hidden;border:1px solid var(--line);border-radius:12px}
+.tones span {flex:1;padding:20px 0;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+
+.walkthrough {
+  display:flex;align-items:center;justify-content:center;gap:clamp(20px,5vw,72px);
+  margin:26px 0;padding:28px;background:var(--wash);border-radius:18px;break-inside:avoid
+}
+.device {position:relative;width:min(100%,324px);flex:none;touch-action:pan-y}
+.device img {display:block;width:100%;height:auto;border-radius:9px;box-shadow:0 6px 25px #10263e19,0 0 0 1px #19273b25}
+#home-demo canvas {position:absolute;bottom:0;left:0;width:100%;height:auto;border-radius:0 0 9px 9px;touch-action:none;cursor:grab}
+#home-demo canvas:active {cursor:grabbing}
+.device button {position:absolute;border-radius:9px}
+.device button span {position:absolute;inset:calc(100% * 20 / 72) 0;pointer-events:none;clip-path:inset(0 3%)}
+.device button .assigned {clip-path:inset(0 3% 0 45%)}
+.device button:is(:hover,:focus-visible) span {background-blend-mode:multiply;background-color:#0077ff10}
+.device button:is(:hover,:focus-visible) {background:#0077ff10;outline:2px solid #1977d7;outline-offset:-2px}
+.steps {max-width:31ch;font-size:16px}
+.steps strong {font-size:21px;letter-spacing:-.02em}
+.steps p {margin-top:12px}
+.steps [aria-live] {font-weight:600;font-size:15px}
+#route {min-height:3em}
+.steps button {min-height:44px;color:var(--blue)}
+#restart:disabled {color:var(--muted);cursor:default}
+@media(max-width:720px),(min-width:901px) and (max-width:1010px) {
+  .walkthrough {flex-direction:column-reverse;padding:16px;gap:14px}
+  .steps {max-width:42ch}
+  #route {min-height:1.5em}
+}
+@media print {.steps {display:none}.device {width:180px}}
+
+.pdf-link {margin-top:14px}
+.language {display:flex;position:relative;align-items:center;font-size:14px;font-weight:500;flex:none}
+.language select {padding:6px 26px 6px 10px;appearance:none;background:var(--wash);border:1px solid var(--line);border-radius:9px;min-height:36px}
+.language select:hover {color:var(--blue)}
+.language::after {content:"";position:absolute;right:11px;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);pointer-events:none}
+.language span {display:none}
+@supports (appearance:base-select) {
+  :root:has(#language:is(:open,:focus)) {scroll-padding-top:0}
+  .language select,.language select::picker(select) {appearance:base-select}
+  .language select::picker-icon {display:none}
+  .language select::picker(select) {margin-top:5px;border:1px solid var(--line);border-radius:11px;padding:4px;box-shadow:0 6px 24px #17253320}
+  .language option {padding:8px 10px;border-radius:7px;color:var(--ink);text-indent:0}
+  .language option:is(:hover,:focus,:checked) {background:var(--selection);color:var(--blue)}
+  .language option::checkmark {order:1;margin-left:auto}
+}
+.search span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.search kbd {white-space:nowrap}
+#manual {overflow-wrap:anywhere}
+#manual :is(h1,h2,h3) {hyphens:auto}
+@media(max-width:1100px) {.brand span {display:none}}
+@media(max-width:900px) {.brand {margin-right:0}.menu {margin-right:auto}}
+@media(max-width:650px) {
+  .segments button {white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+  .language select {width:56px;text-indent:-9999px}
+  .language span {display:block;position:absolute;left:10px;font-size:18px;pointer-events:none}
+  .language option {color:var(--ink)}
+}
+@media(max-width:480px) {
+  .toggle span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .bar {gap:6px}
+}
+
+.brand img {width:34px;height:34px;border-radius:8px}
+.brand b {font:700 20px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.03em}
+.hero {background:#eef1f3}
+.hero img {width:64%;inset:0 0 0 auto;object-position:0 0;mask-image:linear-gradient(to right,transparent 2%,#000 40%)}
+.drawing {padding:0}
+.plan svg {display:block;width:100%;height:auto}
+.drawing>img {max-height:none;height:auto}
+.farbe {display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.farbe i {width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1px #0002}
+.farben {display:flex;gap:0;margin:22px 0;border-radius:14px;overflow:hidden}
+.farben span {flex:1;padding:18px 14px;font-weight:650;font-size:15px;min-width:0}
+.farben small {display:block;font-weight:400;opacity:.8;margin-top:4px}
+td small {color:var(--muted);font-size:13px}
+.fluss {display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0;text-align:center}
+.fluss div {background:var(--wash);border-radius:14px;padding:18px 12px;line-height:1.35}
+.fluss small {display:block;color:var(--muted);font-size:14px;margin-top:5px}
+.fluss i {grid-column:1/-1;height:26px;border:solid #9fb3c4;border-width:0 1.5px 1.5px;border-radius:0 0 12px 12px;margin:0 12%;position:relative}
+.fluss i:after {content:"";position:absolute;left:50%;top:100%;height:14px;border-left:1.5px solid #9fb3c4}
+.fluss .mitte {grid-column:1/-1;margin-top:4px;background:var(--selection)}
+.balken {margin:22px 0;display:grid;gap:9px}
+.balken p {display:grid;grid-template-columns:120px 1fr 74px;gap:14px;align-items:center;margin:0;max-width:none;font-size:15px;font-variant-numeric:tabular-nums}
+.balken i {height:14px;border-radius:5px;background:linear-gradient(to right,#0871d4 var(--p),#edeef1 var(--p))}
+.balken b {font-weight:600;text-align:right}
+kbd {white-space:nowrap;font-size:13px;padding:2px 7px;margin:0}
+.search kbd {margin-left:auto;font-size:12px;padding:1px 5px}
+code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 5px;border-radius:5px}
+#preview {width:100%}
+#ueberblick h2 {font-size:clamp(28px,2.4vw,36px);margin-top:42px}
+@media(max-width:650px) {
+  #ueberblick h2 {margin-top:32px}
+  .hero img {width:100%;height:auto;inset:auto 0 0}
+  .hero div {min-height:104cqw;justify-content:flex-start}
+  .fluss {grid-template-columns:1fr 1fr}
+  .farben {flex-wrap:wrap}.farben span {flex:1 0 33%}
+  .balken p {grid-template-columns:96px 1fr 66px;gap:8px}
+}
+@media print {.gallery,#galerie {display:none!important}.drawing>img {max-height:none}}
 </style>
 </head>
 <body>
-
-<h1>Die neue Mac-Oberfläche von Playable</h1>
-<p class="byline">Playable<br>24. Dezember 2026</p>
-<p class="lead">Das Konzept „Regal“, das Stöbern und die Bedienung mit der Tastatur auf einen Blick. Es ist ein Entwurf: In der App ist davon noch nichts gebaut.</p>
-
-<div class="box">
-<h4>Inhalt</h4>
-<ol>
-<li><a href="#idee">Die Idee</a></li>
-<li><a href="#tasten">Tastatur</a></li>
-<li><a href="#regal">Das Regal</a></li>
-<li><a href="#start">Der erste Start</a></li>
-<li><a href="#suche">Suchen</a></li>
-<li><a href="#stoebern">Stöbern</a></li>
-<li><a href="#einstellungen">Einstellungen und Über Playable</a></li>
-<li><a href="#daten">Was Podcasts über sich verraten</a></li>
-<li><a href="#offen">Was noch offen ist</a></li>
-<li><a href="#ausprobieren">Ausprobieren</a></li>
-</ol>
+<a class="skip" href="#ueberblick">Zum Inhalt</a>
+<svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 6 6"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 13h12v8H6zM17.5 10.5H19"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M10 4H4v6m0-6 7 7m3 9h6v-6m0 6-7-7"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</defs>
+</svg>
+<header class="bar">
+<a class="brand" href="#ueberblick"><img src="Bilder/icon.png" alt=""><b>Playable</b><span>Bauplan für den Mac</span></a>
+<button class="tool menu" aria-label="Inhalt" aria-controls="chapters" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+<button class="search" aria-label="Im Bauplan suchen"><svg><use href="#i-search"/></svg><span>Suchen</span><kbd>⌘ K</kbd></button>
+<label class="toggle"><input id="dunkel" type="checkbox" autocomplete="off"><span>Dunkel</span></label>
+<button class="tool print" title="Drucken" aria-label="Drucken"><svg><use href="#i-print"/></svg></button>
+<div class="progress"></div>
+</header>
+<div id="veil"></div>
+<div class="shell">
+<nav id="chapters" aria-label="Inhalt"></nav>
+<main id="manual">
+<section id="ueberblick" data-i="overview">
+<div class="hero">
+<img src="Bilder/regal.jpg" alt="">
+<div><h1>Playable<br>am Mac</h1>
+<p>Bauplan für die neue Oberfläche<br>Entwurf „Regal“</p>
+<a href="#galerie">Alle Ansichten <svg><use href="#i-next"/></svg></a>
 </div>
+</div>
+<h2>Ein Regal voller Podcasts</h2>
+<p class="lead">Jeder Podcast ist ein farbiger Rücken in einem Regal. Ein Klick klappt ihn an Ort und Stelle auf. Es gibt keine Seitenleiste, keinen Zurück-Knopf und kein zweites Fenster.</p>
+<div class="inspect">
+<div class="segments" role="group" aria-label="Ansicht wählen">
+<button data-show="regal">Regal</button>
+<button data-show="folge">Podcast</button>
+<button data-show="stoebern">Stöbern</button>
+<button data-show="mitlesen">Mitlesen</button>
+</div>
+<div id="example"></div>
+</div>
+<p class="hint">Alle Maße gelten in Punkten bei einem Fenster von 1480 × 900. Mit <strong>Dunkel</strong> oben schaltest du die Bilder um, für die es eine dunkle Fassung gibt. Ein Klick vergrößert jedes Bild.</p>
+</section>
 
-<h2 id="idee">1. Die Idee</h2>
-<p>Jeder Podcast ist ein Buchrücken in der Farbe seines Covers. Ein Klick klappt ihn an Ort und Stelle auf, die Nachbarn rücken zur Seite. Es gibt keine Seitenleiste und kein „Zurück“. Der Player ist der Rücken ganz rechts: immer da, und groß, wenn du ihn brauchst.</p>
-<figure><img src="Bilder/regal.jpg" alt="Das Regal mit farbigen Buchrücken, drei davon sind breit und live"><figcaption>Das volle Regal. Breite Rücken sind gerade live.</figcaption></figure>
-
-<h2 id="tasten">2. Tastatur</h2>
-<p>Hältst du nur ⌘ gedrückt, erscheint nach einer halben Sekunde jedes Kürzel direkt an der Stelle, zu der es gehört. Es sind immer die, die gerade gelten. Drückst du ein Kürzel schnell, blitzt nichts auf. Lässt du los, verschwinden sie.</p>
-<figure><img src="Bilder/kurzbefehle.jpg" alt="Das Regal bei gedrückter Befehlstaste, mit Kürzeln an Rücken, Lupe, Regler und Player"><figcaption>Das Regal, solange ⌘ gedrückt ist.</figcaption></figure>
-<figure><img src="Bilder/kurzbefehle-einstellungen.jpg" alt="Die Einstellungen bei gedrückter Befehlstaste, die Zahlen stehen jetzt an den Bereichen"><figcaption>In den Einstellungen wandern die Zahlen zu den Bereichen.</figcaption></figure>
-<p>Der Bereich, der gerade offen ist, trägt in Einstellungen und Stöbern keine Zahl.</p>
-
-<h3>Die Zahlen wechseln mit</h3>
-<div class="table-wrap"><table>
-<caption><span class="table-number">Tabelle 1</span> Was ⌘ und eine Zahl öffnet</caption>
-<tr><th class="tight">Tasten</th><th>Normal</th><th>Einstellungen</th><th>Stöbern</th></tr>
-<tr><td class="tight"><kbd>⌘1</kbd></td><td>Heute</td><td>Aussehen</td><td>Technik</td></tr>
-<tr><td class="tight"><kbd>⌘2</kbd></td><td>Alle Podcasts</td><td>Hören</td><td>Wissen</td></tr>
-<tr><td class="tight"><kbd>⌘3</kbd></td><td>Stöbern</td><td>Ankündigungen</td><td>Gesellschaft</td></tr>
-<tr><td class="tight"><kbd>⌘4</kbd></td><td>1. Podcast im Regal</td><td>Folgen</td><td>Film und Kultur</td></tr>
-<tr><td class="tight"><kbd>⌘5</kbd></td><td>2. Podcast im Regal</td><td>Allgemein</td><td>Spiele</td></tr>
-<tr><td class="tight"><kbd>⌘6</kbd></td><td>3. Podcast im Regal</td><td>Konto</td><td>Sport</td></tr>
-<tr><td class="tight"><kbd>⌘7</kbd></td><td>4. Podcast im Regal</td><td>Über Playable</td><td>Unterwegs</td></tr>
-<tr><td class="tight"><kbd>⌘8</kbd></td><td>5. Podcast im Regal</td><td></td><td>Humor</td></tr>
-<tr><td class="tight"><kbd>⌘9</kbd></td><td>6. Podcast im Regal</td><td></td><td>Essen</td></tr>
-<tr><td class="tight"><kbd>⌘0</kbd></td><td></td><td></td><td>Gesundheit</td></tr>
-</table></div>
-<p>Das elfte Thema, Beruf, erreichst du mit <kbd>→</kbd>. Aus Einstellungen und Stöbern kommst du mit <kbd>Esc</kbd> und dann <kbd>⌘1</kbd> zu „Heute“.</p>
-
-<h3>Immer gleich</h3>
-<div class="table-wrap"><table>
-<caption><span class="table-number">Tabelle 2</span> Kurzbefehle, die überall gelten</caption>
-<tr><th class="tight">Tasten</th><th>Was passiert</th><th>Wo das Kürzel erscheint</th></tr>
-<tr><td class="tight"><kbd>⌘P</kbd></td><td>Player groß auf und wieder zu</td><td>Am Cover im Player</td></tr>
-<tr><td class="tight"><kbd>⌘←</kbd> <kbd>⌘→</kbd></td><td>Im Regal zurück und vor</td><td>Auf dem Rücken, zu dem es geht</td></tr>
-<tr><td class="tight"><kbd>⌘F</kbd></td><td>Suchen. Einfach lostippen geht auch, außer in den Einstellungen</td><td>An der Lupe unten links</td></tr>
-<tr><td class="tight"><kbd>⌘,</kbd></td><td>Einstellungen auf und wieder zu</td><td>Am Regler unten links</td></tr>
-<tr><td class="tight"><kbd>Leertaste</kbd></td><td>Pause und weiter</td><td>Am Pause-Knopf</td></tr>
-<tr><td class="tight"><kbd>Esc</kbd></td><td>Einen Schritt zuklappen</td><td>Oben rechts in dem, was offen ist</td></tr>
-</table></div>
-
-<h3>In dem, was offen ist</h3>
-<div class="table-wrap"><table>
-<caption><span class="table-number">Tabelle 3</span> Pfeile und Enter ohne ⌘</caption>
-<tr><th>Wo</th><th><kbd>↑</kbd> <kbd>↓</kbd></th><th><kbd>←</kbd> <kbd>→</kbd></th><th><kbd>Enter</kbd></th></tr>
-<tr><td>Podcast</td><td>Durch die Folgen</td><td>Im Regal blättern</td><td>Folge spielen</td></tr>
-<tr><td>Alle Podcasts</td><td>Reihe hoch und runter</td><td>Ein Cover weiter</td><td>Podcast öffnen</td></tr>
-<tr><td>Suche</td><td>Durch die Treffer</td><td>Im Regal blättern</td><td>Treffer öffnen</td></tr>
-<tr><td>Stöbern</td><td>Durch die Podcasts</td><td>Thema wechseln</td><td>Podcast öffnen</td></tr>
-<tr><td>Einstellungen</td><td></td><td>Bereich wechseln</td><td></td></tr>
-</table></div>
-
-<h2 id="regal">3. Das Regal</h2>
-<p>Das Regal zeigt nur, was gerade zählt, höchstens 20 Podcasts. So bleibt es auch mit 50 und mehr Abos übersichtlich:</p>
+<section id="grundsaetze" data-i="review">
+<h2>Grundsätze</h2>
+<p>Diese Sätze entscheiden, wenn eine Stelle im Plan eine Frage offen lässt.</p>
 <ul>
-<li><b>Live:</b> Der Rücken ist breit, zeigt „Live seit …“ und hat einen Play-Knopf.</li>
-<li><b>Deine Favoriten:</b> Sie haben einen festen Platz.</li>
-<li><b>Neue Folgen:</b> Steht ein Folgentitel auf dem Rücken, gibt es dort etwas Neues.</li>
+<li><strong>Aufklappen statt wechseln.</strong> Was du öffnest, wächst aus der Stelle heraus, die du angeklickt hast. Alles andere rückt zusammen und bleibt sichtbar.</li>
+<li><strong>Live fällt zuerst auf.</strong> Wer gerade sendet, bekommt einen breiteren Rücken, bewegte Balken und einen eigenen Knopf zum Hören.</li>
+<li><strong>Das Regal bleibt klein.</strong> Darin steht nur, was gerade zählt: live, von dir festgehalten oder mit neuen Folgen, höchstens 20 Podcasts. Alle anderen sind einen Klick entfernt.</li>
+<li><strong>Tippen heißt suchen.</strong> Du musst kein Suchfeld treffen, sondern schreibst einfach los.</li>
+<li><strong>Rückgängig statt Nachfragen.</strong> Kein Dialog fragt „Bist du sicher?“. Jede Änderung wirkt sofort und lässt sich sechs Sekunden lang zurücknehmen.</li>
+<li><strong>Alles geht mit der Tastatur.</strong> Wer ⌘ gedrückt hält, sieht die Kürzel genau dort, wo sie wirken.</li>
+<li><strong>Einfache Worte.</strong> Playable sagt „du“ und erklärt nichts, was man sieht.</li>
+<li><strong>Der Ton bleibt auf dem Mac.</strong> Playable schreibt mit und erkennt Stimmen, ohne etwas davon hochzuladen.</li>
 </ul>
-<figure><img src="Bilder/podcast.jpg" alt="Ein aufgeklappter Podcast mit Cover, Folgenliste und Jahresleiste"><figcaption>Ein aufgeklappter Podcast mit seinen Folgen.</figcaption></figure>
-<p>„Alle Podcasts“ klappt eine Wand aus Covern auf, mit den Filtern Alle, Live, Neue Folgen und Im Regal. Ein angeklicktes Cover kommt vorübergehend ins Regal.</p>
-<figure><img src="Bilder/alle-podcasts.jpg" alt="Die Wand mit allen abonnierten Covern"><figcaption>Alle Podcasts.</figcaption></figure>
+<h3>Rahmen</h3>
+<table><tbody>
+<tr><th>System</th><td>macOS 26 oder neuer</td></tr>
+<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei der Spracherkennung und der Trennung der Stimmen.</td></tr>
+<tr><th>Bedienelemente</th><td>Alle selbst gezeichnet, keine Standardknöpfe, keine Werkzeugleiste, kein Seitenbereich</td></tr>
+<tr><th>Texte</th><td>Deutsch und Englisch, sofort umschaltbar, während die Wiedergabe weiterläuft</td></tr>
+<tr><th>Umfang</th><td>Ausgelegt auf 37 Abos wie heute, geprüft mit 50 und mit 200</td></tr>
+<tr><th>Preis</th><td>Kostenlos</td></tr>
+</tbody></table>
+</section>
 
-<h2 id="start">4. Der erste Start</h2>
-<p>Playable fragt „Was hörst du gern?“ und zeigt blasse Vorschläge mit einem Plus. Live hören geht ohne Konto. Wer schon einen Podcatcher benutzt, holt seine Abos mit „Abos importieren“ aus einer OPML-Datei.</p>
-<figure><img src="Bilder/erster-start.jpg" alt="Der erste Start mit blassen Vorschlägen"><figcaption>Der erste Start.</figcaption></figure>
-
-<h2 id="suche">5. Suchen</h2>
-<p>Du tippst einfach los oder klickst auf die Lupe unten links. Die Treffer kommen aus drei Bereichen:</p>
+<section id="masse" data-g="Grundlagen" data-i="layout">
+<h2>Maße und Aufteilung</h2>
+<p>Das Fenster besteht aus Rücken nebeneinander, die immer die ganze Höhe füllen. Links stehen die festen Rücken, in der Mitte das Regal, ganz rechts der Player.</p>
+<figure><div class="plan"><svg viewBox="0 0 1580 750" role="img" aria-label="Maße der Rücken im Ruhezustand" font-family="-apple-system,BlinkMacSystemFont,sans-serif"><clipPath id="ecke"><rect x="70" y="70" width="1480" height="560" rx="22"/></clipPath><g clip-path="url(#ecke)"><rect x="70.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(93.0 96) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Heute</text><rect x="128.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(151.0 96) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Alle Podcasts</text><rect x="186.0" y="70" width="58" height="560" fill="#dfe4e7"/><text transform="translate(209.0 96) rotate(90)" fill="#15181c" font-size="18" font-weight="650">Stöbern</text><rect x="244.0" y="70" width="138.9" height="560" fill="#262626"/><text transform="translate(307.4 96) rotate(90)" fill="#ff4a6e" font-size="18" font-weight="650">Live</text><rect x="382.9" y="70" width="60.4" height="560" fill="#1d7486"/><text transform="translate(407.1 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="443.3" y="70" width="138.9" height="560" fill="#ffcc00"/><text transform="translate(506.8 96) rotate(90)" fill="#1a1500" font-size="18" font-weight="650">Live</text><rect x="582.2" y="70" width="60.4" height="560" fill="#3a63ab"/><text transform="translate(606.4 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="642.6" y="70" width="60.4" height="560" fill="#ea7a30"/><text transform="translate(666.8 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="703.0" y="70" width="60.4" height="560" fill="#62b24a"/><text transform="translate(727.2 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="763.4" y="70" width="60.4" height="560" fill="#16425e"/><text transform="translate(787.6 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="823.8" y="70" width="60.4" height="560" fill="#c9601f"/><text transform="translate(848.0 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="884.2" y="70" width="60.4" height="560" fill="#111"/><text transform="translate(908.4 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="944.6" y="70" width="60.4" height="560" fill="#ee6676"/><text transform="translate(968.8 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1005.0" y="70" width="138.9" height="560" fill="#cdb273"/><text transform="translate(1068.4 96) rotate(90)" fill="#231b0a" font-size="18" font-weight="650">Live</text><rect x="1143.9" y="70" width="60.4" height="560" fill="#24346f"/><text transform="translate(1168.1 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1204.3" y="70" width="60.4" height="560" fill="#7c8790"/><text transform="translate(1228.5 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1264.7" y="70" width="60.4" height="560" fill="#8d979e"/><text transform="translate(1288.9 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1325.1" y="70" width="60.4" height="560" fill="#355c40"/><text transform="translate(1349.3 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1385.5" y="70" width="60.4" height="560" fill="#a6512a"/><text transform="translate(1409.7 96) rotate(90)" fill="#fff" font-size="18" font-weight="650">Podcast</text><rect x="1445.9" y="70" width="104" height="560" fill="#ea7a30"/><text transform="translate(1491.9 96) rotate(90)" fill="#2a1203" font-size="18" font-weight="650">Player</text></g><path d="M70.0 36H1550.0M70.0 29v14M1550.0 29v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="810.0" y="24" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">1480</text><path d="M71.0 654H127.0M71.0 647v14M127.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="99.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M129.0 654H185.0M129.0 647v14M185.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="157.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M187.0 654H243.0M187.0 647v14M243.0 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="215.0" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">58</text><path d="M245.0 654H381.9M245.0 647v14M381.9 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="313.4" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">138,9</text><path d="M383.9 654H442.3M383.9 647v14M442.3 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="413.1" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">60,4</text><path d="M1446.9 654H1548.9M1446.9 647v14M1548.9 647v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="1497.9" y="680" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">104</text><path d="M245.0 706H1444.9M245.0 699v14M1444.9 699v14" stroke="#0871d4" stroke-width="1.500" fill="none"/><text x="845.0" y="732" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">Regal 1202</text><path d="M38 70V630M31 70h14M31 630h14" stroke="#0871d4" stroke-width="1.500"/><text transform="translate(26 350) rotate(-90)" text-anchor="middle" fill="#0660b4" font-size="19" font-weight="600">ganze Höhe, 900</text></svg></div><figcaption>16 Podcasts im Regal, drei davon live. Die Höhe ist hier gekürzt.</figcaption></figure>
+<h3>Fenster</h3>
+<table><tbody>
+<tr><th>Startgröße</th><td>1480 × 900, mittig auf dem Bildschirm. Playable merkt sich danach Größe und Ort.</td></tr>
+<tr><th>Kleinste Größe</th><td>1080 × 680</td></tr>
+<tr><th>Rahmen</th><td>Kein Titelbalken. Der Inhalt reicht bis an den Rand, die runden Ecken kommen vom System.</td></tr>
+<tr><th>Fensterknöpfe</th><td>Die drei Knöpfe von macOS, enger gestellt, damit sie in den 58 Punkt breiten Rücken „Heute“ passen. Abstand oben 18.</td></tr>
+<tr><th>Verschieben</th><td>An den freien Flächen der festen Rücken und des Players. Ein Klick ohne Bewegung zählt als Klick.</td></tr>
+<tr><th>Vollbild</th><td>Erlaubt. Die Fensterknöpfe verschwinden, alles andere bleibt.</td></tr>
+</tbody></table>
+<h3>Breite der Rücken</h3>
+<table><thead><tr><th>Rücken</th><th>Zu</th><th>Offen</th><th>Davon Inhalt</th></tr></thead><tbody>
+<tr><td>Heute</td><td>58</td><td>540</td><td>482</td></tr>
+<tr><td>Einstellungen</td><td>0</td><td>818</td><td>496 und sechs Rücken zu je 44</td></tr>
+<tr><td>Alle Podcasts</td><td>58</td><td>826</td><td>768</td></tr>
+<tr><td>Stöbern</td><td>58</td><td>1138</td><td>616 und 16 Rücken zu je 29</td></tr>
+<tr><td>Suche</td><td>0</td><td>758</td><td>700</td></tr>
+<tr><td>Podcast</td><td>nach Anteil</td><td>638</td><td>580</td></tr>
+<tr><td>Podcast mit Folge</td><td></td><td>1010</td><td>580 und 372</td></tr>
+<tr><td>Player</td><td>104</td><td>520</td><td>452</td></tr>
+<tr><td>Player mit Seite</td><td></td><td>1060</td><td>520 und 540</td></tr>
+</tbody></table>
+<h3>So verteilt sich der Rest</h3>
+<p>Von der Fensterbreite gehen zuerst die festen und die offenen Rücken ab. Was übrig bleibt, teilen sich die Podcasts im Regal: Ein normaler Podcast zählt 1, ein laufender 2,3. Alle anderen sind also immer gleich breit.</p>
+<aside>Beispiel mit 16 Podcasts, drei davon live: 1480 − 3 × 58 − 104 = 1202 Punkte für 13 × 1 + 3 × 2,3 = 19,9 Anteile. Ein normaler Rücken wird 60,4 breit, ein laufender 138,9.</aside>
 <ul>
-<li><b>Deine Podcasts</b></li>
-<li><b>Gesagt:</b> Stellen aus Transkripten, mit der genauen Zeit</li>
-<li><b>Noch nicht abonniert:</b> Treffer aus Apples Verzeichnis und unserem eigenen Katalog</li>
+<li>Wird ein Rücken schmaler als 38, verschwindet der kleine Zusatz hinter dem Namen.</li>
+<li>Bei wenig Platz fallen Name, Zahl und Cover weg, und es bleibt ein reiner Farbstreifen. Das gilt beim Stöbern, bei einer offenen Folge und bei jeder offenen Seite des Players.</li>
+<li>Unter dem Zeiger wächst ein Rücken auf das 1,7-fache seines Anteils. Ein Farbstreifen wächst auf 52 und zeigt dann seinen Namen.</li>
 </ul>
-<p>Auch die Adresse eines Feeds kannst du einfügen. Abonnieren und Abbestellen sitzen an derselben Stelle. Statt einer Rückfrage gibt es „Rückgängig“.</p>
-<figure><img src="Bilder/suche.jpg" alt="Die Suche nach Akku mit Treffern aus Gesagtem"><figcaption>Die Suche findet auch, was jemand gesagt hat.</figcaption></figure>
+<h3>Kleinere Fenster</h3>
+<table><thead><tr><th>Fensterbreite</th><th>Was sich ändert</th></tr></thead><tbody>
+<tr><td>ab 1360</td><td>Alles wie gezeichnet</td></tr>
+<tr><td>1200 bis 1359</td><td>Die Texte einer Folge legen sich über die rechte Hälfte der Folgenliste. Beim Stöbern werden die Themenrücken 22 breit und verlieren ihre Cover.</td></tr>
+<tr><td>1080 bis 1199</td><td>Die Seite des Players ersetzt das große Cover, der Player bleibt 540 breit. Eine Folge ersetzt die Liste, <kbd>Esc</kbd> bringt die Liste zurück.</td></tr>
+</tbody></table>
+<p>In der Höhe rollt der Inhalt eines offenen Rückens. Das Cover im großen Player ist so breit wie sein Rand es zulässt, aber nie höher als die Fensterhöhe minus 360.</p>
+<h3>Abstände</h3>
+<table><tbody>
+<tr><th>Rand im offenen Rücken</th><td>34 auf allen Seiten, bei „Heute“ und „Suche“ ebenso</td></tr>
+<tr><th>Name auf dem Rücken</th><td>26 von oben, mittig, bei „Heute“ 54 wegen der Fensterknöpfe</td></tr>
+<tr><th>Fuß des Rückens</th><td>22 von unten: Cover 38, darüber mit 10 Abstand Zahl oder „Live“</td></tr>
+<tr><th>Knopf zum Live-Hören</th><td>46 rund, 142 von unten</td></tr>
+<tr><th>Suchen und Einstellungen</th><td>40 rund, im Rücken „Heute“, 66 und 20 von unten</td></tr>
+<tr><th>Überschrift zum Inhalt</th><td>18 bis 26</td></tr>
+<tr><th>Zeilen in Listen</th><td>58 hoch, 12 Innenrand, Rundung 12. Die Markierung ragt 12 über den Text hinaus.</td></tr>
+</tbody></table>
+</section>
 
-<h2 id="stoebern">6. Stöbern</h2>
-<figure><img src="Bilder/stoebern.jpg" alt="Stöbern im Thema Technik mit Filtersatz und geöffnetem Steckbrief"><figcaption>Stöbern mit Filtersatz und Steckbrief.</figcaption></figure>
-<ul>
-<li><b>Themen:</b> Elf farbige Rücken, von Technik über Film und Kultur bis Beruf.</li>
-<li><b>Vorfiltern mit einem Satz:</b> „Ich suche etwas über Technik, <u>auf Deutsch</u>, <u>egal wo beliebt</u>, <u>egal wie lang</u>, und zwar Podcasts, <u>die noch laufen</u>.“ Jedes unterstrichene Wort lässt sich anklicken und ändern.</li>
-<li><b>Steckbrief:</b> Wer spricht, woher der Podcast kommt, seit wann es ihn gibt und was zuletzt lief.</li>
-<li><b>Von Stimme zu Stimme:</b> Ein Klick auf einen Namen zeigt alle Podcasts mit dieser Person, quer durch alle Themen.</li>
-<li><b>Kostprobe:</b> Soll eine Minute aus der neuesten Folge spielen, damit du nicht erst abonnieren musst.</li>
-</ul>
-
-<h2 id="einstellungen">7. Einstellungen und Über Playable</h2>
-<p>Beide haben kein eigenes Fenster. Sie klappen im Regal auf, über das Reglersymbol unten links oder mit <kbd>⌘,</kbd>. Alle Möglichkeiten stehen nebeneinander, nichts versteckt sich in einem Menü.</p>
-<figure><img src="Bilder/einstellungen.jpg" alt="Die Einstellungen im Regal, geöffnet ist Ankündigungen"><figcaption>Die Einstellungen, geöffnet bei Ankündigungen.</figcaption></figure>
-<div class="table-wrap"><table>
-<caption><span class="table-number">Tabelle 4</span> Was wo steht</caption>
-<tr><th>Bereich</th><th>Inhalt</th></tr>
-<tr><td>Aussehen</td><td>Helligkeit, Farbe des Players, Farben im Hintergrund, Tonbalken</td></tr>
-<tr><td>Hören</td><td>Tempo, Vor- und Zurückspringen, Lautstärke merken, auch für AirPlay-Lautsprecher</td></tr>
-<tr><td>Ankündigungen</td><td>Deine Podcasts live, Ton, alle anderen live, neue Folgen</td></tr>
-<tr><td>Folgen</td><td>Neue Folgen laden, gehörte löschen, Transkripte erstellen</td></tr>
-<tr><td>Allgemein</td><td>Sprache, beim Anmelden starten, Dock oder Menüleiste</td></tr>
-<tr><td>Konto</td><td>Anmeldung, Passwort, Abos importieren und exportieren</td></tr>
-<tr><td>Über Playable</td><td>Geschichte, Andere Projekte, Danke</td></tr>
-</table></div>
-
-<h2 id="daten">8. Was Podcasts über sich verraten</h2>
-<p>Von 183 Feeds aus unserem Katalog waren 110 lesbar. So viele davon liefern die Angaben, die das Stöbern braucht:</p>
-<div class="table-wrap"><table>
-<caption><span class="table-number">Tabelle 5</span> Angaben in 110 lesbaren Feeds</caption>
-<tr><th>Angabe</th><th class="num">Feeds</th><th>Folge für das Stöbern</th></tr>
-<tr><td>Thema</td><td class="num">103</td><td>Taugt als Einstieg</td></tr>
-<tr><td>Folgenlänge</td><td class="num">103</td><td>Taugt als Filter</td></tr>
-<tr><td>Sprache</td><td class="num">100</td><td>Taugt als Filter</td></tr>
-<tr><td>Brauchbare Beschreibung</td><td class="num">89</td><td>Steht in Liste und Steckbrief</td></tr>
-<tr><td>Wer spricht</td><td class="num">47</td><td>Fehlt oft, dann entfällt die Zeile</td></tr>
-<tr><td>Woher</td><td class="num">2</td><td>Kein Filter, nur im Steckbrief</td></tr>
-</table></div>
-<p>Statt nach der Herkunft filterst du deshalb nach „beliebt in Österreich“, denn Apple führt Bestenlisten je Land und Thema. Diese Listen zeigen nur die beliebtesten Podcasts. Kleine Perlen kommen eher über unseren Katalog und die Namen hinein. Wer spricht, könnten wir zum Teil aus den Beschreibungen lesen, später hilft die Stimmerkennung (<a href="https://github.com/phranck/Playable/issues/205">#205</a>).</p>
-
-<h2 id="offen">9. Was noch offen ist</h2>
-<h3>Fragen an dich</h3>
+<section id="farben" data-i="color">
+<h2>Farben</h2>
+<p>Die Farbe kommt von den Podcasts. Playable selbst hält sich mit Grau, Weiß und fast schwarzer Schrift zurück.</p>
+<h3>Farben der Oberfläche</h3>
+<table><thead><tr><th>Name</th><th>Hell</th><th>Dunkel</th><th>Wofür</th></tr></thead><tbody>
+<tr><td>Schrift</td><td><span class="farbe"><i style="background:#15181c"></i>#15181c</span></td><td><span class="farbe"><i style="background:#eef1f2"></i>#eef1f2</span></td><td>Text und gefüllte Knöpfe</td></tr>
+<tr><td>Papier</td><td><span class="farbe"><i style="background:#ffffff"></i>#ffffff</span></td><td><span class="farbe"><i style="background:#15181b"></i>#15181b</span></td><td>Folgentext und Schrift auf gefüllten Knöpfen</td></tr>
+<tr><td>Blatt</td><td><span class="farbe"><i style="background:#f8f9fa"></i>#f8f9fa</span></td><td><span class="farbe"><i style="background:#1b1f23"></i>#1b1f23</span></td><td>Heute, Suche, Alle Podcasts, Einstellungen, Seiten des Players</td></tr>
+<tr><td>Rücken</td><td><span class="farbe"><i style="background:#dfe4e7"></i>#dfe4e7</span></td><td><span class="farbe"><i style="background:#2b3136"></i>#2b3136</span></td><td>Die festen Rücken links</td></tr>
+<tr><td>Hervorgehoben</td><td><span class="farbe"><i style="background:#ffffff"></i>#ffffff</span></td><td><span class="farbe"><i style="background:#262b30"></i>#262b30</span></td><td>Aufgeklapptes Profil beim Stöbern, Eingabefelder</td></tr>
+<tr><td>Live</td><td><span class="farbe"><i style="background:#d3231f"></i>#d3231f</span></td><td><span class="farbe"><i style="background:#d3231f"></i>#d3231f</span></td><td>Marke „Live“ auf einem Cover</td></tr>
+<tr><td>Fundstelle</td><td><span class="farbe"><i style="background:#ffd84d"></i>#ffd84d</span></td><td><span class="farbe"><i style="background:#ffd84d"></i>#ffd84d</span></td><td>Gefundene Wörter in der Suche, Schrift darauf immer dunkel</td></tr>
+<tr><td>Fokus</td><td><span class="farbe"><i style="background:#2b7cff"></i>#2b7cff</span></td><td><span class="farbe"><i style="background:#2b7cff"></i>#2b7cff</span></td><td>Rahmen beim Weitergehen mit der Tabulatortaste, 3 stark</td></tr>
+</tbody></table>
+<p>Abstufungen entstehen aus der Schriftfarbe: 69 % für Nebentexte, 60 % für Zeiten und Zahlen, 6 % für ruhende Knöpfe, 5 % für Zeilen unter dem Zeiger, 8 % für Trennlinien.</p>
+<h3>Farbe eines Podcasts</h3>
+<p>Jeder Podcast hat eine Grundfarbe und eine Schriftfarbe. Playable rechnet beide einmal aus dem Cover aus und speichert sie. So wechselt eine Farbe nur, wenn sich das Cover ändert.</p>
 <ol>
-<li>Passt <kbd>⌘P</kbd> für den Player?</li>
-<li>Willst du deine Podcasts selbst auf <kbd>⌘4</kbd> bis <kbd>⌘9</kbd> legen? Bisher verschieben sich die Zahlen, sobald ein Podcast neu ins Regal kommt. Ich empfehle feste Plätze.</li>
-<li>Wie stöberst du am liebsten: nach Thema, nach Personen oder nach „so ähnlich wie der, den ich mag“? Das Letzte fehlt noch.</li>
-<li>In der Geschichte unter „Über Playable“ steht „HomePod mini“. Meintest du „iPod mini“?</li>
+<li>Cover auf 48 × 48 Bildpunkte verkleinern und in den Farbraum OKLab umrechnen.</li>
+<li>Die Bildpunkte zu fünf Farben zusammenfassen.</li>
+<li>Die größte Farbe nehmen. Fast Weiß und fast Schwarz gelten nur, wenn sie mindestens 70 % der Fläche füllen oder keine andere Farbe 12 % erreicht.</li>
+<li>Als Schrift Weiß und eine sehr dunkle Abstufung der Grundfarbe prüfen und die mit dem größeren Kontrast nehmen. Er muss mindestens 4,5 zu 1 betragen, sonst wird die Grundfarbe schrittweise heller oder dunkler.</li>
 </ol>
-<h3>Im Entwurf noch zu zeichnen</h3>
+<div class="farben">
+<span style="background:#cdb273;color:#231b0a">Freak Show<small>#cdb273</small></span><span style="background:#262626;color:#ff4a6e">audiodump<small>#262626</small></span><span style="background:#ea7a30;color:#2a1203">CleanElectric<small>#ea7a30</small></span><span style="background:#ffcc00;color:#1a1500">Chaosradio<small>#ffcc00</small></span><span style="background:#16425e;color:#c9ebff">Die Technikblase<small>#16425e</small></span><span style="background:#e3e2dc;color:#111">Wrint<small>#e3e2dc</small></span>
+</div>
+<p class="hint">Diese sechs dienen als Prüfbeispiele für die Berechnung.</p>
 <ul>
-<li>Der große Player im Detail: Kapitel, Warteschlange, Tempo und wer gerade spricht</li>
-<li>Die dunkle Ansicht</li>
+<li>Der Inhalt eines offenen Podcasts liegt auf 13 % seiner Farbe, gemischt mit „Papier“. Beim Stöbern sind es 11 %.</li>
+<li>Zwei gleiche Farben nebeneinander trennt eine feine Kante: links Weiß mit 15 %, rechts Schwarz mit 18 %.</li>
+<li>Ein vorgeschlagener, noch nicht abonnierter Podcast zeigt nur 16 % seiner Farbe auf „Rücken“ und ein halb entsättigtes Cover.</li>
 </ul>
+<h3>Dunkle Ansicht</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Podcast mit Folge, dunkel vergrößern"><img loading="lazy" src="Bilder/dunkel-podcast.jpg" width="2080" height="1280" data-f="dunkel-podcast" alt="Podcast mit Folge, dunkel"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Rücken behalten ihre Farbe, nur die Flächen dahinter werden dunkel.</figcaption></figure>
+<p>Die Rücken im Regal und der Player sehen hell wie dunkel gleich aus. Die Rücken der Einstellungen mischen 28 % ihrer hellen Farbe mit „Papier“.</p>
+<h3>Hintergrund</h3>
+<p>Wechselst du in eine andere App, bleiben die Farben. Mit der Einstellung „Werden grau“ verlieren alle Rücken in 0,3 Sekunden ihre Sättigung, bis du zurückkommst.</p>
+</section>
 
-<h2 id="ausprobieren">10. Ausprobieren</h2>
-<p>Der Entwurf läuft als kleine Mac-App: <code>~/Desktop/Playable-Mockups/Playable Entwurf.app</code>. Klick zuerst auf „Abos importieren“, damit das Regal voll ist. Folgen, Personen, Orte und Beschreibungen sind erfunden, und Ton gibt es noch nicht.</p>
+<section id="schrift" data-i="typography">
+<h2>Schrift</h2>
+<p>Playable nutzt überall die Systemschrift San Francisco. Größe und Gewicht zeigen, was wichtig ist.</p>
+<table><thead><tr><th>Rolle</th><th>Größe</th><th>Gewicht</th><th>Laufweite</th></tr></thead><tbody>
+<tr><td>Überschrift eines Rückens</td><td>44, Zeile 45</td><td>750</td><td>−1,5</td></tr>
+<tr><td>Name im offenen Podcast</td><td>42, ab 16 Zeichen 32, ab 27 Zeichen 25</td><td>750</td><td>−1,5</td></tr>
+<tr><td>Titel einer Folge</td><td>32</td><td>750</td><td>−1,5</td></tr>
+<tr><td>Titel im großen Player</td><td>27, höchstens zwei Zeilen</td><td>720</td><td>−0,7</td></tr>
+<tr><td>Satz beim Stöbern</td><td>25, Zeile 35,5</td><td>500, Wählbares 720</td><td>−0,6</td></tr>
+<tr><td>Name auf dem Rücken</td><td>21, live 27, höchstens 64 % der Breite</td><td>650</td><td>−0,2</td></tr>
+<tr><td>Zusatz auf dem Rücken</td><td>14,5</td><td>450, Deckkraft 82 %</td><td>0</td></tr>
+<tr><td>Mitlesen</td><td>20, groß 25, sehr groß 31, Zeile 142 %</td><td>400</td><td>−0,2</td></tr>
+<tr><td>Themen und Einstellungen auf dem Rücken</td><td>17</td><td>650</td><td>0</td></tr>
+<tr><td>Zwischenüberschrift</td><td>17</td><td>700</td><td>−0,2</td></tr>
+<tr><td>Titel in einer Liste</td><td>16</td><td>650, gehört 450</td><td>−0,15</td></tr>
+<tr><td>Knopf</td><td>15</td><td>650</td><td>0</td></tr>
+<tr><td>Nebentext</td><td>13,5</td><td>400</td><td>0</td></tr>
+<tr><td>Name unter einem Cover</td><td>12</td><td>400</td><td>0</td></tr>
+</tbody></table>
+<ul>
+<li>Text auf einem Rücken läuft von oben nach unten, die Buchstaben sind um 90 Grad im Uhrzeigersinn gedreht.</li>
+<li>Der Name darf 740 lang werden, bei laufenden Sendungen 670. Danach folgen drei Punkte.</li>
+<li>Zeiten und Zahlen haben gleich breite Ziffern, damit nichts zittert.</li>
+<li>Namen werden nie verändert, auch nicht in Groß- und Kleinschreibung.</li>
+</ul>
+</section>
 
+<section id="bewegung" data-i="motion">
+<h2>Bewegung</h2>
+<p>Jede sichtbare Änderung bewegt sich. Fast alles nutzt eine Kurve: schneller Start, langes Auslaufen, kein Nachfedern.</p>
+<aside>Kurve „Regal“: <code>CAMediaTimingFunction</code> mit den Punkten 0,2 / 0,85 / 0,2 / 1. Wo nichts anderes steht, gilt sie.</aside>
+<table><thead><tr><th>Was</th><th>Dauer</th><th>Wie</th></tr></thead><tbody>
+<tr><td>Rücken klappt auf oder zu</td><td>0,6 s</td><td>Alle Breiten ändern sich gleichzeitig</td></tr>
+<tr><td>Inhalt des Rückens erscheint</td><td>0,45 s</td><td>Einblenden, 0,12 s nach dem Aufklappen</td></tr>
+<tr><td>Inhalt verschwindet</td><td>0,3 s</td><td>Ausblenden, sofort</td></tr>
+<tr><td>Podcast kommt ins Regal oder geht</td><td>0,6 s</td><td>Wächst von Breite 0 oder schrumpft dorthin</td></tr>
+<tr><td>Podcast geht live</td><td>0,6 s</td><td>Rücken wird breiter, Balken und Knopf blenden in 0,3 s ein</td></tr>
+<tr><td>Thema oder Einstellung wechselt</td><td>0,5 s</td><td>Inhalt blendet nach 0,12 s in 0,4 s ein</td></tr>
+<tr><td>Auswahl im Satz öffnet sich</td><td>0,3 s</td><td>Höhe wächst</td></tr>
+<tr><td>Profil öffnet sich</td><td>0,4 s</td><td>Höhe wächst</td></tr>
+<tr><td>Player wird groß</td><td>0,6 s</td><td>Kleiner Player blendet in 0,25 s aus, großer nach 0,1 s in 0,4 s ein. Das Cover wächst von seinem alten Platz an den neuen.</td></tr>
+<tr><td>Seite des Players</td><td>0,6 s</td><td>Inhalt blendet nach 0,15 s in 0,45 s ein</td></tr>
+<tr><td>Zeiger auf einem Rücken</td><td>0,6 s</td><td>Breite wächst, Helligkeit plus 7 % in 0,3 s</td></tr>
+<tr><td>Cover unter dem Zeiger</td><td>0,18 s</td><td>6 % größer mit Schatten</td></tr>
+<tr><td>Kürzel erscheinen</td><td>0,25 s</td><td>Von halber Größe mit leichtem Überschwingen, Punkte 0,2 / 1,4 / 0,4 / 1</td></tr>
+<tr><td>Kürzel verschwinden</td><td>0,15 s</td><td>Ausblenden</td></tr>
+<tr><td>Meldung unten</td><td>0,35 s</td><td>Fährt herein und bleibt 6 s stehen</td></tr>
+<tr><td>Schalter</td><td>0,25 s</td><td>Knopf gleitet um 20</td></tr>
+<tr><td>Hell und Dunkel</td><td>0,5 s</td><td>Farben gehen ineinander über</td></tr>
+</tbody></table>
+<h3>Balken bei Live-Sendungen</h3>
+<p>Fünf Balken, je 3 breit mit 3 Abstand und 26 hoch. Bei der Sendung, die du hörst, folgen sie dem Ton über <code>LWPlaybackSession</code>. Bei allen anderen schwingen sie in 1 s zwischen 25 % und 95 % der Höhe, um 0, 0,4, 0,75, 0,2 und 0,6 s versetzt.</p>
+<h3>Bewegung reduzieren</h3>
+<p>Ist das in macOS eingeschaltet, ändern sich Breiten ohne Bewegung. Inhalte blenden nur noch in 0,15 s über, und die Balken stehen still.</p>
+<h3>Flüssigkeit</h3>
+<p>Während des Aufklappens werden keine Texte neu umbrochen. Jeder Inhalt hat seine feste Breite und wird vom Rücken nur freigegeben. Ziel sind 120 Bilder pro Sekunde auf Geräten, die das können.</p>
+</section>
+
+<section id="regal" data-g="Ansichten" data-i="shelf">
+<h2>Regal</h2>
+<p>Das Regal ist der Ruhezustand. Von hier aus siehst du mit einem Blick, wer sendet und wo es Neues gibt.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Regal vergrößern"><img loading="lazy" src="Bilder/regal.jpg" width="2080" height="1280" data-f="regal" data-d="dunkel-regal" alt="Regal"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Drei Podcasts sind live, fünf haben neue Folgen.</figcaption></figure>
+<h3>Wer im Regal steht</h3>
+<ol>
+<li>Alle abonnierten Podcasts, die gerade live sind</li>
+<li>Alle, die du mit „Ins Regal“ festgehalten hast</li>
+<li>Alle mit neuen, ungehörten Folgen, die neuesten zuerst</li>
+</ol>
+<p>Bei 20 ist Schluss. Die Auswahl folgt dieser Reihenfolge, aufgestellt wird aber nach dem Alphabet, damit jeder Podcast seinen gewohnten Platz behält. Öffnest du einen Podcast, der nicht im Regal steht, steht er als Gast dort, bis du etwas anderes öffnest.</p>
+<h3>Was auf dem Rücken steht</h3>
+<table><thead><tr><th>Zustand</th><th>Oben</th><th>Unten</th></tr></thead><tbody>
+<tr><td>Ruhig</td><td>Name</td><td>Cover</td></tr>
+<tr><td>Neue Folgen</td><td>Name und Titel der neuesten Folge</td><td>Anzahl in einem Kreis, Cover</td></tr>
+<tr><td>Vor der Sendung</td><td>Name und „Gleich live“</td><td>Balken stehen still, Cover</td></tr>
+<tr><td>Live</td><td>Größerer Name und „Live seit 34 Min.“</td><td>Knopf zum Hören, bewegte Balken, „Live“, Cover</td></tr>
+<tr><td>Pause in der Sendung</td><td>Name und „Macht gerade Pause“</td><td>Balken stehen still, Cover</td></tr>
+<tr><td>Nach der Sendung</td><td>Name und „Klingt gerade aus“</td><td>Wie live, solange noch gesendet wird</td></tr>
+<tr><td>Vorschlag</td><td>Name, blass</td><td>Plus, Cover</td></tr>
+</tbody></table>
+<h3>Verhalten</h3>
+<ul>
+<li>Ein Klick auf den Rücken klappt den Podcast auf, ein zweiter Klick wieder zu.</li>
+<li>Der runde Knopf startet die Live-Sendung, ohne etwas aufzuklappen.</li>
+<li>Ziehst du einen Rücken auf den Player, spielt er die Live-Sendung oder die neueste Folge.</li>
+<li>Der Rechtsklick bietet Hören, Abbestellen, Ins Regal, Teilen und Website an.</li>
+<li>Endet eine Sendung, bleibt der Podcast bis zum nächsten Klick an seinem Platz. So verschwindet nichts unter dem Zeiger.</li>
+</ul>
+</section>
+
+<section id="heute" data-i="startup">
+<h2>Heute</h2>
+<p>Oben steht, was gerade läuft. Darunter kommen die neuen Folgen deiner Podcasts.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Heute vergrößern"><img loading="lazy" src="Bilder/heute.jpg" width="2080" height="1280" data-f="heute" data-d="dunkel-heute" alt="Heute"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>„Heute“ offen, das Regal rückt nach rechts.</figcaption></figure>
+<table><tbody>
+<tr><th>Jetzt live</th><td>Eine Karte pro Sendung, 414 × 96, Rundung 16, in der Farbe des Podcasts. Cover 72, Name in 20, darunter die Laufzeit. Ein Klick spielt sofort.</td></tr>
+<tr><th>Neu</th><td>Zeilen wie in jeder Folgenliste, die neuesten zuerst, höchstens 30 aus den letzten 14 Tagen. Ein Klick öffnet Podcast und Folge.</td></tr>
+<tr><th>Weiterhören</th><td>Hast du Folgen angefangen, stehen bis zu drei davon zwischen „Jetzt live“ und „Neu“, mit einem Balken für den Fortschritt.</td></tr>
+<tr><th>Nichts live</th><td>„Jetzt live“ fällt ganz weg.</td></tr>
+</tbody></table>
+<h3>Erster Start</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Erster Start vergrößern"><img loading="lazy" src="Bilder/erster-start.jpg" width="2080" height="1280" data-f="erster-start" alt="Erster Start"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Blasse Rücken sind Vorschläge, das Plus holt sie ins Regal.</figcaption></figure>
+<ul>
+<li>Der Titel fragt „Was hörst du gern?“. Rechts stehen 14 Vorschläge, zuerst laufende Sendungen, dann beliebte Podcasts deiner Sprache.</li>
+<li>„Abos importieren“ liest eine OPML-Datei. „Stöbern“ öffnet die Themen.</li>
+<li>Sobald etwas abonniert ist, erscheint „Fertig, 3 im Regal“.</li>
+<li>Live hören geht sofort und ohne Konto. „Anmelden“ steht nur als kleiner Hinweis am Ende.</li>
+<li>Playable fragt erst nach Mitteilungen, wenn du den ersten Podcast abonnierst, der live sendet.</li>
+</ul>
+</section>
+
+<section id="podcast" data-i="reading">
+<h2>Podcast und Folge</h2>
+<p>Ein Podcast klappt zu seiner Folgenliste auf. Eine Folge klappt rechts daneben ihre Beschreibung und die Kapitel auf.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Podcast mit Folge vergrößern"><img loading="lazy" src="Bilder/folge.jpg" width="2080" height="1280" data-f="folge" data-d="dunkel-podcast" alt="Podcast mit Folge"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Folgenliste links, die gewählte Folge rechts.</figcaption></figure>
+<h3>Kopf</h3>
+<table><tbody>
+<tr><th>Cover</th><td>150 × 150, Rundung 16, Schatten 0 / 8 / 22 mit 20 % Schwarz</td></tr>
+<tr><th>Beschreibung</th><td>Aus dem Feed, höchstens drei Zeilen. Ein Klick zeigt sie ganz.</td></tr>
+<tr><th>Knöpfe</th><td>42 hoch, Rundung 21, Innenrand 20. Live kommen „Live hören“ und „Mitlesen“ dazu. Sonst „Abonniert“ und „Ins Regal“, bei fremden Podcasts nur „Abonnieren“.</td></tr>
+</tbody></table>
+<h3>Folgenliste</h3>
+<ul>
+<li>Die Reiter „Alle 312“, „Ungehört“, „Angefangen“ und „Geladen“ filtern die Liste.</li>
+<li>Eine Zeile zeigt Titel, einen Satz zum Inhalt, das Datum und rechts die Länge.</li>
+<li>Gehörte Folgen werden blasser. Angefangene zeigen einen Balken und „noch 54 Min.“.</li>
+<li>Rechts springen die Jahreszahlen durch lange Archive. Das Jahr, in dem du gerade liest, ist fett.</li>
+<li>Die gewählte Zeile trägt die Farbe des Podcasts.</li>
+</ul>
+<h3>Folge</h3>
+<ul>
+<li>„Hören“ spielt sofort, „Danach“ hängt die Folge an die Warteschlange, „Laden“ speichert sie auf dem Mac.</li>
+<li>Während des Ladens füllt sich der Knopf von links. Ist sie da, heißt er „Geladen“, und ein Klick löscht sie wieder.</li>
+<li>Ein Klick auf ein Kapitel startet genau dort.</li>
+<li>Links in der Beschreibung öffnen sich im Browser. Bilder und Schriften aus dem Feed zeigt Playable nicht.</li>
+</ul>
+</section>
+
+<section id="alle" data-i="gallery">
+<h2>Alle Podcasts</h2>
+<p>Die Wand aus Covern zeigt jedes Abo auf einen Blick.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Alle Podcasts vergrößern"><img loading="lazy" src="Bilder/alle-podcasts.jpg" width="2080" height="1280" data-f="alle-podcasts" alt="Alle Podcasts"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>37 Abos in sieben Spalten.</figcaption></figure>
+<table><tbody>
+<tr><th>Raster</th><td>Sieben Spalten, Cover 92 × 92, Rundung 13, Abstand 9, eine Reihe ist 118 hoch</td></tr>
+<tr><th>Marken</th><td>„Live“ in Rot oder die Anzahl neuer Folgen, 19 hoch, ragt 4 über die Ecke hinaus</td></tr>
+<tr><th>Filter</th><td>Alle, Live, Neue Folgen, Im Regal. Wer nicht passt, wird auf 10 % ausgeblendet und bleibt an seinem Platz.</td></tr>
+<tr><th>Reihenfolge</th><td>Alphabet, ohne Rücksicht auf Groß- und Kleinschreibung</td></tr>
+<tr><th>Viele Abos</th><td>Ab der sechsten Reihe rollt die Wand. Bei 200 Abos sind es 29 Reihen.</td></tr>
+</tbody></table>
+</section>
+
+<section id="stoebern" data-i="navigation">
+<h2>Stöbern</h2>
+<p>Hier findest du Neues, ohne einen Namen zu kennen. Du wählst ein Thema und verfeinerst einen Satz, der sagt, was du suchst.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Stöbern vergrößern"><img loading="lazy" src="Bilder/stoebern.jpg" width="2080" height="1280" data-f="stoebern" data-d="dunkel-stoebern" alt="Stöbern"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Das Thema „Technik“ mit einem geöffneten Profil.</figcaption></figure>
+<h3>Der Satz</h3>
+<p>„Ich suche etwas über Technik, <strong>auf Deutsch</strong>, <strong>egal wo beliebt</strong>, <strong>egal wie lang</strong>, und zwar Podcasts, <strong>die noch laufen</strong>.“ Jedes unterstrichene Wort lässt sich anklicken und öffnet darunter seine Auswahl.</p>
+<table><thead><tr><th>Wort</th><th>Auswahl</th><th>Start</th></tr></thead><tbody>
+<tr><td>Genauer</td><td>Die Unterthemen, mehrere zugleich. Fehlt bei Themen ohne Unterthemen.</td><td>egal was genau</td></tr>
+<tr><td>Sprache</td><td>Zwölf große Sprachen mit Anzahl, dazu ein Feld für jede andere. Mehrere zugleich.</td><td>Sprache des Macs</td></tr>
+<tr><td>Land</td><td>Zwölf Länder und ein Feld für jedes andere. Mehrere zugleich.</td><td>egal wo beliebt</td></tr>
+<tr><td>Länge</td><td>egal wie lang, bis eine halbe Stunde, bis eine Stunde, richtig lang</td><td>egal wie lang</td></tr>
+<tr><td>Aktiv</td><td>die noch laufen, auch beendete</td><td>die noch laufen</td></tr>
+</tbody></table>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Stöbern nach Sprache vergrößern"><img loading="lazy" src="Bilder/sprachen.jpg" width="2080" height="1280" data-f="sprachen" alt="Stöbern nach Sprache"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Zwei Sprachen zugleich. Die Zahlen sagen, wie viele Podcasts es gibt.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Stöbern nach Land vergrößern"><img loading="lazy" src="Bilder/laender.jpg" width="2080" height="1280" data-f="laender" alt="Stöbern nach Land"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>„Beliebt in“ meint die Hitliste eines Landes, nicht den Wohnort der Leute.</figcaption></figure>
+<h3>Die Liste</h3>
+<ul>
+<li>Eine Zeile zeigt Cover, Name, einen Satz und den Rhythmus, etwa „Alle zwei Wochen, etwa 38 Min.“.</li>
+<li>Ein Klick klappt das Profil auf: wer spricht, Sprache, seit wann, letzte Folge und ähnliche Podcasts. Was der Feed nicht hergibt, fehlt einfach.</li>
+<li>Ein Klick auf eine Person zeigt alle Podcasts, in denen sie vorkommt.</li>
+<li>„Ähnlich“ bleibt beim selben Thema und bevorzugt gleiche Unterthemen, gleiche Leute und gleiche Sprache.</li>
+<li>„Kostprobe“ spielt eine Minute der neuesten Folge, beginnend nach dem ersten Zehntel. Danach fragt der Player „Weiterhören?“.</li>
+<li>Passt nichts, steht dort: „Dazu passt gerade nichts. Klick oben auf ein unterstrichenes Wort und lass etwas mehr zu.“</li>
+</ul>
+</section>
+
+<section id="suche" data-i="search">
+<h2>Suche</h2>
+<p>Schreib einfach los, egal wo du gerade bist. Die Suche klappt auf und zeigt drei Gruppen.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Suche vergrößern"><img loading="lazy" src="Bilder/suche.jpg" width="2080" height="1280" data-f="suche" alt="Suche"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Ein Wort, drei Arten von Treffern.</figcaption></figure>
+<table><thead><tr><th>Gruppe</th><th>Durchsucht</th><th>Zeigt</th></tr></thead><tbody>
+<tr><td>Deine Podcasts</td><td>Namen, Leute und Folgentitel deiner Abos</td><td>Bis zu sechs Cover</td></tr>
+<tr><td>Gesagt</td><td>Transkripte auf deinem Mac</td><td>Drei Stellen mit markiertem Wort und Zeit. Ein Klick spielt ab dort.</td></tr>
+<tr><td>Noch nicht abonniert</td><td>Das Verzeichnis in deinen Sprachen</td><td>Drei Podcasts mit „Abonnieren“</td></tr>
+</tbody></table>
+<ul>
+<li>Treffer erscheinen beim Tippen, spätestens 100 ms nach dem letzten Zeichen.</li>
+<li>„Mehr zeigen“ am Ende einer Gruppe klappt weitere Treffer auf.</li>
+<li>Eine eingefügte Adresse, die mit http beginnt, wird als Feed gelesen und zeigt den Podcast mit „Abonnieren“.</li>
+<li>Findet das Verzeichnis nichts, fragt Playable zusätzlich Apple, frühestens 600 ms nach dem letzten Zeichen.</li>
+<li>Kleine Tippfehler und fehlende Umlaute stören nicht. „Koeln“ findet „Köln“.</li>
+<li>Unten steht, wie viele Folgen ein Transkript haben.</li>
+</ul>
+</section>
+<section id="player" data-i="switcher">
+<h2>Player</h2>
+<p>Der Player ist der Rücken ganz rechts. Er trägt die Farbe des Podcasts, den du hörst, und wird auf Wunsch groß.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Player groß vergrößern"><img loading="lazy" src="Bilder/player.jpg" width="2080" height="1280" data-f="player" alt="Player groß"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Der große Player bei einer Folge.</figcaption></figure>
+<h3>Klein</h3>
+<table><tbody>
+<tr><th>Breite</th><td>104. Ohne Wiedergabe ist der Player 0 breit und erscheint beim ersten Hören.</td></tr>
+<tr><th>Cover</th><td>76 × 76, Rundung 12. Ein Klick öffnet den großen Player.</td></tr>
+<tr><th>Fortschritt</th><td>Senkrechtes Band, nach Kapiteln geteilt. Ein Klick springt an die Stelle. Bei Live-Sendungen ist es ganz gefüllt und nicht anklickbar.</td></tr>
+<tr><th>Zeit</th><td>Bisher gehörte Zeit oder „Live“</td></tr>
+<tr><th>Pause</th><td>Rund, ganz unten</td></tr>
+</tbody></table>
+<h3>Groß</h3>
+<table><tbody>
+<tr><th>Breite</th><td>520, Rand 34</td></tr>
+<tr><th>Cover</th><td>452 × 452, Rundung 22. Ein Klick macht den Player wieder klein.</td></tr>
+<tr><th>Titel</th><td>Folge und Podcast, live nur Podcast und Laufzeit</td></tr>
+<tr><th>Springen</th><td>15 Sekunden zurück, 30 vor. Fehlt bei Live-Sendungen.</td></tr>
+<tr><th>Fortschritt</th><td>Waagerechtes Band. Darunter stehen gehörte Zeit, Kapitel und Restzeit.</td></tr>
+<tr><th>Seiten</th><td>Kapitel, Mitlesen, Danach und Klang. Live fehlt „Kapitel“. Ein zweiter Klick schließt die Seite.</td></tr>
+</tbody></table>
+<h3>Kapitel</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Kapitel vergrößern"><img loading="lazy" src="Bilder/kapitel.jpg" width="2080" height="1280" data-f="kapitel" alt="Kapitel"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Vergangene Kapitel sind blasser, das laufende zeigt seinen Fortschritt.</figcaption></figure>
+<p>Ohne Kapitel fehlt der Knopf. Ein Klick auf eine Zeile springt an ihren Anfang.</p>
+<h3>Danach</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Danach vergrößern"><img loading="lazy" src="Bilder/danach.jpg" width="2080" height="1280" data-f="danach" alt="Danach"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Die Warteschlange mit der gesamten Dauer.</figcaption></figure>
+<ul>
+<li>Zeilen lassen sich ziehen. Das Kreuz entfernt eine Folge, „Rückgängig“ holt sie zurück.</li>
+<li>Endet eine Folge, beginnt nach 2 Sekunden die nächste. Nach einer Live-Sendung startet nichts von selbst.</li>
+<li>Startest du etwas anderes, rückt die unterbrochene Folge an den Anfang der Warteschlange.</li>
+</ul>
+<h3>Klang</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Klang vergrößern"><img loading="lazy" src="Bilder/klang.jpg" width="2080" height="1280" data-f="klang" alt="Klang"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Jeder Lautsprecher hat seine eigene Lautstärke.</figcaption></figure>
+<ul>
+<li>Der Mac und alle AirPlay-Lautsprecher lassen sich zugleich benutzen. Mindestens ein Ausgang bleibt an.</li>
+<li>Die obere Lautstärke verschiebt alle gemeinsam und behält ihr Verhältnis.</li>
+<li>Das Tempo gibt es nur bei Folgen. Die Stimmen behalten ihre Höhe.</li>
+<li>„Von selbst aufhören“ wird in den letzten 20 Sekunden leiser und pausiert dann.</li>
+</ul>
+<h3>Außerhalb des Fensters</h3>
+<p>Die Medientasten, das Kontrollzentrum und die Kopfhörer steuern den Player wie bisher über <code>LWNowPlaying</code>. Schließt du das Fenster, läuft der Ton weiter.</p>
+</section>
+
+<section id="mitlesen" data-i="typography">
+<h2>Mitlesen</h2>
+<p>Playable schreibt eine Sendung mit, während sie läuft, und zeigt, wer gerade spricht.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen vergrößern"><img loading="lazy" src="Bilder/mitlesen.jpg" width="2080" height="1280" data-f="mitlesen" data-d="dunkel-mitlesen" alt="Mitlesen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Oben alle Stimmen, darunter das Gespräch.</figcaption></figure>
+<h3>Vor dem ersten Mal</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Mitlesen vorbereiten vergrößern"><img loading="lazy" src="Bilder/mitlesen-laden.jpg" width="2080" height="1280" data-f="mitlesen-laden" alt="Mitlesen vorbereiten"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Playable lädt die Sprachmodelle erst, wenn du es willst.</figcaption></figure>
+<p>Der Knopf „Laden und mitlesen“ zeigt den Fortschritt an derselben Stelle. Bricht der Download ab, setzt ihn der nächste Klick fort.</p>
+<h3>Aufbau</h3>
+<table><tbody>
+<tr><th>Kopf</th><td>Ein Kreis pro Stimme. Die sprechende ist größer und trägt einen Ring. Rechts steht „Miriam Feld spricht“ oder „Pause“.</td></tr>
+<tr><th>Absatz</th><td>Kreis, Name in der Farbe der Stimme, Uhrzeit der Sendung, Text. Eine neue Stimme beginnt einen neuen Absatz.</td></tr>
+<tr><th>Unsicher</th><td>Die letzten Wörter sind blass, bis sie feststehen</td></tr>
+<tr><th>Rollen</th><td>Die Liste folgt dem Gespräch. Rollst du zurück, bleibt sie stehen, und unten erscheint „Zum Jetzt“.</td></tr>
+<tr><th>Band</th><td>Der Fortschritt im Player färbt sich nach den Stimmen</td></tr>
+<tr><th>Folgen</th><td>Ein Klick auf einen Absatz spielt ab dort. Das laufende Wort ist kräftig.</td></tr>
+</tbody></table>
+<h3>Farben der Stimmen</h3>
+<table><thead><tr><th>Stimme</th><th>Hell</th><th>Dunkel</th></tr></thead><tbody><tr><td>1</td><td><span class="farbe"><i style="background:#0b63c5"></i>#0b63c5</span></td><td><span class="farbe"><i style="background:#7ab8ff"></i>#7ab8ff</span></td></tr><tr><td>2</td><td><span class="farbe"><i style="background:#b3350f"></i>#b3350f</span></td><td><span class="farbe"><i style="background:#ff9a78"></i>#ff9a78</span></td></tr><tr><td>3</td><td><span class="farbe"><i style="background:#0a7a4b"></i>#0a7a4b</span></td><td><span class="farbe"><i style="background:#5fd6a0"></i>#5fd6a0</span></td></tr><tr><td>4</td><td><span class="farbe"><i style="background:#8a2fa8"></i>#8a2fa8</span></td><td><span class="farbe"><i style="background:#dca0f2"></i>#dca0f2</span></td></tr><tr><td>5</td><td><span class="farbe"><i style="background:#8a5a00"></i>#8a5a00</span></td><td><span class="farbe"><i style="background:#e8bd5a"></i>#e8bd5a</span></td></tr><tr><td>6</td><td><span class="farbe"><i style="background:#b01663"></i>#b01663</span></td><td><span class="farbe"><i style="background:#ff93c0"></i>#ff93c0</span></td></tr></tbody></table>
+<p>Ab der siebten Stimme beginnt die Reihe von vorn. Name und Kreis machen die Stimme auch ohne Farbe erkennbar.</p>
+<h3>Eine Stimme benennen</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Stimme benennen vergrößern"><img loading="lazy" src="Bilder/stimme.jpg" width="2080" height="1280" data-f="stimme" alt="Stimme benennen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Vorschläge kommen aus den Mitwirkenden, die der Podcast nennt.</figcaption></figure>
+<ol>
+<li>Eine unbekannte Stimme heißt „Stimme 3“ und trägt den Knopf „Wer ist das?“.</li>
+<li>Du tippst einen Namen oder wählst einen Vorschlag.</li>
+<li>Der Name gilt sofort für die ganze Sendung, auch rückwärts.</li>
+<li>Playable erkennt die Stimme danach in jedem Podcast wieder und lernt mit jeder Sendung dazu.</li>
+</ol>
+<ul>
+<li>Ist sich Playable nicht sicher, schreibt es „Miriam Feld?“ und nimmt mit einem Klick eine Bestätigung an.</li>
+<li>Ein Klick auf einen Namen korrigiert ihn. Zwei Stimmen mit demselben Namen werden zusammengelegt.</li>
+<li>„Bekannte Stimmen“ in den Einstellungen zeigt alle, benennt um und löscht.</li>
+</ul>
+</section>
+
+<section id="einstellungen" data-i="settings">
+<h2>Einstellungen</h2>
+<p>Die Einstellungen klappen links im Regal auf. Jede Änderung wirkt sofort.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Ankündigungen vergrößern"><img loading="lazy" src="Bilder/einstellungen.jpg" width="2080" height="1280" data-f="einstellungen" alt="Ankündigungen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Sieben Abschnitte, der offene zeigt seinen Inhalt.</figcaption></figure>
+<h3>Alle Einstellungen</h3>
+<table><thead><tr><th>Abschnitt</th><th>Einstellung</th><th>Auswahl</th><th>Start</th></tr></thead><tbody>
+<tr><td>Aussehen</td><td>Helligkeit</td><td>Wie der Mac, Hell, Dunkel</td><td>Wie der Mac</td></tr>
+<tr><td></td><td>Farbe des Players</td><td>Vom Cover, Vom Mac, Neutral</td><td>Vom Cover</td></tr>
+<tr><td></td><td>Farben im Hintergrund<br><small>Wenn du in einer anderen App arbeitest.</small></td><td>Bleiben bunt, Werden grau</td><td>Bleiben bunt</td></tr>
+<tr><td></td><td>Tonbalken zeigen<br><small>Sie bewegen sich mit dem, was du hörst.</small></td><td>An, Aus</td><td>An</td></tr>
+<tr><td></td><td>Schrift beim Mitlesen</td><td>Normal, Groß, Sehr groß</td><td>Normal</td></tr>
+<tr><td>Hören</td><td>Tempo<br><small>Live-Sendungen laufen immer normal.</small></td><td>1×, 1,2×, 1,5×, 2×</td><td>1×</td></tr>
+<tr><td></td><td>Zurückspringen</td><td>10 Sek., 15 Sek., 30 Sek.</td><td>15 Sek.</td></tr>
+<tr><td></td><td>Vorspringen</td><td>15 Sek., 30 Sek., 60 Sek.</td><td>30 Sek.</td></tr>
+<tr><td></td><td>Lautstärke merken</td><td>Für alle gleich, Für jeden Podcast</td><td>Für jeden Podcast</td></tr>
+<tr><td></td><td>Lautstärke der AirPlay-Lautsprecher merken</td><td>An, Aus</td><td>An</td></tr>
+<tr><td></td><td>Live mitlesen<br><small>Dein Mac schreibt mit. Nichts wird hochgeladen.</small></td><td>Immer, Auf Wunsch</td><td>Auf Wunsch</td></tr>
+<tr><td></td><td>Bekannte Stimmen<br><small>Die Namen, die Playable schon kennt.</small></td><td>Verwalten</td><td></td></tr>
+<tr><td>Ankündigungen</td><td>Deine Podcasts gehen live</td><td>Mit Ton, Ohne Ton, Gar nicht</td><td>Mit Ton</td></tr>
+<tr><td></td><td>Ton<br><small>Ein Klick spielt ihn vor.</small></td><td>Glocke, Radio, Klopfen</td><td>Glocke</td></tr>
+<tr><td></td><td>Alle anderen gehen live<br><small>Auch, was du nicht abonniert hast.</small></td><td>Mit Ton, Ohne Ton, Gar nicht</td><td>Gar nicht</td></tr>
+<tr><td></td><td>Neue Folgen</td><td>Mit Ton, Ohne Ton, Gar nicht</td><td>Ohne Ton</td></tr>
+<tr><td>Folgen</td><td>Neue Folgen laden<br><small>Dann hörst du sie auch ohne Internet.</small></td><td>Alle, Nur im Regal, Nie</td><td>Nur im Regal</td></tr>
+<tr><td></td><td>Gehörte Folgen löschen</td><td>Sofort, Nach einer Woche, Nie</td><td>Nach einer Woche</td></tr>
+<tr><td></td><td>Transkripte erstellen<br><small>Macht dein Mac selbst, nichts wird hochgeladen.</small></td><td>Neue Folgen, Auf Wunsch, Nie</td><td>Neue Folgen</td></tr>
+<tr><td>Allgemein</td><td>Sprache<br><small>Wechselt sofort, die Wiedergabe läuft weiter.</small></td><td>Wie der Mac, Deutsch, English</td><td>Wie der Mac</td></tr>
+<tr><td></td><td>Beim Anmelden starten<br><small>Playable ist da, sobald dein Mac läuft.</small></td><td>An, Aus</td><td>An</td></tr>
+<tr><td></td><td>Playable zeigen</td><td>Im Dock, In der Menüleiste, Beides</td><td>Beides</td></tr>
+<tr><td>Konto</td><td>Angemeldet als …<br><small>Deine Abos sind auf Mac und iPhone gleich.</small></td><td>Abmelden, Passwort ändern</td><td></td></tr>
+<tr><td></td><td>Abos mitnehmen<br><small>Als OPML-Datei, die jeder Podcatcher versteht.</small></td><td>Importieren, Exportieren</td><td></td></tr>
+
+</tbody></table>
+<ul>
+<li>Vorhandene Einstellungen behalten ihre Schlüssel, etwa <code>CCNAppearanceMode</code>, <code>PlayerTintMode</code>, <code>FollowedLiveAnnouncement</code> und <code>RememberAirPlaySpeakerVolume</code>. So übersteht jede Wahl die Umstellung.</li>
+<li>„Tonbalken zeigen“ ersetzt die Wahl zwischen mehreren Balkenarten.</li>
+<li>Ohne Konto zeigt „Konto“ die Felder zum Anmelden und „Konto erstellen“. Alles andere bleibt gleich.</li>
+<li>„Konto löschen“ steht klein am Ende von „Konto“. Weil es endgültig ist, verlangt es als einzige Stelle das Passwort.</li>
+</ul>
+<h3>Über Playable</h3>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Über Playable vergrößern"><img loading="lazy" src="Bilder/ueber.jpg" width="2080" height="1280" data-f="ueber" alt="Über Playable"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Symbol, Version, Geschichte, andere Projekte und Dank.</figcaption></figure>
+<p>Die Texte kommen aus den vorhandenen Dateien. Das bewegte Hintergrundbild entfällt.</p>
+</section>
+
+<section id="tastatur" data-g="Bedienung" data-i="controls">
+<h2>Tastatur</h2>
+<p>Alles geht ohne Maus. Hältst du ⌘ eine halbe Sekunde, erscheinen die Kürzel an den Stellen, die sie auslösen.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Kürzel im Regal vergrößern"><img loading="lazy" src="Bilder/kurzbefehle.jpg" width="2080" height="1280" data-f="kurzbefehle" alt="Kürzel im Regal"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>⌘ gehalten: Jedes Kürzel klebt an seinem Ziel.</figcaption></figure>
+<h3>Überall</h3>
+<table><thead><tr><th>Taste</th><th>Wirkung</th></tr></thead><tbody>
+<tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td><td>Heute, Alle Podcasts, Stöbern</td></tr>
+<tr><td><kbd>⌘4</kbd> bis <kbd>⌘9</kbd></td><td>Die ersten sechs Podcasts im Regal</td></tr>
+<tr><td><kbd>⌘←</kbd> <kbd>⌘→</kbd></td><td>Ein Rücken weiter nach links oder rechts</td></tr>
+<tr><td><kbd>⌘F</kbd> oder einfach tippen</td><td>Suchen</td></tr>
+<tr><td><kbd>⌘P</kbd></td><td>Player groß oder klein</td></tr>
+<tr><td><kbd>⌘T</kbd></td><td>Mitlesen öffnen oder schließen</td></tr>
+<tr><td><kbd>Leertaste</kbd></td><td>Pause und weiter</td></tr>
+<tr><td><kbd>⌥←</kbd> <kbd>⌥→</kbd></td><td>Zurück- und vorspringen</td></tr>
+<tr><td><kbd>⌘,</kbd></td><td>Einstellungen</td></tr>
+<tr><td><kbd>⌘Z</kbd></td><td>Letzte Änderung zurücknehmen</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Schließt genau eine Ebene</td></tr>
+<tr><td><kbd>⌘W</kbd> <kbd>⌘M</kbd> <kbd>⌘H</kbd> <kbd>⌘Q</kbd></td><td>Wie in jeder Mac-App</td></tr>
+</tbody></table>
+<h3>Je nachdem, was offen ist</h3>
+<table><thead><tr><th>Ort</th><th>Ziffern mit ⌘</th><th>Pfeile</th><th>Enter</th></tr></thead><tbody>
+<tr><td>Heute</td><td>wie überall</td><td>hoch, runter: Zeile</td><td>öffnet oder spielt</td></tr>
+<tr><td>Podcast</td><td>wie überall</td><td>hoch, runter: Folge</td><td>spielt die Folge</td></tr>
+<tr><td>Alle Podcasts</td><td>wie überall</td><td>in vier Richtungen durch die Cover</td><td>öffnet den Podcast</td></tr>
+<tr><td>Stöbern</td><td>die ersten zehn Themen</td><td>links, rechts: Thema<br>hoch, runter: Podcast</td><td>holt den Podcast ins Regal</td></tr>
+<tr><td>Suche</td><td>wie überall</td><td>hoch, runter: Treffer</td><td>nimmt den ersten oder markierten</td></tr>
+<tr><td>Einstellungen</td><td>die sieben Abschnitte</td><td>links, rechts: Abschnitt</td><td></td></tr>
+</tbody></table>
+<h3>Regeln für die Schilder</h3>
+<ul>
+<li>Sie erscheinen 500 ms nach dem Drücken von ⌘. Wer ein Kürzel schnell tippt, sieht nichts aufblitzen. Hältst du ⌘ nach einem Kürzel weiter, kommen sie nach 900 ms.</li>
+<li>Sie folgen ihrem Ziel, während sich das Regal bewegt.</li>
+<li>Ein Schild verdeckt nie einen Namen oder das Bild eines Covers.</li>
+<li>Ein Schild erscheint nur, wenn die Taste gerade etwas bewirkt.</li>
+<li>Schrift 13,5 in 700, weißer Grund, Rundung 8, dünner Rand und Schatten 0 / 3 / 10.</li>
+</ul>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Kürzel im Player vergrößern"><img loading="lazy" src="Bilder/kurzbefehle-player.jpg" width="2080" height="1280" data-f="kurzbefehle-player" alt="Kürzel im Player"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Beim großen Player kommen seine eigenen Kürzel dazu.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Kürzel in den Einstellungen vergrößern"><img loading="lazy" src="Bilder/kurzbefehle-einstellungen.jpg" width="2080" height="1280" data-f="kurzbefehle-einstellungen" alt="Kürzel in den Einstellungen"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>In den Einstellungen gehören die Ziffern den Abschnitten.</figcaption></figure>
+<p>Alle Kürzel stehen zusätzlich in der Menüleiste. So findet sie auch, wer ⌘ nie gehalten hat.</p>
+</section>
+
+<section id="vorlesen" data-i="interaction">
+<h2>Für alle bedienbar</h2>
+<p>Eigene Bedienelemente bringen von sich aus nichts mit. Deshalb gehört dieser Teil zu jedem Element und kommt nicht erst am Schluss.</p>
+<table><thead><tr><th>Element</th><th>Rolle</th><th>VoiceOver sagt</th></tr></thead><tbody>
+<tr><td>Rücken</td><td>Taste, auf- oder zugeklappt</td><td>„Chaosradio, live seit 8 Minuten, zugeklappt“</td></tr>
+<tr><td>Knopf zum Live-Hören</td><td>Taste</td><td>„Chaosradio live hören“</td></tr>
+<tr><td>Folge</td><td>Zeile</td><td>Titel, Datum, Länge, gehört oder nicht</td></tr>
+<tr><td>Wort im Satz</td><td>Einblendmenü</td><td>„Sprache, Deutsch und Englisch“</td></tr>
+<tr><td>Fortschritt</td><td>Schieberegler</td><td>„41 Minuten von 1 Stunde 35, Kapitel Zuhause laden“</td></tr>
+<tr><td>Absatz beim Mitlesen</td><td>Text</td><td>Name und Text. Neue Absätze werden nicht von selbst vorgelesen.</td></tr>
+</tbody></table>
+<ul>
+<li>Die Reihenfolge ist immer von links nach rechts und in einem Rücken von oben nach unten.</li>
+<li>Nach dem Aufklappen springt VoiceOver zur Überschrift, nach dem Schließen zurück zum Rücken.</li>
+<li>Die Tabulatortaste erreicht jedes Element. Der blaue Rahmen erscheint nur bei Bedienung mit der Tastatur.</li>
+<li>Kontrast: mindestens 4,5 zu 1 für Text und 3 zu 1 für Zeichen.</li>
+<li>„Kontrast erhöhen“ in macOS macht Nebentexte voll deckend und zieht zwischen alle Rücken eine Linie.</li>
+<li>Kein Zustand wird nur durch Farbe gezeigt. „Live“ steht immer auch als Wort da.</li>
+<li>Jede klickbare Fläche misst mindestens 28 × 28. Ausnahme sind die Farbstreifen, die unter dem Zeiger wachsen.</li>
+</ul>
+</section>
+
+<section id="zustaende" data-i="review">
+<h2>Wenn etwas fehlt</h2>
+<p>Playable zeigt, was es hat, und sagt in einem Satz, was gerade nicht geht. Kein Fehler öffnet ein Fenster.</p>
+<table><thead><tr><th>Lage</th><th>Was du siehst</th><th>Was Playable tut</th></tr></thead><tbody>
+<tr><td>Kein Internet</td><td>Regal und Folgen bleiben. Bei „Heute“ steht: „Du bist offline. Geladene Folgen laufen trotzdem.“ Nicht geladene Folgen sind blass.</td><td>Holt alles nach, sobald die Verbindung zurück ist</td></tr>
+<tr><td>Live-Sendung stockt</td><td>„Verbindet neu“ statt der Laufzeit, die Balken stehen</td><td>Versucht es nach 1, 2, 4 und 8 Sekunden, dann alle 15 Sekunden</td></tr>
+<tr><td>Nach 2 Minuten ohne Ton</td><td>„Gerade kommt nichts an.“ und „Nochmal“</td><td>Wartet auf dich</td></tr>
+<tr><td>Sendung zu Ende</td><td>„Die Sendung ist vorbei.“</td><td>Der Player bleibt, bis du etwas anderes hörst</td></tr>
+<tr><td>Server für Live nicht erreichbar</td><td>„Ob jemand live ist, weiß Playable gerade nicht.“</td><td>Folgen laufen weiter, neuer Versuch jede Minute</td></tr>
+<tr><td>Ein Feed ist kaputt</td><td>Alte Folgen bleiben. Im Profil steht „Zuletzt aktualisiert am 3. Dezember“.</td><td>Versucht es einmal am Tag, nach 30 Tagen einmal pro Woche</td></tr>
+<tr><td>Feed ist umgezogen</td><td>Nichts</td><td>Übernimmt die neue Adresse</td></tr>
+<tr><td>Kein Cover</td><td>Der Anfangsbuchstabe auf einer Farbe, die aus dem Namen folgt</td><td>Sucht beim nächsten Abruf erneut</td></tr>
+<tr><td>Noch kein Abo</td><td>Der erste Start mit Vorschlägen</td><td></td></tr>
+<tr><td>Nichts Neues</td><td>„Heute“ zeigt „Du hast alles gehört.“ und drei Vorschläge</td><td></td></tr>
+<tr><td>Verzeichnis nicht geladen</td><td>Stöbern zeigt die Themen und einen Balken</td><td>Lädt weiter, die Suche in den eigenen Abos geht schon</td></tr>
+<tr><td>Sprache nicht unterstützt</td><td>Der Knopf „Mitlesen“ fehlt</td><td></td></tr>
+<tr><td>Mitteilungen verboten</td><td>In „Ankündigungen“ steht „macOS blockiert die Mitteilungen.“ mit „Öffnen“</td><td>Führt zu den Systemeinstellungen</td></tr>
+<tr><td>Speicher voll</td><td>„Für diese Folge ist kein Platz.“</td><td>Hören ohne Laden geht weiter</td></tr>
+</tbody></table>
+<p>Anzeigen beim Laden erscheinen erst nach 400 ms, damit schnelle Antworten nichts aufblitzen lassen.</p>
+</section>
+
+<section id="quellen" data-g="Daten" data-i="libraries">
+<h2>Woher die Daten kommen</h2>
+<p>Playable braucht kein eigenes Rechenzentrum. Es verbindet offene Quellen und speichert das Ergebnis auf dem Mac.</p>
+<div class="fluss" aria-label="Weg der Daten">
+<div><b>Podcast Index</b><small>weltweites Verzeichnis, wöchentlich</small></div><div><b>Apple Hitlisten</b><small>beliebt je Land und Thema</small></div><div><b>Feed des Podcasts</b><small>Folgen, Texte, Cover, Kapitel</small></div><div><b>Podlive-Server</b><small>wer gerade live ist</small></div>
+<i></i>
+<div class="mitte"><b>Playable auf deinem Mac</b><small>eine Datenbank, durchsuchbar auch ohne Internet</small></div>
+</div>
+<table><thead><tr><th>Was</th><th>Quelle</th><th>Wie frisch</th></tr></thead><tbody>
+<tr><td>Name, Beschreibung, Cover</td><td>Verzeichnis zum Stöbern, Feed nach dem Öffnen</td><td>wöchentlich, dann sofort</td></tr>
+<tr><td>Themen und Unterthemen</td><td>Angaben der Macher in ihrem Feed, gesammelt vom Podcast Index</td><td>wöchentlich</td></tr>
+<tr><td>Sprache</td><td>Angabe im Feed</td><td>wöchentlich</td></tr>
+<tr><td>Beliebt in einem Land</td><td>Apples Hitlisten</td><td>wöchentlich</td></tr>
+<tr><td>Folgen, Länge, Kapitel, fertige Transkripte</td><td>Feed</td><td>alle 30 Minuten bei offener App</td></tr>
+<tr><td>Wer spricht</td><td>Feed, wo er Personen nennt, sonst der Autor</td><td>mit dem Feed</td></tr>
+<tr><td>Wer ist live</td><td>Podlive-Server mit den Sendungen von Studio Link</td><td>sofort</td></tr>
+<tr><td>Gesprochener Text</td><td>Dein Mac</td><td>etwa 1 Sekunde nach dem Ton</td></tr>
+</tbody></table>
+<h3>Was die Feeds hergeben</h3>
+<p>Gemessen an 110 lesbaren Feeds. Danach richtet sich, was ein Profil fest zeigt und was nur manchmal.</p>
+<div class="balken">
+<p><span>Thema</span><i style="--p:94%"></i><b>103</b></p><p><span>Länge</span><i style="--p:94%"></i><b>103</b></p><p><span>Sprache</span><i style="--p:91%"></i><b>100</b></p><p><span>Beschreibung</span><i style="--p:81%"></i><b>89</b></p><p><span>Wer spricht</span><i style="--p:43%"></i><b>47</b></p><p><span>Herkunft</span><i style="--p:2%"></i><b>2</b></p>
+</div>
+</section>
+
+<section id="verzeichnis" data-i="gallery">
+<h2>Das Verzeichnis</h2>
+<p>Grundlage ist die Datenbank des Podcast Index. Sie ist offen, weltweit und als Ganzes herunterladbar.</p>
+<table><thead><tr><th>Stand 20. Dezember 2026</th><th>Podcasts</th></tr></thead><tbody>
+<tr><td>Insgesamt</td><td>4.795.513</td></tr>
+<tr><td>Aktiv: Folge in den letzten 12 Monaten, mindestens 3 Folgen</td><td>618.445</td></tr>
+<tr><td>Davon mit Folge in den letzten 90 Tagen</td><td>405.392</td></tr>
+<tr><td>Aktiv mit bekannter Länge</td><td>603.572</td></tr>
+<tr><td>Aktiv ohne Sprache</td><td>1.871</td></tr>
+<tr><td>Aktiv ohne zuordenbares Thema</td><td>8.517, davon 758 deutsche</td></tr>
+</tbody></table>
+<h3>Wie verlässlich ist das?</h3>
+<p>Zum Vergleich dienten 621 Podcasts aus Apples Hitlisten für Österreich und Deutschland.</p>
+<ul>
+<li>605 davon stehen im Verzeichnis, also 97 %.</li>
+<li>Bei 586 von diesen 605 ist auch das Hauptthema gleich.</li>
+</ul>
+<h3>Vom Verzeichnis in die App</h3>
+<ol>
+<li>Einmal pro Woche lädt ein geplanter Auftrag bei GitHub die Datenbank, 1,86 GB gepackt.</li>
+<li>Er behält aktive Podcasts, entfernt Doppelte und ordnet jedem Thema, Sprache und Beliebtheit zu.</li>
+<li>Er teilt das Ergebnis nach Sprachen. Deutsch hat 35.200 Podcasts und mit kurzen Texten 4,4 MB.</li>
+<li>Er legt die Pakete in die öffentliche iCloud-Datenbank von Playable.</li>
+<li>Die App lädt nur die Sprachen, die du wählst, und sucht danach auf dem Mac.</li>
+</ol>
+<aside>Fällt der Auftrag aus, bleibt der letzte Katalog in Gebrauch. Ein neuer ersetzt ihn nur, wenn seine Anzahl höchstens 10 % abweicht und die Prüfbeispiele darin stehen.</aside>
+<table><tbody>
+<tr><th>Ein Eintrag enthält</th><td>Nummer, Feed-Adresse, Name, Autor, bis zu 160 Zeichen Text, Cover-Adresse, Sprache mit Region, Themen in Reihenfolge, Länge, Rhythmus, erste und letzte Folge, Beliebtheit je Land</td></tr>
+<tr><th>„Auch beendete“</th><td>Ein zweites Paket je Sprache, das erst bei dieser Auswahl geladen wird</td></tr>
+<tr><th>Große Sprachen</th><td>Englisch hat 399.635 aktive Podcasts. Zuerst kommen die 50.000 beliebtesten, der Rest folgt im Hintergrund.</td></tr>
+<tr><th>Ergänzung</th><td>Findet die Suche nichts, fragt Playable Apples Suche. Sie erlaubt etwa 20 Anfragen pro Minute.</td></tr>
+</tbody></table>
+</section>
+
+<section id="themen" data-i="icons">
+<h2>Themen, Sprachen und Länder</h2>
+<p>Die Themen legen die Macher der Podcasts selbst fest. Playable fasst Apples 19 Themen und 91 Unterthemen zu 17 Rücken zusammen.</p>
+<table><thead><tr><th>Rücken</th><th>Apples Themen</th><th>Deutsch</th><th>Weltweit</th></tr></thead><tbody>
+<tr><td>Nachrichten</td><td>News, Government</td><td>1.945</td><td>41.811</td></tr>
+<tr><td>Technik</td><td>Technology</td><td>820</td><td>14.616</td></tr>
+<tr><td>Wissen</td><td>Science, Education</td><td>4.021</td><td>68.469</td></tr>
+<tr><td>Geschichte</td><td>History</td><td>399</td><td>11.529</td></tr>
+<tr><td>Gesellschaft</td><td>Society &amp; Culture</td><td>6.413</td><td>81.003</td></tr>
+<tr><td>Krimi</td><td>True Crime</td><td>243</td><td>3.769</td></tr>
+<tr><td>Film und Serien</td><td>TV &amp; Film</td><td>672</td><td>17.373</td></tr>
+<tr><td>Hörspiele</td><td>Fiction</td><td>305</td><td>10.939</td></tr>
+<tr><td>Musik</td><td>Music</td><td>975</td><td>24.586</td></tr>
+<tr><td>Kunst und Genuss</td><td>Arts</td><td>1.547</td><td>40.379</td></tr>
+<tr><td>Humor</td><td>Comedy</td><td>1.293</td><td>20.118</td></tr>
+<tr><td>Hobby und Spiele</td><td>Leisure</td><td>1.655</td><td>23.304</td></tr>
+<tr><td>Sport</td><td>Sports</td><td>1.845</td><td>34.886</td></tr>
+<tr><td>Gesundheit</td><td>Health &amp; Fitness</td><td>3.661</td><td>43.491</td></tr>
+<tr><td>Familie</td><td>Kids &amp; Family</td><td>1.130</td><td>13.596</td></tr>
+<tr><td>Beruf und Geld</td><td>Business</td><td>5.215</td><td>79.430</td></tr>
+<tr><td>Glaube</td><td>Religion &amp; Spirituality</td><td>2.303</td><td>80.629</td></tr>
+</tbody></table>
+<ul>
+<li>Ein Podcast zählt zu seinem ersten Thema. Unter seinen weiteren Themen erscheint er auch, aber weiter unten.</li>
+<li>Podcasts ohne Thema findet nur die Suche. Playable rät kein Thema.</li>
+</ul>
+<h3>Sprachen</h3>
+<div class="balken">
+<p><span>Englisch</span><i style="--p:100%"></i><b>399.635</b></p><p><span>Spanisch</span><i style="--p:9.5%"></i><b>37.910</b></p><p><span>Deutsch</span><i style="--p:8.8%"></i><b>35.200</b></p><p><span>Französisch</span><i style="--p:6.9%"></i><b>27.520</b></p><p><span>Chinesisch</span><i style="--p:4.9%"></i><b>19.615</b></p><p><span>Japanisch</span><i style="--p:4%"></i><b>15.965</b></p><p><span>Italienisch</span><i style="--p:3.2%"></i><b>12.738</b></p><p><span>Portugiesisch</span><i style="--p:2.8%"></i><b>11.376</b></p>
+</div>
+<p>Insgesamt kommen 211 Sprachkürzel vor. Alle sind über das Eingabefeld wählbar.</p>
+<h3>Länder</h3>
+<p>Kein offenes Verzeichnis kennt das Herkunftsland. Playable sagt deshalb genau, was es weiß: wo ein Podcast <strong>beliebt</strong> ist.</p>
+<ul>
+<li>Apple nennt je Land und Thema bis zu 200 Podcasts. Für Österreich, Deutschland, die USA und Japan sind das je 3.800 Plätze.</li>
+<li>Die Listen der Unterthemen erweitern das. Zwölf davon brachten für Österreich 2.066 weitere Podcasts.</li>
+<li>Die Region der Sprache hilft zusätzlich: 818 Podcasts nennen Deutsch für Österreich, 825 Deutsch für die Schweiz. Sie erscheinen bei diesen Ländern auch ohne Platz in einer Hitliste.</li>
+</ul>
+<h3>Reihenfolge der Treffer</h3>
+<ol>
+<li>Hauptthema vor weiterem Thema</li>
+<li>Platz in den Hitlisten der gewählten Länder, ohne Auswahl die des eigenen Landes</li>
+<li>Beliebtheit im Podcast Index</li>
+<li>Neueste Folge zuerst</li>
+</ol>
+</section>
+
+<section id="live" data-i="startup">
+<h2>Live und Ankündigungen</h2>
+<p>Live-Sendungen kommen wie heute vom Podlive-Server, auf dem die Sendungen von Studio Link stehen. Playable erfährt jede Änderung sofort.</p>
+<table><tbody>
+<tr><th>Abgleich</th><td>Ein Podcast gilt als derselbe, wenn Feed, Website oder Name übereinstimmen. Das leistet <code>LWPodcastGrouping</code> schon heute.</td></tr>
+<tr><th>Zustände</th><td>Vor der Sendung, live, Pause, nach der Sendung und zu Ende. Sendetests zeigt Playable nicht.</td></tr>
+<tr><th>Ankündigung</th><td>Name, Cover und „ist jetzt live“. Ein Klick öffnet den Podcast und spielt.</td></tr>
+<tr><th>Playable ist beendet</th><td>Die Ankündigung kommt über Apples Dienste. Den Ton bestimmt dann macOS.</td></tr>
+<tr><th>Zahl am Dock-Symbol</th><td>Keine. Das Regal und die Menüleiste zeigen, wer sendet.</td></tr>
+<tr><th>Weitere Quellen</th><td>Später Sendungen, die ein Feed selbst als live ankündigt (<code>podcast:liveItem</code>)</td></tr>
+</tbody></table>
+<h3>Menüleiste</h3>
+<p>Das Symbol zeigt, wie viele deiner Podcasts gerade live sind. Ein Klick öffnet ein kleines Regal, 320 breit, mit den laufenden Sendungen als liegende Karten, dem Player und dem Weg ins Fenster.</p>
+</section>
+
+<section id="speicher" data-i="home">
+<h2>Was wo gespeichert wird</h2>
+<p>Alles liegt zuerst auf dem Mac. In iCloud kommt nur, was deine Geräte gemeinsam brauchen.</p>
+<table><thead><tr><th>Daten</th><th>Auf dem Mac</th><th>Anderswo</th></tr></thead><tbody>
+<tr><td>Abos mit Live-Sendungen</td><td>ja</td><td>Podlive-Konto, wie heute</td></tr>
+<tr><td>Alle anderen Abos</td><td>ja</td><td>deine private iCloud</td></tr>
+<tr><td>Regal, Warteschlange, gehört bis</td><td>ja</td><td>deine private iCloud</td></tr>
+<tr><td>Einstellungen</td><td>ja</td><td>nirgends</td></tr>
+<tr><td>Verzeichnis</td><td>gewählte Sprachen</td><td>öffentliche iCloud-Datenbank von Playable</td></tr>
+<tr><td>Geladene Folgen</td><td>ja, Ort im Bereich der App</td><td>nirgends</td></tr>
+<tr><td>Transkripte</td><td>ja</td><td>nirgends</td></tr>
+<tr><td>Namen und Merkmale der Stimmen</td><td>ja, verschlüsselt mit einem Schlüssel aus dem Schlüsselbund</td><td>nirgends</td></tr>
+</tbody></table>
+<ul>
+<li>Die Datenbank ist SQLite mit Volltextsuche. Beides liefert macOS mit.</li>
+<li>Ändern zwei Geräte dasselbe, gilt die spätere Änderung. „Gehört bis“ nimmt die weitere Stelle.</li>
+<li>Ohne iCloud funktioniert alles, nur ohne Abgleich.</li>
+<li>Die OPML-Datei enthält alle Abos, auch die ohne Live-Sendungen.</li>
+</ul>
+<h3>Mitlesen auf dem Mac</h3>
+<table><tbody>
+<tr><th>Text</th><td>Apples <code>SpeechTranscriber</code>, ab macOS 26</td></tr>
+<tr><th>Stimmen trennen</th><td>FluidAudio, ebenfalls direkt auf dem Mac</td></tr>
+<tr><th>Im Versuch gemessen</th><td>99 % der Zeilen bei der richtigen Stimme, etwa 9 % abweichende Wörter, etwa 1 Sekunde Verzug</td></tr>
+<tr><th>Noch zu messen</th><td>Stromverbrauch, Wärme und ein echter Stream von Studio Link</td></tr>
+<tr><th>Fertige Transkripte</th><td>Liefert der Feed eines mit, nutzt Playable dieses und rechnet nicht selbst</td></tr>
+<tr><th>Neue Folgen</th><td>Sobald die Sprachmodelle geladen sind. Sie entstehen nur am Netzteil und nacheinander, nie während einer Live-Sendung mit Mitlesen</td></tr>
+</tbody></table>
+</section>
+
+<section id="aufbau" data-g="Umsetzung" data-i="layout">
+<h2>Aufbau im Code</h2>
+<p>Die Oberfläche wird neu, die Logik darunter bleibt gemeinsam mit dem iPhone.</p>
+<table><thead><tr><th>Neuer Baustein</th><th>Aufgabe</th></tr></thead><tbody>
+<tr><td><code>LWShelfView</code></td><td>Verteilt die Breite, bewegt alle Rücken in einem Zug, hält genau einen offen</td></tr>
+<tr><td><code>LWSpineView</code></td><td>Ein Rücken: Name, Zusatz, Fuß, Knopf, Zeiger, VoiceOver</td></tr>
+<tr><td><code>LWShelfState</code></td><td>Was offen ist, samt Weg zurück mit <kbd>Esc</kbd>. Rein rechnerisch und ohne Fenster prüfbar.</td></tr>
+<tr><td><code>LWShelfLayout</code></td><td>Breiten aus Fenster, Zustand und Anteilen. Ebenfalls ohne Fenster prüfbar.</td></tr>
+<tr><td><code>LWShortcutOverlay</code></td><td>Die Schilder beim Halten von ⌘</td></tr>
+<tr><td><code>LWShortcutMap</code></td><td>Eine Liste aller Kürzel, aus der Menüleiste, Schilder und Tasten entstehen</td></tr>
+<tr><td><code>LWChoiceControl</code>, <code>LWSwitchControl</code>, <code>LWLevelControl</code>, <code>LWPillButton</code></td><td>Die vier Grundelemente aller Seiten</td></tr>
+<tr><td><code>LWCoverPalette</code></td><td>Grundfarbe und Schriftfarbe aus dem Cover</td></tr>
+<tr><td><code>LWUndoBar</code></td><td>Die Meldung unten mit „Rückgängig“</td></tr>
+<tr><td><code>LWDirectory</code></td><td>Katalog laden, filtern, suchen, ähnliche finden</td></tr>
+<tr><td><code>LWFeedReader</code></td><td>Feeds lesen und Folgen speichern</td></tr>
+<tr><td><code>LWTranscript</code></td><td>Text und Stimmen, dahinter der kleine Teil in Swift</td></tr>
+</tbody></table>
+<h3>Was bleibt</h3>
+<p><code>LWPlaybackSession</code>, <code>LWNowPlaying</code>, <code>LWChannelManager</code>, <code>LWUserManager</code>, <code>LWPodcastGrouping</code>, <code>LWImageCache</code>, alles unter <code>Announcements</code> und die AirPlay-Ausgabe. Verzeichnis, Feeds, Farben, Breiten und Zustand kommen nach <code>App/Shared</code>, damit iPad und iPhone sie mitbenutzen.</p>
+<h3>Was entfällt</h3>
+<p>Das heutige Raster, <code>LWNavigationController</code>, das Einstellungsfenster mit seiner Leiste und das Fenster „Über Playable“. Sie gehen erst, wenn ihr Ersatz fertig ist.</p>
+<h3>Grenzen, die gelten</h3>
+<table><tbody>
+<tr><th>Start bis zum Regal</th><td>höchstens 0,5 s mit gespeicherten Daten</td></tr>
+<tr><th>Suche im deutschen Verzeichnis</th><td>höchstens 50 ms</td></tr>
+<tr><th>Speicher in Ruhe</th><td>höchstens 200 MB ohne Mitlesen</td></tr>
+<tr><th>Prozessor in Ruhe</th><td>höchstens 1 %, bei verdecktem Fenster stehen alle Balken still</td></tr>
+</tbody></table>
+<p class="hint">Diese vier Werte sind Ziele und noch nicht gemessen.</p>
+</section>
+
+<section id="ipad" data-i="reading">
+<h2>iPad</h2>
+<p>Das iPad bekommt eine eigene Oberfläche nach derselben Idee. Sie entsteht nach der Mac-Fassung und benutzt deren gemeinsame Teile.</p>
+<table><tbody>
+<tr><th>Quer</th><td>Die Hauptansicht. Das Regal füllt die Breite, der Player steht rechts.</td></tr>
+<tr><th>Blättern</th><td>Der Finger gleitet über die Rücken. Der Rücken darunter wird breit und zeigt Name und Cover, wie beim Blättern durch CDs. Antippen klappt ihn auf.</td></tr>
+<tr><th>Breite</th><td>Ein Rücken ist mindestens 44 breit, damit der Finger trifft. Passen nicht alle, rollt das Regal am Rand weiter.</td></tr>
+<tr><th>Hochformat</th><td>Heute, Alle Podcasts und Stöbern teilen sich eine Leiste. Ein offener Podcast füllt die Breite, links und rechts bleiben Farbstreifen.</td></tr>
+<tr><th>Schmales Fenster</th><td>Wie Hochformat, der Player liegt als Leiste unten</td></tr>
+<tr><th>Schließen</th><td>Zusammenziehen mit zwei Fingern oder den Rücken antippen</td></tr>
+<tr><th>Tastatur</th><td>Dieselben Kürzel und Schilder wie am Mac</td></tr>
+</tbody></table>
+<aside>Das iPhone bleibt im Hochformat und mit einer Hand bedienbar. Sein Raster mit drei Spalten ändert sich nicht.</aside>
+<p>Vor dem Bau bekommt das iPad einen eigenen Entwurf zum Anfassen.</p>
+</section>
+
+<section id="reihenfolge" data-i="navigation">
+<h2>Reihenfolge beim Bauen</h2>
+<p>Jeder Schritt lässt sich für sich ausprobieren. Bis Schritt 5 bleibt die heutige Oberfläche die normale.</p>
+<table><thead><tr><th>Schritt</th><th>Ergebnis</th><th>Braucht</th></tr></thead><tbody>
+<tr><td>1. Regal</td><td>Fenster, Rücken, Farben, Bewegung, helle und dunkle Ansicht mit den heutigen Live-Podcasts</td><td></td></tr>
+<tr><td>2. Player</td><td>Klein und groß, Klang, Lautsprecher</td><td>1</td></tr>
+<tr><td>3. Tastatur</td><td>Alle Kürzel, Schilder, VoiceOver. Danach gilt beides für jeden weiteren Schritt.</td><td>1, 2</td></tr>
+<tr><td>4. Einstellungen und Konto</td><td>Im Regal statt im eigenen Fenster</td><td>1</td></tr>
+<tr><td>5. Umstellung</td><td>Die neue Oberfläche ersetzt die alte, die Menüleiste zieht nach</td><td>1 bis 4</td></tr>
+<tr><td>6. Folgen</td><td>Feeds, Folgenliste, Kapitel, Laden, Warteschlange, Tempo, OPML</td><td>5</td></tr>
+<tr><td>7. Verzeichnis</td><td>Wöchentlicher Auftrag, Katalog je Sprache, Suche</td><td>6</td></tr>
+<tr><td>8. Stöbern</td><td>Themen, Satz, Profile, Ähnlich, Kostprobe, erster Start mit Vorschlägen</td><td>7</td></tr>
+<tr><td>9. Mitlesen</td><td>Text und Stimmen, dann Namen, dann Bilder</td><td>2, 6</td></tr>
+<tr><td>10. Suche im Gesagten</td><td>Transkripte für Folgen und ihre Treffer</td><td>9</td></tr>
+<tr><td>11. iPad</td><td>Eigener Entwurf, dann Bau</td><td>8</td></tr>
+</tbody></table>
+</section>
+
+<section id="galerie" data-i="gallery">
+<h2>Alle Ansichten</h2>
+<p>Blättere durch jede gezeichnete Ansicht. Namen, Texte und Zahlen in den Bildern sind Beispiele.</p>
+<div class="gallery">
+<div class="choice"><label for="view">Ansicht</label><select id="view"></select><div id="picker" role="group" aria-label="Ansicht wählen"></div></div>
+<div class="showcase"><button id="preview" aria-label="Ansicht vergrößern"><img alt=""></button>
+<div class="caption"><button class="tool" aria-label="Vorige Ansicht" id="prev"><svg><use href="#i-prev"/></svg></button><span id="counter" aria-live="polite"></span><button class="tool" aria-label="Nächste Ansicht" id="next"><svg><use href="#i-next"/></svg></button></div></div>
+</div>
+<h3>Zum Anfassen</h3>
+<p>Der bedienbare Entwurf liegt unter <code>~/Desktop/Playable-Mockups/Playable Entwurf.app</code>. Er spielt keinen Ton. Wo Entwurf und Bauplan sich unterscheiden, gilt der Bauplan.</p>
+</section>
+
+<section id="pruefen" data-i="review">
+<h2>Prüfliste</h2>
+<p>Jede fertige Ansicht wird daran gemessen. Der Browser merkt sich die Haken.</p>
+<form class="checks">
+<label><input type="checkbox">Maße, Farben und Schrift stimmen mit diesem Plan überein, hell und dunkel.</label>
+<label><input type="checkbox">Jede Änderung bewegt sich, und nichts ruckelt oder bricht dabei um.</label>
+<label><input type="checkbox">Alles lässt sich ohne Maus erreichen, und die Schilder stehen am richtigen Ort.</label>
+<label><input type="checkbox">Esc schließt immer genau eine Ebene.</label>
+<label><input type="checkbox">VoiceOver liest jedes Element verständlich und in der richtigen Reihenfolge.</label>
+<label><input type="checkbox">Mit 0, 3, 37, 50 und 200 Abos sieht die Ansicht gut aus.</label>
+<label><input type="checkbox">Sehr lange Namen, fehlende Cover und fehlende Texte stören nicht.</label>
+<label><input type="checkbox">Offline, bei langsamer Verbindung und nach dem Aufwachen des Macs bleibt alles bedienbar.</label>
+<label><input type="checkbox">Bei 1080 × 680, 1480 × 900 und im Vollbild passt alles.</label>
+<label><input type="checkbox">Deutsch und Englisch passen, und der Wechsel unterbricht den Ton nicht.</label>
+<label><input type="checkbox">Mit „Bewegung reduzieren“ und „Kontrast erhöhen“ bleibt alles verständlich.</label>
+<label><input type="checkbox">Kein Ton und keine Stimme verlässt den Mac.</label>
+<div><output aria-live="polite"></output><button type="reset">Zurücksetzen</button></div>
+</form>
+</section>
+
+<section id="offen" data-i="interaction">
+<h2>Noch offen</h2>
+<p>Drei Fragen brauchen deine Antwort, der Rest klärt sich beim Bauen.</p>
+<h3>Deine Entscheidung</h3>
+<ol>
+<li><strong>Passt ⌘P für den Player?</strong> In vielen Apps druckt es, in Playable gibt es nichts zu drucken. Der Plan geht von Ja aus.</li>
+<li><strong>Sollen ⌘4 bis ⌘9 fest vergeben sein?</strong> Dann behält jeder Podcast seine Ziffer, auch wenn andere live gehen. Ich empfehle das. Gezeichnet ist die Reihenfolge im Regal.</li>
+<li><strong>Wie stöberst du am liebsten?</strong> Nach Thema, nach Leuten oder über ähnliche Podcasts. Danach richtet sich, was beim Stöbern zuerst kommt.</li>
+</ol>
+<h3>Vor der Veröffentlichung</h3>
+<ul>
+<li>Podcast Index bestätigt kurz, dass Playable den wöchentlichen Auszug weitergeben darf.</li>
+<li>Der Name „HomePod mini“ in der Geschichte unter „Über Playable“ wird geprüft.</li>
+</ul>
+<h3>Beim Bauen zu messen</h3>
+<ul>
+<li>Strom und Wärme beim Mitlesen über zwei Stunden</li>
+<li>Mitlesen bei einem echten Stream von Studio Link</li>
+<li>Berechnete Farben für alle 37 Cover</li>
+<li>Die vier Zielwerte aus „Aufbau im Code“</li>
+</ul>
+</section>
+<footer>Playable, Bauplan für den Mac. Stand 24. Dezember 2026<a href="#ueberblick">Nach oben ↑</a></footer>
+</main>
+</div>
+<dialog id="finder" aria-label="Im Bauplan suchen">
+<div class="box"><svg><use href="#i-search"/></svg><input type="search" placeholder="Im Bauplan suchen" aria-label="Suchwörter" autocomplete="off"><button class="tool" data-close aria-label="Suche schließen"><svg><use href="#i-close"/></svg></button></div>
+<div id="results"></div>
+</dialog>
+<dialog id="lightbox" aria-label="Vergrößertes Bild">
+<div class="box"><strong id="zoom-title"></strong><button id="minus" aria-label="Kleiner">−</button><button id="fit">Einpassen</button><button id="plus" aria-label="Größer">+</button><button class="tool" data-close aria-label="Bild schließen"><svg><use href="#i-close"/></svg></button></div>
+<div id="stage" tabindex="0" role="region" aria-label="Bild"></div>
+</dialog>
+<script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
+const node=(t,l,p)=>{const n=document.createElement(t);n.textContent=l;p?.append(n);return n};
+const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
+const dark=$("#dunkel"),src=f=>`Bilder/${f}.jpg`;
+const pick=(f,d)=>dark.checked&&d?d:f;
+// Navigation
+const nav=$("#chapters"),chapters=all("#manual>section");
+const links=chapters.map(s=>{if(s.dataset.g)node("h2",s.dataset.g,nav);const a=node("a","",nav);a.href="#"+s.id;a.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${GLYPHS[s.dataset.i]}"/></svg>`;a.append(s.id==="ueberblick"?"Überblick":$("h2",s).textContent);return a});
+function reveal(i,c){const r=i.getBoundingClientRect(),b=c.getBoundingClientRect();if(r.top<b.top)c.scrollTop+=r.top-b.top-8;if(r.bottom>b.bottom)c.scrollTop+=r.bottom-b.bottom+8}
+function menu(o){document.body.classList.toggle("open",o);$(".menu").setAttribute("aria-expanded",o);$("#manual").inert=o}
+$(".menu").onclick=()=>menu(!document.body.classList.contains("open"));
+$("#veil").onclick=nav.onclick=$(".brand").onclick=()=>menu(false);
+let active;
+function position(){const max=document.documentElement.scrollHeight-innerHeight;$(".progress").style.width=100*scrollY/Math.max(1,max)+"%";
+ const c=max>0&&scrollY>=max-1?links.at(-1):links[chapters.findLastIndex(s=>s.getBoundingClientRect().top<=104)]||links[0];
+ if(c===active)return;active?.removeAttribute("aria-current");active=c;c.setAttribute("aria-current","location");reveal(c,nav)}
+addEventListener("scroll",position,{passive:true});position();
+$(".print").onclick=()=>print();
+for(const t of all("main table")){const w=document.createElement("div");w.className="table";t.before(w);w.append(t)}
+// Vergrößern
+const box=$("#lightbox"),stage=$("#stage");let scale=1;
+function zoom(f){const a=stage.firstElementChild;if(!a)return;const w=stage.clientWidth,h=stage.clientHeight,x=(stage.scrollLeft+w/2)/stage.scrollWidth,y=(stage.scrollTop+h/2)/stage.scrollHeight;
+ scale=f;const q=a.naturalWidth/a.naturalHeight||1.625,b=Math.min(w-24,(h-24)*q);a.style.width=b*f+"px";a.style.height="auto";
+ stage.scrollLeft=f===1?0:x*stage.scrollWidth-w/2;stage.scrollTop=f===1?0:y*stage.scrollHeight-h/2;$("#plus").disabled=f>=4;$("#minus").disabled=f<=1}
+function enlarge(img,title){$("#zoom-title").textContent=title;const i=new Image();i.alt=title;i.onload=()=>zoom(1);i.src=img.src;stage.replaceChildren(i);box.showModal();zoom(1);stage.focus()}
+$("#plus").onclick=()=>zoom(Math.min(4,scale+.5));$("#minus").onclick=()=>zoom(Math.max(1,scale-.5));$("#fit").onclick=()=>zoom(1);
+addEventListener("resize",()=>{position();if(box.open)zoom(scale)});
+for(const d of all("[data-close]"))d.onclick=()=>d.closest("dialog").close();
+for(const d of all("dialog"))d.onclick=e=>{if(e.target===d)d.close()};
+document.addEventListener("click",e=>{const d=e.target.closest(".drawing");if(d)enlarge($("img",d),$("img",d).alt)});
+document.addEventListener("keydown",e=>{const d=e.target.closest?.(".drawing");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();d.click()}});
+// Beispiel oben
+const figure=v=>`<figure><div class="drawing" role="button" tabindex="0" aria-label="${v.t} vergrößern"><img src="${src(pick(v.f,v.d))}" data-f="${v.f}" ${v.d?`data-d="${v.d}"`:""} alt="${v.t}"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>${v.c}</figcaption></figure>`;
+function example(k){all("[data-show]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.show===k));$("#example").innerHTML=figure(VIEWS.find(v=>v.f===k))}
+all("[data-show]").forEach(b=>b.onclick=()=>example(b.dataset.show));example("regal");
+// Galerie
+let g=0;const view=$("#view"),picker=$("#picker");
+VIEWS.forEach((v,i)=>{node("option",v.t,view).value=i;node("button",v.t,picker).onclick=()=>show(i)});
+function show(i){g=(i+VIEWS.length)%VIEWS.length;const v=VIEWS[g],m=$("#preview img");m.src=src(pick(v.f,v.d));m.alt=v.t;view.value=g;all("button",picker).forEach((b,j)=>b.setAttribute("aria-pressed",j===g));$("#counter").textContent=`${v.t}, ${g+1} von ${VIEWS.length}`;if(document.activeElement?.closest(".gallery"))reveal(picker.children[g],picker)}
+view.onchange=()=>show(+view.value);$("#prev").onclick=()=>show(g-1);$("#next").onclick=()=>show(g+1);$("#preview").onclick=()=>enlarge($("#preview img"),VIEWS[g].t);show(0);
+dark.onchange=()=>{all("img[data-d]").forEach(i=>i.src=src(pick(i.dataset.f,i.dataset.d)));show(g)};
+// Suche
+const finder=$("#finder"),field=$("input",finder),results=$("#results"),flat=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const index=chapters.flatMap(s=>{const parent=s.id==="ueberblick"?"Überblick":$("h2",s).textContent;let cur={parent,title:parent,id:s.id,text:""};const o=[cur];
+ all("h2,h3,p,li,tr,aside,figcaption,label",s).forEach((e,i)=>{if(e.tagName==="H3"){e.id=e.id||s.id+"-"+i;cur={parent,title:e.textContent,id:e.id,text:""};o.push(cur)}else if(e.tagName!=="H2")cur.text+=" "+(e.tagName==="TR"?all("th,td",e).map(c=>c.textContent).join(" "):e.textContent)});return o});
+function search(){const q=flat(field.value.trim()).split(/\s+/).filter(Boolean),hits=index.map(i=>{const t=flat(i.title),x=flat(i.parent+" "+i.title+" "+i.text);return q.every(w=>x.includes(w))?{i,p:q.filter(w=>t.includes(w)).length}:null}).filter(Boolean).sort((a,b)=>b.p-a.p).slice(0,14);
+ results.replaceChildren();if(!hits.length)node("p","Dazu steht nichts im Plan.",results);
+ for(const{i}of hits){const a=node("a",i.title===i.parent?i.title:i.parent+": "+i.title,results);a.href="#"+i.id;const x=i.text.replace(/\s+/g," ").trim(),p=q.length?Math.max(0,flat(x).indexOf(q[0])-40):0;node("span",(p?"… ":"")+x.slice(p,p+130)+(x.length>p+130?" …":""),a);a.onclick=()=>finder.close()}results.scrollTop=0}
+const open=()=>{if(finder.open)return;field.value="";search();finder.showModal();field.focus()};
+$(".search").onclick=open;field.oninput=search;
+finder.onkeydown=e=>{if(e.key==="Enter"&&e.target===field){e.preventDefault();$("a",results)?.click()}
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const L=[field,...all("a",results)];L[Math.max(0,Math.min(L.length-1,L.indexOf(document.activeElement)+(e.key==="ArrowDown"?1:-1)))].focus()}};
+addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"&&!box.open){e.preventDefault();open()}});
+// Prüfliste
+const form=$(".checks"),boxes=all("input",form),KEY="playable-bauplan";
+try{JSON.parse(localStorage.getItem(KEY)||"[]").forEach(i=>{if(boxes[i])boxes[i].checked=true})}catch{}
+function count(){$("output",form).textContent=`${boxes.filter(b=>b.checked).length} von ${boxes.length} geprüft`;try{localStorage.setItem(KEY,JSON.stringify(boxes.flatMap((b,i)=>b.checked?[i]:[])))}catch{}}
+form.onchange=count;form.onreset=()=>requestAnimationFrame(count);count();
+</script>
 </body>
 </html>
