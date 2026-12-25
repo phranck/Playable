@@ -420,9 +420,7 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
         };
 
         if (still) {
-            self.content = updated;
-            [self.collectionView performBatchUpdates:change completionHandler:nil];
-            [self updateHeaderViews];
+            [self replaceContent:updated withoutAnimatingChange:change];
             [self afterTheGridHasSettled:^{
                 @strongify(self);
                 [self finishShowingAChange];
@@ -707,17 +705,6 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
     @weakify(self);
 
-    // Neither of the two cases below reloads the grid. A reload builds every visible item again, which
-    // is a flicker in the middle of a movement, and there is nothing to rebuild: one podcast changed
-    // lists and the layout has already carried it to where it goes. So the change is told as the single
-    // insertion or deletion it is, without animating it, because the movement has happened by then.
-    void (^applyWithoutAnimating)(LWChannelGridContent *, void (^)(void)) = ^(LWChannelGridContent *content, void (^change)(void)) {
-        @strongify(self);
-        self.content = content;
-        [self.collectionView performBatchUpdates:change completionHandler:nil];
-        [self updateHeaderViews];
-    };
-
     // The ordinary way, which is every change bar a podcast crossing between the two lists. It names
     // each place that changed, so it stands whatever the change is: one podcast, a segment switch that
     // empties both lists, or a list arriving where there was none. The sequences below tell the grid of
@@ -764,10 +751,10 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
                     // in the same turn. The other way round the grid is drawn once with the section
                     // standing in place again, because putting the offset back is what brings it into
                     // view whilst the list still holds it.
-                    applyWithoutAnimating(withoutTheArrival, ^{
+                    [self replaceContent:withoutTheArrival withoutAnimatingChange:^{
                         @strongify(self);
                         [self.collectionView deleteItemsAtIndexPaths:departures];
-                    });
+                    }];
 
                     [layout resetLiveSection];
 
@@ -816,10 +803,10 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
                 // Into the list without a movement, and out of sight, so the room comes down empty and
                 // the podcast arrives in it afterwards rather than riding down with it.
                 layout.itemArrivingOutOfSight = arrivals.anyObject;
-                applyWithoutAnimating(updated, ^{
+                [self replaceContent:updated withoutAnimatingChange:^{
                     @strongify(self);
                     [self.collectionView insertItemsAtIndexPaths:arrivals];
-                });
+                }];
 
             } completion:^{
                 @strongify(self);
@@ -831,6 +818,27 @@ static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
             }];
         }];
     }];
+}
+
+/**
+ Tells the grid about a change without moving anything, because a movement has already happened or is not wanted.
+
+ The grid is not reloaded. That would build every visible item again, which flickers in the middle of a movement.
+
+ Without the animator, AppKit first lays out what is pending and asks for podcasts at their old places. The
+ new content therefore takes its place inside the update, because any earlier that question ends the app.
+
+ @param content The content to show.
+ @param change  Names the places that left, arrived or moved.
+ */
+- (void)replaceContent:(LWChannelGridContent *)content withoutAnimatingChange:(void (^)(void))change {
+    @weakify(self);
+    [self.collectionView performBatchUpdates:^{
+        @strongify(self);
+        self.content = content;
+        change();
+    } completionHandler:nil];
+    [self updateHeaderViews];
 }
 
 // Anything asked of an item the moment its list was replaced finds no view yet, because the grid builds
