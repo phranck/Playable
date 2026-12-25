@@ -7,6 +7,7 @@
 
 #include "book.h"
 #include <plutovg.h>
+#include <string.h>
 
 /** Upper limit of color stops in one gradient. */
 #define MAX_STOPS 12
@@ -121,8 +122,33 @@ void edge_strip(target *t, const picture *image, float offset, float width, floa
 
 /** Pixel columns or rows whose centers lie between two positions, cut to a limit. */
 void pixel_range(float from, float size, float scale, int limit, int *first, int *last);
-/** Puts a premultiplied color with components of 0 to 255 over a pixel. */
-void blend(uint32_t *d, float r, float g, float b, float a);
+/** Opacity of 0 to 255 below which a color leaves no trace. */
+#define CLEAR 0.25F
+
+/** The four components of a premultiplied color, 0 to 255 in the order of memory: blue, green, red, opacity. */
+typedef float premul __attribute__((ext_vector_type(4)));
+/** The same as bytes. */
+typedef uint8_t bytes __attribute__((ext_vector_type(4)));
+
+/** Reads a pixel. */
+static inline premul load(const void *pixel) {
+    bytes v;
+    memcpy(&v, pixel, sizeof v);
+    return __builtin_convertvector(v, premul);
+}
+
+/** Writes a pixel, rounded. */
+static inline void store(void *pixel, premul c) {
+    const bytes v = __builtin_convertvector(c + 0.5F, bytes);
+    memcpy(pixel, &v, sizeof v);
+}
+
+/** Puts a premultiplied color over a pixel. Every pixel passes here, so it is compiled in place. */
+static inline void blend(uint32_t *d, premul c) {
+    if (c.w >= CLEAR) {
+        store(d, c + load(d) * (1.0F - c.w / 255.0F));
+    }
+}
 
 /** A loaded font. */
 typedef struct font font;

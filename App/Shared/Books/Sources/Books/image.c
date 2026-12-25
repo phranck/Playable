@@ -26,6 +26,19 @@ static uint8_t *at(const plutovg_surface_t *s, int x, int y) {
     return &plutovg_surface_get_data(s)[(size_t)y * (size_t)plutovg_surface_get_stride(s) + (size_t)x * 4U];
 }
 
+/** An image ready for reading many pixels. */
+typedef struct {
+    const uint8_t *px;
+    int w, h;
+    size_t row; /**< Bytes from one row to the next. */
+} view;
+
+/** Looks at an image. */
+static view view_of(const plutovg_surface_t *s) {
+    return (view){plutovg_surface_get_data(s), plutovg_surface_get_width(s), plutovg_surface_get_height(s),
+                  (size_t)plutovg_surface_get_stride(s)};
+}
+
 /** The same image with half the width and height. */
 static plutovg_surface_t *halved(const plutovg_surface_t *s) {
     const int w = plutovg_surface_get_width(s) / 2;
@@ -110,40 +123,38 @@ static plutovg_surface_t *scaled(const picture *p, int w, int h, cut c) {
     // Only the rows the part needs are reduced to its width
     const int y0 = (int)fmaxf(0.0F, floorf(top + (float)c.y * ratio - ratio - 2.0F));
     const int y1 = (int)fminf((float)sh, ceilf(top + (float)(c.y + c.h) * ratio + ratio + 2.0F));
-    const int row = c.w * 4;
-    float *mid = y1 > y0 ? malloc((size_t)row * (size_t)(y1 - y0) * sizeof *mid) : NULL;
+    const size_t row = (size_t)c.w;
+    premul *mid = y1 > y0 ? malloc(row * (size_t)(y1 - y0) * sizeof *mid) : NULL;
     plutovg_surface_t *out = plutovg_surface_create(c.w, c.h);
     if (mid == NULL || out == NULL) {
         free(mid);
         plutovg_surface_destroy(out);
         return NULL;
     }
+    const view from = view_of(s);
     float part[MAX_SHARES];
     int first = 0;
     for (int x = 0; x < c.w; x++) {
         const int n = shares(sw, left, ratio, c.x + x, part, &first);
         for (int y = y0; y < y1; y++) {
-            const uint8_t *px = at(s, first, y);
-            float *d = &mid[(size_t)(y - y0) * (size_t)row + (size_t)x * 4U];
-            for (int k = 0; k < 4; k++) {
-                float sum = 0.0F;
-                for (int i = 0; i < n; i++) {
-                    sum += part[i] * (float)px[i * 4 + k];
-                }
-                d[k] = sum;
+            const uint8_t *px = &from.px[(size_t)y * from.row + (size_t)first * 4U];
+            premul sum = 0.0F;
+            for (int i = 0; i < n; i++) {
+                sum += part[i] * load(&px[i * 4]);
             }
+            mid[(size_t)(y - y0) * row + (size_t)x] = sum;
         }
     }
     for (int y = 0; y < c.h; y++) {
         const int n = shares(sh, top, ratio, c.y + y, part, &first);
-        const float *m = &mid[(size_t)(first - y0) * (size_t)row];
+        const premul *m = &mid[(size_t)(first - y0) * row];
         uint8_t *d = at(out, 0, y);
-        for (int x = 0; x < row; x++) {
-            float sum = 0.5F;
+        for (size_t x = 0U; x < row; x++) {
+            premul sum = 0.0F;
             for (int i = 0; i < n; i++) {
-                sum += part[i] * m[i * row + x];
+                sum += part[i] * m[(size_t)i * row + x];
             }
-            d[x] = (uint8_t)fminf(sum, 255.0F);
+            store(&d[x * 4U], sum);
         }
     }
     free(mid);
@@ -151,41 +162,24 @@ static plutovg_surface_t *scaled(const picture *p, int w, int h, cut c) {
 }
 
 /** Blend of the four pixels around a position with an opacity. Outside of the image its edge continues, or it repeats. */
-static uint32_t between(const plutovg_surface_t *s, float x, float y, float opacity, bool repeats) {
-    const int w = plutovg_surface_get_width(s);
-    const int h = plutovg_surface_get_height(s);
-    const float px = repeats ? x - 0.5F + (x < 0.5F ? (float)w : 0.0F) : fmaxf(0.0F, fminf(x - 0.5F, (float)(w - 1)));
-    const float py = repeats ? y - 0.5F + (y < 0.5F ? (float)h : 0.0F) : fmaxf(0.0F, fminf(y - 0.5F, (float)(h - 1)));
-    const int ix = (int)px < w ? (int)px : w - 1;
-    const int iy = (int)py < h ? (int)py : h - 1;
+static inline premul between(const view *s, float x, float y, float opacity, bool repeats) {
+    const float px = repeats ? x - 0.5F + (x < 0.5F ? (float)s->w : 0.0F) : fmaxf(0.0F, fminf(x - 0.5F, (float)(s->w - 1)));
+    const float py = repeats ? y - 0.5F + (y < 0.5F ? (float)s->h : 0.0F) : fmaxf(0.0F, fminf(y - 0.5F, (float)(s->h - 1)));
+    const int ix = (int)px < s->w ? (int)px : s->w - 1;
+    const int iy = (int)py < s->h ? (int)py : s->h - 1;
     const float fx = px - (float)ix;
     const float fy = py - (float)iy;
-    const int nx = ix + 1 < w ? ix + 1 : repeats ? 0 : ix;
-    const int ny = iy + 1 < h ? iy + 1 : repeats ? 0 : iy;
-    const uint8_t *a = at(s, ix, iy);
-    const uint8_t *b = at(s, nx, iy);
-    const uint8_t *c = at(s, ix, ny);
-    const uint8_t *d = at(s, nx, ny);
-    uint32_t v = 0U;
-    for (int k = 3; k >= 0; k--) {
-        const float up = (float)a[k] + ((float)b[k] - (float)a[k]) * fx;
-        const float down = (float)c[k] + ((float)d[k] - (float)c[k]) * fx;
-        v = v << 8U | (uint32_t)((up + (down - up) * fy) * opacity + 0.5F);
-    }
-    return v;
+    const int nx = ix + 1 < s->w ? ix + 1 : repeats ? 0 : ix;
+    const int ny = iy + 1 < s->h ? iy + 1 : repeats ? 0 : iy;
+    const uint8_t *upper = &s->px[(size_t)iy * s->row];
+    const uint8_t *lower = &s->px[(size_t)ny * s->row];
+    const premul up = load(&upper[ix * 4]) + (load(&upper[nx * 4]) - load(&upper[ix * 4])) * fx;
+    const premul down = load(&lower[ix * 4]) + (load(&lower[nx * 4]) - load(&lower[ix * 4])) * fx;
+    return (up + (down - up) * fy) * opacity;
 }
 
-/** Puts a premultiplied pixel, weakened by an opacity, over a pixel of the target. */
-static void put(target *t, int x, int y, uint32_t v, float opacity) {
-    blend(&t->px[(size_t)y * (size_t)t->pw + (size_t)x], (float)((v >> 16U) & 255U) * opacity,
-          (float)((v >> 8U) & 255U) * opacity, (float)(v & 255U) * opacity, (float)(v >> 24U) * opacity);
-}
-
-/** Reads a pixel. */
-static uint32_t pixel(const plutovg_surface_t *s, int x, int y) {
-    const uint8_t *p = at(s, x, y);
-    return (uint32_t)p[3] << 24U | (uint32_t)p[2] << 16U | (uint32_t)p[1] << 8U | (uint32_t)p[0];
-}
+/** Address of a pixel of the target. */
+static inline uint32_t *spot(target *t, int x, int y) { return &t->px[(size_t)y * (size_t)t->pw + (size_t)x]; }
 
 void fill_image(target *t, const picture *image, book_rect r, float opacity) {
     const int w = (int)ceilf(r.w * t->scale);
@@ -206,13 +200,14 @@ void fill_image(target *t, const picture *image, book_rect r, float opacity) {
         plutovg_matrix_map_rect(&m, &box, &out);
         pixel_range(out.x - 1.0F, out.w + 2.0F, 1.0F, t->pw, &x0, &x1);
         pixel_range(out.y - 1.0F, out.h + 2.0F, 1.0F, t->ph, &y0, &y1);
+        const view from = view_of(fit);
         for (int y = y0; y < y1; y++) {
             uint32_t *d = (uint32_t *)(void *)at(layer, 0, y);
             for (int x = x0; x < x1; x++) {
                 float u = 0.0F;
                 float v = 0.0F;
                 plutovg_matrix_map(&back, (float)x + 0.5F, (float)y + 0.5F, &u, &v);
-                d[x] = between(fit, (u - r.x) / r.w * (float)w, (v - r.y) / r.h * (float)h, opacity, false);
+                store(&d[x], between(&from, (u - r.x) / r.w * (float)w, (v - r.y) / r.h * (float)h, opacity, false));
             }
         }
         plutovg_canvas_set_texture(t->canvas, layer, PLUTOVG_TEXTURE_TYPE_PLAIN, 1.0F, &back);
@@ -240,7 +235,7 @@ void place_image(target *t, const picture *image, book_rect r, float opacity, fl
         const float along = (((float)y + 0.5F) / t->scale - clear) / (full - clear);
         const float o = opacity * fmaxf(0.0F, fminf(1.0F, along));
         for (int x = x0; x < x1; x++) {
-            put(t, x, y, pixel(fit, x - x0, y - y0), o);
+            blend(spot(t, x, y), load(at(fit, x - x0, y - y0)) * o);
         }
     }
     plutovg_surface_destroy(fit);
@@ -253,26 +248,16 @@ void fill_texture(target *t, const picture *image, book_rect r, book_rect tile) 
     int y1 = 0;
     pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
     pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
-    const plutovg_surface_t *s = image->level[0];
-    const float w = (float)plutovg_surface_get_width(s);
-    const float h = (float)plutovg_surface_get_height(s);
+    const view s = view_of(image->level[0]);
+    const float w = (float)s.w;
+    const float h = (float)s.h;
     for (int y = y0; y < y1; y++) {
         const float v = (((float)y + 0.5F) / t->scale - tile.y) / tile.h;
         for (int x = x0; x < x1; x++) {
             const float u = (((float)x + 0.5F) / t->scale - tile.x) / tile.w;
-            put(t, x, y, between(s, (u - floorf(u)) * w, (v - floorf(v)) * h, 1.0F, true), 1.0F);
+            blend(spot(t, x, y), between(&s, (u - floorf(u)) * w, (v - floorf(v)) * h, 1.0F, true));
         }
     }
-}
-
-/** Scales a pixel of the target by an alpha of 0 to 255. */
-static void fade_pixel(uint32_t *d, uint32_t alpha) {
-    const float k = (float)alpha / 255.0F;
-    uint32_t v = 0U;
-    for (uint32_t shift = 0U; shift < 32U; shift += 8U) {
-        v |= (uint32_t)((float)((*d >> shift) & 255U) * k + 0.5F) << shift;
-    }
-    *d = v;
 }
 
 void edge_strip(target *t, const picture *image, float offset, float width, float height, bool bottom, bool mask) {
@@ -283,11 +268,12 @@ void edge_strip(target *t, const picture *image, float offset, float width, floa
     const int top = bottom ? t->ph - h : 0;
     for (int y = 0; fit != NULL && y < h; y++) {
         for (int x = 0; top + y >= 0 && top + y < t->ph && x < t->pw; x++) {
-            const uint32_t v = pixel(fit, ((x - shift) % w + w) % w, y);
+            const premul v = load(at(fit, ((x - shift) % w + w) % w, y));
+            uint32_t *d = spot(t, x, top + y);
             if (mask) {
-                fade_pixel(&t->px[(size_t)(top + y) * (size_t)t->pw + (size_t)x], v >> 24U);
+                store(d, load(d) * (v.w / 255.0F));
             } else {
-                put(t, x, top + y, v, 1.0F);
+                blend(d, v);
             }
         }
     }

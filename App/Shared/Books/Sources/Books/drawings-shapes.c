@@ -196,9 +196,11 @@ void thread_sewn(sheet *s) {
 void halftone(sheet *s) {
     const double g = s->front ? any(s, 12.0, 20.0) : any(s, 7.0, 11.0);
     const double w = s->front ? any(s, -0.5, 0.5) : 0.0;
-    int i = 0;
-    for (double y = 0.0; y < s->h + g; y += g * 0.866, i++) {
-        for (double x = i % 2 * g / 2.0; x < s->w + g; x += g) {
+    // From right to left, because PlutoVG searches every row of pixels from the left
+    for (int column = (int)ceil(s->w / g); column >= 0; column--) {
+        for (int row = 0; row * g * 0.866 < s->h + g; row++) {
+            const double x = (column + row % 2 / 2.0) * g;
+            const double y = row * g * 0.866;
             const double q = s->front ? ((x - s->w / 2.0) * sine(w) + (y - s->h / 2.0) * cosine(w)) / s->h + 0.55 : y / s->h;
             if (q > 0.12) {
                 circle(s->path[0], x, y, g * 0.56 * power_0_8(fmin(1.0, q)));

@@ -7,10 +7,8 @@
 #include <math.h>
 #include <string.h>
 
-/** Premultiplied color, components 0 to 255. */
-typedef struct {
-    float r, g, b, a;
-} premul;
+/** Columns whose colors are computed together. */
+#define BLOCK 64
 
 color rgb(uint32_t hex, float alpha) {
     color c = {(float)((hex >> 16U) & 255U) / 255.0F, (float)((hex >> 8U) & 255U) / 255.0F, (float)(hex & 255U) / 255.0F,
@@ -80,48 +78,45 @@ void target_close(target *t) {
 }
 
 /** Premultiplies a color for blending. */
-static premul weight(color c) {
-    premul p = {c.r * c.a * 255.0F, c.g * c.a * 255.0F, c.b * c.a * 255.0F, c.a * 255.0F};
-    return p;
-}
-
-void blend(uint32_t *d, float r, float g, float b, float a) {
-    if (a < 0.25F) {
-        return;
-    }
-    const uint32_t v = *d;
-    const float k = 1.0F - a / 255.0F;
-    *d = ((uint32_t)(a + (float)(v >> 24U) * k + 0.5F) << 24U) |
-         ((uint32_t)(r + (float)((v >> 16U) & 255U) * k + 0.5F) << 16U) |
-         ((uint32_t)(g + (float)((v >> 8U) & 255U) * k + 0.5F) << 8U) | (uint32_t)(b + (float)(v & 255U) * k + 0.5F);
-}
+static premul weight(color c) { return (premul){c.b, c.g, c.r, 1.0F} * (c.a * 255.0F); }
 
 /** Puts a premultiplied color over the pixel at a place. */
 static inline void put(target *t, int x, int y, premul c) {
-    blend(&t->px[(size_t)y * (size_t)t->pw + (size_t)x], c.r, c.g, c.b, c.a);
+    blend(&t->px[(size_t)y * (size_t)t->pw + (size_t)x], c);
+}
+
+/** A gradient whose colors are ready for blending. */
+typedef struct {
+    float at[MAX_STOPS];
+    premul c[MAX_STOPS];
+    int count;
+    float period; /**< Length after which it repeats, or 0. */
+} blended;
+
+/** Prepares a gradient, so that its colors are premultiplied only once. */
+static blended prepared(const gradient *g) {
+    blended p = {.count = g->count, .period = g->repeats ? g->s[g->count - 1].at : 0.0F};
+    for (int i = 0; i < g->count; i++) {
+        p.at[i] = g->s[i].at;
+        p.c[i] = weight(g->s[i].c);
+    }
+    return p;
 }
 
 /** Color of a gradient at a position. */
-static premul sample(const gradient *g, float at) {
-    const stop *s = g->s;
-    const int n = g->count;
-    if (g->repeats) {
-        const float period = s[n - 1].at;
-        at -= floorf(at / period) * period;
+static inline premul sample(const blended *g, float at) {
+    if (g->period > 0.0F) {
+        at -= floorf(at / g->period) * g->period;
     }
-    if (at <= s[0].at) {
-        return weight(s[0].c);
+    if (at <= g->at[0]) {
+        return g->c[0];
     }
-    for (int i = 1; i < n; i++) {
-        if (at < s[i].at) {
-            const premul a = weight(s[i - 1].c);
-            const premul b = weight(s[i].c);
-            const float f = (at - s[i - 1].at) / (s[i].at - s[i - 1].at);
-            const premul p = {a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f};
-            return p;
+    for (int i = 1; i < g->count; i++) {
+        if (at < g->at[i]) {
+            return g->c[i - 1] + (g->c[i] - g->c[i - 1]) * ((at - g->at[i - 1]) / (g->at[i] - g->at[i - 1]));
         }
     }
-    return weight(s[n - 1].c);
+    return g->c[g->count - 1];
 }
 
 void pixel_range(float from, float size, float scale, int limit, int *first, int *last) {
@@ -193,21 +188,28 @@ void fill_linear(target *t, book_rect r, float degrees, const gradient *g) {
     const float dx = straight ? roundf(si) : si;
     const float dy = straight ? roundf(co) : co;
     const float base = linear_length(r, degrees) / 2.0F - (r.x + r.w / 2.0F) * dx - (r.y + r.h / 2.0F) * dy;
+    const blended ready = prepared(g);
     if (straight && fabsf(dx) > 0.5F) {
         // Every row is the same, so each column needs its color only once
-        for (int x = x0; x < x1; x++) {
-            const premul c = sample(g, base + ((float)x + 0.5F) / t->scale * dx);
-            for (int y = y0; c.a >= 0.25F && y < y1; y++) {
-                put(t, x, y, c);
+        premul row[BLOCK];
+        for (int left = x0; left < x1; left += BLOCK) {
+            const int n = x1 - left < BLOCK ? x1 - left : BLOCK;
+            for (int i = 0; i < n; i++) {
+                row[i] = sample(&ready, base + ((float)(left + i) + 0.5F) / t->scale * dx);
+            }
+            for (int y = y0; y < y1; y++) {
+                for (int i = 0; i < n; i++) {
+                    put(t, left + i, y, row[i]);
+                }
             }
         }
         return;
     }
     for (int y = y0; y < y1; y++) {
         const float along = base + ((float)y + 0.5F) / t->scale * dy;
-        const premul c = sample(g, along);
-        for (int x = x0; x < x1; x++) {
-            put(t, x, y, straight ? c : sample(g, along + ((float)x + 0.5F) / t->scale * dx));
+        const premul c = sample(&ready, along);
+        for (int x = x0; x < x1 && !(straight && c.w < CLEAR); x++) {
+            put(t, x, y, straight ? c : sample(&ready, along + ((float)x + 0.5F) / t->scale * dx));
         }
     }
 }
@@ -220,6 +222,7 @@ void fill_tiles(target *t, book_rect r, const tile *k, const gradient *g) {
     pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
     pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
     const float reach = g->s[g->count - 1].at;
+    const blended ready = prepared(g);
     for (int y = y0; y < y1; y++) {
         float v = ((float)y + 0.5F) / t->scale - r.y - k->y;
         v = (v - floorf(v / k->h) * k->h - k->h * k->middle) * (k->stretched ? k->w / k->h : 1.0F);
@@ -228,7 +231,7 @@ void fill_tiles(target *t, book_rect r, const tile *k, const gradient *g) {
             u -= floorf(u / k->w) * k->w + k->w / 2.0F;
             const float d = u * u + v * v;
             if (d < reach * reach) {
-                put(t, x, y, sample(g, sqrtf(d)));
+                put(t, x, y, sample(&ready, sqrtf(d)));
             }
         }
     }
@@ -273,27 +276,40 @@ void fill_shadow(target *t, book_rect r, float radius, float degrees, float blur
     }
 }
 
-/** Marks along one side of a dotted or dashed frame, spread evenly between both ends. */
-static void marks(plutovg_canvas_t *c, float x, float y, float dx, float dy, float length, float width, bool dotted) {
-    const float unit = dotted ? width : 2.0F * width;
-    if (length < unit) {
+/**
+ * Length of the dashes of a line. The gaps are as long.
+ * @param length what lies between the two ends
+ */
+static float dash_length(float length, float width, bool dotted) {
+    return dotted ? width : fminf(3.0F * width, fmaxf(width, length / 3.0F));
+}
+
+/** A dotted or dashed line from edge to edge. Both ends are marked, and the dashes between them lie evenly. */
+static void dashes(plutovg_canvas_t *c, float x, float y, bool across, float length, float width, bool dotted) {
+    const float room = length - 2.0F * width;
+    const float dash = dash_length(room, width, dotted);
+    if (room <= 0.0F) {
         return;
     }
-    const int gaps = (int)fmaxf(1.0F, roundf((length - unit) / (dotted ? 2.0F * unit : 1.5F * unit)));
-    const float pitch = (length - unit) / (float)gaps;
-    for (int i = 0; i <= gaps; i++) {
-        const float at = (float)i * pitch;
-        if (dotted) {
-            plutovg_canvas_circle(c, x + dx * at + width / 2.0F, y + dy * at + width / 2.0F, width / 2.0F);
-        } else {
-            plutovg_canvas_rect(c, x + dx * at, y + dy * at, dx > 0.0F ? unit : width, dy > 0.0F ? unit : width);
+    const float rest = room - floorf(room / dash) * dash;
+    // An odd number of dashes and gaps begins with a gap, an even one with half a dash
+    const bool odd = (int)(room / dash) % 2 == 1;
+    const float first = width + (odd ? dash + rest / 2.0F : (dash + rest) / 2.0F);
+    const float skip = odd ? 0.0F : dash;
+    plutovg_canvas_rect(c, x, y, width, width);
+    plutovg_canvas_rect(c, across ? x + length - width : x, across ? y : y + length - width, width, width);
+    for (float at = first + skip - 2.0F * dash; at < width + room; at += 2.0F * dash) {
+        const float from = fmaxf(at, width);
+        const float size = fminf(at + dash, width + room) - from;
+        if (size > 0.0F) {
+            plutovg_canvas_rect(c, across ? x + from : x, across ? y : y + from, across ? size : width, across ? width : size);
         }
     }
 }
 
 void rule_line(target *t, float x, float y, float length, float width, line_style style, color c) {
     if (style == LINE_DOTTED || style == LINE_DASHED) {
-        marks(t->canvas, x, y, 1.0F, 0.0F, length, width, style == LINE_DOTTED);
+        dashes(t->canvas, x, y, true, length, width, style == LINE_DOTTED);
         pour(t, c);
     } else if (style == LINE_DOUBLE && width >= 2.0F) {
         fill(t, (book_rect){x, y, length, width / 3.0F}, c);
@@ -303,33 +319,54 @@ void rule_line(target *t, float x, float y, float length, float width, line_styl
     }
 }
 
-/** Marks along the round corners of a dotted or dashed frame. */
-static void corner_marks(plutovg_canvas_t *c, book_rect r, float radius, float width, bool dotted) {
-    const float unit = dotted ? width : 2.0F * width;
-    const float way = (radius - width / 2.0F) * (float)PI / 2.0F;
-    const int count = (int)(way / (dotted ? 2.0F * unit : 2.5F * unit));
-    for (int side = 0; side < 4; side++) {
-        const float cx = side == 0 || side == 3 ? r.x + r.w - radius : r.x + radius;
-        const float cy = side < 2 ? r.y + r.h - radius : r.y + radius;
-        for (int i = 1; i <= count; i++) {
-            const double a = PI / 2.0 * ((double)side + (double)i / (double)(count + 1));
-            const float co = (float)cosine(a);
-            const float si = (float)sine(a);
-            const float x = cx + (radius - width / 2.0F) * co;
-            const float y = cy + (radius - width / 2.0F) * si;
-            if (dotted) {
-                plutovg_canvas_circle(c, x, y, width / 2.0F);
-                continue;
-            }
-            const float ax = si * unit / 2.0F;
-            const float ay = -co * unit / 2.0F;
-            const float bx = co * width / 2.0F;
-            const float by = si * width / 2.0F;
-            plutovg_canvas_move_to(c, x - ax - bx, y - ay - by);
-            plutovg_canvas_line_to(c, x + ax - bx, y + ay - by);
-            plutovg_canvas_line_to(c, x + ax + bx, y + ay + by);
-            plutovg_canvas_line_to(c, x - ax + bx, y - ay + by);
-            plutovg_canvas_close_path(c);
+/** A dotted or dashed frame with round corners: one line all the way around, its dashes spread evenly. */
+static void dashes_around(target *t, book_rect r, float radius, float width, bool dotted, color c) {
+    const float in = width / 2.0F;
+    const float bend = radius - in;
+    const float way = 2.0F * (r.w + r.h - 4.0F * radius) + 2.0F * (float)PI * bend;
+    const float dash = dotted ? width : 3.0F * width;
+    const float pairs = fmaxf(2.0F, floorf(way / (2.0F * dash)));
+    const float pattern[] = {dash, way / pairs - dash};
+    plutovg_canvas_round_rect(t->canvas, r.x + in, r.y + in, r.w - width, r.h - width, bend, bend);
+    plutovg_canvas_set_dash(t->canvas, 0.0F, pattern, COUNT(pattern));
+    trace(t, width, c);
+    plutovg_canvas_set_dash(t->canvas, 0.0F, NULL, 0);
+}
+
+/** Moves a color towards white or black, as browsers shade the sides of a ridge. */
+static color shaded(color c, float by) {
+    const float most = fmaxf(c.r, fmaxf(c.g, c.b));
+    if (most <= 0.0F) {
+        return (color){0.33F, 0.33F, 0.33F, c.a};
+    }
+    const float k = fmaxf(0.0F, fminf(1.0F, most + by)) / most;
+    return (color){c.r * k, c.g * k, c.b * k, c.a};
+}
+
+/** A raised frame: light from the upper left on an outer and an inner half. */
+static void ridge(target *t, book_rect r, float width, color c) {
+    const float half = width / 2.0F;
+    const float step = 0.33F;
+    // A color too dark for a darker side gets two lighter ones instead
+    const bool black = c.r * c.r + c.g * c.g + c.b * c.b < 0.047F;
+    const color shade = shaded(c, black ? step : -step);
+    const color shine = shaded(black ? shade : c, step);
+    for (int i = 0; i < 2; i++) {
+        const book_rect o = grown(r, -half * (float)i);
+        plutovg_canvas_t *v = t->canvas;
+        for (int far = 0; far < 2; far++) {
+            const float x = far == 1 ? o.x + o.w : o.x;
+            const float y = far == 1 ? o.y + o.h : o.y;
+            const float in = far == 1 ? -half : half;
+            // Two sides that meet in this corner, cut slantwise at their other ends
+            plutovg_canvas_move_to(v, x, y);
+            plutovg_canvas_line_to(v, far == 1 ? o.x : o.x + o.w, y);
+            plutovg_canvas_line_to(v, far == 1 ? o.x + half : o.x + o.w - half, y + in);
+            plutovg_canvas_line_to(v, x + in, y + in);
+            plutovg_canvas_line_to(v, x + in, far == 1 ? o.y + half : o.y + o.h - half);
+            plutovg_canvas_line_to(v, x, far == 1 ? o.y : o.y + o.h);
+            plutovg_canvas_close_path(v);
+            pour(t, i == far ? shine : shade);
         }
     }
 }
@@ -348,14 +385,19 @@ void frame(target *t, book_rect r, float radius, float width, line_style style, 
     plutovg_canvas_t *v = t->canvas;
     const float k = fminf(radius, fminf(r.w, r.h) / 2.0F);
     const bool dotted = style == LINE_DOTTED;
+    if (style == LINE_RIDGE) {
+        ridge(t, r, width, c);
+        return;
+    }
+    if ((dotted || style == LINE_DASHED) && k > width / 2.0F) {
+        dashes_around(t, r, k, width, dotted, c);
+        return;
+    }
     if (dotted || style == LINE_DASHED) {
-        marks(v, r.x + k, r.y, 1.0F, 0.0F, r.w - 2.0F * k, width, dotted);
-        marks(v, r.x + k, r.y + r.h - width, 1.0F, 0.0F, r.w - 2.0F * k, width, dotted);
-        marks(v, r.x, r.y + k, 0.0F, 1.0F, r.h - 2.0F * k, width, dotted);
-        marks(v, r.x + r.w - width, r.y + k, 0.0F, 1.0F, r.h - 2.0F * k, width, dotted);
-        if (k > width) {
-            corner_marks(v, r, k, width, dotted);
-        }
+        dashes(v, r.x, r.y, true, r.w, width, dotted);
+        dashes(v, r.x, r.y + r.h - width, true, r.w, width, dotted);
+        dashes(v, r.x, r.y, false, r.h, width, dotted);
+        dashes(v, r.x + r.w - width, r.y, false, r.h, width, dotted);
         pour(t, c);
         return;
     }
@@ -369,13 +411,4 @@ void frame(target *t, book_rect r, float radius, float width, line_style style, 
     }
     pour(t, c);
     plutovg_canvas_set_fill_rule(v, PLUTOVG_FILL_RULE_NON_ZERO);
-    if (style == LINE_RIDGE) {
-        // The half turned away from the light lies darker
-        const float half = width / 2.0F;
-        const color s = dark(90);
-        fill(t, (book_rect){r.x, r.y + r.h - half, r.w, half}, s);
-        fill(t, (book_rect){r.x + r.w - half, r.y, half, r.h - half}, s);
-        fill(t, (book_rect){r.x + half, r.y + half, r.w - width, half}, s);
-        fill(t, (book_rect){r.x + half, r.y + width, half, r.h - 2.0F * width}, s);
-    }
 }

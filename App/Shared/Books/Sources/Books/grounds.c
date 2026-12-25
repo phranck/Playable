@@ -62,8 +62,8 @@ void paint_grain(target *t, material m) {
     } else if (m == RIBBED) {
         threads(t, whole(t), 0.0F, 10, 13, 3.0F);
     } else if (m == GRAINED) {
-        dots(t, (tile){2.0F, 3.0F, 7.0F, 5.0F, 0.5F, false}, 0.8F, 1.4F, light(31));
-        dots(t, (tile){0.0F, 0.0F, 5.0F, 7.0F, 0.5F, false}, 0.8F, 1.4F, dark(31));
+        dots(t, (tile){2.0F, 3.0F, 7.0F, 5.0F, 0.5F, true}, 0.8F, 1.4F, light(31));
+        dots(t, (tile){0.0F, 0.0F, 5.0F, 7.0F, 0.5F, true}, 0.8F, 1.4F, dark(31));
     }
 }
 
@@ -108,8 +108,8 @@ static void half_linen(target *t, const design *d, bool front) {
 static void leather(target *t, const design *d, bool front) {
     if (front) {
         static const line_style styles[] = {LINE_DOUBLE, LINE_SOLID, LINE_RIDGE, LINE_DOTTED};
-        dots(t, (tile){2.0F, 3.0F, 7.0F, d->q[3], 0.5F, false}, 1.0F, 1.6F, light(23));
-        dots(t, (tile){0.0F, 0.0F, d->q[3], 6.0F, 0.5F, false}, 1.0F, 1.6F, dark(23));
+        dots(t, (tile){2.0F, 3.0F, 7.0F, d->q[3], 0.5F, true}, 1.0F, 1.6F, light(23));
+        dots(t, (tile){0.0F, 0.0F, d->q[3], 6.0F, 0.5F, true}, 1.0F, 1.6F, dark(23));
         frame(t, (book_rect){40.0F, 13.0F, t->w - 53.0F, t->h - 26.0F}, 0.0F, 4.0F, styles[(int)d->q[4]],
               faded(d->foil, 0.72F * 0.7F));
         return;

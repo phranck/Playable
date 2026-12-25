@@ -215,7 +215,8 @@ void herringbone(sheet *s) {
     const double w = s->front ? any(s, 20.0, 40.0) : any(s, 12.0, 20.0);
     const double h = w * any(s, 0.7, 1.1);
     const double t = s->front ? any(s, 8.0, 14.0) : any(s, 6.0, 9.0);
-    for (int c = 0; c * w < s->w + w; c++) {
+    // From right to left, because PlutoVG searches every row of pixels from the left
+    for (int c = (int)ceil(s->w / w); c >= 0; c--) {
         for (double y = -h; y < s->h + h; y += t) {
             const double u = c % 2 == 1 ? y : y + h;
             const double v = c % 2 == 1 ? y + h : y;

@@ -12,6 +12,8 @@
 #define TEXT_SHOWN 4
 /** Line height of a title as a share of its size. */
 #define TITLE_LINE 1.06F
+/** No long word makes a title smaller than this. */
+#define TITLE_LEAST 13.0F
 /** Room between title and picture where the title stands upright. */
 #define UPRIGHT_GAP 20.0F
 
@@ -136,11 +138,17 @@ static const front FRONTS[BOOK_BINDINGS + 1] = {
                   .turn = -5, .rings = {{8, GROUND}, {11, FOIL}}},
 };
 
-/** Smallest size, share of the width and largest size of a title, on usual and on small fronts. */
-static const float SIZES[][2][3] = {
-    [USUAL] = {{26, 0.094F, 40}, {18, 0.086F, 28}},    [GRAND] = {{26, 0.12F, 54}, {26, 0.12F, 54}},
-    [FRAMED] = {{20, 0.09F, 40}, {17, 0.084F, 26}},    [ON_LABEL] = {{18, 0.074F, 32}, {18, 0.074F, 32}},
-    [ON_TAG] = {{19, 0.07F, 29}, {18, 0.086F, 28}},    [UPRIGHT] = {{34, 0.13F, 58}, {18, 0.086F, 28}},
+/**
+ * Smallest size, share of the width and largest size of a title, on usual and on small fronts. The fourth number
+ * is a share of the width too: divided by the characters of the longest word it is the most a title may have.
+ */
+static const float SIZES[][2][4] = {
+    [USUAL] = {{26, 0.094F, 40, 1.18F}, {18, 0.086F, 28, 1.12F}},
+    [GRAND] = {{26, 0.12F, 54, 1.22F}, {26, 0.12F, 54, 1.22F}},
+    [FRAMED] = {{20, 0.09F, 40, 0.90F}, {17, 0.084F, 26, 0.84F}},
+    [ON_LABEL] = {{18, 0.074F, 32, 0.84F}, {18, 0.074F, 32, 0.84F}},
+    [ON_TAG] = {{19, 0.07F, 29, 0.84F}, {18, 0.086F, 28, 1.12F}},
+    [UPRIGHT] = {{34, 0.13F, 58, 0}, {18, 0.086F, 28, 1.12F}},
 };
 
 /** Room inside a label: top, right, bottom, left. */
@@ -155,8 +163,7 @@ bool is_centered(const design *d) { return FRONTS[d->binding].centered; }
 
 /** Lettering of the title in a size. */
 static lettering title_lettering(const design *d, float size) {
-    const float spacing = d->binding == COLOR_FIELDS ? -1.6F : d->binding == PINSTRIPES ? -1.4F : d->spacing;
-    return (lettering){asset_font(d->face), size, spacing};
+    return (lettering){asset_font(d->face), size, d->spacing};
 }
 
 /** Room inside the margins of a front. */
@@ -191,19 +198,23 @@ static void insets_of(const design *d, bool small, float out[4]) {
     if (small && (d->binding == LEATHER || d->binding == WAVES || d->binding == RAYS)) {
         out[1] = 14.0F;
         out[3] = 14.0F;
-    } else if (!small && (d->binding == COLOR_FIELDS || d->binding == DOTS)) {
+    } else if (d->binding == COLOR_FIELDS || d->binding == DOTS) {
         out[1] = d->binding == DOTS ? 30.0F : 24.0F;
-    } else if (!small && (d->binding == STAVES || d->binding == HALFTONE)) {
+    } else if (d->binding == STAVES || d->binding == HALFTONE) {
         out[1] = 26.0F;
     }
 }
 
-/** Number of characters of a text. */
-static int count_chars(const char *text) {
+/** Counts the characters of a text and those of its longest word. */
+static int count_chars(const char *text, int *longest) {
     const size_t length = strlen(text);
     int n = 0;
+    int word = 0;
+    *longest = 1;
     for (size_t at = 0U; at < length; n++) {
-        (void)next_char(text, length, &at);
+        const int c = next_char(text, length, &at);
+        word = c == ' ' || c == '-' ? 0 : word + 1;
+        *longest = word > *longest ? word : *longest;
     }
     return n;
 }
@@ -330,7 +341,8 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     const front *f = &FRONTS[d->binding];
     const bool small = h <= SMALL_FRONT;
     const float *size = SIZES[f->size][small ? 1 : 0];
-    const int chars = count_chars(d->title);
+    int longest = 1;
+    const int chars = count_chars(d->title, &longest);
     arrangement a;
     memset(&a, 0, sizeof a);
     float in[4];
@@ -339,7 +351,9 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     a.title_lines = 9;
     a.title_w = fmaxf(a.area.w - in[1] - in[3], 1.0F);
     a.size = fmaxf(size[0], fminf(size[1] * w, size[2])) * (chars > 24 ? 0.68F : chars > 14 ? 0.84F : 1.0F);
-    for (int i = 0; i < 30 && a.size > 13.0F; i++) {
+    const float most = size[3] > 0.0F ? size[3] * w / (float)longest : 1.4F * h / fmaxf((float)chars, 1.0F);
+    a.size = fminf(a.size, fmaxf(most, TITLE_LEAST));
+    for (int i = 0; i < 30 && a.size > TITLE_LEAST; i++) {
         const lettering l = title_lettering(d, a.size);
         if (f->size == UPRIGHT ? text_width(&l, d->title, strlen(d->title)) <= 0.78F * h
                                : widest_word(&l, d->title) <= a.title_w - 3.0F) {
@@ -371,7 +385,7 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     column c = measure(d, &a, small, in, actions, shown);
     const float frame = d->binding == PAPER_BAND ? (small ? 26.0F : 38.0F) : 0.0F;
     // First picture and title give way in turn, as designed. What is still too high after that loses lines
-    for (int i = 0; i < 80 && column_height(&c) + frame > a.area.h; i++) {
+    for (int i = 0; i < 80 && column_height(&c) + frame > a.area.h + 1.0F; i++) {
         const bool shrinks = f->place < NO_PICTURE && a.picture.h > 24.0F;
         if (shrinks && (i % 3 < 2 || (i >= 16 && shown < 2.0F * TEXT_LINE))) {
             a.picture.h *= 0.93F;
@@ -543,7 +557,11 @@ void paint_words_and_picture(target *t, const design *d, const arrangement *a) {
         fill(t, (book_rect){0.0F, y, t->w, a->band}, rgb(d->label, 1.0F));
     }
     if (a->text.h > 0.0F && (f->label == MASTHEAD || f->label == CLOTH)) {
-        fill(t, grown(a->text, 7.0F), d->ground);
+        // The ground is as wide as the words
+        const lettering words = text_lettering();
+        const float wide = fminf(text_width(&words, d->text, strlen(d->text)), a->text.w);
+        fill(t, (book_rect){a->text.x + (a->text.w - wide) / 2.0F - 7.0F, a->text.y - 7.0F, wide + 14.0F, a->text.h + 14.0F},
+             d->ground);
     }
     const lettering l = title_lettering(d, a->size);
     const float high = TITLE_LINE * a->size;
