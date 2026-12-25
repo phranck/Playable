@@ -1826,6 +1826,21 @@ static NSString *const LWOtherStagingBundle = @"work.layered.playable-ios.stagin
     XCTAssertEqualObjects([self sectionsAt:now], (@[@[], @[@"date", @"event", @"plain", @"text"], @[], @[@"broken", @"null", @"number"]]));
 }
 
+/// The server writes null into fields nobody filled in. Whoever asks for a text must never be handed anything else.
+- (void)testAFieldWithoutATextReadsAsNone {
+    for (id value in @[NSNull.null, @5]) {
+        PFObject *object = [self podcast:@"Show" state:@"offline" followers:1];
+        for (NSString *field in @[LWChannelFieldName, LWChannelFieldCreator, LWChannelFieldEmail, LWChannelFieldDescription, LWChannelFieldTwitterUsername]) object[field] = value;
+        LWChannel *channel = [LWChannel channelWithObject:object];
+        XCTAssertNil(channel.name);
+        XCTAssertNil(channel.creator);
+        XCTAssertNil(channel.email);
+        XCTAssertNil(channel.channelDescription);
+        XCTAssertNil(channel.twitterUsername);
+        XCTAssertNil(channel.twitterURL);
+    }
+}
+
 /// The leader has been silent for years while another registration of the same podcast was on air last week.
 - (void)testCardIsAsRecentAsItsLatestRegistration {
     NSDate *now = NSDate.date;
