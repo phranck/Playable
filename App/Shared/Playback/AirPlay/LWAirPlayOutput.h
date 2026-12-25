@@ -65,6 +65,9 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  */
 @property (nonatomic, assign) float volume;
 
+/// Scales the samples and leaves every speaker's volume alone, from 0 to 1. For a fade. Set it from any thread.
+@property (atomic, assign) float loudness;
+
 /// Last known member levels and their mean, on the same amplitude scale as `volume`.
 @property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
 @property (nonatomic, readonly, nullable) NSNumber *groupVolume;

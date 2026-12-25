@@ -75,4 +75,32 @@
     XCTAssertEqualWithAccuracy(self.player.airPlaySpeakerVolumes[@"kitchen"].floatValue, 0.9f, 0.001);
 }
 
+- (void)testLoudnessFadesTheSoundAndMovesNoVolume {
+    let player = LWQuietPlayer.new;
+    player.localVolume = 0.5F;
+    [player setupPlayerWithChannel:LWQuietPodcast(@"a")];
+    player.loudness = 0.5F;
+    XCTAssertEqualWithAccuracy(player.lastStream.volume, 0.25F, 0.001);
+    XCTAssertEqualWithAccuracy(player.localVolume, 0.5F, 0.001);
+
+    [player setAirPlayReceivers:@[LWQuietSpeaker(@"s", @"Kitchen")] completionHandler:nil];
+    XCTAssertEqualWithAccuracy(player.output.loudness, 0.5F, 0.001, @"A speaker that joins fades along");
+    player.loudness = 1;
+    XCTAssertEqualWithAccuracy(player.output.loudness, 1, 0.001);
+    XCTAssertEqualWithAccuracy(player.output.volume, 0.5F, 0.001);
+}
+
+- (void)testSpeakersGetQuieterSamples {
+    let format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16 sampleRate:44100 channels:2 interleaved:YES];
+    let buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:2];
+    buffer.frameLength = 2;
+    int16_t *samples = buffer.int16ChannelData[0];
+    samples[0] = 1000; samples[1] = -1000; samples[2] = INT16_MAX; samples[3] = INT16_MIN;
+    [LWAirPlayOutput scaleBuffer:buffer by:0.5F];
+    XCTAssertEqual(samples[0], 500);
+    XCTAssertEqual(samples[1], -500);
+    XCTAssertEqual(samples[2], INT16_MAX / 2);
+    XCTAssertEqual(samples[3], INT16_MIN / 2);
+}
+
 @end

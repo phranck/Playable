@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nonatomic, readonly) NSTimeInterval elapsed;
 /// Local mixer gain independent of any receiver levels.
 @property (nonatomic) float localVolume;
+/// How loud everything is compared with the chosen volumes, from 0 to 1. It fades the sound without moving a volume.
+@property (nonatomic) float loudness;
 
 /// Closes the connection while retaining the channel and its clock reading.
 - (void)pause;

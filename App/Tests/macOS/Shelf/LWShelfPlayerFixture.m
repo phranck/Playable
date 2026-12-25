@@ -8,13 +8,14 @@
 
 @interface LWQuietChannel : LWChannel
 @property (nonatomic, copy) NSString *identifier;
+@property (nonatomic) BOOL isOver;
 @end
 
 @implementation LWQuietChannel
 - (NSString *)channelId { return self.identifier; }
 - (NSString *)name { return self.identifier; }
 - (NSString *)creator { return @""; }
-- (LWChannelState)state { return LWChannelStateLive; }
+- (LWChannelState)state { return self.isOver ? LWChannelStateOffline : LWChannelStateLive; }
 - (NSURL *)streamURL { return [NSURL URLWithString:@"https://example.invalid/live.mp3"]; }
 - (NSURL *)feedURL { return nil; }
 - (NSURL *)coverartURL { return nil; }
@@ -119,6 +120,8 @@ LWChannel *LWQuietPodcast(NSString *identifier) {
     channel.identifier = identifier;
     return channel;
 }
+
+void LWQuietEnd(LWChannel *podcast) { ((LWQuietChannel *)podcast).isOver = YES; }
 
 LWAirPlayReceiver *LWQuietSpeaker(NSString *identifier, NSString *name) {
     return [[LWAirPlayReceiver alloc] initWithIdentifier:identifier name:name host:@"speaker.invalid" port:7000

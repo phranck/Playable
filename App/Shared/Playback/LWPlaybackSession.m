@@ -36,6 +36,7 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     if (!self) return nil;
     _status = LWPlayerStatusUndefined;
     _localVolume = 1;
+    _loudness = 1;
     _spectrumWatchers = NSMutableDictionary.new;
     return self;
 }
@@ -80,7 +81,7 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     let stream = [self streamForURL:url];
     self.stream = stream;
     _localVolume = MIN(MAX([self initialLocalVolumeForChannel:channel], 0), 1);
-    stream.volume = self.localVolume;
+    stream.volume = self.localVolume * self.loudness;
     @weakify(self);
     @weakify(stream);
     stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
@@ -172,8 +173,13 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 - (void)setLocalVolume:(float)localVolume {
     _localVolume = MIN(MAX(localVolume, 0), 1);
-    self.stream.volume = _localVolume;
+    self.stream.volume = _localVolume * _loudness;
     [self publishPlayback];
+}
+
+- (void)setLoudness:(float)loudness {
+    _loudness = MIN(MAX(loudness, 0), 1);
+    self.stream.volume = _localVolume * _loudness;
 }
 
 // MARK: - Watching the spectrum

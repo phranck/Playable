@@ -56,6 +56,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// A live podcast without a backend object.
 FOUNDATION_EXPORT LWChannel *LWQuietPodcast(NSString *identifier);
 
+/// Ends the broadcast of a podcast from `LWQuietPodcast`. Nothing is posted.
+FOUNDATION_EXPORT void LWQuietEnd(LWChannel *podcast);
+
 /// A speaker with an address nobody can reach.
 FOUNDATION_EXPORT LWAirPlayReceiver *LWQuietSpeaker(NSString *identifier, NSString *name);
 

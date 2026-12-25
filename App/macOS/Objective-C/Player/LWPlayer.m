@@ -231,6 +231,11 @@ LW_SINGLETON(sharedInstance)
     }
 }
 
+- (void)setLoudness:(float)loudness {
+    [super setLoudness:loudness];
+    self.airPlayOutput.loudness = self.loudness;
+}
+
 // MARK: - Where the audio goes
 
 - (void)setRemembersAirPlaySpeakerVolume:(BOOL)enabled {
@@ -372,6 +377,7 @@ LW_SINGLETON(sharedInstance)
  */
 - (void)routeStreamToDestination {
     let output = self.airPlayOutput;
+    output.loudness = self.loudness;
 
     if (output) {
         self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
