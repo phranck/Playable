@@ -554,25 +554,105 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 
 <section id="buecher" data-i="libraries">
 <h2>Bücher</h2>
-<p>Jeder Podcast ist ein Buch mit eigenem Einband. Es gibt 20 Grundarten, und innerhalb jeder Art berechnet Playable Schrift, Material und Maße für jedes Buch einzeln.</p>
-<figure><div class="drawing" role="button" tabindex="0" aria-label="Alle 20 Einbände vergrößern"><img loading="lazy" src="Bilder/einbaende.jpg" width="2080" height="1280" data-f="einbaende" alt="Alle 20 Einbände"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Alle 20 Einbände. Farben, Bild und Name kommen vom Podcast.</figcaption></figure>
+<p>Jeder Podcast ist ein Buch mit eigenem Einband. Es gibt 42 Grundarten, und innerhalb jeder Art berechnet Playable Schrift, Material und Maße für jedes Buch einzeln.</p>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Einbände 1 bis 20 vergrößern"><img loading="lazy" src="Bilder/einbaende.jpg" width="2080" height="1280" data-f="einbaende" alt="Einbände 1 bis 20"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Einbände 1 bis 20. Farben, Bild und Name kommen vom Podcast.</figcaption></figure>
+<figure><div class="drawing" role="button" tabindex="0" aria-label="Einbände 21 bis 42 vergrößern"><img loading="lazy" src="Bilder/einbaende-2.jpg" width="2080" height="1280" data-f="einbaende-2" alt="Einbände 21 bis 42"><span class="tool expand"><svg><use href="#i-expand"/></svg></span></div><figcaption>Einbände 21 bis 42. Ihre Muster zeichnet Playable für jedes Buch neu.</figcaption></figure>
 <h3>Immer dasselbe Buch</h3>
 <ul>
 <li>Grundlage ist die feste Kennung, die der Podcast in seinem Feed trägt (<code>podcast:guid</code>). Fehlt sie, entsteht sie nach derselben offenen Regel aus der Feed-Adresse.</li>
-<li>Aus der Kennung folgt eine Zahl, aus der Zahl folgen Einband und alle Maße. Nichts davon wird gespeichert oder übertragen.</li>
+<li>Die Nummer des Einbands steht beim Podcast im Verzeichnis, passend zu seinem Inhalt. Fehlt sie, folgt der Einband aus der Kennung.</li>
+<li>Aus der Kennung folgt eine Zahl, aus der Zahl folgen alle Maße und Muster. Sie werden nicht gespeichert.</li>
 <li>Mac, iPhone, iPad und Webseite rechnen gleich. Ein Podcast sieht deshalb in jedem Regal gleich aus.</li>
 <li>Anzahl, Reihenfolge und Werte der Einbände ändern sich nach der Veröffentlichung nicht mehr. Sonst bekämen alle Podcasts ein neues Buch.</li>
 </ul>
+<h3>Der passende Einband</h3>
+<p>Eine kleine KI liest, worum es in einem Podcast geht, und nennt Themen. Daraus wählt eine feste Regel den Einband.</p>
+<ol>
+<li>Einmal pro Woche sucht ein Skript auf GitHub alle Podcasts im Verzeichnis, die noch keine Nummer haben.</li>
+<li>Gemma 4 E4B liest Titel, Kategorien und bis zu 700 Zeichen der Beschreibung. Es nennt höchstens drei von 60 festen Themen, das wichtigste zuerst, oder keines.</li>
+<li>Zu jedem Thema passen mehrere Einbände. Bei einem klaren Thema zählen nur dessen Einbände, bei einem breiten die aller genannten Themen.</li>
+<li>Die Kennung wählt einen davon. Ohne Thema wählt sie unter allen 42.</li>
+<li>Die Nummer kommt ins öffentliche Verzeichnis. App und Webseite lesen sie nur.</li>
+</ol>
+<ul>
+<li>Eine vergebene Nummer ändert sich nie, auch wenn der Podcast seinen Text ändert.</li>
+<li>Steht ein neuer Podcast noch nicht im Verzeichnis, bekommt er sein Buch zuerst aus der Kennung. Es wechselt höchstens einmal.</li>
+<li>Die KI liest nur Texte, die der Podcast selbst veröffentlicht. Was jemand abonniert oder hört, erfährt sie nicht.</li>
+<li>Die erste Füllung rechnet ein Mac, danach übernimmt GitHub die neuen Podcasts.</li>
+</ul>
+<h3>Die 60 Themen und ihre Einbände</h3>
+<table><thead><tr><th>Thema</th><th>Einbände</th></tr></thead><tbody>
+<tr><td>Apps, Smartphones und Apple</td><td>Farbfelder, Pixel</td></tr>
+<tr><td>Architektur und moderne Kunst</td><td>Farbfelder, Bauplan, Kacheln</td></tr>
+<tr><td>Autos, Eisenbahn und Elektromobilität</td><td>Schrägstreifen, Rennstreifen</td></tr>
+<tr><td>Bibliothek, Archiv und Sammlung</td><td>Titelschild, Akte</td></tr>
+<tr><td>Bildung und Wissen</td><td>Halbleinen, Dreiecke</td></tr>
+<tr><td>Bücher und Literatur</td><td>Leinen, Fadenheftung</td></tr>
+<tr><td>Bücher, Lesungen und Vorlesen</td><td>Titelschild, Fadenheftung</td></tr>
+<tr><td>Comedy, Humor und Quatsch</td><td>Punkte, Halbton</td></tr>
+<tr><td>Design und Gestaltung</td><td>Farbfelder, Dreiecke</td></tr>
+<tr><td>Einschlafen, Entspannung und Meditation</td><td>Wellen, Sternkarte</td></tr>
+<tr><td>Essen, Kochen und Trinken</td><td>Karo, Kacheln</td></tr>
+<tr><td>Fahrradfahren, Wandern und Camping</td><td>Karo, Höhenlinien, Berge</td></tr>
+<tr><td>Fantasy, Rollenspiele und Märchen</td><td>Zierrahmen, Halbton</td></tr>
+<tr><td>Festival, Kongress und Veranstaltung live</td><td>Strahlen, Konfetti</td></tr>
+<tr><td>Fotografie und Kameras</td><td>Umschlagbild, Filmstreifen</td></tr>
+<tr><td>Fußball, Verein und Fans</td><td>Längsstreifen, Spielfeld</td></tr>
+<tr><td>Geschichte und Altertum</td><td>Leder mit Bünden, Häuserzeile</td></tr>
+<tr><td>Gesellschaft und ruhige Gespräche</td><td>Leinen, Fischgrät</td></tr>
+<tr><td>Gesundheit, Medizin und Körper</td><td>Kreise, Ranken</td></tr>
+<tr><td>Handwerk, Bauen und Werkstatt</td><td>Schrägstreifen, Bauplan</td></tr>
+<tr><td>Haus, Garten und Alltag</td><td>Karo, Ranken</td></tr>
+<tr><td>Hintergründe und Reportagen</td><td>Halbleinen, Zeitung</td></tr>
+<tr><td>Ingenieure, Maschinen und Roboter</td><td>Schrägstreifen, Bauplan</td></tr>
+<tr><td>Interviews mit Menschen und ihren Lebensgeschichten</td><td>Leinen, Luftpost</td></tr>
+<tr><td>Intimität, Beziehungen und Tabus</td><td>Lederecken, Art déco</td></tr>
+<tr><td>Kinder und Familie</td><td>Punkte, Konfetti</td></tr>
+<tr><td>Kino, Filme und Serien</td><td>Umschlagbild, Filmstreifen</td></tr>
+<tr><td>Klassische Musik und Oper</td><td>Marmorpapier, Notenlinien</td></tr>
+<tr><td>Kunstgeschichte und Museum</td><td>Marmorpapier, Art déco</td></tr>
+<tr><td>Lernen, Schule und Studium</td><td>Notizbuch, Konfetti</td></tr>
+<tr><td>Medien und Journalismus</td><td>Halbleinen, Zeitung</td></tr>
+<tr><td>Meer, Natur und Umwelt</td><td>Wellen, Ranken, Berge</td></tr>
+<tr><td>Mode und Stil</td><td>Längsstreifen, Fischgrät</td></tr>
+<tr><td>Motivation und Erfolg</td><td>Strahlen, Dreiecke</td></tr>
+<tr><td>Musik, Bands und Konzerte</td><td>Stimme, Notenlinien</td></tr>
+<tr><td>Mythen, Magie und Geheimnisse</td><td>Zierrahmen, Sternkarte</td></tr>
+<tr><td>Nachrichten und aktuelles Geschehen</td><td>Bauchbinde, Zeitung</td></tr>
+<tr><td>Nerds und Popkultur</td><td>Großer Buchstabe, Pixel</td></tr>
+<tr><td>Neue Technikprodukte im Gespräch</td><td>Bauchbinde, Leiterbahnen</td></tr>
+<tr><td>Persönliche Meinung und Plauderei</td><td>Großer Buchstabe, Halbton</td></tr>
+<tr><td>Philosophie und Weisheit</td><td>Leder mit Bünden, Fadenheftung</td></tr>
+<tr><td>Podcasts über Podcasting</td><td>Stimme, Leiterbahnen</td></tr>
+<tr><td>Politik und Debatte</td><td>Bauchbinde, Häuserzeile</td></tr>
+<tr><td>Produktivität, Arbeit und Selbstorganisation</td><td>Notizbuch, Fischgrät</td></tr>
+<tr><td>Programmieren und Softwareentwicklung</td><td>Notizbuch, Leiterbahnen</td></tr>
+<tr><td>Psychologie und Gefühle</td><td>Wellen, Berge</td></tr>
+<tr><td>Radio, Audio und Mikrofone</td><td>Stimme, Notenlinien</td></tr>
+<tr><td>Recht und Justiz</td><td>Leder mit Bünden, Akte</td></tr>
+<tr><td>Reisen und ferne Länder</td><td>Umschlagbild, Höhenlinien, Luftpost</td></tr>
+<tr><td>Religion und Glaube</td><td>Marmorpapier, Fadenheftung</td></tr>
+<tr><td>Sport und Wettkampf</td><td>Strahlen, Spielfeld, Rennstreifen</td></tr>
+<tr><td>Sprache und Literatur</td><td>Titelschild, Luftpost</td></tr>
+<tr><td>Theater und Bühne</td><td>Zierrahmen, Art déco</td></tr>
+<tr><td>Unternehmen, Geld und Börse</td><td>Längsstreifen, Häuserzeile</td></tr>
+<tr><td>Verbrechen und wahre Kriminalfälle</td><td>Lederecken, Akte</td></tr>
+<tr><td>Videospiele und Brettspiele</td><td>Punkte, Pixel</td></tr>
+<tr><td>Weltall und Physik</td><td>Kreise, Sternkarte</td></tr>
+<tr><td>Wirtschaftsgeschichte und Militär</td><td>Lederecken, Akte</td></tr>
+<tr><td>Wissenschaft und Forschung</td><td>Kreise, Sternkarte</td></tr>
+<tr><td>Zwei Freunde reden über Gott und die Welt</td><td>Großer Buchstabe, Kacheln</td></tr>
+</tbody></table>
 <h3>Für jedes Buch berechnet</h3>
 <table><thead><tr><th>Was</th><th>Werte</th></tr></thead><tbody>
 <tr><td>Schrift</td><td>Eine aus der Gruppe des Einbands, siehe unten</td></tr>
 <tr><td>Größe des Namens</td><td>17 bis 22 in Schritten von 0,5</td></tr>
 <tr><td>Laufweite</td><td>−0,4 bis 0,9 in Schritten von 0,1</td></tr>
-<tr><td>Name von oben</td><td>18 bis 40 in Schritten von 2. Leder mit Bünden kommt 16 tiefer, Zierrahmen 10, Lederecken 24.</td></tr>
+<tr><td>Name von oben</td><td>18 bis 40 in Schritten von 2. Leder mit Bünden kommt 16 tiefer, Zierrahmen 10, Lederecken 24. Von den neuen kommen Filmstreifen 4, Fadenheftung 8, Luftpost 12, Zeitung 14, Akte 22, Rennstreifen 26 und Art déco 34 tiefer.</td></tr>
 <tr><td>Material</td><td>Glatt bei zwei von fünf Büchern, sonst Gewebe, feine Rippen oder Bütten</td></tr>
-<tr><td>Maße des Einbands</td><td>Zwei bis fünf Werte, siehe Tabelle</td></tr>
+<tr><td>Maße des Einbands</td><td>Zwei bis fünf Werte, ab Nummer 21 ein eigenes Muster, siehe Tabelle</td></tr>
 </tbody></table>
-<h3>Die 20 Einbände</h3>
+<h3>Die 42 Einbände</h3>
 <table><thead><tr><th>Nr.</th><th>Einband</th><th>Deckel auf der Webseite</th><th>Was sich von Buch zu Buch ändert</th></tr></thead><tbody>
 <tr><td>1</td><td>Leinen</td><td>Titel oben, eingeklebtes Bild in der Mitte</td><td>Linien vom Rand: 6 bis 16<br>Abstand der Linien: 3 bis 9<br>Linienart: 4 Varianten<br>Stärke des Rahmens: 1 bis 3<br>Rundung des Rahmens: 0 bis 16</td></tr>
 <tr><td>2</td><td>Halbleinen</td><td>Bild ohne Rand, Stoffrücken bleibt frei</td><td>Breite des Stoffs: 24 bis 50<br>Dunkelheit des Stoffs: 10 bis 46 %<br>Abstand der Linien: 2 bis 22<br>Linien von oben: 14 bis 64</td></tr>
@@ -594,6 +674,28 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>18</td><td>Karo</td><td>Aufgenähter Flicken</td><td>Streifen längs: 5 bis 18<br>Streifen quer: 5 bis 18<br>Drehung: 3 Varianten<br>Feine Linie: 0 bis 2</td></tr>
 <tr><td>19</td><td>Strahlen</td><td>Das Bild ist die Sonne</td><td>Mitte waagerecht: 15 bis 85 %<br>Breite der Strahlen: 7 Varianten<br>Größe der Sonne: 90 bis 210<br>Deckkraft: 14 bis 40 %</td></tr>
 <tr><td>20</td><td>Längsstreifen</td><td>Titel senkrecht neben dem Bild</td><td>Streifen: 2 bis 12<br>Abstand: 2 bis 8<br>Feine Linie: 1 bis 4<br>Abstand danach: 4 bis 14</td></tr>
+<tr><td>21</td><td>Filmstreifen</td><td>Bild als Filmbild zwischen den Lochstreifen</td><td>Größe und Abstand der Löcher</td></tr>
+<tr><td>22</td><td>Notenlinien</td><td>Titel oben, Bild unten rechts</td><td>Schwung der Linien, Lage der Noten</td></tr>
+<tr><td>23</td><td>Bauplan</td><td>Bild mit Zeichenrand in der Mitte</td><td>Raster, Lage und Größe der Zeichnung</td></tr>
+<tr><td>24</td><td>Höhenlinien</td><td>Bild in unregelmäßiger Form</td><td>Lage der Gipfel, Form und Abstand der Linien</td></tr>
+<tr><td>25</td><td>Sternkarte</td><td>Rundes Bild im Doppelring</td><td>Mitte der Karte, Sterne, Sternbild</td></tr>
+<tr><td>26</td><td>Zeitung</td><td>Titel als Zeitungskopf, Bild darunter</td><td>Spalten, Zeilen, Lücken</td></tr>
+<tr><td>27</td><td>Leiterbahnen</td><td>Bild wie ein Chip gerahmt</td><td>Bahnen, Knicke, Lötpunkte</td></tr>
+<tr><td>28</td><td>Fischgrät</td><td>Titel auf aufgenähtem Schild unter dem Bild</td><td>Breite, Höhe und Dichte der Gräten</td></tr>
+<tr><td>29</td><td>Art déco</td><td>Bild mit gestuften Ecken im Rahmen</td><td>Zahl und Abstand der Linien, Stufen, Strahlen</td></tr>
+<tr><td>30</td><td>Dreiecke</td><td>Bild oben über die ganze Breite, schräg geschnitten</td><td>Größe und Helligkeit der Dreiecke</td></tr>
+<tr><td>31</td><td>Pixel</td><td>Bild löst sich unten rechts in Stufen auf</td><td>Größe und Verteilung der Pixel</td></tr>
+<tr><td>32</td><td>Spielfeld</td><td>Rundes Bild im Mittelkreis</td><td>Rasenstreifen, Kreis, Strafraum</td></tr>
+<tr><td>33</td><td>Rennstreifen</td><td>Rundes Bild wie eine Startnummer</td><td>Lage, Breite und Abstand der Streifen</td></tr>
+<tr><td>34</td><td>Ranken</td><td>Ovales Bild zwischen zwei Zweigen</td><td>Schwung der Zweige, Größe und Dichte der Blätter</td></tr>
+<tr><td>35</td><td>Kacheln</td><td>Bild mit zwei runden Ecken</td><td>Größe und Drehung der Kacheln, Linienstärke, Punkte</td></tr>
+<tr><td>36</td><td>Fadenheftung</td><td>Titel auf Papierschild, Bild darunter</td><td>Zahl und Art der Stiche, Papier</td></tr>
+<tr><td>37</td><td>Halbton</td><td>Rundes Bild vom linken Rand herein</td><td>Raster, Winkel und Größe der Punkte</td></tr>
+<tr><td>38</td><td>Berge</td><td>Bild oben, läuft nach unten in die Berge aus</td><td>Zahl und Form der Bergketten</td></tr>
+<tr><td>39</td><td>Akte</td><td>Etikett oben, Bild leicht schief, Schnur rechts</td><td>Lage und Länge der Schnur, Papier, Fasern</td></tr>
+<tr><td>40</td><td>Häuserzeile</td><td>Gerahmtes Bild über den Dächern</td><td>Breite und Höhe der Häuser, Dächer, Fenster</td></tr>
+<tr><td>41</td><td>Luftpost</td><td>Bild als Briefmarke oben rechts</td><td>Breite der Randstreifen, Lage des Stempels</td></tr>
+<tr><td>42</td><td>Konfetti</td><td>Rundes Bild, leicht gedreht</td><td>Zahl, Form und Lage der Schnipsel</td></tr>
 
 </tbody></table>
 <p class="hint">Maße in Punkten, wenn nichts anderes dabeisteht.</p>
@@ -1364,7 +1466,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 </ol>
 <aside>Fällt der Auftrag aus, bleibt der letzte Katalog in Gebrauch. Ein neuer ersetzt ihn nur, wenn seine Anzahl höchstens 10 % abweicht und die Prüfbeispiele darin stehen.</aside>
 <table><tbody>
-<tr><th>Ein Eintrag enthält</th><td>Nummer, Feed-Adresse, Name, Autor, bis zu 160 Zeichen Text, Cover-Adresse, Sprache mit Region, Themen in Reihenfolge, Länge, Rhythmus, erste und letzte Folge, Beliebtheit je Land</td></tr>
+<tr><th>Ein Eintrag enthält</th><td>Nummer, Feed-Adresse, Name, Autor, bis zu 160 Zeichen Text, Cover-Adresse, Sprache mit Region, Themen in Reihenfolge, Länge, Rhythmus, erste und letzte Folge, Beliebtheit je Land, Nummer des Einbands</td></tr>
 <tr><th>„Auch beendete“</th><td>Ein zweites Paket je Sprache, das erst bei dieser Auswahl geladen wird</td></tr>
 <tr><th>Große Sprachen</th><td>Englisch hat 399.635 aktive Podcasts. Zuerst kommen die 50.000 beliebtesten, der Rest folgt im Hintergrund.</td></tr>
 <tr><th>Ergänzung</th><td>Findet die Suche nichts, fragt Playable Apples Suche. Sie erlaubt etwa 20 Anfragen pro Minute.</td></tr>
@@ -1474,7 +1576,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><thead><tr><th>Neuer Baustein</th><th>Aufgabe</th></tr></thead><tbody>
 <tr><td><code>LWShelfView</code></td><td>Verteilt die Breite, bewegt alle Rücken in einem Zug, hält genau einen offen</td></tr>
 <tr><td><code>LWSpineView</code></td><td>Ein Rücken: Name, Zusatz, Fuß, Button, Zeiger, VoiceOver</td></tr>
-<tr><td><a href="#buchzeichner">Buchzeichner</a>, in C</td><td>Einband und alle Maße aus der Kennung, fertige Bilder und die Bahn. Mit festen Prüfbildern für alle 20 Einbände, die App und Webseite gleich bestehen müssen.</td></tr>
+<tr><td><a href="#buchzeichner">Buchzeichner</a>, in C</td><td>Einband und alle Maße aus der Kennung, fertige Bilder und die Bahn. Mit festen Prüfbildern für alle 42 Einbände, die App und Webseite gleich bestehen müssen.</td></tr>
 <tr><td><code>LWBookView</code></td><td>Das herausgezogene Buch: Zeigt und bewegt die Bilder des Buchzeichners, nimmt Zeiger, Klick und Scrollen an, dazu die Blätter</td></tr>
 <tr><td><code>LWSharedShelf</code></td><td>Teilen, Adresse, Herzen, Besuch und Melden über iCloud</td></tr>
 <tr><td><code>LWShelfState</code></td><td>Was offen ist, samt Weg zurück mit <kbd>Esc</kbd>. Rein rechnerisch und ohne Fenster prüfbar.</td></tr>
@@ -1601,7 +1703,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Berechnete Farben für alle 37 Cover</li>
 <li>Langes Drücken auf der Webseite am iPhone, dort darf kein Menü erscheinen</li>
 <li>Flüssigkeit beim Verschieben mit 20 Büchern in AppKit</li>
-<li>Freie Schriften und Prüfbilder für die übrigen 17 Einbände</li>
+<li>Freie Schriften und Prüfbilder für die übrigen 39 Einbände</li>
 <li>Die vier Zielwerte aus „Aufbau im Code“</li>
 </ul>
 </section>
@@ -1620,7 +1722,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 "use strict";
 const $=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
 const node=(t,l,p)=>{const n=document.createElement(t);n.textContent=l;p?.append(n);return n};
-const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "einbaende", "t": "Alle 20 Einbände", "c": "Alle 20 Einbände"}, {"f": "herausziehen", "t": "Buch herausziehen", "c": "Buch herausziehen"}, {"f": "teilen", "t": "Regal teilen", "c": "Regal teilen"}, {"f": "geteilt", "t": "Geteiltes Regal", "c": "Geteiltes Regal"}, {"f": "besuch", "t": "Besuch in einem Regal", "c": "Besuch in einem Regal"}, {"f": "web-regal", "t": "Regal im Browser", "c": "Regal im Browser", "d": "web-dunkel"}, {"f": "web-zweireihig", "t": "Browser, 80 Podcasts", "c": "Browser, 80 Podcasts"}, {"f": "web-offen", "t": "Browser, Buch offen", "c": "Browser, Buch offen"}, {"f": "web-telefon", "t": "Browser am iPhone", "c": "Browser am iPhone"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "kurz-gesagt", "t": "Kurz gesagt", "c": "Kurz gesagt"}, {"f": "frag", "t": "Frag die Folge", "c": "Frag die Folge"}, {"f": "vollversion", "t": "Vollversion", "c": "Vollversion"}, {"f": "voll-mitlesen", "t": "Mitlesen ohne Vollversion", "c": "Mitlesen ohne Vollversion"}, {"f": "voll-folge", "t": "Folge ohne Vollversion", "c": "Folge ohne Vollversion"}, {"f": "voll-suche", "t": "Suche ohne Vollversion", "c": "Suche ohne Vollversion"}, {"f": "voll-aktiv", "t": "Vollversion aktiv", "c": "Vollversion aktiv"}, {"f": "konto", "t": "Konto", "c": "Konto"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
+const VIEWS=[{"f": "regal", "t": "Regal", "c": "Der Ruhezustand: Drei Podcasts sind live, der Player steht rechts.", "d": "dunkel-regal"}, {"f": "heute", "t": "Heute", "c": "Heute", "d": "dunkel-heute"}, {"f": "erster-start", "t": "Erster Start", "c": "Erster Start"}, {"f": "podcast", "t": "Podcast", "c": "Podcast"}, {"f": "folge", "t": "Podcast mit Folge", "c": "Ein Podcast mit Folgenliste, daneben die gewählte Folge.", "d": "dunkel-podcast"}, {"f": "alle-podcasts", "t": "Alle Podcasts", "c": "Alle Podcasts"}, {"f": "einbaende", "t": "Einbände 1 bis 20", "c": "Einbände 1 bis 20"}, {"f": "einbaende-2", "t": "Einbände 21 bis 42", "c": "Einbände 21 bis 42"}, {"f": "herausziehen", "t": "Buch herausziehen", "c": "Buch herausziehen"}, {"f": "teilen", "t": "Regal teilen", "c": "Regal teilen"}, {"f": "geteilt", "t": "Geteiltes Regal", "c": "Geteiltes Regal"}, {"f": "besuch", "t": "Besuch in einem Regal", "c": "Besuch in einem Regal"}, {"f": "web-regal", "t": "Regal im Browser", "c": "Regal im Browser", "d": "web-dunkel"}, {"f": "web-zweireihig", "t": "Browser, 80 Podcasts", "c": "Browser, 80 Podcasts"}, {"f": "web-offen", "t": "Browser, Buch offen", "c": "Browser, Buch offen"}, {"f": "web-telefon", "t": "Browser am iPhone", "c": "Browser am iPhone"}, {"f": "stoebern", "t": "Stöbern", "c": "Ein Thema, ein Satz zum Verfeinern und ein geöffnetes Profil.", "d": "dunkel-stoebern"}, {"f": "ziffer", "t": "Ziffer ändern", "c": "Ziffer ändern"}, {"f": "aehnliche", "t": "Ähnliche Podcasts", "c": "Ähnliche Podcasts"}, {"f": "sprachen", "t": "Stöbern nach Sprache", "c": "Stöbern nach Sprache"}, {"f": "laender", "t": "Stöbern nach Land", "c": "Stöbern nach Land"}, {"f": "suche", "t": "Suche", "c": "Suche"}, {"f": "player-mini", "t": "Player klein", "c": "Player klein"}, {"f": "player", "t": "Player groß", "c": "Player groß"}, {"f": "kapitel", "t": "Kapitel", "c": "Kapitel"}, {"f": "danach", "t": "Danach", "c": "Danach"}, {"f": "klang", "t": "Klang", "c": "Klang"}, {"f": "mitlesen", "t": "Mitlesen", "c": "Wer spricht, steht mit Namen und Farbe da.", "d": "dunkel-mitlesen"}, {"f": "mitlesen-laden", "t": "Mitlesen vorbereiten", "c": "Mitlesen vorbereiten"}, {"f": "stimme", "t": "Stimme benennen", "c": "Stimme benennen"}, {"f": "kurz-gesagt", "t": "Kurz gesagt", "c": "Kurz gesagt"}, {"f": "frag", "t": "Frag die Folge", "c": "Frag die Folge"}, {"f": "vollversion", "t": "Vollversion", "c": "Vollversion"}, {"f": "voll-mitlesen", "t": "Mitlesen ohne Vollversion", "c": "Mitlesen ohne Vollversion"}, {"f": "voll-folge", "t": "Folge ohne Vollversion", "c": "Folge ohne Vollversion"}, {"f": "voll-suche", "t": "Suche ohne Vollversion", "c": "Suche ohne Vollversion"}, {"f": "voll-aktiv", "t": "Vollversion aktiv", "c": "Vollversion aktiv"}, {"f": "konto", "t": "Konto", "c": "Konto"}, {"f": "einstellungen", "t": "Ankündigungen", "c": "Ankündigungen"}, {"f": "hoeren", "t": "Hören", "c": "Hören"}, {"f": "ueber", "t": "Über Playable", "c": "Über Playable"}, {"f": "kurzbefehle", "t": "Kürzel im Regal", "c": "Kürzel im Regal"}, {"f": "kurzbefehle-player", "t": "Kürzel im Player", "c": "Kürzel im Player"}, {"f": "kurzbefehle-einstellungen", "t": "Kürzel in den Einstellungen", "c": "Kürzel in den Einstellungen"}, {"f": "dunkel-einstellungen", "t": "Aussehen, dunkel", "c": ""}],GLYPHS={"color": "M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18v18M15 5v14m3-12v10", "controls": "M3 7h6m4 0h8M3 17h11m4 0h3M9 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm5 10a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z", "gallery": "M3 4h18v16H3zM4 18l6-6 4 4 3-3 4 4M15 9h1", "home": "M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9", "icons": "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4Zm5 4 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5Z", "interaction": "M9 14V4a2 2 0 1 1 4 0v7c6-1 8 2 6 8l-1 3H9l-6-8q0-4 4-1l2 2", "layout": "M3 4h18v16H3zM3 9h18M9 9v11", "libraries": "M2 9l10-6 10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20", "motion": "M3 17C8 17 7 7 12 7s4 10 9 10M3 21h18", "navigation": "M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0Zm5 4 2-6 6-2-2 6Z", "overview": "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z", "reading": "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14", "review": "M3 6l2 2 4-5M3 16l2 2 4-5M12 6h9M12 16h9", "search": "M10.500 3.500a7 7 0 1 1 0 14 7 7 0 0 1 0-14M16 16l5 5", "settings": "M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8Zm-2-6h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1Z", "shelf": "M4 3h4v18H4zM8 3h4v18H8zM12 3h3v18h-3zM17 4l3-1 2 17-3 1z", "startup": "M12 2v10M6 5a9 9 0 1 0 12 0", "switcher": "M6 4h12v16H6zM2 7v10M22 7v10", "typography": "M2 19 8 4l6 15M4 14h8m4-3c7-3 5 4 5 8v-4c-9-2-7 7 0 3"};
 const dark=$("#dunkel"),src=f=>`Bilder/${f}.jpg`;
 const pick=(f,d)=>dark.checked&&d?d:f;
 // Navigation
