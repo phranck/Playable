@@ -34,6 +34,7 @@ Playable for the Mac is a shelf in a single window:
 
 Playable for iPhone also has these features:
 
+- The podcasts that are not live are grouped by their latest activity. Podcasts that have been silent for over a year wait behind a heading that you can open. Every group follows the chosen order.
 - Audio continues on the Lock Screen and in the background.
 - The iOS player on the Lock Screen and in Control Center shows the creator and the number of listeners. Its Next and Previous buttons, headphones and the car switch between your live favorites.
 - A Live Activity appears on the Lock Screen and in the Dynamic Island when a favorite starts its preshow while Playable is open. It follows the broadcast and has a button to listen live.
