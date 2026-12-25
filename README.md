@@ -25,7 +25,7 @@ This repository contains Playable for iPhone and CarPlay and Playable for the Ma
 
 Playable for the Mac is a shelf in a single window:
 
-- Every podcast you subscribe to is a book with its own binding. Click its spine to take it out and read about it. A live podcast has a wider spine with a play button.
+- Every podcast you subscribe to is a book with its own binding. Click its spine to take it out and read about it. A live podcast stands slightly forward and has a red play button.
 - Podcasts without live broadcasts can stand on the shelf too. The Mac reads their feeds itself and keeps the episodes in a database of its own. A broken feed never removes an episode, and a feed that moves never becomes another podcast. If the database is damaged, your subscriptions come back from a list beside it. These subscriptions stay on the Mac on which you made them, all others belong to your account.
 - An open book lists its episodes, with filters and a jump to every year. Click one to read its description, links and chapters on a second sheet and to play it. It continues where you stopped, also after a restart. A spine shows the newest episode and how many are new, and Today lists what you started and what is new.
 - You can import your subscriptions from another podcast app as an OPML file, at the first start or in the settings of the account, and export all of them there. A podcast in the file is taken for one with live broadcasts only if both have the same feed.
