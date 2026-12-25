@@ -13,13 +13,13 @@
 #      Scripts/run-tests.sh LWAudioStreamTapTests/testTheTapSurvivesTwoThreadsDecidingAtOnce
 #
 #  The package that paints the books brings its own tests, which need no app.
-#  They run first, or alone for a filter that starts with LWBook. On GitHub the
-#  workflow runs them in a step of their own.
+#  They run first, or alone for a filter that starts with LWBook.
 #
-#  A Mac without a developer certificate, such as a GitHub runner, signs the
-#  test host ad hoc:
+#  A Mac without a developer certificate signs the test host ad hoc. JOBS limits
+#  how many files are compiled at once, and TIME_FACTOR widens the time limits
+#  of the tests on a slower Mac:
 #
-#      CODE_SIGN_IDENTITY=- Scripts/run-tests.sh
+#      CODE_SIGN_IDENTITY=- JOBS=2 TIME_FACTOR=2 Scripts/run-tests.sh
 #
 #  The notices check runs before all tests. It answers a question no test can, because what
 #  it reads is a file in another repository, and this script is the gate every
@@ -29,6 +29,9 @@
 #
 
 set -euo pipefail
+
+# XCTest hands only variables with this prefix to the tests in an app, and removes it there.
+[[ -z ${TIME_FACTOR:-} ]] || export TEST_RUNNER_TIME_FACTOR=$TIME_FACTOR
 
 # Pass all arguments to `xcodebuild` and show only diagnostics and test results.
 # Return its status even when the filter finds no matching line.
@@ -40,7 +43,7 @@ run_xcodebuild() {
 
 # Test the package of the books, which needs neither the app nor its sandbox, and the names it brings into the app.
 run_book_tests() {
-    swift test --package-path App/Shared/Books --scratch-path .build/books "$@" 2>&1 |
+    swift test --package-path App/Shared/Books --scratch-path .build/books ${JOBS:+--jobs "$JOBS"} "$@" 2>&1 |
         grep -E "error:|Test Case .*(failed|passed)|Executed [0-9]+ tests" ||
         return "${PIPESTATUS[0]}"
     Scripts/check-book-symbols.sh .build/books
@@ -61,7 +64,7 @@ LWBook*)
     exit
     ;;
 "")
-    [[ -n ${GITHUB_ACTIONS:-} ]] || run_book_tests
+    run_book_tests
     ;;
 esac
 
@@ -82,6 +85,7 @@ build_arguments=(
     -destination "$destination"
     -derivedDataPath "$derived"
     -skipPackageUpdates -disableAutomaticPackageResolution
+    ${JOBS:+-jobs "$JOBS"}
     "PLAYABLE_IDENTIFIER=$host_id"
     CODE_SIGN_ENTITLEMENTS=
     ENABLE_APP_SANDBOX=YES
