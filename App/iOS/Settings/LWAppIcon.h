@@ -5,7 +5,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The part of `UIApplication` that knows and changes the icon. Tests supply their own.
 @protocol LWAppIconHost <NSObject>
 /// Name of the shown alternate icon, or `nil` for the primary icon.
-@property (nonatomic, readonly, nullable) NSString *alternateIconName;
+@property (nonatomic, copy, readonly, nullable) NSString *alternateIconName;
 /**
  Asks iOS to show another icon. iOS confirms the change to the listener itself.
  @param name Name of a compiled alternate icon, or `nil` for the primary icon.

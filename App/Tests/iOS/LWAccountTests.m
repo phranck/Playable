@@ -1,8 +1,8 @@
 #import <XCTest/XCTest.h>
-#import <objc/runtime.h>
 #import "../../iOS/Account/LWAccountViewController.h"
 #import "../../iOS/Account/LWAccountForm.h"
 #import "../../iOS/Catalog/LWArtworkLoader.h"
+#import "XCTestCase+Playable.h"
 
 /// The fixture holds only the latest reply. Tests may retain and replay any earlier one.
 @interface LWOfflineAccountService : NSObject <LWAccountService>
@@ -191,13 +191,11 @@
     NSMutableArray<UITextField *> *focused = NSMutableArray.new;
     /// Production creates its own fields, so only the class can be observed.
     Method method = class_getInstanceMethod(UITextField.class, @selector(becomeFirstResponder));
-    /// Teardown restores this implementation for every later test.
-    IMP original = method_setImplementation(method, imp_implementationWithBlock(^BOOL(UITextField *field) {
+    [self replaceMethod:method withBlock:^BOOL(UITextField *field) {
         if (!field.enabled) return NO;
         [focused addObject:field];
         return YES;
-    }));
-    [self addTeardownBlock:^{ imp_removeBlock(method_setImplementation(method, original)); }];
+    }];
     return focused;
 }
 

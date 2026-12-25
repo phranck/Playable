@@ -654,7 +654,6 @@ static void LWScroll(LWCatalogViewController *page, CGFloat offset) {
 
 /// The last row of the link card, alone without links and absent on air.
 - (void)testDetailsCloseTheLinksWithTheLastActivity {
-    LWCatalogViewController *page = [self datedPageWithDefaults:nil];
     LWPodcastDetailsViewController *details = LWPodcastDetailsViewController.new;
     details.view.frame = CGRectMake(0, 0, 393, 852);
     void (^show)(NSString *, NSInteger, NSString *) = ^(NSString *state, NSInteger days, NSString *website) {
