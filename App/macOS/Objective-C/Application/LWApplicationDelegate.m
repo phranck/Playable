@@ -28,6 +28,9 @@
 #import "LWPreferencesGeneral.h"
 #import "LWPreferencesAppearance.h"
 #import "LWPreferencesAudio.h"
+#import "LWShelfCatalog.h"
+#import "LWShelfView.h"
+#import "LWShelfWindow.h"
 
 #import "NSAppearance+Playable.h"
 #import "NSApplication+MainMenu.h"
@@ -39,6 +42,12 @@
 
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;
+
+// Opens the shelf in place of the grid until it becomes the only interface.
+static NSString *const kShelfInterfaceKey = @"LWShelfInterface";
+
+// The name the shelf window keeps its place under.
+static NSString *const kShelfWindowName = @"Shelf";
 
 @interface LWApplicationDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) NSWindow *window;
@@ -940,6 +949,28 @@ continueUserActivity:(NSUserActivity *)userActivity
     return preferences;
 }
 
+/**
+ Builds the window of the chosen interface. This is the only place that knows about both.
+
+ The shelf replaces the grid only on request, by the launch argument `-LWShelfInterface YES` or a user default of
+ that name.
+
+ @return The shelf window, not yet on screen, or the window with the grid, still transparent.
+ */
+- (NSWindow *)newMainWindow {
+    let defaults = NSUserDefaults.standardUserDefaults;
+    if ([defaults boolForKey:kShelfInterfaceKey]) {
+        let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:LWUserManager.sharedManager
+                                                      player:LWPlayer.sharedInstance defaults:defaults];
+        return [[LWShelfWindow alloc] initWithShelf:[[LWShelfView alloc] initWithSource:source] autosaveName:kShelfWindowName];
+    }
+
+    if (!self.appViewController) {
+        self.appViewController = LWApplicationViewController.viewController;
+    }
+    return [NSWindow mainWindowWithContentViewController:self.appViewController];
+}
+
 - (void)populateMainWindow {
     if (self.window) {
         if (self.window.isVisible) {
@@ -952,11 +983,12 @@ continueUserActivity:(NSUserActivity *)userActivity
         }
     }
 
-    if (!self.appViewController) {
-        self.appViewController = LWApplicationViewController.viewController;
+    self.window = [self newMainWindow];
+    if ([self.window isKindOfClass:LWShelfWindow.class]) {
+        [LWChannelManager.sharedManager refreshWithCompletion:nil];
+        [self.window makeKeyAndOrderFront:self];
+        return;
     }
-    
-    self.window = [NSWindow mainWindowWithContentViewController:self.appViewController];
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {

@@ -29,7 +29,7 @@ NS_ASSUME_NONNULL_BEGIN
  Delivers the cover of a podcast.
 
  @param identifier The permanent ID of the podcast.
- @param completion Receives a `CGImageRef`. Not called without a cover, and called again for a newer one.
+ @param completion Receives a `CGImageRef`. Called at most once, and not at all without a cover.
  */
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id cover))completion;
 

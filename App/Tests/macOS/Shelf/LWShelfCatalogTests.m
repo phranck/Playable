@@ -1,0 +1,279 @@
+//
+//  LWShelfCatalogTests.m
+//  The catalog, the listener and the player as the shelf sees them.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+#import "LWPrivateInterfaces.h"
+#import "LWApplicationDelegate.h"
+#import "LWCatalogNotifications.h"
+#import "LWPlayer.h"
+#import "LWPodcastCard.h"
+#import "LWShareLink.h"
+#import "LWShelfCatalog.h"
+#import "LWShelfView.h"
+#import "LWShelfWindow.h"
+#import "LWUserManager.h"
+#import "PFUser+Playable.h"
+
+@interface LWChannelManager (ShelfFixture)
+- (instancetype)initSingleton;
+@end
+@interface LWUserManager (ShelfFixture)
+- (instancetype)initSingleton;
+@end
+@interface LWApplicationDelegate (ShelfFixture)
+- (NSWindow *)newMainWindow;
+@end
+
+/// Publishes podcasts without a server.
+@interface LWShelfTestCatalog : LWChannelManager
+@property (nonatomic, copy) NSArray<LWChannel *> *live;
+@property (nonatomic, copy) NSArray<LWChannel *> *offline;
+@end
+@implementation LWShelfTestCatalog
+- (NSArray<LWChannel *> *)liveChannels { return self.live; }
+- (NSDictionary *)channelsMatchingSearchTerm:(NSString *)term favoriteIDs:(NSSet *)favoriteIDs {
+    return @{@(LWChannelSectionLive): self.live ?: @[], @(LWChannelSectionOffline): self.offline ?: @[]};
+}
+- (LWChannel *)podcastWithId:(NSString *)channelId {
+    for (LWChannel *podcast in [(self.live ?: @[]) arrayByAddingObjectsFromArray:self.offline ?: @[]]) {
+        if ([podcast memberWithId:channelId]) return podcast;
+    }
+    return nil;
+}
+@end
+
+/// A listener that is never saved.
+@interface LWShelfTestListener : PFUser
+@property (nonatomic, copy) NSArray<NSString *> *followed;
+@end
+@implementation LWShelfTestListener
+@synthesize followed;
+- (NSArray<NSString *> *)channelIds { return self.followed; }
+- (void)toggleSubscriptionForChannel:(LWChannel *)channel {
+    self.followed = [self isSubscribedToChannel:channel] ? @[] : @[channel.leader.channelId];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
+}
+@end
+
+/// Supplies the listener without reading a stored session.
+@interface LWShelfTestUsers : LWUserManager
+@property (nonatomic, strong) LWShelfTestListener *listener;
+@end
+@implementation LWShelfTestUsers
+- (PFUser *)currentUser { return self.listener; }
+@end
+
+/// Stands in for the player, which is a singleton. Notes what it should play and stays silent.
+@interface LWShelfTestPlayer : NSObject
+@property (nonatomic, strong) LWChannel *currentChannel;
+@property (nonatomic) LWPlayerStatus status;
+@property (nonatomic, strong) LWChannel *requested;
+@end
+@implementation LWShelfTestPlayer
+- (void)setupPlayerWithChannel:(LWChannel *)channel { self.requested = channel; }
+@end
+
+@interface LWShelfCatalogTests : XCTestCase
+@property (nonatomic, strong) LWShelfTestCatalog *catalog;
+@property (nonatomic, strong) LWShelfTestUsers *users;
+@property (nonatomic, strong) LWShelfTestPlayer *player;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWShelfCatalog *source;
+@property (nonatomic) NSUInteger changes;
+@end
+
+@implementation LWShelfCatalogTests
+
+- (void)setUp {
+    [super setUp];
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    self.defaults = defaults;
+    self.catalog = [[LWShelfTestCatalog alloc] initSingleton];
+    self.users = [[LWShelfTestUsers alloc] initSingleton];
+    self.users.listener = [[LWShelfTestListener alloc] initWithClassName:PFUser.parseClassName];
+    self.player = LWShelfTestPlayer.new;
+    self.player.status = LWPlayerStatusUndefined;
+    self.source = [self newSource];
+}
+
+// MARK: - Helpers
+
+- (LWShelfCatalog *)newSource {
+    LWShelfCatalog *source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:(LWPlayer *)self.player defaults:self.defaults];
+    __weak typeof(self) me = self;
+    source.didChange = ^{ me.changes++; };
+    return source;
+}
+
+- (LWChannel *)registration:(NSString *)identifier state:(NSString *)state {
+    PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
+        LWChannelFieldName: @"Evening Talk", LWChannelFieldState: state, LWChannelFieldIsEnabled: @YES,
+        LWChannelFieldDescription: @"About the evening", LWChannelFieldWebsiteUrl: @"https://example.com/talk"
+    }];
+    object.objectId = identifier;
+    return [LWChannel channelWithObject:object];
+}
+
+- (void)settle { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
+
+/// Publishes one podcast with a single registration, as a finished load does.
+- (void)publish:(NSString *)identifier state:(NSString *)state {
+    LWChannel *channel = [self registration:identifier state:state];
+    self.catalog.live = channel.isLive ? @[channel] : @[];
+    self.catalog.offline = channel.isLive ? @[] : @[channel];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+}
+
+/// Reports a change before the new list is loaded, as the live connection does.
+- (void)report:(NSString *)state of:(NSString *)identifier at:(NSString *)date {
+    NSMutableDictionary *info = [NSMutableDictionary dictionaryWithDictionary:@{kUserInfoChannelIdKey: identifier, kUserInfoChannelStateKey: state}];
+    info[kUserInfoChangeDateKey] = date;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self.catalog userInfo:info];
+}
+
+// MARK: - Podcasts
+
+- (void)testAPodcastBringsItsTextsAndItsSubscription {
+    self.users.listener.followed = @[@"a"];
+    [self publish:@"a" state:@"offline"];
+    LWShelfPodcast *podcast = self.source.podcasts.firstObject;
+    XCTAssertEqualObjects(podcast.identifier, @"a");
+    XCTAssertEqualObjects(podcast.name, @"Evening Talk");
+    XCTAssertEqualObjects(podcast.text, @"About the evening");
+    XCTAssertEqualObjects(podcast.website.absoluteString, @"https://example.com/talk");
+    XCTAssertTrue(podcast.isSubscribed);
+    XCTAssertEqual(podcast.broadcast, LWShelfBroadcastNone);
+    XCTAssertEqual(self.changes, 1);
+}
+
+- (void)testEveryStateOfABroadcastIsKnown {
+    NSDictionary<NSString *, NSNumber *> *expected = @{
+        @"preshow": @(LWShelfBroadcastSoon), @"live": @(LWShelfBroadcastLive), @"break": @(LWShelfBroadcastBreak),
+        @"postshow": @(LWShelfBroadcastEnding), @"offline": @(LWShelfBroadcastNone), @"online": @(LWShelfBroadcastNone), @"test": @(LWShelfBroadcastNone)
+    };
+    [expected enumerateKeysAndObjectsUsingBlock:^(NSString *state, NSNumber *broadcast, BOOL *stop) {
+        [self publish:@"a" state:state];
+        XCTAssertEqual(self.source.podcasts.firstObject.broadcast, broadcast.integerValue, @"%@", state);
+    }];
+}
+
+- (void)testSeveralRegistrationsAreOneBook {
+    self.users.listener.followed = @[@"second"];
+    NSArray *members = @[[self registration:@"first" state:@"offline"], [self registration:@"second" state:@"live"]];
+    self.catalog.live = @[[[LWPodcastCard alloc] initWithMembers:members identifier:@"first"]];
+    LWShelfCatalog *source = [self newSource];
+    XCTAssertEqual(source.podcasts.count, 1);
+    XCTAssertEqualObjects(source.podcasts.firstObject.identifier, @"first");
+    XCTAssertTrue(source.podcasts.firstObject.isSubscribed);
+    XCTAssertEqual(source.podcasts.firstObject.broadcast, LWShelfBroadcastLive);
+}
+
+- (void)testSeveralChangesAreToldOnce {
+    for (NSUInteger i = 0; i < 3; i++) {
+        [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:self.catalog];
+    }
+    [self settle];
+    XCTAssertEqual(self.changes, 1);
+}
+
+// MARK: - Since when
+
+- (void)testAStartSeenByTheAppCountsUntilTheEnd {
+    [self publish:@"a" state:@"preshow"];
+    [self report:@"live" of:@"a" at:@"2026-12-20T20:00:00.000Z"];
+    [self publish:@"a" state:@"live"];
+    NSDate *start = [LWChannel dateForFieldValue:@"2026-12-20T20:00:00.000Z"];
+    XCTAssertNotNil(start);
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.liveSince, start);
+
+    [self report:@"break" of:@"a" at:@"2026-12-20T20:30:00.000Z"];
+    [self publish:@"a" state:@"break"];
+    [self report:@"live" of:@"a" at:@"2026-12-20T20:35:00.000Z"];
+    [self publish:@"a" state:@"live"];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.liveSince, start, @"A break does not start the broadcast anew");
+
+    [self report:@"offline" of:@"a" at:@"2026-12-20T21:00:00.000Z"];
+    [self publish:@"a" state:@"offline"];
+    XCTAssertNil(self.source.podcasts.firstObject.liveSince);
+    [self publish:@"a" state:@"live"];
+    XCTAssertNil(self.source.podcasts.firstObject.liveSince, @"Nobody saw this start");
+}
+
+- (void)testABroadcastFoundRunningHasNoStart {
+    [self publish:@"a" state:@"break"];
+    [self report:@"live" of:@"a" at:@"2026-12-20T20:00:00.000Z"];
+    [self publish:@"a" state:@"live"];
+    XCTAssertNil(self.source.podcasts.firstObject.liveSince);
+}
+
+// MARK: - Requests
+
+- (void)testAPinStaysOnThisMac {
+    [self publish:@"a" state:@"offline"];
+    [self.source togglePin:@"a"];
+    [self settle];
+    XCTAssertTrue(self.source.podcasts.firstObject.isPinned);
+    XCTAssertTrue([self newSource].podcasts.firstObject.isPinned);
+    [self.source togglePin:@"a"];
+    [self settle];
+    XCTAssertFalse(self.source.podcasts.firstObject.isPinned);
+    [self.source togglePin:@"unknown"];
+    XCTAssertFalse([self newSource].podcasts.firstObject.isPinned);
+}
+
+- (void)testFollowingGoesToTheListener {
+    [self publish:@"a" state:@"offline"];
+    [self.source toggleSubscription:@"a"];
+    [self settle];
+    XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed);
+}
+
+- (void)testListeningGoesToThePlayer {
+    [self publish:@"a" state:@"live"];
+    XCTAssertNil(self.source.listeningID);
+    [self.source toggleListening:@"a"];
+    XCTAssertEqualObjects(self.player.requested.channelId, @"a");
+
+    self.player.currentChannel = self.player.requested;
+    self.changes = 0;
+    for (NSNumber *status in @[@(LWPlayerStatusWaiting), @(LWPlayerStatusPlaying)]) {
+        self.player.status = status.integerValue;
+        XCTAssertEqualObjects(self.source.listeningID, @"a");
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
+    [self settle];
+    XCTAssertEqual(self.changes, 1);
+    self.player.status = LWPlayerStatusPaused;
+    XCTAssertNil(self.source.listeningID);
+}
+
+- (void)testAPodcastIsSharedWithItsLink {
+    [self publish:@"a" state:@"offline"];
+    XCTAssertEqualObjects([self.source shareLinkOfPodcast:@"a"], [LWShareLink urlForChannel:self.catalog.offline.firstObject]);
+    XCTAssertNil([self.source shareLinkOfPodcast:@"unknown"]);
+}
+
+// MARK: - Window
+
+- (void)testTheLaunchArgumentOpensTheShelf {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
+    NSMutableDictionary *changed = [NSMutableDictionary dictionaryWithDictionary:arguments];
+    changed[@"LWShelfInterface"] = @"YES";
+    [defaults setVolatileDomain:changed forName:NSArgumentDomain];
+    [self addTeardownBlock:^{ [defaults setVolatileDomain:arguments forName:NSArgumentDomain]; }];
+
+    NSWindow *window = [LWApplicationDelegate.new newMainWindow];
+    XCTAssertTrue([window isKindOfClass:LWShelfWindow.class]);
+    XCTAssertTrue([window.contentView isKindOfClass:LWShelfView.class]);
+    XCTAssertFalse(window.isVisible);
+}
+
+@end
