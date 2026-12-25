@@ -187,13 +187,16 @@ static const CGFloat kFirstTop = 4;
 - (void)refresh {
     if (!_text) return;
 
-    // The first answer of the server may arrive after somebody typed.
-    if (!_yours.count && !_others.count && self.source.podcasts != _searched) [self find];
-
-    let known = [NSMutableDictionary<NSString *, LWShelfPodcast *> new];
-    let wanted = [NSSet setWithArray:[_yours arrayByAddingObjectsFromArray:_others]];
-    if (wanted.count) for (LWShelfPodcast *podcast in self.source.podcasts) if ([wanted containsObject:podcast.identifier]) known[podcast.identifier] = podcast;
-    let yours = [self podcastsOf:_yours limit:_tileLimit among:known], others = [self podcastsOf:_others limit:_rowLimit among:known];
+    var known = self.knownHits;
+    // The first answer of the server may arrive after somebody typed, and hits may leave and return.
+    if (!known.count && self.source.podcasts != _searched) {
+        [self find];
+        known = self.knownHits;
+    }
+    let allYours = [self podcastsOf:_yours among:known], allOthers = [self podcastsOf:_others among:known];
+    let yours = [allYours subarrayWithRange:NSMakeRange(0, MIN(_tileLimit, allYours.count))];
+    let others = [allOthers subarrayWithRange:NSMakeRange(0, MIN(_rowLimit, allOthers.count))];
+    if (_best && !known[_best]) _best = (yours.firstObject ?: others.firstObject).identifier;
 
     @weakify(self);
     void (^open)(NSString *) = ^(NSString *identifier) { @strongify(self); [self openBook:identifier]; };
@@ -214,17 +217,22 @@ static const CGFloat kFirstTop = 4;
     _yoursTitle.hidden = !yours.count;
     _othersTitle.hidden = !others.count;
     _peopleTitle.hidden = !_people.count;
-    _moreYours.hidden = _yours.count <= _tileLimit;
-    _moreOthers.hidden = _others.count <= _rowLimit;
+    _moreYours.hidden = allYours.count <= _tileLimit;
+    _moreOthers.hidden = allOthers.count <= _rowLimit;
     [self place];
 }
 
-- (NSArray<LWShelfPodcast *> *)podcastsOf:(NSArray<NSString *> *)identifiers limit:(NSUInteger)limit among:(NSDictionary<NSString *, LWShelfPodcast *> *)known {
+/// What was found and is still there, by ID.
+- (NSDictionary<NSString *, LWShelfPodcast *> *)knownHits {
+    let known = [NSMutableDictionary<NSString *, LWShelfPodcast *> new];
+    let wanted = [NSSet setWithArray:[_yours arrayByAddingObjectsFromArray:_others]];
+    if (wanted.count) for (LWShelfPodcast *podcast in self.source.podcasts) if ([wanted containsObject:podcast.identifier]) known[podcast.identifier] = podcast;
+    return known;
+}
+
+- (NSArray<LWShelfPodcast *> *)podcastsOf:(NSArray<NSString *> *)identifiers among:(NSDictionary<NSString *, LWShelfPodcast *> *)known {
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
-    for (NSString *identifier in identifiers) {
-        if (podcasts.count == limit) break;
-        if (known[identifier]) [podcasts addObject:known[identifier]];
-    }
+    for (NSString *identifier in identifiers) if (known[identifier]) [podcasts addObject:known[identifier]];
     return podcasts;
 }
 
@@ -250,9 +258,7 @@ static const CGFloat kFirstTop = 4;
 
     let left = LWSpineSheetMargin, room = size.width - 2 * left;
     _field.frame = NSMakeRect(NSMinX(_field.frame), NSMinY(_field.frame), room + 4, NSHeight(_field.frame));
-    _scroll.frame = NSMakeRect(0, LWSpineSheetTop, size.width, size.height - LWSpineSheetTop);
-
-    let hasHits = _yours.count || _others.count;
+    let hasHits = !_yoursTitle.isHidden || !_othersTitle.isHidden;
     let isEmpty = !_text.length;
     _scroll.hidden = !hasHits;
     _hint.hidden = !isEmpty;
@@ -260,8 +266,12 @@ static const CGFloat kFirstTop = 4;
     [_hint placeAtLeft:left top:93 width:room];
     let missing = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot reach its server right now.", @"Sheet without the server")];
     let isReady = self.source.supply == LWShelfSupplyReady;
-    NSString *notice = isEmpty || hasHits ? nil : missing ?: isReady ? NSLocalizedString(@"Nothing found.", @"Search without a hit") : nil;
-    [self showNotice:notice top:LWSpineSheetTop in:self];
+    NSString *notice = missing ?: isReady ? NSLocalizedString(@"Nothing found.", @"Search without a hit") : nil;
+    // Hits need a word only where others may be missing.
+    if (isEmpty || (hasHits && !self.isCutOff)) notice = nil;
+    let bottom = [self showNotice:notice top:LWSpineSheetTop in:self];
+    let top = notice ? bottom + 14 : LWSpineSheetTop;
+    _scroll.frame = NSMakeRect(0, top, size.width, MAX(0, size.height - top));
 
     var y = kFirstTop;
     if (!_yoursTitle.isHidden) {

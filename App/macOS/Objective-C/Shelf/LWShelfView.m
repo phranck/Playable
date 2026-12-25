@@ -229,7 +229,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (BOOL)isTyping:(NSEvent *)event {
     if (!self.search || !event.characters.length || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) return NO;
-    return [NSCharacterSet.alphanumericCharacterSet characterIsMember:[event.characters characterAtIndex:0]];
+    let letter = [event.characters characterAtIndex:0];
+    if ([NSCharacterSet.alphanumericCharacterSet characterIsMember:letter]) return YES;
+    if (self.state.openPage != LWShelfPageSearch) return NO;
+
+    // Outside of a text space belongs to the player. Whilst the search opens, its text is only on its way.
+    if (letter == ' ') return self.isPreparing || self.isGliding;
+    let isFunctionKey = letter >= NSUpArrowFunctionKey && letter <= 0xf8ff;
+    return !isFunctionKey && ![NSCharacterSet.controlCharacterSet characterIsMember:letter] && ![NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:letter];
 }
 
 /// The keys of the pages. They open and never close, so pressing one twice changes nothing.
