@@ -24,8 +24,8 @@ static const CGFloat kClickTolerance = 3;
 @property (nonatomic, getter=isKeyboardInUse) BOOL keyboardInUse;
 /// The press that moves the window as soon as the pointer leaves the click tolerance.
 @property (nonatomic, strong, nullable) NSEvent *press;
-/// Where that press landed.
-@property (nonatomic, weak, nullable) NSView *pressedView;
+/// Where that press landed and everything around it, also when a view is taken away before the button comes up.
+@property (nonatomic, copy, nullable) NSArray<NSView *> *pressedViews;
 /// Whether the press became a drag. Until the next one nobody hears of its movements.
 @property (nonatomic) BOOL isDragged;
 @end
@@ -126,6 +126,7 @@ void LWShelfNoteAction(NSView *view) {
     if (self.isWriting && [self tabulates:event]) return;
     if (event.type == NSEventTypeLeftMouseDown) [self notePress:event];
     if (event.type == NSEventTypeLeftMouseDragged && [self takesDrag:event]) return;
+    if (event.type == NSEventTypeLeftMouseUp) [self forgetPress];
     [super sendEvent:event];
 }
 
@@ -144,8 +145,13 @@ void LWShelfNoteAction(NSView *view) {
     var isKept = views.count == 0;
     for (NSView *view in views) isKept = isKept || [view keepsDragOfPress:event];
     self.press = isKept ? nil : event;
-    self.pressedView = isKept ? nil : hit;
+    self.pressedViews = isKept ? nil : views;
     self.isDragged = NO;
+}
+
+- (void)forgetPress {
+    self.press = nil;
+    self.pressedViews = nil;
 }
 
 /// Whether a movement belongs to the window. The first one beyond the tolerance hands the window to the system.
@@ -157,7 +163,9 @@ void LWShelfNoteAction(NSView *view) {
     if (!press || hypot(now.x - start.x, now.y - start.y) <= kClickTolerance) return NO;
 
     self.isDragged = YES;
-    for (NSView *view in [self viewsAround:self.pressedView]) [view pressBecameWindowDrag];
+    for (NSView *view in self.pressedViews) [view pressBecameWindowDrag];
+    // The system may keep the end of the press for itself.
+    [self forgetPress];
     if (!(self.styleMask & NSWindowStyleMaskFullScreen)) [self performWindowDragWithEvent:press];
     return YES;
 }

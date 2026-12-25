@@ -12,6 +12,8 @@
 @interface LWShelfStageWindow : LWShelfWindow
 @property (nonatomic) BOOL pretendsToBeWatched;
 @property (nonatomic) BOOL pretendsToFillTheScreen;
+/// Whether the system treats it as a window that could become key and is not, as in an app behind another one. It never becomes key.
+@property (nonatomic) BOOL pretendsToWaitBehind;
 @property (nonatomic, readonly) NSMutableArray<NSString *> *announcements;
 @property (nonatomic, readonly) NSMutableArray<NSEvent *> *drags;
 @end
@@ -20,7 +22,9 @@
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
 - (BOOL)isWatched { return self.pretendsToBeWatched; }
 - (BOOL)isSeen { return self.pretendsToBeWatched; }
-- (BOOL)canBecomeKeyWindow { return NO; }
+- (BOOL)canBecomeKeyWindow { return self.pretendsToWaitBehind; }
+- (void)makeKeyWindow {}
+- (void)makeKeyAndOrderFront:(id)sender {}
 - (NSWindowStyleMask)styleMask { return super.styleMask | (self.pretendsToFillTheScreen ? NSWindowStyleMaskFullScreen : 0); }
 
 - (void)announce:(NSString *)text {

@@ -19,6 +19,17 @@
 #import "LWShelfStage.h"
 #import "LWUserManager.h"
 #import "Macros.h"
+#import "NSView+WindowDrag.h"
+
+/// Notes what reaches it. In an inactive app the system keeps the first press from it.
+@interface LWPressedView : NSView
+@property (nonatomic) NSUInteger presses, releases;
+@end
+
+@implementation LWPressedView
+- (void)mouseDown:(NSEvent *)event { self.presses++; }
+- (void)pressBecameWindowDrag { self.releases++; }
+@end
 
 @interface LWShelfDragTests : XCTestCase
 @property (nonatomic, strong) LWShelfStage *stage;
@@ -143,6 +154,42 @@
     XCTAssertEqual(self.stage.drags.count, 1U);
     XCTAssertEqual(self.stage.drags.firstObject.type, NSEventTypeLeftMouseDown);
     XCTAssertTrue(NSEqualPoints(self.stage.drags.firstObject.locationInWindow, point));
+}
+
+- (void)testTheFirstDragWorksInAnAppBehindAnother {
+    let window = self.stage.window;
+    [window setValue:@YES forKey:@"pretendsToWaitBehind"];
+    let view = LWPressedView.new;
+    [self putOnShelf:view];
+    [self.stage clickAt:[self middleOf:view]];
+    XCTAssertFalse(NSApp.isActive);
+    XCTAssertFalse(window.isKeyWindow);
+    XCTAssertEqual(view.presses, 0U, @"The system keeps the first press from the view");
+
+    XCTAssertEqual([self drags:view], 1U);
+    let hotspot = [self.stage spineOf:@"p4"].spine;
+    let before = self.situation;
+    XCTAssertEqual([self drags:hotspot], 1U);
+    XCTAssertFalse(window.isKeyWindow);
+    XCTAssertEqualObjects(self.situation, before);
+}
+
+- (void)testAMovementAfterTheButtonCameUpMovesNothing {
+    let point = [self middleOf:[self.stage spineOf:@"p4"].spine];
+    [self.stage clickAt:point];
+    [self.stage send:NSEventTypeLeftMouseDragged at:NSMakePoint(point.x + 9, point.y)];
+    XCTAssertEqual(self.stage.drags.count, 0U);
+}
+
+- (void)testAViewTakenAwayDuringThePressComesBackToRest {
+    let view = LWPressedView.new;
+    [self putOnShelf:view];
+    let point = [self middleOf:view];
+    [self.stage send:NSEventTypeLeftMouseDown at:point];
+    [view removeFromSuperview];
+    [self.stage send:NSEventTypeLeftMouseDragged at:NSMakePoint(point.x + 9, point.y)];
+    XCTAssertEqual(view.releases, 1U);
+    XCTAssertEqual(self.stage.drags.count, 1U);
 }
 
 - (void)testInFullScreenNothingMovesAndNothingHappens {
