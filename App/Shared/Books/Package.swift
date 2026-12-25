@@ -11,12 +11,11 @@ let strict: [CSetting] = [
 
 let package = Package(
     name: "Books",
-    platforms: [.macOS("26.0"), .iOS("26.0")],
+    platforms: [.macOS("15.0"), .iOS("26.0")],
     products: [.library(name: "LWBooks", targets: ["LWBooks"])],
     targets: [
         .target(
             name: "PlutoVG",
-            exclude: ["LICENSE", "source/FTL.TXT"],
             cSettings: [
                 .define("PLUTOVG_BUILD_STATIC"),
                 // With its usual 8 KB of working memory PlutoVG paints fine patterns in dozens of passes
