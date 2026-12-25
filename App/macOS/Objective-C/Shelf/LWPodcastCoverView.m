@@ -17,13 +17,17 @@ static const CGFloat kShadowRadius = 9, kShadowOffset = 5;
 static const float kShadowStrength = 0.3F;
 /// How long a missing cover is not asked for again, in seconds.
 static const NSTimeInterval kPatience = 30;
+/// How long a podcast has to stay before its cover is loaded. Whatever only scrolls past is never asked for, in seconds.
+static const NSTimeInterval kStay = 0.12;
 
 @implementation LWPodcastCoverView {
     /// Both grow under the pointer. The body throws the shadow, which the rounded picture would cut off.
     CALayer *_body, *_face, *_letter;
     NSString *_identifier, *_name;
     CFTimeInterval _asked;
-    BOOL _isRaised;
+    /// Counts the podcasts, so a wait for a former one ends without a load.
+    NSUInteger _turn;
+    BOOL _isRaised, _isWaiting;
 }
 
 - (instancetype)initWithEdge:(CGFloat)edge radius:(CGFloat)radius {
@@ -55,28 +59,53 @@ static const NSTimeInterval kPatience = 30;
 
 - (void)showPodcast:(LWShelfPodcast *)podcast source:(id<LWShelfSource>)source {
     let isSame = [podcast.identifier isEqualToString:_identifier] && [podcast.name isEqualToString:_name];
-    if (isSame && (_picture || CACurrentMediaTime() - _asked < kPatience)) return;
+    if (isSame && (_picture || _isWaiting || CACurrentMediaTime() - _asked < kPatience)) return;
 
-    _asked = CACurrentMediaTime();
     _identifier = podcast.identifier;
     _name = podcast.name;
-    if (!isSame) _picture = nil;
+    // A cover in memory is there at once, without the letter and without dissolving.
+    let known = [source knownCoverOfPodcast:_identifier drawnAt:NSWidth(self.frame)];
+    if (known) {
+        _turn++;
+        _isWaiting = NO;
+        [self takeCover:known animated:NO];
+        return;
+    }
+    if (!isSame) {
+        _picture = nil;
+        [self showLetter];
+    }
+    [self loadCoverFrom:source];
+}
 
-    // A cover that is known arrives before the letter is painted.
-    let asked = podcast.identifier;
-    __block BOOL isLate = NO;
+/// Loads the cover once the podcast has stayed for a moment. A load that has begun is never stopped, because a spine may wait for the same cover.
+- (void)loadCoverFrom:(id<LWShelfSource>)source {
+    let turn = ++_turn;
+    _isWaiting = YES;
     @weakify(self);
-    [source loadCoverOfPodcast:asked drawnAt:NSWidth(self.frame) completion:^(id cover) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kStay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         @strongify(self);
-        if (self && [asked isEqualToString:self->_identifier]) [self takeCover:cover animated:isLate];
-    }];
-    isLate = YES;
-    if (!_picture) [self showLetter];
+        if (!self || turn != self->_turn) return;
+
+        self->_isWaiting = NO;
+        // Its cell waits for another podcast. Should this one come back, it is asked for then.
+        self->_asked = self.isHiddenOrHasHiddenAncestor ? 0 : CACurrentMediaTime();
+        if (self->_asked == 0) return;
+
+        let asked = self->_identifier;
+        @weakify(self);
+        [source loadCoverOfPodcast:asked drawnAt:NSWidth(self.frame) completion:^(id cover) {
+            @strongify(self);
+            if (self && [asked isEqualToString:self->_identifier]) [self takeCover:cover animated:YES];
+        }];
+    });
 }
 
 - (void)takeCover:(id)cover animated:(BOOL)isAnimated {
     _picture = cover;
     if (isAnimated && self.window) LWShelfDissolve(_face, LWShelfFadeTime);
+    // The cover before it may still have been dissolving when the cell got this one.
+    else [_face removeAllAnimations];
     LWShelfAtOnce(^{
         self->_face.contents = cover;
         self->_face.backgroundColor = nil;

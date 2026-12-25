@@ -10,6 +10,9 @@
 @implementation LWShelfExample {
     NSMutableDictionary<NSNumber *, void (^)(NSArray<NSNumber *> *)> *_watchers;
     NSInteger _lastToken;
+    NSMutableSet<NSString *> *_toggledIDs;
+    /// The covers that were delivered. The app keeps them in memory as well.
+    NSMutableDictionary<NSString *, id> *_covers;
 }
 
 @synthesize didChange;
@@ -60,6 +63,8 @@
     if (!(self = [super init])) return nil;
 
     _requests = NSMutableArray.new;
+    _toggledIDs = NSMutableSet.new;
+    _covers = NSMutableDictionary.new;
     _watchers = NSMutableDictionary.new;
     _podcasts = @[];
     _supply = LWShelfSupplyReady;
@@ -87,12 +92,18 @@
     CGContextFillEllipseInRect(context, CGRectMake(60, 60, 180, 180));
     id cover = CFBridgingRelease(CGBitmapContextCreateImage(context));
     CGContextRelease(context);
-    dispatch_async(dispatch_get_main_queue(), ^{ completion(cover); });
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self->_covers[identifier] = cover;
+        completion(cover);
+    });
 }
 
 - (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     [self loadCoverOfPodcast:identifier completion:completion];
 }
+
+- (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge { return _covers[identifier]; }
+- (NSSet<NSString *> *)toggledIDs { return _toggledIDs; }
 
 - (void)reload { [self.requests addObject:@"reload"]; }
 

@@ -222,6 +222,14 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 - (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [LWShareLink urlForChannel:[_catalog podcastWithId:identifier]]; }
 
+- (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge {
+    let channel = [_catalog podcastWithId:identifier];
+    if (!channel) return nil;
+
+    let image = [LWImageCache.sharedInstance cachedImageInMemoryForKey:[NSImage keyOfCoverOfChannel:channel drawnAt:edge]];
+    return (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
+}
+
 // MARK: - Requests
 
 - (void)toggleSubscription:(NSString *)identifier {

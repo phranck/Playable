@@ -59,12 +59,21 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 
  @param identifier The permanent ID of the podcast.
  @param edge       Its edge in points.
- @param completion Receives a `CGImageRef`, at once where it is known. Not called without a cover.
+ @param completion Receives a `CGImageRef`, never before this returns. Not called without a cover.
  */
 - (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id cover))completion;
 
 /// Loads the podcasts anew.
 - (void)reload;
+
+/**
+ The cover of a podcast where it is in memory already. Nothing is loaded for it.
+
+ @param identifier The permanent ID of the podcast.
+ @param edge       Its edge in points, as it was asked for before.
+ @return A `CGImageRef`, or `nil`.
+ */
+- (nullable id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge;
 
 /**
  Starts the live broadcast of a podcast, or pauses it whilst it plays.

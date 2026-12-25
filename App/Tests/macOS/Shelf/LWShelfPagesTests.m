@@ -183,6 +183,42 @@
     XCTAssertEqualObjects(owner.podcast.identifier, next);
 }
 
+- (void)testAKnownCoverIsThereAtOnce {
+    [self openWithSubscriptions:300 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastGrid *grid = [self.stage viewsOfClass:LWPodcastGrid.class in:self.stage.sheet].firstObject;
+    let first = [NSSet setWithArray:[self identifiersOf:LWPodcastTile.class]];
+    for (NSNumber *top in @[@5000, @0]) {
+        [grid.contentView scrollToPoint:NSMakePoint(0, top.doubleValue)];
+        [grid reflectScrolledClipView:grid.contentView];
+        if (top.doubleValue > 0) [self.stage wait:0.3];
+    }
+    NSUInteger known = 0;
+    for (LWPodcastTile *tile in [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet]) {
+        let number = [tile.podcast.identifier substringFromIndex:1].integerValue;
+        if (![first containsObject:tile.podcast.identifier] || number % 4 == 3) continue;
+        known++;
+        XCTAssertNotNil(tile.cover.picture, @"%@", tile.podcast.name);
+        for (CALayer *body in tile.cover.layer.sublayers) for (CALayer *face in body.sublayers) XCTAssertEqual(face.animationKeys.count, 0, @"It dissolves again");
+    }
+    XCTAssertGreaterThan(known, 30);
+}
+
+- (void)testFastScrollingAsksOnlyForWhatStaysInSight {
+    [self openWithSubscriptions:0 others:3000 page:LWShelfPageBrowse];
+    LWPodcastGrid *grid = [self.stage viewsOfClass:LWPodcastGrid.class in:self.stage.sheet].firstObject;
+    [self.stage.example.coverRequests removeAllObjects];
+    for (NSInteger i = 1; i <= 120; i++) {
+        [grid.contentView scrollToPoint:NSMakePoint(0, (NSHeight(grid.documentView.frame) - NSHeight(grid.contentView.bounds)) * i / 120)];
+        [grid reflectScrolledClipView:grid.contentView];
+        [self.stage wait:0.005];
+    }
+    [self.stage wait:0.4];
+    let asked = self.stage.example.coverRequests;
+    let seen = [NSSet setWithArray:[self identifiersOf:LWPodcastRow.class]];
+    XCTAssertTrue([seen isSubsetOfSet:asked], @"What stays gets its cover");
+    XCTAssertLessThanOrEqual(asked.count, seen.count + 5, @"%lu asked, %lu in sight", asked.count, seen.count);
+}
+
 // MARK: - Browse
 
 - (void)testBrowsingShowsEveryPodcastInTheChosenOrder {
