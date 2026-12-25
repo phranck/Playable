@@ -17,20 +17,20 @@
 typedef enum { NOTHING, GROUND, FAINT, SOFT, FOIL, INK, WHITE, BLACK } tone;
 
 /** Color of a tone for a book. */
-color tone_color(const design *d, tone k);
+color book_tone_color(const design *d, tone k);
 
 /** Lays the structure of the material over a surface. */
-void paint_grain(target *t, material m);
+void book_paint_grain(target *t, material m);
 /** Coarse linen on a part of the book. */
-void paint_linen(target *t, book_rect r);
+void book_paint_linen(target *t, book_rect r);
 /** Paints what lies below lettering and picture, for the spine or the front. */
-void paint_ground(target *t, const design *d, bool front);
+void book_paint_ground(target *t, const design *d, bool front);
 /** Paints the drawn bindings, 21 to 42. */
-void paint_drawing(target *t, const design *d, bool front);
+void book_paint_drawing(target *t, const design *d, bool front);
 /** Distance between the foot of the spine and its picture. */
-float spine_foot(const design *d);
+float book_foot_height(const design *d);
 /** Radius of the leather medallion for a side length. */
-float medal_radius(const design *d, float side);
+float book_medal_radius(const design *d, float side);
 /**
  * Adds the large initial to the current path, turned around the middle of its box.
  * The canvas stays turned, so that an image can follow; the caller saves and restores it.
@@ -38,9 +38,9 @@ float medal_radius(const design *d, float side);
  * @param center middle of the box
  * @param top    upper edge of the box
  */
-book_rect initial_path(target *t, const design *d, float size, float line, float center, float top);
+book_rect book_initial_path(target *t, const design *d, float size, float line, float center, float top);
 /** Width of the large initial. */
-float initial_width(const design *d, float size);
+float book_initial_width(const design *d, float size);
 
 /** Where everything on a front stands. */
 typedef struct {
@@ -63,14 +63,14 @@ typedef struct {
 #define TEXT_LINES 150
 
 /** Lettering of the description. */
-lettering text_lettering(void);
+lettering book_text_lettering(void);
 /** True when the words of the front stand in the middle. */
-bool is_centered(const design *d);
+bool book_is_centered(const design *d);
 /** Sizes title and picture until every word stays whole and everything fits onto the front. */
-arrangement arrange(const design *d, float w, float h, float actions);
+arrangement book_arrange(const design *d, float w, float h, float actions);
 /** Paints picture, labels and title of a front. */
-void paint_words_and_picture(target *t, const design *d, const arrangement *a);
+void book_paint_words_and_picture(target *t, const design *d, const arrangement *a);
 /** Area of the close button. */
-book_rect close_area(const design *d, float w, float h);
+book_rect book_close_area(const design *d, float w, float h);
 
 #endif

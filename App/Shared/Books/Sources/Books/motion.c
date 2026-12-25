@@ -11,7 +11,15 @@ static float ease(float from, float to, float u) {
     return t * t * t * (t * (t * 6.0F - 15.0F) + 10.0F);
 }
 
-void book_motion(const book_rect *from, const book_rect *to, float hover, book_frame *frames) {
+/** Whether a rectangle is a place a book can stand in. */
+static bool is_place(const book_rect *r) {
+    return isfinite(r->x) && isfinite(r->y) && isfinite(r->w) && isfinite(r->h) && r->w > 0.0F && r->h > 0.0F;
+}
+
+bool book_motion(const book_rect *from, const book_rect *to, float hover, book_frame *frames) {
+    if (!is_place(from) || !is_place(to) || !isfinite(hover)) {
+        return false;
+    }
     const float s = from->h / to->h;
     const float across = to->x - from->x - from->w;
     const float depth = BOOK_PERSPECTIVE * (1.0F - 1.0F / s);
@@ -34,4 +42,5 @@ void book_motion(const book_rect *from, const book_rect *to, float hover, book_f
         f->cast_x = (from->x - to->x) * (1.0F - side);
         f->cast_scale = fmaxf(from->w / to->w, turn);
     }
+    return true;
 }

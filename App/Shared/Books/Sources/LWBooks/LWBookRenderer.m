@@ -99,6 +99,7 @@ static const size_t kLargestCover = 1200;
 @property (nonatomic, nullable) id textImage;
 @property (nonatomic) book_layout layout;
 @property (nonatomic) NSArray<LWBookButton *> *buttons;
+@property (nonatomic) BOOL buttonsFit;
 @end
 
 @implementation LWBookFront
@@ -168,7 +169,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
     front.layout = layout;
     front.textImage = [self imageOfSize:CGSizeMake(layout.text.w, layout.text_height) scale:scale
                                   paint:^bool(float w, float h, float s, uint8_t *pixels) { return book_paint_text(&info, w, h, s, pixels); }];
-    front.buttons = [self buttonsWithTitles:titles onLayout:&layout ofBook:book scale:scale];
+    [self addButtonsWithTitles:titles toFront:front ofBook:book scale:scale];
     return front;
 }
 
@@ -233,13 +234,15 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
 
 #pragma mark - Buttons
 
-- (NSArray<LWBookButton *> *)buttonsWithTitles:(NSArray<NSArray<NSString *> *> *)titles
-                                      onLayout:(const book_layout *)layout
-                                        ofBook:(LWBook *)book
-                                         scale:(CGFloat)scale {
+- (void)addButtonsWithTitles:(NSArray<NSArray<NSString *> *> *)titles
+                     toFront:(LWBookFront *)front
+                      ofBook:(LWBook *)book
+                       scale:(CGFloat)scale {
+    front.buttons = @[];
+    front.buttonsFit = YES;
     const size_t count = titles.count;
     if (count == 0 || !_buttonFont) {
-        return @[];
+        return;
     }
     NSMutableData *labels = [NSMutableData dataWithLength:count * 2 * sizeof(char *)];
     NSMutableData *places = [NSMutableData dataWithLength:count * sizeof(book_button)];
@@ -248,9 +251,12 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         label[i * 2] = titles[i].firstObject.UTF8String;
         label[i * 2 + 1] = titles[i].lastObject.UTF8String;
     }
-    if (!book_place_buttons(layout, label, (int)count, places.mutableBytes)) {
-        return @[];
+    const book_layout layout = front.layout;
+    const book_row row = book_place_buttons(&layout, label, (int)count, places.mutableBytes);
+    if (row == BOOK_ROW_FAILED) {
+        return;
     }
+    front.buttonsFit = row == BOOK_ROW_FITS;
     const book_button *place = places.bytes;
     const book_info info = [self prepare:book];
     uint32_t ground = 0, ink = 0;
@@ -265,7 +271,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         button.titles = @[titles[i].firstObject, titles[i].lastObject];
         [buttons addObject:button];
     }
-    return buttons;
+    front.buttons = buttons;
 }
 
 - (id)label:(NSString *)title at:(float)x on:(const book_button *)place color:(uint32_t)color scale:(CGFloat)scale {

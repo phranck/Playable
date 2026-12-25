@@ -16,7 +16,6 @@ let package = Package(
     targets: [
         .target(
             name: "PlutoVG",
-            exclude: ["LICENSE", "source/FTL.TXT"],
             cSettings: [
                 .define("PLUTOVG_BUILD_STATIC"),
                 // With its usual 8 KB of working memory PlutoVG paints fine patterns in dozens of passes
