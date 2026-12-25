@@ -80,7 +80,7 @@
 }
 
 - (void)testAClickOnTheGapBesideOrOnTheCrossPutsItBack {
-    NSArray<dispatch_block_t> *ways = @[^{ [self press:@"p4"]; }, ^{ [self.stage.shelf mouseDown:NSEvent.new]; },
+    NSArray<dispatch_block_t> *ways = @[^{ [self press:@"p4"]; }, ^{ [self.stage clickAt:self.stage.freePoint]; },
                                         ^{ [self.stage.booksOutside.firstObject.hotspots.lastObject accessibilityPerformPress]; }];
     for (dispatch_block_t way in ways) {
         [self press:@"p4"];
@@ -98,7 +98,7 @@
     let hit = [content hitTest:[content convertPoint:NSMakePoint(CGRectGetMaxX(place) - 12, CGRectGetMaxY(place) - 12) toView:content.superview]];
     XCTAssertNotNil(hit);
     XCTAssertNotEqual(hit, content);
-    [hit mouseDown:NSEvent.new];
+    [self.stage clickAt:[content convertPoint:NSMakePoint(CGRectGetMaxX(place) - 12, CGRectGetMaxY(place) - 12) toView:nil]];
     XCTAssertTrue(self.stage.booksOutside.firstObject.isOut);
 }
 
@@ -349,7 +349,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; }];
     [self.stage wait:0.8];
     XCTAssertEqual(NSWidth([self.stage spineOf:@"p0"].frame), width);
-    [self.stage.shelf mouseDown:NSEvent.new];
+    [self.stage clickAt:self.stage.freePoint];
     [self.stage wait:0.8];
     XCTAssertLessThan(NSWidth([self.stage spineOf:@"p0"].frame), width / 1.8);
 }

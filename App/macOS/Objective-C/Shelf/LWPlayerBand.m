@@ -159,6 +159,7 @@ static const NSTimeInterval kJumpTime = 0.25;
     [self moveFill];
 }
 
+- (BOOL)keepsDragOfPress:(NSEvent *)press { return self.canJump; }
 - (void)mouseDown:(NSEvent *)event { if (self.canJump) [self takeEvent:event]; }
 - (void)mouseDragged:(NSEvent *)event { if (_dragged >= 0) [self takeEvent:event]; }
 

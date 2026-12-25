@@ -484,3 +484,36 @@
 
 /* Shelf: the space bar on the badge of a shortcut */
 "Space" = "Leertaste";
+
+/* Shelf: VoiceOver state of an episode */
+"Heard" = "Gehört";
+
+/* Shelf: VoiceOver state of an episode */
+"Not heard" = "Nicht gehört";
+
+/* Shelf: VoiceOver name of the list of episodes */
+"Episodes of %@" = "Folgen von %@";
+
+/* Shelf: filter of the episodes, with their number */
+"All %@" = "Alle %@";
+
+/* Shelf: filter of the episodes */
+"Unheard" = "Ungehört";
+
+/* Shelf: filter of the episodes */
+"Started" = "Angefangen";
+
+/* Shelf: in place of the episodes of a podcast */
+"There are no episodes yet." = "Noch gibt es keine Folgen.";
+
+/* Shelf: in place of the episodes */
+"You've heard everything." = "Du hast alles gehört.";
+
+/* Shelf: in place of the episodes of a podcast */
+"You haven't started any episode." = "Du hast keine Folge angefangen.";
+
+/* Shelf: above the episodes of a podcast whose feed fails */
+"Last updated on %@" = "Zuletzt aktualisiert am %@";
+
+/* Shelf: VoiceOver value of a year beside the episodes */
+"Reading Here" = "Hier liest du";

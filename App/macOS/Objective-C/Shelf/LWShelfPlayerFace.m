@@ -95,8 +95,6 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
 - (BOOL)isFlipped { return YES; }
 
-- (void)mouseDown:(NSEvent *)event { [self.window performWindowDragWithEvent:event]; }
-
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
     self.needsLayout = YES;

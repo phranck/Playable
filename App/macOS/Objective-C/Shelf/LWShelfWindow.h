@@ -12,6 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  A window without a title bar. It remembers its place, and its buttons stand in the spine of today.
 
+ A press that moves further than a click moves the window, wherever it began, and triggers nothing. Views with a use
+ of their own for a drag say so with `-keepsDragOfPress:`, see `NSView+WindowDrag.h`.
+
  It appears neither by itself nor in front of anything. Whoever creates it orders it in.
  */
 @interface LWShelfWindow : NSWindow

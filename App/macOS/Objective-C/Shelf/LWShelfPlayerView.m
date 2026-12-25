@@ -156,7 +156,8 @@ static uint32_t ValueOf(NSColor *color) {
 }
 
 - (BOOL)isFlipped { return YES; }
-- (void)mouseDown:(NSEvent *)event { [self.window performWindowDragWithEvent:event]; }
+/// Nothing here belongs to the shelf below.
+- (void)mouseDown:(NSEvent *)event {}
 
 /// What fades out gets no click any more.
 - (NSView *)hitTest:(NSPoint)point {

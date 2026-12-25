@@ -66,6 +66,29 @@ NS_ASSUME_NONNULL_BEGIN
 /// Holds modifier keys, or lets them go with 0.
 - (void)hold:(NSEventModifierFlags)modifiers;
 
+/// The presses that would have moved the window, each as the event the move starts from. The window stays where it is.
+@property (nonatomic, readonly) NSArray<NSEvent *> *drags;
+
+/**
+ An event of the left mouse button.
+
+ @param type  Down, dragged or up.
+ @param point Where in the window, counted from its lower left corner.
+ */
+- (NSEvent *)event:(NSEventType)type at:(NSPoint)point;
+
+/// Hands the window an event of the left mouse button, as the system does.
+- (void)send:(NSEventType)type at:(NSPoint)point;
+
+/// Presses the left mouse button and lets it go at the same point.
+- (void)clickAt:(NSPoint)point;
+
+/// A point in the window where only the shelf itself lies, with no book, page or spine on it.
+@property (nonatomic, readonly) NSPoint freePoint;
+
+/// Presses the left mouse button, moves 9 points to the right and lets it go there.
+- (void)dragFrom:(NSPoint)point;
+
 /// Everything VoiceOver finds in the shelf, in its order.
 @property (nonatomic, readonly) NSArray<id<NSAccessibility>> *elements;
 
