@@ -197,6 +197,26 @@
     }
 }
 
+- (void)testAFeedThatFailsKeepsTheDateItWasReadLast {
+    NSString *podcast = [self follow:@"https://example.com/feed"];
+    XCTAssertNil(self.store.podcasts.firstObject.updated);
+    [self keep:[self feed:@"" episodes:@[]] in:podcast at:@"https://example.com/feed"];
+    NSDate *updated = self.store.podcasts.firstObject.updated;
+    XCTAssertEqualWithAccuracy(updated.timeIntervalSinceNow, 0, 5);
+    [self.store noteFailure:podcast at:[NSDate dateWithTimeIntervalSinceNow:90000]];
+    XCTAssertEqualObjects(self.store.podcasts.firstObject.updated, updated);
+    XCTAssertEqual(self.store.podcasts.firstObject.failures, 1);
+}
+
+- (void)testAListKnowsTheFirstSentenceOfEachDescription {
+    NSString *podcast = [self follow:@"https://example.com/feed"];
+    NSString *xml = @"<rss><channel><item><guid>1</guid><title>Eins</title><enclosure url='https://cdn.example.com/1.mp3'/><description>&lt;p&gt;Heute geht es um Kaffee. Und um Tee.&lt;/p&gt;&lt;p&gt;Mehr&lt;/p&gt;</description></item>"
+                     "<item><guid>2</guid><title>Zwei</title><enclosure url='https://cdn.example.com/2.mp3'/></item></channel></rss>";
+    [self keep:[LWFeed feedWithData:[xml dataUsingEncoding:NSUTF8StringEncoding] address:[NSURL URLWithString:@"https://example.com/feed"] error:nil] in:podcast at:@"https://example.com/feed"];
+    NSMutableSet *summaries = [NSMutableSet setWithArray:[[self.store episodesOfPodcast:podcast] valueForKey:@"summary"]];
+    XCTAssertEqualObjects(summaries, ([NSSet setWithObjects:@"Heute geht es um Kaffee.", @"", nil]));
+}
+
 - (void)testLivePodcastsAreReadWithoutBeingFollowedHere {
     [self.store followRegistrations:@{@"live-1": [NSURL URLWithString:@"https://example.com/feed"], @"live-2": [NSURL URLWithString:@"https://example.org/feed"]}];
     XCTAssertEqual(self.store.podcasts.count, 2u);
@@ -348,6 +368,7 @@
     XCTAssertEqualObjects(episode.title, @"Eins");
     XCTAssertEqual(episode.position, 0);
     XCTAssertFalse(episode.isHeard);
+    XCTAssertNil(self.store.podcasts.firstObject.updated);
 }
 
 - (void)testADamagedDatabaseIsPutAsideAndReplaced {

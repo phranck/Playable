@@ -72,6 +72,8 @@
     _digits = NSMutableDictionary.new;
     _supply = LWShelfSupplyReady;
     _coverRequests = NSCountedSet.new;
+    _episodes = NSMutableDictionary.new;
+    _chapters = @[];
     return self;
 }
 
@@ -98,7 +100,7 @@
         if (podcast.broadcast == LWShelfBroadcastNone || [podcast.identifier isEqualToString:self.listeningID]) continue;
 
         let silent = [[LWShelfPodcast alloc] initWithIdentifier:podcast.identifier name:podcast.name];
-        for (NSString *key in @[@"text", @"creator", @"followers", @"coverKey", @"subscribed", @"pinned", @"lastActivity", @"website"]) {
+        for (NSString *key in @[@"text", @"creator", @"followers", @"coverKey", @"hasEpisodes", @"newEpisodes", @"latestTitle", @"latestEpisode", @"subscribed", @"pinned", @"lastActivity", @"website"]) {
             [silent setValue:[podcast valueForKey:key] forKey:key];
         }
         podcasts[podcasts.count - 1] = silent;
@@ -116,6 +118,89 @@
 }
 
 /// A colored square with the first letter. Every fourth podcast has no cover at all.
+- (void)addEpisodes:(NSUInteger)count toPodcast:(NSString *)identifier {
+    NSArray<NSString *> *titles = @[@"Zuhause laden, auch zur Miete", @"Der Winter und die Reichweite", @"Was kostet eigentlich der Strom?", @"Unterwegs mit dem Zug nach Lissabon",
+                                    @"Zu Gast: eine, die Wärmepumpen repariert, und was sie dabei in deutschen Kellern findet", @"Kurz und bündig", @"Fragen aus der Post"];
+    let episodes = [NSMutableArray<LWEpisode *> new];
+    let start = [NSCalendar.currentCalendar startOfDayForDate:NSDate.date];
+    let podcast = [identifier substringFromIndex:1].integerValue;
+    for (NSUInteger i = 0; i < count; i++) {
+        let episode = LWEpisode.new;
+        episode.number = podcast * 100000 + (int64_t)(count - i);
+        episode.podcastID = identifier;
+        episode.title = [NSString stringWithFormat:@"%lu %@", count - i, titles[(i + (NSUInteger)podcast) % titles.count]];
+        episode.summary = @"Jana erklärt, wie der Vermieter zustimmen muss.";
+        episode.text = @"Jana erklärt, wie der Vermieter zustimmen muss.\n\nDazu gibt es Post von euch und einen Blick auf die neue Förderung. Alles, worüber wir sprechen, steht auf unserer Seite.";
+        episode.links = @[[[LWEpisodeLink alloc] initWithTitle:@"unserer Seite" address:[NSURL URLWithString:@"https://example.com/folge"]]];
+        episode.date = [start dateByAddingTimeInterval:-86400.0 * (1 + 7.0 * i) + 6 * 3600];
+        episode.duration = 1800 + (i * 1373 + 3900) % 5400;
+        episode.audio = [NSURL URLWithString:@"https://example.com/folge.mp3"];
+        episode.position = i == 1 ? episode.duration * 0.4 : 0;
+        episode.heard = i == 2 || (i > 2 && i % 7 == 0);
+        [episodes addObject:episode];
+    }
+    self.episodes[identifier] = episodes;
+    for (LWShelfPodcast *entry in self.podcasts) {
+        if (![entry.identifier isEqualToString:identifier]) continue;
+        entry.hasEpisodes = YES;
+        entry.newEpisodes = MIN(count, 2u);
+        entry.latestTitle = episodes.firstObject.title;
+        entry.latestEpisode = episodes.firstObject.date;
+    }
+}
+
+- (NSArray<LWEpisode *> *)allEpisodes {
+    let all = [NSMutableArray<LWEpisode *> new];
+    for (NSArray<LWEpisode *> *episodes in self.episodes.allValues) [all addObjectsFromArray:episodes];
+    return [all sortedArrayUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"date" ascending:NO], [NSSortDescriptor sortDescriptorWithKey:@"number" ascending:YES]]];
+}
+
+- (NSArray<LWEpisode *> *)first:(NSUInteger)limit where:(BOOL (^)(LWEpisode *))test {
+    let found = [self.allEpisodes filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(LWEpisode *episode, NSDictionary *bindings) { return test(episode); }]];
+    return [found subarrayWithRange:NSMakeRange(0, MIN(limit, found.count))];
+}
+
+/// Answers later, as the app does.
+- (void)deliver:(NSArray<LWEpisode *> *)episodes to:(void (^)(NSArray<LWEpisode *> *))completion { dispatch_async(dispatch_get_main_queue(), ^{ completion(episodes); }); }
+
+- (void)loadEpisodesOfPodcast:(NSString *)identifier completion:(void (^)(NSArray<LWEpisode *> *))completion { [self deliver:self.episodes[identifier] ?: @[] to:completion]; }
+
+- (void)loadNewEpisodes:(void (^)(NSArray<LWEpisode *> *))completion {
+    [self deliver:[self first:30 where:^BOOL(LWEpisode *episode) { return !episode.isHeard && episode.date.timeIntervalSinceNow > -14 * 86400.0; }] to:completion];
+}
+
+- (void)loadStartedEpisodes:(void (^)(NSArray<LWEpisode *> *))completion { [self deliver:[self first:3 where:^BOOL(LWEpisode *episode) { return episode.position > 0; }] to:completion]; }
+
+- (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *))completion {
+    let found = [self first:1 where:^BOOL(LWEpisode *episode) { return episode.number == number; }].firstObject;
+    dispatch_async(dispatch_get_main_queue(), ^{ completion(found); });
+}
+
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *))completion {
+    let chapters = self.chapters;
+    dispatch_async(dispatch_get_main_queue(), ^{ completion(chapters); });
+}
+
+- (void)toggleEpisode:(LWEpisode *)episode {
+    [self.requests addObject:[NSString stringWithFormat:@"episode %lld", episode.number]];
+    if (!self.obeys) return;
+
+    self.listeningEpisode = self.listeningEpisode == episode.number ? 0 : episode.number;
+    [self announceChange];
+}
+
+- (void)playEpisode:(LWEpisode *)episode from:(NSTimeInterval)position {
+    [self.requests addObject:[NSString stringWithFormat:@"episode %lld from %.0f", episode.number, position]];
+    if (!self.obeys) return;
+
+    self.listeningEpisode = episode.number;
+    [self announceChange];
+}
+
+- (void)noteListeningTo:(LWEpisode *)episode {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSourceDidNoteListeningNotification object:self userInfo:@{LWShelfSourceEpisodeKey: episode}];
+}
+
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
     [self.coverRequests addObject:identifier];
     let number = [identifier substringFromIndex:1].integerValue;

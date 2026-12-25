@@ -38,7 +38,7 @@ static const double kEndingOfShort = 0.05;
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
-    _podcastID = _guid = _title = @"";
+    _podcastID = _guid = _title = _summary = @"";
     _persons = @[];
     _listed = YES;
     return self;

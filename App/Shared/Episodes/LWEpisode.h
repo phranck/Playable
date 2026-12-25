@@ -54,6 +54,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Never empty. An episode without a title has the name of its podcast.
 @property (nonatomic, copy) NSString *title;
 
+/// The first sentence of its description, or empty.
+@property (nonatomic, copy) NSString *summary;
+
 /// When it was published, or `nil` where the feed names no date anybody can believe.
 @property (nonatomic, copy, nullable) NSDate *date;
 

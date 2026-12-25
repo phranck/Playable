@@ -111,9 +111,19 @@
 @property (nonatomic, strong) LWChannel *currentChannel;
 @property (nonatomic) LWPlayerStatus status;
 @property (nonatomic, strong) LWChannel *requested;
+@property (nonatomic, strong) LWEpisode *currentEpisode;
+/// What was asked for an episode, in this order.
+@property (nonatomic, readonly) NSMutableArray<NSString *> *calls;
 @end
 @implementation LWShelfTestPlayer
 - (void)setupPlayerWithChannel:(LWChannel *)channel { self.requested = channel; }
+- (instancetype)init {
+    if ((self = [super init])) _calls = NSMutableArray.new;
+    return self;
+}
+- (void)playEpisode:(LWEpisode *)episode { [self.calls addObject:[@"play " stringByAppendingString:episode.title]]; }
+- (void)jumpTo:(NSTimeInterval)position { [self.calls addObject:[NSString stringWithFormat:@"jump %.0f", position]]; }
+- (void)pause { [self.calls addObject:@"pause"]; }
 @end
 
 @interface LWShelfCatalogTests : XCTestCase
@@ -579,6 +589,39 @@
     XCTAssertEqualObjects([self.source shareLinkOfPodcast:podcast.identifier].absoluteString, @"https://example.org/");
     [self.source toggleListening:podcast.identifier];
     XCTAssertNil(self.player.requested);
+}
+
+- (void)testAPodcastWithAFeedDeliversItsEpisodesAndPlaysThem {
+    [self publish:@"a" state:@"offline"];
+    XCTAssertFalse(self.source.podcasts.firstObject.hasEpisodes, @"Its feed was never read");
+    [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@""];
+    LWShelfPodcast *podcast = [self podcastNamed:@"Nachtlicht"];
+    XCTAssertTrue(podcast.hasEpisodes);
+    XCTAssertNotNil(podcast.latestEpisode);
+    XCTAssertNil(podcast.staleSince);
+
+    __block NSArray<LWEpisode *> *episodes = nil;
+    [self.source loadEpisodesOfPodcast:podcast.identifier completion:^(NSArray<LWEpisode *> *found) { episodes = found; }];
+    [self waitUntil:^BOOL { return episodes != nil; }];
+    XCTAssertEqual(episodes.count, 1U);
+    LWEpisode *episode = episodes.firstObject;
+
+    [self.source toggleEpisode:episode];
+    XCTAssertEqual(self.source.listeningEpisode, 0);
+    self.player.currentEpisode = episode;
+    self.player.status = LWPlayerStatusWaiting;
+    XCTAssertEqual(self.source.listeningEpisode, episode.number);
+    XCTAssertNil(self.source.listeningID, @"No broadcast plays");
+    [self.source toggleEpisode:episode];
+    [self.source playEpisode:episode from:42];
+    NSString *play = [@"play " stringByAppendingString:episode.title];
+    XCTAssertEqualObjects(self.player.calls, (@[play, @"pause", play, @"jump 42"]));
+
+    [self expectationForNotification:LWShelfSourceDidNoteListeningNotification object:self.source handler:^BOOL(NSNotification *note) {
+        return [note.userInfo[LWShelfSourceEpisodeKey] number] == episode.number;
+    }];
+    [self.library notePosition:20 length:0 ofEpisode:episode];
+    [self waitForExpectationsWithTimeout:5 handler:nil];
 }
 
 - (void)testAPodcastThatIsLiveAsWellIsThereOnlyOnce {

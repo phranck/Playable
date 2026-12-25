@@ -57,6 +57,29 @@ NS_ASSUME_NONNULL_BEGIN
 /// Tells the shelf that something is different.
 - (void)announceChange;
 
+/// The episodes of every podcast by its ID, the latest first. New, started and full ones are found among them.
+@property (nonatomic, readonly) NSMutableDictionary<NSString *, NSArray<LWEpisode *> *> *episodes;
+
+/// The chapters of every episode.
+@property (nonatomic, copy) NSArray<LWEpisodeChapter *> *chapters;
+
+/// The episode that plays. Only a test sets it.
+@property (nonatomic, readwrite) int64_t listeningEpisode;
+
+/**
+ Gives a podcast episodes, one a week since yesterday, with real looking titles.
+
+ The second one is started and the third one was heard. Every seventh one after them was heard too.
+
+ @param count      How many.
+ @param identifier The ID of the podcast.
+ */
+- (void)addEpisodes:(NSUInteger)count toPodcast:(NSString *)identifier;
+
+/// Tells everybody that somebody has listened to an episode, as its values are now.
+- (void)noteListeningTo:(LWEpisode *)episode;
+
+
 /**
  Sends the loudness of the sound to everybody who watches.
 

@@ -15,7 +15,7 @@ static const NSTimeInterval kLongestWait = 24 * 3600;
 static NSString *const kFileName = @"Episodes.sqlite";
 
 /// What every list of episodes reads, in the order of `EpisodeFrom`.
-#define EPISODE_COLUMNS @"e.number, e.podcast, e.guid, e.title, e.date, COALESCE(l.length, e.duration), e.audio, e.audio_bytes, e.website, e.cover, e.listed, e.persons, l.position, l.heard"
+#define EPISODE_COLUMNS @"e.number, e.podcast, e.guid, e.title, e.date, COALESCE(l.length, e.duration), e.audio, e.audio_bytes, e.website, e.cover, e.listed, e.persons, l.position, l.heard, SUBSTR(e.text, 1, 400)"
 /// What was heard of an episode `e`, if anything.
 #define LISTENING @" LEFT JOIN listening l ON l.episode = e.number"
 
@@ -55,6 +55,23 @@ static NSString *ChaptersText(LWEpisode *episode) {
     return JSONFrom(list);
 }
 
+/// The first sentence of a description that begins with this text, or what there is of it.
+static NSString *SummaryOf(NSString *text) {
+    __block NSString *summary = @"";
+    NSCharacterSet *spaces = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    [text enumerateLinesUsingBlock:^(NSString *line, BOOL *stop) {
+        line = [line stringByTrimmingCharactersInSet:spaces];
+        if (!line.length) return;
+        *stop = YES;
+        summary = line;
+        [line enumerateSubstringsInRange:NSMakeRange(0, line.length) options:NSStringEnumerationBySentences usingBlock:^(NSString *sentence, NSRange range, NSRange enclosing, BOOL *end) {
+            summary = [sentence stringByTrimmingCharactersInSet:spaces];
+            *end = YES;
+        }];
+    }];
+    return summary;
+}
+
 static LWEpisode *EpisodeFrom(LWDatabaseRow *row) {
     LWEpisode *episode = LWEpisode.new;
     episode.number = [row numberAt:0].longLongValue;
@@ -72,6 +89,7 @@ static LWEpisode *EpisodeFrom(LWDatabaseRow *row) {
     if (persons.length) episode.persons = [persons componentsSeparatedByString:@"\n"];
     episode.position = [row numberAt:12].doubleValue;
     episode.heard = [row numberAt:13].boolValue;
+    episode.summary = SummaryOf([row textAt:14]);
     return episode;
 }
 
@@ -149,7 +167,10 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
         @"CREATE TABLE listening ("
          "  episode INTEGER PRIMARY KEY REFERENCES episode(number) ON DELETE CASCADE, position REAL NOT NULL, length REAL, heard INTEGER NOT NULL, changed REAL NOT NULL"
          ");"
-         "CREATE INDEX listening_started ON listening(changed) WHERE position > 0;"
+         "CREATE INDEX listening_started ON listening(changed) WHERE position > 0;",
+
+        // Tells since when a feed can no longer be read.
+        @"ALTER TABLE podcast ADD COLUMN updated REAL"
     ];
 }
 
@@ -224,7 +245,7 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 // Without a date nobody knows whether an episode is new. Else a whole archive would be.
 #define UNHEARD " FROM episode e LEFT JOIN listening l ON l.episode = e.number WHERE e.podcast = podcast.id AND e.placed >= ?1 AND e.date IS NOT NULL AND NOT COALESCE(l.heard, 0)"
     BOOL isRead = [_database ask:@"SELECT id, feed, name, text, creator, language, website, cover, locked, subscribed, failures, moved, away, (SELECT MAX(placed) FROM episode WHERE podcast = podcast.id),"
-                    " (SELECT COUNT(*)" UNHEARD "), (SELECT e.title" UNHEARD " ORDER BY e.placed DESC, e.number LIMIT 1)"
+                    " (SELECT COUNT(*)" UNHEARD "), (SELECT e.title" UNHEARD " ORDER BY e.placed DESC, e.number LIMIT 1), updated"
                     " FROM podcast WHERE subscribed OR live" with:@[@(NSDate.date.timeIntervalSince1970 - LWNewEpisodeAge)] row:^(LWDatabaseRow *row) {
         LWLibraryPodcast *podcast = LWLibraryPodcast.new;
         podcast.identifier = [row textAt:0];
@@ -243,6 +264,7 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
         podcast.latest = DateFrom([row numberAt:13]);
         podcast.unheard = [row numberAt:14].unsignedIntegerValue;
         podcast.latestUnheard = [row textAt:15];
+        podcast.updated = DateFrom([row numberAt:16]);
         [podcasts addObject:podcast];
     }];
     return isRead ? podcasts : nil;
@@ -376,8 +398,8 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 
 /// Keeps the marks of a feed and where it was read. Its own address never changes, so a podcast can always go back.
 - (BOOL)keepState:(LWFeedState *)state ofPodcast:(NSString *)identifier nextAt:(NSDate *)date {
-    return [_database run:@"UPDATE podcast SET moved = ?, away = ?, etag = ?, modified = ?, digest = ?, failures = 0, next_check = ? WHERE id = ?"
-                     with:@[OrNull(state.moved.absoluteString), @(state.isAway), OrNull(state.etag), OrNull(state.modified), OrNull(state.digest), SecondsFrom(date), identifier]];
+    return [_database run:@"UPDATE podcast SET moved = ?, away = ?, etag = ?, modified = ?, digest = ?, failures = 0, updated = ?, next_check = ? WHERE id = ?"
+                     with:@[OrNull(state.moved.absoluteString), @(state.isAway), OrNull(state.etag), OrNull(state.modified), OrNull(state.digest), SecondsFrom(NSDate.date), SecondsFrom(date), identifier]];
 }
 
 /**
@@ -510,19 +532,19 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
     [_database ask:@"SELECT " EPISODE_COLUMNS @", e.text, e.links, e.chapters, e.chapters_file, e.transcript, e.transcript_type FROM episode e" LISTENING @" WHERE e.number = ?" with:@[@(number)]
                row:^(LWDatabaseRow *row) {
         episode = EpisodeFrom(row);
-        episode.text = [row textAt:14];
+        episode.text = [row textAt:15];
         NSMutableArray<LWEpisodeLink *> *links = NSMutableArray.new;
-        for (NSArray<NSString *> *link in ListFrom([row textAt:15])) [links addObject:[[LWEpisodeLink alloc] initWithTitle:link[0] address:[NSURL URLWithString:link[1]]]];
+        for (NSArray<NSString *> *link in ListFrom([row textAt:16])) [links addObject:[[LWEpisodeLink alloc] initWithTitle:link[0] address:[NSURL URLWithString:link[1]]]];
         episode.links = links;
         NSMutableArray<LWEpisodeChapter *> *chapters = NSMutableArray.new;
-        for (NSArray *chapter in ListFrom([row textAt:16])) {
+        for (NSArray *chapter in ListFrom([row textAt:17])) {
             NSURL *address = [chapter[2] length] ? [NSURL URLWithString:chapter[2]] : nil;
             [chapters addObject:[[LWEpisodeChapter alloc] initWithStart:[chapter[0] doubleValue] title:chapter[1] address:address]];
         }
         episode.chapters = chapters;
-        episode.chaptersFile = AddressFrom([row textAt:17]);
-        episode.transcript = AddressFrom([row textAt:18]);
-        episode.transcriptType = [row textAt:19];
+        episode.chaptersFile = AddressFrom([row textAt:18]);
+        episode.transcript = AddressFrom([row textAt:19]);
+        episode.transcriptType = [row textAt:20];
     }];
     return episode;
 }

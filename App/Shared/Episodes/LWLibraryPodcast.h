@@ -41,6 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *latestUnheard;
 /// How often reading the feed has failed since the last success.
 @property (nonatomic) NSInteger failures;
+/// When the feed was read last without a failure, or `nil` where nobody knows.
+@property (nonatomic, copy, nullable) NSDate *updated;
 
 @end
 
