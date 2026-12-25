@@ -37,6 +37,7 @@
 #import "LWShelfWindow.h"
 #import "LWUserManager.h"
 #import "PFUser+Playable.h"
+#import "XCTestCase+Playable.h"
 
 @interface LWChannelManager (ShelfFixture)
 - (instancetype)initSingleton;
@@ -182,15 +183,13 @@
     return [LWChannel channelWithObject:object];
 }
 
-- (void)settle { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
-
 /// Publishes one podcast with a single registration, as a finished load does.
 - (void)publish:(NSString *)identifier state:(NSString *)state {
     LWChannel *channel = [self registration:identifier state:state];
     self.catalog.live = channel.isLive ? @[channel] : @[];
     self.catalog.offline = channel.isLive ? @[] : @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
 }
 
 /// Reports a change before the new list is loaded, as the live connection does.
@@ -200,18 +199,29 @@
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self.catalog userInfo:info];
 }
 
+/// The first step alone takes longer than the shortest wait, as on a busy Mac.
+- (void)testQueuedWorkRunsToItsEndOnASlowMac {
+    __block BOOL hasEnded = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSThread sleepForTimeInterval:0.03];
+        dispatch_async(dispatch_get_main_queue(), ^{ hasEnded = YES; });
+    });
+    [self runQueuedWork];
+    XCTAssertTrue(hasEnded);
+}
+
 // MARK: - Podcasts
 
 - (void)testWithoutAServerNothingClaimsToBeLive {
     [self publish:@"a" state:@"live"];
     [self.source connectionDidChange:NO];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
 
     self.player.currentChannel = self.catalog.live.firstObject;
     self.player.status = LWPlayerStatusPlaying;
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive, @"It is heard");
 
     self.player.status = LWPlayerStatusPaused;
@@ -219,7 +229,7 @@
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
     self.catalog.failure = nil;
     [self.source connectionDidChange:YES];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive);
 }
 
@@ -289,7 +299,7 @@
     for (NSUInteger i = 0; i < 3; i++) {
         [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:self.catalog];
     }
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
 }
 
@@ -297,7 +307,7 @@
     [self publish:@"a" state:@"offline"];
     self.changes = 0;
     [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:self.catalog.offline.firstObject];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
 }
 
@@ -308,7 +318,7 @@
     NSError *cause = [NSError errorWithDomain:NSURLErrorDomain code:code userInfo:nil];
     self.catalog.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorConnectionFailed userInfo:@{NSUnderlyingErrorKey: cause}];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
 }
 
 - (void)testTheFirstLoadIsUnderWayUntilItAnswers {
@@ -343,15 +353,15 @@
     [self publish:@"a" state:@"offline"];
     self.changes = 0;
     [self.source connectionDidChange:YES];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes + self.catalog.refreshes, 0, @"Nothing was missing");
 
     [self.source connectionDidChange:NO];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.supply, LWShelfSupplyOffline);
     XCTAssertEqual(self.changes, 1);
     [self.source connectionDidChange:YES];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
     XCTAssertEqual(self.catalog.refreshes, 1);
 }
@@ -371,7 +381,7 @@
     __block NSUInteger covers = 0;
     void (^ask)(void) = ^{ [source loadCoverOfPodcast:object.objectId completion:^(id cover) { covers++; }]; };
     ask();
-    for (NSUInteger i = 0; i < 20; i++) [self settle];
+    for (NSUInteger i = 0; i < 20; i++) [self runQueuedWork];
     XCTAssertEqual(covers, 0);
 
     NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:16 pixelsHigh:16 bitsPerSample:8 samplesPerPixel:4
@@ -379,7 +389,7 @@
     [[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToURL:file atomically:YES];
     ask();
     ask();
-    for (NSUInteger i = 0; i < 150 && covers < 2; i++) [self settle];
+    for (NSUInteger i = 0; i < 150 && covers < 2; i++) [self runQueuedWork];
     XCTAssertEqual(covers, 2);
 
     NSString *before = source.podcasts.firstObject.coverKey;
@@ -424,11 +434,11 @@
 - (void)testAPinStaysOnThisMac {
     [self publish:@"a" state:@"offline"];
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(self.source.podcasts.firstObject.isPinned);
     XCTAssertTrue([self newSource].podcasts.firstObject.isPinned);
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(self.source.podcasts.firstObject.isPinned);
     [self.source togglePin:@"unknown"];
     XCTAssertFalse([self newSource].podcasts.firstObject.isPinned);
@@ -438,14 +448,14 @@
     [self publish:@"a" state:@"offline"];
     XCTAssertEqual([self.source digitOfPodcast:@"a"], 0U);
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual([self.source digitOfPodcast:@"a"], 4U);
     XCTAssertEqualObjects([self.source podcastAtDigit:4], @"a");
     XCTAssertNil([self.source podcastAtDigit:5]);
 
     NSUInteger before = self.changes;
     [self.source giveDigit:7 toPodcast:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertGreaterThan(self.changes, before);
     XCTAssertEqual([self newSource].podcasts.count, 1U);
     XCTAssertEqual([[self newSource] digitOfPodcast:@"a"], 7U, @"It survives a new start");
@@ -464,7 +474,7 @@
 - (void)testFollowingGoesToTheListener {
     [self publish:@"a" state:@"offline"];
     [self.source toggleSubscription:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed);
 }
 
@@ -481,7 +491,7 @@
         XCTAssertEqualObjects(self.source.listeningID, @"a");
     }
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
     self.player.status = LWPlayerStatusPaused;
     XCTAssertNil(self.source.listeningID);
@@ -509,16 +519,15 @@
     LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     LWShelfSound *sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:self.defaults];
     XCTAssertNotNil([[LWShelfPlayerView alloc] initWithShelf:shelf player:hearing sound:sound defaults:self.defaults]);
-    [self.source watchConnection];
     [self publish:@"a" state:@"live"];
     self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
     if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertNil([self viewOfClass:LWShelfPlayerView.class in:shelf]);
 
     LWLiveCard *card = [self viewOfClass:LWLiveCard.class in:shelf];
     [card.hotspot accessibilityPerformPress];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(transport.streams.count, 1U);
     LWShelfPlayerView *player = [self viewOfClass:LWShelfPlayerView.class in:shelf];
     XCTAssertEqual(NSWidth(player.frame), 104);
@@ -526,12 +535,12 @@
 
     [transport.lastStream arrive];
     [card.hotspot accessibilityPerformPress];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(transport.status, LWPlayerStatusPaused);
     XCTAssertFalse(card.isListening);
     XCTAssertEqual(NSWidth(player.frame), 104, @"A pause keeps the player");
     [player togglePlayerSound:nil];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(card.isListening, @"The card follows the player");
     [window close];
 }
