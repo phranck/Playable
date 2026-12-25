@@ -282,6 +282,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     self.isGliding = glides;
     if (isAnimated && !glides) LWShelfDissolve(self.layer, LWShelfFadeTime);
 
+    [_tag hide];
     LWShelfAtOnce(^{
         // Books start from where the rail is seen, so it has to move after them.
         [self arrangeBooksAnimated:glides];
@@ -303,6 +304,11 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 
 - (void)motionDidEnd {
     self.isGliding = NO;
+    // The shelf moved under a pointer that may have rested.
+    for (LWBookSpineView *spine in self.books.allValues) {
+        [spine.spine refreshPointer];
+        [spine.listen refreshPointer];
+    }
     for (LWSpineView *spine in self.pages) {
         [spine removeSheet];
         spine.hidden = NSWidth(spine.frame) <= 0;

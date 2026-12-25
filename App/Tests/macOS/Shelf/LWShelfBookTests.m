@@ -246,6 +246,20 @@
     XCTAssertEqual([self.stage.example sendLevels:(@[@1])], 0U);
 }
 
+// MARK: - Pointer
+
+- (void)testAMovedShelfForgetsThePointer {
+    let spine = [self.stage spineOf:@"p4"];
+    [spine.spine pointerIsOver:YES down:NO];
+    [self.stage wait:0.3];
+    XCTAssertGreaterThan(spine.seenGrowth, 1.02);
+    XCTAssertGreaterThan(spine.layer.zPosition, [self.stage spineOf:@"p5"].layer.zPosition);
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage wait:1.2];
+    XCTAssertFalse(spine.spine.isOver);
+    XCTAssertEqualWithAccuracy(spine.seenGrowth, 1, 0.001);
+}
+
 // MARK: - Coming and going
 
 - (void)testAPodcastLeavesWhenItsNeighborsHaveCoveredIt {
