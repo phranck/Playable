@@ -3,6 +3,8 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <QuartzCore/QuartzCore.h>
+
 #import "LWStatusMenuCard.h"
 
 #import "NSFont+Playable.h"

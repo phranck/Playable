@@ -49,9 +49,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>ProximaNovaSoft-Regular.ttf</string>
-		<string>ProximaNovaSoft-Bold.ttf</string>
 		<string>ProximaNovaSoft-Medium.ttf</string>
-		<string>ProximaNovaSoft-SemiBold.ttf</string>
 	</array>
 </dict>
 </plist>

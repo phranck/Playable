@@ -8,11 +8,6 @@
 
 #import "LWBackendSwitch.h"
 #import "LWApplicationDelegate.h"
-#import "LWChannelGridFlowLayout.h"
-#import "LWImageCache.h"
-#import "LWChannelGridViewController.h"
-#import "LWPlayerView.h"
-#import "LWApplicationViewController.h"
 #import "LWNotificationCoordinator.h"
 #import "LWBroadcastReporter.h"
 #import "LWBroadcastSubscriptions.h"
@@ -25,40 +20,20 @@
 #import "LWStatusItemController.h"
 #import "LWChannel.h"
 #import "LWShareLink.h"
-#import "LWPreferencesGeneral.h"
-#import "LWPreferencesAppearance.h"
-#import "LWPreferencesAudio.h"
-#import "LWShelfCatalog.h"
-#import "LWShelfPages.h"
-#import "LWShelfCommands.h"
-#import "LWShelfPlayerView.h"
-#import "LWShelfSettings.h"
-#import "LWShelfView.h"
+#import "LWScreenshotSession.h"
+#import "LWShelfInterface.h"
 #import "LWShelfWindow.h"
 
 #import "NSAppearance+Playable.h"
-#import "NSApplication+MainMenu.h"
 #import "NSUserDefaults+Playable.h"
-#import "NSViewController+Playable.h"
-#import "NSWindow+Playable.h"
 #import "PFUser+Playable.h"
 #import "PlayableMac-Swift.h"
 
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;
 
-// Opens the shelf in place of the grid until it becomes the only interface.
-static NSString *const kShelfInterfaceKey = @"LWShelfInterface";
-
-// The name the shelf window keeps its place under.
-static NSString *const kShelfWindowName = @"Shelf";
-
 @interface LWApplicationDelegate () <UNUserNotificationCenterDelegate>
-@property (nonatomic, strong) NSWindow *window;
-@property (nonatomic, strong) LWApplicationViewController *appViewController;
-
-/// The keys and the menu of the shelf, or `nil` with the old interface.
-@property (nonatomic, strong) LWShelfCommands *shelfCommands;
+@property (nonatomic, readwrite) LWShelfInterface *shelf;
 
 // Held for as long as the app runs, because letting go of it takes the item out of the menu bar.
 @property (nonatomic, strong) LWStatusItemController *statusItemController;
@@ -93,100 +68,6 @@ static NSString *const kShelfWindowName = @"Shelf";
 @end
 
 
-#if DEBUG
-#pragma mark - Screenshot session
-
-// The one thing the session needs that the menu bar item keeps to itself. Declared here rather than
-// made public, because opening the panel from outside is not something the app does.
-@interface LWStatusItemController (ScreenshotSession)
-- (void)toggleThePanel:(id)sender;
-@end
-
-@interface LWChannelGridViewController (ScreenshotSession) <NSCollectionViewDelegate>
-@end
-
-@interface LWPlayerView (ScreenshotSession)
-@property (nonatomic, readonly) LWChannel *channel;
-@end
-
-// Temporary only in the sense that it never ships: the whole block is Debug and only runs when the app
-// is launched with -LWCaptureShots YES, which is what Scripts/screenshots/capture.py does. It puts the
-// app into each state a store picture is made from and waits, between them, for the picture to be taken.
-//
-// The two sides talk over standard output and a signal. A file would be easier and does not work,
-// because this app is sandboxed: it cannot write where another process may read it.
-static volatile sig_atomic_t _shotWasTaken = 0;
-
-static void LWListenForTheShutter(void) {
-    signal(SIGUSR1, SIG_IGN);
-
-    let source = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR1, 0, dispatch_get_main_queue());
-    dispatch_source_set_event_handler(source, ^{ _shotWasTaken = 1; });
-    dispatch_resume(source);
-}
-
-// Waiting, whilst holding the app in front. Everything in this session is photographed, and a window
-// that spends the wait behind a terminal is a window macOS stops keeping up to date, so what comes back
-// is a stale picture or an empty one. Rather than reaching for the front at the last moment, the app
-// stays there for the whole run.
-static void LWSpin(NSTimeInterval seconds) {
-    let deadline = [NSDate dateWithTimeIntervalSinceNow:seconds];
-    var lastActivation = 0.0;
-
-    while (deadline.timeIntervalSinceNow > 0) {
-        let now = NSDate.timeIntervalSinceReferenceDate;
-        if (now - lastActivation > 1.0) {
-            [NSApp activateIgnoringOtherApps:YES];
-            lastActivation = now;
-        }
-
-        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
-    }
-}
-
-static void LWAnnounceShot(NSString *state, NSInteger windowNumber) {
-    _shotWasTaken = 0;
-
-    fprintf(stdout, "LWSHOT %s %ld\n", state.UTF8String, (long)windowNumber);
-    fflush(stdout);
-
-    // The run loop keeps turning whilst the picture is taken, because a window that stops drawing is
-    // caught mid animation.
-    let deadline = [NSDate dateWithTimeIntervalSinceNow:30.0];
-    while (!_shotWasTaken && deadline.timeIntervalSinceNow > 0) {
-        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
-    }
-}
-
-// A covered window hands back whatever was last composited into it, and a window that is not the key
-// one is drawn as a window nobody is using: grey title bar, faded controls. So the app is brought to
-// the front and the window made key, and that is checked rather than assumed, because an application
-// launched from a terminal is not active to begin with and one call does not always settle it.
-static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
-    for (NSUInteger attempt = 0; attempt < 12; attempt++) {
-        [NSApp activateIgnoringOtherApps:YES];
-        [window orderFrontRegardless];
-        [window makeKeyAndOrderFront:nil];
-        [window displayIfNeeded];
-        LWSpin(0.3);
-
-        if (NSApp.isActive && window.isKeyWindow) {
-            break;
-        }
-    }
-
-    // A panel that does not take the keyboard can never be key, and it is drawn the same either way, so
-    // this says what happened rather than insisting on it.
-    fprintf(stdout, "LWSHOT-INFO %s active %d key %d\n",
-            state.UTF8String, NSApp.isActive, window.isKeyWindow);
-    fflush(stdout);
-
-    LWSpin(0.6);
-    LWAnnounceShot(state, window.windowNumber);
-}
-#endif
-
-
 // MARK: - AppDelegate
 
 @implementation LWApplicationDelegate
@@ -198,13 +79,13 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 
     [self setupParse];
     [self setupNotifications];
-    [self setupCatalog];
 
-    [NSApp populateMainMenu];
+    // Also without a window on screen, because the menu bar works from the start.
+    self.shelf = LWShelfInterface.interfaceOfApp;
 
     self.nowPlaying = [[LWNowPlaying alloc] initWithPlayer:LWPlayer.sharedInstance loader:LWNowPlayingCoverLoader.new];
 
-    // Before the window, so it is built under the policy it will live with. The other way round the
+    // Before the window appears, so it does so under the policy it will live with. The other way round the
     // window came up and the app was then taken out of the Dock underneath it, which left it standing
     // there inactive and refusing to come forward until something else had been in front in between.
     [self applyApplicationPresence];
@@ -225,6 +106,8 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 
     [LWUserManager.sharedManager startListening];
     [LWChannelManager.sharedManager startListening];
+    // LiveQuery asks for the list as well once it is connected, but it may never get there.
+    [LWChannelManager.sharedManager refreshWithCompletion:nil];
 
     // Tells iCloud about every broadcast, and Apple then notifies the devices that follow it.
     self.broadcastReporter = [[LWBroadcastReporter alloc] initWithCatalog:LWChannelManager.sharedManager
@@ -239,274 +122,11 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 #if DEBUG
     if ([NSUserDefaults.standardUserDefaults boolForKey:@"LWCaptureShots"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            [self runShotSession];
+            [LWScreenshotSession runWithShelf:self.shelf statusItem:self.statusItemController];
         });
     }
 #endif
 }
-
-#if DEBUG
-// Every state the store pictures are made from, in one run. What differs between runs, the appearance
-// and the greyscale setting, arrives as launch arguments, so nothing here writes into the settings.
-- (void)runShotSession {
-    LWListenForTheShutter();
-
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-    [NSApp activateIgnoringOtherApps:YES];
-    [self populateMainWindow];
-
-    // Above everything else for the length of the session. Nothing may end up in front of what is being
-    // photographed, and nothing may push it into the background whilst it waits.
-    self.window.level = NSFloatingWindowLevel;
-
-    // Five podcasts across: five of 156 points, four gaps of 16, and the grid's own inset of 10 either
-    // side. The numbers come from LWChannelGridFlowLayout.
-    let size = NSMakeSize((5 * 156.0) + (4 * 16.0) + (2 * 10.0), 860.0);
-    let screen = NSScreen.mainScreen.visibleFrame;
-    [self.window setFrame:NSMakeRect(NSMidX(screen) - size.width / 2, NSMidY(screen) - size.height / 2, size.width, size.height)
-                  display:YES];
-    [self.window makeKeyAndOrderFront:nil];
-
-    let prefix = [NSUserDefaults.standardUserDefaults stringForKey:@"LWShotPrefix"] ?: @"shot";
-
-    // The podcasts are asked for and waited on. A fixed delay photographs an empty grid on a cold start.
-    __block BOOL channelsArrived = NO;
-    [LWChannelManager.sharedManager updateWithCompletion:^{ channelsArrived = YES; }];
-
-    let deadline = [NSDate dateWithTimeIntervalSinceNow:60.0];
-    while (!channelsArrived && deadline.timeIntervalSinceNow > 0) {
-        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
-    }
-
-    fprintf(stdout, "LWSHOT-INFO server %s channels %lu live %lu\n",
-            LWBackendSwitch.serverUrl.UTF8String,
-            (unsigned long)[LWChannelManager.sharedManager channelsForCurrentFilterCriteria].count,
-            (unsigned long)LWChannelManager.sharedManager.liveChannels.count);
-    fflush(stdout);
-
-    [self warmTheImageCache];
-
-    LWShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-grid"]);
-
-    [self shotDetailView:prefix];
-    [self shotPlayer:prefix];
-    [self shotInactiveWindow:prefix];
-    [self shotPanel:prefix];
-    [self shotSettings:prefix];
-
-    [LWPlayer.sharedInstance stop];
-    exit(0);
-}
-
-// Which podcast the opened view shows. Named rather than taken by position, so the picture shows the
-// same one whatever else happens to be live at the time.
-static NSString *const kShotDetailPodcastName = @"Der Weisheit";
-
-// Where that podcast stands in the grid, or nothing where it is not in the list at all.
-- (NSIndexPath *)indexPathOfChannelNamed:(NSString *)name inGrid:(LWChannelGridViewController *)grid {
-    let sections = (NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)[grid valueForKeyPath:@"content.channels"];
-
-    for (NSNumber *section in sections) {
-        let channels = sections[section];
-        for (NSUInteger index = 0; index < channels.count; index++) {
-            if ([channels[index].name isEqualToString:name]) {
-                return [NSIndexPath indexPathForItem:index inSection:section.integerValue];
-            }
-        }
-    }
-
-    return nil;
-}
-
-// One podcast opened up, which is the path a click on a cover takes.
-- (void)shotDetailView:(NSString *)prefix {
-    LWChannelGridViewController *grid = [self.appViewController valueForKey:@"gridViewController"];
-    NSCollectionView *collectionView = [grid valueForKey:@"collectionView"];
-    if (!collectionView || collectionView.numberOfSections == 0) {
-        return;
-    }
-
-    let indexPath = [self indexPathOfChannelNamed:kShotDetailPodcastName inGrid:grid] ?: [NSIndexPath indexPathForItem:0 inSection:0];
-    [collectionView selectItemsAtIndexPaths:[NSSet setWithObject:indexPath] scrollPosition:NSCollectionViewScrollPositionTop];
-    [grid collectionView:collectionView didSelectItemsAtIndexPaths:[NSSet setWithObject:indexPath]];
-    LWSpin(2.0);
-
-    // The opened view shows a larger cover than the grid does, and that one comes off the network the
-    // first time it is asked for. Waited for rather than guessed at, or the picture is taken of an empty
-    // square.
-    [self waitForDetailCoverAtIndexPath:indexPath inCollectionView:collectionView];
-
-    // Temporary, for the report that the offline heading stands in the middle of an opened live
-    // podcast: the three frames that decide where each of them lands.
-    {
-        let layout = collectionView.collectionViewLayout;
-        let selected = [layout layoutAttributesForItemAtIndexPath:indexPath];
-        let offlineHeader = [layout layoutAttributesForSupplementaryViewOfKind:NSCollectionElementKindSectionHeader
-                                                                  atIndexPath:[NSIndexPath indexPathForItem:0 inSection:1]];
-        let detail = [layout layoutAttributesForSupplementaryViewOfKind:LWCollectionElementKindItemDetail atIndexPath:indexPath];
-        fprintf(stdout, "LWSHOT-INFO selected %s | offline header %s (zIndex %ld) | detail %s (zIndex %ld)\n",
-                NSStringFromRect(selected.frame).UTF8String,
-                NSStringFromRect(offlineHeader.frame).UTF8String, (long)offlineHeader.zIndex,
-                NSStringFromRect(detail.frame).UTF8String, (long)detail.zIndex);
-        fflush(stdout);
-    }
-
-    LWShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-detail"]);
-
-    [grid performSelector:@selector(collapseOpenDetailView)];
-    LWSpin(1.5);
-}
-
-// Every cover the pictures will show, fetched before the first shutter. The run works in a container of
-// its own, so nothing is cached to begin with, and a picture taken whilst the images are still coming
-// shows empty squares.
-//
-// Both sizes are fetched: the grid draws one, and the opened view draws a larger one of its own.
-- (void)warmTheImageCache {
-    let manager = LWChannelManager.sharedManager;
-    let sections = [manager channelsForCurrentFilterCriteria];
-
-    NSMutableArray<NSURL *> *urls = NSMutableArray.new;
-    for (NSNumber *section in sections) {
-        for (LWChannel *channel in sections[section]) {
-            if (channel.coverartThumbnail200URL) {
-                [urls addObject:channel.coverartThumbnail200URL];
-            }
-        }
-    }
-
-    __block NSUInteger arrived = 0;
-    let wanted = urls.count;
-    let placeholder = NSImage.new;
-
-    for (NSURL *url in urls) {
-        [NSImage loadFromURL:url
-            placeholderImage:placeholder
-             prefetchHandler:^(NSImage *cached) { }
-             fetchCompletion:^(NSImage *fetched, BOOL wasCached) { arrived++; }];
-    }
-
-    // Long enough for a few hundred covers on a slow connection, and it moves on as soon as they are in.
-    let deadline = [NSDate dateWithTimeIntervalSinceNow:90.0];
-    while (arrived < wanted && deadline.timeIntervalSinceNow > 0) {
-        LWSpin(0.3);
-    }
-
-    fprintf(stdout, "LWSHOT-INFO covers %lu of %lu\n", (unsigned long)arrived, (unsigned long)wanted);
-    fflush(stdout);
-}
-
-// Whether the opened view has its cover yet, asked of the view itself.
-- (void)waitForDetailCoverAtIndexPath:(NSIndexPath *)indexPath inCollectionView:(NSCollectionView *)collectionView {
-    let deadline = [NSDate dateWithTimeIntervalSinceNow:20.0];
-
-    while (deadline.timeIntervalSinceNow > 0) {
-        let detail = [collectionView supplementaryViewForElementKind:LWCollectionElementKindItemDetail atIndexPath:indexPath];
-        let coverart = (NSImageView *)[detail valueForKey:@"coverart"];
-
-        if (coverart.image) {
-            fprintf(stdout, "LWSHOT-INFO detail cover arrived\n");
-            fflush(stdout);
-            return;
-        }
-
-        LWSpin(0.3);
-    }
-
-    fprintf(stdout, "LWSHOT-INFO detail cover never arrived\n");
-    fflush(stdout);
-}
-
-// The bar, with the sound all the way down. The analyser still moves, because it watches the sound
-// before the volume reaches it.
-- (void)shotPlayer:(NSString *)prefix {
-    let live = LWChannelManager.sharedManager.liveChannels.firstObject;
-    if (!live) {
-        return;
-    }
-
-    LWPlayer.sharedInstance.volume = 0.0;
-    [LWPlayer.sharedInstance setupPlayerWithChannel:live];
-
-    // Waited on rather than counted out: the bar fills itself when the podcast actually starts, and how
-    // long that takes is a matter of the stream rather than of the machine.
-    let deadline = [NSDate dateWithTimeIntervalSinceNow:40.0];
-    while (LWPlayer.sharedInstance.status != LWPlayerStatusPlaying && deadline.timeIntervalSinceNow > 0) {
-        LWSpin(0.3);
-    }
-
-    LWPlayer.sharedInstance.volume = 0.0;
-    LWSpin(6.0);
-
-    LWPlayerView *content = [(id)self.playerViewController valueForKey:@"contentView"];
-    LWChannel *shownChannel = content.channel;
-    NSImageView *coverart = (NSImageView *)[content valueForKey:@"coverart"];
-    fprintf(stdout, "LWSHOT-INFO player status %ld wanted %s shown %s cover %d listeners %ld\n",
-            (long)LWPlayer.sharedInstance.status,
-            live.name.UTF8String,
-            shownChannel.name.UTF8String ?: "none",
-            coverart.image != nil,
-            (long)shownChannel.listenerCount);
-    fflush(stdout);
-
-    LWShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-player"]);
-}
-
-// What the greyscale setting does shows only whilst the window is not the one in use, so a second
-// window takes the focus and sits in a corner rather than over the picture.
-- (void)shotInactiveWindow:(NSString *)prefix {
-    if (!NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive) {
-        return;
-    }
-
-    let corner = NSScreen.mainScreen.visibleFrame;
-    let helper = [[NSWindow alloc] initWithContentRect:NSMakeRect(NSMinX(corner) + 4, NSMinY(corner) + 4, 60, 40)
-                                             styleMask:NSWindowStyleMaskTitled
-                                               backing:NSBackingStoreBuffered
-                                                 defer:NO];
-    [helper makeKeyAndOrderFront:nil];
-    LWSpin(2.0);
-
-    // Lifted but never made key, because being out of use is the whole point of this picture.
-    [self.window orderFrontRegardless];
-    LWSpin(1.0);
-    LWAnnounceShot([prefix stringByAppendingString:@"-greyscale"], self.window.windowNumber);
-
-    [helper close];
-    [self.window makeKeyAndOrderFront:nil];
-    LWSpin(1.0);
-}
-
-- (void)shotPanel:(NSString *)prefix {
-    if (!self.statusItemController) {
-        return;
-    }
-
-    [self.statusItemController performSelector:@selector(toggleThePanel:) withObject:nil];
-    LWSpin(2.5);
-
-    for (NSWindow *window in NSApp.windows) {
-        if ([window.className containsString:@"StatusMenuPanel"] && window.isVisible) {
-            LWShowThenAnnounce(window, [prefix stringByAppendingString:@"-panel"]);
-        }
-    }
-
-    [self.statusItemController performSelector:@selector(toggleThePanel:) withObject:nil];
-    LWSpin(1.0);
-}
-
-- (void)shotSettings:(NSString *)prefix {
-    [self populatePreferencesWindow:nil];
-    LWSpin(3.0);
-
-    for (NSWindow *window in NSApp.windows) {
-        if ([window.className containsString:@"Preferences"]) {
-            LWShowThenAnnounce(window, [prefix stringByAppendingString:@"-settings"]);
-            return;
-        }
-    }
-}
-#endif
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     __block BOOL didReply = NO;
@@ -550,17 +170,10 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
     // Read from the window rather than noted as it is closed and opened, because this is the one moment
     // the answer is wanted and the window itself knows it.
-    NSUserDefaults.standardUserDefaults.mainWindowWasOpen = self.window.isVisible;
+    NSUserDefaults.standardUserDefaults.mainWindowWasOpen = self.shelf.window.isVisible;
 
     [LWUserManager.sharedManager stopListening];
     [LWChannelManager.sharedManager stopListening];
-
-    let isAnonymousUser = [PFAnonymousUtils isLinkedWithUser:PFUser.currentUser];
-    if (isAnonymousUser) {
-        // if the user isn't logged in (anonymous) we have to keep the
-        // last selected filter criteria in user defaults set to LWGridViewFilterCriteriaAvailable
-        LWChannelManager.sharedManager.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
-    }
 }
 
 - (void)application:(NSApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
@@ -661,7 +274,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 // completion rather than after the call.
 - (void)bringUpAndPlayChannelWithId:(NSString *)channelId source:(NSString *)source {
     [NSApp activate];
-    [self populateMainWindow];
+    [self.shelf openPodcast:channelId];
 
     [LWChannelManager.sharedManager loadChannelWithId:channelId completion:^(LWChannel *channel) {
         if (!channel) {
@@ -715,12 +328,8 @@ continueUserActivity:(NSUserActivity *)userActivity
 // MARK: - NSApplicationDelegate
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
-    if (!flag){
-        [[self window] makeKeyAndOrderFront:self];
-    }
-
     [NSApp activateIgnoringOtherApps:YES];
-    [self populateMainWindow];
+    [self.shelf show:self];
 
     return YES;
 }
@@ -744,7 +353,7 @@ continueUserActivity:(NSUserActivity *)userActivity
         return;
     }
 
-    [self populateMainWindow];
+    [self.shelf show:self];
     [NSApp activate];
 }
 
@@ -783,9 +392,9 @@ continueUserActivity:(NSUserActivity *)userActivity
         // yet, in either direction, and a window standing open belongs to an app that is not active.
         // Asked for only where there is a window, because an app with none has nothing to come forward
         // with and would be pushing itself in front of whatever the person is doing.
-        if (self.window.isVisible) {
+        if (self.shelf.window.isVisible) {
             [NSApp activate];
-            [self.window makeKeyAndOrderFront:self];
+            [self.shelf.window makeKeyAndOrderFront:self];
         }
     }
 
@@ -799,22 +408,6 @@ continueUserActivity:(NSUserActivity *)userActivity
         [self.statusItemController removeFromMenuBar];
         self.statusItemController = nil;
     }
-}
-
-// Only the Mac remembers the toolbar selection and preloads covers at the grid's display size.
-- (void)setupCatalog {
-    let manager = LWChannelManager.sharedManager;
-    manager.channelFilterCriteria = NSUserDefaults.standardUserDefaults.channelFilterCriteria;
-    let center = NSNotificationCenter.defaultCenter;
-    [center addObserverForName:LWDidChangeChannelFilterCriteriaNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-        NSUserDefaults.standardUserDefaults.channelFilterCriteria = manager.channelFilterCriteria;
-    }];
-    [center addObserverForName:LWCatalogDidFinishLoadingNotification object:manager queue:nil usingBlock:^(NSNotification *note) {
-        if (manager.lastError) return;
-        for (LWChannel *channel in manager.liveChannels) {
-            [NSImage cacheCoverOfChannelInBackground:channel drawnAt:kGridItemWidth];
-        }
-    }];
 }
 
 - (void)setupParse {
@@ -920,107 +513,6 @@ continueUserActivity:(NSUserActivity *)userActivity
             [self.pushRegistration update];
         });
     }];
-}
-
-// MARK: - Custom Accessors
-
-- (LWPlayerViewController *)playerViewController {
-    return [self.appViewController valueForKeyPath:@"playerViewController"];
-}
-
-// MARK: - IBOutlets
-
-// The settings belong to the application rather than to its window, which is what lets them be opened
-// from the menu bar whilst no window is standing. Reached through the window, they could not be opened
-// before it had been built at least once.
-- (void)populatePreferencesWindow:(id)sender {
-    if (self.shelfCommands) {
-        [self.shelfCommands openSettings];
-        return;
-    }
-    [self.preferences showPreferencesWindow];
-}
-
-- (LWPreferencesWindowController *)preferences {
-    static dispatch_once_t onceToken;
-    static LWPreferencesWindowController *preferences = nil;
-
-    // LWPreferencesSync is left out because nothing is behind its buttons yet, and a pane that does
-    // nothing is worse than one that is not offered.
-    dispatch_once(&onceToken, ^{
-        preferences = LWPreferencesWindowController.new;
-
-        [preferences setPreferencesViewControllers:@[
-            LWPreferencesGeneral.new,
-            LWPreferencesAppearance.new,
-            LWPreferencesAudio.new
-        ]];
-    });
-
-    return preferences;
-}
-
-/**
- Builds the window of the chosen interface. This is the only place that knows about both.
-
- The shelf replaces the grid only on request, by the launch argument `-LWShelfInterface YES` or a user default of
- that name.
-
- @return The shelf window, not yet on screen, or the window with the grid, still transparent.
- */
-- (NSWindow *)newMainWindow {
-    let defaults = NSUserDefaults.standardUserDefaults;
-    if ([defaults boolForKey:kShelfInterfaceKey]) {
-        let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:LWUserManager.sharedManager
-                                                      player:LWPlayer.sharedInstance defaults:defaults];
-        [source watchConnection];
-        let shelf = [[LWShelfView alloc] initWithSource:source];
-        [LWShelfPages fillShelf:shelf source:source];
-        let settings = [[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:LWUserManager.sharedManager];
-        [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
-        shelf.willSignIn = ^{ [settings chooseAccount]; };
-        let window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:kShelfWindowName];
-        let commands = [[LWShelfCommands alloc] initWithWindow:window source:source];
-        commands.player = [LWShelfPlayerView addToWindow:window player:LWPlayer.sharedInstance defaults:defaults];
-        [commands takeMenu:NSApp.mainMenu];
-        self.shelfCommands = commands;
-        return window;
-    }
-
-    if (!self.appViewController) {
-        self.appViewController = LWApplicationViewController.viewController;
-    }
-    return [NSWindow mainWindowWithContentViewController:self.appViewController];
-}
-
-- (void)populateMainWindow {
-    if (self.window) {
-        if (self.window.isVisible) {
-            return;
-        }
-
-        if (!self.window.isKeyWindow) {
-            [self.window makeKeyAndOrderFront:self];
-            return;
-        }
-    }
-
-    self.window = [self newMainWindow];
-    if ([self.window isKindOfClass:LWShelfWindow.class]) {
-        [LWChannelManager.sharedManager refreshWithCompletion:nil];
-        [self.window makeKeyAndOrderFront:self];
-        return;
-    }
-
-    @weakify(self);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = 0.42;
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-
-        @strongify(self);
-        self.window.animator.alphaValue = 1.0;
-
-    } completionHandler:nil];
 }
 
 @end

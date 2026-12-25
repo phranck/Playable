@@ -7,7 +7,6 @@
 #import "LWShelfCatalog.h"
 #import "LWChannel+Convenience.h"
 #import "LWChannel+PodcastText.h"
-#import "LWChannelGridFlowLayout.h"
 #import "LWChannelManager.h"
 #import "LWImageCache.h"
 #import "LWPlayer.h"
@@ -16,6 +15,8 @@
 #import "LWUserManager.h"
 #import "PFUser+Playable.h"
 
+/// How large the covers are fetched, in points. A larger one is asked for where it is shown.
+static const CGFloat kCoverEdge = 156;
 /// The identifiers of the podcasts the listener keeps in the shelf.
 static NSString *const kPinsKey = @"LWShelfPins";
 /// How long after a failure the next try follows, in seconds.
@@ -205,7 +206,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
             podcast.creator = channel.creator ?: @"";
             podcast.followers = channel.followerCount;
             podcast.website = channel.websiteURL;
-            podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kGridItemWidth];
+            podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kCoverEdge];
             podcast.subscribed = [listener isSubscribedToChannel:channel];
             podcast.pinned = [channel isFollowedInChannelIds:pins];
             podcast.lastActivity = channel.lastActivityAt;
@@ -217,9 +218,10 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     return podcasts;
 }
 
+- (NSString *)podcastOfRegistration:(NSString *)registration { return [_catalog podcastWithId:registration].channelId; }
+
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
-    // The size of the old grid, so both interfaces share the same decoded covers.
-    [self loadCoverOfPodcast:identifier drawnAt:kGridItemWidth completion:completion];
+    [self loadCoverOfPodcast:identifier drawnAt:kCoverEdge completion:completion];
 }
 
 - (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {

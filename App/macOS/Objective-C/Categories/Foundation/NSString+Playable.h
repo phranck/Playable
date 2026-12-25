@@ -8,7 +8,4 @@
 + (NSString *)listenerCountSingularFormatString;
 + (NSString *)listenerCountPluralFormatString;
 
-+ (NSString *)followerCountSingularFormatString;
-+ (NSString *)followerCountPluralFormatString;
-
 @end

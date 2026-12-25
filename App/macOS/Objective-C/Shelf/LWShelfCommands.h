@@ -5,6 +5,7 @@
 
 #import <AppKit/AppKit.h>
 #import "LWShelfSource.h"
+#import "LWShelfState.h"
 #import "LWShortcutMap.h"
 
 @class LWShelfPlayerView, LWShelfWindow, LWShortcutOverlay;
@@ -32,11 +33,20 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, weak, nullable) LWShelfPlayerView *player;
 
 /**
- Puts the commands into the main menu, in place of those that only the old interface knows.
+ Creates an item for the menu bar that opens a page.
 
- @param menu The main menu of the app.
+ @param page  The page.
+ @param title What stands there.
+ @return The item with its key.
  */
-- (void)takeMenu:(NSMenu *)menu;
+- (NSMenuItem *)newItemForPage:(LWShelfPage)page title:(NSString *)title;
+
+/**
+ Puts the pages, the podcasts with a digit, the sections of the settings and the steps along the shelf at the end of a menu.
+
+ @param menu The menu, which these commands keep up to date from now on.
+ */
+- (void)addItemsToMenu:(NSMenu *)menu;
 
 /// Brings names and digits in the menu up to date. The menu asks for it itself before it opens.
 - (void)refreshMenu;

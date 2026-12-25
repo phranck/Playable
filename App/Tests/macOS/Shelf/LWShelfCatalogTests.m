@@ -8,6 +8,7 @@
 #import <XCTest/XCTest.h>
 #import "LWPrivateInterfaces.h"
 #import "LWAccountPage.h"
+#import "LWAirPlaySpeakerSearch.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
 #import "LWLiveCard.h"
@@ -19,6 +20,7 @@
 #import "LWShelfPages.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
+#import "LWShelfSound.h"
 #import "LWSettingsView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
@@ -449,12 +451,12 @@
     self.source = [self newSource];
     LWShelfView *shelf = [[LWShelfView alloc] initWithSource:self.source];
     shelf.prefersNoMotion = YES;
-    [LWShelfPages fillShelf:shelf source:self.source];
+    [LWShelfPages fillShelf:shelf source:self.source after:nil];
     LWShelfWindow *window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:NSUUID.UUID.UUIDString];
-    NSMenu *menu = NSApp.mainMenu;
-    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
-    [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
-    NSApp.mainMenu = menu;
+    LWShelfPlayer *hearing = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
+    LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
+    LWShelfSound *sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:self.defaults];
+    XCTAssertNotNil([[LWShelfPlayerView alloc] initWithShelf:shelf player:hearing sound:sound defaults:self.defaults]);
     [self.source watchConnection];
     [self publish:@"a" state:@"live"];
     self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
@@ -486,45 +488,6 @@
     [self publish:@"a" state:@"offline"];
     XCTAssertEqualObjects([self.source shareLinkOfPodcast:@"a"], [LWShareLink urlForChannel:self.catalog.offline.firstObject]);
     XCTAssertNil([self.source shareLinkOfPodcast:@"unknown"]);
-}
-
-// MARK: - Window
-
-- (BOOL)view:(NSView *)root contains:(Class)type {
-    for (NSView *view in root.subviews) if ([view isKindOfClass:type] || [self view:view contains:type]) return YES;
-    return NO;
-}
-
-- (void)testTheLaunchArgumentOpensTheShelf {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
-    NSMutableDictionary *changed = [NSMutableDictionary dictionaryWithDictionary:arguments];
-    changed[@"LWShelfInterface"] = @"YES";
-    [defaults setVolatileDomain:changed forName:NSArgumentDomain];
-    [self addTeardownBlock:^{ [defaults setVolatileDomain:arguments forName:NSArgumentDomain]; }];
-
-    NSWindow *window = [LWApplicationDelegate.new newMainWindow];
-    XCTAssertTrue([window isKindOfClass:LWShelfWindow.class]);
-    XCTAssertTrue([window.contentView isKindOfClass:LWShelfView.class]);
-    XCTAssertFalse(window.isVisible);
-
-    LWShelfView *shelf = (LWShelfView *)window.contentView;
-    [shelf togglePage:LWShelfPageSettings];
-    XCTAssertTrue([self view:shelf contains:LWSettingsView.class]);
-}
-
-- (void)testSigningInOpensTheAccount {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
-    NSMutableDictionary *changed = [NSMutableDictionary dictionaryWithDictionary:arguments];
-    changed[@"LWShelfInterface"] = @"YES";
-    [defaults setVolatileDomain:changed forName:NSArgumentDomain];
-    [self addTeardownBlock:^{ [defaults setVolatileDomain:arguments forName:NSArgumentDomain]; }];
-
-    LWShelfView *shelf = (LWShelfView *)[LWApplicationDelegate.new newMainWindow].contentView;
-    shelf.willSignIn();
-    [shelf togglePage:LWShelfPageSettings];
-    XCTAssertTrue([self view:shelf contains:LWAccountPage.class]);
 }
 
 @end

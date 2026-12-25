@@ -101,7 +101,7 @@
 
     _example = example;
     _shelf = [[LWShelfView alloc] initWithSource:_example];
-    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example];
+    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example after:nil];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfStage"];
     _window = [[LWShelfStageWindow alloc] initWithShelf:_shelf autosaveName:@"ShelfStage"];
     _window.frameAutosaveName = @"";

@@ -106,7 +106,7 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     switch (self.source.supply) {
         case LWShelfSupplyLoading:     return _isLate ? NSLocalizedString(@"One moment.", @"Sheet whilst podcasts load") : nil;
         case LWShelfSupplyReady:       return nil;
-        case LWShelfSupplyOffline:     return NSLocalizedString(@"You are offline. Loaded episodes still play.", @"Sheet without a connection");
+        case LWShelfSupplyOffline:     return NSLocalizedString(@"You are offline.", @"Sheet without a connection");
         case LWShelfSupplyUnreachable: return unreachable;
     }
     return nil;

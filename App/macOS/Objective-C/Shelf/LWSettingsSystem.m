@@ -7,6 +7,7 @@
 @import UserNotifications;
 
 #import "LWSettingsSystem.h"
+#import "LWAppLanguage.h"
 #import "LWPlayer.h"
 #import "Macros.h"
 
@@ -29,6 +30,8 @@
     return [[NSBundle.mainBundle.localizations filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != 'Base'"]]
         sortedArrayUsingSelector:@selector(compare:)];
 }
+
+- (void)speakLanguages:(NSArray<NSString *> *)languages { [LWAppLanguage useLanguages:languages inBundle:NSBundle.mainBundle]; }
 
 - (void)applyRemembersSpeakerVolume:(BOOL)remembers { [LWPlayer.sharedInstance setRemembersAirPlaySpeakerVolume:remembers]; }
 

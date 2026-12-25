@@ -188,23 +188,6 @@
         }
       }
     },
-    "Changes the next time Playable starts." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gilt, sobald du Playable neu startest."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes the next time Playable starts."
-          }
-        }
-      }
-    },
     "Color of the player" : {
       "extractionState" : "manual",
       "localizations" : {

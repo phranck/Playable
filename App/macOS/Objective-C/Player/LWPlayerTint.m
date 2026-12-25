@@ -19,9 +19,6 @@ static const CGFloat kLightTintLuminance = 0.55;
 // on a coloured surface shouts, and the hover has to have somewhere left to go.
 static const CGFloat kForegroundStrength = 0.92;
 
-// The groove of the volume slider, which is the same colour worn down to where it reads as the gap
-// behind the filled part rather than as a second mark.
-
 // How bright the colour is taken when it has to be seen against itself.
 static const CGFloat kBrightTintBrightness = 0.92;
 
@@ -52,8 +49,7 @@ LW_SINGLETON(sharedTint)
 
 // MARK: - API
 
-- (void)takeColorFromCover:(NSImage *)cover {
-    let color = cover.averageColor;
+- (void)takeColor:(NSColor *)color {
     if (color == self.coverColor || [color isEqual:self.coverColor]) {
         return;
     }

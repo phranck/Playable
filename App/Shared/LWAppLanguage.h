@@ -14,7 +14,7 @@ FOUNDATION_EXPORT NSNotificationName const LWAppLanguageDidChangeNotification;
  */
 + (void)useLanguages:(NSArray<NSString *> *)languages inBundle:(NSBundle *)bundle;
 
-/// Locale for plural forms and lists. It follows the chosen language and keeps the device's region.
+/// Locale for plural forms, lists and distances in time. It follows the chosen language and keeps the device's region.
 @property (class, nonatomic, readonly) NSLocale *locale;
 
 /**

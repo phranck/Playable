@@ -27,7 +27,7 @@ final class AboutEntry: NSObject {
     }
 }
 
-/// Hands the texts of `AboutContent` to the shelf, so both interfaces read the same ones.
+/// Hands the texts of `AboutContent` to the shelf.
 @objc(LWAboutTexts)
 final class AboutTexts: NSObject {
     /// The version and the build number.

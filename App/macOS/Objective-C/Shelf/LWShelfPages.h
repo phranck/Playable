@@ -19,8 +19,10 @@ NS_ASSUME_NONNULL_BEGIN
 
  @param shelf  The shelf.
  @param source The source of the shelf.
+ @param last   The pages of the shelf before this one, whose filter, order and search go on, or `nil`.
+ @return The pages.
  */
-+ (void)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source;
++ (instancetype)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source after:(nullable LWShelfPages *)last;
 
 - (instancetype)init NS_UNAVAILABLE;
 

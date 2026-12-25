@@ -8,6 +8,7 @@
 #import "LWShelfHotspot.h"
 #import "LWShelfLayout.h"
 #import "Macros.h"
+#import "NSApplication+Tools.h"
 #import "NSView+ShelfOrder.h"
 
 static const NSSize kFirstSize = {1480, 900};
@@ -36,7 +37,7 @@ void LWShelfAnnounce(NSString *text, NSView *view) {
 
     self.titleVisibility = NSWindowTitleHidden;
     self.titlebarAppearsTransparent = YES;
-    self.title = NSApplication.sharedApplication.mainMenu.itemArray.firstObject.title ?: @"";
+    self.title = NSApplication.applicationName;
     self.tabbingMode = NSWindowTabbingModeDisallowed;
     self.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
     self.releasedWhenClosed = NO;

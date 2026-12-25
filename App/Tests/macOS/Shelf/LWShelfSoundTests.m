@@ -136,6 +136,22 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqual(self.browser.starts, 2U);
 }
 
+- (void)testAccessWithdrawnWhilstThePageIsOpenIsSaid {
+    [self findBoth];
+    XCTAssertNil(self.sound.note);
+    self.browser.refusal = LWAirPlayBrowserProblemDenied;
+    [self.browser report:@[]];
+    XCTAssertTrue(self.sound.settingsHelp);
+}
+
+- (void)testAQuietNetworkIsSaidAfterAShortWait {
+    [self.sound open];
+    XCTAssertNil(self.sound.note);
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    XCTAssertNotNil(self.sound.note);
+    XCTAssertFalse(self.sound.settingsHelp);
+}
+
 // MARK: - Volume
 
 - (void)testTheUpperVolumeKeepsTheRatio {

@@ -29,6 +29,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray<NSString *> *languages;
 
 /**
+ Lets Playable speak another language from now on.
+
+ @param languages The preferred ones in order, the best first.
+ */
+- (void)speakLanguages:(NSArray<NSString *> *)languages;
+
+/**
  Lets the player remember the volume of each AirPlay speaker from now on.
 
  @param remembers Whether it does.

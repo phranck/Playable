@@ -120,7 +120,7 @@ static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlay
 // a coincidence of how the cases are numbered and not something to rely on.
 - (LWPlayerTintMode)playerTintMode {
     if (![self objectForKey:kPlayerTintModeKey]) {
-        return LWPlayerTintModeNone;
+        return LWPlayerTintModeDynamic;
     }
 
     return [self integerForKey:kPlayerTintModeKey];

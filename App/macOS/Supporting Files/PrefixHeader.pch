@@ -12,8 +12,6 @@
 
 #import "Macros.h"
 
-#import "LWPreferencesWindowController.h"
-#import "LWNavigationController.h"
 
 #import "LWConstants.h"
 #import "LWChannelManager.h"

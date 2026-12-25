@@ -171,42 +171,19 @@
 // MARK: - The menu bar
 
 - (NSMenuItem *)itemForCommand:(LWShortcutCommand)command number:(NSInteger)number title:(NSString *)title {
-    let item = [[NSMenuItem alloc] initWithTitle:title action:NULL keyEquivalent:@""];
-    [self give:item shortcut:[LWShortcutMap.shelfMap shortcutForCommand:command number:number]];
+    LWShortcut *shortcut = [LWShortcutMap.shelfMap shortcutForCommand:command number:number];
+    let item = [[NSMenuItem alloc] initWithTitle:title action:@selector(chooseItem:) keyEquivalent:shortcut.key];
+    item.keyEquivalentModifierMask = shortcut.modifiers;
+    item.target = self;
+    item.representedObject = shortcut;
     return item;
 }
 
-- (void)give:(NSMenuItem *)item shortcut:(LWShortcut *)shortcut {
-    item.target = self;
-    item.action = @selector(chooseItem:);
-    item.representedObject = shortcut;
-    item.keyEquivalent = shortcut.key;
-    item.keyEquivalentModifierMask = shortcut.modifiers;
-}
+- (NSMenuItem *)newItemForPage:(LWShelfPage)page title:(NSString *)title { return [self itemForCommand:LWShortcutCommandOpenPage number:page title:title]; }
 
 - (void)chooseItem:(NSMenuItem *)item { [self open:item.representedObject]; }
 
-/// The item with an action, in a menu or below it.
-- (NSMenuItem *)itemWithAction:(NSString *)action in:(NSMenu *)menu {
-    for (NSMenuItem *item in menu.itemArray) {
-        if (item.action == NSSelectorFromString(action)) return item;
-        let below = item.submenu ? [self itemWithAction:action in:item.submenu] : nil;
-        if (below) return below;
-    }
-    return nil;
-}
-
-- (void)takeMenu:(NSMenu *)menu {
-    [self give:[self itemWithAction:@"populatePreferencesWindow:" in:menu] shortcut:[LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandOpenPage number:LWShelfPageSettings]];
-    [self give:[self itemWithAction:@"focusSearchField:" in:menu] shortcut:[LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandOpenPage number:LWShelfPageSearch]];
-
-    let podcasts = [self itemWithAction:@"showAvailablePodcasts" in:menu].menu;
-    if (!podcasts) return;
-    for (NSString *old in @[@"showAvailablePodcasts", @"showSubscribedPodcasts"]) {
-        let item = [self itemWithAction:old in:podcasts];
-        if (item) [podcasts removeItem:item];
-    }
-
+- (void)addItemsToMenu:(NSMenu *)menu {
     let items = [NSMutableArray<NSMenuItem *> new];
     for (LWShortcut *shortcut in LWShortcutMap.shelfMap.shortcuts) {
         let isPage = shortcut.command == LWShortcutCommandOpenPage && shortcut.place == LWShortcutPlaceShelf;
@@ -217,17 +194,16 @@
     let left = [self itemForCommand:LWShortcutCommandPreviousSpine number:0 title:NSLocalizedString(@"One Spine to the Left", @"Main Menu Item Title")];
     let right = [self itemForCommand:LWShortcutCommandNextSpine number:0 title:NSLocalizedString(@"One Spine to the Right", @"Main Menu Item Title")];
 
-    // They come above what the menu keeps, which begins with a line. Each kind gets its own group.
-    NSInteger place = 0;
+    // Each kind gets its own group.
     LWShortcut *last = nil;
     for (NSMenuItem *item in [items arrayByAddingObjectsFromArray:@[left, right]]) {
         LWShortcut *shortcut = item.representedObject;
         let isNewGroup = last && shortcut.command != last.command && shortcut.command != LWShortcutCommandNextSpine;
-        if (isNewGroup) [podcasts insertItem:NSMenuItem.separatorItem atIndex:place++];
-        [podcasts insertItem:item atIndex:place++];
+        if (isNewGroup) [menu addItem:NSMenuItem.separatorItem];
+        [menu addItem:item];
         last = shortcut;
     }
-    podcasts.delegate = self;
+    menu.delegate = self;
     [self refreshMenu];
 }
 

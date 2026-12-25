@@ -81,16 +81,6 @@
 
 // MARK: - Managing Views
 
-+ (NSVisualEffectView *)frostedBackgroundView {
-    let frostedView = NSVisualEffectView.new;
-    frostedView.translatesAutoresizingMaskIntoConstraints = NO;
-    frostedView.material = NSVisualEffectMaterialHUDWindow;
-    frostedView.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-    frostedView.state = NSVisualEffectStateActive;
-
-    return frostedView;
-}
-
 - (void)desaturateWhilstWindowIsInactive {
     let center = NSNotificationCenter.defaultCenter;
     let names = @[ NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification,
@@ -124,18 +114,6 @@
 
     self.wantsLayer = YES;
     self.contentFilters = (colourless ? @[ [CIFilter filterWithName:@"CIPhotoEffectMono"] ] : @[]);
-}
-
-- (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode {
-    Class vibrantClass = [NSVisualEffectView class];
-    if (vibrantClass) {
-        NSVisualEffectView *vibrant = [[vibrantClass alloc] initWithFrame:self.bounds];
-        [vibrant setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
-        // uncomment for dark mode instead of light mode
-//        [vibrant setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameVibrantDark]];
-        [vibrant setBlendingMode:mode];
-        [self addSubview:vibrant positioned:NSWindowBelow relativeTo:nil];
-    }
 }
 
 // MARK: - Custom Accessors

@@ -5,10 +5,8 @@
 
 #import "LWNotificationCoordinator.h"
 
-NSString *const kRemoteNotificationApsKey           = @"aps";
-NSString *const kRemoteNotificationAlertKey         = @"alert";
-NSString *const kRemoteNotificationSoundKey        = @"sound";
-NSString *const kRemoteNotificationCategoryKey      = @"category";
+static NSString *const kRemoteNotificationApsKey           = @"aps";
+static NSString *const kRemoteNotificationCategoryKey      = @"category";
 
 static NSString *const kPushNotificationChannelCreatedKey              = @"CHANNEL_CREATED";
 static NSString *const kPushNotificationChannelRemovedKey              = @"CHANNEL_REMOVED";

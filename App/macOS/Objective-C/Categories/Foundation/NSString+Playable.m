@@ -15,12 +15,4 @@
     return NSLocalizedString(@"%li Listeners", @"litenerCountPluralFormatString");
 }
 
-+ (NSString *)followerCountSingularFormatString {
-    return NSLocalizedString(@"%li Follower", @"followerCountFormatString");
-}
-
-+ (NSString *)followerCountPluralFormatString {
-    return NSLocalizedString(@"%li Followers", @"followerCountFormatString");
-}
-
 @end

@@ -16,11 +16,20 @@
 #import "LWShelfPlayerView.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
+#import "LWShelfInterface.h"
 #import "LWShelfStage.h"
 #import "LWShortcutMap.h"
 #import "NSApplication+MainMenu.h"
 
 static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key length:1]; }
+
+/// Stands in for the interface around the commands of a stage.
+@interface LWShelfMenuOwner : NSObject
+@property (nonatomic) LWShelfCommands *commands;
+@end
+
+@implementation LWShelfMenuOwner
+@end
 
 @interface LWShelfCommandsTests : XCTestCase
 @property (nonatomic) LWShelfStage *stage;
@@ -264,11 +273,11 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 }
 
 - (NSMenu *)takeMenu {
-    [NSApp populateMainMenu];
-    let menu = NSApp.mainMenu;
-    [menu insertItem:LWShelfPlayerView.newMenuItem atIndex:menu.numberOfItems];
-    [self.stage.commands takeMenu:menu];
-    return menu;
+    // Only the commands matter here. LWShelfInterfaceTests looks at the whole app.
+    LWShelfInterface *shelf = (LWShelfInterface *)[LWShelfMenuOwner new];
+    [(id)shelf setValue:self.stage.commands forKey:@"commands"];
+    [NSApp populateMainMenuForShelf:shelf];
+    return NSApp.mainMenu;
 }
 
 - (NSMenuItem *)itemWithKey:(NSString *)key in:(NSMenu *)menu {
@@ -315,15 +324,6 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
     [self.stage.example announceChange];
     [self.stage.commands refreshMenu];
     XCTAssertNil([self itemWithKey:@"4" in:menu]);
-}
-
-- (void)testTheOldPagesLeaveTheMenu {
-    let menu = [self takeMenu];
-    let actions = [NSMutableSet<NSString *> new];
-    for (NSMenuItem *item in [self itemsOf:menu]) if (item.action) [actions addObject:NSStringFromSelector(item.action)];
-    for (NSString *old in @[@"showAvailablePodcasts", @"showSubscribedPodcasts", @"focusSearchField:", @"populatePreferencesWindow:"]) {
-        XCTAssertFalse([actions containsObject:old], @"%@", old);
-    }
 }
 
 - (void)testWithoutItsWindowOnlyWhatOpensIsOffered {

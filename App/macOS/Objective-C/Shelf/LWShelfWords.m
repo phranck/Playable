@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfWords.h"
+#import "LWAppLanguage.h"
 #import "LWShelfState.h"
 #import "Macros.h"
 
@@ -47,6 +48,8 @@
         distance = NSRelativeDateTimeFormatter.new;
         distance.dateTimeStyle = NSRelativeDateTimeFormatterStyleNamed;
     });
+    // The language may have changed since the last call.
+    if (![distance.locale isEqual:LWAppLanguage.locale]) distance.locale = LWAppLanguage.locale;
 
     let facts = [NSMutableArray<NSString *> new];
     if (podcast.broadcast != LWShelfBroadcastNone) {
