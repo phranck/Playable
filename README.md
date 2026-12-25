@@ -124,6 +124,8 @@ xcodebuild test -project App/Playable.xcodeproj -scheme Playable -destination 'p
 | `App/macOS` | Playable for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |
+| `CONTEXT.md` | Glossary with the words for code, issues and documentation |
+| `Documents` | Design of the new Mac app, and in `Documents/adr` the decisions behind it |
 | `Playable-iPhone` | Design mockups of the iPhone app |
 | `Ressources` | Sources of the app icons |
 | `ReleaseNotes` | Release notes of Podlive, the former Mac app |
