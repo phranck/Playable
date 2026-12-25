@@ -20,8 +20,8 @@ while IFS= read -r path; do
         # The About window of the Mac app shows the notices.
         App/macOS/* | App/Tests/macOS/* | THIRD-PARTY-NOTICES.md) mac=1 ;;
         App/* | Scripts/* | .github/workflows/checks.yml) mac=1 iphone=1 ;;
-        # Documents, design files, the book bindings and settings for other tools are in no app.
-        *.md | Documents/* | ReleaseNotes/* | Screenshots/* | Ressources/* | Playable-iPhone/* | icon.png | screenshot1.png) ;;
+        # Texts, design files, the book bindings and settings for other tools are in no app.
+        *.md | ReleaseNotes/* | Screenshots/* | Ressources/* | icon.png | screenshot1.png) ;;
         Catalog/* | .github/* | .claude/* | .pi/* | .serena/* | .gitignore) ;;
         # An unknown path may hold code, so it must not pass without tests.
         *) mac=1 iphone=1 ;;

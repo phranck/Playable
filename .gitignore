@@ -94,3 +94,12 @@ Screenshots/raw/
 /.claude/worktrees/
 /.serena/cache/
 /.serena/project.local.yml
+
+# Design, plans and notes stay on the development Mac.
+/Documents/
+/Playable-iPhone/
+/CONTEXT.md
+/Projekt.md
+/Playable_macOS.md
+/Developer-Notes*.md
+/.claude/whats-next.md
