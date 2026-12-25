@@ -104,7 +104,12 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 
     let title = podcast.isSubscribed ? NSLocalizedString(@"Subscribed", @"Button on a front") : NSLocalizedString(@"Subscribe", @"Button on a front");
     if (![_subscribe.title isEqualToString:title]) _subscribe.title = title;
-    _subscribe.chosen = podcast.isSubscribed;
+    if (_isCompact) {
+        // Nothing in the search is subscribed yet, so its dark button invites. In Browse it tells what is in the shelf already.
+        _subscribe.fillColor = podcast.isSubscribed ? nil : NSColor.shelfTextColor;
+        _subscribe.letteringColor = podcast.isSubscribed ? nil : NSColor.shelfPaperColor;
+    }
+    else _subscribe.chosen = podcast.isSubscribed;
     _subscribe.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", title, podcast.name];
     [self place];
 }

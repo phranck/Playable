@@ -284,6 +284,17 @@
     XCTAssertTrue([[self.stage.shelf.state.books valueForKey:@"identifier"] containsObject:identifier]);
 }
 
+- (void)testTheSearchInvitesToSubscribe {
+    [self openWithSubscriptions:3 others:9 page:LWShelfPageSearch];
+    [(LWSearchSheet *)self.stage.sheet searchFor:@"podcast"];
+    LWPodcastRow *row = [self.stage viewsOfClass:LWPodcastRow.class in:self.stage.sheet].firstObject;
+    XCTAssertNotNil(row.subscribe.fillColor, @"The dark button is what one is meant to press");
+    [row.subscribe accessibilityPerformPress];
+    XCTAssertTrue(row.podcast.isSubscribed);
+    XCTAssertNil(row.subscribe.fillColor);
+    XCTAssertFalse(row.subscribe.isChosen);
+}
+
 - (void)testTheRowsStayInPlaceAfterAReconnect {
     [self openWithSubscriptions:3 others:9 page:LWShelfPageBrowse];
     let before = [self identifiersOf:LWPodcastRow.class];
@@ -603,6 +614,9 @@
                 [self.stage keep:[@"alle-live" stringByAppendingString:end]];
             }
         }
+        example.didRefuse([NSString stringWithFormat:NSLocalizedString(@"“%@” could not be subscribed to.", nil), @"Freak Show"]);
+        [self.stage wait:0.6];
+        [self.stage keep:[@"suche-meldung" stringByAppendingString:end]];
         for (NSNumber *supply in @[@(LWShelfSupplyOffline), @(LWShelfSupplyUnreachable)]) {
             example.supply = supply.integerValue;
             [example announceChange];
