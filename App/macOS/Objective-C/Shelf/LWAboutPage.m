@@ -16,6 +16,8 @@
 
 static const CGFloat kIconEdge = 104, kIconGap = 21;
 /// Middles of the lines in points below the upper edge.
+/// Its first letter would otherwise stand to the left of the text below.
+static const CGFloat kSloganInset = 1;
 static const CGFloat kNameMiddle = 75, kVersionMiddle = 112, kSloganMiddle = 172, kTabsMiddle = 220;
 static const CGFloat kTabHeight = 30, kTabGap = 20, kTabLine = 2;
 static const CGFloat kTextTop = 246, kFadeTop = 18, kFadeBottom = 60, kCopyrightMiddle = 24, kTextBottom = 44;
@@ -312,7 +314,7 @@ static NSColor *White(CGFloat strength) {
              fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
     [_name drawAtLeft:beside middle:kNameMiddle color:NSColor.whiteColor];
     [_version drawAtLeft:beside middle:kVersionMiddle color:White(0.75)];
-    [_slogan drawAtLeft:left middle:kSloganMiddle color:NSColor.whiteColor];
+    [_slogan drawAtLeft:left + kSloganInset middle:kSloganMiddle color:NSColor.whiteColor];
     [_copyright drawAtLeft:left middle:NSHeight(self.bounds) - kCopyrightMiddle color:White(0.65)];
 }
 

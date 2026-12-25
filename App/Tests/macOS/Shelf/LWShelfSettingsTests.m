@@ -468,6 +468,46 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         windowNumber:self.stage.window.windowNumber context:nil characters:text charactersIgnoringModifiers:text isARepeat:NO keyCode:code]];
 }
 
+- (void)testTheTabulatorReachesEverySettingAndEverySection {
+    [self openStageWithSize:CGSizeMake(1480, 900) dark:NO];
+    let missing = [NSMutableSet<NSView *> new];
+    let choices = [self viewsOf:LWChoiceControl.class in:self.view.page];
+    XCTAssertEqual(choices.count, 3);
+    [missing addObjectsFromArray:choices];
+    [missing addObjectsFromArray:[self viewsOf:LWSwitchControl.class in:self.view.page]];
+    for (NSView *spine in self.view.spines) if (!spine.isHidden) [missing addObject:spine];
+    XCTAssertEqual(missing.count, 10);
+
+    [self.stage.window makeFirstResponder:self.view.page.heading];
+    for (NSUInteger i = 0; i < 80 && missing.count > 0; i++) {
+        // AppKit answers the key itself only in the active window, and this one never becomes that.
+        [self.stage.window selectNextKeyView:nil];
+        for (NSView *view = (NSView *)self.stage.window.firstResponder; [view isKindOfClass:NSView.class]; view = view.superview) [missing removeObject:view];
+    }
+    XCTAssertEqualObjects(missing, NSSet.set);
+}
+
+- (void)testReduceMotionOpensASectionWithoutGliding {
+    [self openStageWithSize:CGSizeMake(1480, 900) dark:NO];
+    self.view.prefersNoMotion = YES;
+    [self.view.spines[LWTestSectionGeneral] accessibilityPerformPress];
+    for (NSView *view in self.view.subviews) XCTAssertEqual(view.layer.animationKeys.count, 0);
+    XCTAssertEqual([self viewsOf:LWSettingsPage.class in:self.view].count, 1);
+    XCTAssertEqual(self.stage.window.firstResponder, self.view.page.heading);
+}
+
+- (void)testVoiceOverHearsWhatEverySectionAndSettingIs {
+    for (NSUInteger index = 0; index < 6; index++) {
+        [self.view openSectionAtIndex:index];
+        XCTAssertGreaterThan(self.view.page.heading.accessibilityLabel.length, 0);
+        for (NSView *spine in self.view.spines) XCTAssertGreaterThan(spine.accessibilityLabel.length, 0);
+        for (Class type in @[LWChoiceControl.class, LWSwitchControl.class, LWPillButton.class, NSTextView.class]) {
+            for (NSView *control in [self viewsOf:type in:self.view.page]) XCTAssertGreaterThan(control.accessibilityLabel.length, 0, @"%@", control);
+        }
+        for (NSTextField *field in [self viewsOf:NSTextField.class in:self.view.page]) if (field.isEditable) XCTAssertGreaterThan(field.accessibilityLabel.length, 0);
+    }
+}
+
 - (void)testTheKeyboardReachesEveryLinkOfTheStory {
     [self openStageWithSize:CGSizeMake(1480, 900) dark:NO];
     [self.view openSectionAtIndex:LWTestSectionAbout];
