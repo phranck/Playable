@@ -11,8 +11,10 @@
 #import "LWCatalogNotifications.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
+#import "LWPlayerBand.h"
 #import "LWPlayerTint.h"
 #import "LWSettingsText.h"
+#import "LWShelfChaptersPage.h"
 #import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
@@ -242,12 +244,12 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self press:self.view.small.cover];
     [self press:self.view.large.soundButton];
     XCTAssertEqual(self.width, 1060);
-    XCTAssertEqual(NSMinX(self.view.page.frame), 520);
-    XCTAssertEqual(NSWidth(self.view.page.frame), 540);
-    XCTAssertFalse(self.view.page.isHidden);
+    XCTAssertEqual(NSMinX(self.view.soundPage.frame), 520);
+    XCTAssertEqual(NSWidth(self.view.soundPage.frame), 540);
+    XCTAssertFalse(self.view.soundPage.isHidden);
     [self press:self.view.large.soundButton];
     XCTAssertEqual(self.width, 520);
-    XCTAssertTrue(self.view.page.isHidden);
+    XCTAssertTrue(self.view.soundPage.isHidden);
 }
 
 - (void)testInANarrowWindowThePageTakesThePlaceOfTheCover {
@@ -257,7 +259,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self press:self.view.large.soundButton];
     XCTAssertEqual(self.width, 540);
     XCTAssertTrue(self.view.large.cover.isHidden);
-    XCTAssertLessThan(NSMaxY(self.view.page.frame), NSMinY(self.view.large.button.frame));
+    XCTAssertLessThan(NSMaxY(self.view.soundPage.frame), NSMinY(self.view.large.button.frame));
     [self.stage.window setContentSize:NSMakeSize(1480, 900)];
     [self settle];
     XCTAssertEqual(self.width, 1060, @"A wider window gives the cover its place back");
@@ -270,7 +272,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
         [self hear];
         [self.view togglePlayerSoundPage:nil];
         [self settle];
-        XCTAssertEqual(NSWidth(self.view.page.frame), 540, @"%@", width);
+        XCTAssertEqual(NSWidth(self.view.soundPage.frame), 540, @"%@", width);
         XCTAssertEqual(self.view.large.cover.isHidden, width.integerValue < 1334, @"%@", width);
     }
 }
@@ -404,10 +406,10 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self.view togglePlayerSoundPage:nil];
     [self settle];
     XCTAssertEqual(self.browser.starts, 1);
-    let before = self.view.page.contents.count;
+    let before = self.view.soundPage.contents.count;
     [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche"), LWQuietSpeaker(@"study", @"Büro")]];
     [self settle];
-    XCTAssertEqual(self.view.page.contents.count, before + 2);
+    XCTAssertEqual(self.view.soundPage.contents.count, before + 2);
 
     self.stage.watched = NO;
     XCTAssertEqual(self.browser.stops, 1, @"Nobody sees the page");
@@ -424,12 +426,12 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self.view togglePlayerSoundPage:nil];
     [self settle];
     LWLevelControl *bar = nil;
-    for (NSView *view in self.view.page.contents) if ([view isKindOfClass:LWLevelControl.class]) { bar = (LWLevelControl *)view; break; }
+    for (NSView *view in self.view.soundPage.contents) if ([view isKindOfClass:LWLevelControl.class]) { bar = (LWLevelControl *)view; break; }
     XCTAssertEqualWithAccuracy(bar.level, 0.7, 0.001);
     bar.change(0.3);
     [self settle];
     XCTAssertEqualWithAccuracy(self.sound.level, 0.3, 0.001);
-    XCTAssertTrue([self.view.page.contents containsObject:bar]);
+    XCTAssertTrue([self.view.soundPage.contents containsObject:bar]);
 }
 
 /// A soft edge shows that the page goes on there.
@@ -438,7 +440,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self hear];
     [self.view togglePlayerSoundPage:nil];
     [self settle];
-    XCTAssertFalse(self.view.page.goesOnBelow);
+    XCTAssertFalse(self.view.soundPage.goesOnBelow);
 
     [self openWithSize:CGSizeMake(1080, 680) dark:NO];
     [self hear];
@@ -446,7 +448,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self settle];
     [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche"), LWQuietSpeaker(@"study", @"Büro"), LWQuietSpeaker(@"bath", @"Bad")]];
     [self settle];
-    let page = self.view.page;
+    let page = self.view.soundPage;
     XCTAssertTrue(page.goesOnBelow);
     XCTAssertFalse(page.goesOnAbove);
     [page.contents.lastObject scrollRectToVisible:NSInsetRect(page.contents.lastObject.bounds, 0, -34)];
@@ -544,6 +546,122 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 }
 
 // MARK: - Keys and commands
+
+// MARK: - Episodes
+
+/// Plays an episode of 1,000 seconds with chapters at 0, 100, 400 and 800, heard until 250.
+- (void)hearEpisode {
+    let library = LWQuietLibrary.new;
+    library.podcast = LWLibraryPodcast.new;
+    library.podcast.name = @"CleanElectric";
+    library.chapters = LWQuietChapters(@[@0, @100, @400, @800]);
+    self.transport.library = library;
+    let episode = LWQuietEpisode(7);
+    episode.position = 250;
+    [self.transport playEpisode:episode];
+    [self settle];
+    [self.transport.lastEpisodeStream arrive];
+    [self settle];
+}
+
+- (void)testAnEpisodeSaysWhatIsHeardAndWhatIsLeft {
+    [self open];
+    [self hearEpisode];
+    XCTAssertEqualObjects(self.view.small.status.stringValue, @"4:10");
+
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    let large = self.view.large;
+    XCTAssertEqualObjects(large.status.stringValue, @"CleanElectric");
+    XCTAssertEqualObjects(large.leftNote.stringValue, @"4:10");
+    XCTAssertEqualObjects(large.middleNote.stringValue, @"Chapter 2");
+    XCTAssertTrue([large.rightNote.stringValue containsString:@"13"]);
+    XCTAssertFalse(large.backButton.isHidden || large.aheadButton.isHidden || large.chaptersButton.isHidden);
+}
+
+- (void)testABroadcastHasNothingToSkipOrToJumpTo {
+    [self openWithSize:CGSizeMake(1480, 900) dark:NO];
+    [self hear];
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    let large = self.view.large;
+    XCTAssertTrue(large.backButton.isHidden && large.aheadButton.isHidden && large.chaptersButton.isHidden);
+    XCTAssertFalse(large.band.canJump);
+    XCTAssertEqual(large.band.heard, 1);
+    XCTAssertNil([large.band hitTest:NSMakePoint(NSMidX(large.band.frame), NSMidY(large.band.frame))]);
+    XCTAssertFalse(self.view.canSkip);
+}
+
+- (void)testTheBandIsDividedByChaptersAndAClickGoesThere {
+    [self open];
+    [self hearEpisode];
+    let band = self.view.small.band;
+    XCTAssertEqualObjects(band.parts, (@[@0, @0.1, @0.4, @0.8]));
+    XCTAssertEqualWithAccuracy(band.heard, 0.25, 0.001);
+
+    let place = [band convertPoint:NSMakePoint(NSMidX(band.bounds), NSHeight(band.bounds) * 0.6) toView:nil];
+    for (NSNumber *type in @[@(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp)]) {
+        let event = [NSEvent mouseEventWithType:type.unsignedIntegerValue location:place modifierFlags:0 timestamp:0
+                                   windowNumber:band.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+        if (type.unsignedIntegerValue == NSEventTypeLeftMouseDown) [band mouseDown:event];
+        else [band mouseUp:event];
+    }
+    XCTAssertEqualWithAccuracy(self.player.heardTime, 600, 2);
+    XCTAssertEqualWithAccuracy(band.heard, 0.6, 0.002);
+}
+
+- (void)testVoiceOverMovesTheBandInSteps {
+    [self open];
+    [self hearEpisode];
+    let band = self.view.small.band;
+    XCTAssertEqualObjects(band.accessibilityRole, NSAccessibilitySliderRole);
+    XCTAssertTrue([band.accessibilityValueDescription containsString:@"Chapter 2"]);
+    XCTAssertTrue([band accessibilityPerformIncrement]);
+    XCTAssertEqual(self.player.heardTime, 280);
+    XCTAssertTrue([band accessibilityPerformDecrement]);
+    XCTAssertEqual(self.player.heardTime, 265);
+}
+
+- (void)testTheChaptersOpenBesideThePlayerAndGiveWayToTheSound {
+    [self open];
+    [self hearEpisode];
+    [self.view togglePlayerChaptersPage:nil];
+    [self settle];
+    let page = self.view.chaptersPage;
+    XCTAssertEqual(self.width, 1060);
+    XCTAssertFalse(page.isHidden);
+    XCTAssertEqual(page.rows.count, 4U);
+    XCTAssertTrue(page.rows[0].isPast && page.rows[1].isCurrent && !page.rows[2].isPast);
+    XCTAssertEqualWithAccuracy(page.rows[1].heard, 0.5, 0.001);
+    XCTAssertEqual(self.browser.starts, 0U, @"nobody looks for speakers here");
+
+    [self press:page.rows[2]];
+    XCTAssertEqual(self.player.heardTime, 400);
+    XCTAssertTrue(page.rows[2].isCurrent);
+
+    [self.view togglePlayerSoundPage:nil];
+    [self.stage wait:0.5];
+    XCTAssertEqual(self.width, 1060);
+    XCTAssertTrue(page.isHidden);
+    XCTAssertFalse(self.view.soundPage.isHidden);
+    XCTAssertEqual(self.browser.starts, 1U);
+
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    XCTAssertEqual(self.width, 520);
+}
+
+- (void)testAnEpisodeHasItsStepsWhereTheBarsWouldBe {
+    [self open];
+    [self hearEpisode];
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    XCTAssertFalse(self.view.large.needsLevels);
+    [self press:self.view.large.aheadButton];
+    XCTAssertEqual(self.player.heardTime, 280);
+    [self press:self.view.large.backButton];
+    XCTAssertEqual(self.player.heardTime, 265);
+}
 
 - (void)testTheMenuReachesThePlayerFromEverywhere {
     [self open];
@@ -677,6 +795,17 @@ static double usedSeconds(void) {
         keep(@"nocover-large");
         [self.view togglePlayerSoundPage:nil];
         keep(@"denied-sound");
+
+        [self.view stopPlayer:nil];
+        self.player.hasNoCover = NO;
+        [self hearEpisode];
+        keep(@"episode-small");
+        [self.view togglePlayerSize:nil];
+        [self.stage wait:0.8];
+        keep(@"episode-large");
+        [self.view togglePlayerChaptersPage:nil];
+        [self.stage wait:0.8];
+        keep(@"chapters");
     }
 }
 

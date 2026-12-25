@@ -40,6 +40,22 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSString *)labelOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
 /**
+ A length in hours and minutes.
+
+ @param seconds The length.
+ @return For example "1 h 35 min" or "34 min".
+ */
++ (NSString *)textOfLength:(NSTimeInterval)seconds;
+
+/**
+ What is left of an episode. A minute that has begun counts.
+
+ @param seconds The time until its end.
+ @return For example "54 min left".
+ */
++ (NSString *)restOfLength:(NSTimeInterval)seconds;
+
+/**
  The name of a fixed spine.
 
  @param page `LWShelfPageToday` to `LWShelfPageSearch`, as a number.

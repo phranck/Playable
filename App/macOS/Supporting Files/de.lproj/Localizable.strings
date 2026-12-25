@@ -407,6 +407,33 @@
 /* Shelf: button of the player, tries to connect again */
 "Retry" = "Nochmal";
 
+/* Shelf: VoiceOver label of the round button of an episode */
+"Play %@" = "%@ abspielen";
+
+/* Shelf: VoiceOver value of the band in the player: heard, length */
+"%@ of %@" = "%@ von %@";
+
+/* Shelf: VoiceOver value of the band in the player: heard, length, chapter */
+"%@ of %@, chapter %@" = "%@ von %@, Kapitel %@";
+
+/* Shelf: VoiceOver label of the band in the player */
+"Progress" = "Fortschritt";
+
+/* Shelf: VoiceOver value of the chapter that is heard */
+"Playing Now" = "Läuft gerade";
+
+/* Shelf: page of the player */
+"Chapters" = "Kapitel";
+
+/* Shelf: button and menu entry of the player */
+"%ld seconds back" = "%ld Sekunden zurück";
+
+/* Shelf: button and menu entry of the player */
+"%ld seconds ahead" = "%ld Sekunden vor";
+
+/* Shelf: rest of an episode */
+"%@ left" = "noch %@";
+
 /* Shelf: page of the player for speakers and volume */
 "Player Sound" = "Klang";
 

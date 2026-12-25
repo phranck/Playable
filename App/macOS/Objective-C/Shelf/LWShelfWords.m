@@ -14,9 +14,18 @@
 + (NSString *)lengthFrom:(NSDate *)start to:(NSDate *)now style:(NSDateComponentsFormatterUnitsStyle)style {
     let minutes = (NSInteger)MAX(0, [now timeIntervalSinceDate:start] / 60);
     if (style == NSDateComponentsFormatterUnitsStyleFull) return [LWAppLanguage textOfDuration:minutes * 60.0];
+    return [self textOfLength:minutes * 60.0];
+}
+
++ (NSString *)textOfLength:(NSTimeInterval)seconds {
+    let minutes = (NSInteger)MAX(0, seconds / 60);
     if (minutes < 60) return [NSString stringWithFormat:NSLocalizedString(@"%ld min", @"Length of a broadcast"), minutes];
 
     return [NSString stringWithFormat:NSLocalizedString(@"%ld h %ld min", @"Length of a broadcast"), minutes / 60, minutes % 60];
+}
+
++ (NSString *)restOfLength:(NSTimeInterval)seconds {
+    return [NSString stringWithFormat:NSLocalizedString(@"%@ left", @"Rest of an episode"), [self textOfLength:ceil(MAX(0, seconds) / 60) * 60]];
 }
 
 + (NSString *)noteOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now style:(NSDateComponentsFormatterUnitsStyle)style {

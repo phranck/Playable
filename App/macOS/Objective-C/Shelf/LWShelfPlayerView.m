@@ -7,6 +7,8 @@
 #import "LWCoverPalette.h"
 #import "LWPlayerTint.h"
 #import "LWPillButton.h"
+#import "LWEpisode.h"
+#import "LWShelfChaptersPage.h"
 #import "LWShelfHeading.h"
 #import "LWShelfLayout.h"
 #import "LWShelfMotion.h"
@@ -52,6 +54,8 @@ static uint32_t ValueOf(NSColor *color) {
 @property (nonatomic, strong) NSUserDefaults *defaults;
 /// The form on screen, which follows the state as soon as the shelf gives the view its new width.
 @property (nonatomic) LWShelfPlayerForm shownForm;
+/// The page on screen, also whilst it fades out.
+@property (nonatomic, strong) LWPlayerPage *page;
 /// The width asked for last.
 @property (nonatomic) CGFloat askedWidth;
 @property (nonatomic, copy, nullable) NSString *shownPodcast;
@@ -103,18 +107,21 @@ static uint32_t ValueOf(NSColor *color) {
 
     _small = [[LWSmallPlayer alloc] initWithPlayer:player];
     _large = [[LWLargePlayer alloc] initWithPlayer:player];
-    _page = [[LWShelfSoundPage alloc] initWithPlayer:player sound:sound];
+    _soundPage = [[LWShelfSoundPage alloc] initWithPlayer:player sound:sound];
+    _chaptersPage = [[LWShelfChaptersPage alloc] initWithPlayer:player];
+    _page = _soundPage;
     @weakify(self);
     _small.cover.action = _large.cover.action = ^{ @strongify(self); [self togglePlayerSize:nil]; };
     _large.soundButton.action = ^{ @strongify(self); [self togglePlayerSoundPage:nil]; };
-    for (NSView *view in @[_small, _large, _page]) {
+    _large.chaptersButton.action = ^{ @strongify(self); [self togglePlayerChaptersPage:nil]; };
+    for (NSView *view in @[_small, _large, _soundPage, _chaptersPage]) {
         [self addSubview:view];
         view.hidden = YES;
         view.layer.opacity = 0;
     }
 
     player.didChange = ^{ @strongify(self); [self playerDidChange]; };
-    sound.didChange = ^{ @strongify(self); if (self.searches) [self.page refresh]; };
+    sound.didChange = ^{ @strongify(self); if (self.searches) [self.soundPage refresh]; };
     // The shelf keeps its player by this block, because it holds the view itself only whilst something plays.
     shelf.didOpen = ^{ [self giveWay]; };
     shelf.postsFrameChangedNotifications = YES;
@@ -155,9 +162,15 @@ static uint32_t ValueOf(NSColor *color) {
 - (NSView *)hitTest:(NSPoint)point {
     let hit = [super hitTest:point];
     let isSmall = self.shownForm == LWShelfPlayerFormSmall;
-    let isGone = [hit isDescendantOf:isSmall ? self.large : self.small] || (self.shownForm != LWShelfPlayerFormPage && [hit isDescendantOf:self.page]);
+    let isGone = [hit isDescendantOf:isSmall ? self.large : self.small] || ([hit isDescendantOf:self.soundPage] && !self.showsSound)
+        || ([hit isDescendantOf:self.chaptersPage] && !(self.shownForm == LWShelfPlayerFormPage && self.page == self.chaptersPage));
     return isGone ? self : hit;
 }
+
+/// The page the state asks for.
+- (LWPlayerPage *)wantedPage { return self.player.state.page == LWShelfPlayerPageChapters ? self.chaptersPage : self.soundPage; }
+
+- (BOOL)showsSound { return self.shownForm == LWShelfPlayerFormPage && self.page == self.soundPage; }
 
 // MARK: - Its width
 
@@ -203,7 +216,10 @@ static uint32_t ValueOf(NSColor *color) {
     }
     [self.small refresh];
     [self.large refresh];
-    if (state.form == LWShelfPlayerFormPage) [self.page refresh];
+    if (state.form == LWShelfPlayerFormPage) {
+        if (self.shownForm == LWShelfPlayerFormPage && self.page != self.wantedPage) [self changePage];
+        else [self.wantedPage refresh];
+    }
     if ([self widthOfForm:state.form] != self.askedWidth) [self askForWidth];
     [self watchedDidChange];
 }
@@ -275,7 +291,7 @@ static uint32_t ValueOf(NSColor *color) {
     }
     LWShelfAtOnce(^{ self->_ground.backgroundColor = ground.CGColor; });
     for (LWShelfPlayerFace *face in @[self.small, self.large]) [face setGround:ground ink:ink];
-    [self.page setGround:ground ink:ink];
+    for (LWPlayerPage *page in @[self.soundPage, self.chaptersPage]) [page setGround:ground ink:ink];
     if (!self.hasCover) [self paintLetterOn:ground ink:ink];
 }
 
@@ -372,6 +388,9 @@ static uint32_t ValueOf(NSColor *color) {
     let covers = hasPage && self.isNarrow;
     self.small.hidden = self.large.hidden = NO;
     if (hasPage) {
+        // The other one may still be on its way out.
+        if (self.page != self.wantedPage) [self leavePage:self.page in:0];
+        self.page = self.wantedPage;
         self.page.hidden = NO;
         [self.page refresh];
     }
@@ -408,6 +427,30 @@ static uint32_t ValueOf(NSColor *color) {
     [self watchedDidChange];
 }
 
+/// One page takes the place of the other. Nothing else moves.
+- (void)changePage {
+    let old = self.page;
+    let dissolves = self.window && !self.shelf.prefersNoMotion;
+    let hadFocus = [self.window.firstResponder isKindOfClass:NSView.class] && [(NSView *)self.window.firstResponder isDescendantOf:self];
+    self.page = self.wantedPage;
+    self.page.hidden = NO;
+    [self.page refresh];
+    [self arrange];
+    // The new one lies above and covers the old one.
+    [self addSubview:self.page positioned:NSWindowAbove relativeTo:old];
+    LWShelfFade(self.page.layer, 1, dissolves ? kPageOut : 0, 0);
+    [self leavePage:old in:dissolves ? kPageOut : 0];
+    if (hadFocus) [self focus:self.page.heading];
+}
+
+- (void)leavePage:(LWPlayerPage *)page in:(NSTimeInterval)time {
+    LWShelfFade(page.layer, 0, time, 0);
+    @weakify(self);
+    dispatch_block_t end = ^{ @strongify(self); if (self.page != page) page.hidden = YES; };
+    if (time <= 0) dispatch_async(dispatch_get_main_queue(), end);
+    else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(time * NSEC_PER_SEC)), dispatch_get_main_queue(), end);
+}
+
 - (void)moveCover:(NSString *)key from:(id)value {
     let move = [CABasicAnimation animationWithKeyPath:key];
     move.fromValue = value;
@@ -423,11 +466,13 @@ static uint32_t ValueOf(NSColor *color) {
     let owner = [self.window.firstResponder isKindOfClass:NSView.class] ? (NSView *)self.window.firstResponder : nil;
     NSView *next = nil;
     if (form == LWShelfPlayerFormPage) next = self.page.heading;
-    else if ([owner isDescendantOf:self.page]) next = form == LWShelfPlayerFormSmall ? self.small.cover : self.large.soundButton;
+    else if ([owner isDescendantOf:self.page]) next = form == LWShelfPlayerFormSmall ? self.small.cover : self.page == self.soundPage || self.large.chaptersButton.isHidden ? self.large.soundButton : self.large.chaptersButton;
     else if (form == LWShelfPlayerFormSmall && [owner isDescendantOf:self.large]) next = self.small.cover;
     else if (form == LWShelfPlayerFormLarge && [owner isDescendantOf:self.small]) next = self.large.cover;
-    if (!next) return;
+    if (next) [self focus:next];
+}
 
+- (void)focus:(NSView *)next {
     [self.window makeFirstResponder:next];
     NSAccessibilityPostNotificationWithUserInfo(next, NSAccessibilityFocusedUIElementChangedNotification, nil);
     NSAccessibilityPostNotificationWithUserInfo(self.window, NSAccessibilityLayoutChangedNotification, @{NSAccessibilityUIElementsKey: @[next]});
@@ -488,7 +533,7 @@ static uint32_t ValueOf(NSColor *color) {
 
     let hasBars = self.defaults.showsSpectrumAnalyzer;
     self.large.showsBars = hasBars;
-    let moves = hasBars && window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
+    let moves = self.large.needsLevels && window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
     if (moves && !self.levels) {
         @weakify(self);
         self.levels = [self.player watchLevels:^(NSArray<NSNumber *> *bands) { @strongify(self); [self.large showLevels:bands]; }];
@@ -506,7 +551,7 @@ static uint32_t ValueOf(NSColor *color) {
         self.clock = nil;
     }
 
-    let searches = window.isSeen && self.shownForm == LWShelfPlayerFormPage;
+    let searches = window.isSeen && self.showsSound;
     if (searches == self.searches) return;
     self.searches = searches;
     if (!searches) {
@@ -514,7 +559,7 @@ static uint32_t ValueOf(NSColor *color) {
         return;
     }
     [self.sound open];
-    [self.page refresh];
+    [self.soundPage refresh];
 }
 
 /// Ticks once a second, right after the time reads differently.
@@ -530,7 +575,10 @@ static uint32_t ValueOf(NSColor *color) {
     [NSRunLoop.mainRunLoop addTimer:self.clock forMode:NSRunLoopCommonModes];
 }
 
-- (void)showTime { [self.shownForm == LWShelfPlayerFormSmall ? self.small : self.large refreshTime]; }
+- (void)showTime {
+    [self.shownForm == LWShelfPlayerFormSmall ? self.small : self.large refreshTime];
+    if (self.shownForm == LWShelfPlayerFormPage && self.page == self.chaptersPage) [self.chaptersPage refreshTime];
+}
 
 // MARK: - Commands
 
@@ -542,17 +590,23 @@ static uint32_t ValueOf(NSColor *color) {
     if (self.player.state.form == LWShelfPlayerFormLarge && (page == LWShelfPageSettings || page == LWShelfPageBrowse)) [self.shelf close];
 }
 
-- (void)togglePlayerSoundPage:(id)sender {
+- (void)togglePlayerSoundPage:(id)sender { [self togglePage:LWShelfPlayerPageSound]; }
+- (void)togglePlayerChaptersPage:(id)sender { [self togglePage:LWShelfPlayerPageChapters]; }
+
+- (void)togglePage:(LWShelfPlayerPage)page {
     LWShelfNoteAction(self);
-    [self.player togglePage:LWShelfPlayerPageSound];
+    [self.player togglePage:page];
     let shelf = self.shelf;
     if (self.player.state.form == LWShelfPlayerFormPage && (shelf.state.openPage != LWShelfPageNone || shelf.state.openBook)) [shelf close];
 }
 
 - (void)togglePlayerSound:(id)sender { [self.player toggleSound]; }
 - (void)stopPlayer:(id)sender { [self.player stop]; }
+- (void)skipPlayerBack:(id)sender { [self.player skipBack]; }
+- (void)skipPlayerAhead:(id)sender { [self.player skipAhead]; }
 
 - (BOOL)isOpen { return self.superview && self.player.state.form > LWShelfPlayerFormSmall; }
+- (BOOL)canSkip { return self.superview && self.player.episode; }
 - (BOOL)canToggleSound { return self.superview && self.player.state.canPlay; }
 - (BOOL)closeOneLevel { return self.superview && [self.player closeOneLevel]; }
 
@@ -564,7 +618,14 @@ static uint32_t ValueOf(NSColor *color) {
         return state.canPlay && !(isKey && (self.shelf.isWriting || self.shelf.pressesFocus));
     }
     if (item.action == @selector(togglePlayerSize:)) item.state = state.form > LWShelfPlayerFormSmall ? NSControlStateValueOn : NSControlStateValueOff;
-    if (item.action == @selector(togglePlayerSoundPage:)) item.state = state.form == LWShelfPlayerFormPage ? NSControlStateValueOn : NSControlStateValueOff;
+    if (item.action == @selector(togglePlayerSoundPage:)) item.state = self.showsSound ? NSControlStateValueOn : NSControlStateValueOff;
+    if (item.action == @selector(togglePlayerChaptersPage:)) {
+        item.state = self.shownForm == LWShelfPlayerFormPage && !self.showsSound ? NSControlStateValueOn : NSControlStateValueOff;
+        return self.player.chapters.count > 0;
+    }
+    if (item.action == @selector(skipPlayerBack:) || item.action == @selector(skipPlayerAhead:)) {
+        return self.canSkip && !(NSApp.currentEvent.type == NSEventTypeKeyDown && self.shelf.isWriting);
+    }
     return state.form != LWShelfPlayerFormHidden;
 }
 
@@ -575,7 +636,13 @@ static uint32_t ValueOf(NSColor *color) {
     [menu addItemWithTitle:NSLocalizedString(@"Play", @"") action:@selector(togglePlayerSound:) keyEquivalent:sound.key].keyEquivalentModifierMask = sound.modifiers;
     [menu addItemWithTitle:NSLocalizedString(@"Stop", @"") action:@selector(stopPlayer:) keyEquivalent:@""];
     [menu addItem:NSMenuItem.separatorItem];
+    let back = [LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandSkipBack number:0];
+    let ahead = [LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandSkipAhead number:0];
+    [menu addItemWithTitle:LWShelfPlayerWords.skipBack action:@selector(skipPlayerBack:) keyEquivalent:back.key].keyEquivalentModifierMask = back.modifiers;
+    [menu addItemWithTitle:LWShelfPlayerWords.skipAhead action:@selector(skipPlayerAhead:) keyEquivalent:ahead.key].keyEquivalentModifierMask = ahead.modifiers;
+    [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:NSLocalizedString(@"Large Player", @"Main Menu Item Title") action:@selector(togglePlayerSize:) keyEquivalent:size.key].keyEquivalentModifierMask = size.modifiers;
+    [menu addItemWithTitle:LWShelfPlayerWords.chaptersPage action:@selector(togglePlayerChaptersPage:) keyEquivalent:@""];
     [menu addItemWithTitle:LWShelfPlayerWords.soundPage action:@selector(togglePlayerSoundPage:) keyEquivalent:@""];
 
     let item = [[NSMenuItem alloc] initWithTitle:menu.title action:NULL keyEquivalent:@""];
