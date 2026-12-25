@@ -24,6 +24,20 @@ CGFloat LWShelfSeenX(CALayer *layer) {
     return (layer.presentationLayer ?: layer).position.x;
 }
 
+BOOL LWShelfMoves(CALayer *layer) {
+    let now = [layer convertTime:CACurrentMediaTime() fromLayer:nil];
+    for (NSString *key in layer.animationKeys) {
+        let animation = [layer animationForKey:key];
+        if (![animation isKindOfClass:CAPropertyAnimation.class]) continue;
+        // Core Animation may keep one for a while after its end. Without a beginning it starts with the next frame.
+        let hasEnded = animation.beginTime > 0 && now >= animation.beginTime + animation.duration * MAX(1, animation.repeatCount);
+        if (hasEnded) continue;
+        NSString *path = ((CAPropertyAnimation *)animation).keyPath;
+        for (NSString *measure in @[@"position", @"bounds", @"transform"]) if ([path hasPrefix:measure]) return YES;
+    }
+    return NO;
+}
+
 void LWShelfGlide(CALayer *layer, CGFloat from) { LWShelfGlideFor(layer, from, LWShelfMotionTime); }
 
 void LWShelfGlideFor(CALayer *layer, CGFloat from, NSTimeInterval duration) {

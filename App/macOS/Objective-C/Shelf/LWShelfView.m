@@ -60,7 +60,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic) LWShelfPage shownPage;
 /// Counts the motions, so the end of a replaced one changes nothing.
 @property (nonatomic) NSUInteger motion;
-@property (nonatomic) BOOL isGliding;
+@property (nonatomic, readwrite) BOOL isGliding;
 /// Whether the pictures for the next arrangement are still being painted, so nothing stands where it belongs yet.
 @property (nonatomic) BOOL isPreparing;
 /// Every spine on screen by the ID of its podcast, also those that are about to be covered.

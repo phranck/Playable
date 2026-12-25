@@ -108,6 +108,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Moves the focus from the player to the heading of whatever is open, or else to a spine. Called before the player goes.
 - (void)takeFocusOfPlayer;
 
+/// Whether a motion of the shelf goes on. Spines may still show the picture for the width they had before.
+@property (nonatomic, readonly) BOOL isGliding;
+
 /**
  What Escape closes next: the player where it is open, else the open spine, else `nil`.
  Before an open spine has its place, it is the shelf itself.

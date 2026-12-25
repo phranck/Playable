@@ -34,6 +34,14 @@ FOUNDATION_EXPORT void LWShelfAtOnce(NS_NOESCAPE dispatch_block_t change);
 FOUNDATION_EXPORT CGFloat LWShelfSeenX(CALayer *layer);
 
 /**
+ Tells whether a layer changes its place or size right now, or will with the next frame.
+
+ @param layer The layer.
+ @return `NO` also whilst nothing but its colors, contents or opacity change.
+ */
+FOUNDATION_EXPORT BOOL LWShelfMoves(CALayer *_Nullable layer);
+
+/**
  Lets a layer glide to the place it already has.
 
  Nothing but the position moves, so nothing is painted. A glide under way is replaced.

@@ -41,23 +41,22 @@ NS_ASSUME_NONNULL_BEGIN
 + (CGSize)sizeForShortcut:(LWShortcut *)shortcut upright:(BOOL)isUpright;
 
 /**
- Paints the badge for a spot. It is not seen until `-appearAnimated:`.
+ Puts the badge to a spot, and paints it where its look does not fit any more.
 
- @param spot           The place, which `spot` can change later.
+ Call it again with every change of the place, the display or the contrast. For one shortcut the size of the spot stays the same.
+
+ @param spot           The place and the shortcut.
  @param scale          Pixels per point.
  @param needsContrast  Whether its edge has to be clear, as "Increase contrast" asks for.
  */
 - (void)showSpot:(LWShortcutSpot *)spot scale:(CGFloat)scale contrast:(BOOL)needsContrast;
 
 /**
- Lets the badge appear.
+ Lets the badge fade in, once after it was painted.
 
  @param grows `NO` lets it only fade in, as "Reduce motion" asks for.
  */
 - (void)appearGrowing:(BOOL)grows;
-
-/// Fades the badge out and removes it from its superlayer.
-- (void)vanish;
 
 @end
 

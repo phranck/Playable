@@ -32,6 +32,8 @@ static const CGFloat kPlayerMargin = 34;
     LWShelfPlayerView *_player;
     NSString *(^_digits)(NSInteger);
     NSMutableArray<LWShortcutSpot *> *_spots;
+    /// Whether anything that decides about a place is in the middle of a motion.
+    BOOL _moves;
 }
 
 - (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayerView *)player digits:(NSString *(^)(NSInteger digit))digits {
@@ -46,8 +48,10 @@ static const CGFloat kPlayerMargin = 34;
 
 - (NSArray<LWShortcutSpot *> *)spotsForShortcuts:(NSArray<LWShortcut *> *)shortcuts {
     [_spots removeAllObjects];
+    // A spine that gets narrower takes its new picture only once the motion is over, a moment after its glide.
+    _moves = _shelf.isGliding;
     for (LWShortcut *shortcut in shortcuts) [self place:shortcut];
-    return [_spots copy];
+    return _moves ? @[] : [_spots copy];
 }
 
 - (void)place:(LWShortcut *)shortcut {
@@ -111,13 +115,10 @@ static const CGFloat kPlayerMargin = 34;
     return nil;
 }
 
-/// An area of a view in points of the shelf, also in the middle of a motion.
+/// An area of a view in points of the shelf. It notices where the view is still on its way.
 - (CGRect)seen:(CGRect)area of:(NSView *)view {
-    var place = [view convertRect:area toView:_shelf];
-    for (NSView *above = view; above && above != _shelf; above = above.superview) {
-        if (above.layer) place.origin.x += LWShelfSeenX(above.layer) - above.layer.position.x;
-    }
-    return place;
+    for (NSView *above = view; above && above != _shelf; above = above.superview) _moves |= LWShelfMoves(above.layer);
+    return [view convertRect:area toView:_shelf];
 }
 
 /// What is left of an area beside the open front and the player.
@@ -126,7 +127,10 @@ static const CGFloat kPlayerMargin = 34;
     let covers = [NSMutableArray<NSValue *> new];
     if (_player) [covers addObject:@([self seen:_player.bounds of:_player])];
     for (NSView *view in _shelf.subviews) {
-        if ([view isKindOfClass:LWBookView.class] && ((LWBookView *)view).isOut) [covers addObject:@([self seen:((LWBookView *)view).place of:view])];
+        if (![view isKindOfClass:LWBookView.class]) continue;
+        // A book on its way out or home flies over everything else.
+        _moves |= !((LWBookView *)view).isStanding;
+        [covers addObject:@([self seen:((LWBookView *)view).place of:view])];
     }
     for (NSValue *value in covers) {
         let cover = value.rectValue;

@@ -20,6 +20,7 @@
 #import "LWShelfStage.h"
 #import "LWShortcutOverlay.h"
 #import "LWSpineView.h"
+#import "XCTestCase+Playable.h"
 
 @interface LWShortcutOverlayTests : XCTestCase
 @property (nonatomic) LWShelfStage *stage;
@@ -123,6 +124,19 @@
     }
 }
 
+- (void)testAClickEndsThemLikeAKey {
+    [self open];
+    [self hold];
+    XCTAssertGreaterThan(self.overlay.shown.count, 0U);
+    [self.stage.window sendEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(-50, -50) modifierFlags:NSEventModifierFlagCommand timestamp:0
+                                                windowNumber:self.stage.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+    XCTAssertEqual(self.overlay.shown.count, 0U);
+    [self.stage wait:0.6];
+    XCTAssertEqual(self.overlay.shown.count, 0U);
+    [self.stage wait:0.6];
+    XCTAssertGreaterThan(self.overlay.shown.count, 0U);
+}
+
 - (void)testAQuickShortcutShowsNone {
     [self open];
     [self.stage hold:NSEventModifierFlagCommand];
@@ -175,6 +189,51 @@
         [self letGo];
         [self.stage wait:0.2];
     }
+}
+
+- (void)testMoreContrastChangesTheBadgesThatAreSeen {
+    [self open];
+    [self hold];
+    NSArray<CALayer *> *badges = [self.stage.shelf.badges.sublayers copy];
+    NSArray<NSNumber *> *parts = [badges valueForKeyPath:@"sublayers.@count"];
+    XCTAssertLessThan(CGColorGetAlpha(badges.firstObject.borderColor), 1);
+    [self increaseContrast:YES];
+    [self.stage wait:0.1];
+    XCTAssertEqualObjects(self.stage.shelf.badges.sublayers, badges);
+    for (CALayer *badge in badges) {
+        XCTAssertEqual(CGColorGetAlpha(badge.borderColor), 1);
+        XCTAssertEqual(badge.opacity, 1);
+    }
+    XCTAssertEqualObjects([badges valueForKeyPath:@"sublayers.@count"], parts);
+}
+
+- (void)testAnotherDisplayPaintsTheBadgesAgain {
+    let layer = CALayer.layer;
+    layer.contentsScale = 1;
+    let shortcut = [LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandTogglePlayer number:0];
+    let spot = [[LWShortcutSpot alloc] initWithShortcut:shortcut frame:CGRectMake(10, 10, 40, 22) upright:NO];
+    let overlay = [[LWShortcutOverlay alloc] initWithLayer:layer spots:^{ return @[spot]; }];
+    overlay.isUndisturbed = ^BOOL(__unused NSTimeInterval duration) { return YES; };
+    [self open];
+    [overlay modifiersDidChange:[NSEvent keyEventWithType:NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:0 windowNumber:0
+                                                  context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:55]];
+    [self.stage wait:0.6];
+    XCTAssertEqual(layer.sublayers.firstObject.sublayers.firstObject.contentsScale, 1);
+    layer.contentsScale = 2;
+    [self.stage wait:0.1];
+    XCTAssertEqual(layer.sublayers.firstObject.sublayers.firstObject.contentsScale, 2);
+    XCTAssertEqual(layer.sublayers.firstObject.sublayers.count, 1U);
+    [overlay modifiersDidChange:nil];
+}
+
+- (void)testTheyLookLikeTheBlueprint {
+    [self open];
+    [self hold];
+    CALayer *badge = self.stage.shelf.badges.sublayers.firstObject;
+    XCTAssertEqual(badge.cornerRadius, 8);
+    XCTAssertTrue(CGSizeEqualToSize(badge.shadowOffset, CGSizeMake(0, 3)));
+    // A blur is told by its whole width, and the radius of a layer is half of it.
+    XCTAssertEqual(badge.shadowRadius, 5);
 }
 
 // MARK: - What
@@ -280,6 +339,70 @@
         XCTAssertLessThanOrEqual(CGRectGetMaxY([self frameOf:@"⌘P"]), CGRectGetMinY([self placeOf:self.playerView.large.cover]));
         [self letGo];
     }
+}
+
+/// Whilst the shelf moves, a badge is either exactly at its target or not there.
+- (void)testNoBadgeTrailsItsTarget {
+    [self open];
+    self.stage.shelf.prefersNoMotion = NO;
+    [self hold];
+    let digits = self.stage.example.digits;
+    let podcast = self.stage.example.podcasts[1];
+    podcast.broadcast = podcast.broadcast == LWShelfBroadcastLive ? LWShelfBroadcastNone : LWShelfBroadcastLive;
+    podcast.liveSince = NSDate.date;
+    let start = NSMinX([self.stage spineOf:digits[@5]].frame);
+    [self.stage.example announceChange];
+
+    // Right after Core Animation has handed over a frame, so what is compared is what is seen together.
+    __block var worst = 0.0;
+    __block var frames = 0, unlike = 0;
+    __block var wasAway = NO;
+    let observer = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting, true, 3000000, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
+        frames++;
+        if (self.stage.shelf.badges.sublayers.count != self.overlay.shown.count) unlike++;
+        wasAway |= ![self.texts containsObject:@"⌘5"];
+        for (LWShortcutSpot *spot in self.overlay.shown) {
+            if (spot.shortcut.command != LWShortcutCommandOpenPodcast) continue;
+            let layer = [self.stage spineOf:digits[@(spot.shortcut.number)]].layer;
+            let middle = (layer.presentationLayer ?: layer).position.x + layer.bounds.size.width / 2;
+            worst = MAX(worst, fabs(CGRectGetMidX(spot.frame) - middle));
+        }
+    });
+    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
+    [self.stage wait:1.5];
+    CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
+    CFRelease(observer);
+    XCTAssertGreaterThan(frames, 30);
+    XCTAssertEqual(unlike, 0, @"None fades beside its target");
+    XCTAssertGreaterThan(fabs(NSMinX([self.stage spineOf:digits[@5]].frame) - start), 20, @"The change has to move the shelf");
+    XCTAssertLessThanOrEqual(worst, 0.5);
+    XCTAssertTrue(wasAway);
+    XCTAssertTrue([self.texts containsObject:@"⌘5"]);
+    [self checkPlacesOf:@"moved"];
+    [self checkDigitsOf:@"moved"];
+}
+
+/// The place for a digit takes nothing from the time of a broadcast, also in a low window.
+- (void)testADigitDoesNotShortenTheTimeOfABroadcast {
+    [self openWithSize:CGSizeMake(1080, 680) dark:NO];
+    let example = self.stage.example;
+    let podcast = example.podcasts[1];
+    [podcast setValue:@"Freak Show" forKey:@"name"];
+    podcast.broadcast = LWShelfBroadcastLive;
+    podcast.liveSince = [NSDate dateWithTimeIntervalSinceNow:-72 * 60 - 5];
+    let digits = [example.digits copy];
+    let pictures = [NSMutableArray<NSData *> new];
+    for (NSNumber *hasDigits in @[@NO, @YES]) {
+        [example.digits removeAllObjects];
+        if (hasDigits.boolValue) [example.digits addEntriesFromDictionary:digits];
+        [example announceChange];
+        [self.stage wait:0.8];
+        let picture = (__bridge CGImageRef)[self.stage spineOf:podcast.identifier].picture;
+        [pictures addObject:CFBridgingRelease(CGDataProviderCopyData(CGImageGetDataProvider(picture)))];
+    }
+    XCTAssertEqualObjects(pictures.firstObject, pictures.lastObject);
+    [self hold];
+    XCTAssertTrue([self.texts containsObject:@"⌘4"]);
 }
 
 /// A name of any length ends before the place of the badge.

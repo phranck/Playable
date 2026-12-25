@@ -35,9 +35,9 @@
     _overlay = [[LWShortcutOverlay alloc] initWithLayer:self.shelf.badges spots:^{ @strongify(self); return self ? [self badgeSpots] : @[]; }];
     window.modifiersDidChange = ^(NSEvent *event) {
         @strongify(self);
-        self.shelf.badges.contentsScale = self.window.backingScaleFactor;
         [self.overlay modifiersDidChange:event];
     };
+    window.mouseWasPressed = ^{ @strongify(self); [self.overlay keyWasPressed]; };
     return self;
 }
 
@@ -75,6 +75,8 @@
 // MARK: - Badges
 
 - (NSArray<LWShortcutSpot *> *)badgeSpots {
+    // The window may have come to another display since the last time.
+    self.shelf.badges.contentsScale = self.window.backingScaleFactor;
     let place = self.place;
     let useful = [NSMutableArray<LWShortcut *> new];
     for (LWShortcut *shortcut in LWShortcutMap.shelfMap.shortcuts) {
