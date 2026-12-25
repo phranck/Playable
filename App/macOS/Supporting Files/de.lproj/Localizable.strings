@@ -682,7 +682,13 @@
 "One moment." = "Einen Moment.";
 
 /* Shelf: a page without a connection */
-"You are offline." = "Du bist offline.";
+"You are offline. Loaded episodes still play." = "Du bist offline. Geladene Folgen laufen trotzdem.";
+
+/* Shelf: notice after the server refused it, name of a podcast */
+"“%@” could not be subscribed to." = "„%@“ konnte nicht abonniert werden.";
+
+/* Shelf: notice after the server refused it, name of a podcast */
+"“%@” could not be unsubscribed from." = "„%@“ konnte nicht abbestellt werden.";
 
 /* Shelf: button after a failure */
 "Try again" = "Nochmal";
@@ -700,7 +706,7 @@
 "Live now" = "Jetzt live";
 
 /* Shelf: title at the first start */
-"What do you like to hear?" = "Was hörst du gern?";
+"What do you enjoy?" = "Was hörst du gern?";
 
 /* Shelf: first start */
 "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name." = "Rechts stehen ein paar Vorschläge. Mit Plus holst du sie in dein Regal. Oder tippe einfach einen Namen.";

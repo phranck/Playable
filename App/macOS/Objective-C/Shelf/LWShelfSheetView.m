@@ -70,9 +70,9 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
 
 - (BOOL)prefersNoMotion { return self.shelf ? self.shelf.prefersNoMotion : YES; }
 
-- (BOOL)isAwake {
-    return !self.prefersNoMotion && [self.window isKindOfClass:LWShelfWindow.class] && ((LWShelfWindow *)self.window).isWatched;
-}
+- (BOOL)isWatched { return [self.window isKindOfClass:LWShelfWindow.class] && ((LWShelfWindow *)self.window).isWatched; }
+
+- (BOOL)isAwake { return !self.prefersNoMotion && self.isWatched; }
 
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
@@ -96,18 +96,19 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
 
 // MARK: - What is missing
 
+- (BOOL)isCutOff { return self.source.supply == LWShelfSupplyOffline || self.source.supply == LWShelfSupplyUnreachable; }
+
 - (NSString *)supplyTextWhenUnreachable:(NSString *)unreachable {
     switch (self.source.supply) {
         case LWShelfSupplyLoading:     return _isLate ? NSLocalizedString(@"One moment.", @"Sheet whilst podcasts load") : nil;
         case LWShelfSupplyReady:       return nil;
-        case LWShelfSupplyOffline:     return NSLocalizedString(@"You are offline.", @"Sheet without a connection");
+        case LWShelfSupplyOffline:     return NSLocalizedString(@"You are offline. Loaded episodes still play.", @"Sheet without a connection");
         case LWShelfSupplyUnreachable: return unreachable;
     }
     return nil;
 }
 
 - (CGFloat)showNotice:(NSString *)text top:(CGFloat)top in:(NSView *)view {
-    let hasFailed = self.source.supply == LWShelfSupplyOffline || self.source.supply == LWShelfSupplyUnreachable;
     if (text && !_notice) {
         _notice = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
         _retry = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Try again", @"Button in a sheet after a failure") height:LWPillHeight];
@@ -115,7 +116,7 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
         _retry.action = ^{ @strongify(self); [self.source reload]; };
     }
     _notice.hidden = !text;
-    _retry.hidden = !text || !hasFailed;
+    _retry.hidden = !text || !self.isCutOff;
     if (!text) return top;
 
     if (_notice.superview != view) for (NSView *part in @[_notice, _retry]) [view addSubview:part];

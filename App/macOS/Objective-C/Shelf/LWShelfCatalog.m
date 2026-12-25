@@ -142,9 +142,12 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 }
 
 - (void)reload { [_catalog refreshWithCompletion:nil]; }
+/// Whether the server cannot be asked right now.
+- (BOOL)isCutOff { return self.supply == LWShelfSupplyOffline || self.supply == LWShelfSupplyUnreachable; }
+
 
 - (void)planRetry {
-    let isMissing = self.supply == LWShelfSupplyOffline || self.supply == LWShelfSupplyUnreachable;
+    let isMissing = self.isCutOff;
     if (isMissing && self.retry.isValid) return;
 
     [self.retry invalidate];
@@ -184,6 +187,9 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     let listener = _users.currentUser;
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
 
+    // Whoever was live before the connection broke may not be any more. Only what is heard is certain.
+    let isKnown = !self.isCutOff;
+    let listeningID = self.listeningID;
     for (NSNumber *section in @[@(LWChannelSectionLive), @(LWChannelSectionOffline)]) {
         for (LWChannel *channel in sections[section]) {
             let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
@@ -195,7 +201,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
             podcast.subscribed = [listener isSubscribedToChannel:channel];
             podcast.pinned = [channel isFollowedInChannelIds:pins];
             podcast.lastActivity = channel.lastActivityAt;
-            podcast.broadcast = LWShelfBroadcastOfState(channel.state);
+            if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
             podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
             [podcasts addObject:podcast];
         }

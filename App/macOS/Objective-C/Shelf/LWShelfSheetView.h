@@ -40,6 +40,9 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
 /// Whether nothing may move by itself or grow.
 @property (nonatomic, readonly) BOOL prefersNoMotion;
 
+/// Whether somebody looks at the window and works with the app. Otherwise nothing has to be kept up to date.
+@property (nonatomic, readonly, getter=isWatched) BOOL watched;
+
 /// Whether somebody looks at the window and motion is welcome.
 @property (nonatomic, readonly, getter=isAwake) BOOL awake;
 
@@ -48,6 +51,9 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
 
 /// Gives everything its place. Called for every new size, and by a subclass after its contents changed.
 - (void)place;
+
+/// Whether the server cannot be asked right now.
+@property (nonatomic, readonly, getter=isCutOff) BOOL cutOff;
 
 /**
  What the listener has to know about the source.

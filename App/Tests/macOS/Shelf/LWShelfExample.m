@@ -10,12 +10,14 @@
 @implementation LWShelfExample {
     NSMutableDictionary<NSNumber *, void (^)(NSArray<NSNumber *> *)> *_watchers;
     NSInteger _lastToken;
+    /// The podcasts with their broadcasts whilst the server is gone.
+    NSArray<LWShelfPodcast *> *_knownPodcasts;
     NSMutableSet<NSString *> *_toggledIDs;
     /// The covers that were delivered. The app keeps them in memory as well.
     NSMutableDictionary<NSString *, id> *_covers;
 }
 
-@synthesize didChange;
+@synthesize didChange, didRefuse;
 
 + (instancetype)exampleWithSubscriptions:(NSUInteger)count {
     NSArray<NSString *> *names = @[@"Audiodump", @"Chaosradio", @"Freak Show", @"Bahnhelden", @"Cinecast", @"CleanElectric", @"Der Weisheit",
@@ -70,6 +72,37 @@
     _supply = LWShelfSupplyReady;
     _coverRequests = NSCountedSet.new;
     return self;
+}
+
+/// A new list takes the place of what was known before.
+- (void)setPodcasts:(NSArray<LWShelfPodcast *> *)podcasts {
+    _podcasts = [podcasts copy];
+    _knownPodcasts = nil;
+}
+
+/// Without a server nobody knows who is on air, except for whoever is heard. The app forgets it in the same way.
+- (void)setSupply:(LWShelfSupply)supply {
+    _supply = supply;
+    let isKnown = supply != LWShelfSupplyOffline && supply != LWShelfSupplyUnreachable;
+    if (isKnown && _knownPodcasts) {
+        _podcasts = _knownPodcasts;
+        _knownPodcasts = nil;
+    }
+    if (isKnown || _knownPodcasts) return;
+
+    _knownPodcasts = _podcasts;
+    let podcasts = [NSMutableArray<LWShelfPodcast *> new];
+    for (LWShelfPodcast *podcast in _knownPodcasts) {
+        [podcasts addObject:podcast];
+        if (podcast.broadcast == LWShelfBroadcastNone || [podcast.identifier isEqualToString:self.listeningID]) continue;
+
+        let silent = [[LWShelfPodcast alloc] initWithIdentifier:podcast.identifier name:podcast.name];
+        for (NSString *key in @[@"text", @"creator", @"followers", @"coverKey", @"subscribed", @"pinned", @"lastActivity", @"website"]) {
+            [silent setValue:[podcast valueForKey:key] forKey:key];
+        }
+        podcasts[podcasts.count - 1] = silent;
+    }
+    _podcasts = podcasts;
 }
 
 - (void)announceChange {

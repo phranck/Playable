@@ -71,7 +71,7 @@ static const NSTimeInterval kPulse = 10;
 
 - (void)refresh {
     let isWelcome = self.isWelcome;
-    self.title = isWelcome ? NSLocalizedString(@"What do you like to hear?", @"First start") : [LWShelfWords nameOfPage:LWShelfPageToday];
+    self.title = isWelcome ? NSLocalizedString(@"What do you enjoy?", @"First start") : [LWShelfWords nameOfPage:LWShelfPageToday];
     _section.stringValue = isWelcome ? NSLocalizedString(@"Or listen right away, this is live now", @"First start") : NSLocalizedString(@"Live now", @"Section of today");
 
     let count = [LWShelfLists subscriptionsAmong:self.source.podcasts].count;
@@ -81,8 +81,7 @@ static const NSTimeInterval kPulse = 10;
     _browse.letteringColor = count ? nil : NSColor.shelfPaperColor;
     _browse.hidden = _words.hidden = _question.hidden = _signIn.hidden = !isWelcome;
 
-    // Whoever was on air before the connection broke may not be any more.
-    _onAir = self.source.supply == LWShelfSupplyReady ? [LWShelfLists podcastsOnAirAmong:self.source.podcasts] : @[];
+    _onAir = [LWShelfLists podcastsOnAirAmong:self.source.podcasts];
     let identifiers = [NSSet setWithArray:[_onAir valueForKey:@"identifier"]];
     for (NSString *identifier in _cards.allKeys) if (![identifiers containsObject:identifier]) {
         [_cards[identifier] removeFromSuperview];
@@ -135,7 +134,6 @@ static const NSTimeInterval kPulse = 10;
     _section.hidden = !_onAir.count;
     let missing = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot tell right now whether anybody is live.", @"Today without the server")];
     if (_onAir.count) {
-        [self showNotice:nil top:0 in:_scroll.documentView];
         [_section placeAtLeft:LWSpineSheetMargin top:y width:room];
         y += LWShelfSectionHead;
         for (LWShelfPodcast *podcast in _onAir) {
@@ -144,10 +142,14 @@ static const NSTimeInterval kPulse = 10;
         }
         y -= kCardGap;
     }
-    else {
-        let isQuiet = self.source.supply == LWShelfSupplyReady;
-        y = [self showNotice:missing ?: isQuiet ? NSLocalizedString(@"Nobody is live right now.", @"Today without a broadcast") : nil top:y in:_scroll.documentView];
+    NSString *notice = missing;
+    if (_onAir.count) {
+        // What is heard goes on without the server. Of everybody else nothing is known.
+        notice = self.isCutOff ? missing : nil;
+        if (notice) y += LWShelfSectionGap;
     }
+    else if (self.source.supply == LWShelfSupplyReady) notice = NSLocalizedString(@"Nobody is live right now.", @"Today without a broadcast");
+    y = [self showNotice:notice top:y in:_scroll.documentView];
 
     if (isWelcome) {
         y += LWShelfSectionGap;
@@ -176,7 +178,7 @@ static const NSTimeInterval kPulse = 10;
 }
 
 - (void)watchTime {
-    let isNeeded = _onAir.count && self.window && NSApp.isActive;
+    let isNeeded = _onAir.count && self.isWatched;
     if (isNeeded == (_pulse != nil)) return;
 
     [_pulse invalidate];

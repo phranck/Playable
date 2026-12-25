@@ -715,7 +715,13 @@
 "One moment." = "One moment.";
 
 /* Shelf: a page without a connection */
-"You are offline." = "You are offline.";
+"You are offline. Loaded episodes still play." = "You are offline. Loaded episodes still play.";
+
+/* Shelf: notice after the server refused it, name of a podcast */
+"“%@” could not be subscribed to." = "“%@” could not be subscribed to.";
+
+/* Shelf: notice after the server refused it, name of a podcast */
+"“%@” could not be unsubscribed from." = "“%@” could not be unsubscribed from.";
 
 /* Shelf: button after a failure */
 "Try again" = "Try again";
@@ -733,7 +739,7 @@
 "Live now" = "Live now";
 
 /* Shelf: title at the first start */
-"What do you like to hear?" = "What do you enjoy?";
+"What do you enjoy?" = "What do you enjoy?";
 
 /* Shelf: first start */
 "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name." = "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name.";
