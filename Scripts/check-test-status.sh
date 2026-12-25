@@ -79,7 +79,7 @@ printf 'Filesystem Blocks Used Available\n/ 0 0 %s\n' "${FREE:-99999999}"
 EOF
 # The tests wait seldom, so the pauses between two looks can be short.
 stand_in sleep <<'EOF'
-[[ $1 != 2 ]] || set -- 0.1
+[[ $1 != 2 && $1 != 30 ]] || set -- 0.1
 exec /bin/sleep "$@"
 EOF
 # shellcheck disable=SC2016 # The stand-ins evaluate these.
@@ -161,6 +161,8 @@ check_pull_request 0 'mac 1 iphone 1' 'pending success' 4
 grep -q "statuses/$(git ls-remote origin refs/pull/4/head | cut -f 1) .*on main $(git ls-remote origin refs/heads/main | cut -c 1-8)" "$sandbox/statuses"
 check_pull_request 1 'mac 1 iphone 1' 'pending failure' 4 FAIL=mac
 check_pull_request 1 'mac 1 iphone 1' 'pending failure' 4 FAIL=iphone
+# The simulator is free only after other iPhone tests, but the wait for a run that hangs ends.
+check_pull_request 75 '' 'pending error' 2 RUNNING='scheme Playable'
 # A conflict and a fork cannot be tested.
 check_pull_request 2 '' '' 6
 grep -q App/iOS/both.txt "$sandbox/output"

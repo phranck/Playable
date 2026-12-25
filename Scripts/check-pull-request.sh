@@ -135,8 +135,10 @@ for suite in $suites; do
     status=0
     if [[ $suite == iphone ]]; then
         # All runs share one simulator.
-        while pgrep -f '^[^ ]*xcodebuild test .*-scheme Playable( |$)' > /dev/null; do
-            echo 'Waiting for other iPhone tests.'
+        for ((waits = 0; ; waits++)); do
+            pgrep -f '^[^ ]*xcodebuild test .*-scheme Playable( |$)' > /dev/null || break
+            ((waits < 60)) || postpone 'other iPhone tests have used the simulator for 30 minutes'
+            ((waits)) || echo 'Waiting for other iPhone tests.'
             sleep 30
         done
         run_job : Scripts/run-iphone-tests.sh || status=$?
