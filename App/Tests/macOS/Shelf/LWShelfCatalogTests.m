@@ -39,6 +39,7 @@
 #import "LWShelfWindow.h"
 #import "LWUserManager.h"
 #import "PFUser+Playable.h"
+#import "XCTestCase+Playable.h"
 
 @interface LWChannelManager (ShelfFixture)
 - (instancetype)initSingleton;
@@ -194,15 +195,13 @@
     return [LWChannel channelWithObject:object];
 }
 
-- (void)settle { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
-
 /// Publishes one podcast with a single registration, as a finished load does.
 - (void)publish:(NSString *)identifier state:(NSString *)state {
     LWChannel *channel = [self registration:identifier state:state];
     self.catalog.live = channel.isLive ? @[channel] : @[];
     self.catalog.offline = channel.isLive ? @[] : @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
 }
 
 /// Reports a change before the new list is loaded, as the live connection does.
@@ -212,18 +211,29 @@
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated object:self.catalog userInfo:info];
 }
 
+/// The first step alone takes longer than the shortest wait, as on a busy Mac.
+- (void)testQueuedWorkRunsToItsEndOnASlowMac {
+    __block BOOL hasEnded = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSThread sleepForTimeInterval:0.03];
+        dispatch_async(dispatch_get_main_queue(), ^{ hasEnded = YES; });
+    });
+    [self runQueuedWork];
+    XCTAssertTrue(hasEnded);
+}
+
 // MARK: - Podcasts
 
 - (void)testWithoutAServerNothingClaimsToBeLive {
     [self publish:@"a" state:@"live"];
     [self.source connectionDidChange:NO];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
 
     self.player.currentChannel = self.catalog.live.firstObject;
     self.player.status = LWPlayerStatusPlaying;
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive, @"It is heard");
 
     self.player.status = LWPlayerStatusPaused;
@@ -231,7 +241,7 @@
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
     self.catalog.failure = nil;
     [self.source connectionDidChange:YES];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive);
 }
 
@@ -281,7 +291,7 @@
     channel.parseObject[LWChannelFieldCreator] = NSNull.null;
     self.catalog.offline = @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.creator, @"");
     LWShelfSearch *search = [[LWShelfSearch alloc] initWithPodcasts:self.source.podcasts];
     XCTAssertEqualObjects([[search podcastsMatching:@"even"] valueForKey:@"identifier"], @[@"a"]);
@@ -313,7 +323,7 @@
     for (NSUInteger i = 0; i < 3; i++) {
         [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:self.catalog];
     }
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
 }
 
@@ -321,7 +331,7 @@
     [self publish:@"a" state:@"offline"];
     self.changes = 0;
     [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:self.catalog.offline.firstObject];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
 }
 
@@ -332,7 +342,7 @@
     NSError *cause = [NSError errorWithDomain:NSURLErrorDomain code:code userInfo:nil];
     self.catalog.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorConnectionFailed userInfo:@{NSUnderlyingErrorKey: cause}];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
 }
 
 - (void)testTheFirstLoadIsUnderWayUntilItAnswers {
@@ -367,15 +377,15 @@
     [self publish:@"a" state:@"offline"];
     self.changes = 0;
     [self.source connectionDidChange:YES];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes + self.catalog.refreshes, 0, @"Nothing was missing");
 
     [self.source connectionDidChange:NO];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.supply, LWShelfSupplyOffline);
     XCTAssertEqual(self.changes, 1);
     [self.source connectionDidChange:YES];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
     XCTAssertEqual(self.catalog.refreshes, 1);
 }
@@ -395,7 +405,7 @@
     __block NSUInteger covers = 0;
     void (^ask)(void) = ^{ [source loadCoverOfPodcast:object.objectId completion:^(id cover) { covers++; }]; };
     ask();
-    for (NSUInteger i = 0; i < 20; i++) [self settle];
+    for (NSUInteger i = 0; i < 20; i++) [self runQueuedWork];
     XCTAssertEqual(covers, 0);
 
     NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:16 pixelsHigh:16 bitsPerSample:8 samplesPerPixel:4
@@ -403,7 +413,7 @@
     [[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToURL:file atomically:YES];
     ask();
     ask();
-    for (NSUInteger i = 0; i < 150 && covers < 2; i++) [self settle];
+    for (NSUInteger i = 0; i < 150 && covers < 2; i++) [self runQueuedWork];
     XCTAssertEqual(covers, 2);
 
     NSString *before = source.podcasts.firstObject.coverKey;
@@ -448,11 +458,11 @@
 - (void)testAPinStaysOnThisMac {
     [self publish:@"a" state:@"offline"];
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(self.source.podcasts.firstObject.isPinned);
     XCTAssertTrue([self newSource].podcasts.firstObject.isPinned);
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(self.source.podcasts.firstObject.isPinned);
     [self.source togglePin:@"unknown"];
     XCTAssertFalse([self newSource].podcasts.firstObject.isPinned);
@@ -462,14 +472,14 @@
     [self publish:@"a" state:@"offline"];
     XCTAssertEqual([self.source digitOfPodcast:@"a"], 0U);
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual([self.source digitOfPodcast:@"a"], 4U);
     XCTAssertEqualObjects([self.source podcastAtDigit:4], @"a");
     XCTAssertNil([self.source podcastAtDigit:5]);
 
     NSUInteger before = self.changes;
     [self.source giveDigit:7 toPodcast:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertGreaterThan(self.changes, before);
     XCTAssertEqual([self newSource].podcasts.count, 1U);
     XCTAssertEqual([[self newSource] digitOfPodcast:@"a"], 7U, @"It survives a new start");
@@ -488,7 +498,7 @@
 - (void)testFollowingGoesToTheListener {
     [self publish:@"a" state:@"offline"];
     [self.source toggleSubscription:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed);
 }
 
@@ -505,7 +515,7 @@
         XCTAssertEqualObjects(self.source.listeningID, @"a");
     }
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
     self.player.status = LWPlayerStatusPaused;
     XCTAssertNil(self.source.listeningID);
@@ -533,16 +543,15 @@
     LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     LWShelfSound *sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:self.defaults];
     XCTAssertNotNil([[LWShelfPlayerView alloc] initWithShelf:shelf player:hearing sound:sound defaults:self.defaults]);
-    [self.source watchConnection];
     [self publish:@"a" state:@"live"];
     self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
     if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertNil([self viewOfClass:LWShelfPlayerView.class in:shelf]);
 
     LWLiveCard *card = [self viewOfClass:LWLiveCard.class in:shelf];
     [card.hotspot accessibilityPerformPress];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(transport.streams.count, 1U);
     LWShelfPlayerView *player = [self viewOfClass:LWShelfPlayerView.class in:shelf];
     XCTAssertEqual(NSWidth(player.frame), 104);
@@ -550,12 +559,12 @@
 
     [transport.lastStream arrive];
     [card.hotspot accessibilityPerformPress];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(transport.status, LWPlayerStatusPaused);
     XCTAssertFalse(card.isListening);
     XCTAssertEqual(NSWidth(player.frame), 104, @"A pause keeps the player");
     [player togglePlayerSound:nil];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(card.isListening, @"The card follows the player");
     [window close];
 }
@@ -579,7 +588,7 @@
     LWFeedReference *reference = [[LWFeedReference alloc] initWithAddress:[NSURL URLWithString:address] name:nil];
     [self.library subscribeToFeeds:@[reference] progress:nil completion:^(LWSubscribeResult *result) { isDone = YES; }];
     [self waitUntil:^{ return isDone; }];
-    [self settle];
+    [self runQueuedWork];
 }
 
 - (LWShelfPodcast *)podcastNamed:(NSString *)name {
@@ -699,7 +708,7 @@
     [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link>"];
     NSString *feedOnly = self.source.podcasts.firstObject.identifier;
     [self.source togglePin:feedOnly];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual([self.source digitOfPodcast:feedOnly], 4U);
 
     [self publish:@"a" state:@"live"];
@@ -732,10 +741,10 @@
     XCTAssertEqual([self newSource].podcasts.count, 0U);
 
     [self.source toggleSubscription:identifier];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed, @"Nobody waits for the server");
     [self waitUntil:^BOOL { return self.library.podcasts.firstObject.isSubscribed; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed);
 }
@@ -746,13 +755,13 @@
     self.catalog.live = @[];
     self.catalog.offline = @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, LWPodcastID(nil, @"https://example.org/feed"));
     XCTAssertEqual(self.library.podcasts.count, 0U);
 
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return [self.library podcastWithID:@"a"] != nil; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
@@ -765,7 +774,7 @@
     self.catalog.live = @[];
     self.catalog.offline = @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
 }
 
 - (void)testABookStaysWhetherItsPodcastIsFollowedOrNot {
@@ -776,13 +785,13 @@
     [self publish:@"a" withFeed:@"https://example.org/feed"];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, LWPodcastID(nil, @"https://example.org/feed"));
     [self.source toggleSubscription:@"a"];
-    [self settle];
+    [self runQueuedWork];
     [self.library refresh];
     [self waitUntil:^BOOL { return [self.source.podcasts.firstObject.bookID isEqualToString:named]; }];
 
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(self.source.podcasts.firstObject.isSubscribed);
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, named);
     XCTAssertEqualObjects([self newSource].podcasts.firstObject.bookID, named);
@@ -792,18 +801,18 @@
     [self publish:@"a" withFeed:@"https://example.org/feed"];
     [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-other</podcast:guid>"];
     [self waitUntil:^BOOL { return [self.library podcastWithID:@"a"] != nil; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
 
     // The account follows it too, then the feed is left.
     self.users.listener.followed = @[@"a"];
     [self publish:@"a" withFeed:@"https://example.org/feed"];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
     [self.library unsubscribe:@"guid-other"];
     [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-other"].isSubscribed; }];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
     XCTAssertEqual(self.library.podcasts.count, 1U);
 }
@@ -813,12 +822,12 @@
     [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-own</podcast:guid>"];
     [self waitUntil:^BOOL { return [self.source.podcasts.firstObject.bookID isEqualToString:@"guid-own"]; }];
     [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-other</podcast:guid>"];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
     [self.library unsubscribe:@"guid-own"];
     [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-own"].isSubscribed; }];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
 }
 
@@ -835,7 +844,7 @@
     XCTAssertEqual(self.source.podcasts.count, 1U);
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return ![[self.library.podcasts valueForKey:@"isSubscribed"] containsObject:@YES]; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(self.source.podcasts.firstObject.isSubscribed);
 }
 
@@ -922,7 +931,7 @@
     XCTAssertTrue(transfer.isReady, @"Without an account there is nothing to wait for");
     LWPodcastLibrary *closed = [[LWPodcastLibrary alloc] initWithFolder:[NSURL fileURLWithPath:@"/dev/null"] loader:[self newLoader]];
     transfer = [[LWSubscriptionTransfer alloc] initWithLibrary:closed catalog:self.catalog users:self.users];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(transfer.isReady);
     [closed close];
 }

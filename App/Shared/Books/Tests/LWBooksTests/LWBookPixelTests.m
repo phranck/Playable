@@ -422,13 +422,16 @@ static double Milliseconds(void (^work)(void)) {
 #if __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer)
     XCTSkip(@"A sanitizer checks every access, so its time says nothing.");
 #endif
+    // The limits hold for the development Mac. A slower one names its factor.
+    const char *factor = getenv("TIME_FACTOR");
+    const double slower = factor ? atof(factor) : 1;
     NSMutableData *pixels = [NSMutableData dataWithLength:806 * 1120 * 4];
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
         const book_info book = Info(binding);
         const double spine = Milliseconds(^{ book_paint_spine(&book, 58, 560, 2, pixels.mutableBytes); });
         const double front = Milliseconds(^{ book_paint_front(&book, 403, 560, 2, 38, NULL, pixels.mutableBytes); });
-        XCTAssertLessThan(spine, 5, @"spine of binding %d", binding);
-        XCTAssertLessThan(front, 40, @"front of binding %d", binding);
+        XCTAssertLessThan(spine, 5 * slower, @"spine of binding %d", binding);
+        XCTAssertLessThan(front, 40 * slower, @"front of binding %d", binding);
     }
 }
 
