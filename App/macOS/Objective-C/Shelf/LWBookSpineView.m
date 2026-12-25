@@ -21,7 +21,7 @@ static const CGFloat kPaleGround = 0.16, kPaleInk = 0.72;
 /// The free room between image, word, bars, button and lettering, from the image upward.
 static const CGFloat kGap = 10, kButtonGap = 12;
 static const CGFloat kWordHeight = 17;
-/// What a badge with a digit needs below the lettering, in addition to the room that is free anyway.
+/// What a badge with a digit needs below the name, in addition to the room that is free anyway. Without a badge the note may stand there.
 static const CGFloat kDigitRoom = 32;
 static const CGFloat kBadgeGap = 6;
 static const CGFloat kButtonGrowth = 1.1;
@@ -43,7 +43,7 @@ static const NSUInteger kWearRange = 388;
     /// The next picture with its size, until it is shown.
     id _next;
     CGSize _size, _nextSize, _askedSize;
-    /// How far the lettering reaches down, and how high the controls are, both in the picture that is seen and in the next one.
+    /// How far the name reaches down, and how high the controls are, both in the picture that is seen and in the next one.
     CGFloat _titleEnd, _nextTitleEnd, _controlsHeight, _nextControlsHeight;
     CGFloat _scale;
     NSString *_askedLook;
@@ -134,11 +134,12 @@ static const NSUInteger kWearRange = 388;
     let controls = isPale ? kPlusGap + kPlusEdge + kButtonGap : !isOnAir || size.width < LWShelfNoteWidth ? 0
         : isAudible && size.width >= kControlsWidth ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
                                                     : kGap + LWLiveBars.size.height + kButtonGap;
-    _book.controlsHeight = controls + (self.hasDigit && size.width >= LWShelfLetteringWidth ? kDigitRoom : 0);
+    _book.controlsHeight = controls;
+    _book.titleReserve = self.hasDigit && size.width >= LWShelfLetteringWidth ? kDigitRoom : 0;
     _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
     _listen.accessibilityLabel = [self listenLabel];
 
-    let look = [NSString stringWithFormat:@"%@|%@|%d|%d|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.isStrongNote, _book.controlsHeight, scale,
+    let look = [NSString stringWithFormat:@"%@|%@|%d|%d|%g|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.isStrongNote, _book.controlsHeight, _book.titleReserve, scale,
                 isPale ? self.effectiveAppearance.name : nil];
     if (CGSizeEqualToSize(size, _askedSize) && [look isEqualToString:_askedLook]) {
         // The same picture may still be on its way for a motion that was replaced by this one.

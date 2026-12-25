@@ -95,6 +95,7 @@ typedef struct {
     bool live;            /**< On air: larger lettering. */
     bool strong_note;     /**< The note is as strong as the title, for readers who need more contrast. */
     float controls;       /**< Height above the image of the spine that stays free for the controls of the host. */
+    float reserve;        /**< Height above the controls that the title leaves free as well, whilst the note may stand there. */
 } book_info;
 
 /** A rectangle in points. */
@@ -187,10 +188,10 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
 float book_spine_foot(const book_info *book, float width);
 
 /**
- * Distance from the upper edge of a spine to the lower end of its lettering, in points.
+ * Distance from the upper edge of a spine to the lower end of its title, in points. The note stands below that.
  * @param width  as in book_paint_spine()
  * @param height as in book_paint_spine()
- * @return 0 where the spine has no lettering
+ * @return 0 where the spine has no title
  */
 float book_spine_title_end(const book_info *book, float width, float height);
 
