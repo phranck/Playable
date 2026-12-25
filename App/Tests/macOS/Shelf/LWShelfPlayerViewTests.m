@@ -18,6 +18,7 @@
 #import "LWShelfSoundPage.h"
 #import "LWShelfStage.h"
 #import "NSUserDefaults+Playback.h"
+#import <sys/resource.h>
 
 static NSString *const kSuite = @"LWShelfPlayerViewTests";
 
@@ -445,6 +446,44 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertTrue([view isKindOfClass:LWShelfPlayerView.class]);
     [view togglePlayerSize:nil];
     XCTAssertTrue(window.keyFilter([self key:@"\x1b"]));
+}
+
+// MARK: - Load
+
+/// Processor seconds this process has used so far, on all threads.
+static double usedSeconds(void) {
+    struct rusage usage;
+    getrusage(RUSAGE_SELF, &usage);
+    return usage.ru_utime.tv_sec + usage.ru_stime.tv_sec + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
+}
+
+/// Levels arrive 43 times a second, as from a stream of 44100 samples analyzed 1024 at a time.
+- (void)testAPlayingPlayerNeedsNextToNothing {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_MEASURES"], @"Only on request");
+
+    [self open];
+    self.stage.shelf.prefersNoMotion = NO;
+    [self hear];
+    let timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 43 repeats:YES block:^(NSTimer *timer) {
+        self.now += 1.0 / 43;
+        if (self.player.watchers) self.player.levels(@[@(drand48()), @(drand48()), @(drand48()), @(drand48()), @(drand48())]);
+    }];
+    let notes = NSMutableString.new;
+    for (NSString *state in @[@"small", @"large", @"large, covered"]) {
+        if ([state isEqual:@"large"]) [self.view togglePlayerSize:nil];
+        self.stage.watched = ![state hasSuffix:@"covered"];
+        [self.stage wait:2];
+        let used = usedSeconds();
+        let start = CACurrentMediaTime();
+        [self.stage wait:20];
+        let percent = 100 * (usedSeconds() - used) / (CACurrentMediaTime() - start);
+        [notes appendFormat:@"player %@: %.2f %%\n", state, percent];
+        XCTAssertLessThan(percent, 3);
+    }
+    [timer invalidate];
+    let file = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Shelf/player-load.txt"];
+    [NSFileManager.defaultManager createDirectoryAtPath:file.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+    [notes writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 // MARK: - For the eye
