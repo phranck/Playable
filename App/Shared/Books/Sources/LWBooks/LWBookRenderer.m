@@ -61,6 +61,11 @@ static const size_t kLargestCover = 1200;
     return book_spine_foot(&info, (float)width);
 }
 
+- (uint32_t)buttonColorFilled:(BOOL)filled state:(book_button_state)state {
+    const book_info info = {.id = self.identifier.UTF8String ?: "", .binding = self.binding, .color = self.groundColor, .ink = self.inkColor};
+    return book_button_color(&info, filled, state);
+}
+
 - (id)copyWithZone:(NSZone *)zone {
     LWBook *copy = [[LWBook allocWithZone:zone] init];
     copy.identifier = self.identifier;
