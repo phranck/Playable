@@ -204,6 +204,25 @@
 
 // MARK: - Another language
 
+- (void)testTheSentenceAboutSeveralBroadcastsFollowsTheLanguage {
+    [self show];
+    // The first language of the test host is one of the two, so both are checked.
+    for (NSArray<NSString *> *expected in @[@[@"de", @" und ", @" sind jetzt live."], @[@"en", @" and ", @" are live now."]]) {
+        [self speak:expected[0]];
+        [self wait:0.3];
+        let podcasts = [self.example.podcasts subarrayWithRange:NSMakeRange(4, 2)];
+        for (LWShelfPodcast *podcast in podcasts) podcast.broadcast = LWShelfBroadcastLive;
+        [self.example announceChange];
+        [self wait:0.2];
+        NSString *said = [[self.interface.window valueForKey:@"announcements"] lastObject];
+        XCTAssertTrue([said containsString:expected[1]], @"%@", said);
+        XCTAssertTrue([said hasSuffix:expected[2]], @"%@", said);
+        for (LWShelfPodcast *podcast in podcasts) podcast.broadcast = LWShelfBroadcastNone;
+        [self.example announceChange];
+        [self wait:0.2];
+    }
+}
+
 - (void)testAnotherLanguageReachesEverythingAndLeavesTheSoundAlone {
     [self speak:@"en"];
     [self show];

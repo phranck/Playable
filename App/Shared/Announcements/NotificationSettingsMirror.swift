@@ -25,6 +25,8 @@ import Foundation
         center.addObserver(self, selector: #selector(copySettings), name: .LWAudioAnnouncementModeDidChange, object: defaults)
 #if os(iOS)
         center.addObserver(self, selector: #selector(copySettings), name: .LWSettingsLanguageDidChange, object: defaults)
+#else
+        center.addObserver(self, selector: #selector(copySettings), name: .LWAppLanguageDidChange, object: nil)
 #endif
         copySettings()
     }
@@ -38,12 +40,13 @@ import Foundation
         NotificationSettings.shared.map { NotificationSettingsMirror(defaults: defaults, shared: $0) }
     }
 
-    /// Language chosen in the app. The Mac app keeps the language it started with until the next launch.
+    /// Language chosen in the app, or the best match for the device.
     private var language: String? {
 #if os(iOS)
         LWSettingsPreferences(defaults: defaults).effectiveLanguages.first
 #else
-        Bundle.main.preferredLocalizations.first
+        Bundle.preferredLocalizations(from: Bundle.main.localizations,
+                                      forPreferences: defaults.stringArray(forKey: "AppleLanguages") ?? []).first
 #endif
     }
 

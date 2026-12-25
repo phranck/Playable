@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfView.h"
+#import "LWAppLanguage.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
 #import "LWCoverPalette.h"
@@ -282,11 +283,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (!names.count) return;
 
     // One after the other, each announcement would cut off the one before.
-    let list = NSListFormatter.new;
-    list.locale = [NSLocale localeWithLocaleIdentifier:NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en"];
     NSString *format = names.count == 1 ? NSLocalizedString(@"%@ is live now.", @"VoiceOver announcement of the shelf")
                                         : NSLocalizedString(@"%@ are live now.", @"VoiceOver announcement of the shelf");
-    LWShelfAnnounce([NSString stringWithFormat:format, [list stringFromItems:names]], self);
+    LWShelfAnnounce([NSString stringWithFormat:format, [LWAppLanguage listOfNames:names]], self);
 }
 
 - (void)sourceDidChange {
