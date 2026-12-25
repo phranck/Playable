@@ -7,6 +7,7 @@
 
 #import <XCTest/XCTest.h>
 
+#import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
@@ -42,6 +43,19 @@
     let podcast = LWQuietPodcast(identifier);
     [self.transport setupPlayerWithChannel:podcast];
     return podcast;
+}
+
+// MARK: - Listeners
+
+- (void)testItTellsHowManyListen {
+    XCTAssertEqual(self.player.listenerCount, 0);
+    let podcast = [self listenTo:@"a"];
+    let before = self.changes;
+    podcast.listenerCount = 214;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil];
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    XCTAssertEqual(self.player.listenerCount, 214);
+    XCTAssertGreaterThan(self.changes, before);
 }
 
 // MARK: - Following the transport

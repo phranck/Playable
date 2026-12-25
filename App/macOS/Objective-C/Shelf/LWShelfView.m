@@ -169,13 +169,20 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     [self arrangeAnimated:YES];
 }
 
+/// The menu bar reaches the player from everywhere in the window.
+- (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
+    return [self.player respondsToSelector:action] ? self.player : [super supplementalTargetForAction:action sender:sender];
+}
+
 - (void)togglePage:(LWShelfPage)page {
     [self.state togglePage:page];
+    if (self.didOpen && self.state.openPage != LWShelfPageNone) self.didOpen();
     [self arrangeAnimated:YES];
 }
 
 - (void)toggleBook:(NSString *)identifier {
     [self.state toggleBook:identifier];
+    if (self.didOpen && self.state.openBook) self.didOpen();
     [self arrangeAnimated:YES];
 }
 

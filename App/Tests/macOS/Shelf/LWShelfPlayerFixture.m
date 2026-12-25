@@ -12,6 +12,7 @@
 @end
 
 @implementation LWQuietChannel
+@synthesize listenerCount = _quietListenerCount;
 - (NSString *)channelId { return self.identifier; }
 - (NSString *)name { return self.identifier; }
 - (NSString *)creator { return @""; }

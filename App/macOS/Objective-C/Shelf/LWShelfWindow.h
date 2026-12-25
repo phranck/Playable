@@ -31,6 +31,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether somebody can see the window and works with the app. Otherwise everything in it stands still.
 @property (nonatomic, readonly, getter=isWatched) BOOL watched;
 
+/// Whether at least a part of the window is on screen, also behind the active app.
+@property (nonatomic, readonly, getter=isSeen) BOOL seen;
+
+/// Asked about every key press before any view sees it. The answer `YES` means that it was used.
+@property (nonatomic, copy, nullable) BOOL (^keyFilter)(NSEvent *event);
+
 @end
 
 NS_ASSUME_NONNULL_END

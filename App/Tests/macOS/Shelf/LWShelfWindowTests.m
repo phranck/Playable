@@ -6,6 +6,7 @@
 #import <XCTest/XCTest.h>
 #import "LWShelfExample.h"
 #import "LWShelfLayout.h"
+#import "LWShelfStage.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 #import "LWSpineView.h"
@@ -157,6 +158,37 @@
                                    context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
     [self.window sendEvent:escape];
     XCTAssertEqual(self.shelf.state.openPage, LWShelfPageNone);
+}
+
+- (void)testTheWindowAsksAboutKeysBeforeAnyView {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:3 dark:NO];
+    let asked = [NSMutableArray<NSString *> new];
+    stage.window.keyFilter = ^(NSEvent *event) {
+        [asked addObject:event.characters];
+        return [event.characters isEqualToString:@"\x1b"];
+    };
+    [stage.shelf togglePage:LWShelfPageToday];
+    for (NSString *key in @[@"\x1b", @"x"]) {
+        [stage.window sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                             windowNumber:stage.window.windowNumber context:nil characters:key
+                              charactersIgnoringModifiers:key isARepeat:NO keyCode:0]];
+    }
+    XCTAssertEqualObjects(asked, (@[@"\x1b", @"x"]));
+    XCTAssertEqual(stage.shelf.state.openPage, LWShelfPageToday, @"The shelf must not see a key that was used");
+    [stage close];
+}
+
+- (void)testTheShelfTellsWhatTheListenerOpens {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:3 dark:NO];
+    __block NSUInteger opened = 0;
+    stage.shelf.didOpen = ^{ opened++; };
+    [stage.shelf togglePage:LWShelfPageToday];
+    XCTAssertEqual(opened, 1U);
+    [stage.shelf togglePage:LWShelfPageToday];
+    XCTAssertEqual(opened, 1U, @"Closing opens nothing");
+    [stage.shelf toggleBook:stage.example.podcasts.firstObject.identifier];
+    XCTAssertEqual(opened, 2U);
+    [stage close];
 }
 
 @end

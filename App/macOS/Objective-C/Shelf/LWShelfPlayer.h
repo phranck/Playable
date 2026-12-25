@@ -42,6 +42,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the first connection takes long enough to show it.
 @property (nonatomic, readonly) BOOL showsLoading;
 
+/// How many people listen to this broadcast, or `0` where nobody knows.
+@property (nonatomic, readonly) NSInteger listenerCount;
+
 /// Called after every change, also after one that changes nothing visible.
 @property (nonatomic, copy, nullable) dispatch_block_t didChange;
 
@@ -73,6 +76,29 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Does what is due. Its own timer calls it.
 - (void)carryOut;
+
+/**
+ Delivers the cover of the podcast.
+
+ @param edge       The size it is drawn at, in points.
+ @param completion Receives a `CGImageRef`. Called at most once, and not at all without a cover.
+ */
+- (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id cover))completion;
+
+/**
+ Reports the loudness until the token is handed back.
+
+ @param handler Receives the bands from low to high, each from 0 to 1.
+ @return The token for `-stopWatchingLevels:`.
+ */
+- (id)watchLevels:(void (^)(NSArray<NSNumber *> *bands))handler;
+
+/**
+ Ends the reports.
+
+ @param token What `-watchLevels:` handed back.
+ */
+- (void)stopWatchingLevels:(id)token;
 
 @end
 

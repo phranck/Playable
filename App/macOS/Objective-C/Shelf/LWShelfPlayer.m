@@ -6,7 +6,9 @@
 #import "LWShelfPlayer.h"
 #import "LWChannel+Convenience.h"
 #import "LWChannel+PodcastText.h"
+#import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
+#import "LWImageCache.h"
 #import "LWPlayer.h"
 #import "Macros.h"
 
@@ -34,6 +36,7 @@ static const NSTimeInterval kFadeStep = 0.25;
     [center addObserver:self selector:@selector(follow) name:LWCatalogDidFinishLoadingNotification object:nil];
     [center addObserver:self selector:@selector(follow) name:LWCatalogDidRegroupNotification object:nil];
     [center addObserver:self selector:@selector(followSoon) name:LWPushNotificationChannelStateUpdated object:nil];
+    [center addObserver:self selector:@selector(followSoon) name:LWPushNotificationChannelListenerCountUpdated object:nil];
     [self follow];
 
     return self;
@@ -146,6 +149,26 @@ static const NSTimeInterval kFadeStep = 0.25;
 - (NSTimeInterval)heardTime { return [_state heardTimeAt:_clock()]; }
 
 - (BOOL)showsLoading { return [_state showsLoadingAt:_clock()]; }
+
+- (NSInteger)listenerCount { return _state.podcastID ? _player.currentChannel.listenerCount : 0; }
+
+- (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
+    let podcast = _player.currentPodcast;
+    if (!podcast) return;
+
+    void (^deliver)(NSImage *) = ^(NSImage *image) {
+        id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
+        if (cover) completion(cover);
+    };
+    let placeholder = NSImage.new;
+    [NSImage loadCoverOfChannel:podcast drawnAt:edge placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
+        if (known != placeholder) deliver(known);
+    } fetchCompletion:^(NSImage *image, BOOL isCached) { deliver(image); }];
+}
+
+- (id)watchLevels:(void (^)(NSArray<NSNumber *> *))handler { return [_player addSpectrumWatcher:handler]; }
+
+- (void)stopWatchingLevels:(id)token { [_player removeSpectrumWatcher:token]; }
 
 // MARK: - Requests
 
