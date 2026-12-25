@@ -145,6 +145,38 @@ static double usedMegabytes(void) {
                 call * 1000, time * 1000, hold * 1000, usedMegabytes() - before]];
 }
 
+/// An element with ever new attributes.
++ (NSString *)elementWith:(NSUInteger)count attributes:(NSString *)format {
+    NSMutableString *tag = [NSMutableString stringWithString:@"<y"];
+    for (NSUInteger i = 0; i < count; i++) [tag appendFormat:format, (unsigned long)i];
+    return [tag stringByAppendingString:@"/>"];
+}
+
+- (void)testAHostileFeedTakesNoMoreThanItsShare {
+    NSMutableString *spaces = NSMutableString.new;
+    for (NSUInteger depth = 0; depth < 50; depth++) {
+        NSString *tag = [self.class elementWith:90 attributes:[NSString stringWithFormat:@" xmlns:n%lu_%%1$lu='u%%1$lu'", (unsigned long)depth]];
+        [spaces appendString:[tag stringByReplacingOccurrencesOfString:@"/>" withString:@">"]];
+    }
+    NSString *(^fill)(NSString *) = ^(NSString *part) { return [@"" stringByPaddingToLength:LWFeedLargestSize / 2 / part.length * part.length withString:part startingAtIndex:0]; };
+    NSDictionary<NSString *, NSString *> *bodies = @{
+        @"160000 attributes": [self.class elementWith:160000 attributes:@" a%lu=''"],
+        @"320000 attributes": [self.class elementWith:320000 attributes:@" a%lu=''"],
+        @"many elements with 100 attributes": fill([self.class elementWith:100 attributes:@" a%lu=''"]),
+        @"many elements with 90 names from far away": [spaces stringByAppendingString:fill([self.class elementWith:90 attributes:@" n0_%1$lu:a%1$lu=''"])],
+        @"many episodes full of entities": fill([NSString stringWithFormat:@"<item><enclosure url='https://a.example/1'/><description>%@</description></item>",
+                                                 [@"" stringByPaddingToLength:500000 withString:@"&lt;a&gt;" startingAtIndex:0]]),
+    };
+    for (NSString *name in bodies) {
+        NSData *data = [[NSString stringWithFormat:@"<rss><channel><title>P</title>%@</channel></rss>", bodies[name]] dataUsingEncoding:NSUTF8StringEncoding];
+        CFTimeInterval start = CACurrentMediaTime();
+        LWFeed *feed = [LWFeed feedWithData:data address:[NSURL URLWithString:@"https://example.com/feed"] error:NULL];
+        NSTimeInterval time = CACurrentMediaTime() - start;
+        [self note:[NSString stringWithFormat:@"hostile feed of %.1f MB, %@: %@ after %.3f s", data.length / 1e6, name, feed ? @"read" : @"refused", time]];
+        XCTAssertLessThan(time, 8);
+    }
+}
+
 - (void)testSearchInAHundredThousandEpisodes {
     LWEpisodeStore *store = [[LWEpisodeStore alloc] initWithFolder:self.folder];
     CFTimeInterval start = CACurrentMediaTime();

@@ -65,6 +65,30 @@
     XCTAssertEqual(error.code, LWFeedErrorTooLarge);
 }
 
+- (void)testOneNameNeverSpoilsTheWholeFile {
+    unichar forbidden[] = {'a', 0, 1, 0x1F, 0xFFFE, 0xFFFF, 'b'}, lone[] = {'c', 0xD83D, 'd'}, reversed[] = {'e', 0xDC00, 0xD800, 'f'}, last[] = {'g', 0xD83D};
+    unichar valid[] = {'K', 0xAD, 0x200E, 0x85, 0xFFFD, 0xD834, 0xDD1E};
+    NSString *family = [@"👨‍👩‍👧 " stringByAppendingString:[NSString stringWithCharacters:valid length:7]];
+    NSArray<NSString *> *names = @[family, [NSString stringWithCharacters:forbidden length:7], [NSString stringWithCharacters:lone length:3],
+                                   [NSString stringWithCharacters:reversed length:4], [NSString stringWithCharacters:last length:2]];
+    NSMutableArray<LWOPMLEntry *> *entries = NSMutableArray.new;
+    for (NSString *name in names) {
+        NSURL *feed = [NSURL URLWithString:[NSString stringWithFormat:@"https://a.example/%lu", (unsigned long)entries.count]];
+        [entries addObject:[[LWOPMLEntry alloc] initWithName:name feed:feed website:nil]];
+    }
+    NSData *file = LWOPMLData(entries, @"Playable");
+    XCTAssertEqual(LWOPMLEntries(file, NULL).count, 5U);
+    NSString *text = [[NSString alloc] initWithData:file encoding:NSUTF8StringEncoding];
+    for (NSString *name in @[family, @"\"ab\"", @"\"cd\"", @"\"ef\"", @"\"g\""]) XCTAssertTrue([text containsString:name], @"%@", name);
+}
+
+- (void)testATagWithoutEndIsRefusedAtOnce {
+    NSString *crowd = [@"" stringByPaddingToLength:2000000 withString:@" a='1'" startingAtIndex:0];
+    NSDate *start = NSDate.date;
+    XCTAssertEqual(([self problemOf:[NSString stringWithFormat:@"<opml><body><outline%@/></body></opml>", crowd]]), LWFeedErrorNoPodcast);
+    XCTAssertLessThan(-start.timeIntervalSinceNow, 0.5);
+}
+
 - (void)testWhatIsWrittenIsReadAgain {
     NSArray<LWOPMLEntry *> *entries = @[
         [[LWOPMLEntry alloc] initWithName:@"\"Käse\" & <Wein>\x01" feed:[NSURL URLWithString:@"https://a.example/?a=1&b=2"] website:[NSURL URLWithString:@"https://a.example"]],

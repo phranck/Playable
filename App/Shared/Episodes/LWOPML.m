@@ -4,14 +4,15 @@
 //
 
 #import "LWFeed.h"
+#import "LWForeignXML.h"
 #import "LWOPML.h"
 #import "LWPlainText.h"
 #import "LWWebAddress.h"
 
 const NSUInteger LWOPMLLargestSize = 8 << 20, LWOPMLMostEntries = 5000;
 static const NSUInteger kDeepest = 64;
-/// How long reading one file may take, in seconds.
-static const NSTimeInterval kLongestReading = 10;
+/// How much time of a processor reading one file may take, in seconds.
+static const NSTimeInterval kLongestReading = 5;
 
 @implementation LWOPMLEntry
 
@@ -27,35 +28,27 @@ static const NSTimeInterval kLongestReading = 10;
 
 // MARK: - Reading
 
-@interface LWOPMLReader : NSObject <NSXMLParserDelegate>
+@interface LWOPMLReader : LWForeignXMLReader
 @property (nonatomic, readonly) NSMutableArray<LWOPMLEntry *> *entries;
-@property (nonatomic, readonly) BOOL isOPML, isHostile, hasTooMany;
+@property (nonatomic, readonly) BOOL isOPML, hasTooMany;
 @end
 
 @implementation LWOPMLReader {
     NSMutableSet<NSString *> *_known;
     NSUInteger _depth;
-    NSDate *_start;
 }
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     _entries = NSMutableArray.new;
     _known = NSMutableSet.new;
-    _start = NSDate.date;
     return self;
-}
-
-- (void)parser:(NSXMLParser *)parser foundInternalEntityDeclarationWithName:(NSString *)name value:(NSString *)value { [self refuse:parser]; }
-
-- (void)refuse:(NSXMLParser *)parser {
-    _isHostile = YES;
-    [parser abortParsing];
 }
 
 - (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)element namespaceURI:(NSString *)space qualifiedName:(NSString *)qualified
     attributes:(NSDictionary<NSString *, NSString *> *)attributes {
-    if (++_depth > kDeepest || -_start.timeIntervalSinceNow > kLongestReading) return [self refuse:parser];
+    if (![self hasTimeFor:parser]) return;
+    if (++_depth > kDeepest) return [self refuse:parser];
     if (_depth == 1) _isOPML = [element.lowercaseString isEqualToString:@"opml"];
     if (!_isOPML || ![element.lowercaseString isEqualToString:@"outline"]) return;
 
@@ -98,11 +91,7 @@ NSArray<LWOPMLEntry *> *LWOPMLEntries(NSData *data, NSError **error) {
             NSData *source = attempt ? EscapedData(data) : data;
             if (!source) break;
             LWOPMLReader *reader = LWOPMLReader.new;
-            NSXMLParser *parser = [[NSXMLParser alloc] initWithData:source];
-            parser.shouldResolveExternalEntities = NO;
-            parser.externalEntityResolvingPolicy = NSXMLParserResolveExternalEntitiesNever;
-            parser.delegate = reader;
-            BOOL isComplete = [parser parse];
+            BOOL isComplete = [reader read:source within:kLongestReading];
             if (reader.hasTooMany) problem = LWFeedErrorTooLarge;
             if (reader.isHostile || reader.hasTooMany) break;
             if (!isComplete) continue;
@@ -116,9 +105,25 @@ NSArray<LWOPMLEntry *> *LWOPMLEntries(NSData *data, NSError **error) {
 
 // MARK: - Writing
 
-/// A text between quotation marks. XML knows no way to write most control characters.
+/// Leaves out what XML 1.0 has no way to write: most control characters, half a character, U+FFFE and U+FFFF.
+static NSString *Writable(NSString *text) {
+    NSMutableData *kept = [NSMutableData dataWithCapacity:text.length * sizeof(unichar)];
+    for (NSUInteger i = 0; i < text.length; i++) {
+        unichar unit = [text characterAtIndex:i], next = i + 1 < text.length ? [text characterAtIndex:i + 1] : 0;
+        if (CFStringIsSurrogateHighCharacter(unit) && CFStringIsSurrogateLowCharacter(next)) {
+            [kept appendBytes:(unichar[]){unit, next} length:2 * sizeof unit];
+            i++;
+            continue;
+        }
+        BOOL isKept = unit < 0x20 ? unit == '\t' || unit == '\n' || unit == '\r' : unit < 0xD800 || (unit > 0xDFFF && unit < 0xFFFE);
+        if (isKept) [kept appendBytes:&unit length:sizeof unit];
+    }
+    return [NSString stringWithCharacters:kept.bytes length:kept.length / sizeof(unichar)];
+}
+
+/// A text between quotation marks.
 static NSString *Quoted(NSString *text) {
-    NSMutableString *quoted = [[[text componentsSeparatedByCharactersInSet:NSCharacterSet.controlCharacterSet] componentsJoinedByString:@" "] mutableCopy];
+    NSMutableString *quoted = [Writable(text) mutableCopy];
     NSArray<NSArray<NSString *> *> *pairs = @[@[@"&", @"&amp;"], @[@"<", @"&lt;"], @[@">", @"&gt;"], @[@"\"", @"&quot;"]];
     for (NSArray<NSString *> *pair in pairs) [quoted replaceOccurrencesOfString:pair[0] withString:pair[1] options:0 range:NSMakeRange(0, quoted.length)];
     return quoted;

@@ -7,6 +7,17 @@
 
 #import <XCTest/XCTest.h>
 #import "LWFeed.h"
+#import "LWForeignXML.h"
+
+/// Counts what a parser tells.
+@interface LWCountingReader : LWForeignXMLReader
+@property (nonatomic) NSUInteger count;
+@end
+@implementation LWCountingReader
+- (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)element namespaceURI:(NSString *)space qualifiedName:(NSString *)qualified
+    attributes:(NSDictionary<NSString *, NSString *> *)attributes { if ([self hasTimeFor:parser]) self.count++; }
+- (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)string { if ([self hasTimeFor:parser]) self.count++; }
+@end
 
 @interface LWFeedTests : XCTestCase
 @end
@@ -126,6 +137,62 @@
     NSError *error = nil;
     XCTAssertNil([LWFeed feedWithData:[NSMutableData dataWithLength:LWFeedLargestSize + 1] address:[NSURL URLWithString:@"https://example.com"] error:&error]);
     XCTAssertEqual(error.code, LWFeedErrorTooLarge);
+}
+
+/// An element with ever new attributes.
+- (NSString *)crowdOf:(int)count {
+    NSMutableString *tag = [NSMutableString stringWithString:@"<a"];
+    for (int i = 0; i < count; i++) [tag appendFormat:@" a%d=''", i];
+    return [tag stringByAppendingString:@"/>"];
+}
+
+- (void)testAnElementWithoutMeasureIsRefusedBeforeItCostsTime {
+    NSDate *start = NSDate.date;
+    NSString *crowd = [self feed:[@"<title>P</title>" stringByAppendingString:[self crowdOf:160000]]];
+    XCTAssertNil([self read:crowd]);
+    NSString *longOne = [@"" stringByPaddingToLength:200000 withString:@"x" startingAtIndex:0];
+    XCTAssertNil(([self read:[self feed:[NSString stringWithFormat:@"<title>P</title><a b='%@'/>", longOne]]]));
+    // Nothing hides it: neither a quoted `>` nor what only looks like a comment, nor another notation of the letters.
+    XCTAssertNil(([self read:[self feed:[NSString stringWithFormat:@"<b c='>' d=\"'<!--\"/>%@", [self crowdOf:160000]]]]));
+    NSString *types = [NSString stringWithFormat:@"<!DOCTYPE rss [<!-- > <![CDATA[ -->]><rss><channel><title>P</title>%@</channel></rss>", [self crowdOf:160000]];
+    XCTAssertNil([self read:types]);
+    NSURL *address = [NSURL URLWithString:@"https://example.com/feed"];
+    XCTAssertNil([LWFeed feedWithData:[crowd dataUsingEncoding:NSUTF16StringEncoding] address:address error:NULL]);
+    NSString *hidden = [[crowd stringByReplacingOccurrencesOfString:@"UTF-8" withString:@"UTF-7"] stringByReplacingOccurrencesOfString:@"<a" withString:@"+ADw-a"];
+    XCTAssertNil([LWFeed feedWithData:[hidden dataUsingEncoding:NSUTF8StringEncoding] address:address error:NULL]);
+    XCTAssertLessThan(-start.timeIntervalSinceNow, 2);
+}
+
+- (void)testWhatLooksLikeALongTagInsideOfATextDoesNoHarm {
+    NSString *crowd = [self crowdOf:20000];
+    LWFeed *feed = [self read:[self feed:[NSString stringWithFormat:@"<!-- <a ' %@ --><title>P</title><description><![CDATA[<p '>%@]]></description>", crowd, crowd]]];
+    XCTAssertEqualObjects(feed.title, @"P");
+    XCTAssertTrue(feed.isComplete);
+}
+
+- (void)testOtherEncodingsAreRead {
+    NSURL *address = [NSURL URLWithString:@"https://example.com/feed"];
+    NSString *xml = @"<?xml version=\"1.0\" encoding=\"%@\"?><rss><channel><title>K\u00E4se</title></channel></rss>";
+    NSDictionary<NSString *, NSNumber *> *encodings = @{@"ISO-8859-1": @(NSISOLatin1StringEncoding), @"windows-1252": @(NSWindowsCP1252StringEncoding),
+                                                        @"utf-8": @(NSUTF8StringEncoding), @"UTF-16": @(NSUTF16StringEncoding)};
+    for (NSString *name in encodings) {
+        NSData *data = [[NSString stringWithFormat:xml, name] dataUsingEncoding:encodings[name].unsignedIntegerValue];
+        XCTAssertEqualObjects([LWFeed feedWithData:data address:address error:NULL].title, @"K\u00E4se", @"%@", name);
+    }
+}
+
+- (void)testReadingEndsAfterItsShareOfProcessorTime {
+    NSString *many = [@"" stringByPaddingToLength:4000000 withString:@"<b/>" startingAtIndex:0], *text = [@"" stringByPaddingToLength:4000000 withString:@"&amp;" startingAtIndex:0];
+    for (NSString *body in @[many, text]) {
+        NSData *data = [[NSString stringWithFormat:@"<a>%@</a>", body] dataUsingEncoding:NSUTF8StringEncoding];
+        LWCountingReader *reader = LWCountingReader.new;
+        XCTAssertFalse([reader read:data within:0.02]);
+        XCTAssertTrue(reader.isHostile);
+        XCTAssertLessThan(reader.count, 700000U);
+        reader = LWCountingReader.new;
+        XCTAssertTrue([reader read:data within:60]);
+        XCTAssertGreaterThanOrEqual(reader.count, 800000U);
+    }
 }
 
 - (void)testAVeryLongTextIsShortenedAndTheNumberOfEpisodesIsLimited {

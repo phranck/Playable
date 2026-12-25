@@ -6,6 +6,7 @@
 #import <time.h>
 #import <xlocale.h>
 #import "LWFeed.h"
+#import "LWForeignXML.h"
 #import "LWPlainText.h"
 #import "LWWebAddress.h"
 #import "Macros.h"
@@ -17,8 +18,8 @@ const NSUInteger LWFeedLargestSize = 32 << 20;
 static const NSUInteger kDeepest = 64, kMostEpisodes = 10000, kMostPersons = 50, kMostChapters = 1000;
 /// The longest text that is read from one element, and what is kept of a description.
 static const NSUInteger kLongestElement = 500000, kLongestText = 100000;
-/// How long reading one feed may take, in seconds.
-static const NSTimeInterval kLongestReading = 20;
+/// How much time of a processor reading one feed may take, in seconds. The largest real ones need less than one.
+static const NSTimeInterval kLongestReading = 5;
 static const NSUInteger kLongestGuid = 1000;
 /// The longest episode anybody can believe, in seconds.
 static const NSTimeInterval kLongestEpisode = 100 * 3600;
@@ -129,16 +130,15 @@ static NSString *PrefixOf(NSString *space) {
 // MARK: - Reading
 
 /// The feed whilst it is read. The fields of the podcast and of an episode are kept by the name of their element.
-@interface LWFeedReader : NSObject <NSXMLParserDelegate>
+@interface LWFeedReader : LWForeignXMLReader
 @property (nonatomic, strong) NSURL *address;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *podcast;
 @property (nonatomic, strong) NSMutableArray<LWEpisode *> *episodes;
-@property (nonatomic) BOOL hasChannel, declaresEntities, hasTooMany;
+@property (nonatomic) BOOL hasChannel, hasTooMany;
 @end
 
 @implementation LWFeedReader {
     NSMutableArray<NSString *> *_path;
-    NSDate *_start;
     /// The text of the element that is being read, and how deep that element lies.
     NSMutableString *_text;
     NSUInteger _textDepth;
@@ -156,18 +156,13 @@ static NSString *PrefixOf(NSString *space) {
     _path = NSMutableArray.new;
     _podcast = NSMutableDictionary.new;
     _episodes = NSMutableArray.new;
-    _start = NSDate.date;
+    self.knowsNamespaces = YES;
     return self;
-}
-
-// No feed needs an entity of its own, and a few nested ones fill the memory. External ones are never loaded.
-- (void)parser:(NSXMLParser *)parser foundInternalEntityDeclarationWithName:(NSString *)name value:(NSString *)value {
-    self.declaresEntities = YES;
-    [parser abortParsing];
 }
 
 - (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)element namespaceURI:(NSString *)space qualifiedName:(NSString *)qualified
     attributes:(NSDictionary<NSString *, NSString *> *)attributes {
+    if (![self hasTimeFor:parser]) return;
     NSString *prefix = PrefixOf(space);
     NSString *name = !prefix ? @"?" : prefix.length ? [prefix stringByAppendingString:element] : element;
     NSString *parent = _path.lastObject;
@@ -179,7 +174,7 @@ static NSString *PrefixOf(NSString *space) {
 
     if (_path.count == 3 && [name isEqualToString:@"item"]) {
         self.hasTooMany = self.episodes.count >= kMostEpisodes;
-        if (self.hasTooMany || -_start.timeIntervalSinceNow > kLongestReading) return [parser abortParsing];
+        if (self.hasTooMany) return [parser abortParsing];
         _item = NSMutableDictionary.new;
         _persons = NSMutableArray.new;
         _chapters = NSMutableArray.new;
@@ -205,7 +200,7 @@ static NSString *PrefixOf(NSString *space) {
 }
 
 - (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)string {
-    if (_text.length < kLongestElement) [_text appendString:string];
+    if ([self hasTimeFor:parser] && _text.length < kLongestElement) [_text appendString:string];
 }
 
 - (void)parser:(NSXMLParser *)parser foundCDATA:(NSData *)block {
@@ -302,13 +297,8 @@ static NSString *PrefixOf(NSString *space) {
     if (data.length <= LWFeedLargestSize) {
         LWFeedReader *reader = LWFeedReader.new;
         reader.address = address;
-        NSXMLParser *parser = [[NSXMLParser alloc] initWithData:data];
-        parser.shouldProcessNamespaces = YES;
-        parser.shouldResolveExternalEntities = NO;
-        parser.externalEntityResolvingPolicy = NSXMLParserResolveExternalEntitiesNever;
-        parser.delegate = reader;
-        BOOL isComplete = [parser parse];
-        if (reader.hasChannel && !reader.declaresEntities) return [[self alloc] initWithReader:reader complete:isComplete];
+        BOOL isComplete = [reader read:data within:kLongestReading];
+        if (reader.hasChannel && !reader.isHostile) return [[self alloc] initWithReader:reader complete:isComplete];
         problem = LWFeedErrorNoPodcast;
     }
     if (error) *error = [NSError errorWithDomain:LWFeedErrorDomain code:problem userInfo:nil];
