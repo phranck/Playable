@@ -21,6 +21,7 @@
 #import "LWShelfPages.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
+#import "LWShelfSearch.h"
 #import "LWShelfSound.h"
 #import "LWSettingsView.h"
 #import "LWShelfView.h"
@@ -224,6 +225,18 @@
     };
     XCTAssertEqualObjects(offered(self.source.podcasts.firstObject), pages);
     XCTAssertEqualObjects(offered([[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"Without pages"]), @[]);
+}
+
+/// The server sends null for a creator nobody filled in, and the search reads every creator.
+- (void)testAPodcastWithoutACreatorCanBeSearched {
+    LWChannel *channel = [self registration:@"a" state:@"offline"];
+    channel.parseObject[LWChannelFieldCreator] = NSNull.null;
+    self.catalog.offline = @[channel];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.creator, @"");
+    LWShelfSearch *search = [[LWShelfSearch alloc] initWithPodcasts:self.source.podcasts];
+    XCTAssertEqualObjects([[search podcastsMatching:@"even"] valueForKey:@"identifier"], @[@"a"]);
 }
 
 - (void)testEveryStateOfABroadcastIsKnown {
