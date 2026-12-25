@@ -84,6 +84,7 @@ jobs:
         run: |
           Scripts/check-xcode.sh
           swift test --package-path App/Shared/Books
+          Scripts/check-book-symbols.sh App/Shared/Books/.build
       - name: Test the Mac app
         if: matrix.app == 'mac'
         run: Scripts/run-tests.sh

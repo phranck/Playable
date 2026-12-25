@@ -1,0 +1,212 @@
+/**
+ * @file book.c
+ * @brief Puts the parts of a book together: material, decoration, lettering, picture, light and wear.
+ */
+#include "bindings.h"
+#include <math.h>
+#include <string.h>
+
+/** Opacity of the picture on the spine, which looks printed that way. */
+#define PRINTED 0.94F
+/** Room between the lettering of a button and its ends, and between two buttons. */
+#define BUTTON_PADDING 18.0F
+#define BUTTON_GAP 8.0F
+
+/** Collects everything about a book, its words included. */
+static design prepare(const book_info *book) {
+    design d = book_describe(book);
+    book_text_clean(book_asset_font(d.face), book->title, d.title, sizeof d.title);
+    book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->text, d.text, sizeof d.text);
+    return d;
+}
+
+/** Removes what is broken out of the upper and lower edge. */
+static void break_edges(target *t, float wear) {
+    book_edge_strip(t, book_asset_picture(BOOK_ASSET_EDGE_TOP), wear, 360.0F, 8.0F, false, true);
+    book_edge_strip(t, book_asset_picture(BOOK_ASSET_EDGE_BOTTOM), wear * 1.7F, 360.0F, 8.0F, true, true);
+}
+
+/** Lettering along the spine with its label, shortened with an ellipsis when it is too long. */
+static void spine_title(target *t, const design *d, float foot) {
+    const float size = fminf(d->size, 0.66F * t->w);
+    const bool on_label = d->binding == TITLE_PLATE || d->binding == MARBLED || d->binding == THREAD_SEWN;
+    const float around = d->binding == TITLE_PLATE ? d->q[3] : d->binding == MARBLED ? 10.0F : on_label ? 9.0F : 0.0F;
+    const float room = t->h - t->w - 16.0F - d->title_top - foot - 2.0F * around;
+    const lettering l = {book_asset_font(d->face), size, d->spacing};
+    if (room < size || d->title[0] == '\0') {
+        return;
+    }
+    const float w = book_text_line_width(&l, d->title, room);
+    if (on_label) {
+        const float wide = d->binding == MARBLED ? size : size + 4.0F;
+        const book_rect r = {(t->w - wide) / 2.0F, d->title_top, wide, w + 2.0F * around};
+        const float radius = d->binding == TITLE_PLATE ? fminf(d->q[5], wide / 2.0F) : 0.0F;
+        if (d->binding != MARBLED) {
+            book_fill_round(t, book_grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, book_dark(51));
+        }
+        book_fill_round(t, r, radius, book_rgb(d->label, 1.0F));
+        if (d->binding == TITLE_PLATE) {
+            book_draw_frame(t, book_grown(r, -3.0F), fmaxf(0.0F, radius - 3.0F), 1.0F, (line_style)(int)d->q[4],
+                            book_rgb(d->label_ink, 0.55F));
+        }
+    }
+    plutovg_canvas_save(t->canvas);
+    book_turn(t, t->w / 2.0F, d->title_top + around + w / 2.0F, book_reads_up(d->info) ? -90.0F : 90.0F);
+    book_text_line(t, &l, size, d->title, room, (t->w - w) / 2.0F, d->title_top + around + (w - size) / 2.0F);
+    book_pour(t, d->binding == TITLE_PLATE || d->binding == THREAD_SEWN ? book_rgb(d->label_ink, 1.0F) : d->ink);
+    plutovg_canvas_restore(t->canvas);
+}
+
+/** The picture at the foot of the spine. On leather it is a tooled medallion. */
+static void spine_picture(target *t, const design *d, float foot) {
+    const float w = t->w;
+    if (d->binding != LEATHER) {
+        const float top = t->h - foot - w;
+        book_place_image(t, book_cover_picture(), (book_rect){0.0F, top, w, w}, PRINTED, top, top + 0.16F * w);
+        return;
+    }
+    const float side = fminf(34.0F, 0.72F * w);
+    const book_rect r = {(w - side) / 2.0F, t->h - foot - side, side, side};
+    const float radius = book_medal_radius(d, side);
+    book_fill_round(t, book_grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, book_faded(d->foil, 0.72F * PRINTED));
+    book_fill_round(t, r, radius, d->ground);
+    plutovg_canvas_round_rect(t->canvas, r.x, r.y, r.w, r.h, radius, radius);
+    book_fill_image(t, book_cover_picture(), r, PRINTED);
+}
+
+/** Light on the slightly curved spine. It lies above lettering and picture, so both look printed. */
+static void spine_light(target *t, const design *d) {
+    const float w = t->w;
+    book_paint_grain(t, d->grain);
+    const stop curve[] = {{0.0F, book_dark(77)},       {0.06F * w, book_dark(18)}, {0.13F * w, book_light(20)},
+                          {0.34F * w, book_light(33)}, {0.58F * w, book_light(8)}, {0.74F * w, book_dark(0)},
+                          {0.94F * w, book_dark(36)},  {w, book_dark(77)}};
+    book_ramp(t, book_whole(t), 90.0F, curve, COUNT(curve));
+    const stop ends[] = {{0.0F, book_dark(46)}, {6.0F, book_dark(0)}, {t->h - 6.0F, book_dark(0)}, {t->h, book_dark(46)}};
+    book_ramp(t, book_whole(t), 180.0F, ends, COUNT(ends));
+}
+
+/** Hinge and light of the front, above its material. */
+static void front_light(target *t, const design *d) {
+    const float slope = book_linear_length(book_whole(t), 118.0F);
+    book_paint_grain(t, d->grain);
+    const stop sheen[] = {{0.0F, book_light(26)}, {0.4F * slope, book_light(0)}, {slope, book_dark(20)}};
+    book_ramp(t, book_whole(t), 118.0F, sheen, COUNT(sheen));
+    const stop edges[] = {{0.0F, book_light(56)}, {3.0F, book_light(0)}, {t->h - 4.0F, book_dark(0)}, {t->h, book_dark(64)}};
+    book_ramp(t, book_whole(t), 180.0F, edges, COUNT(edges));
+    const stop far[] = {{0.0F, book_dark(71)}, {2.0F, book_light(46)}, {5.0F, book_light(0)}};
+    book_ramp(t, book_whole(t), 270.0F, far, COUNT(far));
+    const stop hinge[] = {{0.0F, book_dark(77)},  {4.0F, book_light(43)}, {9.0F, book_light(13)},
+                          {14.0F, book_dark(0)},  {17.0F, book_dark(20)}, {21.0F, book_dark(82)},
+                          {24.0F, book_dark(26)}, {27.0F, book_light(56)}, {34.0F, book_light(0)}};
+    book_ramp(t, book_whole(t), 90.0F, hinge, COUNT(hinge));
+}
+
+bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels) {
+    target t;
+    if (!book_is_ready(book) || !book_target_open(&t, width, height, scale, pixels)) {
+        return false;
+    }
+    const design d = prepare(book);
+    const float foot = book_foot_height(&d);
+    book_fill(&t, book_whole(&t), d.ground);
+    book_paint_ground(&t, &d, false);
+    spine_title(&t, &d, foot);
+    spine_picture(&t, &d, foot);
+    spine_light(&t, &d);
+    book_edge_strip(&t, book_asset_picture(BOOK_ASSET_WEAR_BOTTOM), book->wear * 1.7F, 360.0F, 20.0F, true, false);
+    book_edge_strip(&t, book_asset_picture(BOOK_ASSET_WEAR_TOP), book->wear, 360.0F, 20.0F, false, false);
+    break_edges(&t, book->wear);
+    book_target_close(&t);
+    return true;
+}
+
+bool book_paint_front(const book_info *book, float width, float height, float scale, float actions_height,
+                      book_layout *layout, uint8_t *pixels) {
+    target t;
+    if (!book_is_ready(book) || !(actions_height >= 0.0F && actions_height <= height) ||
+        !book_target_open(&t, width, height, scale, pixels)) {
+        return false;
+    }
+    const design d = prepare(book);
+    const arrangement a = book_arrange(&d, width, height, actions_height);
+    book_fill(&t, book_whole(&t), d.ground);
+    book_paint_ground(&t, &d, true);
+    book_paint_words_and_picture(&t, &d, &a);
+    front_light(&t, &d);
+    break_edges(&t, book->wear);
+    if (layout != NULL) {
+        layout->text = a.text;
+        layout->text_height = a.text_full;
+        layout->actions = (book_rect){a.area.x, a.actions_y, a.area.w, actions_height};
+        layout->centered = book_is_centered(&d) ? 1.0F : 0.0F;
+        layout->close = book_close_area(&d, width, height);
+    }
+    book_target_close(&t);
+    return true;
+}
+
+bool book_paint_text(const book_info *book, float width, float height, float scale, uint8_t *pixels) {
+    target t;
+    if (!book_is_ready(book) || !book_target_open(&t, width, height, scale, pixels)) {
+        return false;
+    }
+    const design d = prepare(book);
+    const lettering l = book_text_lettering();
+    (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), TEXT_LINES);
+    book_pour(&t, d.binding == PAPER_BAND ? book_rgb(d.label_ink, 1.0F) : d.ink);
+    book_target_close(&t);
+    return true;
+}
+
+book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons) {
+    const lettering l = {book_asset_font(BOOK_BUTTON_FONT), BOOK_BUTTON_TEXT, 0.0F};
+    if (l.face == NULL) {
+        return BOOK_ROW_FAILED;
+    }
+    // Whole points keep every host from rounding in its own way. Rounding down lifts the lettering to its optical middle.
+    const float baseline = floorf((BOOK_BUTTON_HEIGHT + book_text_capital(&l)) / 2.0F);
+    float x = 0.0F;
+    for (int i = 0; i < count; i++) {
+        float w[2];
+        for (int k = 0; k < 2; k++) {
+            const char *name = labels[i * 2 + k];
+            w[k] = book_text_width(&l, name, strlen(name));
+        }
+        const float width = ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING;
+        buttons[i].box = (book_rect){x, roundf(layout->actions.y), width, BOOK_BUTTON_HEIGHT};
+        buttons[i].baseline = baseline;
+        for (int k = 0; k < 2; k++) {
+            buttons[i].text_x[k] = roundf(width - w[k]) / 2.0F;
+        }
+        x += width + BUTTON_GAP;
+    }
+    const float rest = layout->actions.w - (x - BUTTON_GAP);
+    const float start = roundf(layout->actions.x + (layout->centered > 0.0F ? fmaxf(0.0F, rest / 2.0F) : 0.0F));
+    for (int i = 0; i < count; i++) {
+        buttons[i].box.x += start;
+    }
+    return rest >= 0.0F && layout->actions.h >= BOOK_BUTTON_HEIGHT ? BOOK_ROW_FITS : BOOK_ROW_TOO_LARGE;
+}
+
+void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {
+    const design d = book_describe(book);
+    const bool on_paper = d.binding == PAPER_BAND;
+    *ground = on_paper ? d.label : book->color;
+    *ink = on_paper ? d.label_ink : book->ink;
+}
+
+uint32_t book_button_color(const book_info *book, bool filled, book_button_state state) {
+    static const float shares[2][3] = {{0.13F, 0.22F, 0.32F}, {1.0F, 0.90F, 0.78F}};
+    const float k = shares[filled ? 1 : 0][state];
+    uint32_t ground = 0U;
+    uint32_t ink = 0U;
+    uint32_t mixture = 0U;
+    book_text_colors(book, &ground, &ink);
+    for (uint32_t shift = 0U; shift < 24U; shift += 8U) {
+        const float a = (float)((ink >> shift) & 255U);
+        const float b = (float)((ground >> shift) & 255U);
+        mixture |= (uint32_t)(b + (a - b) * k + 0.5F) << shift;
+    }
+    return mixture;
+}
