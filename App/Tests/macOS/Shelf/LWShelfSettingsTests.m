@@ -314,7 +314,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 - (void)testTwoDifferentSoundsAreBothNamed {
     let sounds = LWNotificationSound.availableSounds;
     [self openAnnouncementsFollowed:LWLiveAnnouncementWithSound other:LWLiveAnnouncementWithSound];
-    let both = [NSString stringWithFormat:LWSettingsText(@"Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both."), sounds[0].name, sounds[1].name];
+    let both = [NSString stringWithFormat:LWSettingsText(@"Your podcasts: %1$@. All others: %2$@. A click sets both."), sounds[0].name, sounds[1].name];
     XCTAssertEqual([self chosenOf:@"Sound"], NSNotFound);
     XCTAssertTrue([self reads:both]);
     XCTAssertEqualObjects([self viewOf:LWChoiceControl.class named:@"Sound"].accessibilityHelp, both);

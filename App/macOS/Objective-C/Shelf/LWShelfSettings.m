@@ -198,7 +198,7 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL (^isOn)(void)
         control.chosenIndex = shown();
         control.enabled = isInUse(LWLiveAnnouncementScopeFollowed) || isInUse(LWLiveAnnouncementScopeOther);
         row.note = !differ() ? LWSettingsText(@"A click plays it.")
-            : [NSString stringWithFormat:LWSettingsText(@"Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both."),
+            : [NSString stringWithFormat:LWSettingsText(@"Your podcasts: %1$@. All others: %2$@. A click sets both."),
                [system soundForScope:LWLiveAnnouncementScopeFollowed].name, [system soundForScope:LWLiveAnnouncementScopeOther].name];
         arrange();
     };

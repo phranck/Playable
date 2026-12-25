@@ -681,23 +681,6 @@
         }
       }
     },
-    "Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gerade %1$@ für deine Podcasts und %2$@ für alle anderen. Ein Klick nimmt einen für beide."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both."
-          }
-        }
-      }
-    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1408,6 +1391,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your podcasts go live"
+          }
+        }
+      }
+    },
+    "Your podcasts: %1$@. All others: %2$@. A click sets both." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Podcasts: %1$@. Alle anderen: %2$@. Ein Klick gilt für beide."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your podcasts: %1$@. All others: %2$@. A click sets both."
           }
         }
       }
