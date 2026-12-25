@@ -5,6 +5,7 @@
 
 #import <Carbon/Carbon.h>
 #import <dlfcn.h>
+#import <objc/runtime.h>
 #import "LWShelfStage.h"
 #import "Macros.h"
 
@@ -32,6 +33,22 @@
     [_announcements addObject:text];
 }
 - (BOOL)canBecomeMainWindow { return NO; }
+
+/// A press brings a window to the front, even one that nobody sees, and that ends any drag at this Mac. The views delay it, and here it is called off.
++ (void)initialize {
+    if (self != LWShelfStageWindow.class) return;
+
+    let method = class_getInstanceMethod(NSView.class, @selector(shouldDelayWindowOrderingForEvent:));
+    let original = (BOOL (*)(NSView *, SEL, NSEvent *))method_getImplementation(method);
+    method_setImplementation(method, imp_implementationWithBlock(^BOOL(NSView *view, NSEvent *event) {
+        return [view.window isKindOfClass:LWShelfStageWindow.class] || original(view, @selector(shouldDelayWindowOrderingForEvent:), event);
+    }));
+}
+
+- (void)sendEvent:(NSEvent *)event {
+    [super sendEvent:event];
+    if (event.type == NSEventTypeLeftMouseDown) [NSApp preventWindowOrdering];
+}
 
 /// The real one would follow the pointer of whoever sits at this Mac.
 - (void)performWindowDragWithEvent:(NSEvent *)event {

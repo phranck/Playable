@@ -192,6 +192,24 @@
     XCTAssertEqual(self.stage.drags.count, 1U);
 }
 
+/// A window that comes to the front ends the drag of whoever moves another one at this Mac.
+- (void)testAPressInATestLeavesTheOrderOfTheWindowsAlone {
+    let front = [[NSWindow alloc] initWithContentRect:NSMakeRect(-9000, 0, 100, 100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    front.releasedWhenClosed = NO;
+    [front orderBack:nil];
+    [self.stage.window orderBack:nil];
+    let order = ^{
+        let numbers = [NSWindow windowNumbersWithOptions:0];
+        return [numbers indexOfObject:@(front.windowNumber)] < [numbers indexOfObject:@(self.stage.window.windowNumber)];
+    };
+    [self.stage wait:0.2];
+    XCTAssertTrue(order());
+    [self.stage clickAt:self.stage.freePoint];
+    [self.stage wait:0.2];
+    XCTAssertTrue(order());
+    [front close];
+}
+
 - (void)testInFullScreenNothingMovesAndNothingHappens {
     let window = self.stage.window;
     [window setValue:@YES forKey:@"pretendsToFillTheScreen"];
