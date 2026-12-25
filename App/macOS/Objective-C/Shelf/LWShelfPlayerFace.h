@@ -6,18 +6,15 @@
 #import "LWShelfHotspot.h"
 #import "LWShelfPlayer.h"
 
-@class LWPillButton;
+@class LWPillButton, LWPlayerAnalyzer, LWPlayerBand;
 
 NS_ASSUME_NONNULL_BEGIN
 
 /// The edge of the cover in the small player, in points.
 FOUNDATION_EXPORT const CGFloat LWSmallCoverEdge;
 
-/// The height of the controls below the cover of the large player together with their margins, in points.
-FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
-
 /**
- What the small and the large player have in common: a cover to press, a round button, a full band and the time.
+ What the small and the large player have in common: a cover to press, a round button, a band and the time.
 
  The cover itself is not in here, because one and the same grows from the small into the large form. The ground
  shines through. A drag on a free area moves the window.
@@ -45,7 +42,10 @@ FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
 /// Takes over where the listener has to ask for a new attempt.
 @property (nonatomic, readonly) LWPillButton *retry;
 
-/// The time, or why nothing is heard.
+/// How far it is heard.
+@property (nonatomic, readonly) LWPlayerBand *band;
+
+/// The time or the name of the podcast, or why nothing is heard.
 @property (nonatomic, readonly) NSTextField *status;
 
 /// The podcast's own colors.
@@ -71,11 +71,17 @@ FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
 @interface LWSmallPlayer : LWShelfPlayerFace
 @end
 
-/// Everything the podcast has to say, with the way to the page for the sound.
+/// Everything the podcast has to say, with the ways to its pages.
 @interface LWLargePlayer : LWShelfPlayerFace
 
-/// Opens and closes the page for the sound.
-@property (nonatomic, readonly) LWPillButton *soundButton;
+/// Open and close a page. The one for the chapters is hidden where there are none.
+@property (nonatomic, readonly) LWPillButton *chaptersButton, *soundButton;
+
+/// Go one step back or ahead. Hidden for a broadcast.
+@property (nonatomic, readonly) LWPillButton *backButton, *aheadButton;
+
+/// What stands below the band: the time or "Live", the chapter, and what is left or who listens.
+@property (nonatomic, readonly) NSTextField *leftNote, *middleNote, *rightNote;
 
 /// Discards the podcast.
 @property (nonatomic, readonly) LWPillButton *stopButton;
@@ -89,15 +95,20 @@ FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
 /// Whether a page lies where the cover would be. The controls then stand at the lower edge.
 @property (nonatomic) BOOL givesCoverPlaceAway;
 
-/// Whether there are bars for the loudness at all. Without them the name takes their place. `YES` until told otherwise.
+/// The bars for the loudness. They stand on the band. Whoever owns the player feeds them and gives them an action.
+@property (nonatomic, readonly) LWPlayerAnalyzer *analyzer;
+
+/// Whether there are bars for the loudness at all. Without them the cover and the controls take their place. `YES` until
+/// told otherwise.
 @property (nonatomic) BOOL showsBars;
 
 /**
- Shows the loudness.
+ Tells how large the cover can be above the controls.
 
- @param bands From low to high, each from 0 to 1, or `nil` for bars that stand still.
+ @param height The height of the player in points.
+ @return The edge of the cover in points.
  */
-- (void)showLevels:(nullable NSArray<NSNumber *> *)bands;
+- (CGFloat)coverEdgeInHeight:(CGFloat)height;
 
 @end
 

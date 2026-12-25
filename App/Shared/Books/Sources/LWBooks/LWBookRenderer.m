@@ -62,7 +62,8 @@ static const size_t kLargestCover = 1200;
 }
 
 - (uint32_t)buttonColorFilled:(BOOL)filled state:(book_button_state)state {
-    const book_info info = {.id = self.identifier.UTF8String ?: "", .binding = self.binding, .color = self.groundColor, .ink = self.inkColor};
+    const book_info info = {.id = self.identifier.UTF8String ?: "", .binding = self.binding, .color = self.groundColor, .ink = self.inkColor,
+        .contents = self.hasContents};
     return book_button_color(&info, filled, state);
 }
 
@@ -77,10 +78,13 @@ static const size_t kLargestCover = 1200;
     copy.english = self.english;
     copy.wear = self.wear;
     copy.note = self.note;
+    copy.shortNote = self.shortNote;
     copy.live = self.live;
     copy.strongNote = self.strongNote;
     copy.controlsHeight = self.controlsHeight;
     copy.titleReserve = self.titleReserve;
+    copy.hasContents = self.hasContents;
+    copy.paperColor = self.paperColor;
     copy.cover = self.cover;
     return copy;
 }
@@ -200,7 +204,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
     }
     front.image = image;
     front.layout = layout;
-    front.textImage = [self imageOfSize:CGSizeMake(layout.text.w, layout.text_height) scale:scale
+    front.textImage = [self imageOfSize:CGSizeMake(layout.text.w, book.hasContents ? layout.text.h : layout.text_height) scale:scale
                                   paint:^bool(float w, float h, float s, uint8_t *pixels) { return book_paint_text(&info, w, h, s, pixels); }];
     [self addButtonsWithTitles:titles places:places filled:filled toFront:front ofBook:book scale:scale];
     return front;
@@ -234,10 +238,13 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .wear = (float)book.wear,
         .english = book.isEnglish,
         .note = book.note.UTF8String,
+        .short_note = book.isShortNote,
         .live = book.isLive,
         .strong_note = book.isStrongNote,
         .controls = (float)book.controlsHeight,
         .reserve = (float)book.titleReserve,
+        .contents = book.hasContents,
+        .paper = book.paperColor,
     };
 }
 

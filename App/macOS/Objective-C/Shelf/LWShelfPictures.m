@@ -5,6 +5,9 @@
 
 #import <CoreImage/CoreImage.h>
 #import "LWShelfPictures.h"
+#import "LWPlaybackSession.h"
+#import "LWShelfLayout.h"
+#import "LWShelfLettering.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 @import LWBooks;
@@ -17,7 +20,7 @@ static const CGFloat kFloorShadow = 3;
 static const NSInteger kGrainEdge = 160;
 /// How dark or light the strongest grain is, from 0 to 1.
 static const CGFloat kGrainStrength = 0.035;
-static const CGFloat kSignEdge = 22;
+static const CGFloat kSignEdge = 22, kSkipEdge = 30;
 /// The book whose shadow is painted, as wide as the narrowest one, and how far the shadow reaches beyond it.
 static const CGSize kShadowBook = {BOOK_NARROWEST, 160};
 static const NSEdgeInsets kShadowRoom = {24, 26, 66, 62};
@@ -225,7 +228,42 @@ static void PaintEnds(CGFloat width, CGFloat height) {
     });
 }
 
+/// Three quarters of a circle with an arrow at its beginning and the seconds inside, drawn for an edge of 24.
+static void DrawSkip(NSColor *color, BOOL isBack) {
+    [NSGraphicsContext saveGraphicsState];
+    let size = NSAffineTransform.transform;
+    [size scaleBy:kSkipEdge / 24];
+    [size concat];
+    let turn = NSAffineTransform.transform;
+    if (!isBack) {
+        [turn translateXBy:24 yBy:0];
+        [turn scaleXBy:-1 yBy:1];
+    }
+    let path = NSBezierPath.bezierPath;
+    path.lineWidth = 1.8;
+    path.lineCapStyle = NSLineCapStyleRound;
+    path.lineJoinStyle = NSLineJoinStyleRound;
+    [path moveToPoint:NSMakePoint(4, 3)];
+    [path lineToPoint:NSMakePoint(4, 8)];
+    [path lineToPoint:NSMakePoint(9, 8)];
+    [path moveToPoint:NSMakePoint(4.6, 8)];
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(12, 12.2) radius:8.5 startAngle:209.6 endAngle:540 - 5.4 clockwise:NO];
+    [path transformUsingAffineTransform:turn];
+    [path stroke];
+    [NSGraphicsContext restoreGraphicsState];
+
+    let seconds = @(isBack ? LWSkipBackTime : LWSkipAheadTime).stringValue;
+    let font = [NSFont systemFontOfSize:9.5 weight:NSFontWeightBold];
+    let text = [[LWShelfLettering alloc] initWithText:seconds font:font limit:kSkipEdge];
+    [text drawAtLeft:(kSkipEdge - text.width) / 2 middle:12.2 * kSkipEdge / 24 color:color];
+}
+
 + (id)sign:(LWShelfSign)sign color:(NSColor *)color scale:(CGFloat)scale {
+    let skips = sign == LWShelfSignSkipBack || sign == LWShelfSignSkipAhead;
+    if (skips) return Painted(CGSizeMake(kSkipEdge, kSkipEdge), scale, ^{
+        [color set];
+        DrawSkip(color, sign == LWShelfSignSkipBack);
+    });
     return Painted(CGSizeMake(kSignEdge, kSignEdge), scale, ^{
         [color set];
         let path = NSBezierPath.bezierPath;
@@ -267,6 +305,8 @@ static void PaintEnds(CGFloat width, CGFloat height) {
                 [path lineToPoint:NSMakePoint(17.5, 11)];
                 [path stroke];
                 break;
+            case LWShelfSignSkipBack:
+            case LWShelfSignSkipAhead: break;
         }
     });
 }

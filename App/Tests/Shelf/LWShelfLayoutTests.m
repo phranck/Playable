@@ -119,4 +119,34 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
     XCTAssertGreaterThan([layout(LWShelfPageAllPodcasts) frameOfPage:LWShelfPageAllPodcasts].size.width, LWShelfSpineWidth);
 }
 
+// MARK: - The second sheet
+
+- (LWShelfLayout *)layoutOfWidth:(CGFloat)width player:(CGFloat)player {
+    return Layout(width, 900, LWShelfPageNone, player, YES);
+}
+
+- (void)testAnEpisodeGetsRoomBesideTheFrontOrOverTheList {
+    XCTAssertEqual([self layoutOfWidth:1480 player:104].episodePlace, LWShelfEpisodePlaceBeside);
+    XCTAssertEqual([self layoutOfWidth:1360 player:104].episodePlace, LWShelfEpisodePlaceBeside);
+    XCTAssertEqual([self layoutOfWidth:1359 player:104].episodePlace, LWShelfEpisodePlaceOverList);
+    XCTAssertEqual([self layoutOfWidth:1200 player:104].episodePlace, LWShelfEpisodePlaceOverList);
+    XCTAssertEqual([self layoutOfWidth:1199 player:104].episodePlace, LWShelfEpisodePlaceInsteadOfList);
+    XCTAssertEqual([self layoutOfWidth:1080 player:104].episodePlace, LWShelfEpisodePlaceInsteadOfList);
+}
+
+- (void)testTheFrontMakesRoomSoThatTheWholeEpisodeStaysOnTheShelf {
+    let list = CGRectMake(42, 260, 516, 600);
+    for (NSNumber *width in @[@1480, @1360, @1280, @1200, @1080]) {
+        for (NSNumber *player in @[@0, @104, @520]) {
+            let layout = [self layoutOfWidth:width.doubleValue player:player.doubleValue];
+            for (var middle = CGRectGetMinX(layout.shelf); middle <= CGRectGetMaxX(layout.shelf); middle += 40) {
+                let front = [layout frontAround:middle withEpisode:YES];
+                let episode = CGRectOffset([layout frameOfEpisodeOnFront:front.size list:list], front.origin.x, front.origin.y);
+                XCTAssertLessThanOrEqual(CGRectGetMaxX(episode), MAX(CGRectGetMaxX(layout.shelf), CGRectGetMaxX(front)) + 0.5);
+                XCTAssertGreaterThanOrEqual(CGRectGetMinX(front), CGRectGetMinX(layout.shelf));
+            }
+        }
+    }
+}
+
 @end

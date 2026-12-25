@@ -220,7 +220,17 @@ void book_fill_image(target *t, const picture *image, book_rect r, float opacity
     plutovg_surface_destroy(fit);
 }
 
+/** How much of an image is seen at the middle of a pixel, 0 to 1. */
+static inline float share_at(fade f, int pixel, float scale) {
+    return fmaxf(0.0F, fminf(1.0F, (((float)pixel + 0.5F) / scale - f.clear) / (f.full - f.clear)));
+}
+
 void book_place_image(target *t, const picture *image, book_rect r, float opacity, float clear, float full) {
+    // Far to the left of the image, so every column is complete
+    book_blend_image(t, image, r, opacity, (fade){r.x - 2.0F, r.x - 1.0F}, (fade){clear, full});
+}
+
+void book_blend_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down) {
     const int left = (int)ceilf(r.x * t->scale - 0.5F);
     const int top = (int)ceilf(r.y * t->scale - 0.5F);
     int x0 = 0;
@@ -232,10 +242,9 @@ void book_place_image(target *t, const picture *image, book_rect r, float opacit
     plutovg_surface_t *fit = scaled(image, (int)ceilf((r.x + r.w) * t->scale - 0.5F) - left,
                                     (int)ceilf((r.y + r.h) * t->scale - 0.5F) - top, (cut){x0 - left, y0 - top, x1 - x0, y1 - y0});
     for (int y = y0; fit != NULL && y < y1; y++) {
-        const float along = (((float)y + 0.5F) / t->scale - clear) / (full - clear);
-        const float o = opacity * fmaxf(0.0F, fminf(1.0F, along));
+        const float o = opacity * share_at(down, y, t->scale);
         for (int x = x0; x < x1; x++) {
-            blend(spot(t, x, y), load(at(fit, x - x0, y - y0)) * o);
+            blend(spot(t, x, y), load(at(fit, x - x0, y - y0)) * (o * share_at(across, x, t->scale)));
         }
     }
     plutovg_surface_destroy(fit);

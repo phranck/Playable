@@ -26,10 +26,13 @@ This repository contains Playable for iPhone and CarPlay and Playable for the Ma
 Playable for the Mac is a shelf in a single window:
 
 - Every podcast you subscribe to is a book with its own binding. Click its spine to take it out and read about it. A live podcast has a wider spine with a play button.
+- Podcasts without live broadcasts can stand on the shelf too. The Mac reads their feeds itself and keeps the episodes in a database of its own. A broken feed never removes an episode, and a feed that moves never becomes another podcast. If the database is damaged, your subscriptions come back from a list beside it. These subscriptions stay on the Mac on which you made them, all others belong to your account.
+- An open book lists its episodes, with filters and a jump to every year. Click one to read its description, links and chapters on a second sheet and to play it. It continues where you stopped, also after a restart. A spine shows the newest episode and how many are new, and Today lists what you started and what is new.
+- You can import your subscriptions from another podcast app as an OPML file, at the first start or in the settings of the account, and export all of them there. A podcast in the file is taken for one with live broadcasts only if both have the same feed.
 - The pages Today, All Podcasts, Browse, Search and Settings open in the shelf itself.
 - The player stands at the right end of the shelf and takes its color from the cover. A click on the cover makes it large. The page for the sound beside it holds this Mac, the AirPlay speakers and their volumes.
 - You can do everything with the keyboard. Hold ⌘ to see every shortcut at the place it belongs to.
-- The menu bar item shows what plays and which of your podcasts are live. Closing the window does not stop the sound.
+- The menu bar item shows which live podcast plays and which of your podcasts are live. Closing the window does not stop the sound.
 - The interface is available in English and German. A new language appears at once.
 
 Playable for iPhone also has these features:
@@ -116,6 +119,12 @@ Scripts/run-tests.sh
 Scripts/run-tests.sh LWAudioStreamTapTests
 ```
 
+`SHELF_MEASURES` adds the measures of the shelf and of large feeds. They need a quiet Mac and write their figures to the temporary folder of the test host.
+
+```bash
+TEST_RUNNER_SHELF_MEASURES=1 Scripts/run-tests.sh LWEpisodeLoadTests
+```
+
 The iPhone tests run without server keys as well and need an iOS Simulator. `SIMULATOR` selects another device than the iPhone 17e.
 
 ```bash
@@ -132,6 +141,7 @@ GitHub runs the same scripts for every pull request. Code of one app starts only
 | Path | Content |
 | --- | --- |
 | `App/Shared` | Code that both apps use |
+| `App/Shared/Episodes` | Reads feeds, keeps podcasts and episodes in SQLite, and imports and exports OPML. `LWPodcastLibrary` is the way in |
 | `App/Shared/Books` | Package that paints the podcast books of the shelf, with its fonts and tests |
 | `App/iOS` | Playable for iPhone and CarPlay |
 | `App/iOS/AppIcons` | The app icons of Playable. The Mac app uses `LiveLight.icon`. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new light pictures for iOS 18, 26 and 27 |

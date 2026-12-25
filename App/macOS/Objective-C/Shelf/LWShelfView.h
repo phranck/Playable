@@ -81,6 +81,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Called right before the settings open for signing in, so they can open with the account.
 @property (nonatomic, copy, nullable) dispatch_block_t willSignIn;
 
+/// Called right before the settings open for importing subscriptions, so they can ask for the file.
+@property (nonatomic, copy, nullable) dispatch_block_t willImport;
+
 /**
  Offers podcasts to a listener who has none, or ends that. It opens and closes the page of today with it.
 
@@ -101,6 +104,14 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  @param identifier The permanent ID of the podcast.
  */
 - (void)toggleBook:(NSString *)identifier;
+
+/**
+ Pulls a podcast out, unless it is out already, with one of its episodes on the second sheet.
+
+ @param number     The number of the episode.
+ @param identifier The permanent ID of the podcast. An unknown one changes nothing.
+ */
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier;
 
 /// Closes whatever is open.
 - (void)close;

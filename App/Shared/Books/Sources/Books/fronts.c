@@ -159,7 +159,7 @@ static const float INSETS[][4] = {
 
 lettering book_text_lettering(void) { return (lettering){book_asset_font(BOOK_ASSET_TEXT), TEXT_SIZE, 0.0F}; }
 
-bool book_is_centered(const design *d) { return FRONTS[d->binding].centered; }
+bool book_is_centered(const design *d) { return FRONTS[d->binding].centered && !d->info->contents; }
 
 /** Lettering of the title in a size. */
 static lettering title_lettering(const design *d, float size) {
@@ -337,7 +337,122 @@ static void place_apart(const design *d, arrangement *a, float w, float h, float
     }
 }
 
+/** How the cover is mounted beside the words of a compact head. */
+typedef enum { MOUNT_PLAIN, MOUNT_ROUND, MOUNT_SLANTED, MOUNT_ARCHED, MOUNT_STITCHED, MOUNT_FADING } mount;
+
+/** Lines and shadow of each of them. */
+static const front MOUNTS[] = {
+    [MOUNT_PLAIN] = {GLUED},
+    [MOUNT_ROUND] = {.shape = OVAL, .rings = {{4, GROUND}, {6, FOIL}}},
+    [MOUNT_SLANTED] = {.turn = -3.5F, .rings = {{6, WHITE}}, .shadow = {3, 9, 5, 68}},
+    [MOUNT_ARCHED] = {.shape = ARCH, .rings = {{4, GROUND}, {6, FOIL}}},
+    [MOUNT_STITCHED] = {.radius = 12, .rings = {{7, GROUND}}},
+    [MOUNT_FADING] = {.radius = 0},
+};
+
+/** Mount and side of the cover for each binding. */
+static const struct {
+    mount mount;
+    bool right;
+} HEADS[BOOK_BINDINGS + 1] = {
+    [HALF_LINEN] = {MOUNT_FADING, false},   [LEATHER] = {MOUNT_ROUND, false},       [COLOR_FIELDS] = {MOUNT_PLAIN, true},
+    [PAPER_BAND] = {MOUNT_FADING, true},    [CIRCLES] = {MOUNT_ROUND, true},        [STRIPES] = {MOUNT_SLANTED, true},
+    [WRAPAROUND] = {MOUNT_FADING, false},   [NOTEBOOK] = {MOUNT_SLANTED, true},     [INITIAL] = {MOUNT_FADING, false},
+    [DOTS] = {MOUNT_FADING, true},          [VOICE] = {MOUNT_PLAIN, true},          [WAVES] = {MOUNT_ARCHED, true},
+    [CHECKS] = {MOUNT_STITCHED, false},     [RAYS] = {MOUNT_ROUND, false},          [PINSTRIPES] = {MOUNT_PLAIN, true},
+    [STAVES] = {MOUNT_PLAIN, true},         [CONTOURS] = {MOUNT_PLAIN, true},       [STAR_CHART] = {MOUNT_ROUND, false},
+    [CIRCUIT] = {MOUNT_PLAIN, true},        [TRIANGLES] = {MOUNT_FADING, false},    [PIXELS] = {MOUNT_FADING, false},
+    [PLAYING_FIELD] = {MOUNT_ROUND, false}, [RACING_STRIPES] = {MOUNT_ROUND, true}, [HALFTONE] = {MOUNT_PLAIN, true},
+    [MOUNTAINS] = {MOUNT_FADING, false},    [FILE_FOLDER] = {MOUNT_SLANTED, false}, [SKYLINE] = {MOUNT_PLAIN, true},
+    [AIRMAIL] = {MOUNT_PLAIN, true},        [CONFETTI] = {MOUNT_ROUND, false},
+};
+
+/** Width a compact head was designed for; narrower ones shrink with the front. */
+#define HEAD_WIDTH 580.0F
+/** Upper edge of a compact head, and its left edge behind the fold. */
+#define HEAD_TOP 34.0F
+#define HEAD_LEFT (FOLD + 8.0F)
+/** Edge length of the cover, the same where it fades into the material, and the room beside it. */
+#define HEAD_COVER 150.0F
+#define HEAD_WIDE_COVER 290.0F
+#define HEAD_GAP 24.0F
+/** Where the words end in front of a fading cover, from its outer edge. */
+#define HEAD_WIDE_ROOM 226.0F
+/** Room right of a cover that stands at the right, for the cross. */
+#define HEAD_CROSS 72.0F
+/** Room above and below the description. */
+#define HEAD_ABOVE_TEXT 9.0F
+#define HEAD_BELOW_TEXT 13.0F
+/** Least height of a head with a fading cover. */
+#define HEAD_LEAST 172.0F
+/** Most lines of title and description in a compact head. */
+#define HEAD_LINES 3
+/** Distances of the sheet from the head and from the right and lower edge of the front. */
+#define SHEET_ABOVE 22.0F
+#define SHEET_RIGHT 22.0F
+#define SHEET_BELOW 24.0F
+
+/** Arranges a front with a compact head and a sheet below it. */
+static arrangement arrange_contents(const design *d, float w, float h, float actions) {
+    const mount m = HEADS[d->binding].mount;
+    const bool right = HEADS[d->binding].right;
+    const float k = fminf(1.0F, w / HEAD_WIDTH);
+    const float side = k * (m == MOUNT_FADING ? HEAD_WIDE_COVER : HEAD_COVER);
+    const float beside = k * (m == MOUNT_FADING ? HEAD_WIDE_ROOM : HEAD_COVER + HEAD_GAP);
+    int longest = 1;
+    const int chars = count_chars(d->title, &longest);
+    arrangement a;
+    memset(&a, 0, sizeof a);
+    if (m == MOUNT_FADING) {
+        a.picture = (book_rect){right ? w - side : FOLD, 0.0F, side, side};
+    } else {
+        a.picture = (book_rect){right ? w - k * HEAD_CROSS - side : HEAD_LEFT, HEAD_TOP, side, side};
+    }
+    const float from = right ? HEAD_LEFT : m == MOUNT_FADING ? FOLD + beside : HEAD_LEFT + beside;
+    const float to = !right ? book_close_area(d, w, h).x : m == MOUNT_FADING ? w - beside - HEAD_GAP : a.picture.x - k * HEAD_GAP;
+    a.area = (book_rect){from, HEAD_TOP, fmaxf(to - from, 1.0F), fmaxf(h - HEAD_TOP, 1.0F)};
+    a.title_w = a.area.w;
+    a.title_lines = HEAD_LINES;
+    a.size = fmaxf(TITLE_LEAST, k * (chars > 26 ? 25.0F : chars > 15 ? 32.0F : 42.0F));
+    lettering l = title_lettering(d, a.size);
+    for (int i = 0; i < 30 && a.size > TITLE_LEAST && book_widest_word(&l, d->title) > a.title_w; i++) {
+        a.size = fmaxf(TITLE_LEAST, 0.95F * a.size);
+        l = title_lettering(d, a.size);
+    }
+    const lettering words = book_text_lettering();
+    const int all = book_text_block(NULL, &words, 0.0F, d->text, a.area, false, TEXT_LINES);
+    int shown = all < HEAD_LINES ? all : HEAD_LINES;
+    a.text_full = TEXT_LINE * (float)all;
+    float high = 0.0F;
+    // A front that is too low for everything first loses lines of the description, then those of the title
+    for (int i = 0; i < 2 * HEAD_LINES; i++) {
+        const int lines = book_text_block(NULL, &l, 0.0F, d->title, a.area, false, a.title_lines);
+        const float text = shown > 0 ? HEAD_ABOVE_TEXT + TEXT_LINE * (float)shown : 0.0F;
+        a.title = (book_rect){from, HEAD_TOP, a.title_w, TITLE_LINE * a.size * (float)lines};
+        high = a.title.h + text + HEAD_BELOW_TEXT + actions;
+        if (HEAD_TOP + high <= 0.5F * h) {
+            break;
+        }
+        if (shown > 0) {
+            shown--;
+        } else if (a.title_lines > 1) {
+            a.title_lines--;
+        }
+    }
+    a.title_x = from;
+    a.title_y = HEAD_TOP;
+    a.text = (book_rect){from, a.title.y + a.title.h + (shown > 0 ? HEAD_ABOVE_TEXT : 0.0F), a.area.w, TEXT_LINE * (float)shown};
+    a.text_full = shown > 0 ? a.text_full : 0.0F;
+    a.actions_y = a.text.y + a.text.h + HEAD_BELOW_TEXT;
+    const float top = roundf(HEAD_TOP + fmaxf(high, m == MOUNT_FADING ? HEAD_LEAST : side) + SHEET_ABOVE);
+    a.sheet = (book_rect){HEAD_LEFT, top, fmaxf(0.0F, w - HEAD_LEFT - SHEET_RIGHT), fmaxf(0.0F, h - SHEET_BELOW - top)};
+    return a;
+}
+
 arrangement book_arrange(const design *d, float w, float h, float actions) {
+    if (d->info->contents) {
+        return arrange_contents(d, w, h, actions);
+    }
     const front *f = &FRONTS[d->binding];
     const bool small = h <= SMALL_FRONT;
     const float *size = SIZES[f->size][small ? 1 : 0];
@@ -420,6 +535,25 @@ arrangement book_arrange(const design *d, float w, float h, float actions) {
     return a;
 }
 
+/** Shadow and lines around a picture. The canvas stays turned like the picture; the caller saves and restores it. */
+static void paint_mount(target *t, const design *d, const front *f, book_rect r, float radius) {
+    if (f->shadow.alpha > 0) {
+        const double a = (double)f->turn * PI / 180.0;
+        const book_rect s = book_grown(r, f->shadow.reach);
+        book_fill_shadow(t, (book_rect){s.x - f->shadow.y * (float)book_sine(a), s.y + f->shadow.y * (float)book_cosine(a), s.w, s.h},
+                         f->shape == OVAL ? s.w / 2.0F : radius, f->turn, f->shadow.blur, book_dark(f->shadow.alpha));
+    }
+    if (f->turn < 0.0F || f->turn > 0.0F) {
+        book_turn(t, r.x + r.w / 2.0F, r.y + r.h / 2.0F, f->turn);
+    }
+    for (int i = COUNT(f->rings) - 1; i >= 0; i--) {
+        if (f->rings[i].t != NOTHING) {
+            book_shape_path(t, f->shape, r, radius, f->rings[i].reach);
+            book_pour(t, book_tone_color(d, f->rings[i].t));
+        }
+    }
+}
+
 /** The picture with its shadow and the lines around it. */
 static void paint_picture(target *t, const design *d, book_rect r) {
     const front *f = &FRONTS[d->binding];
@@ -436,21 +570,7 @@ static void paint_picture(target *t, const design *d, book_rect r) {
         // The ring is cut off at the fold
         plutovg_canvas_clip_rect(t->canvas, FOLD, 0.0F, t->w, t->h);
     }
-    if (f->shadow.alpha > 0) {
-        const double a = (double)f->turn * PI / 180.0;
-        const book_rect s = book_grown(r, f->shadow.reach);
-        book_fill_shadow(t, (book_rect){s.x - f->shadow.y * (float)book_sine(a), s.y + f->shadow.y * (float)book_cosine(a), s.w, s.h},
-                         f->shape == OVAL ? s.w / 2.0F : radius, f->turn, f->shadow.blur, book_dark(f->shadow.alpha));
-    }
-    if (f->turn < 0.0F || f->turn > 0.0F) {
-        book_turn(t, r.x + r.w / 2.0F, r.y + r.h / 2.0F, f->turn);
-    }
-    for (int i = COUNT(f->rings) - 1; i >= 0; i--) {
-        if (f->rings[i].t != NOTHING) {
-            book_shape_path(t, f->shape, r, radius, f->rings[i].reach);
-            book_pour(t, book_tone_color(d, f->rings[i].t));
-        }
-    }
+    paint_mount(t, d, f, r, radius);
     if (d->binding == STRIPES) {
         book_fill_round(t, r, radius, book_light(255));
         r = (book_rect){r.x + 8.0F, r.y + 8.0F, r.w - 16.0F, r.h - 34.0F};
@@ -575,7 +695,58 @@ static void paint_card(target *t, const design *d) {
     book_fill(t, r, d->ground);
 }
 
+/** Cover and title of a compact head. */
+static void paint_head(target *t, const design *d, const arrangement *a) {
+    const mount m = HEADS[d->binding].mount;
+    const front *f = &MOUNTS[m];
+    const book_rect r = a->picture;
+    const picture *cover = book_cover_picture();
+    // Any pattern becomes quiet behind the words
+    if (d->binding == MARBLED) {
+        book_fill(t, (book_rect){FOLD, 0.0F, t->w - FOLD, t->h}, book_faded(d->ground, 0.7F));
+    } else if (d->binding >= CONTOURS || d->binding == WAVES || d->binding == PINSTRIPES || d->binding == STAVES) {
+        book_fill_shadow(t, (book_rect){a->title.x, a->title.y, a->title.w, a->text.y + a->text.h - a->title.y}, 12.0F, 0.0F, 10.0F, book_faded(d->ground, 0.7F));
+    }
+    if (m == MOUNT_FADING) {
+        const bool right = HEADS[d->binding].right;
+        const fade across = {r.x + (right ? 0.04F : 0.96F) * r.w, r.x + (right ? 0.55F : 0.45F) * r.w};
+        const float end = fminf(r.h, a->sheet.y);
+        book_blend_image(t, cover, r, 1.0F, across, (fade){end, 0.7F * end});
+        if (right) {
+            // The cross stays legible on any picture
+            const book_rect close = book_close_area(d, t->w, t->h);
+            book_fill_round(t, book_grown(close, -3.0F), close.w / 2.0F - 3.0F, book_faded(d->ground, 0.7F));
+        }
+    } else {
+        plutovg_canvas_save(t->canvas);
+        paint_mount(t, d, f, r, f->radius);
+        book_shape_path(t, f->shape, r, f->radius, 0.0F);
+        book_fill_image(t, cover, r, 1.0F);
+        if (m == MOUNT_STITCHED) {
+            book_draw_frame(t, book_grown(r, 5.0F), f->radius + 5.0F, 2.0F, LINE_DASHED, d->foil);
+        }
+        plutovg_canvas_restore(t->canvas);
+    }
+    const lettering l = title_lettering(d, a->size);
+    (void)book_text_block(t, &l, TITLE_LINE * a->size, d->title, a->title, false, a->title_lines);
+    book_pour(t, d->ink);
+}
+
+void book_paint_sheet(target *t, const design *d, const arrangement *a) {
+    const book_rect r = a->sheet;
+    if (r.w <= 0.0F || r.h <= 0.0F) {
+        return;
+    }
+    book_fill_shadow(t, (book_rect){r.x, r.y + 1.0F, r.w, r.h}, 0.0F, 0.0F, 4.0F, book_dark(85));
+    book_fill(t, book_grown(r, 1.0F), book_dark(34));
+    book_fill(t, r, book_rgb(d->info->paper, 1.0F));
+}
+
 void book_paint_words_and_picture(target *t, const design *d, const arrangement *a) {
+    if (d->info->contents) {
+        paint_head(t, d, a);
+        return;
+    }
     const front *f = &FRONTS[d->binding];
     if (d->binding == MARBLED) {
         paint_card(t, d);

@@ -4,6 +4,7 @@
 //
 
 #import "LWBookSpineView.h"
+#import "LWAppLanguage.h"
 #import "LWCoverPalette.h"
 #import "LWLiveBars.h"
 #import "LWPodcastLanguage.h"
@@ -28,6 +29,8 @@ static const CGFloat kBadgeGap = 6;
 static const CGFloat kButtonGrowth = 1.1;
 /// How much higher a book on air is seen, because it stands a little closer.
 static const CGFloat kForwardGrowth = 1.0115;
+/// The circle with the number of new episodes, and the room beside a number that is wider.
+static const CGFloat kCountEdge = 20, kCountPadding = 6;
 static const NSTimeInterval kControlsFade = 0.3, kShadeFade = 0.2;
 static const CGFloat kShadowWidth = 22, kShadowStrength = 0.46;
 /// Where the shadow begins below the top of the spine, in points.
@@ -38,7 +41,7 @@ static const NSUInteger kWearRange = 388;
 @implementation LWBookSpineView {
     /// Everything that grows under the pointer.
     CALayer *_body, *_face, *_shadow, *_shadowBefore;
-    CALayer *_button, *_sign, *_word;
+    CALayer *_button, *_sign, *_word, *_circle, *_digits;
     LWLiveBars *_bars;
     LWBook *_painted;
     /// The next picture with its size, until it is shown.
@@ -57,6 +60,8 @@ static const NSUInteger kWearRange = 388;
     BOOL _isRaised;
     /// Whether the picture that is seen shows a suggestion.
     BOOL _isPale, _isNextPale;
+    /// How many new episodes the circle tells of, both on the picture that is seen and on the next one. `0` without a circle.
+    NSUInteger _count, _nextCount;
 }
 
 - (instancetype)initWithPodcast:(LWShelfPodcast *)podcast {
@@ -64,13 +69,10 @@ static const NSUInteger kWearRange = 388;
 
     _podcast = podcast;
     _book = LWBook.new;
-    _book.identifier = podcast.identifier;
     let colors = [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL];
     _book.groundColor = colors.ground;
     _book.inkColor = colors.ink;
-    NSUInteger wear = 0;
-    for (NSUInteger i = 0; i < podcast.identifier.length; i++) wear = wear * 31 + [podcast.identifier characterAtIndex:i];
-    _book.wear = wear % kWearRange;
+    [self takeBook:podcast.bookID];
 
     self.wantsLayer = YES;
     _body = CALayer.layer;
@@ -93,7 +95,11 @@ static const NSUInteger kWearRange = 388;
     [_button addSublayer:_sign];
     _bars = LWLiveBars.layer;
     _word = CALayer.layer;
-    for (CALayer *layer in @[_button, _bars, _word]) {
+    _circle = CALayer.layer;
+    _circle.cornerRadius = kCountEdge / 2;
+    _digits = CALayer.layer;
+    [_circle addSublayer:_digits];
+    for (CALayer *layer in @[_button, _bars, _word, _circle]) {
         layer.opacity = 0;
         [_controls addSublayer:layer];
     }
@@ -113,6 +119,20 @@ static const NSUInteger kWearRange = 388;
     [self addSubview:_listen];
     _spine.didFocus = _listen.didFocus = ^{ @strongify(self); if (self.didFocus) self.didFocus(); };
     return self;
+}
+
+/// Gives the book the look that follows from an ID.
+- (void)takeBook:(NSString *)identifier {
+    NSUInteger wear = 0;
+    for (NSUInteger i = 0; i < identifier.length; i++) wear = wear * 31 + [identifier characterAtIndex:i];
+    _book.identifier = identifier;
+    _book.wear = wear % kWearRange;
+    _askedLook = nil;
+}
+
+- (void)setPodcast:(LWShelfPodcast *)podcast {
+    _podcast = podcast;
+    if (![_book.identifier isEqualToString:podcast.bookID]) [self takeBook:podcast.bookID];
 }
 
 - (BOOL)isFlipped { return YES; }
@@ -141,8 +161,10 @@ static const NSUInteger kWearRange = 388;
     _book.text = podcast.text;
     _book.live = isAudible;
     _book.strongNote = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
-    _book.note = isPale ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
-    let controls = isPale ? kPlusGap + kButtonEdge + kButtonGap : !isOnAir ? 0
+    let count = !isPale && !isOnAir ? podcast.newEpisodes : 0;
+    _book.shortNote = count > 0;
+    _book.note = isPale ? nil : count ? podcast.latestTitle : [LWShelfWords noteOfPodcast:podcast now:now];
+    let controls = isPale ? kPlusGap + kButtonEdge + kButtonGap : count ? kGap + kCountEdge + kButtonGap : !isOnAir ? 0
         : isAudible ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
                     : kGap + LWLiveBars.size.height + kButtonGap;
     _book.controlsHeight = controls;
@@ -150,7 +172,7 @@ static const NSUInteger kWearRange = 388;
     _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
     _listen.accessibilityLabel = [self listenLabel];
 
-    let look = [NSString stringWithFormat:@"%@|%@|%d|%d|%g|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.isStrongNote, _book.controlsHeight, _book.titleReserve, scale,
+    let look = [NSString stringWithFormat:@"%@|%@|%lu|%d|%d|%g|%g|%g|%@", _book.title, _book.note, count, _book.isLive, _book.isStrongNote, _book.controlsHeight, _book.titleReserve, scale,
                 isPale ? self.effectiveAppearance.name : nil];
     if (CGSizeEqualToSize(size, _askedSize) && [look isEqualToString:_askedLook]) {
         // The same picture may still be on its way for a motion that was replaced by this one.
@@ -175,6 +197,7 @@ static const NSUInteger kWearRange = 388;
         self->_isNextPale = isPale;
         self->_nextTitleEnd = titleEnd;
         self->_nextControlsHeight = controls;
+        self->_nextCount = count;
     };
     NSMutableArray<dispatch_block_t> *waiting = [NSMutableArray arrayWithObject:done];
     _waiting = waiting;
@@ -217,6 +240,7 @@ static const NSUInteger kWearRange = 388;
     if (!_next) return;
 
     _isPale = _isNextPale;
+    _count = _nextCount;
     if (_face.contents && !self.isOut) LWShelfDissolve(_face, LWShelfFadeTime);
     LWShelfAtOnce(^{
         self->_face.contents = self->_next;
@@ -257,6 +281,7 @@ static const NSUInteger kWearRange = 388;
         _listen.frame = CGRectMake(left, foot - kPlusGap - kButtonEdge, kButtonEdge, kButtonEdge);
         return;
     }
+    _circle.position = CGPointMake(size.width / 2, foot - kGap - kCountEdge / 2);
     var y = foot - kGap;
     if (_painted.isLive) {
         _word.position = CGPointMake(size.width / 2, y - kWordHeight / 2);
@@ -299,7 +324,8 @@ static const NSUInteger kWearRange = 388;
         }); }];
         [self showSign];
     }
-    let hasBars = !_isPale && _controlsHeight > 0;
+    if (_count) [self paintCount];
+    let hasBars = !_isPale && !_count && _controlsHeight > 0;
     let isAudible = hasBars && _painted.isLive;
     if (hasBars) {
         LWShelfAtOnce(^{
@@ -319,11 +345,27 @@ static const NSUInteger kWearRange = 388;
     let duration = self.window && !_hasControls && hasBars ? kControlsFade : hasBars ? 0 : kControlsFade;
     LWShelfFade(_bars, hasBars, duration, 0);
     LWShelfFade(_word, isAudible, duration, 0);
+    LWShelfFade(_circle, _count > 0, self.window ? kControlsFade : 0, 0);
     let hasButton = isAudible || _isPale;
     LWShelfFade(_button, hasButton, duration, 0);
     _hasControls = hasBars;
     [self showHotspots];
     [self moveBars];
+}
+
+/// Paints the number in the colors of the book, turned around.
+- (void)paintCount {
+    let number = [LWAppLanguage textOfNumber:@(_count) style:NSNumberFormatterDecimalStyle];
+    id digits = [LWShelfPictures lineWithText:number font:[NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightSemibold] tracking:0
+                                        color:[NSColor colorWithShelfValue:_painted.groundColor] upright:NO limit:kButtonEdge scale:_scale];
+    let size = [LWShelfPictures sizeOfPicture:digits scale:_scale];
+    LWShelfAtOnce(^{
+        self->_circle.backgroundColor = [NSColor colorWithShelfValue:self->_painted.inkColor].CGColor;
+        self->_circle.bounds = CGRectMake(0, 0, MAX(kCountEdge, size.width + 2 * kCountPadding), kCountEdge);
+        self->_digits.contents = digits;
+        self->_digits.bounds = CGRectMake(0, 0, size.width, size.height);
+        self->_digits.position = CGPointMake(CGRectGetMidX(self->_circle.bounds), kCountEdge / 2);
+    });
 }
 
 /// The button can be used whilst it is seen on a spine that stands in the shelf.

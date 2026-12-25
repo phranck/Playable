@@ -138,6 +138,8 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
                                  LWPlayerDidResumePlayingNotification,
                                  LWPlayerDidPausePlayingNotification,
                                  LWPlayerDidStopPlayingNotification,
+                                 // The only one that also tells of an episode.
+                                 LWPlaybackDidChangeNotification,
                                  LWDidChangeSpectrumSettingNotification ]) {
         [notificationCenter addObserver:self selector:@selector(updateSpectrumWatching) name:theName object:nil];
     }

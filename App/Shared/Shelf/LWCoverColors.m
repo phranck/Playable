@@ -116,6 +116,20 @@ static uint32_t LWRGBFromLab(LWLab color) {
         | LWByte(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
 }
 
+/// The color `0xRRGGBB` in OKLab.
+static LWLab LWLabFromValue(uint32_t color) {
+    return LWLabFromRGB(((color >> 16) & 0xFF) / 255.0, ((color >> 8) & 0xFF) / 255.0, (color & 0xFF) / 255.0);
+}
+
+uint32_t LWCoverColorsMix(uint32_t color, uint32_t base, double share) {
+    let one = LWLabFromValue(color), other = LWLabFromValue(base);
+    return LWRGBFromLab((LWLab){
+        .lightness = other.lightness + (one.lightness - other.lightness) * share,
+        .a = other.a + (one.a - other.a) * share,
+        .b = other.b + (one.b - other.b) * share,
+    });
+}
+
 /// How colorful a color is, from `0` for gray to about `0.32` for the strongest color of sRGB.
 static double LWChroma(LWLab color) {
     return hypot(color.a, color.b);

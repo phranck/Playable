@@ -68,6 +68,28 @@ NS_ASSUME_NONNULL_BEGIN
 /// How far the description is scrolled, in points.
 @property (nonatomic, readonly) CGFloat scrolled;
 
+/// Called for a click on a description that the front cuts off.
+@property (nonatomic, copy, nullable) dispatch_block_t showWholeText;
+
+/// What lies on the glued-on sheet of the front. It rides along with the book and can be operated whilst that stands.
+@property (nonatomic, strong, nullable) NSView *contents;
+
+/// Where that sheet lies, counted from the upper left corner of the front. Empty on a front without one.
+@property (nonatomic, readonly) CGRect contentsPlace;
+
+/// The second sheet that is there or on its way, or `nil`.
+@property (nonatomic, readonly, nullable) NSView *sheet;
+
+/**
+ Lets a second sheet come out, exchanges it or takes it away. Before the book stands, it waits.
+
+ @param sheet      The sheet, or `nil` for none.
+ @param frame      Its place, counted from the upper left corner of the front.
+ @param isCovering Whether it lies over all of `contents`, which nobody can reach until it is gone.
+ @param isAnimated Whether it slides.
+ */
+- (void)showSheet:(nullable NSView *)sheet frame:(CGRect)frame covering:(BOOL)isCovering animated:(BOOL)isAnimated;
+
 /**
  Sends the book away from the shelf or back into it. A motion under way turns around exactly where it is.
 

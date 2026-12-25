@@ -115,6 +115,12 @@ float book_picture_ratio(const picture *p);
 void book_fill_image(target *t, const picture *image, book_rect r, float opacity);
 /** Copies an image onto a rectangle that may stick out of the target. It is gone at the height clear and complete at full. */
 void book_place_image(target *t, const picture *image, book_rect r, float opacity, float clear, float full);
+/** Two positions between which an image comes into sight: gone at clear and complete at full. */
+typedef struct {
+    float clear, full;
+} fade;
+/** The same as book_place_image(), fading across from the left or the right as well as downwards. */
+void book_blend_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down);
 /** Repeats an image over a rectangle; tile is the place and size of one repetition. */
 void book_fill_texture(target *t, const picture *image, book_rect r, book_rect tile);
 /** Strip of a repeating texture along the upper or lower edge. As a mask it removes what the texture leaves free. */

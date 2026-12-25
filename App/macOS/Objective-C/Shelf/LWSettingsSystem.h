@@ -72,6 +72,23 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)askWhetherNotificationsAreBlocked:(void (^)(BOOL isBlocked))answer;
 
+/**
+ Lets the listener choose a file with subscriptions.
+
+ @param window     The window that asks.
+ @param completion Receives the file on the main thread, or `nil` when the listener has changed their mind.
+ */
+- (void)chooseSubscriptionsIn:(NSWindow *)window completion:(void (^)(NSURL *_Nullable file))completion;
+
+/**
+ Lets the listener choose where a file with subscriptions goes, and writes it.
+
+ @param data       The file.
+ @param window     The window that asks.
+ @param completion Receives on the main thread why it could not be written, or `nil`. Changing one's mind is no error.
+ */
+- (void)saveSubscriptions:(NSData *)data in:(NSWindow *)window completion:(void (^)(NSError *_Nullable error))completion;
+
 /// Opens the notifications of Playable in System Settings.
 - (void)openNotificationSettings;
 
