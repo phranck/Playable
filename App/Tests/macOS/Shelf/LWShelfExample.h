@@ -27,6 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readwrite) NSArray<LWShelfPodcast *> *podcasts;
 @property (nonatomic, copy, readwrite, nullable) NSString *listeningID;
 
+/// Which digit opens which podcast.
+@property (nonatomic, readonly) NSMutableDictionary<NSNumber *, NSString *> *digits;
+
 /// Whether every cover fails to load, as without a network.
 @property (nonatomic) BOOL withholdsCovers;
 

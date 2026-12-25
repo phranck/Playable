@@ -47,6 +47,7 @@
     _requests = NSMutableArray.new;
     _watchers = NSMutableDictionary.new;
     _podcasts = @[];
+    _digits = NSMutableDictionary.new;
     _coverRequests = NSCountedSet.new;
     return self;
 }
@@ -76,6 +77,11 @@
 - (void)toggleListening:(NSString *)identifier { [self.requests addObject:[@"listen " stringByAppendingString:identifier]]; }
 - (void)toggleSubscription:(NSString *)identifier { [self.requests addObject:[@"subscribe " stringByAppendingString:identifier]]; }
 - (void)togglePin:(NSString *)identifier { [self.requests addObject:[@"pin " stringByAppendingString:identifier]]; }
+- (NSString *)podcastAtDigit:(NSUInteger)digit { return self.digits[@(digit)]; }
+- (NSUInteger)digitOfPodcast:(NSString *)identifier { return [self.digits allKeysForObject:identifier].firstObject.unsignedIntegerValue; }
+- (void)giveDigit:(NSUInteger)digit toPodcast:(NSString *)identifier {
+    [self.requests addObject:[NSString stringWithFormat:@"digit %lu %@", digit, identifier]];
+}
 - (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [NSURL URLWithString:@"https://example.com/live"]; }
 
 - (id)watchLevels:(void (^)(NSArray<NSNumber *> *))handler {

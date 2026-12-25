@@ -271,6 +271,33 @@
     XCTAssertFalse([self newSource].podcasts.firstObject.isPinned);
 }
 
+- (void)testAPinnedPodcastHasADigitThatItKeeps {
+    [self publish:@"a" state:@"offline"];
+    XCTAssertEqual([self.source digitOfPodcast:@"a"], 0U);
+    [self.source togglePin:@"a"];
+    [self settle];
+    XCTAssertEqual([self.source digitOfPodcast:@"a"], 4U);
+    XCTAssertEqualObjects([self.source podcastAtDigit:4], @"a");
+    XCTAssertNil([self.source podcastAtDigit:5]);
+
+    NSUInteger before = self.changes;
+    [self.source giveDigit:7 toPodcast:@"a"];
+    [self settle];
+    XCTAssertGreaterThan(self.changes, before);
+    XCTAssertEqual([self newSource].podcasts.count, 1U);
+    XCTAssertEqual([[self newSource] digitOfPodcast:@"a"], 7U, @"It survives a new start");
+
+    self.catalog.offline = @[];
+    XCTAssertNil([self.source podcastAtDigit:7], @"Nothing opens whilst the catalog does not know it");
+    XCTAssertEqual([self.source digitOfPodcast:@"a"], 0U);
+}
+
+- (void)testPodcastsPinnedBeforeThereWereDigitsGetOne {
+    [self publish:@"a" state:@"offline"];
+    [self.defaults setObject:@[@"gone", @"a"] forKey:@"LWShelfPins"];
+    XCTAssertEqual([[self newSource] digitOfPodcast:@"a"], 5U);
+}
+
 - (void)testFollowingGoesToTheListener {
     [self publish:@"a" state:@"offline"];
     [self.source toggleSubscription:@"a"];
