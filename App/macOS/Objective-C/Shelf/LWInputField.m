@@ -6,6 +6,7 @@
 #import "LWInputField.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSView+WindowDrag.h"
 
 const CGFloat LWInputFieldHeight = 44;
 
@@ -62,6 +63,7 @@ static void *kResponderContext = &kResponderContext;
 }
 
 - (void)mouseDown:(NSEvent *)event { if (self.isEnabled) [self focus]; }
+- (BOOL)keepsDragOfPress:(NSEvent *)press { return self.isEnabled; }
 
 - (void)resetCursorRects { [self addCursorRect:self.bounds cursor:NSCursor.IBeamCursor]; }
 

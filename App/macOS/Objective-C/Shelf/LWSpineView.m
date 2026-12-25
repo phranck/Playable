@@ -74,7 +74,6 @@ static const NSFontWeight kNameWeight = 0.35;
 
     @weakify(self);
     _spine = [LWShelfHotspot new];
-    _spine.movesWindow = YES;
     _spine.accessibilityLabel = [LWShelfWords nameOfPage:page];
     _spine.accessibilityExpanded = NO;
     _spine.action = ^{

@@ -7,17 +7,8 @@
 #import "LWShelfHotspot.h"
 #import "Macros.h"
 
-/// A window that notes a drag instead of following the real pointer.
-@interface LWDragWindow : NSWindow
-@property (nonatomic) NSUInteger drags;
-@end
-
-@implementation LWDragWindow
-- (void)performWindowDragWithEvent:(NSEvent *)event { self.drags++; }
-@end
-
 @interface LWShelfHotspotTests : XCTestCase
-@property (nonatomic, strong) LWDragWindow *window;
+@property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) LWShelfHotspot *hotspot;
 @property (nonatomic) NSUInteger actions;
 @end
@@ -25,7 +16,7 @@
 @implementation LWShelfHotspotTests
 
 - (void)setUp {
-    self.window = [[LWDragWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     self.window.releasedWhenClosed = NO;
     self.hotspot = [[LWShelfHotspot alloc] initWithFrame:NSMakeRect(20, 20, 40, 40)];
     [self.window.contentView addSubview:self.hotspot];
@@ -53,19 +44,6 @@
     [self send:NSEventTypeLeftMouseDragged x:90 y:30];
     [self send:NSEventTypeLeftMouseUp x:90 y:30];
     XCTAssertEqual(self.actions, 1U);
-    XCTAssertEqual(self.window.drags, 0U);
-}
-
-- (void)testADragMovesTheWindowAndIsNoClick {
-    self.hotspot.movesWindow = YES;
-    [self send:NSEventTypeLeftMouseDown x:30 y:30];
-    [self send:NSEventTypeLeftMouseDragged x:31 y:31];
-    XCTAssertEqual(self.window.drags, 0U);
-    [self send:NSEventTypeLeftMouseDragged x:40 y:30];
-    [self send:NSEventTypeLeftMouseDragged x:45 y:30];
-    [self send:NSEventTypeLeftMouseUp x:45 y:30];
-    XCTAssertEqual(self.window.drags, 1U);
-    XCTAssertEqual(self.actions, 0U);
 }
 
 - (void)testTheLookFollowsThePointer {

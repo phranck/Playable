@@ -10,15 +10,24 @@
 #import "Macros.h"
 #import "NSApplication+Tools.h"
 #import "NSView+ShelfOrder.h"
+#import "NSView+WindowDrag.h"
 
 static const NSSize kFirstSize = {1480, 900};
 static const NSSize kSmallestSize = {1080, 680};
 static const CGFloat kButtonsTop = 18;
 /// How far the window buttons stay away from the edges of the spine.
 static const CGFloat kButtonsMargin = 5;
+/// How far the pointer may wander before a click becomes a drag, in points.
+static const CGFloat kClickTolerance = 3;
 
 @interface LWShelfWindow ()
 @property (nonatomic, getter=isKeyboardInUse) BOOL keyboardInUse;
+/// The press that moves the window as soon as the pointer leaves the click tolerance.
+@property (nonatomic, strong, nullable) NSEvent *press;
+/// Where that press landed.
+@property (nonatomic, weak, nullable) NSView *pressedView;
+/// Whether the press became a drag. Until the next one nobody hears of its movements.
+@property (nonatomic) BOOL isDragged;
 @end
 
 void LWShelfAnnounce(NSString *text, NSView *view) {
@@ -115,7 +124,42 @@ void LWShelfNoteAction(NSView *view) {
     if ([self usesKey:event isLeft:NO]) return;
     // A field would only look for the next view that the system knows, and stay.
     if (self.isWriting && [self tabulates:event]) return;
+    if (event.type == NSEventTypeLeftMouseDown) [self notePress:event];
+    if (event.type == NSEventTypeLeftMouseDragged && [self takesDrag:event]) return;
     [super sendEvent:event];
+}
+
+// MARK: - Moving the window
+
+/// Everything a view lies in below the shelf, beginning with itself. Empty for the window buttons and the edges.
+- (NSArray<NSView *> *)viewsAround:(NSView *)view {
+    let views = [NSMutableArray<NSView *> new];
+    if ([view isDescendantOf:self.contentView]) for (NSView *next = view; next != self.contentView.superview; next = next.superview) [views addObject:next];
+    return views;
+}
+
+- (void)notePress:(NSEvent *)event {
+    let hit = [self.contentView.superview hitTest:event.locationInWindow];
+    let views = [self viewsAround:hit];
+    var isKept = views.count == 0;
+    for (NSView *view in views) isKept = isKept || [view keepsDragOfPress:event];
+    self.press = isKept ? nil : event;
+    self.pressedView = isKept ? nil : hit;
+    self.isDragged = NO;
+}
+
+/// Whether a movement belongs to the window. The first one beyond the tolerance hands the window to the system.
+- (BOOL)takesDrag:(NSEvent *)event {
+    if (self.isDragged) return YES;
+
+    let press = self.press;
+    let start = press.locationInWindow, now = event.locationInWindow;
+    if (!press || hypot(now.x - start.x, now.y - start.y) <= kClickTolerance) return NO;
+
+    self.isDragged = YES;
+    for (NSView *view in [self viewsAround:self.pressedView]) [view pressBecameWindowDrag];
+    if (!(self.styleMask & NSWindowStyleMaskFullScreen)) [self performWindowDragWithEvent:press];
+    return YES;
 }
 
 /// Shortcuts arrive here, before the menu bar is asked and before `-sendEvent:`.

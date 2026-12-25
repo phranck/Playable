@@ -14,6 +14,7 @@
 #import "LWPillButton.h"
 #import "LWSettingsView.h"
 #import "LWShelfInterface.h"
+#import "LWShelfLayout.h"
 #import "LWShelfNotice.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
@@ -116,6 +117,25 @@
 }
 
 // MARK: - The window
+
+- (void)testNothingInTheWholeAppCoversTheFixedSpines {
+    [self show];
+    let window = self.interface.window;
+    NSUInteger tried = 0;
+    for (CGFloat x = 20; x < 3 * LWShelfSpineWidth; x += LWShelfSpineWidth) {
+        // Above the buttons for the search and the settings.
+        for (CGFloat y = 130; y < 865; y += 15) {
+            for (NSNumber *step in @[@0, @9, @(-1)]) {
+                let type = step.integerValue < 0 ? NSEventTypeLeftMouseUp : step.integerValue ? NSEventTypeLeftMouseDragged : NSEventTypeLeftMouseDown;
+                [window sendEvent:[NSEvent mouseEventWithType:type location:NSMakePoint(x + fabs(step.doubleValue), y) modifierFlags:0 timestamp:0
+                                                 windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+            }
+            tried++;
+        }
+    }
+    XCTAssertEqual([[window valueForKey:@"drags"] count], tried);
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+}
 
 - (void)testTheWindowAppearsOnlyWhenAskedAndComesBackFromTheDock {
     let window = self.interface.window;
