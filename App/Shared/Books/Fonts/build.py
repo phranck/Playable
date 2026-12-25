@@ -6,7 +6,9 @@ because the license of some of them reserves the original one for the unchanged 
 
 Run from this folder: uv run --with fonttools python3 build.py <folder with the originals>
 The originals are the files of https://github.com/google/fonts named in FONTS.
+The script also lists the copyright lines of all fonts in Licenses/OFL.txt.
 """
+import glob
 import os
 import sys
 
@@ -15,6 +17,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Sources", "LWBooks", "Resources")
+LICENSE = os.path.join(RESOURCES, "Licenses", "OFL.txt")
 
 
 def span(*pairs):
@@ -107,6 +110,21 @@ def build(name, source, axes, characters):
     print(f"{name:16} {os.path.getsize(path):9} bytes {len(font.getBestCmap()):6} characters")
 
 
+def credit():
+    """Writes the copyright line of every font above the licence text they share."""
+    with open(LICENSE, encoding="utf-8") as file:
+        text = file.read()
+    lines = {}
+    for path in sorted(glob.glob(os.path.join(RESOURCES, "*.ttf"))):
+        lines.setdefault(TTFont(path)["name"].getDebugName(0), []).append(os.path.basename(path))
+    with open(LICENSE, "w", encoding="utf-8") as file:
+        file.write("".join(f"{', '.join(names)}\n{line}\n\n" for line, names in lines.items()))
+        file.write("This Font Software is licensed under the SIL Open Font License, Version 1.1.\n"
+                   "This license is copied below, and is also available with a FAQ at:\nhttps://openfontlicense.org\n\n\n")
+        file.write(text[text.index("-" * 59 + "\nSIL OPEN FONT LICENSE"):])
+
+
 if __name__ == "__main__":
     for entry in FONTS:
         build(entry[0], os.path.join(sys.argv[1], entry[1]), entry[2], entry[3])
+    credit()

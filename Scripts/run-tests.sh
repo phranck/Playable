@@ -38,11 +38,12 @@ run_xcodebuild() {
         return "${PIPESTATUS[0]}"
 }
 
-# Test the package of the books, which needs neither the app nor its sandbox.
+# Test the package of the books, which needs neither the app nor its sandbox, and the names it brings into the app.
 run_book_tests() {
     swift test --package-path App/Shared/Books --scratch-path .build/books "$@" 2>&1 |
         grep -E "error:|Test Case .*(failed|passed)|Executed [0-9]+ tests" ||
         return "${PIPESTATUS[0]}"
+    Scripts/check-book-symbols.sh .build/books
 }
 
 # The shell regression check sources the filter without building or running the app.

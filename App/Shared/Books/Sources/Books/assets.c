@@ -46,7 +46,7 @@ static void link_fonts(void) {
     for (int i = 0; i < (int)FONTS; i++) {
         const book_asset next = stand_in((book_asset)i);
         if (fonts[i] != NULL) {
-            font_link(fonts[i], next < FONTS ? fonts[next] : NULL);
+            book_font_link(fonts[i], next < FONTS ? fonts[next] : NULL);
         }
     }
 }
@@ -54,7 +54,7 @@ static void link_fonts(void) {
 /** Decodes an image file. */
 static picture *decode(const uint8_t *data, size_t size) {
     return data != NULL && size > 0U && size <= (size_t)INT32_MAX
-               ? picture_open(plutovg_surface_load_from_image_data(data, (int)size))
+               ? book_picture_open(plutovg_surface_load_from_image_data(data, (int)size))
                : NULL;
 }
 
@@ -63,44 +63,44 @@ bool book_load(book_asset asset, const uint8_t *data, size_t size) {
         return false;
     }
     if (asset < FONTS) {
-        font_close(fonts[asset]);
-        fonts[asset] = font_open(data, size);
+        book_font_close(fonts[asset]);
+        fonts[asset] = book_font_open(data, size);
         link_fonts();
         return fonts[asset] != NULL;
     }
-    picture_close(textures[asset]);
+    book_picture_close(textures[asset]);
     textures[asset] = decode(data, size);
     return textures[asset] != NULL;
 }
 
 bool book_set_cover(const uint8_t *data, size_t size) {
-    picture_close(cover);
+    book_picture_close(cover);
     cover = decode(data, size);
     return cover != NULL;
 }
 
 bool book_use_cover(const uint8_t *pixels, int width, int height) {
-    picture_close(cover);
+    book_picture_close(cover);
     cover = NULL;
     if (pixels == NULL || width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) {
         return false;
     }
     plutovg_surface_t *copy = plutovg_surface_create(width, height);
     const size_t row = (size_t)width * 4U;
-    for (int y = 0; copy != NULL && y < height; y++) {
-        memcpy(&plutovg_surface_get_data(copy)[(size_t)y * (size_t)plutovg_surface_get_stride(copy)], &pixels[(size_t)y * row], row);
+    for (size_t y = 0U; copy != NULL && y < (size_t)height; y++) {
+        memcpy(&plutovg_surface_get_data(copy)[y * (size_t)plutovg_surface_get_stride(copy)], &pixels[y * row], row);
     }
-    cover = picture_open(copy);
+    cover = book_picture_open(copy);
     return cover != NULL;
 }
 
-const font *asset_font(book_asset asset) { return fonts[asset]; }
+const font *book_asset_font(book_asset asset) { return fonts[asset]; }
 
-const picture *asset_picture(book_asset asset) { return textures[asset]; }
+const picture *book_asset_picture(book_asset asset) { return textures[asset]; }
 
-const picture *cover_picture(void) { return cover; }
+const picture *book_cover_picture(void) { return cover; }
 
-bool is_ready(const book_info *book) {
+bool book_is_ready(const book_info *book) {
     bool ok = book != NULL && book->id != NULL && book->title != NULL && book->text != NULL;
     for (int i = 0; i < (int)BOOK_ASSET_COUNT; i++) {
         ok = ok && (i < (int)FONTS ? fonts[i] != NULL : textures[i] != NULL);

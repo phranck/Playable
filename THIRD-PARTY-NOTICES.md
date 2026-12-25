@@ -101,6 +101,17 @@ The Courier Prime Project Authors · SIL Open Font License 1.1
 [Noto Sans SC and Noto Sans KR](https://github.com/notofonts/noto-cjk)
 Adobe · SIL Open Font License 1.1
 
+## Full licence texts of the books
+
+The complete texts lie in [`App/Shared/Books/Sources/LWBooks/Resources/Licenses`](App/Shared/Books/Sources/LWBooks/Resources/Licenses) and ship inside the app, in `Resources/Licenses` of `Books_LWBooks.bundle`:
+
+- [`OFL.txt`](App/Shared/Books/Sources/LWBooks/Resources/Licenses/OFL.txt): the SIL Open Font License with the copyright line of every font of the books
+- [`PlutoVG.txt`](App/Shared/Books/Sources/LWBooks/Resources/Licenses/PlutoVG.txt): the MIT License of PlutoVG
+- [`FreeType.txt`](App/Shared/Books/Sources/LWBooks/Resources/Licenses/FreeType.txt): the FreeType Project License
+- [`stb.txt`](App/Shared/Books/Sources/LWBooks/Resources/Licenses/stb.txt): the licence of stb
+
+The textures of the books, which are the marbled paper, the worn edges and the rubbed color, are our own work. `App/Shared/Books/Textures/build.py` draws them with fixed seeds.
+
 ## What is pinned and does not ship
 
 `Package.resolved` pins more than the app contains, because resolving a package fetches it whether or not a product links it. Starscream, Bolts-Swift and swift-asn1 are pinned and reach no build of Playable for the Mac: the first two belong to the Parse LiveQuery product, which this app does not link, and the third to parts of swift-crypto that the Apple platforms replace with CryptoKit. The built application carries `Bolts.o`, `ParseCore.o`, `CAirplayKit.o`, `AirplayKitSender.o`, `AirplayKitDevices.o`, `Crypto.o` and `BigInt.o`, which is the list above. The package `App/Shared/Books` in this repository adds `LWBooks.o`, `Books.o` and `PlutoVG.o`. PlutoVG brings the parts of FreeType and stb it is built from. Portions of this software are copyright © 2006 The FreeType Project (https://freetype.org). All rights reserved.

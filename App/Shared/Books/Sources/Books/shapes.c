@@ -83,8 +83,8 @@ static void stamp(plutovg_canvas_t *v, book_rect r) {
     plutovg_canvas_close_path(v);
 }
 
-void shape_path(target *t, shape k, book_rect r, float radius, float grow) {
-    const book_rect o = grown(r, grow);
+void book_shape_path(target *t, shape k, book_rect r, float radius, float grow) {
+    const book_rect o = book_grown(r, grow);
     if (k == BOX) {
         const float round = radius > 0.0F ? fminf(radius, fminf(r.w, r.h) / 2.0F) + grow : 0.0F;
         plutovg_canvas_round_rect(t->canvas, o.x, o.y, o.w, o.h, round, round);

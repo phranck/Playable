@@ -66,6 +66,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) book_layout layout;
 /// The buttons from left to right. The first one is filled with the color of the lettering.
 @property (nonatomic, readonly) NSArray<LWBookButton *> *buttons;
+/// Whether the buttons lie within `layout.actions`. If not, the row runs over the right edge of that room, and shorter titles,
+/// fewer buttons or a larger front are needed.
+@property (nonatomic, readonly) BOOL buttonsFit;
 @end
 
 /// Paints books away from the main thread, one after the other, and delivers finished pictures.

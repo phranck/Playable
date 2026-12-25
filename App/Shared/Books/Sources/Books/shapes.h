@@ -22,6 +22,6 @@ typedef enum {
 } shape;
 
 /** Adds an outline to the current path, larger than the rectangle on all sides by a distance. */
-void shape_path(target *t, shape k, book_rect r, float radius, float grow);
+void book_shape_path(target *t, shape k, book_rect r, float radius, float grow);
 
 #endif
