@@ -15,8 +15,6 @@ static const double kMoments = 120;
 static const CGFloat kEdgeWidth = 30, kEdgeStrength = 0.68, kEdgeWay = 24;
 /// The shadow of the rail on the wall.
 static const CGFloat kRailShadowWidth = 14, kRailShadowStrength = 0.4;
-/// The floor together with the shadow above it, in points.
-static const CGFloat kFloorHeight = 7, kFloorShadow = 3;
 static const NSTimeInterval kShadeFade = 0.3, kAppearanceTime = 0.5;
 /// How far one notch of a mouse wheel scrolls, in points.
 static const CGFloat kWheelStep = 40;
@@ -157,7 +155,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
         [self glide:self->_edgeBehind from:seenBehind animated:isAnimated];
         [self glide:self->_railShadow from:seenShadow animated:isAnimated];
         // As wide as anything the row can be scrolled or glide to.
-        self->_floor.frame = CGRectMake(0, bottom - kFloorShadow, 3 * NSWidth(self.bounds) + row.overflow, kFloorHeight + kFloorShadow);
+        self->_floor.frame = [LWShelfPictures frameOfFloorBelow:bottom width:3 * NSWidth(self.bounds) + row.overflow];
 
         let index = isNew ? [order indexOfObject:shown] : NSNotFound;
         let scroll = MIN(self.scroll, row.overflow);

@@ -95,6 +95,15 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
 + (id)floorWithScale:(CGFloat)scale;
 
 /**
+ Tells where the picture of the floor belongs.
+
+ @param bottom The lower edge of the books, in points.
+ @param width  The width of the floor.
+ @return The place of the picture together with its shadow.
+ */
++ (CGRect)frameOfFloorBelow:(CGFloat)bottom width:(CGFloat)width;
+
+/**
  A shadow that runs out from left to right.
 
  @param width    Its width in points.

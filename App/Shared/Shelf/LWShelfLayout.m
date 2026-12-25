@@ -8,9 +8,9 @@
 
 const CGFloat LWShelfSpineWidth = 58;
 const CGFloat LWShelfPlayerWidth = 104;
+const CGFloat LWShelfFloorHeight = 7;
 
 static const CGFloat kRailWidth = 20;
-static const CGFloat kFloorHeight = 7;
 /// How much of the wall shows above the books.
 static const CGFloat kOpenTop = 6;
 static const CGFloat kFrontWidth = 580;
@@ -90,9 +90,7 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     _player = CGRectMake(size.width - playerWidth, 0, playerWidth, size.height);
     _rightRail = CGRectMake(CGRectGetMinX(_player) - rightRailWidth, 0, rightRailWidth, size.height);
     _shelf = CGRectMake(CGRectGetMaxX(_leftRail), 0, CGRectGetMinX(_rightRail) - CGRectGetMaxX(_leftRail), size.height);
-    _floor = CGRectMake(_shelf.origin.x, size.height - kFloorHeight, _shelf.size.width, kFloorHeight);
-
-    _books = CGRectMake(_shelf.origin.x, kOpenTop, _shelf.size.width, _height - kOpenTop - kFloorHeight);
+    _books = CGRectMake(_shelf.origin.x, kOpenTop, _shelf.size.width, _height - kOpenTop - LWShelfFloorHeight);
 
     return self;
 }
