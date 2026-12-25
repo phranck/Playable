@@ -1,0 +1,63 @@
+//
+//  LWCoverColors.h
+//  The arithmetic behind the two colors of a book.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ The two colors of a book, both sRGB as `0xRRGGBB`.
+
+ Every pair from the functions below has a contrast of at least `LWCoverColorsMinimumContrast`.
+ */
+typedef struct {
+    /// The color of the binding, from `0x000000` to `0xFFFFFF`.
+    uint32_t ground;
+    /// The color of the lettering, either white or a very dark shade of `ground`.
+    uint32_t ink;
+} LWCoverColors;
+
+/// The lowest contrast between lettering and ground, as WCAG 2 asks of text.
+FOUNDATION_EXPORT const double LWCoverColorsMinimumContrast;
+
+/**
+ Takes the colors of a book from the pixels of its cover.
+
+ The pixels are gathered into five colors in OKLab. The largest becomes the ground. Near-white and
+ near-black count only where they fill at least 70 % or no other color reaches 12 %. Otherwise the ground is
+ the color that stands out most by area and colorfulness together.
+
+ The function keeps no state. It may run on any thread, and the same pixels always give the same colors.
+
+ @param pixels Red, green, blue and alpha, eight bits each in sRGB, multiplied by alpha.
+ @param count  The number of pixels, at least `0`.
+ @param colors Receives the colors. Unchanged where the answer is `NO`.
+ @return `NO` where no pixel is at least half opaque, so there is nothing to take a color from.
+ */
+FOUNDATION_EXPORT BOOL LWCoverColorsFromPixels(const uint8_t *pixels, size_t count, LWCoverColors *colors);
+
+/**
+ Derives the colors of a book without a cover from its name.
+
+ Only the hue follows from the name, so all of these books are equally light and equally muted. A name gives
+ the same colors on every launch and every device, however its accents are encoded.
+
+ @param name The name of the podcast. An empty name has a color as well.
+ @return The colors.
+ */
+FOUNDATION_EXPORT LWCoverColors LWCoverColorsFromName(NSString *name);
+
+/**
+ The contrast between two colors after WCAG 2.
+
+ @param first  One color, sRGB as `0xRRGGBB`.
+ @param second The other color. The order makes no difference.
+ @return From `1` for equal colors to `21` for black and white.
+ */
+FOUNDATION_EXPORT double LWCoverColorsContrast(uint32_t first, uint32_t second);
+
+NS_ASSUME_NONNULL_END
