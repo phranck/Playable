@@ -41,6 +41,9 @@ FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 /// The podcast that is pulled out, or `nil`.
 @property (nonatomic, readonly, nullable) LWShelfPodcast *openBook;
 
+/// The page the open podcast was opened from, which closing leads back to. `LWShelfPageNone` for one from the shelf.
+@property (nonatomic, readonly) LWShelfPage pageBehind;
+
 /**
  The podcasts offered to a listener who has none yet, or `nil` once that is over.
 
@@ -70,7 +73,7 @@ FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 /**
  Opens a sheet in place of whatever is open, or closes it where it is open already.
 
- @param page The sheet. `LWShelfPageNone` closes whatever is open.
+ @param page The sheet. `LWShelfPageNone` closes whatever is open, also the page behind a podcast.
  */
 - (void)togglePage:(LWShelfPage)page;
 
@@ -84,7 +87,14 @@ FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 - (void)toggleBook:(NSString *)identifier;
 
 /**
- Closes exactly one level, as Escape does.
+ Does the same out of the open page, and remembers that page. Anything else that opens forgets it.
+
+ @param identifier The permanent ID of the podcast. An unknown one changes nothing.
+ */
+- (void)openBookFromPage:(NSString *)identifier;
+
+/**
+ Closes exactly one level, as Escape does. Below a podcast lies the page it was opened from.
 
  @return `NO` where nothing was open.
  */
