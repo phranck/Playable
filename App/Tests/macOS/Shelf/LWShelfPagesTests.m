@@ -360,11 +360,16 @@
                              context:nil characters:key charactersIgnoringModifiers:key isARepeat:NO keyCode:0];
 }
 
+/// Without a motion the search is there at once and the next letter meets its field, otherwise it still glides open.
 - (void)testASpaceWhilstTheSearchOpensIsKept {
-    [self openWithSubscriptions:3 others:0 page:LWShelfPageNone];
-    for (NSString *key in @[@"a", @" ", @"b"]) [self.stage.shelf keyDown:[self keyEvent:key]];
-    [self.stage wait:0.5];
-    XCTAssertEqualObjects(((LWSearchSheet *)self.stage.sheet).field.stringValue, @"a b");
+    for (NSNumber *prefersNoMotion in @[@YES, @NO]) {
+        [self.stage close];
+        [self openWithSubscriptions:3 others:0 page:LWShelfPageNone];
+        self.stage.shelf.prefersNoMotion = prefersNoMotion.boolValue;
+        for (NSString *key in @[@"a", @" ", @"b"]) [self.stage.window.firstResponder keyDown:[self keyEvent:key]];
+        [self.stage wait:1];
+        XCTAssertEqualObjects(((LWSearchSheet *)self.stage.sheet).field.stringValue, @"a b", @"Without motion: %@", prefersNoMotion);
+    }
 }
 
 - (void)testHitsThatVanishLeaveAWord {
