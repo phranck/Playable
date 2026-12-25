@@ -7,7 +7,14 @@
 
 #import <XCTest/XCTest.h>
 #import <QuartzCore/QuartzCore.h>
+#import <mach/mach.h>
 #import <sys/resource.h>
+#import "LWAirPlaySpeakerSearch.h"
+#import "LWShelfInterface.h"
+#import "LWShelfPlayer.h"
+#import "LWShelfPlayerFixture.h"
+#import "LWShelfSettings.h"
+#import "LWShelfSound.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 
@@ -36,6 +43,54 @@ static double usedSeconds(void) {
     struct rusage usage;
     getrusage(RUSAGE_SELF, &usage);
     return usage.ru_utime.tv_sec + usage.ru_stime.tv_sec + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
+}
+
+/// The memory Activity Monitor shows for this process, in megabytes.
+static double usedMegabytes(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count);
+    return info.phys_footprint / 1e6;
+}
+
+/// The whole interface with stored data, from nothing to the first picture. Run it alone, so nothing is prepared yet.
+- (void)testTheInterfaceIsThereAtOnceAndStaysSmall {
+    let example = [LWShelfExample exampleWithSubscriptions:20 others:480];
+    let menu = NSApp.mainMenu;
+    let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
+    let before = usedMegabytes();
+
+    let start = CACurrentMediaTime();
+    let transport = LWQuietPlayer.new;
+    let player = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
+    let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
+    let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
+    let settings = [[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:LWUserManager.sharedManager];
+    LWShelfWindow *window = [[NSClassFromString(@"LWShelfStageWindow") alloc] initWithShelf:NSView.new autosaveName:@""];
+    window.animationBehavior = NSWindowAnimationBehaviorNone;
+    [window setValue:@YES forKey:@"pretendsToBeWatched"];
+    [window setFrame:NSMakeRect(-9000, 0, 1480, 900) display:NO];
+    let interface = [[LWShelfInterface alloc] initWithWindow:window source:example settings:settings player:player sound:sound defaults:defaults];
+    [interface show:nil];
+    [window displayIfNeeded];
+    [CATransaction flush];
+    let duration = CACurrentMediaTime() - start;
+
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:5]];
+    let used = usedSeconds(), rest = CACurrentMediaTime();
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:61]];
+    let percent = 100 * (usedSeconds() - used) / (CACurrentMediaTime() - rest);
+    let after = usedMegabytes();
+    [self note:[NSString stringWithFormat:@"interface: first picture %.0f ms, memory %.0f MB (test host alone %.0f MB), idle %.3f %%",
+                duration * 1000, after, before, percent]];
+    XCTAssertLessThan(duration, 0.5);
+    XCTAssertLessThan(after, 200);
+    XCTAssertLessThan(percent, 1);
+
+    [window orderOut:nil];
+    [window close];
+    NSApp.mainMenu = menu;
+    [NSUserDefaults.standardUserDefaults removePersistentDomainForName:self.className];
 }
 
 - (void)testAnUntouchedShelfNeedsAtMostOnePercent {

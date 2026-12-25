@@ -91,6 +91,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)keep:(NSString *)name;
 
+/// What a window shows, also outside of every screen.
++ (NSBitmapImageRep *)pictureOfWindow:(NSWindow *)window;
+
+/// Stores a picture like `keep:`.
++ (void)keepPicture:(NSBitmapImageRep *)picture named:(NSString *)name;
+
 /// Closes the window.
 - (void)close;
 

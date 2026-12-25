@@ -16,6 +16,7 @@
 #import "LWPodcastCard.h"
 #import "LWShareLink.h"
 #import "LWShelfCatalog.h"
+#import "LWShelfMenu.h"
 #import "LWShelfHotspot.h"
 #import "LWShelfPages.h"
 #import "LWShelfPlayerFixture.h"
@@ -137,7 +138,8 @@
     PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
         LWChannelFieldName: @"Evening Talk", LWChannelFieldState: state, LWChannelFieldIsEnabled: @YES,
         LWChannelFieldDescription: @"About the evening", LWChannelFieldCreator: @"Nina Berg", LWChannelFieldFollowerCount: @12,
-        LWChannelFieldWebsiteUrl: @"https://example.com/talk"
+        LWChannelFieldWebsiteUrl: @"https://example.com/talk", LWChannelFieldChatUrl: @"https://example.com/chat",
+        LWChannelFieldTwitterUsername: @"eveningtalk"
     }];
     object.objectId = identifier;
     return [LWChannel channelWithObject:object];
@@ -206,9 +208,22 @@
     XCTAssertEqualObjects(podcast.creator, @"Nina Berg");
     XCTAssertEqual(podcast.followers, 12);
     XCTAssertEqualObjects(podcast.website.absoluteString, @"https://example.com/talk");
+    XCTAssertEqualObjects(podcast.chat.absoluteString, @"https://example.com/chat");
+    XCTAssertEqualObjects(podcast.twitter.absoluteString, @"https://twitter.com/eveningtalk");
     XCTAssertTrue(podcast.isSubscribed);
     XCTAssertEqual(podcast.broadcast, LWShelfBroadcastNone);
     XCTAssertEqual(self.changes, 1);
+}
+
+- (void)testTheMenuLeadsToEveryPageAPodcastHas {
+    [self publish:@"a" state:@"offline"];
+    NSArray<NSString *> *pages = @[@"Website", @"Chat", @"Twitter"];
+    NSArray<NSString *> *(^offered)(LWShelfPodcast *) = ^(LWShelfPodcast *podcast) {
+        NSMenu *menu = [LWShelfMenu menuForPodcast:podcast source:self.source];
+        return [[menu.itemArray valueForKey:@"title"] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF IN %@", pages]];
+    };
+    XCTAssertEqualObjects(offered(self.source.podcasts.firstObject), pages);
+    XCTAssertEqualObjects(offered([[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"Without pages"]), @[]);
 }
 
 - (void)testEveryStateOfABroadcastIsKnown {

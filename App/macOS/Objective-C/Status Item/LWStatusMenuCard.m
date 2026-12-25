@@ -81,12 +81,8 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
 
 @interface LWStatusMenuCard ()
 @property (nonatomic, strong) NSStackView *contentStack;
-@property (nonatomic, strong) NSView *wash;
-
-// What the card is drawn in, behind everything else it holds. Glass from macOS 26, and the material a
-// popover carries before that. Kept as the plain type both share, because nothing here asks it
-// anything afterwards except to be the right size.
-@property (nonatomic, strong) NSView *backdrop;
+/// The glass behind everything else the card holds.
+@property (nonatomic, strong) NSGlassEffectView *backdrop;
 @property (nonatomic, strong) NSLayoutConstraint *topInsetConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *bottomInsetConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *leadingInsetConstraint;
@@ -100,15 +96,16 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
     card.translatesAutoresizingMaskIntoConstraints = NO;
 
     [card setupBackdrop];
-    [card setupWash];
     [card setupContentStack];
 
     return card;
 }
 
-// Whatever the running system draws a floating thing in, pinned behind everything else the card holds.
+// Glass is what the system draws its own floating things in, and it rounds itself, so nothing here shapes it.
 - (void)setupBackdrop {
-    let backdrop = [self.class makeBackdrop];
+    let backdrop = NSGlassEffectView.new;
+    backdrop.cornerRadius = kLWStatusMenuCardCornerRadius;
+    backdrop.style = NSGlassEffectViewStyleRegular;
     backdrop.translatesAutoresizingMaskIntoConstraints = NO;
     self.backdrop = backdrop;
     [self addSubview:backdrop];
@@ -121,88 +118,9 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
     ]];
 }
 
-+ (NSView *)makeBackdrop {
-    // Glass is what the system draws its own floating things in from macOS 26, and it rounds itself, so
-    // nothing here shapes it.
-    if (@available(macOS 26.0, *)) {
-        let glass = NSGlassEffectView.new;
-        glass.cornerRadius = kLWStatusMenuCardCornerRadius;
-        glass.style = NSGlassEffectViewStyleRegular;
-
-        return glass;
-    }
-
-
-    // Before that, the material a popover carries, which is what this is: something hanging off the menu
-    // bar over whatever happens to be behind it. Blended behind the window, because the window itself is
-    // transparent and the card is the only thing carrying material.
-    let effect = NSVisualEffectView.new;
-    effect.material = NSVisualEffectMaterialPopover;
-    effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    effect.state = NSVisualEffectStateActive;
-
-    // Shaped by a mask rather than by rounding its layer. A visual effect view draws its backdrop into
-    // layers of its own and takes the shape from this image; rounding the layer by hand puts a corner on
-    // what it composites into and leaves the backdrop flat, which is a grey rectangle rather than the
-    // desktop showing through.
-    effect.maskImage = [self roundedMaskOfRadius:kLWStatusMenuCardCornerRadius];
-
-    return effect;
-}
-
-// A rounded rectangle one point wider and taller than its two corners, stretched from the middle. The
-// caps have to name the whole of it, or a card of any other size would smear the corners along its
-// edges.
-+ (NSImage *)roundedMaskOfRadius:(CGFloat)radius {
-    let edgeLength = (radius * 2) + 1;
-
-    let mask = [NSImage imageWithSize:NSMakeSize(edgeLength, edgeLength) flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        [NSColor.blackColor setFill];
-        [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];
-
-        return YES;
-    }];
-
-    mask.capInsets = NSEdgeInsetsMake(radius, radius, radius, radius);
-    mask.resizingMode = NSImageResizingModeStretch;
-
-    return mask;
-}
-
-// Under what the card holds and over the material it carries, so a colour laid on here reads as the
-// card being in that colour rather than as a sheet in front of it.
-- (void)setupWash {
-    let wash = NSView.new;
-    wash.translatesAutoresizingMaskIntoConstraints = NO;
-    wash.wantsLayer = YES;
-    wash.layer.cornerRadius = kLWStatusMenuCardCornerRadius;
-    wash.layer.masksToBounds = YES;
-    self.wash = wash;
-    [self addSubview:wash];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [wash.topAnchor constraintEqualToAnchor:self.topAnchor],
-        [wash.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-        [wash.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-        [wash.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-    ]];
-}
-
 - (void)setWashColor:(NSColor *)washColor {
     _washColor = washColor;
-
-    // Glass takes a colour of its own and tints what shows through it, which is the thing a wash laid
-    // over the top can only imitate. Where the card is glass, the wash stays clear and the glass does it.
-    if (@available(macOS 26.0, *)) {
-        if ([self.backdrop isKindOfClass:NSGlassEffectView.class]) {
-            ((NSGlassEffectView *)self.backdrop).tintColor = washColor;
-            self.wash.layer.backgroundColor = NSColor.clearColor.CGColor;
-
-            return;
-        }
-    }
-
-    self.wash.layer.backgroundColor = (washColor ?: NSColor.clearColor).CGColor;
+    self.backdrop.tintColor = washColor;
 }
 
 - (void)setupContentStack {

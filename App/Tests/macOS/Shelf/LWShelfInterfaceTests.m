@@ -338,4 +338,26 @@
     XCTAssertTrue([[LWShelfWords factsOfPodcast:podcast now:now] containsString:@"vor 3 Tagen"]);
 }
 
+// MARK: - For the eye
+
+/// `TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWShelfInterfaceTests/testPictures` leaves them in the temporary folder of the test host.
+- (void)testPictures {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+
+    [self show];
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
+    [self.transport.lastStream arrive];
+    for (NSString *language in @[@"en", @"de"]) for (NSAppearanceName look in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
+        [self speak:language];
+        self.interface.window.appearance = [NSAppearance appearanceNamed:look];
+        for (NSNumber *page in @[@(LWShelfPageToday), @(LWShelfPageBrowse), @(LWShelfPageSettings)]) {
+            if (self.state.openPage != page.integerValue) [self.shelf togglePage:page.integerValue];
+            [self wait:1.5];
+            let picture = [LWShelfStage pictureOfWindow:self.interface.window];
+            [LWShelfStage keepPicture:picture named:[NSString stringWithFormat:@"interface-%@-%@-%@", page, language, look == NSAppearanceNameAqua ? @"light" : @"dark"]];
+        }
+        [self.shelf togglePage:LWShelfPageSettings];
+    }
+}
+
 @end

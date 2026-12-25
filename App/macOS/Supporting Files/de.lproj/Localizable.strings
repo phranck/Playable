@@ -248,6 +248,12 @@
 /* Shelf: entry in the menu of a spine */
 "Website" = "Website";
 
+/* Shelf: entry in the menu of a spine */
+"Chat" = "Chat";
+
+/* Shelf: entry in the menu of a spine */
+"Twitter" = "Twitter";
+
 /* Shelf: VoiceOver label of the round button on a live spine */
 "Listen to %@ live" = "%@ live hören";
 

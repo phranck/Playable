@@ -785,7 +785,6 @@
 				CFEED1272E0C53525AA8DF82 /* Design */,
 				52812CED314F4282514DD97B /* About */,
 				881A734808781527831469D3 /* Covers */,
-				BA63FEF8CB0015F755AA0000 /* Audio */,
 				203000000000000000000320 /* Announcements */,
 			);
 			path = Swift;
@@ -835,13 +834,6 @@
 			name = "OS X";
 			sourceTree = "<group>";
 		};
-		BA63FEF8CB0015F755AA0000 /* Audio */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = Audio;
-			sourceTree = "<group>";
-		};
 		CA11426F84B7C4751689BA6A /* libextobjc */ = {
 			isa = PBXGroup;
 			children = (
@@ -859,13 +851,6 @@
 				ECA6FA94ABD69D2BB4A2F6EE /* PlayableFont.swift */,
 			);
 			path = Design;
-			sourceTree = "<group>";
-		};
-		DDFA5CE5E9B2407FAE9266EF /* LWToolbarActionButton */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = LWToolbarActionButton;
 			sourceTree = "<group>";
 		};
 		FD1041A71E6F356E003EA6C9 /* Authentication */ = {
@@ -886,13 +871,6 @@
 			name = "Player Views";
 			sourceTree = "<group>";
 		};
-		FD3385221E6B750F007D0D74 /* Preferences */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = Preferences;
-			sourceTree = "<group>";
-		};
 		FD34550B21D676FB00014909 /* LWImageCache */ = {
 			isa = PBXGroup;
 			children = (
@@ -900,20 +878,6 @@
 				FD6C8A8921D6477D00EAF6DD /* LWImageCache.m */,
 			);
 			path = LWImageCache;
-			sourceTree = "<group>";
-		};
-		FD34550C21D6770900014909 /* LWNavigationController */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = LWNavigationController;
-			sourceTree = "<group>";
-		};
-		FD34551021D6771800014909 /* LWPreferencesWindowController */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = LWPreferencesWindowController;
 			sourceTree = "<group>";
 		};
 		FD634CCB1EF1EDA6006243A4 /* Fonts */ = {
@@ -928,10 +892,7 @@
 		FD6C8A8721D6476400EAF6DD /* Classes */ = {
 			isa = PBXGroup;
 			children = (
-				DDFA5CE5E9B2407FAE9266EF /* LWToolbarActionButton */,
 				FD34550B21D676FB00014909 /* LWImageCache */,
-				FD34550C21D6770900014909 /* LWNavigationController */,
-				FD34551021D6771800014909 /* LWPreferencesWindowController */,
 				1DB3894754739E0BADA8CEBE /* LWContentUnavailableView */,
 			);
 			path = Classes;
@@ -1158,10 +1119,8 @@
 				FDF642991E5CC4BD0005EA72 /* Application */,
 				FD1041A71E6F356E003EA6C9 /* Authentication */,
 				FDF6429A1E5CC4DA0005EA72 /* Categories */,
-				FDF642B11E5CCCF50005EA72 /* Channel Grid */,
 				FD6C8A8721D6476400EAF6DD /* Classes */,
 				FDE9F01E1E79E15500D27FF6 /* Player */,
-				FD3385221E6B750F007D0D74 /* Preferences */,
 				218000000000000000000004 /* Shelf */,
 				56479F034E9C012B81E45F9E /* Status Item */,
 			);
@@ -1229,13 +1188,6 @@
 				B8B3A371869209EA45A13803 /* OS X */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		FDF642B11E5CCCF50005EA72 /* Channel Grid */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = "Channel Grid";
 			sourceTree = "<group>";
 		};
 		203000000000000000000001 /* Announcements */ = {
@@ -1853,7 +1805,7 @@
 					"$(SRCROOT)/macOS/Objective-C/**",
 					"$(TARGET_TEMP_DIR)/../PlayableMac.build/DerivedSources",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableMacTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -1877,7 +1829,7 @@
 					"$(SRCROOT)/macOS/Objective-C/**",
 					"$(TARGET_TEMP_DIR)/../PlayableMac.build/DerivedSources",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = work.layered.tests.PlayableMacTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -1923,7 +1875,7 @@
 					"@executable_path/../Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -1999,7 +1951,7 @@
 					"@executable_path/../Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -2458,7 +2410,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).NotificationService";
@@ -2491,7 +2443,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PLAYABLE_IDENTIFIER).NotificationService";
 				PRODUCT_NAME = PlayableNotificationService;

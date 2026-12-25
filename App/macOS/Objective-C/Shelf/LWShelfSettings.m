@@ -179,7 +179,7 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
 }
 
 /**
- The one sound for both kinds of podcasts. The user defaults keep one for each kind, and the old window can make them differ.
+ The one sound for both kinds of podcasts. The user defaults keep one for each kind, and earlier versions could make them differ.
 
  @param arrange Called after the explanation has changed.
  @return The row. It shows only what is in use: the sound of every kind that is announced with one.
