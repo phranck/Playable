@@ -7,6 +7,8 @@
 NSNotificationName const LWPlaybackDidChangeNotification = @"LWPlaybackDidChangeNotification";
 NSNotificationName const LWPlaybackClockNotification = @"LWPlaybackClockNotification";
 
+const NSTimeInterval LWSkipBackTime = 15, LWSkipAheadTime = 30;
+
 // How often the playing time is reported. Twice a second is often enough that a clock counting seconds
 // never looks stuck, and seldom enough to be free.
 static const NSTimeInterval kPlayingTimeInterval = 0.5;
@@ -124,6 +126,8 @@ static const NSTimeInterval kEndTolerance = 1;
 
 /// The stream of the current episode, absent whilst a channel plays.
 - (LWEpisodeStream *)episodeStream { return self.currentEpisode ? (LWEpisodeStream *)self.stream : nil; }
+
+- (LWLibraryPodcast *)currentEpisodePodcast { return self.currentEpisode ? [self.library podcastWithID:self.currentEpisode.podcastID] : nil; }
 
 - (NSTimeInterval)position {
     if (!self.currentEpisode) return 0;

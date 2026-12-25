@@ -1,12 +1,15 @@
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@class LWChannel, LWEpisode, LWPodcastLibrary;
+@class LWChannel, LWEpisode, LWLibraryPodcast, LWPodcastLibrary;
 
 /// The session publishes completed transitions on the main queue with itself as the object.
 FOUNDATION_EXPORT NSNotificationName const LWPlaybackDidChangeNotification;
 /// Elapsed time advances separately so a clock tick never reloads a cover or refreshes a control.
 FOUNDATION_EXPORT NSNotificationName const LWPlaybackClockNotification;
+
+/// How far one step leads back or ahead in an episode, in seconds.
+FOUNDATION_EXPORT const NSTimeInterval LWSkipBackTime, LWSkipAheadTime;
 
 /// Ended retains a failed live channel until the application stops or retries it.
 typedef NS_ENUM(NSInteger, LWPlayerStatus) {
@@ -26,6 +29,8 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nullable, nonatomic, readonly) LWChannel *currentPodcast;
 /// What plays instead of a live channel, or `nil`. Never set together with `currentChannel`.
 @property (nullable, nonatomic, readonly) LWEpisode *currentEpisode;
+/// The podcast of the current episode, or `nil` where `library` does not know it.
+@property (nullable, nonatomic, readonly) LWLibraryPodcast *currentEpisodePodcast;
 /// Where the current episode is heard or will go on, in seconds. 0 without one.
 @property (nonatomic, readonly) NSTimeInterval position;
 /// How long the current episode is, in seconds. 0 without one and where nobody knows.
