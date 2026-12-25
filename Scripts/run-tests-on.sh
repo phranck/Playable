@@ -15,6 +15,8 @@
 
 set -euo pipefail
 
+# An error before the tests start says nothing about them, here or on the other Mac.
+trap 'exit 75' EXIT
 host=$1
 # shellcheck source=Scripts/watched-run.sh
 source "$(dirname "${BASH_SOURCE[0]}")/watched-run.sh"
@@ -22,6 +24,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/watched-run.sh"
 # What the other Mac does. Its input is an archive of `$1` bytes, and stays open for as long as somebody waits.
 read -r -d '' program <<'REMOTE' || true
 set -euo pipefail
+trap 'exit 75' EXIT
 folder=$HOME/Library/Caches/playable-tests
 exec 7< "$HOME/Library/Caches"
 lockf -s -t 0 7 || postpone 'the other Mac already tests Playable'
@@ -40,7 +43,6 @@ finish() {
     [[ -z $connection ]] || kill -- "-$connection" 2> /dev/null || true
     stop_job "$folder"
     rm -rf "$folder"
-    # Before the tests start, nothing can say anything about them.
     [[ -n $ready ]] || exit 75
     exit "$status"
 }
@@ -60,9 +62,9 @@ set +m
 
 IFS=+ read -r version _ < .xcode-version || true
 [[ ! -d /Applications/Xcode_$version.app ]] || export DEVELOPER_DIR=/Applications/Xcode_$version.app/Contents/Developer
-# Measured on a Mac mini M1 with 8 GB: two compilers at a time leave memory for its other work, and the slowest
-# timed test needs 85 percent of its limit.
+# Two compilers at a time leave memory for other work. The factor comes from measurements on a slower Mac.
 export CODE_SIGN_IDENTITY=- JOBS=2 TIME_FACTOR=1.5
+Scripts/check-xcode.sh
 ready=1
 run_job screen_problem nice -n 10 Scripts/run-tests.sh
 REMOTE
@@ -79,11 +81,21 @@ tar -rf "$archive" .build/tests/SourcePackages
 input=.build/input
 mkfifo "$input"
 { cat "$archive"; exec sleep 86400; } > "$input" &
-trap 'kill %1 2> /dev/null || true' EXIT
+connected=''
+# shellcheck disable=SC2329 # The trap calls it.
+finish() {
+    local status=$?
+    kill %1 2> /dev/null || true
+    [[ -n $connected ]] || exit 75
+    exit "$status"
+}
+trap finish EXIT
 trap 'exit 75' HUP INT TERM
 
 status=0
+size=$(($(wc -c < "$archive")))
+connected=1
 ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 "$host" \
-    "bash -c $(printf %q "$program") _ $(($(wc -c < "$archive")))" < "$input" || status=$?
+    "bash -c $(printf %q "$program") _ $size" < "$input" || status=$?
 [[ $status != 255 ]] || postpone 'the connection to the other Mac failed'
 exit "$status"

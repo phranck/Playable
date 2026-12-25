@@ -121,7 +121,7 @@ A pull request is tested the way it would be on `main`. This script merges it wi
 Scripts/check-pull-request.sh 123
 ```
 
-Code of one app starts only the tests of that app, and shared code starts both. Documents start none. If the Mac cannot give the tests a fair run, for example because its screen is locked, the script says so and ends with status 75. It then has to run again later.
+Code of one app starts only the tests of that app, and shared code starts both. Documents start none. If the Mac cannot give the tests a fair run, for example because its screen is locked, its Xcode is another one or the packages are missing, the script says so and ends with status 75. The same happens if a suite takes longer than 45 minutes. It then has to run again later. Building one of the apps once brings the packages.
 
 The tests of the Mac app can run on another Mac over SSH, so that this one stays free. It needs the same Xcode release and a user who is logged in at the screen. The iPhone tests always run on this Mac. `--here` runs all of them here:
 

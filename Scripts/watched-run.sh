@@ -33,9 +33,10 @@ require_space() {
 }
 
 # Run the command that follows `$1` in a process group of its own and return its status. `$1` is `screen_problem`, or
-# `:` for tests that need no screen. A failure during which it printed something returns 75.
+# `:` for tests that need no screen. A failure during which it printed something returns 75, and so do tests that have
+# not ended after 45 minutes, about seven times what they need. `stop_job` then has to end them.
 run_job() {
-    local watch=$1 problem='' status=0
+    local watch=$1 problem='' status=0 limit=${SUITE_LIMIT:-2700} start=$SECONDS
     shift
     # The tests must not inherit the lock, which is open as 7.
     set -m
@@ -43,6 +44,10 @@ run_job() {
     job=$!
     set +m
     while kill -0 "$job" 2> /dev/null; do
+        if ((SECONDS - start >= limit)); then
+            echo "The tests are ended, because they took longer than $limit seconds." >&2
+            return 75
+        fi
         [[ -n $problem ]] || problem=$("$watch")
         sleep 2
     done
