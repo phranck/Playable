@@ -24,6 +24,9 @@ typedef NS_ENUM(NSInteger, LWShelfPage) {
 /// The most podcasts the shelf chooses by itself. A guest stands there in addition.
 FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 
+/// Stands in `openEpisode` for the whole description of the podcast, which lies on the same sheet as an episode.
+FOUNDATION_EXPORT const int64_t LWShelfWholeText;
+
 /**
  The state of the shelf without any view.
 
@@ -40,6 +43,9 @@ FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 
 /// The podcast that is pulled out, or `nil`.
 @property (nonatomic, readonly, nullable) LWShelfPodcast *openBook;
+
+/// The number of the episode on the second sheet of the open podcast, `LWShelfWholeText`, or 0.
+@property (nonatomic, readonly) int64_t openEpisode;
 
 /**
  The podcasts offered to a listener who has none yet, or `nil` once that is over.
@@ -84,7 +90,22 @@ FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 - (void)toggleBook:(NSString *)identifier;
 
 /**
- Closes exactly one level, as Escape does.
+ Shows an episode of the open podcast on the second sheet, or takes the sheet away where it is there already.
+
+ @param number The number of the episode or `LWShelfWholeText`. 0 only takes the sheet away.
+ */
+- (void)toggleEpisode:(int64_t)number;
+
+/**
+ Pulls a podcast out, unless it is out already, together with one of its episodes.
+
+ @param number     The number of the episode.
+ @param identifier The permanent ID of the podcast. An unknown one changes nothing.
+ */
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier;
+
+/**
+ Closes exactly one level, as Escape does. The second sheet is one of its own.
 
  @return `NO` where nothing was open.
  */

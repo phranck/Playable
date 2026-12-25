@@ -264,4 +264,46 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     XCTAssertEqual(self.state.openPage, LWShelfPageToday);
 }
 
+// MARK: - The second sheet
+
+- (LWShelfState *)stateWithTwoPodcasts {
+    let state = LWShelfState.new;
+    let podcasts = [NSMutableArray<LWShelfPodcast *> new];
+    for (NSString *identifier in @[@"a", @"b"]) {
+        let podcast = [[LWShelfPodcast alloc] initWithIdentifier:identifier name:identifier];
+        podcast.subscribed = YES;
+        [podcasts addObject:podcast];
+    }
+    [state updatePodcasts:podcasts];
+    return state;
+}
+
+- (void)testAnEpisodeIsALevelOfItsOwn {
+    let state = self.stateWithTwoPodcasts;
+    [state toggleEpisode:7];
+    XCTAssertEqual(state.openEpisode, 0, @"Without a podcast there is no sheet.");
+    [state toggleBook:@"a"];
+    [state toggleEpisode:7];
+    [state toggleEpisode:8];
+    XCTAssertEqual(state.openEpisode, 8);
+    XCTAssertTrue([state closeOneLevel]);
+    XCTAssertEqual(state.openEpisode, 0);
+    XCTAssertEqualObjects(state.openBook.identifier, @"a");
+    XCTAssertTrue([state closeOneLevel]);
+    XCTAssertNil(state.openBook);
+    XCTAssertFalse([state closeOneLevel]);
+}
+
+- (void)testAnotherPodcastTakesTheEpisodeAway {
+    let state = self.stateWithTwoPodcasts;
+    [state openEpisode:7 ofPodcast:@"a"];
+    [state openEpisode:8 ofPodcast:@"a"];
+    XCTAssertEqualObjects(state.openBook.identifier, @"a");
+    XCTAssertEqual(state.openEpisode, 8);
+    [state toggleBook:@"b"];
+    XCTAssertEqual(state.openEpisode, 0);
+    [state openEpisode:9 ofPodcast:@"unknown"];
+    XCTAssertEqual(state.openEpisode, 0);
+}
+
 @end

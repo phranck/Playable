@@ -7,12 +7,14 @@
 #import "Macros.h"
 
 const NSUInteger LWShelfCapacity = 20;
+const int64_t LWShelfWholeText = -1;
 
 @interface LWShelfState ()
 @property (nonatomic, copy) NSArray<LWShelfPodcast *> *books;
 @property (nonatomic, copy) NSDictionary<NSString *, LWShelfPodcast *> *podcasts;
 @property (nonatomic) LWShelfPage openPage;
 @property (nonatomic, copy, nullable) NSString *openID;
+@property (nonatomic) int64_t openEpisode;
 /// The podcast that was opened last. Outside the shelf it is the guest.
 @property (nonatomic, copy, nullable) NSString *guestID;
 /// Podcasts whose broadcast ended since the last action, each with whether its book was wide.
@@ -33,6 +35,12 @@ const NSUInteger LWShelfCapacity = 20;
 
 - (LWShelfPodcast *)openBook {
     return self.openID ? self.podcasts[self.openID] : nil;
+}
+
+/// Whatever opens or closes a podcast takes the second sheet with it.
+- (void)setOpenID:(NSString *)openID {
+    _openID = [openID copy];
+    _openEpisode = 0;
 }
 
 - (BOOL)isWide:(LWShelfPodcast *)podcast {
@@ -123,7 +131,23 @@ const NSUInteger LWShelfCapacity = 20;
     [self releaseEndedBroadcasts];
 }
 
+- (void)toggleEpisode:(int64_t)number {
+    if (self.openID) self.openEpisode = number == self.openEpisode ? 0 : number;
+    [self releaseEndedBroadcasts];
+}
+
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier {
+    if (!self.podcasts[identifier]) return;
+
+    if (![identifier isEqualToString:self.openID]) [self toggleBook:identifier];
+    self.openEpisode = number;
+}
+
 - (BOOL)closeOneLevel {
+    if (self.openEpisode) {
+        [self toggleEpisode:0];
+        return YES;
+    }
     if (self.openPage == self.lowestPage && !self.openID) return NO;
 
     [self togglePage:LWShelfPageNone];
