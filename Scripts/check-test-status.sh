@@ -39,8 +39,8 @@ check_selection() {
     fi
 }
 
-# Documents and design files need no Mac, the code of one app only its own tests, and shared code or an unknown path both.
-check_selection '[]' README.md Documents/adr/0001-objective-c-appkit-core-animation.md Screenshots/hero.png \
+# Texts and design files need no Mac, the code of one app only its own tests, and shared code or an unknown path both.
+check_selection '[]' README.md ReleaseNotes/1.4.0.en.md Screenshots/hero.png \
     Catalog/bindings/assign.py 'Ressources/Podlive Icon/index.html' .github/workflows/bindings.yml
 check_selection '["mac"]' App/macOS/Swift/README.md App/Tests/macOS/FeedCoverTests.swift
 check_selection '["mac"]' THIRD-PARTY-NOTICES.md
