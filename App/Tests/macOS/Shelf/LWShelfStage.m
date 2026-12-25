@@ -195,6 +195,12 @@
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:duration]];
 }
 
+- (BOOL)waitFor:(BOOL (^)(void))condition {
+    let end = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (!condition() && end.timeIntervalSinceNow > 0) [self wait:0.01];
+    return condition();
+}
+
 - (NSBitmapImageRep *)picture { return [self.class pictureOfWindow:self.window]; }
 
 + (NSBitmapImageRep *)pictureOfWindow:(NSWindow *)window {

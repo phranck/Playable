@@ -30,11 +30,6 @@
 
 - (void)openWith:(NSUInteger)count { [self openWith:count size:CGSizeMake(1480, 900)]; }
 
-- (BOOL)waitFor:(BOOL (^)(void))condition {
-    for (NSUInteger i = 0; i < 300 && !condition(); i++) [self.stage wait:0.01];
-    return condition();
-}
-
 - (NSArray<LWBookSpineView *> *)leaning {
     return [self.stage.bookSpines filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(LWBookSpineView *spine, NSDictionary *bindings) { return spine.frameCenterRotation != 0; }]];
 }
@@ -120,22 +115,22 @@
     let spine = self.leaning.firstObject;
     let angle = spine.frameCenterRotation;
     [self.stage.shelf toggleBook:spine.podcast.identifier];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     let layer = spine.layer.presentationLayer ?: spine.layer;
     XCTAssertEqualWithAccuracy([[layer valueForKeyPath:@"transform.rotation.z"] doubleValue], 0, 0.0005);
     XCTAssertEqual(spine.frameCenterRotation, 0);
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.firstObject.isStanding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.firstObject.isStanding; }]);
 
     [self.stage.shelf toggleBook:spine.podcast.identifier];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
-    XCTAssertTrue([self waitFor:^BOOL{ return spine.frameCenterRotation == angle && !self.stage.shelf.isGliding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.frameCenterRotation == angle && !self.stage.shelf.isGliding; }]);
 }
 
 - (void)testALeaningBookStandsUprightOnAir {
     [self openWith:9];
     let spine = self.leaning.lastObject;
     [self change:spine.podcast.identifier with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return spine.isForward && spine.frameCenterRotation == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.isForward && spine.frameCenterRotation == 0; }]);
 }
 
 /// In every frame each book is seen where the motion model has it, and the row scrolls no faster than its glide, also where one is replaced by another.
@@ -197,7 +192,7 @@
     [self.stage wait:1];
     XCTAssertGreaterThan(row.overflow, 40);
     [row showBook:self.stage.bookSpines.lastObject.podcast.identifier animated:YES];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.seenScroll > 10; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.seenScroll > 10; }]);
     wheel = 10;
     [self scrollBy:10 at:NSMakePoint(CGRectGetMidX(row.room), 300)];
     [self.stage wait:0.8];
@@ -212,13 +207,13 @@
 - (void)testANewBookComesOutFromBehindItsNeighbors {
     [self openWith:9];
     [self change:@"p5" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p5"] && !self.stage.shelf.isGliding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![self.stage spineOf:@"p5"] && !self.stage.shelf.isGliding; }]);
     [self change:@"p5" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p5"].superview && self.stage.shelf.isGliding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p5"].superview && self.stage.shelf.isGliding; }]);
 
     let spine = [self.stage spineOf:@"p5"];
     for (LWBookSpineView *other in self.stage.bookSpines) if (other != spine) XCTAssertLessThan(spine.layer.zPosition, other.layer.zPosition);
-    XCTAssertTrue([self waitFor:^BOOL{ return !self.stage.shelf.isGliding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return !self.stage.shelf.isGliding; }]);
     XCTAssertGreaterThan(spine.layer.zPosition, [self.stage spineOf:@"p4"].layer.zPosition);
 }
 
@@ -227,7 +222,7 @@
     self.stage.shelf.prefersNoMotion = YES;
     let spine = self.leaning.firstObject;
     [self.stage.shelf toggleBook:spine.podcast.identifier];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     XCTAssertTrue(self.stage.booksOutside.firstObject.isStanding);
     for (LWBookSpineView *each in self.stage.bookSpines) for (NSString *key in @[@"way", @"turn"]) XCTAssertNil([each.layer animationForKey:key]);
     [self.stage.shelf toggleBook:spine.podcast.identifier];
@@ -258,7 +253,7 @@
     let middle = NSMakePoint(CGRectGetMidX(row.room), 300);
     [row showBook:self.stage.bookSpines.lastObject.podcast.identifier animated:YES];
     XCTAssertEqual(row.scroll, row.overflow);
-    XCTAssertTrue([self waitFor:^BOOL{ return self.seenScroll > 20; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.seenScroll > 20; }]);
     XCTAssertLessThan(self.seenScroll, row.overflow - 40);
 
     // The end of a gesture brings no way and does not stop the glide.
@@ -285,7 +280,7 @@
     [self.stage wait:0.1];
     let before = row.overflow;
     [self change:@"p11" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return row.overflow < before; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return row.overflow < before; }]);
     XCTAssertGreaterThan(row.overflow, 10);
 
     let seen = self.seenScroll;
@@ -386,7 +381,7 @@
     let row = self.stage.row;
     let identifier = self.stage.bookSpines[8].podcast.identifier;
     [self.stage.shelf toggleBook:identifier];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.firstObject.isStanding && !self.stage.shelf.isGliding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.firstObject.isStanding && !self.stage.shelf.isGliding; }]);
     let front = NSMidX(self.stage.booksOutside.firstObject.place), book = [row middleOfBook:identifier], before = row.scroll;
     [self scrollBy:before > 0 ? 20 : -20 at:NSMakePoint(CGRectGetMaxX(row.room) - 12, 300)];
     XCTAssertNotEqual(row.scroll, before);
@@ -398,7 +393,7 @@
     let row = self.stage.row;
     let last = self.stage.bookSpines.lastObject;
     [self.stage.shelf toggleBook:last.podcast.identifier];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.firstObject.isStanding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.firstObject.isStanding; }]);
     XCTAssertGreaterThan(row.scroll, 0);
     XCTAssertLessThanOrEqual(NSMaxX(last.place), CGRectGetMaxX(row.room) + 0.5);
 
