@@ -13,13 +13,13 @@
 #      Scripts/run-tests.sh LWAudioStreamTapTests/testTheTapSurvivesTwoThreadsDecidingAtOnce
 #
 #  The package that paints the books brings its own tests, which need no app.
-#  They run first, or alone for a filter that starts with LWBook. On GitHub the
-#  workflow runs them in a step of their own.
+#  They run first, or alone for a filter that starts with LWBook.
 #
-#  A Mac without a developer certificate, such as a GitHub runner, signs the
-#  test host ad hoc:
+#  A Mac without a developer certificate signs the test host ad hoc. JOBS limits
+#  how many files are compiled at once, and TIME_FACTOR widens the time limits
+#  of the tests on a slower Mac:
 #
-#      CODE_SIGN_IDENTITY=- Scripts/run-tests.sh
+#      CODE_SIGN_IDENTITY=- JOBS=2 TIME_FACTOR=2 Scripts/run-tests.sh
 #
 #  The notices check runs before all tests. It answers a question no test can, because what
 #  it reads is a file in another repository, and this script is the gate every
@@ -30,19 +30,49 @@
 
 set -euo pipefail
 
-# Pass all arguments to `xcodebuild` and show only diagnostics and test results.
-# Return its status even when the filter finds no matching line.
+# XCTest hands only variables with this prefix to the tests in an app, and removes it there.
+[[ -z ${TIME_FACTOR:-} ]] || export TEST_RUNNER_TIME_FACTOR=$TIME_FACTOR
+
+# Show only diagnostics and test results. With `tests` as `$1`, fail unless the outermost suite ended with at least
+# one test and no failure, because a host that exits early or runs nothing can still end with status 0.
+show_results() {
+    LC_ALL=C awk -v needed="$1" '
+        /error:|warning: .*Playable(Mac)?Tests|Test Case .*(failed|passed)|Executed [0-9]+ tests?,|TEST (SUCCEEDED|FAILED)/
+        /^Test Suite .(All|Selected) tests. (passed|failed)/ { outermost = 1; next }
+        outermost && /Executed [0-9]+ tests?,/ {
+            outermost = 0
+            ended = 1
+            if (!/Executed [1-9]/ || !/(with|and) 0 failures/) bad = 1
+        }
+        END {
+            if (needed == "tests" && (!ended || bad)) {
+                print "error: The tests did not end with a result of at least one test and no failure."
+                exit 1
+            }
+        }'
+}
+
+# Run the command that follows `$1` through this filter. Its own failure status goes first.
+run_filtered() {
+    local needed=$1 status
+    shift
+    "$@" 2>&1 | show_results "$needed" || {
+        status=("${PIPESTATUS[@]}")
+        ((status[0] == 0)) || return "${status[0]}"
+        return "${status[1]}"
+    }
+}
+
+# Pass all arguments to `xcodebuild`. Every action but a build has to run tests.
 run_xcodebuild() {
-    xcodebuild "$@" 2>&1 |
-        grep -E "error:|warning: .*Playable(Mac)?Tests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
-        return "${PIPESTATUS[0]}"
+    local needed=tests
+    [[ $1 != build-for-testing ]] || needed=''
+    run_filtered "$needed" xcodebuild "$@"
 }
 
 # Test the package of the books, which needs neither the app nor its sandbox, and the names it brings into the app.
 run_book_tests() {
-    swift test --package-path App/Shared/Books --scratch-path .build/books "$@" 2>&1 |
-        grep -E "error:|Test Case .*(failed|passed)|Executed [0-9]+ tests" ||
-        return "${PIPESTATUS[0]}"
+    run_filtered tests swift test --package-path App/Shared/Books --scratch-path .build/books ${JOBS:+--jobs "$JOBS"} "$@"
     Scripts/check-book-symbols.sh .build/books
 }
 
@@ -61,7 +91,7 @@ LWBook*)
     exit
     ;;
 "")
-    [[ -n ${GITHUB_ACTIONS:-} ]] || run_book_tests
+    run_book_tests
     ;;
 esac
 
@@ -82,6 +112,7 @@ build_arguments=(
     -destination "$destination"
     -derivedDataPath "$derived"
     -skipPackageUpdates -disableAutomaticPackageResolution
+    ${JOBS:+-jobs "$JOBS"}
     "PLAYABLE_IDENTIFIER=$host_id"
     CODE_SIGN_ENTITLEMENTS=
     ENABLE_APP_SANDBOX=YES
