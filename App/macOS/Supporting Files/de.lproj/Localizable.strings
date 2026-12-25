@@ -456,6 +456,9 @@
 /* Shelf: part of the sound page */
 "Where It Plays" = "Wo es läuft";
 
+/* Shelf: takes the sound back from all speakers */
+"Only This Mac" = "Nur dieser Mac";
+
 /* Shelf: part of the sound page */
 "Stop by Itself" = "Von selbst aufhören";
 

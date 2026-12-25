@@ -106,7 +106,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     NSTextField *_outputsTitle, *_endTitle, *_note;
     LWLevelControl *_level;
     NSArray<LWShelfOutputRow *> *_rows;
-    LWPillButton *_settings;
+    LWPillButton *_onlyHere, *_settings;
     LWChoiceControl *_end;
 }
 
@@ -130,6 +130,8 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     _level = [[LWLevelControl alloc] initWithName:NSLocalizedString(@"Volume", @"Sound page")];
     _level.change = ^(double level) { @strongify(self); self->_sound.level = (float)level; };
     _outputsTitle = [self.class partWithTitle:NSLocalizedString(@"Where It Plays", @"Sound page")];
+    _onlyHere = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Only This Mac", @"Sound page, takes the sound back from all speakers") height:LWPillHeight];
+    _onlyHere.action = ^{ @strongify(self); [self->_sound playOnlyHere]; };
     _note = [NSTextField wrappingLabelWithString:@""];
     _note.selectable = NO;
     _note.font = [NSFont systemFontOfSize:15];
@@ -150,7 +152,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
 
 /// Puts everything on the sheet in the order VoiceOver and the tabulator key follow.
 - (void)gather {
-    let views = [NSMutableArray<NSView *> arrayWithArray:@[_level, _outputsTitle]];
+    let views = [NSMutableArray<NSView *> arrayWithArray:@[_level, _outputsTitle, _onlyHere]];
     for (LWShelfOutputRow *row in _rows) [views addObjectsFromArray:row.views];
     [views addObjectsFromArray:@[_note, _settings, _endTitle, _end]];
     [self takeViews:views];
@@ -180,7 +182,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     for (LWShelfOutput *output in _sound.outputs) {
         var row = old[output.identifier];
         if (!row || (row.bar != nil) != output.isOn) row = [self rowFor:output];
-        row.bar.level = output.level;
+        [row.bar setLevel:output.level animated:_sound.takesKeptLevel];
         row.bar.enabled = !output.isBusy;
         row.off.enabled = _sound.canSwitchOff && !output.isBusy;
         row.silent.busy = output.isBusy;
@@ -189,7 +191,8 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
         [rows addObject:row];
     }
     _rows = rows;
-    _level.level = _sound.level;
+    [_level setLevel:_sound.level animated:_sound.takesKeptLevel];
+    _onlyHere.hidden = !_sound.canPlayOnlyHere;
     _note.stringValue = _sound.note ?: @"";
     _note.hidden = !_sound.note;
     _settings.hidden = !_sound.settingsHelp;
@@ -228,6 +231,8 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     _level.frame = NSMakeRect(LWPlayerPageMargin, y, width, LWLevelHeight);
     y = NSMaxY(_level.frame) + kPartTop;
     [_outputsTitle setFrameOrigin:NSMakePoint(LWPlayerPageMargin - 2, y)];
+    let onlyHere = _onlyHere.intrinsicContentSize.width;
+    _onlyHere.frame = NSMakeRect(LWPlayerPageMargin + width - onlyHere, NSMidY(_outputsTitle.frame) - LWPillHeight / 2, onlyHere, LWPillHeight);
     y = NSMaxY(_outputsTitle.frame) + kPartBottom;
 
     for (LWShelfOutputRow *row in _rows) {

@@ -36,6 +36,16 @@ FOUNDATION_EXPORT const CGFloat LWLevelHeight;
 /// The level from 0 to 1. Setting it calls nothing. Values outside are brought inside.
 @property (nonatomic) double level;
 
+/**
+ Changes the level and lets the filling glide there. With reduced motion it jumps.
+
+ The number and `level` are the new ones at once.
+
+ @param level    From 0 to 1. Values outside are brought inside.
+ @param animated Whether to glide.
+ */
+- (void)setLevel:(double)level animated:(BOOL)animated;
+
 /// Called each time somebody changes the level, during a drag again and again. Used instead of `action`.
 @property (nonatomic, copy, nullable) void (^change)(double level);
 

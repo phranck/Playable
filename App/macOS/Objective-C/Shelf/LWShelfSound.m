@@ -147,6 +147,20 @@ static const float kRounding = 0.04F;
     // This Mac goes on playing when the first speaker joins it.
     if (self.chosen.count == 0) _player.playsAlongSpeakers = YES;
 
+    [self switchTo:wanted busy:identifier];
+}
+
+- (BOOL)canPlayOnlyHere { return self.chosen.count > 0 && !_busyOutput; }
+
+- (void)playOnlyHere {
+    if (!self.canPlayOnlyHere) return;
+
+    _failure = nil;
+    [self switchTo:@[] busy:LWShelfThisMac];
+}
+
+/// Hands the sound to these speakers. The output that was pressed is busy until they answer.
+- (void)switchTo:(NSArray<LWAirPlayReceiver *> *)wanted busy:(NSString *)identifier {
     _busyOutput = identifier;
     [self publish];
     @weakify(self);
@@ -283,7 +297,12 @@ static const float kRounding = 0.04F;
     LWChannel *channel = note.userInfo[kUserInfoPlayingChannelKey];
     if (channel != _player.currentChannel || _defaults.volumeLevelPersistenceBehaviour != LWPlayerVolumeLevelPersistenceBehaviourPerChannel) return;
     // Whoever listens elsewhere keeps the volume of this moment.
-    if (_player.soundsHere) _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
+    if (!_player.soundsHere) return;
+
+    _takesKeptLevel = YES;
+    _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
+    [self follow];
+    _takesKeptLevel = NO;
 }
 
 @end

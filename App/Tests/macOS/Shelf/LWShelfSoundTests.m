@@ -123,6 +123,41 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertFalse(self.transport.playsAlongSpeakers);
 }
 
+- (void)testOnePressTakesTheSoundBackFromAllSpeakers {
+    [self findBoth];
+    XCTAssertFalse(self.sound.canPlayOnlyHere);
+    [self.sound playOnlyHere];
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    for (NSNumber *isWithMac in @[@YES, @NO]) {
+        [self.sound toggleOutput:@"kitchen"];
+        [self.sound toggleOutput:@"study"];
+        if (!isWithMac.boolValue) [self.sound toggleOutput:LWShelfThisMac];
+        self.sound.level = 0.3F;
+        XCTAssertTrue(self.sound.canPlayOnlyHere);
+        [self.sound playOnlyHere];
+        XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+        XCTAssertTrue(self.transport.soundsHere);
+        XCTAssertFalse(self.transport.playsAlongSpeakers);
+        XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.3, 0.001, @"It is as loud as before");
+        XCTAssertFalse(self.sound.canPlayOnlyHere);
+    }
+}
+
+- (void)testOnlyTheKeptVolumeOfAPodcastGlides {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
+    [self.defaults setPlayerVolume:0.6F forChannelId:@"b"];
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"a")];
+    let glides = [NSMutableArray<NSNumber *> new];
+    @weakify(self);
+    self.sound.didChange = ^{ @strongify(self); if (self.sound.takesKeptLevel) [glides addObject:@(self.sound.level)]; };
+    self.sound.level = 0.2F;
+    XCTAssertEqual(glides.count, 0U);
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"b")];
+    XCTAssertGreaterThan(glides.count, 0U);
+    XCTAssertEqualWithAccuracy(glides.firstObject.floatValue, 0.6, 0.001);
+    XCTAssertFalse(self.sound.takesKeptLevel);
+}
+
 - (void)testASpeakerInUseStaysWhenTheSearchEnds {
     [self findBoth];
     [self.sound toggleOutput:@"kitchen"];

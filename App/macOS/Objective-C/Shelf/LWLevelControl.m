@@ -10,18 +10,30 @@
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 #import "NSView+WindowDrag.h"
+#import <QuartzCore/QuartzCore.h>
 
 const CGFloat LWLevelHeight = 52;
 
 static const CGFloat kRadius = 16, kPadding = 18, kGap = 12;
 static const CGFloat kEmptyStrength = 0.06;
 static const double kStep = 0.05;
+/// The time in which the filling glides to another level, in seconds.
+static const NSTimeInterval kGlide = 0.42;
 /// What WCAG asks of lettering.
 static const double kLetteringContrast = 4.5;
+
+@interface LWLevelControl ()
+/// How far the filling reaches right now, on its way to `level`.
+@property (nonatomic) double shownLevel;
+@end
 
 @implementation LWLevelControl {
     NSString *_name;
     BOOL _isDragged;
+}
+
++ (id)defaultAnimationForKey:(NSAnimatablePropertyKey)key {
+    return [key isEqualToString:@"shownLevel"] ? CABasicAnimation.animation : [super defaultAnimationForKey:key];
 }
 
 - (instancetype)initWithName:(NSString *)name {
@@ -61,13 +73,28 @@ static const double kLetteringContrast = 4.5;
 
 - (NSInteger)percent { return lround(self.level * 100); }
 
-- (void)setLevel:(double)level {
+- (void)setLevel:(double)level { [self setLevel:level animated:NO]; }
+
+- (void)setShownLevel:(double)level {
+    _shownLevel = level;
+    self.needsDisplay = YES;
+}
+
+- (void)setLevel:(double)level animated:(BOOL)animated {
     // A comparison with NaN is false, so it ends at zero.
     let inside = level > 0 ? MIN(1, level) : 0;
     if (inside == _level) return;
 
+    let isUnderWay = self.shownLevel != _level;
     _level = inside;
-    self.needsDisplay = YES;
+    let glides = animated && self.window && !self.prefersNoMotion;
+    // Without a duration it ends a glide under way.
+    if (glides || isUnderWay) [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = glides ? kGlide : 0;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        self.animator.shownLevel = inside;
+    }];
+    if (!glides) self.shownLevel = inside;
     NSAccessibilityPostNotification(self, NSAccessibilityValueChangedNotification);
 }
 
@@ -140,7 +167,7 @@ static const double kLetteringContrast = 4.5;
     write(NSColor.shelfTextColor);
 
     // Where the filling reaches into the lettering, the letters change their color with it.
-    let filled = [self backingAlignedRect:NSMakeRect(0, 0, NSWidth(bounds) * self.level, NSHeight(bounds)) options:NSAlignAllEdgesNearest];
+    let filled = [self backingAlignedRect:NSMakeRect(0, 0, NSWidth(bounds) * self.shownLevel, NSHeight(bounds)) options:NSAlignAllEdgesNearest];
     [NSBezierPath clipRect:filled];
     let fill = [self.fillColor shelfColorStandingOutFrom:NSColor.shelfSheetColor];
     [fill setFill];

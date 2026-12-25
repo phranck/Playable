@@ -343,6 +343,31 @@ static const NSInteger kScale = 2;
     XCTAssertEqualObjects(changes, (@[@0.25, @0.5, @1, @0]));
 }
 
+- (void)testTheFillingGlidesWhilstTheLevelIsAlreadyThere {
+    let level = [self level];
+    level.level = 0.2;
+    double (^shown)(void) = ^{ return [[level valueForKey:@"shownLevel"] doubleValue]; };
+    XCTAssertEqual(shown(), 0.2);
+    [level setLevel:0.8 animated:YES];
+    XCTAssertEqual(level.level, 0.8);
+    XCTAssertEqualObjects(level.accessibilityValue, @80);
+    if (level.prefersNoMotion) return;
+    XCTAssertLessThan(shown(), 0.8);
+    var between = NO;
+    let end = [NSDate dateWithTimeIntervalSinceNow:3];
+    while (shown() < 0.8 && end.timeIntervalSinceNow > 0) {
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+        between = between || (shown() > 0.25 && shown() < 0.75);
+    }
+    XCTAssertTrue(between);
+    XCTAssertEqualWithAccuracy(shown(), 0.8, 0.0001);
+
+    [level setLevel:0.1 animated:YES];
+    level.level = 0.5;
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.6]];
+    XCTAssertEqual(shown(), 0.5, @"A hand on the bar ends the glide");
+}
+
 - (void)testKeyboardAndVoiceOverMoveTheLevelInEvenSteps {
     let level = [self level];
     level.level = 0.52;

@@ -57,6 +57,12 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 /// Whether an output may be switched off, which needs another one that is on.
 @property (nonatomic, readonly) BOOL canSwitchOff;
 
+/// Whether the sound goes to a speaker and can be taken back from all of them.
+@property (nonatomic, readonly) BOOL canPlayOnlyHere;
+
+/// Whether the volume changes right now because another podcast brings its own. Holds only during `didChange`.
+@property (nonatomic, readonly) BOOL takesKeptLevel;
+
 /// The volume of the loudest output. Setting it moves all of them and keeps their ratio.
 @property (nonatomic) float level;
 
@@ -89,6 +95,9 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
  @param identifier The output.
  */
 - (void)toggleOutput:(NSString *)identifier;
+
+/// Takes the sound back from all speakers to this Mac. Ignored whilst an output is being switched.
+- (void)playOnlyHere;
 
 @end
 

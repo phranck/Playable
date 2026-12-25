@@ -542,6 +542,27 @@ static uint32_t LWValueOf(NSColor *color) {
     XCTAssertTrue([self.view.soundPage.contents containsObject:bar]);
 }
 
+- (void)testAButtonTakesTheSoundBackWhilstASpeakerPlays {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche")]];
+    [self settle];
+    LWPillButton *(^button)(void) = ^LWPillButton * {
+        for (NSView *view in self.view.soundPage.contents) {
+            if (!view.isHidden && [view isKindOfClass:LWPillButton.class] && [((LWPillButton *)view).title isEqualToString:NSLocalizedString(@"Only This Mac", @"")]) return (LWPillButton *)view;
+        }
+        return nil;
+    };
+    XCTAssertNil(button());
+    [self.sound toggleOutput:@"kitchen"];
+    [self settle];
+    XCTAssertNotNil(button());
+    [self press:button()];
+    XCTAssertNil(button());
+    XCTAssertEqual(self.transport.airPlayReceivers.count, 0U);
+}
+
 /// A soft edge shows that the page goes on there.
 - (void)testAPageThatGoesOnShowsIt {
     [self open];
