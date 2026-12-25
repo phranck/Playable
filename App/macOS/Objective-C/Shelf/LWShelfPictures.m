@@ -111,12 +111,16 @@ static void PaintEnds(CGFloat width, CGFloat height) {
 }
 
 + (id)spineWithSize:(CGSize)size scale:(CGFloat)scale {
+    return [self spineWithSize:size color:NSColor.shelfSpineColor scale:scale];
+}
+
++ (id)spineWithSize:(CGSize)size color:(NSColor *)color scale:(CGFloat)scale {
     let isDark = self.isDark;
     let width = size.width, height = size.height;
 
     return Painted(size, scale, ^{
         [[NSBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, width, height) xRadius:kSpineRadius yRadius:kSpineRadius] addClip];
-        Fill(NSColor.shelfSpineColor, CGRectMake(0, 0, width, height));
+        Fill(color, CGRectMake(0, 0, width, height));
         Fill(Grain(), CGRectMake(0, 0, width, height));
 
         PaintLeftEdge(height, isDark);

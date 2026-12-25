@@ -17,6 +17,15 @@ static NSColor *Pair(uint32_t light, uint32_t dark) {
 @implementation NSColor (Shelf)
 
 + (NSColor *)shelfTextColor { return Pair(0x15181c, 0xeef1f2); }
++ (NSColor *)shelfSecondaryTextColor {
+    let text = self.shelfTextColor;
+    return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        let isStrong = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
+        __block NSColor *color;
+        [appearance performAsCurrentDrawingAppearance:^{ color = [NSColor colorWithCGColor:text.CGColor]; }];
+        return [color colorWithAlphaComponent:isStrong ? 1 : 0.69];
+    }];
+}
 + (NSColor *)shelfPaperColor { return Pair(0xffffff, 0x15181b); }
 + (NSColor *)shelfSheetColor { return Pair(0xf8f9fa, 0x1b1f23); }
 + (NSColor *)shelfSpineColor { return Pair(0xdfe4e7, 0x2b3136); }
@@ -28,6 +37,8 @@ static NSColor *Pair(uint32_t light, uint32_t dark) {
 + (NSColor *)shelfFloorColor { return Pair(0xf1efe9, 0xc1bfba); }
 + (NSColor *)shelfFloorEdgeColor { return Pair(0xc9c6bd, 0xa19e97); }
 + (NSColor *)shelfFocusColor { return [self colorWithShelfValue:0x2b7cff]; }
+
++ (NSColor *)colorWithShelfLight:(uint32_t)light dark:(uint32_t)dark { return Pair(light, dark); }
 
 + (NSColor *)colorWithShelfValue:(uint32_t)value {
     return [NSColor colorWithSRGBRed:((value >> 16) & 255) / 255.0

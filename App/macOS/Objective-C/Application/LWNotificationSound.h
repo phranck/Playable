@@ -8,8 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  One of the sounds Playable plays when a podcast goes live, and the means of choosing between them.
 
- The choice is built and kept, but it is not offered: the row that shows it in the Audio settings is
- commented out, because macOS cannot carry it through. The system has a single alert sound for every
+ The settings of the shelf offer the choice. The Audio settings of the old interface do not: their row is
+ commented out, because macOS cannot carry the choice through whilst Playable does not run. The system has a single alert sound for every
  notification on the machine and ignores the sound a push names, which was measured in each place
  `UNNotificationSound` documents and in each supported format. The notification service extension can
  only choose between that alert sound and silence. Issue #16 holds the measurements.

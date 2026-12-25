@@ -57,6 +57,16 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
 @property (class, nonatomic, readonly) NSColor *grain;
 
 /**
+ The ground of a spine in a color of its own.
+
+ @param size  The size of the spine in points.
+ @param color Its color.
+ @param scale Pixels per point.
+ @return The picture.
+ */
++ (id)spineWithSize:(CGSize)size color:(NSColor *)color scale:(CGFloat)scale;
+
+/**
  A perforated rail of aluminum.
 
  @param height Its height in points.
