@@ -393,14 +393,14 @@ static CGPoint Corner(LWShelfPose pose, CGFloat height) {
     if (self.didScroll) self.didScroll(isAnimated);
 }
 
-/// A trackpad scrolls sideways, and so does a wheel that only knows up and down.
+/// A trackpad scrolls sideways, and so does a wheel, whichever way it turns. A wheel tells of notches and not of points.
 - (void)scrollWheel:(NSEvent *)event {
     if (self.overflow <= 0) {
         [super scrollWheel:event];
         return;
     }
-    let isWheel = !event.hasPreciseScrollingDeltas && event.scrollingDeltaX == 0;
-    let way = isWheel ? event.scrollingDeltaY * kWheelStep : event.scrollingDeltaX;
+    let isWheel = !event.hasPreciseScrollingDeltas;
+    let way = isWheel ? (event.scrollingDeltaX ?: event.scrollingDeltaY) * kWheelStep : event.scrollingDeltaX;
     // The end of a gesture brings no way, and a glide goes on.
     if (way == 0) return;
 

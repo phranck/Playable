@@ -262,6 +262,18 @@
     XCTAssertEqualWithAccuracy(self.seenScroll, row.scroll, 0.01);
 }
 
+/// A wheel without fine steps tells of notches and not of points, whichever way it turns.
+- (void)testANotchOfAWheelScrollsAWholeStep {
+    [self openWith:20 size:CGSizeMake(1080, 680)];
+    let row = self.stage.row;
+    let middle = NSMakePoint(CGRectGetMidX(row.room), 300);
+    [self scroll:kCGScrollEventUnitLine down:-1 sideways:0 at:middle];
+    let step = row.scroll;
+    XCTAssertGreaterThanOrEqual(step, 4);
+    [self scroll:kCGScrollEventUnitLine down:0 sideways:-1 at:middle];
+    XCTAssertEqualWithAccuracy(row.scroll, 2 * step, 0.5);
+}
+
 - (void)testARowThatDoesNotFitScrollsSideways {
     [self openWith:20 size:CGSizeMake(1080, 680)];
     let row = self.stage.row;
