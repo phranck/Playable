@@ -7,6 +7,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 #import <XCTest/XCTest.h>
+#import "LWAppLanguage.h"
 #import "LWBrowseSheet.h"
 #import "LWChoiceControl.h"
 #import "LWConstants.h"
@@ -36,12 +37,15 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
 - (void)tearDown {
     [self.stage close];
     self.stage = nil;
+    [LWAppLanguage useLanguages:@[NSBundle.mainBundle.preferredLocalizations.firstObject] inBundle:NSBundle.mainBundle];
 }
 
-- (void)openWithSubscriptions:(NSUInteger)count others:(NSUInteger)others width:(CGFloat)width {
+- (void)openWithSubscriptions:(NSUInteger)count others:(NSUInteger)others width:(CGFloat)width { [self openWithSubscriptions:count others:others width:width dark:NO]; }
+
+- (void)openWithSubscriptions:(NSUInteger)count others:(NSUInteger)others width:(CGFloat)width dark:(BOOL)isDark {
     let example = [LWShelfExample exampleWithSubscriptions:count others:others];
     example.obeys = YES;
-    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(width, width > 1100 ? 900 : 680) example:example dark:NO];
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(width, width > 1100 ? 900 : 680) example:example dark:isDark];
     self.stage.shelf.prefersNoMotion = YES;
     [self.stage.shelf togglePage:LWShelfPageBrowse];
     [self.stage wait:0.5];
@@ -137,6 +141,19 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
         XCTAssertEqualWithAccuracy(columns * NSWidth(first) + (columns - 1) * gap, room, 0.01, @"Every gap is the same");
         XCTAssertGreaterThan((columns + 1) * 160 + columns * gap, room, @"Another column would not fit");
         [self tearDown];
+    }
+}
+
+- (void)testAWiderWindowAsksForSharperCovers {
+    [self openWithSubscriptions:3 others:40 width:1080];
+    [self show:kGrid];
+    [self.stage wait:0.5];
+    let edge = NSWidth(self.cells.firstObject.cover.frame);
+    [self.stage.window setContentSize:NSMakeSize(1480, 900)];
+    [self.stage wait:0.5];
+    XCTAssertGreaterThan(NSWidth(self.cells.firstObject.cover.frame), edge);
+    for (LWPodcastCell *cell in self.cells) {
+        XCTAssertEqualObjects(self.stage.example.coverEdges[cell.podcast.identifier], @(NSWidth(cell.cover.frame)), @"%@", cell.podcast.name);
     }
 }
 
@@ -257,6 +274,24 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
             XCTAssertLessThanOrEqual(animation.duration, 0.3);
             XCTAssertTrue(animation.isRemovedOnCompletion);
         }
+    }
+}
+
+// MARK: - For the eye
+
+/// `TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWBrowseSheetTests/testPictures`
+- (void)testPictures {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+
+    for (NSString *language in @[@"en", @"de"]) for (NSNumber *width in @[@1480, @1080]) for (NSNumber *isDark in @[@NO, @YES]) {
+        [LWAppLanguage useLanguages:@[language] inBundle:NSBundle.mainBundle];
+        [self openWithSubscriptions:12 others:60 width:width.doubleValue dark:isDark.boolValue];
+        for (NSNumber *view in @[@(kList), @(kGrid)]) {
+            [self show:view.integerValue];
+            [self.stage wait:0.8];
+            [self.stage keep:[NSString stringWithFormat:@"browse-%@-%@-%@-%@", view.integerValue == kGrid ? @"grid" : @"list", width, language, isDark.boolValue ? @"dark" : @"light"]];
+        }
+        [self tearDown];
     }
 }
 

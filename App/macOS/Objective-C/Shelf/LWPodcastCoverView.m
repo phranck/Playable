@@ -30,6 +30,8 @@ static const NSTimeInterval kStay = 0.12;
     NSUInteger _turn;
     BOOL _isRaised, _isWaiting;
     CGFloat _radius;
+    /// The edge the cover was last asked for. A larger one needs a sharper picture.
+    CGFloat _askedEdge;
 }
 
 - (instancetype)initWithEdge:(CGFloat)edge radius:(CGFloat)radius {
@@ -79,10 +81,11 @@ static const NSTimeInterval kStay = 0.12;
 
 - (void)showPodcast:(LWShelfPodcast *)podcast source:(id<LWShelfSource>)source {
     let isSame = [podcast.identifier isEqualToString:_identifier] && [podcast.name isEqualToString:_name];
-    if (isSame && (_picture || _isWaiting || CACurrentMediaTime() - _asked < kPatience)) return;
+    if (isSame && NSWidth(self.frame) <= _askedEdge && (_picture || _isWaiting || CACurrentMediaTime() - _asked < kPatience)) return;
 
     _identifier = podcast.identifier;
     _name = podcast.name;
+    _askedEdge = NSWidth(self.frame);
     // A cover in memory is there at once, without the letter and without dissolving.
     let known = [source knownCoverOfPodcast:_identifier drawnAt:NSWidth(self.frame)];
     if (known) {

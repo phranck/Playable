@@ -116,6 +116,8 @@
         [self scrollToIndex:top];
     }
     [_shown enumerateKeysAndObjectsUsingBlock:^(NSNumber *index, LWPodcastCell *cell, BOOL *stop) { cell.frame = [self frameOf:index.unsignedIntegerValue]; }];
+    // Larger covers are asked for again.
+    if (_size.height != height) [self refresh];
     [self fill];
 }
 

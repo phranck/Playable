@@ -10,6 +10,7 @@
 
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWAppLanguage.h"
+#import "LWBrowseSheet.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
 #import "LWSettingsView.h"
@@ -352,6 +353,20 @@
             XCTAssertFalse([own containsObject:from[key]], @"%@ stayed English", from[key]);
         }
     }
+}
+
+- (void)testTheGridInBrowseSurvivesAnotherLanguage {
+    [self speak:@"en"];
+    [self show];
+    [self.shelf togglePage:LWShelfPageBrowse];
+    [self wait:0.3];
+    XCTAssertTrue([self press:@"Grid" in:self.shelf]);
+    [self speak:@"de"];
+    [self wait:0.3];
+    XCTAssertTrue(((LWBrowseSheet *)self.shelf.openContent).showsGrid);
+    let texts = [self.everyText componentsSeparatedByString:@"\n"];
+    XCTAssertTrue([texts containsObject:@"Liste"] && [texts containsObject:@"Raster"]);
+    XCTAssertFalse([texts containsObject:@"List"] || [texts containsObject:@"Grid"]);
 }
 
 - (void)testThePageAboutPlayableFollowsTheLanguage {

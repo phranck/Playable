@@ -54,6 +54,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// How often the cover of each podcast was asked for.
 @property (nonatomic, readonly) NSCountedSet<NSString *> *coverRequests;
 
+/// For which edge the cover of each podcast was last asked for.
+@property (nonatomic, readonly) NSMutableDictionary<NSString *, NSNumber *> *coverEdges;
+
 /// Tells the shelf that something is different.
 - (void)announceChange;
 

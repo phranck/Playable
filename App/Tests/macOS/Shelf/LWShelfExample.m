@@ -67,6 +67,7 @@
     _requests = NSMutableArray.new;
     _toggledIDs = NSMutableSet.new;
     _covers = NSMutableDictionary.new;
+    _coverEdges = NSMutableDictionary.new;
     _watchers = NSMutableDictionary.new;
     _podcasts = @[];
     _digits = NSMutableDictionary.new;
@@ -137,10 +138,14 @@
 }
 
 - (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
+    self.coverEdges[identifier] = @(edge);
     [self loadCoverOfPodcast:identifier completion:completion];
 }
 
-- (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge { return _covers[identifier]; }
+- (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge {
+    self.coverEdges[identifier] = @(edge);
+    return _covers[identifier];
+}
 - (NSSet<NSString *> *)toggledIDs { return _toggledIDs; }
 
 - (void)reload { [self.requests addObject:@"reload"]; }
