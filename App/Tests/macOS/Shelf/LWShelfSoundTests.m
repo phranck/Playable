@@ -1,0 +1,183 @@
+//
+//  LWShelfSoundTests.m
+//  The outputs of the sound page, their volumes and what does not work.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+
+#import "LWAirPlaySpeakerSearch.h"
+#import "LWShelfPlayerFixture.h"
+#import "LWShelfSound.h"
+#import "NSUserDefaults+Playback.h"
+
+static NSString *const kSuite = @"LWShelfSoundTests";
+
+@interface LWShelfSoundTests : XCTestCase
+@property (nonatomic, strong) LWQuietPlayer *transport;
+@property (nonatomic, strong) LWQuietBrowser *browser;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWShelfSound *sound;
+@property (nonatomic, strong) LWAirPlayReceiver *kitchen, *study;
+@end
+
+@implementation LWShelfSoundTests
+
+- (void)setUp {
+    self.defaults = [[NSUserDefaults alloc] initWithSuiteName:kSuite];
+    [self.defaults removePersistentDomainForName:kSuite];
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    self.defaults.playerVolume = 0.8F;
+    self.transport = LWQuietPlayer.new;
+    self.browser = LWQuietBrowser.new;
+    self.kitchen = LWQuietSpeaker(@"kitchen", @"Küche");
+    self.study = LWQuietSpeaker(@"study", @"Büro");
+    self.sound = [self newSound];
+}
+
+- (void)tearDown { [self.defaults removePersistentDomainForName:kSuite]; }
+
+- (LWShelfSound *)newSound {
+    let browser = self.browser;
+    let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:0.05 browserFactory:^{ return browser; }];
+    return [[LWShelfSound alloc] initWithPlayer:self.transport search:search defaults:self.defaults];
+}
+
+- (void)findBoth {
+    [self.sound open];
+    [self.browser report:@[self.study, self.kitchen]];
+}
+
+- (NSArray<NSString *> *)on {
+    let on = [NSPredicate predicateWithBlock:^BOOL(LWShelfOutput *output, NSDictionary *bindings) { return output.isOn; }];
+    return [[self.sound.outputs filteredArrayUsingPredicate:on] valueForKey:@"identifier"];
+}
+
+- (float)levelOf:(NSString *)identifier {
+    for (LWShelfOutput *output in self.sound.outputs) if ([output.identifier isEqualToString:identifier]) return output.level;
+    return -1;
+}
+
+// MARK: - Speakers
+
+- (void)testNothingSearchesBeforeThePageOpens {
+    XCTAssertEqual(self.browser.starts, 0U);
+    XCTAssertEqualObjects([self.sound.outputs valueForKey:@"identifier"], @[LWShelfThisMac]);
+    [self findBoth];
+    XCTAssertEqual(self.browser.starts, 1U);
+    XCTAssertEqualObjects([self.sound.outputs valueForKey:@"name"], (@[self.sound.outputs[0].name, @"Büro", @"Küche"]));
+    [self.sound close];
+    XCTAssertEqual(self.browser.stops, 1U);
+}
+
+- (void)testTheMacAndSpeakersSoundTogether {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.on, (@[LWShelfThisMac, @"kitchen"]));
+    XCTAssertTrue(self.transport.soundsHere);
+    [self.sound toggleOutput:@"study"];
+    XCTAssertEqual(self.on.count, 3U);
+
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualObjects(self.on, (@[@"study", @"kitchen"]));
+    XCTAssertFalse(self.transport.soundsHere);
+}
+
+- (void)testTheLastOutputStaysOn {
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertFalse(self.sound.canSwitchOff);
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.on, @[@"kitchen"]);
+}
+
+- (void)testWithoutSpeakersTheMacPlaysAloneAgain {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    XCTAssertFalse(self.transport.playsAlongSpeakers);
+}
+
+- (void)testASpeakerInUseStaysWhenTheSearchEnds {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound close];
+    XCTAssertEqualObjects([self.sound.outputs valueForKey:@"identifier"], (@[LWShelfThisMac, @"kitchen"]));
+}
+
+- (void)testARefusalIsASentence {
+    [self findBoth];
+    self.transport.refusal = [NSError errorWithDomain:LWAirPlayOutputErrorDomain code:LWAirPlayOutputErrorUnreachable userInfo:nil];
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.sound.note, self.kitchen.connectionFailureMessage);
+    XCTAssertFalse(self.sound.settingsHelp);
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    XCTAssertFalse(self.transport.playsAlongSpeakers);
+
+    self.transport.refusal = nil;
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertNil(self.sound.note);
+}
+
+- (void)testAWithheldNetworkLeadsToTheSettings {
+    self.browser.refusal = LWAirPlayBrowserProblemDenied;
+    [self.sound open];
+    XCTAssertNotNil(self.sound.note);
+    XCTAssertTrue(self.sound.settingsHelp);
+
+    self.browser.refusal = LWAirPlayBrowserProblemNone;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+    XCTAssertNil(self.sound.note, @"Allowed meanwhile");
+    XCTAssertEqual(self.browser.starts, 2U);
+}
+
+// MARK: - Volume
+
+- (void)testTheUpperVolumeKeepsTheRatio {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound setLevel:0.4F ofOutput:@"kitchen"];
+    XCTAssertEqualWithAccuracy(self.sound.level, 0.8, 0.001);
+
+    self.sound.level = 0.4F;
+    XCTAssertEqualWithAccuracy([self levelOf:LWShelfThisMac], 0.4, 0.001);
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.2, 0.001);
+    self.sound.level = 0;
+    self.sound.level = 1;
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.5, 0.001, @"Silence keeps the ratio as well");
+    XCTAssertEqualWithAccuracy(self.transport.airPlaySpeakerVolumes[@"kitchen"].floatValue, 0.5, 0.001);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 1, 0.001);
+}
+
+- (void)testAVolumeChangedElsewhereIsShown {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.transport setAirPlayVolume:0.1F forReceiverIdentifier:@"kitchen" completionHandler:nil];
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.1, 0.001);
+    self.transport.localVolume = 0.3F;
+    XCTAssertEqualWithAccuracy([self levelOf:LWShelfThisMac], 0.3, 0.001);
+}
+
+- (void)testOneVolumeForAllPodcastsIsKept {
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
+    self.sound.level = 0.3F;
+    XCTAssertEqualWithAccuracy(self.defaults.playerVolume, 0.3, 0.001);
+}
+
+- (void)testEveryPodcastCanKeepItsOwnVolume {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
+    [self.defaults setPlayerVolume:0.6F forChannelId:@"b"];
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"a")];
+    self.sound.level = 0.2F;
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"b")];
+    XCTAssertEqualWithAccuracy(self.sound.level, 0.6, 0.001);
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"a")];
+    XCTAssertEqualWithAccuracy(self.sound.level, 0.2, 0.001);
+}
+
+@end

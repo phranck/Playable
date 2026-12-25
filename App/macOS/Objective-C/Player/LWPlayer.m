@@ -369,6 +369,20 @@ LW_SINGLETON(sharedInstance)
     }];
 }
 
+- (NSString *)messageForAirPlayError:(NSError *)error requestedReceivers:(NSArray<LWAirPlayReceiver *> *)requested {
+    // Going back to this Mac whilst a speaker is still connecting ends the attempt on purpose.
+    if (error.code == LWAirPlayOutputErrorSessionEnded) return nil;
+
+    for (LWAirPlayReceiver *receiver in requested) {
+        if ([self.airPlayReceivers containsObject:receiver]) continue;
+        return error.code == LWAirPlayOutputErrorPairingRefused ? receiver.refusalMessage : receiver.connectionFailureMessage;
+    }
+    for (LWAirPlayReceiver *receiver in self.airPlayReceivers) {
+        if (![requested containsObject:receiver]) return receiver.removalFailureMessage;
+    }
+    return nil;
+}
+
 /**
  Points the stream at whichever destination is in force.
 

@@ -66,6 +66,16 @@ FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolu
          completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
 
 /**
+ Says why the speakers did not change.
+
+ @param error     What `-setAirPlayReceivers:completionHandler:` reported.
+ @param requested The speakers that were asked for. The one that differs from those now playing failed.
+ @return The sentence, or `nil` where the listener ended the attempt.
+ */
+- (nullable NSString *)messageForAirPlayError:(nonnull NSError *)error
+                           requestedReceivers:(nonnull NSArray<LWAirPlayReceiver *> *)requested;
+
+/**
  Whether this Mac plays along while the audio goes to speakers. `NO` until somebody asks for it.
 
  The Mac then waits for the speakers, which play what they receive about two seconds later. Without speakers this
