@@ -9,6 +9,7 @@
 
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWCatalogNotifications.h"
+#import "LWCoverPalette.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
 #import "LWPlayerBand.h"
@@ -63,6 +64,11 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 
 - (void)stopWatchingLevels:(id)token { self.watchers--; }
 
+@end
+
+/// Takes the colors of a cover that a test invents.
+@interface LWShelfPlayerView (Colors)
+- (void)useColors:(LWCoverColors)colors;
 @end
 
 @interface LWUserManager (PlayerFixture)
@@ -194,11 +200,14 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 
 // MARK: - Its color
 
-/// The ground as `0xRRGGBB`.
+/// A color as `0xRRGGBB`.
+static uint32_t LWValueOf(NSColor *color) {
+    return (uint32_t)lround(color.redComponent * 255) << 16 | (uint32_t)lround(color.greenComponent * 255) << 8 | (uint32_t)lround(color.blueComponent * 255);
+}
+
 - (uint32_t)ground {
     CALayer *layer = [self.view valueForKey:@"_ground"];
-    let color = [NSColor colorWithCGColor:layer.backgroundColor];
-    return (uint32_t)lround(color.redComponent * 255) << 16 | (uint32_t)lround(color.greenComponent * 255) << 8 | (uint32_t)lround(color.blueComponent * 255);
+    return LWValueOf([NSColor colorWithCGColor:layer.backgroundColor]);
 }
 
 - (void)testItWearsWhatTheSettingsSayAtOnce {
@@ -215,6 +224,32 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertNotEqual(self.ground, cover);
     self.defaults.playerTintMode = LWPlayerTintModeDynamic;
     XCTAssertEqual(self.ground, cover);
+}
+
+/// Off means black or white. On means the color of the cover, as bright as it has to be to read.
+- (void)testTheChoiceColorsTextAndButtonsAtOnceAndTheyStayReadable {
+    [self open];
+    [self hear];
+    let large = self.view.large;
+    for (NSNumber *ground in @[@0x1f6b73, @0x101820, @0xf5bf45, @0xf4f4f4, @0x7a7a7a, @0xd02020]) {
+        let ink = LWCoverColorsContrast(ground.unsignedIntValue, 0xffffff) >= LWCoverColorsMinimumContrast ? 0xffffffU : 0x040404U;
+        [self.view useColors:(LWCoverColors){ .ground = ground.unsignedIntValue, .ink = ink }];
+        self.defaults.tintsPlayerDecorations = NO;
+        XCTAssertEqual(LWValueOf(large.ink), ink == 0xffffff ? 0xffffffU : 0U);
+        XCTAssertGreaterThanOrEqual(LWCoverColorsContrast(ground.unsignedIntValue, LWValueOf(large.ink)), LWCoverColorsMinimumContrast);
+        self.defaults.tintsPlayerDecorations = YES;
+        XCTAssertGreaterThanOrEqual(LWCoverColorsContrast(ground.unsignedIntValue, LWValueOf(large.ink)), LWCoverColorsMinimumContrast, @"%@", ground);
+        XCTAssertEqualObjects(large.leftNote.textColor, large.ink);
+        XCTAssertEqualObjects(large.stopButton.letteringColor, large.ink);
+    }
+    [self.view useColors:(LWCoverColors){ .ground = 0x103840, .ink = 0xffffff }];
+    let colored = large.ink;
+    XCTAssertGreaterThan(colored.saturationComponent, 0.3);
+    self.defaults.tintsPlayerDecorations = NO;
+    XCTAssertEqual(LWValueOf(large.ink), 0xffffffU);
+    self.defaults.tintsPlayerDecorations = YES;
+    self.defaults.playerTintMode = LWPlayerTintModeNone;
+    XCTAssertLessThan(large.ink.saturationComponent, 0.3, @"Without a color there is nothing to take");
 }
 
 - (void)testTheMenuBarGetsTheColorOfTheCoverAlsoWithoutAWindow {

@@ -35,6 +35,8 @@ static const CGFloat kOverhang = 1060;
 static const CGFloat kCoverEdge = 452, kSmallCoverRadius = 12, kLargeCoverRadius = 22;
 /// The initial letter in place of a cover: its size and how much of its color lies in the ground.
 static const CGFloat kLetterSize = 0.5, kLetterGround = 0.13;
+/// In how many steps the bright color of a cover goes to its ink.
+static const NSUInteger kInkSteps = 20;
 static const NSTimeInterval kSmallOut = 0.25, kLargeIn = 0.4, kLargeDelay = 0.1, kPageIn = 0.45, kPageDelay = 0.15, kPageOut = 0.25;
 static const NSTimeInterval kAppearanceTime = 0.5;
 
@@ -287,7 +289,8 @@ static uint32_t ValueOf(NSColor *color) {
 
 - (void)paintInAppearance {
     let mode = _defaults.playerTintMode;
-    NSColor *ground = [NSColor colorWithShelfValue:self.coverColors.ground], *ink = [NSColor colorWithShelfValue:self.coverColors.ink];
+    NSColor *ground = [NSColor colorWithShelfValue:self.coverColors.ground];
+    NSColor *ink = _defaults.tintsPlayerDecorations ? self.brightInk : [NSColor colorWithShelfValue:self.coverColors.ink == 0xffffff ? 0xffffff : 0];
     if (mode == LWPlayerTintModeSystem) {
         let accent = ValueOf(NSColor.controlAccentColor);
         let readsWhite = LWCoverColorsContrast(accent, 0xffffff) >= LWCoverColorsContrast(accent, 0);
@@ -302,6 +305,16 @@ static uint32_t ValueOf(NSColor *color) {
     for (LWShelfPlayerFace *face in @[self.small, self.large]) [face setGround:ground ink:ink];
     for (LWPlayerPage *page in @[self.soundPage, self.chaptersPage]) [page setGround:ground ink:ink];
     if (!self.hasCover) [self paintLetterOn:ground ink:ink];
+}
+
+/// The bright color of the cover. Where it does not read, it goes towards the ink of the cover, which always does.
+- (NSColor *)brightInk {
+    let bright = LWPlayerTint.sharedTint.brightColor, ink = [NSColor colorWithShelfValue:self.coverColors.ink];
+    for (NSUInteger step = 0; bright && step < kInkSteps; step++) {
+        let value = ValueOf([bright blendedColorWithFraction:(CGFloat)step / kInkSteps ofColor:ink]);
+        if (LWCoverColorsContrast(self.coverColors.ground, value) >= LWCoverColorsMinimumContrast) return [NSColor colorWithShelfValue:value];
+    }
+    return ink;
 }
 
 /// Without a cover the podcast has at least its initial letter.
