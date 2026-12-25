@@ -11,11 +11,8 @@
 /// The edge in pixels a cover is reduced to before its colors are gathered, as the design asks.
 enum { kReducedEdge = 48 };
 
-/// The bytes of a pixel: red, green, blue and alpha.
-enum { kBytesPerPixel = 4 };
-
 /// The bytes of a reduced cover.
-enum { kReducedLength = kReducedEdge * kReducedEdge * kBytesPerPixel };
+enum { kReducedLength = kReducedEdge * kReducedEdge * LWCoverColorsBytesPerPixel };
 
 /// The edge in fields of the coarse picture a cover is recognized by.
 enum { kSketchEdge = 4 };
@@ -33,15 +30,17 @@ enum { kSketchLength = kSketchEdge * kSketchEdge * kChannelCount };
 /// compression stay below this.
 static const int kSketchTolerance = 8;
 
-/// The most podcasts whose colors are kept, about 150 KB on disk. Beyond it one makes room for the next, and its
-/// colors are computed again when its cover is shown.
+/// The most podcasts whose colors are kept, about 150 KB on disk. Beyond it the one unused for longest makes room
+/// for the next, and its colors are computed again when its cover is shown.
 static const NSUInteger kMaximumEntries = 2000;
 
 /// The file the app keeps its colors in, inside the caches folder.
 static NSString *const kStoreName = @"CoverColors.plist";
 
-/// What is kept of a cover, on disk as well. It consists of bytes only, so it has the same layout everywhere.
-typedef struct {
+/// What is kept of a cover, on disk as well. It is packed, so the file contains no padding.
+typedef struct __attribute__((packed)) {
+    /// When the colors were last asked for, as a count of all uses. A higher number is more recent.
+    uint64_t lastUse;
     /// Red, green and blue of the ground.
     uint8_t ground[kChannelCount];
     /// Red, green and blue of the lettering.
@@ -67,6 +66,13 @@ static LWCoverColors LWColorsOfEntry(const LWCoverEntry *entry) {
     return (LWCoverColors){LWUnpack(entry->ground), LWUnpack(entry->ink)};
 }
 
+/// When a stored entry was last used.
+static uint64_t LWLastUse(NSData *data) {
+    LWCoverEntry entry;
+    [data getBytes:&entry length:sizeof(entry)];
+    return entry.lastUse;
+}
+
 /**
  Draws a cover at 48 × 48 pixels in sRGB.
  @param cover  The cover in any size and color space.
@@ -76,7 +82,7 @@ static LWCoverColors LWColorsOfEntry(const LWCoverEntry *entry) {
 static BOOL LWReduceCover(CGImageRef cover, uint8_t *pixels) {
     memset(pixels, 0, kReducedLength);
     let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    let context = CGBitmapContextCreate(pixels, kReducedEdge, kReducedEdge, 8, kReducedEdge * kBytesPerPixel, space,
+    let context = CGBitmapContextCreate(pixels, kReducedEdge, kReducedEdge, 8, kReducedEdge * LWCoverColorsBytesPerPixel, space,
                                         (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
     CGColorSpaceRelease(space);
     if (context == NULL) {
@@ -100,7 +106,7 @@ static void LWSketch(const uint8_t *pixels, uint8_t *sketch) {
         let row = index / kReducedEdge / kFieldEdge;
         let column = index % kReducedEdge / kFieldEdge;
         for (int channel = 0; channel < kChannelCount; channel++) {
-            sums[(row * kSketchEdge + column) * kChannelCount + channel] += pixels[index * kBytesPerPixel + channel];
+            sums[(row * kSketchEdge + column) * kChannelCount + channel] += pixels[index * LWCoverColorsBytesPerPixel + channel];
         }
     }
     for (int index = 0; index < kSketchLength; index++) {
@@ -125,6 +131,9 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
 
 /// One `LWCoverEntry` per podcast by its permanent ID. Guarded by `@synchronized (self)`.
 @property (nonatomic, strong, readonly) NSMutableDictionary<NSString *, NSData *> *entries;
+
+/// The highest `lastUse` of all entries, `0` without any. Guarded by `@synchronized (self)`.
+@property (nonatomic, assign) uint64_t useCount;
 
 /// Writes one after the other, so an older state never replaces a newer one.
 @property (nonatomic, strong, readonly) dispatch_queue_t writer;
@@ -153,6 +162,9 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
 
     _storeURL = [storeURL copy];
     _entries = [self.class entriesAtURL:storeURL];
+    for (NSData *data in _entries.allValues) {
+        _useCount = MAX(_useCount, LWLastUse(data));
+    }
     _writer = dispatch_queue_create("work.layered.playable.cover-colors",
                                     dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
     return self;
@@ -213,7 +225,9 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
 }
 
 /**
- Looks up what is kept for a podcast.
+ Looks up what is kept for a podcast and counts it as used.
+
+ The use reaches the file with the next new cover, so that reading never writes to disk.
  @param entry      Receives the entry. Unchanged where the answer is `NO`.
  @param identifier The permanent ID of the podcast.
  @return Whether there is an entry.
@@ -221,19 +235,46 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
 - (BOOL)getEntry:(LWCoverEntry *)entry forPodcast:(NSString *)identifier {
     @synchronized (self) {
         let data = self.entries[identifier];
+        if (data == nil) {
+            return NO;
+        }
+
         [data getBytes:entry length:sizeof(*entry)];
-        return data != nil;
+        [self setEntry:entry forPodcast:identifier];
+        return YES;
+    }
+}
+
+/// Puts an entry in place of the podcast's former one, as the latest used. Call it inside `@synchronized (self)`.
+- (void)setEntry:(LWCoverEntry *)entry forPodcast:(NSString *)identifier {
+    entry->lastUse = ++self.useCount;
+    self.entries[identifier] = [NSData dataWithBytes:entry length:sizeof(*entry)];
+}
+
+/// Removes the entry unused for longest. Call it inside `@synchronized (self)`.
+- (void)removeLeastRecentEntry {
+    NSString *oldest;
+    var oldestUse = UINT64_MAX;
+    for (NSString *identifier in self.entries) {
+        let lastUse = LWLastUse((NSData *)self.entries[identifier]);
+        if (oldest == nil || lastUse < oldestUse) {
+            oldest = identifier;
+            oldestUse = lastUse;
+        }
+    }
+    if (oldest) {
+        [self.entries removeObjectForKey:oldest];
     }
 }
 
 /// Keeps an entry in place of the podcast's former one and has the file written soon.
-- (void)keepEntry:(const LWCoverEntry *)entry forPodcast:(NSString *)identifier {
+- (void)keepEntry:(LWCoverEntry *)entry forPodcast:(NSString *)identifier {
     @synchronized (self) {
         [self.entries removeObjectForKey:identifier];
         while (self.entries.count >= kMaximumEntries) {
-            [self.entries removeObjectForKey:(NSString *)self.entries.keyEnumerator.nextObject];
+            [self removeLeastRecentEntry];
         }
-        self.entries[identifier] = [NSData dataWithBytes:entry length:sizeof(*entry)];
+        [self setEntry:entry forPodcast:identifier];
 
         if (self.storeURL && !self.writeIsWaiting) {
             self.writeIsWaiting = YES;
