@@ -118,6 +118,7 @@
 		C55FA471DAFFFD44CC4F444C /* NSUserDefaults+Playback.m in Sources */ = {isa = PBXBuildFile; fileRef = FDECAF0130DA0F580070E529 /* NSUserDefaults+Playback.m */; };
 		C5A9074E1B82436D9E60F103 /* AboutNoticesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D48B21C6039A4E75B71CA204 /* AboutNoticesTests.swift */; };
 		CAA63E1888E6C1FC80E1589B /* LWSpectrumView.m in Sources */ = {isa = PBXBuildFile; fileRef = C3E801BE11B519A613746B22 /* LWSpectrumView.m */; };
+		B00C5A0E216000000000A003 /* LWBooks in Frameworks */ = {isa = PBXBuildFile; productRef = B00C5A0E216000000000A002 /* LWBooks */; };
 		CD7130E85C2DC5FB06BBB005 /* CAirplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CAirplayKit */; };
 		CE63070983AF35D1EE793261 /* WindowCorner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A051F4ECF914471036DABE /* WindowCorner.swift */; };
 		CF79864C2EADD31508C3534C /* WindowDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53CAF5AD2AD91E8F909BE5D /* WindowDrag.swift */; };
@@ -832,6 +833,7 @@
 				FD4BF80D1EDC1E9B00BC15E9 /* Security.framework in Frameworks */,
 				89C66851D7F5141DE1DCC33C /* ParseObjC in Frameworks */,
 				CD7130E85C2DC5FB06BBB005 /* CAirplayKit in Frameworks */,
+				B00C5A0E216000000000A003 /* LWBooks in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1594,6 +1596,7 @@
 			packageProductDependencies = (
 				31B98C7D6501C2E4CC106A4A /* ParseObjC */,
 				A77A59562F5E242B625EBD33 /* CAirplayKit */,
+				B00C5A0E216000000000A002 /* LWBooks */,
 			);
 			productName = PlayableMac;
 			productReference = FD4BF8241EDC1E9B00BC15E9 /* Playable.app */;
@@ -1722,6 +1725,7 @@
 			packageReferences = (
 				1B21DD464708BBCD7422CE57 /* XCRemoteSwiftPackageReference "Parse-SDK-iOS-OSX" */,
 				F8B6154EB6B2ACBCB2A1BE44 /* XCRemoteSwiftPackageReference "AirplayKit" */,
+				B00C5A0E216000000000A001 /* XCLocalSwiftPackageReference "Shared/Books" */,
 			);
 			productRefGroup = FDF642861E5CC4870005EA72 /* Products */;
 			projectDirPath = "";
@@ -2878,6 +2882,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		B00C5A0E216000000000A001 /* XCLocalSwiftPackageReference "Shared/Books" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Shared/Books;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		1B21DD464708BBCD7422CE57 /* XCRemoteSwiftPackageReference "Parse-SDK-iOS-OSX" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -2907,6 +2918,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F8B6154EB6B2ACBCB2A1BE44 /* XCRemoteSwiftPackageReference "AirplayKit" */;
 			productName = CAirplayKit;
+		};
+		B00C5A0E216000000000A002 /* LWBooks */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B00C5A0E216000000000A001 /* XCLocalSwiftPackageReference "Shared/Books" */;
+			productName = LWBooks;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

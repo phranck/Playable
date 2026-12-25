@@ -99,7 +99,7 @@ To sign with a developer account that has neither the group nor push notificatio
 
 ## Run the tests
 
-The Mac tests run in their own sandbox and without server keys. You can pass a class name to run only that class.
+The Mac tests run in their own sandbox and without server keys. You can pass a class name to run only that class. Without one, the tests of the package `App/Shared/Books` run first. A name starting with `LWBook` runs only those.
 
 ```bash
 Scripts/run-tests.sh
@@ -117,6 +117,7 @@ xcodebuild test -project App/Playable.xcodeproj -scheme Playable -destination 'p
 | Path | Content |
 | --- | --- |
 | `App/Shared` | Code that both apps use |
+| `App/Shared/Books` | Package that paints the podcast books of the shelf, with its fonts and tests |
 | `App/iOS` | Playable for iPhone and CarPlay |
 | `App/iOS/AppIcons` | The app icons of Playable. The Mac app uses `LiveLight.icon`. Run `Scripts/render-app-icons.sh` after changing one, so the app shows the new light pictures for iOS 18, 26 and 27 |
 | `App/LiveActivity` | Live Activity of Playable and the types it shares with the app |
