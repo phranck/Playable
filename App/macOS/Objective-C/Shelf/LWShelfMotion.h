@@ -44,6 +44,15 @@ FOUNDATION_EXPORT CGFloat LWShelfSeenX(CALayer *layer);
 FOUNDATION_EXPORT void LWShelfGlide(CALayer *layer, CGFloat from);
 
 /**
+ Lets a layer glide to the place it already has, in a time of its own.
+
+ @param layer    The layer at its final place.
+ @param from     The horizontal position it is seen at now, in points.
+ @param duration The time in seconds.
+ */
+FOUNDATION_EXPORT void LWShelfGlideFor(CALayer *layer, CGFloat from, NSTimeInterval duration);
+
+/**
  Changes the opacity of a layer over time, starting from what is seen now.
 
  @param layer    The layer.

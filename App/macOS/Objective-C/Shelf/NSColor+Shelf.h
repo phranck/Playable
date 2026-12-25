@@ -14,6 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Lettering and filled buttons.
 @property (class, nonatomic, readonly) NSColor *shelfTextColor;
+/// Explanations below a name. As strong as the name itself with "Increase contrast" of macOS.
+@property (class, nonatomic, readonly) NSColor *shelfSecondaryTextColor;
 /// Lettering on filled buttons.
 @property (class, nonatomic, readonly) NSColor *shelfPaperColor;
 /// The sheet of an open spine.
@@ -28,6 +30,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, nonatomic, readonly) NSColor *shelfFloorColor, *shelfFloorEdgeColor;
 /// The frame around what the keyboard would press.
 @property (class, nonatomic, readonly) NSColor *shelfFocusColor;
+
+/**
+ A color with one value for each appearance.
+
+ @param light The color in the light appearance as `0xRRGGBB`.
+ @param dark  The color in the dark appearance as `0xRRGGBB`.
+ @return A color that follows the appearance it is drawn in.
+ */
++ (NSColor *)colorWithShelfLight:(uint32_t)light dark:(uint32_t)dark;
 
 /**
  An opaque sRGB color.

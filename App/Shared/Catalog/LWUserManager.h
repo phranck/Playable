@@ -68,8 +68,6 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
 /// Removes a token that an earlier test version stored on the backend. Pushes come from iCloud and need none there.
 - (void)removeDeviceToken;
 
-/// The exact SDK owner, including a removed account available only for cleanup. Read within the queue.
-@property (nullable, nonatomic, readonly) PFUser *accountSessionUser;
 /**
  Send the ordinary Parse signup for the current guest within the caller's queue entry. It cannot be
  canceled. A failure restores the guest, so another attempt and its favorites keep working.
@@ -125,13 +123,17 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
  */
 - (void)loginInBackgroundWithUsername:(NSString *)username password:(NSString *)password success:(LWLoginSuccessHandler)success failure:(LWLoginFailureHandler)failure;
 /**
- On iPhone, a local logout starts a guest even if revoking the old token fails.
+ A local logout starts a guest even if revoking the old token fails, so ask `userIsAuthenticated` for the outcome.
  Observe `LWLogOutNotification` for immediate local removal of the old favorites. The completion
  can arrive while the guest is still saving. Observe the session recovery notifications for that result.
  @param completion Receives the original Parse logout error, including a failed revocation.
  */
 - (void)logOutInBackgroundWithCompletion:(LWLogoutHandler)completion;
 - (void)resetPasswordForEmail:(NSString *)email success:(LWResetPasswordSuccessHandler)success failure:(LWResetPasswordFailureHandler)failure;
+/**
+ Deletes the account and signs out. A failed logout is logged only, because the account no longer exists by then.
+ @param completion Receives `YES` as soon as the account is deleted and the logout has ended, `NO` if it still exists.
+ */
 - (void)deleteAccountWithCompletion:(LWDeleteAccountResultHandler)completion;
 
 /**
@@ -177,6 +179,8 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
 - (LWGuestContinuation)continuationFromGuest:(nullable PFUser *)local toUser:(nullable PFUser *)current;
 #endif
 
+/// The exact SDK owner, including a removed account available only for cleanup. On iPhone, read within the queue.
+@property (nullable, nonatomic, readonly) PFUser *accountSessionUser;
 /// The user whose subscriptions the catalog currently shows, including an automatic guest.
 @property (nullable, nonatomic, readonly) PFUser *currentUser;
 @property (nonatomic, readonly) BOOL userIsAuthenticated;

@@ -45,7 +45,6 @@
 @property (nonatomic, copy) NSString *anonymousID;
 /// Optional server snapshot returned after Parse replays a removal on a missing field.
 @property (nonatomic, copy) NSArray<NSString *> *fetchedChannels;
-#if TARGET_OS_IOS
 /// Parse forwards these accessors only after initialization. The fixture keeps all three fields in memory.
 @property (nonatomic, strong) NSString *username;
 /// An isolated value supplied by the test and never sent to Parse.
@@ -54,14 +53,13 @@
 @property (nonatomic, strong) NSString *email;
 /// The test controls when Parse finishes converting a guest to a registered listener.
 @property (nonatomic, copy) PFBooleanResultBlock signupReply;
-#endif
+/// Simulates a server that refuses to delete the account. Defaults to `nil`.
+@property (nonatomic, strong) NSError *deletionError;
 @end
 
 @implementation LWFixtureUser
 @synthesize saves, fetches, queuedSaves, saveError, fetchError, deferSave, reply, anonymousID, fetchedChannels;
-
-#if TARGET_OS_IOS
-@synthesize signupReply, username, password, email;
+@synthesize signupReply, username, password, email, deletionError;
 
 /// Parse strips the anonymous link as soon as the registration name is set.
 - (void)setUsername:(NSString *)value {
@@ -73,7 +71,23 @@
 - (void)signUpInBackgroundWithBlock:(PFBooleanResultBlock)block {
     self.signupReply = block;
 }
-#endif
+
+/// Drop a submitted field as Parse does, without restoring the anonymous link.
+- (void)revertObjectForKey:(NSString *)key {
+    if ([key isEqual:@"username"]) username = nil;
+    else if ([key isEqual:@"password"]) password = nil;
+    else if ([key isEqual:@"email"]) email = nil;
+    else [super revertObjectForKey:key];
+}
+
+/// Only the provider read before the signup can link the guest again.
+- (void)restoreAnonymity:(id)provider { self.anonymousID = provider[@"id"]; }
+
+/// The fixture has no session token. Only its address tells a listener from a guest.
+- (BOOL)isAuthenticated { return YES; }
+
+/// Answer without deleting any stored object.
+- (void)deleteInBackgroundWithBlock:(PFBooleanResultBlock)block { block(!self.deletionError, self.deletionError); }
 
 /// The fixture has no external authentication providers or Parse session.
 - (BOOL)isLinkedWithAuthType:(NSString *)authType {
@@ -106,7 +120,6 @@
 }
 @end
 
-#if TARGET_OS_IOS
 /// Exercise Parse's local installation fields without consulting the device installation or its transport.
 @interface LWFixtureInstallation : PFInstallation
 /// Number of explicit clears, independent of how often the installation is saved.
@@ -148,7 +161,6 @@
     if (block) block(!self.failure, self.failure);
 }
 @end
-#endif
 
 @interface LWFixtureSession : LWUserManager
 @property (nonatomic, strong) LWFixtureUser *guest;
@@ -157,9 +169,9 @@
 @property (nonatomic, strong) LWFixtureUser *nextGuest;
 /// The result of remote revocation, independent of the local replacement.
 @property (nonatomic, strong) NSError *logoutError;
-#if TARGET_OS_IOS
 /// In-memory push state with its own simulated persistence.
 @property (nonatomic, strong) LWFixtureInstallation *installation;
+#if TARGET_OS_IOS
 /// Counts reads to catch installation access during ordinary foreground initialization.
 @property (nonatomic) NSUInteger installationReads;
 /// A pending login cannot change the active user until the test supplies a response.
@@ -170,7 +182,8 @@
 @end
 
 @implementation LWFixtureSession
-- (PFUser *)currentUser { return self.guest; }
+/// The manager's own getter still hides a deleted account.
+- (PFUser *)accountSessionUser { return self.guest; }
 - (void)resetAutomaticUser:(LWSessionHandler)completion {
     self.resets++;
 #if TARGET_OS_IOS
@@ -179,14 +192,16 @@
     if (self.nextGuest) self.guest = self.nextGuest;
     completion(self.logoutError);
 }
-#if TARGET_OS_IOS
 /// Every installation operation must go through this detached object.
 - (PFInstallation *)currentInstallation {
+#if TARGET_OS_IOS
     self.installationReads++;
+#endif
     if (!self.installation) self.installation = [[LWFixtureInstallation alloc] initWithClassName:PFInstallation.parseClassName];
     return self.installation;
 }
 
+#if TARGET_OS_IOS
 /**
  Builds the installation reference directly because the offline session has no Parse subclass registry.
  @param objectID The confirmed listener's nonempty server ID.
@@ -949,6 +964,105 @@ static NSString *const LWOtherStagingBundle = @"work.layered.playable-ios.stagin
     XCTAssertNil(favorites.saveError);
 }
 #endif
+
+// MARK: - Account
+
+/// A session with a listener who can sign out, and the guest that Parse has ready for afterwards.
+- (LWFixtureSession *)signedInSession {
+    let session = self.catalog.session;
+    session.guest.objectId = @"account";
+    session.guest.email = @"listener@example.invalid";
+    let installation = [[LWFixtureInstallation alloc] initWithClassName:PFInstallation.parseClassName];
+    installation.channels = @[@"previous"];
+    session.installation = installation;
+    session.nextGuest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    session.nextGuest.anonymousID = @"next";
+    XCTAssertTrue(session.userIsAuthenticated);
+    return session;
+}
+
+/// The guest would otherwise look like an account, and its next save would send the password.
+- (void)testARejectedSignupLeavesTheGuestAsItWas {
+    let session = self.catalog.session;
+    let taken = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorUserEmailTaken userInfo:nil];
+    for (NSString *identifier in @[@"", @"saved-guest"]) {
+        let guest = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+        if (identifier.length) guest.objectId = identifier;
+        guest.anonymousID = @"guest";
+        session.guest = guest;
+        __block NSError *failure = nil;
+        [session signupInBackgroundWithUsername:@"fixture" password:@"fixture" email:@"taken@example.invalid" success:^(PFUser *user) {
+            XCTFail(@"The server refused.");
+        } failure:^(NSError *error) { failure = error; }];
+        XCTAssertEqualObjects(guest.password, @"fixture");
+        guest.signupReply(NO, taken);
+        guest.signupReply = nil;
+        XCTAssertEqual(failure, taken);
+        XCTAssertNil(guest.username);
+        XCTAssertNil(guest.password);
+        XCTAssertNil(guest.email);
+        XCTAssertEqualObjects(guest.anonymousID, @"guest");
+        XCTAssertFalse(session.userIsAuthenticated);
+        XCTAssertNil(session.userEmail);
+    }
+}
+
+/// Parse signs out locally even when the server cannot revoke the session.
+- (void)testAFailedRevocationStillSignsOut {
+    let session = [self signedInSession];
+    session.logoutError = self.offline;
+    let signedOut = [self expectationForNotification:LWLogOutNotification object:nil handler:nil];
+    __block NSError *failure = nil;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) { failure = error; }];
+    [self waitForExpectations:@[signedOut] timeout:3];
+    XCTAssertEqual(failure, self.offline);
+    XCTAssertFalse(session.userIsAuthenticated);
+    XCTAssertEqual(session.currentUser, session.nextGuest);
+    XCTAssertEqual(session.nextGuest.saves, 1);
+    XCTAssertEqualObjects(session.installation.channels, @[]);
+}
+
+- (void)testALogoutThatKeepsTheListenerChangesNothing {
+    let session = [self signedInSession];
+    session.nextGuest = nil;
+    session.logoutError = self.offline;
+    let signedOut = [self expectationForNotification:LWLogOutNotification object:nil handler:nil];
+    signedOut.inverted = YES;
+    __block NSError *failure = nil;
+    [session logOutInBackgroundWithCompletion:^(NSError *error) { failure = error; }];
+    [self waitForExpectations:@[signedOut] timeout:0.1];
+    XCTAssertEqual(failure, self.offline);
+    XCTAssertTrue(session.userIsAuthenticated);
+    XCTAssertEqualObjects(session.installation.channels, @[@"previous"]);
+}
+
+- (void)testARefusedDeletionKeepsTheAccount {
+    let session = [self signedInSession];
+    session.guest.deletionError = self.offline;
+    __block NSNumber *deleted = nil;
+    [session deleteAccountWithCompletion:^(Boolean isDeleted) { deleted = @(isDeleted != 0); }];
+    XCTAssertEqualObjects(deleted, @NO);
+    XCTAssertTrue(session.userIsAuthenticated);
+    XCTAssertEqual(session.resets, 0);
+}
+
+/// The account is gone, whether only the server or also the device refuses the sign-out after it.
+- (void)testADeletedAccountIsGoneEvenWhenTheLogoutFails {
+    for (NSNumber *isLocal in @[@NO, @YES]) {
+        [self setUp];
+        let session = [self signedInSession];
+        if (isLocal.boolValue) session.nextGuest = nil;
+        session.logoutError = self.offline;
+        let signedOut = [self expectationForNotification:LWLogOutNotification object:nil handler:nil];
+        __block NSNumber *deleted = nil;
+        [session deleteAccountWithCompletion:^(Boolean isDeleted) { deleted = @(isDeleted != 0); }];
+        [self waitForExpectations:@[signedOut] timeout:3];
+        XCTAssertEqualObjects(deleted, @YES);
+        XCTAssertFalse(session.userIsAuthenticated);
+        XCTAssertNil(session.userEmail);
+        XCTAssertEqual(session.currentUser, session.nextGuest);
+    }
+}
 
 - (void)testFailedFirstLoadThenSuccessfulEmptyList {
     __block NSUInteger callbacks = 0;
