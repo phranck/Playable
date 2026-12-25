@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
-BINDING_COUNT = 20
+BINDING_COUNT = 42
 #: Characters of the description the model reads.
 DESCRIPTION_LIMIT = 700
 SAVE_INTERVAL = 50
@@ -37,23 +37,26 @@ def fixed_number(text):
 
 
 def load_subjects(path=HERE / 'subjects.json'):
-    """Reads the subject list and returns the binding number of every subject and the set of broad subjects."""
+    """Reads the subject list and returns the binding numbers of every subject and the set of broad subjects."""
     data = json.loads(path.read_text(encoding='utf-8'))
-    numbers = {subject: b['number'] for b in data['bindings'] for subject in b['subjects']}
+    numbers = {}
+    for binding in data['bindings']:
+        for subject in binding['subjects']:
+            numbers.setdefault(subject, []).append(binding['number'])
     return numbers, set(data['broad'])
 
 
 def choose_binding(podcast_id, subjects, numbers, broad):
     """Returns the binding number for a podcast.
 
-    A clear first subject decides alone. A broad one leaves the choice among all named bindings to the fixed ID, so
-    that podcasts on the same broad subject do not all look alike. Without subjects the ID alone decides.
+    Every subject fits several bindings, and the fixed ID picks one of them, so that podcasts on the same subject do
+    not all look alike. After a clear first subject only its own bindings count, after a broad one those of all named
+    subjects. Without subjects the ID alone decides.
     """
     if not subjects:
         return fixed_number(podcast_id) % BINDING_COUNT + 1
-    if subjects[0] not in broad:
-        return numbers[subjects[0]]
-    named = list(dict.fromkeys(numbers[s] for s in subjects))
+    relevant = subjects if subjects[0] in broad else subjects[:1]
+    named = list(dict.fromkeys(number for s in relevant for number in numbers[s]))
     return named[fixed_number(podcast_id + '-thema') % len(named)]
 
 

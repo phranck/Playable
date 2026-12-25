@@ -189,6 +189,203 @@
         "Unternehmen, Geld und Börse",
         "Mode und Stil"
       ]
+    },
+    {
+      "number": 21,
+      "name": "Filmstreifen",
+      "subjects": [
+        "Kino, Filme und Serien",
+        "Fotografie und Kameras"
+      ]
+    },
+    {
+      "number": 22,
+      "name": "Notenlinien",
+      "subjects": [
+        "Musik, Bands und Konzerte",
+        "Klassische Musik und Oper",
+        "Radio, Audio und Mikrofone"
+      ]
+    },
+    {
+      "number": 23,
+      "name": "Bauplan",
+      "subjects": [
+        "Architektur und moderne Kunst",
+        "Ingenieure, Maschinen und Roboter",
+        "Handwerk, Bauen und Werkstatt"
+      ]
+    },
+    {
+      "number": 24,
+      "name": "Höhenlinien",
+      "subjects": [
+        "Reisen und ferne Länder",
+        "Fahrradfahren, Wandern und Camping"
+      ]
+    },
+    {
+      "number": 25,
+      "name": "Sternkarte",
+      "subjects": [
+        "Weltall und Physik",
+        "Mythen, Magie und Geheimnisse",
+        "Einschlafen, Entspannung und Meditation",
+        "Wissenschaft und Forschung"
+      ]
+    },
+    {
+      "number": 26,
+      "name": "Zeitung",
+      "subjects": [
+        "Nachrichten und aktuelles Geschehen",
+        "Medien und Journalismus",
+        "Hintergründe und Reportagen"
+      ]
+    },
+    {
+      "number": 27,
+      "name": "Leiterbahnen",
+      "subjects": [
+        "Programmieren und Softwareentwicklung",
+        "Neue Technikprodukte im Gespräch",
+        "Podcasts über Podcasting"
+      ]
+    },
+    {
+      "number": 28,
+      "name": "Fischgrät",
+      "subjects": [
+        "Mode und Stil",
+        "Gesellschaft und ruhige Gespräche",
+        "Produktivität, Arbeit und Selbstorganisation"
+      ]
+    },
+    {
+      "number": 29,
+      "name": "Art déco",
+      "subjects": [
+        "Theater und Bühne",
+        "Kunstgeschichte und Museum",
+        "Intimität, Beziehungen und Tabus"
+      ]
+    },
+    {
+      "number": 30,
+      "name": "Dreiecke",
+      "subjects": [
+        "Design und Gestaltung",
+        "Motivation und Erfolg",
+        "Bildung und Wissen"
+      ]
+    },
+    {
+      "number": 31,
+      "name": "Pixel",
+      "subjects": [
+        "Videospiele und Brettspiele",
+        "Nerds und Popkultur",
+        "Apps, Smartphones und Apple"
+      ]
+    },
+    {
+      "number": 32,
+      "name": "Spielfeld",
+      "subjects": [
+        "Fußball, Verein und Fans",
+        "Sport und Wettkampf"
+      ]
+    },
+    {
+      "number": 33,
+      "name": "Rennstreifen",
+      "subjects": [
+        "Autos, Eisenbahn und Elektromobilität",
+        "Sport und Wettkampf"
+      ]
+    },
+    {
+      "number": 34,
+      "name": "Ranken",
+      "subjects": [
+        "Meer, Natur und Umwelt",
+        "Haus, Garten und Alltag",
+        "Gesundheit, Medizin und Körper"
+      ]
+    },
+    {
+      "number": 35,
+      "name": "Kacheln",
+      "subjects": [
+        "Essen, Kochen und Trinken",
+        "Architektur und moderne Kunst",
+        "Zwei Freunde reden über Gott und die Welt"
+      ]
+    },
+    {
+      "number": 36,
+      "name": "Fadenheftung",
+      "subjects": [
+        "Bücher, Lesungen und Vorlesen",
+        "Bücher und Literatur",
+        "Philosophie und Weisheit",
+        "Religion und Glaube"
+      ]
+    },
+    {
+      "number": 37,
+      "name": "Halbton",
+      "subjects": [
+        "Comedy, Humor und Quatsch",
+        "Persönliche Meinung und Plauderei",
+        "Fantasy, Rollenspiele und Märchen"
+      ]
+    },
+    {
+      "number": 38,
+      "name": "Berge",
+      "subjects": [
+        "Fahrradfahren, Wandern und Camping",
+        "Meer, Natur und Umwelt",
+        "Psychologie und Gefühle"
+      ]
+    },
+    {
+      "number": 39,
+      "name": "Akte",
+      "subjects": [
+        "Verbrechen und wahre Kriminalfälle",
+        "Recht und Justiz",
+        "Wirtschaftsgeschichte und Militär",
+        "Bibliothek, Archiv und Sammlung"
+      ]
+    },
+    {
+      "number": 40,
+      "name": "Häuserzeile",
+      "subjects": [
+        "Politik und Debatte",
+        "Unternehmen, Geld und Börse",
+        "Geschichte und Altertum"
+      ]
+    },
+    {
+      "number": 41,
+      "name": "Luftpost",
+      "subjects": [
+        "Interviews mit Menschen und ihren Lebensgeschichten",
+        "Sprache und Literatur",
+        "Reisen und ferne Länder"
+      ]
+    },
+    {
+      "number": 42,
+      "name": "Konfetti",
+      "subjects": [
+        "Festival, Kongress und Veranstaltung live",
+        "Kinder und Familie",
+        "Lernen, Schule und Studium"
+      ]
     }
   ]
 }
