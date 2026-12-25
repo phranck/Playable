@@ -533,7 +533,6 @@
     LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     LWShelfSound *sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:self.defaults];
     XCTAssertNotNil([[LWShelfPlayerView alloc] initWithShelf:shelf player:hearing sound:sound defaults:self.defaults]);
-    [self.source watchConnection];
     [self publish:@"a" state:@"live"];
     self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
     if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
