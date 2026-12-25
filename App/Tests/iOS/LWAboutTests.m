@@ -96,12 +96,12 @@
     }
 }
 
-/// Every localization must offer the same five projects without the Mac descriptions.
+/// Every localization must offer the same projects without the Mac descriptions.
 - (void)testLocalizedProjectDestinations {
     /// The English document defines the order and spelling of the project names.
     NSArray<LWAboutLink *> *english = [LWAboutContent projectsInBundle:[self resourcesForLanguage:@"en"]];
     /// Each mockup row is an external link and has no library license.
-    NSSet *names = [NSSet setWithArray:@[@"TUIkit", @"AirplayKit", @"musiccloud", @"Previously", @"Velvet"]];
+    NSSet *names = [NSSet setWithArray:@[@"LMAA", @"AirplayKit", @"musiccloud", @"Previously"]];
     XCTAssertEqualObjects([NSSet setWithArray:[english valueForKey:@"name"]], names);
     XCTAssertEqual(english.count, names.count);
     for (NSString *language in self.storyOpenings) {

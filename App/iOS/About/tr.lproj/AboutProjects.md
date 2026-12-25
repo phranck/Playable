@@ -1,5 +1,5 @@
-[TUIkit](https://tuikit.dev)
-Swift ile terminal arayüzleri oluşturmak için, SwiftUI gibi yazılan bir framework. Görünümler, yığınlar ve değiştiriciler zaten bildiğin gibi davranır. Altında ne ncurses ne de C var. macOS ve Linux’ta çalışır.
+[LMAA](https://lmaa.space)
+Denizaşırı büyük şirketlere alternatif olarak Avrupa’dan özenle seçilmiş mağazaların listesi. Kategorilere ayrılmıştır ve mesafeye göre arama yapılabilir. Bağımsız ve ücretsizdir, herkes kayıt olmadan bir mağaza önerebilir.
 
 [AirplayKit](https://playable-airplay.layered.work)
 macOS ve Linux’ta Swift’ten bir AirPlay 2 hoparlöre ses gönderir. Alıcıyla doğrudan iletişim kurar. Böylece bir uygulama hoparlöre yayın yaparken bilgisayardaki diğer her şey yerleşik çıkıştan çalmaya devam eder. Playable, oynatıcısındaki AirPlay düğmesi için bunu kullanır.
@@ -9,6 +9,3 @@ Bir müzik servisinden bir bağlantı yapıştır, aynı parçayı veya albümü
 
 [Previously](https://previously.layered.work)
 Yeni kurulmuş bir Raspberry Pi 5’i doğrudan NeXTSTEP ile açılan bir makineye dönüştürür. Masaüstü ya da pencere çerçevesi yoktur, ekranda yalnızca NeXT giriş penceresi görünür. Sonraki ayarlar, NeXTSTEP’in kendi tarzında tasarlanmış bir web arayüzünden yapılır.
-
-[Velvet](https://velvet.li)
-Web sitelerini ve HTTP uç noktalarını GitHub Actions üzerinden izler ve GitHub Pages’te bir durum sayfası yayımlar. Kendi sunucuna veya bir veritabanına ihtiyacın yoktur. Kesintiler GitHub Issues’ta tutulur, sayfa ise statiktir. Kurulum için bir ad ve bir URL yeterlidir.
