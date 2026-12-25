@@ -15,6 +15,9 @@
 
 NSNotificationName const LWPodcastLibraryDidChangeNotification = @"LWPodcastLibraryDidChangeNotification";
 
+NSNotificationName const LWPodcastLibraryDidNoteListeningNotification = @"LWPodcastLibraryDidNoteListeningNotification";
+NSString *const LWPodcastLibraryEpisodeKey = @"episode";
+
 /// How many feeds are loaded at once.
 static const NSUInteger kMostAtOnce = 6;
 /// How often is looked for feeds that are due, and how long after the start the first time, in seconds.
@@ -518,6 +521,32 @@ static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
 - (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *))completion {
     [self ask:^(LWEpisodeStore *store) { return [store episodeWithNumber:number]; } then:completion];
 }
+
+- (void)loadStartedEpisodesWithLimit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *))completion {
+    [self ask:^(LWEpisodeStore *store) { return [store startedEpisodesWithLimit:limit]; } then:completion];
+}
+
+- (void)notePosition:(NSTimeInterval)position length:(NSTimeInterval)length ofEpisode:(LWEpisode *)episode {
+    BOOL wasHeard = episode.isHeard;
+    [episode takePosition:position length:length];
+    // The caller may change its episode again before this one is stored.
+    LWEpisode *noted = LWEpisode.new;
+    noted.number = episode.number;
+    noted.podcastID = episode.podcastID;
+    noted.duration = episode.duration;
+    noted.position = episode.position;
+    noted.heard = episode.isHeard;
+    NSDate *now = NSDate.date;
+    dispatch_async(_queue, ^{
+        [self->_store keepListeningOf:noted at:now];
+        [self repairIfNeeded];
+        // Podcasts only count what was heard, so a mere position changes none of them.
+        if (noted.isHeard && !wasHeard) [self noteChange];
+    });
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidNoteListeningNotification object:self userInfo:@{LWPodcastLibraryEpisodeKey: noted}];
+}
+
+- (void)finishStoring { dispatch_sync(_queue, ^{}); }
 
 - (void)findEpisodes:(NSString *)text limit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *))completion {
     [self ask:^(LWEpisodeStore *store) { return [store episodesMatching:text limit:limit]; } then:completion];

@@ -230,6 +230,126 @@
     XCTAssertEqualObjects(find(@"milch"), @[]);
 }
 
+// MARK: - What was listened to
+
+- (void)testTheRuleForStartedAndHeard {
+    LWEpisode *episode = LWEpisode.new;
+    [episode takePosition:9 length:3600];
+    XCTAssertEqual(episode.position, 0, @"a few seconds are no beginning");
+    [episode takePosition:600 length:3600];
+    XCTAssertEqual(episode.position, 600);
+    XCTAssertEqual(episode.duration, 3600);
+    XCTAssertFalse(episode.isHeard);
+    [episode takePosition:3539 length:3600];
+    XCTAssertFalse(episode.isHeard);
+    [episode takePosition:3540 length:3600];
+    XCTAssertTrue(episode.isHeard);
+    XCTAssertEqual(episode.position, 0, @"the next time begins at the start");
+    [episode takePosition:600 length:3600];
+    XCTAssertTrue(episode.isHeard, @"heard stays heard");
+    XCTAssertEqual(episode.position, 600);
+
+    LWEpisode *jingle = LWEpisode.new;
+    [jingle takePosition:30 length:40];
+    XCTAssertFalse(jingle.isHeard, @"a short one is not heard before its last twentieth");
+    [jingle takePosition:38 length:40];
+    XCTAssertTrue(jingle.isHeard);
+
+    LWEpisode *unknown = LWEpisode.new;
+    unknown.duration = 1800;
+    [unknown takePosition:1799 length:0];
+    XCTAssertEqual(unknown.duration, 1800);
+    XCTAssertTrue(unknown.isHeard, @"without a measured length that of the feed counts");
+    for (NSNumber *odd in @[@NAN, @INFINITY, @(-5)]) {
+        [episode takePosition:odd.doubleValue length:odd.doubleValue];
+        XCTAssertEqual(episode.position, 0, @"%@", odd);
+        XCTAssertEqual(episode.duration, 3600, @"%@", odd);
+    }
+}
+
+- (void)testAPositionIsThereAfterTheNextStartAndAfterTheFeedHasChanged {
+    NSString *podcast = [self follow:@"https://example.com/feed"], *address = @"https://example.com/feed";
+    [self keep:[self feed:@"" episodes:@[@[@"2", @"Zwei", @"2.mp3", @2], @[@"1", @"Eins", @"1.mp3", @1]]] in:podcast at:address];
+    NSArray<LWEpisode *> *episodes = [self.store episodesOfPodcast:podcast];
+    [episodes[0] takePosition:700 length:3600];
+    [episodes[1] takePosition:3599 length:3600];
+    XCTAssertTrue([self.store keepListeningOf:episodes[0] at:NSDate.date]);
+    XCTAssertTrue([self.store keepListeningOf:episodes[1] at:NSDate.date]);
+
+    [self.store close];
+    self.store = [[LWEpisodeStore alloc] initWithFolder:self.folder];
+    [self keep:[self feed:@"<podcast:guid>g</podcast:guid>" episodes:@[@[@"neu-2", @"Zwei!", @"2.mp3", @2], @[@"1", @"Eins", @"1.mp3", @1]]] in:podcast at:address];
+    episodes = [self.store episodesOfPodcast:podcast];
+    XCTAssertEqualObjects([episodes valueForKey:@"position"], (@[@700, @0]));
+    XCTAssertEqualObjects([episodes valueForKey:@"heard"], (@[@NO, @YES]));
+    XCTAssertEqualObjects([episodes valueForKey:@"duration"], (@[@3600, @3600]));
+    XCTAssertEqual([self.store episodeWithNumber:episodes[0].number].position, 700);
+    XCTAssertFalse([self.store keepListeningOf:LWEpisode.new at:NSDate.date], @"there is no such episode");
+}
+
+- (void)testStartedEpisodesComeInTheOrderTheyWereHeard {
+    NSString *podcast = [self follow:@"https://example.com/feed"];
+    [self keep:[self feed:@"" episodes:@[@[@"3", @"Drei", @"3.mp3", @3], @[@"2", @"Zwei", @"2.mp3", @2], @[@"1", @"Eins", @"1.mp3", @1]]] in:podcast at:@"https://example.com/feed"];
+    NSArray<LWEpisode *> *episodes = [self.store episodesOfPodcast:podcast];
+    NSArray *positions = @[@100, @200, @3600];
+    [episodes enumerateObjectsUsingBlock:^(LWEpisode *episode, NSUInteger i, BOOL *stop) {
+        [episode takePosition:[positions[i] doubleValue] length:3600];
+        [self.store keepListeningOf:episode at:[NSDate dateWithTimeIntervalSince1970:1000 + i]];
+    }];
+    XCTAssertEqualObjects([[self.store startedEpisodesWithLimit:3] valueForKey:@"title"], (@[@"Zwei", @"Drei"]));
+    XCTAssertEqual([self.store startedEpisodesWithLimit:1].count, 1u);
+    [self.store unsubscribe:podcast];
+    XCTAssertEqual([self.store startedEpisodesWithLimit:3].count, 0u);
+}
+
+- (void)testAPodcastKnowsItsNewEpisodesNobodyHasHeard {
+    NSString *podcast = [self follow:@"https://example.com/feed"];
+    NSDateFormatter *formatter = NSDateFormatter.new;
+    formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    formatter.dateFormat = @"dd MMM yyyy HH:mm:ss Z";
+    NSMutableString *xml = [NSMutableString stringWithString:@"<rss><channel>"];
+    for (NSNumber *days in @[@1, @13, @15]) {
+        [xml appendFormat:@"<item><guid>%@</guid><title>Vor %@</title><enclosure url='https://cdn.example.com/%@.mp3'/><pubDate>%@</pubDate></item>", days, days, days,
+                          [formatter stringFromDate:[NSDate dateWithTimeIntervalSinceNow:-days.doubleValue * 86400]]];
+    }
+    [xml appendString:@"</channel></rss>"];
+    LWFeed *feed = [LWFeed feedWithData:[xml dataUsingEncoding:NSUTF8StringEncoding] address:[NSURL URLWithString:@"https://example.com/feed"] error:nil];
+    [self keep:feed in:podcast at:@"https://example.com/feed"];
+    XCTAssertEqual(self.store.podcasts.firstObject.unheard, 2u);
+    XCTAssertEqualObjects(self.store.podcasts.firstObject.latestUnheard, @"Vor 1");
+
+    LWEpisode *latest = [self.store episodesOfPodcast:podcast].firstObject;
+    [latest takePosition:3600 length:3600];
+    [self.store keepListeningOf:latest at:NSDate.date];
+    XCTAssertEqual(self.store.podcasts.firstObject.unheard, 1u);
+    XCTAssertEqualObjects(self.store.podcasts.firstObject.latestUnheard, @"Vor 13");
+    XCTAssertEqualObjects([[self.store episodesSince:[NSDate dateWithTimeIntervalSinceNow:-LWNewEpisodeAge] limit:30] valueForKey:@"title"], @[@"Vor 13"]);
+}
+
+- (void)testAnArchiveWithoutDatesIsNotNew {
+    NSString *podcast = [self follow:@"https://example.com/feed"];
+    [self keep:[self feed:@"" episodes:@[@[@"2", @"Zwei", @"2.mp3", @0], @[@"1", @"Eins", @"1.mp3", @0]]] in:podcast at:@"https://example.com/feed"];
+    XCTAssertEqual(self.store.podcasts.firstObject.unheard, 0u);
+    XCTAssertNil(self.store.podcasts.firstObject.latestUnheard);
+    XCTAssertEqual([self.store episodesSince:[NSDate dateWithTimeIntervalSinceNow:-LWNewEpisodeAge] limit:30].count, 0u);
+}
+
+- (void)testADatabaseFromBeforePositionsKeepsItsEpisodes {
+    [self.store close];
+    NSURL *folder = [self.folder URLByAppendingPathComponent:@"former"];
+    [NSFileManager.defaultManager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    LWDatabase *former = [LWDatabase databaseWithFile:[folder URLByAppendingPathComponent:@"Episodes.sqlite"] migrations:@[LWEpisodeStore.migrations.firstObject] error:nil];
+    [former run:@"INSERT INTO podcast (id, feed, feed_key, name, subscribed) VALUES ('p', 'https://example.com/feed', 'example.com/feed', 'P', 1)" with:@[]];
+    [former run:@"INSERT INTO episode (podcast, placed, digest, guid, title, duration, audio, audio_key, audio_bytes, persons, text)"
+                 " VALUES ('p', 1, x'00', '1', 'Eins', 60, 'https://example.com/1.mp3', 'k', 0, '', '')" with:@[]];
+    [former close];
+    self.store = [[LWEpisodeStore alloc] initWithFolder:folder];
+    LWEpisode *episode = [self.store episodesOfPodcast:@"p"].firstObject;
+    XCTAssertEqualObjects(episode.title, @"Eins");
+    XCTAssertEqual(episode.position, 0);
+    XCTAssertFalse(episode.isHeard);
+}
+
 - (void)testADamagedDatabaseIsPutAsideAndReplaced {
     [self follow:@"https://example.com/feed"];
     [self.store close];

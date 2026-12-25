@@ -35,9 +35,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, getter=isSubscribed) BOOL subscribed;
 /// When its latest episode was published, or `nil` without one.
 @property (nonatomic, copy, nullable) NSDate *latest;
+/// How many episodes of the last `LWNewEpisodeAge` nobody has heard yet.
+@property (nonatomic) NSUInteger unheard;
+/// The title of the latest one of them, or `nil` without one.
+@property (nonatomic, copy, nullable) NSString *latestUnheard;
 /// How often reading the feed has failed since the last success.
 @property (nonatomic) NSInteger failures;
 
 @end
+
+/// For how long an episode is new after it was published, in seconds.
+FOUNDATION_EXPORT const NSTimeInterval LWNewEpisodeAge;
 
 NS_ASSUME_NONNULL_END

@@ -57,7 +57,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// When it was published, or `nil` where the feed names no date anybody can believe.
 @property (nonatomic, copy, nullable) NSDate *date;
 
-/// Its length in seconds, or 0 where the feed names none.
+/// Its length in seconds as it was measured while playing, or else as the feed names it. 0 where neither is known.
 @property (nonatomic) NSTimeInterval duration;
 
 /// The file to listen to.
@@ -77,6 +77,24 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The names of who takes part. Empty where the feed names nobody.
 @property (nonatomic, copy) NSArray<NSString *> *persons;
+
+// MARK: - What was listened to
+
+/// Where to go on listening, in seconds. 0 for an episode that was not started or was heard to its end.
+@property (nonatomic) NSTimeInterval position;
+
+/// Whether it was heard to its end once. That stays, also when it is played again.
+@property (nonatomic, getter=isHeard) BOOL heard;
+
+/**
+ Notes how far the episode was played.
+
+ The first seconds are no beginning. In its last minute, or the last twentieth of a short one, it counts as heard.
+
+ @param position Where it stopped, in seconds. Anything that is no time counts as the start.
+ @param length   Its measured length in seconds, or 0 where it is unknown.
+ */
+- (void)takePosition:(NSTimeInterval)position length:(NSTimeInterval)length;
 
 // MARK: - Only from `-[LWPodcastLibrary loadEpisode:completion:]`
 

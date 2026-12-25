@@ -144,8 +144,21 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// @param date  The earliest date.
 /// @param limit The most episodes.
-/// @return The latest episodes of all followed podcasts without their descriptions, the latest first.
+/// @return The latest episodes of all followed podcasts nobody has heard yet, without their descriptions, the latest first. Those without a date are left out.
 - (NSArray<LWEpisode *> *)episodesSince:(NSDate *)date limit:(NSUInteger)limit;
+
+/// @param limit The most episodes.
+/// @return Those of all followed podcasts that were started and not finished, without their descriptions, the one heard last first.
+- (NSArray<LWEpisode *> *)startedEpisodesWithLimit:(NSUInteger)limit;
+
+/**
+ Keeps how far an episode was heard.
+
+ @param episode Its number, position, length and whether it was heard count.
+ @param date    When it was listened to.
+ @return `NO` for an unknown episode or after a failure.
+ */
+- (BOOL)keepListeningOf:(LWEpisode *)episode at:(NSDate *)date;
 
 /// @param number The number of an episode.
 /// @return Everything about it, or `nil`.
