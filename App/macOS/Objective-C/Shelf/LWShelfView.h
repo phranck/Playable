@@ -64,6 +64,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Called with a letter or digit typed outside of every text field, and with an empty text when the search is asked for by ⌘F.
 @property (nonatomic, copy, nullable) void (^search)(NSString *letters);
 
+/// Whether the search is on its way, so that everything typed right now belongs into its text.
+@property (nonatomic, readonly) BOOL awaitsText;
+
 /// Called right before the settings open for signing in, so they can open with the account.
 @property (nonatomic, copy, nullable) dispatch_block_t willSignIn;
 

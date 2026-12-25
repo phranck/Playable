@@ -10,10 +10,15 @@
 #import "LWAccountPage.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
+#import "LWLiveCard.h"
 #import "LWPlayer.h"
 #import "LWPodcastCard.h"
 #import "LWShareLink.h"
 #import "LWShelfCatalog.h"
+#import "LWShelfHotspot.h"
+#import "LWShelfPages.h"
+#import "LWShelfPlayerFixture.h"
+#import "LWShelfPlayerView.h"
 #import "LWSettingsView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
@@ -399,6 +404,55 @@
     XCTAssertEqual(self.changes, 1);
     self.player.status = LWPlayerStatusPaused;
     XCTAssertNil(self.source.listeningID);
+}
+
+/// The first visible view of a class below another one.
+- (__kindof NSView *)viewOfClass:(Class)type in:(NSView *)root {
+    for (NSView *view in root.subviews) {
+        if (view.isHidden) continue;
+        NSView *found = [view isKindOfClass:type] ? view : [self viewOfClass:type in:view];
+        if (found) return found;
+    }
+    return nil;
+}
+
+- (void)testACardOfTodayPlaysThroughThePlayerOfTheShelf {
+    LWQuietPlayer *transport = LWQuietPlayer.new;
+    self.player = (LWShelfTestPlayer *)transport;
+    self.source = [self newSource];
+    LWShelfView *shelf = [[LWShelfView alloc] initWithSource:self.source];
+    shelf.prefersNoMotion = YES;
+    [LWShelfPages fillShelf:shelf source:self.source];
+    LWShelfWindow *window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:NSUUID.UUID.UUIDString];
+    NSMenu *menu = NSApp.mainMenu;
+    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
+    [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
+    NSApp.mainMenu = menu;
+    [self.source watchConnection];
+    [self publish:@"a" state:@"live"];
+    self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
+    if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
+    [self settle];
+    XCTAssertNil([self viewOfClass:LWShelfPlayerView.class in:shelf]);
+
+    LWLiveCard *card = [self viewOfClass:LWLiveCard.class in:shelf];
+    [card.hotspot accessibilityPerformPress];
+    [self settle];
+    XCTAssertEqual(transport.streams.count, 1U);
+    LWShelfPlayerView *player = [self viewOfClass:LWShelfPlayerView.class in:shelf];
+    XCTAssertEqual(NSWidth(player.frame), 104);
+    XCTAssertTrue(card.isListening);
+
+    [transport.lastStream arrive];
+    [card.hotspot accessibilityPerformPress];
+    [self settle];
+    XCTAssertEqual(transport.status, LWPlayerStatusPaused);
+    XCTAssertFalse(card.isListening);
+    XCTAssertEqual(NSWidth(player.frame), 104, @"A pause keeps the player");
+    [player togglePlayerSound:nil];
+    [self settle];
+    XCTAssertTrue(card.isListening, @"The card follows the player");
+    [window close];
 }
 
 - (void)testAPodcastIsSharedWithItsLink {

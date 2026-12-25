@@ -234,6 +234,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     else [super keyDown:event];
 }
 
+- (BOOL)awaitsText { return self.state.openPage == LWShelfPageSearch && (self.isPreparing || self.isGliding); }
+
 - (BOOL)isTyping:(NSEvent *)event {
     if (!self.search || !event.characters.length || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) return NO;
     let letter = [event.characters characterAtIndex:0];
@@ -241,7 +243,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (self.state.openPage != LWShelfPageSearch) return NO;
 
     // Outside of a text space belongs to the player. Whilst the search opens, its text is only on its way.
-    if (letter == ' ') return self.isPreparing || self.isGliding;
+    if (letter == ' ') return self.awaitsText;
     let isFunctionKey = letter >= NSUpArrowFunctionKey && letter <= 0xf8ff;
     return !isFunctionKey && ![NSCharacterSet.controlCharacterSet characterIsMember:letter] && ![NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:letter];
 }

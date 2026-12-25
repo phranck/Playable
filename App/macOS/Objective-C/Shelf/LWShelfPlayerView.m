@@ -518,10 +518,10 @@ static const NSTimeInterval kSearchPatience = 2;
 - (void)togglePlayerSound:(id)sender { [self.player toggleSound]; }
 - (void)stopPlayer:(id)sender { [self.player stop]; }
 
-/// Whether the space bar belongs to a text or to a button the listener reached with the keyboard.
+/// Whether the space bar belongs to a text, also one that is only on its way, or to a button the listener reached with the keyboard.
 - (BOOL)spaceIsTaken {
     let owner = self.window.firstResponder;
-    return [owner isKindOfClass:NSText.class] || (self.shelfWindow.isKeyboardInUse && [owner isKindOfClass:LWShelfHotspot.class]);
+    return self.shelf.awaitsText || [owner isKindOfClass:NSText.class] || (self.shelfWindow.isKeyboardInUse && [owner isKindOfClass:LWShelfHotspot.class]);
 }
 
 - (BOOL)useKey:(NSEvent *)event {
