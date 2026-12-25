@@ -39,16 +39,36 @@ check_selection() {
     fi
 }
 
-# Documents need no Mac, the code of one app only its own tests, and shared or unknown code both.
-check_selection '[]' README.md Documents/adr/0001-objective-c-appkit-core-animation.md Screenshots/hero.png
+# Documents and design files need no Mac, the code of one app only its own tests, and shared code or an unknown path both.
+check_selection '[]' README.md Documents/adr/0001-objective-c-appkit-core-animation.md Screenshots/hero.png \
+    Catalog/bindings/assign.py 'Ressources/Podlive Icon/index.html' .github/workflows/bindings.yml
 check_selection '["mac"]' App/macOS/Swift/README.md App/Tests/macOS/FeedCoverTests.swift
 check_selection '["mac"]' THIRD-PARTY-NOTICES.md
 check_selection '["iphone"]' App/iOS/Info.plist App/Tests/iOS/LWAboutTests.m App/LiveActivity/Info.plist README.md
 check_selection '["mac","iphone"]' App/iOS/Info.plist App/macOS/Swift/README.md
 for path in App/iOS/AppIcons/LiveLight.icon/icon.json App/macOS/Swift/About/Resources/en.lproj/AboutStory.md App/Shared/Macros.h \
-    App/Playable.xcodeproj/project.pbxproj Scripts/run-tests.sh .xcode-version .github/workflows/checks.yml; do
+    App/Playable.xcodeproj/project.pbxproj Scripts/run-tests.sh .xcode-version .github/workflows/checks.yml \
+    Packages/Books/Package.swift Makefile .gitattributes; do
     check_selection '["mac","iphone"]' "$path"
 done
+
+# Git quotes a path with other than ASCII characters unless told otherwise, and a quoted path matches no folder.
+# The command comes from the workflow, so this checks the one that runs there.
+diff_command=$(grep -o 'git .*diff .* HEAD^1 HEAD' "$scripts/../.github/workflows/checks.yml")
+repository=$(mktemp -d)
+trap 'rm -rf "$repository"' EXIT
+(
+    cd "$repository"
+    commit() { git -c user.name=Test -c user.email=test@example.invalid -c commit.gpgSign=false commit -q --allow-empty -m "$1"; }
+    git init -q
+    commit Before
+    mkdir -p App/iOS
+    touch App/iOS/Übersicht.m
+    git add .
+    commit After
+)
+changed=$(cd "$repository" && bash -c "$diff_command")
+check_selection '["iphone"]' "$changed"
 
 # Stand in for `xcodebuild` with a diagnostic on stderr and a chosen exit status.
 xcodebuild() {
