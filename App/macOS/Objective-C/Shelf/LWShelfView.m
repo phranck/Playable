@@ -418,11 +418,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)viewDidChangeBackingProperties {
     [super viewDidChangeBackingProperties];
+    [LWBookRenderer.sharedRenderer useColorsOfScreen:self.window.colorSpace.CGColorSpace];
     [self arrangeAnimated:NO];
 }
 
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
+    [LWBookRenderer.sharedRenderer useColorsOfScreen:self.window.colorSpace.CGColorSpace];
     let center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self name:NSWindowDidChangeOcclusionStateNotification object:nil];
     if (self.window) [center addObserver:self selector:@selector(watchedDidChange) name:NSWindowDidChangeOcclusionStateNotification object:self.window];

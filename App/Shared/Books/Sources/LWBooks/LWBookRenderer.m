@@ -116,6 +116,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
     BOOL _loaded;
     CTFontRef _buttonFont;
     CGImageRef _cover;       // The cover the library holds at the moment
+    CGColorSpaceRef _screen; // The colors all pictures are delivered in, or NULL for sRGB
 }
 
 + (LWBookRenderer *)sharedRenderer {
@@ -134,6 +135,14 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
 }
 
 #pragma mark - Painting
+
+- (void)useColorsOfScreen:(CGColorSpaceRef)space {
+    CGColorSpaceRetain(space);
+    dispatch_async(_queue, ^{
+        CGColorSpaceRelease(self->_screen);
+        self->_screen = space;
+    });
+}
 
 - (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id, CGFloat))completion {
     LWBook *copy = [book copy];
@@ -326,7 +335,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
     CFRelease(line);
     CGColorRelease(ink);
     CGContextRelease(context);
-    return CFBridgingRelease(image);
+    return [self pictureForScreen:image];
 }
 
 #pragma mark - Pixels
@@ -340,7 +349,30 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
     return context;
 }
 
-/// Wraps painted pixels without converting them.
+/// Takes a picture over and returns it in the colors of the screen, or as it is where there is nothing to convert.
+- (id)pictureForScreen:(CGImageRef CF_CONSUMED)image {
+    if (!image || !_screen || CFEqual(CGImageGetColorSpace(image), _screen)) {
+        return CFBridgingRelease(image);
+    }
+    const size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image);
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, width * 4, _screen,
+                                                 (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    // A screen whose colors no bitmap can have leaves the conversion to Core Animation.
+    if (!context) {
+        return CFBridgingRelease(image);
+    }
+    CGContextSetBlendMode(context, kCGBlendModeCopy);
+    CGContextDrawImage(context, CGRectMake(0, 0, (CGFloat)width, (CGFloat)height), image);
+    CGImageRef converted = CGBitmapContextCreateImage(context);
+    CGContextRelease(context);
+    if (!converted) {
+        return CFBridgingRelease(image);
+    }
+    CGImageRelease(image);
+    return CFBridgingRelease(converted);
+}
+
+/// Wraps painted pixels, and converts them only for a screen with other colors.
 - (id)imageOfSize:(CGSize)size scale:(CGFloat)scale paint:(LWPaint)paint {
     // The library checks the exact limits, this keeps the conversion to a pixel count defined
     if (!(size.width > 0 && size.width <= 4096 && size.height > 0 && size.height <= 8192 && scale > 0 && scale <= 4)) {
@@ -358,7 +390,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
                                      kCGRenderingIntentDefault);
     CGColorSpaceRelease(space);
     CGDataProviderRelease(provider);
-    return CFBridgingRelease(image);
+    return [self pictureForScreen:image];
 }
 
 @end

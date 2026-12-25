@@ -33,6 +33,37 @@
     }
 }
 
+/// The books at rest, with one on air and with one open.
+- (void)testFewAndManyBooks {
+    for (NSArray<NSNumber *> *size in @[@[@1080, @680], @[@1480, @900]]) for (NSNumber *isDark in @[@NO, @YES]) for (NSNumber *count in @[@2, @5, @9, @14, @20, @40]) {
+        let example = [LWShelfExample exampleWithSubscriptions:count.unsignedIntegerValue];
+        for (LWShelfPodcast *podcast in example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(size[0].doubleValue, size[1].doubleValue) example:example dark:isDark.boolValue];
+        NSString *name = [NSString stringWithFormat:@"%@-%@-%02d", size[0], isDark.boolValue ? @"dark" : @"light", count.intValue];
+        [stage keep:[name stringByAppendingString:@"-quiet"]];
+        let live = stage.shelf.state.books[stage.shelf.state.books.count / 2];
+        live.broadcast = LWShelfBroadcastLive;
+        live.liveSince = [NSDate dateWithTimeIntervalSinceNow:-72 * 60];
+        [example announceChange];
+        [stage wait:1.8];
+        [stage keep:[name stringByAppendingString:@"-live"]];
+        [stage.shelf toggleBook:stage.shelf.state.books[1].identifier];
+        [stage wait:2];
+        [stage keep:[name stringByAppendingString:@"-open"]];
+        [stage close];
+    }
+}
+
+- (void)testAScrolledRow {
+    for (NSNumber *isDark in @[@NO, @YES]) {
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:20 dark:isDark.boolValue];
+        [stage.row showBook:stage.bookSpines[17].podcast.identifier animated:NO];
+        [stage wait:0.5];
+        [stage keep:[NSString stringWithFormat:@"scrolled-%@", isDark.boolValue ? @"dark" : @"light"]];
+        [stage close];
+    }
+}
+
 - (void)testEverySheet {
     let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) subscriptions:16 dark:NO];
     for (LWShelfPage page = LWShelfPageToday; page <= LWShelfPageSearch; page++) {
@@ -55,15 +86,8 @@
     }
 }
 
-- (void)testAStripeShowsItsName {
-    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:20 dark:NO];
-    [stage.shelf togglePage:LWShelfPageAllPodcasts];
-    [stage wait:1];
-    [[stage spineOf:@"p7"].spine pointerIsOver:YES down:NO];
-    [stage wait:0.4];
-    [stage keep:@"stripe"];
-    [stage.shelf togglePage:LWShelfPageAllPodcasts];
-    [stage wait:1];
+- (void)testABookBelowThePointer {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) subscriptions:9 dark:NO];
     [[stage spineOf:@"p7"].spine pointerIsOver:YES down:NO];
     [stage wait:0.4];
     [stage keep:@"hover"];
