@@ -124,7 +124,8 @@ static const CGFloat kFirstTop = 4;
 
 // MARK: - Searching
 
-- (void)searchFor:(NSString *)text {
+- (void)searchFor:(NSString *)typed {
+    let text = [LWShelfSearch searchableText:typed];
     if (![_field.stringValue isEqualToString:text]) {
         _field.stringValue = text;
         _field.currentEditor.selectedRange = NSMakeRange(text.length, 0);

@@ -15,6 +15,7 @@
 #import "LWSearchSheet.h"
 #import "LWShelfLists.h"
 #import "LWShelfPictures.h"
+#import "LWShelfSearch.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 #import "NSTextField+Shelf.h"
@@ -311,6 +312,19 @@
 
 - (void)testTheTitleOfTheFirstStartFitsInEveryLanguage {
     for (NSString *language in @[@"de", @"en"]) {
+- (void)testAPastedBookIsCutToWhatIsSearched {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    let book = [@"" stringByPaddingToLength:100000 withString:@"podcast 2 " startingAtIndex:0];
+    sheet.field.stringValue = book;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:sheet.field];
+    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+
+    [self.stage.window makeFirstResponder:self.stage.shelf];
+    self.stage.shelf.search(book);
+    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+}
+
         let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
         let title = [NSTextField shelfHeadlineWithText:[bundle localizedStringForKey:@"What do you like to hear?" value:nil table:nil]];
         XCTAssertLessThanOrEqual(NSMaxX(title.frame), 482 - LWSpineSheetMargin + 4, @"%@", title.stringValue);

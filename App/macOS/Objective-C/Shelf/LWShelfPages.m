@@ -8,6 +8,7 @@
 #import "LWBrowseSheet.h"
 #import "LWSearchSheet.h"
 #import "LWShelfLists.h"
+#import "LWShelfSearch.h"
 #import "LWTodaySheet.h"
 #import "Macros.h"
 
@@ -72,12 +73,12 @@ static const NSUInteger kSuggestions = 14;
  */
 - (void)type:(NSString *)letters {
     if (self.shelf.state.openPage != LWShelfPageSearch) {
-        if (letters.length) self.text = letters;
+        if (letters.length) self.text = [LWShelfSearch searchableText:letters];
         [self.shelf togglePage:LWShelfPageSearch];
         return;
     }
     // Fast fingers are ahead of the sheet, which opens only after everything is painted.
-    self.text = [self.text stringByAppendingString:letters];
+    self.text = [LWShelfSearch searchableText:[self.text stringByAppendingString:letters]];
     if (!self.searchSheet.window) return;
     if (letters.length) [self.searchSheet searchFor:self.text];
     [self.searchSheet focusField];
