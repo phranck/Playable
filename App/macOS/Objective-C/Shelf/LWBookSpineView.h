@@ -54,6 +54,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the book left its place. Only the gap remains, and it can still be clicked.
 @property (nonatomic, getter=isOut) BOOL out;
 
+/// Whether the podcast left the shelf. The spine stays as a picture without any control until it is covered.
+@property (nonatomic, getter=isLeaving) BOOL leaving;
+
+/// The key of the cover that is shown, or `nil` where it has none.
+@property (nonatomic, copy, nullable) NSString *coverKey;
+
 /// Whether nothing may move, as macOS asks for with "Reduce motion".
 @property (nonatomic) BOOL prefersNoMotion;
 

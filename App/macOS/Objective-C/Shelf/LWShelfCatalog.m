@@ -125,6 +125,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
             let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
             podcast.text = channel.podcastSummary ?: @"";
             podcast.website = channel.websiteURL;
+            podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kGridItemWidth];
             podcast.subscribed = [listener isSubscribedToChannel:channel];
             podcast.pinned = [channel isFollowedInChannelIds:pins];
             podcast.lastActivity = channel.lastActivityAt;

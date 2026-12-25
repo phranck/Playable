@@ -44,6 +44,15 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
 + (void)loadCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
 
 /**
+ Names the cover a podcast has right now. A new cover arrives under a new address and has a new key.
+
+ @param channel   The podcast.
+ @param pointEdge The edge the cover is drawn at, in points.
+ @return The key its cover is kept under in memory.
+ */
++ (NSString *_Nonnull)keyOfCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge;
+
+/**
  Fetches a podcast's cover into memory without showing it anywhere.
 
  Safe to call off the main thread, which is where the channel list is turned into channels.

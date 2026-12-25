@@ -46,6 +46,14 @@
 }
 @end
 
+/// A registration whose cover lies in a file.
+@interface LWShelfTestChannel : LWChannel
+@property (nonatomic, copy) NSURL *thumbnail;
+@end
+@implementation LWShelfTestChannel
+- (NSURL *)coverartThumbnail200URL { return self.thumbnail; }
+@end
+
 /// A listener that is never saved.
 @interface LWShelfTestListener : PFUser
 @property (nonatomic, copy) NSArray<NSString *> *followed;
@@ -182,6 +190,39 @@
     }
     [self settle];
     XCTAssertEqual(self.changes, 1);
+}
+
+// MARK: - Covers
+
+- (void)testAFailedCoverCanBeAskedForAgainAndANewAddressIsNoticed {
+    PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{LWChannelFieldName: @"Evening Talk", LWChannelFieldState: @"offline"}];
+    object.objectId = NSUUID.UUID.UUIDString;
+    LWShelfTestChannel *channel = [LWShelfTestChannel channelWithObject:object];
+    NSURL *file = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[object.objectId stringByAppendingString:@".png"]]];
+    [self addTeardownBlock:^{ [NSFileManager.defaultManager removeItemAtURL:file error:nil]; }];
+    channel.thumbnail = file;
+    self.catalog.offline = @[channel];
+    LWShelfCatalog *source = [self newSource];
+
+    __block NSUInteger covers = 0;
+    void (^ask)(void) = ^{ [source loadCoverOfPodcast:object.objectId completion:^(id cover) { covers++; }]; };
+    ask();
+    for (NSUInteger i = 0; i < 20; i++) [self settle];
+    XCTAssertEqual(covers, 0);
+
+    NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:16 pixelsHigh:16 bitsPerSample:8 samplesPerPixel:4
+                                                                          hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    [[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToURL:file atomically:YES];
+    ask();
+    ask();
+    for (NSUInteger i = 0; i < 150 && covers < 2; i++) [self settle];
+    XCTAssertEqual(covers, 2);
+
+    NSString *before = source.podcasts.firstObject.coverKey;
+    XCTAssertNotNil(before);
+    XCTAssertEqualObjects([self newSource].podcasts.firstObject.coverKey, before);
+    channel.thumbnail = [NSURL fileURLWithPath:@"/another.png"];
+    XCTAssertNotEqualObjects([self newSource].podcasts.firstObject.coverKey, before);
 }
 
 // MARK: - Since when
