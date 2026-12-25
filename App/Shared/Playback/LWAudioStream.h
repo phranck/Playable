@@ -19,7 +19,7 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
     /// Nothing is being fetched and nothing is playing.
     LWAudioStreamStatusIdle = 0,
 
-    /// The connection is open and the first packets are still being gathered.
+    /// The connection is open and packets are being gathered, at first and again after the sound ran dry.
     LWAudioStreamStatusBuffering,
 
     /// Sound is coming out.
@@ -111,6 +111,14 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
  upstream carries on, so -audioHandler and the spectrum are unaffected.
  */
 @property (nonatomic, assign, getter=isLocalOutputSilenced) BOOL localOutputSilenced;
+
+/**
+ How much later this Mac plays than `audioHandler` hands out the same samples, in seconds.
+
+ AirPlay speakers play what they receive about two seconds later. The Mac waits for them where both are heard.
+ From 0 to 2, and without effect on the iPhone.
+ */
+@property (nonatomic, assign) NSTimeInterval localOutputDelay;
 
 /// Opens the connection and starts playing as soon as enough has arrived.
 - (void)play;

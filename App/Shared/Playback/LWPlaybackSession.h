@@ -24,7 +24,7 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 /// Supplies name, artwork and subscription of what plays, just as the catalog shows them. A podcast can have
 /// several registrations, and `currentChannel` is the one that is connected. Nil only when stopped.
 @property (nullable, nonatomic, readonly) LWChannel *currentPodcast;
-/// Waiting lasts until the decoder starts playing the buffered audio.
+/// Waiting lasts until the decoder starts playing the buffered audio. It returns when the audio runs dry.
 @property (nonatomic, readonly) LWPlayerStatus status;
 /// Error reported by the last attempt. A clean EOF can interrupt a live stream without an error.
 @property (nonatomic, readonly, nullable) NSError *lastError;

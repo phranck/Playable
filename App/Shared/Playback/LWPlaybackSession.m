@@ -126,7 +126,12 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 - (void)streamDidReportStatus:(LWAudioStreamStatus)status error:(NSError *)error {
     switch (status) {
         case LWAudioStreamStatusIdle:
+            return;
         case LWAudioStreamStatusBuffering:
+            // The sound ran dry on an open connection. The first gathering is waited for already.
+            if (self.status != LWPlayerStatusPlaying) return;
+            self.status = LWPlayerStatusWaiting;
+            [self publishPlayback];
             return;
         case LWAudioStreamStatusPlaying:
             if (self.status != LWPlayerStatusWaiting) return;

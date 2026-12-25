@@ -6,6 +6,7 @@
 #import <Accelerate/Accelerate.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AVFoundation/AVFoundation.h>
+#import <stdatomic.h>
 
 #import "LWAudioStream.h"
 #import "Macros.h"
@@ -15,6 +16,9 @@
 // rate this is a little over a second: enough that a hiccup on the way does not stop the sound at once,
 // and little enough that pressing play does not feel like waiting.
 static const NSUInteger kPacketsBeforePlaying = 48;
+
+// The most `AVAudioUnitDelay` can hold back, in seconds.
+static const NSTimeInterval kLongestDelay = 2.0;
 
 // A playlist is a handful of lines. Anything longer is not one, and reading it to the end would mean
 // pulling an endless stream into memory whilst looking for a line break that never comes.
@@ -49,6 +53,16 @@ static const float kSpectrumDecay = 0.6;
 static const float kSpectrumFloorInDecibels = -60.0;
 static const float kSpectrumCeilingInDecibels = -12.0;
 
+/// Counts the buffers one node still has to play. The audio threads and the parser share it.
+@interface LWBufferCount : NSObject {
+@public
+    atomic_long _waiting;
+}
+@end
+
+@implementation LWBufferCount
+@end
+
 @interface LWAudioStream () <NSURLSessionDataDelegate>
 @property (nonatomic, strong) NSURLSession *session;
 @property (nonatomic, strong) NSURLSessionDataTask *task;
@@ -59,6 +73,10 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioPlayerNode *playerNode;
+/// Stands between the node and the mixer, so the tap reads the samples before they are held back.
+@property (nonatomic, strong) AVAudioUnitDelay *delayUnit;
+/// Belongs to `playerNode`, so a late report of an earlier node counts nowhere.
+@property (nonatomic, strong) LWBufferCount *bufferCount;
 @property (nonatomic, strong) AVAudioFormat *streamFormat;
 @property (nonatomic, strong) AVAudioFormat *playbackFormat;
 @property (nonatomic, strong) AVAudioConverter *converter;
@@ -104,6 +122,7 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 
 @synthesize volume = _volume;
 @synthesize localOutputSilenced = _localOutputSilenced;
+@synthesize localOutputDelay = _localOutputDelay;
 
 - (instancetype)initWithURL:(NSURL *)url {
     self = [super init];
@@ -199,9 +218,29 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     [self.tapLock unlock];
 }
 
-/// Publication and both setters hold `tapLock` across the decision and the mixer write.
+- (NSTimeInterval)localOutputDelay {
+    [self.tapLock lock];
+    let delay = _localOutputDelay;
+    [self.tapLock unlock];
+    return delay;
+}
+
+- (void)setLocalOutputDelay:(NSTimeInterval)localOutputDelay {
+    [self.tapLock lock];
+    _localOutputDelay = MIN(MAX(localOutputDelay, 0), kLongestDelay);
+    [self applyDelayLocked];
+    [self.tapLock unlock];
+}
+
+/// Publication and all setters hold `tapLock` across the decision and the mixer write.
 - (void)applyOutputVolumeLocked {
     self.engine.mainMixerNode.outputVolume = _localOutputSilenced ? 0.0f : _volume;
+}
+
+/// Without a delay the samples pass the unit untouched.
+- (void)applyDelayLocked {
+    self.delayUnit.delayTime = _localOutputDelay;
+    self.delayUnit.bypass = _localOutputDelay <= 0;
 }
 
 /// The audio thread must never take the lock held across removeTapOnBus:.
@@ -540,6 +579,19 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self startEngine:AVAudioEngine.new playerNode:AVAudioPlayerNode.new];
 }
 
+/// Only the Mac plays together with AirPlay speakers and has to wait for them.
+- (AVAudioUnitDelay *)newDelayUnit {
+#if TARGET_OS_OSX
+    let unit = AVAudioUnitDelay.new;
+    unit.wetDryMix = 100;
+    unit.feedback = 0;
+    unit.lowPassCutoff = (float)(self.playbackFormat.sampleRate / 2);
+    return unit;
+#else
+    return nil;
+#endif
+}
+
 /**
  Builds the graph privately inside the parser's synchronized section. A handler can change
  during attachment. Publish only the connected graph and apply the latest settings together.
@@ -548,12 +600,21 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
  */
 - (void)startEngine:(AVAudioEngine *)engine playerNode:(AVAudioPlayerNode *)node {
     [engine attachNode:node];
-    [engine connect:node to:engine.mainMixerNode format:self.playbackFormat];
+    let delay = [self newDelayUnit];
+    if (delay) {
+        [engine attachNode:delay];
+        [engine connect:node to:delay format:self.playbackFormat];
+        [engine connect:delay to:engine.mainMixerNode format:self.playbackFormat];
+    }
+    else [engine connect:node to:engine.mainMixerNode format:self.playbackFormat];
 
     [self.tapLock lock];
     self.engine = engine;
     self.playerNode = node;
+    self.delayUnit = delay;
+    self.bufferCount = LWBufferCount.new;
     [self applyOutputVolumeLocked];
+    [self applyDelayLocked];
     [self updatePlaybackTapLocked];
     /// Defer teardown until the parser returns, including when engine startup fails.
     NSError *error = nil;
@@ -607,7 +668,17 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     // `InputRanDry` may still provide valid frames. An empty buffer waits for more packets.
     if (!samples.frameLength) return;
 
-    [self.playerNode scheduleBuffer:samples completionHandler:nil];
+    let count = self.bufferCount;
+    atomic_fetch_add(&count->_waiting, 1);
+    @weakify(self);
+    // Stopping the node calls this too, whilst the stream holds its locks, so the answer goes to the main thread.
+    [self.playerNode scheduleBuffer:samples completionHandler:^{
+        if (atomic_fetch_sub(&count->_waiting, 1) > 1) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
+            [self bufferDidRunDry:count];
+        });
+    }];
     self.scheduledPackets += numberPackets;
 
     // Only ever out of buffering, which is the one state that has not started yet. Asking the node
@@ -616,6 +687,19 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     if (self.status == LWAudioStreamStatusBuffering && self.scheduledPackets >= kPacketsBeforePlaying) {
         [self.playerNode play];
         [self setStatus:LWAudioStreamStatusPlaying error:nil];
+    }
+}
+
+/**
+ Gathers packets anew after everything that had arrived was played, although the connection still stands.
+ @param count The count of the node that has nothing left. An earlier node changes nothing.
+ */
+- (void)bufferDidRunDry:(LWBufferCount *)count {
+    @synchronized (self) {
+        if (count != self.bufferCount || self.status != LWAudioStreamStatusPlaying || atomic_load(&count->_waiting) > 0) return;
+        [self.playerNode pause];
+        self.scheduledPackets = 0;
+        [self setStatus:LWAudioStreamStatusBuffering error:nil];
     }
 }
 
@@ -649,6 +733,8 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.engine stop];
     self.engine = nil;
     self.playerNode = nil;
+    self.delayUnit = nil;
+    self.bufferCount = nil;
 
     [self.tapLock unlock];
 
