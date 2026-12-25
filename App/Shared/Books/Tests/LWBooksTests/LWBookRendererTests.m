@@ -180,6 +180,35 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     }
 }
 
+- (void)testTheButtonsTakeTheColorsOfWhatTheyStandOn {
+    XCTAssertEqual([Book(8) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0xFFFFFF);
+    XCTAssertEqual([Book(6) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x2B2118);
+    XCTAssertNotEqual([Book(8) buttonColorFilled:NO state:BOOK_BUTTON_IDLE], [Book(8) buttonColorFilled:NO state:BOOK_BUTTON_OVER]);
+    LWBook *unnamed = [LWBook new];
+    unnamed.inkColor = 0x123456;
+    unnamed.binding = 8;
+    XCTAssertEqual([unnamed buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x123456);
+}
+
+- (void)testTheTitleOfATallSpineStandsBelowTheDecoration {
+    // Binding and where its decoration ends on a sheet of 480
+    const int ends[][2] = {{26, 29}, {33, 49}, {39, 34}};
+    for (int height = 680; height <= 1400; height += 240) {
+        const CGSize size = {58, height};
+        for (int i = 0; i < 3; i++) {
+            for (int podcast = 0; podcast < 6; podcast++) {
+                LWBook *named = Book(ends[i][0]);
+                named.identifier = [NSString stringWithFormat:@"podcast %d", podcast];
+                LWBook *unnamed = [named copy];
+                unnamed.title = @"";
+                id with = [self spineOf:named size:size], without = [self spineOf:unnamed size:size];
+                XCTAssertFalse(Differ(with, without, 0, ends[i][1] * height / 480), @"binding %d, podcast %d, height %d", ends[i][0], podcast, height);
+                XCTAssertTrue(Differ(with, without, 0, height), @"binding %d, podcast %d, height %d", ends[i][0], podcast, height);
+            }
+        }
+    }
+}
+
 - (void)testTheFootEndsAtTheUpperEdgeOfTheImage {
     XCTAssertEqual([Book(8) spineFootForWidth:134], 134);
     XCTAssertEqual([Book(3) spineFootForWidth:134], 60);

@@ -418,10 +418,9 @@ static CATransform3D CastTransform(book_frame frame) {
 }
 
 - (void)colorButton:(NSUInteger)index over:(BOOL)over down:(BOOL)down {
-    let book = self.spine.book;
-    const book_info colors = {.color = book.groundColor, .ink = book.inkColor};
     let state = down ? BOOK_BUTTON_DOWN : over ? BOOK_BUTTON_OVER : BOOK_BUTTON_IDLE;
-    LWShelfAtOnce(^{ self->_buttons[index].backgroundColor = [NSColor colorWithShelfValue:book_button_color(&colors, index == 0, state)].CGColor; });
+    let color = [NSColor colorWithShelfValue:[self.spine.book buttonColorFilled:index == 0 state:state]];
+    LWShelfAtOnce(^{ self->_buttons[index].backgroundColor = color.CGColor; });
 }
 
 - (void)didScroll:(NSNotification *)notification {
