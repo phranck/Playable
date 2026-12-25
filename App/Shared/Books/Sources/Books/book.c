@@ -10,7 +10,7 @@
 /** Opacity of the picture on the spine, which looks printed that way. */
 #define PRINTED 0.94F
 /** Room between the lettering of a button and its ends, and between two buttons. */
-#define BUTTON_PADDING 18.0F
+#define BUTTON_PADDING 12.0F
 #define BUTTON_GAP 8.0F
 /** Size of the note behind the title and its distance from the title. */
 #define NOTE_SIZE 14.5F
@@ -214,12 +214,14 @@ bool book_paint_front(const book_info *book, float width, float height, float sc
     book_paint_ground(&t, &d, true);
     book_paint_words_and_picture(&t, &d, &a);
     front_light(&t, &d);
+    book_paint_sheet(&t, &d, &a);
     break_edges(&t, book->wear);
     if (layout != NULL) {
         layout->text = a.text;
         layout->text_height = a.text_full;
         layout->actions = (book_rect){a.area.x, a.actions_y, a.area.w, actions_height};
         layout->centered = book_is_centered(&d) ? 1.0F : 0.0F;
+        layout->sheet = a.sheet;
         layout->close = book_close_area(&d, width, height);
     }
     book_target_close(&t);
@@ -233,8 +235,9 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
     }
     const design d = prepare(book);
     const lettering l = book_text_lettering();
-    (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), TEXT_LINES);
-    book_pour(&t, d.binding == PAPER_BAND ? book_rgb(d.label_ink, 1.0F) : d.ink);
+    const int lines = book->contents ? (int)fmaxf(1.0F, roundf(height / TEXT_LINE)) : TEXT_LINES;
+    (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), lines);
+    book_pour(&t, d.binding == PAPER_BAND && !book->contents ? book_rgb(d.label_ink, 1.0F) : d.ink);
     book_target_close(&t);
     return true;
 }
@@ -286,7 +289,7 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
 
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {
     const design d = book_describe(book);
-    const bool on_paper = d.binding == PAPER_BAND;
+    const bool on_paper = d.binding == PAPER_BAND && !book->contents;
     *ground = on_paper ? d.label : book->color;
     *ink = on_paper ? d.label_ink : book->ink;
 }

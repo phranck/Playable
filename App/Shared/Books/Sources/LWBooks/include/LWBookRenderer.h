@@ -37,6 +37,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) CGFloat controlsHeight;
 /// Height above the controls that the title leaves free as well, in points. The note may stand there.
 @property (nonatomic) CGFloat titleReserve;
+/// Whether the front has a compact head and below it a glued-on sheet for contents of the host.
+@property (nonatomic) BOOL hasContents;
+/// Color of that sheet as `0xRRGGBB`.
+@property (nonatomic) uint32_t paperColor;
 /// Cover of the podcast. Without one its place shows the color of the book.
 @property (nonatomic, nullable) CGImageRef cover;
 /// Distance from the lower edge of the spine to the upper edge of its image. Live controls stand above it.
@@ -67,6 +71,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Everything printed on the front except for description and buttons, as `CGImageRef`.
 @property (nonatomic, readonly) id image;
 /// The whole description on a clear ground, as `CGImageRef`. It scrolls in the window `layout.text`.
+/// Above a sheet it is only as high as that window and may end in an ellipsis.
 @property (nonatomic, readonly, nullable) id textImage;
 /// Places on the front in points.
 @property (nonatomic, readonly) book_layout layout;
