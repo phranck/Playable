@@ -96,6 +96,8 @@ static void PaintEnds(CGFloat width, CGFloat height) {
 
 @implementation LWShelfPictures
 
++ (id)pictureWithSize:(CGSize)size scale:(CGFloat)scale paint:(NS_NOESCAPE dispatch_block_t)paint { return Painted(size, scale, paint); }
+
 + (NSColor *)grain { return Grain(); }
 
 + (id)spineEdgeWithHeight:(CGFloat)height side:(NSRectEdge)side scale:(CGFloat)scale {

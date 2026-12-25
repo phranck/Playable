@@ -22,8 +22,7 @@ static const CGFloat kGroundRadius = 16;
 static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 
 @implementation LWPodcastRow {
-    LWMarkedLabel *_name;
-    NSTextField *_text, *_facts;
+    LWMarkedLabel *_name, *_text, *_facts;
     CALayer *_ground;
     BOOL _isCompact;
 }
@@ -42,20 +41,11 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     [self.layer addSublayer:_ground];
 
     _name = [LWMarkedLabel shelfLabelWithSize:isCompact ? 15 : 17 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
-    _text = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    _facts = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    for (NSTextField *line in @[_name, _text, _facts]) {
-        line.accessibilityElement = NO;
-        [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
-    }
+    _text = [LWMarkedLabel shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    _facts = [LWMarkedLabel shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    for (LWMarkedLabel *line in @[_name, _text, _facts]) [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
 
-    _subscribe = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Subscribe", @"Button on a front") height:LWPillHeight];
-    @weakify(self);
-    _subscribe.action = ^{
-        @strongify(self);
-        if (self.podcast) [self.source toggleSubscription:self.podcast.identifier];
-    };
-    [self addSubview:_subscribe];
+    [self addSubscribeButton];
     return self;
 }
 
@@ -66,17 +56,17 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 }
 
 - (void)place {
-    if (!_subscribe) return;
+    if (!self.subscribe) return;
 
     let height = NSHeight(self.bounds), edge = NSHeight(self.cover.frame);
     [self.cover setFrameOrigin:NSMakePoint(LWPodcastRowReach, (height - edge) / 2)];
-    let button = _subscribe.intrinsicContentSize;
+    let button = self.subscribe.intrinsicContentSize;
     let right = NSWidth(self.bounds) - LWPodcastRowReach - button.width;
-    _subscribe.frame = NSMakeRect(right, (height - button.height) / 2, button.width, button.height);
+    self.subscribe.frame = NSMakeRect(right, (height - button.height) / 2, button.width, button.height);
 
     let left = NSMaxX(self.cover.frame) + kGap, width = right - kGap - left;
     var y = (height - (_text.isHidden ? 20 : _facts.isHidden ? 40 : 60)) / 2 - 1;
-    for (NSTextField *line in @[_name, _text, _facts]) {
+    for (LWMarkedLabel *line in @[_name, _text, _facts]) {
         if (line.isHidden) continue;
         [line placeAtLeft:left top:y width:width];
         y += line == _name ? 22 : 20;
@@ -102,15 +92,12 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     _facts.hidden = !_facts.stringValue.length;
     self.hotspot.accessibilityHelp = [@[_text.stringValue, _facts.stringValue] componentsJoinedByString:@". "];
 
-    let title = podcast.isSubscribed ? NSLocalizedString(@"Subscribed", @"Button on a front") : NSLocalizedString(@"Subscribe", @"Button on a front");
-    if (![_subscribe.title isEqualToString:title]) _subscribe.title = title;
     if (_isCompact) {
         // Nothing in the search is subscribed yet, so its dark button invites. In Browse it tells what is in the shelf already.
-        _subscribe.fillColor = podcast.isSubscribed ? nil : NSColor.shelfTextColor;
-        _subscribe.letteringColor = podcast.isSubscribed ? nil : NSColor.shelfPaperColor;
+        self.subscribe.fillColor = podcast.isSubscribed ? nil : NSColor.shelfTextColor;
+        self.subscribe.letteringColor = podcast.isSubscribed ? nil : NSColor.shelfPaperColor;
     }
-    else _subscribe.chosen = podcast.isSubscribed;
-    _subscribe.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", title, podcast.name];
+    else self.subscribe.chosen = podcast.isSubscribed;
     [self place];
 }
 

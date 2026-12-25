@@ -215,7 +215,7 @@ static const CGFloat kYearsWidth = 54, kYearHeight = 28, kYearRight = 6;
 
 - (void)goToYear:(NSInteger)year {
     let index = [self.shownEpisodes indexOfObjectPassingTest:^BOOL(LWEpisode *episode, NSUInteger i, BOOL *stop) { return episode.date && [self yearOf:episode] <= year; }];
-    if (index != NSNotFound) [_list showFrom:NSMinY([_list frameOf:index])];
+    if (index != NSNotFound) [_list scrollToIndex:index];
 }
 
 - (void)markYear {

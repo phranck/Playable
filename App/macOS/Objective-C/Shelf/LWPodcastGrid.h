@@ -8,10 +8,10 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Shows any number of podcasts in columns, but has cells only for those that are seen and for one row above and below.
+/// Shows any number of podcasts in columns. Its cells are podcast cells.
 @interface LWPodcastGrid : LWShelfGrid
 
-/// What is shown, in this order. Setting it leaves the place where it was scrolled to.
+/// What is shown, in this order.
 @property (nonatomic, copy) NSArray<LWShelfPodcast *> *podcasts;
 
 /// Called for a cell after it got its podcast and before it is seen.

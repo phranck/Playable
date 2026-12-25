@@ -74,7 +74,7 @@
     let place = [self frameOf:index], seen = self.contentView.bounds;
     if (NSMinY(place) < NSMinY(seen)) [self showFrom:NSMinY(place)];
     else if (NSMaxY(place) > NSMaxY(seen)) [self showFrom:NSMaxY(place) - NSHeight(seen)];
-    [self.window makeFirstResponder:[self cellAt:index]];
+    [self.window makeFirstResponder:[self cellAtIndex:index]];
 }
 
 + (NSInteger)stepOfEvent:(NSEvent *)event {

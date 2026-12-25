@@ -46,6 +46,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// The keys of the window.
 @property (nonatomic, readonly) LWShelfCommands *commands;
 
+/// What the pages remember. Each stage starts without anything.
+@property (nonatomic, readonly) NSUserDefaults *defaults;
+
 /// Whether the window pretends that somebody looks at it, which lets its bars move. `YES` at first.
 @property (nonatomic, getter=isWatched) BOOL watched;
 

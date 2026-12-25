@@ -28,6 +28,7 @@
 #import "LWShelfPages.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
+#import "LWShelfSearch.h"
 #import "LWShelfSound.h"
 #import "LWOPML.h"
 #import "LWSettingsView.h"
@@ -274,6 +275,18 @@
     XCTAssertEqualObjects(offered([[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"Without pages"]), @[]);
 }
 
+/// The server sends null for a creator nobody filled in, and the search reads every creator.
+- (void)testAPodcastWithoutACreatorCanBeSearched {
+    LWChannel *channel = [self registration:@"a" state:@"offline"];
+    channel.parseObject[LWChannelFieldCreator] = NSNull.null;
+    self.catalog.offline = @[channel];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.creator, @"");
+    LWShelfSearch *search = [[LWShelfSearch alloc] initWithPodcasts:self.source.podcasts];
+    XCTAssertEqualObjects([[search podcastsMatching:@"even"] valueForKey:@"identifier"], @[@"a"]);
+}
+
 - (void)testEveryStateOfABroadcastIsKnown {
     NSDictionary<NSString *, NSNumber *> *expected = @{
         @"preshow": @(LWShelfBroadcastSoon), @"live": @(LWShelfBroadcastLive), @"break": @(LWShelfBroadcastBreak),
@@ -514,7 +527,7 @@
     self.source = [self newSource];
     LWShelfView *shelf = [[LWShelfView alloc] initWithSource:self.source];
     shelf.prefersNoMotion = YES;
-    [LWShelfPages fillShelf:shelf source:self.source after:nil];
+    [LWShelfPages fillShelf:shelf source:self.source defaults:self.defaults after:nil];
     LWShelfWindow *window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:NSUUID.UUID.UUIDString];
     LWShelfPlayer *hearing = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
     LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];

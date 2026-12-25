@@ -195,8 +195,9 @@ static NSView *FocusOf(NSView *cell) {
 - (BOOL)moveFocusWithArrow:(unichar)key {
     let owner = self.window.firstResponder;
     NSView *start = [owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:self] ? (NSView *)owner : self.heading;
-    var next = [self cellFrom:start key:key];
     let scroll = (LWShelfScrollView *)start.enclosingScrollView;
+    if ([scroll isKindOfClass:LWShelfScrollView.class]) [scroll completeRows];
+    var next = [self cellFrom:start key:key];
     let isVertical = key == NSUpArrowFunctionKey || key == NSDownArrowFunctionKey;
     // A filter may leave several screens without anything to reach.
     while (!next && isVertical && [scroll isKindOfClass:LWShelfScrollView.class] && [scroll turnPageDown:key == NSDownArrowFunctionKey]) next = [self cellFrom:start key:key];
