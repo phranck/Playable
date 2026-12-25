@@ -14,6 +14,7 @@
 #import "LWPillButton.h"
 #import "LWPlayerBand.h"
 #import "LWPlayerTint.h"
+#import "LWScrollingLabel.h"
 #import "LWSettingsText.h"
 #import "LWShelfChaptersPage.h"
 #import "LWShelfPlayerFace.h"
@@ -64,6 +65,11 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 
 - (void)stopWatchingLevels:(id)token { self.watchers--; }
 
+@end
+
+/// Where a travelling text stands after some seconds.
+@interface LWScrollingLabel (Way)
+- (CGFloat)offsetAtElapsed:(NSTimeInterval)elapsed;
 @end
 
 /// Takes the colors of a cover that a test invents.
@@ -648,6 +654,77 @@ static uint32_t LWValueOf(NSColor *color) {
     [self settle];
     XCTAssertFalse(self.view.barsMove);
     XCTAssertTrue(self.view.clockRuns);
+}
+
+// MARK: - A long title and the listeners
+
+/// Where the text of the title begins in its line.
+- (CGFloat)placeOfTitle { return NSMinX(self.view.large.title.subviews.firstObject.frame); }
+
+- (void)testALongTitleTravelsOnlyWhereSomebodySeesIt {
+    [self open];
+    self.stage.shelf.prefersNoMotion = NO;
+    let name = @"Ein Podcast mit einem Namen, der bestimmt nicht in eine einzige Zeile passt";
+    [self listenTo:name];
+    let title = self.view.large.title;
+    XCTAssertEqualObjects(title.stringValue, name);
+    XCTAssertFalse(title.isTravelling, @"The small player shows none");
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+    XCTAssertTrue(title.isTravelling);
+    XCTAssertLessThan(NSHeight(title.frame), 40, @"It is one line");
+    // No display refreshes a window outside of every screen, so the way is asked for instead of watched.
+    let way = NSWidth(title.subviews.firstObject.frame) - NSWidth(title.bounds);
+    let time = way / 18;
+    XCTAssertGreaterThan(way, 0);
+    XCTAssertEqual([title offsetAtElapsed:1.9], 0);
+    XCTAssertEqualWithAccuracy([title offsetAtElapsed:2 + time / 2], -way / 2, 0.01);
+    XCTAssertEqualWithAccuracy([title offsetAtElapsed:3 + time], -way, 0.01);
+    XCTAssertEqualWithAccuracy([title offsetAtElapsed:4 + 1.5 * time], -way / 2, 0.01);
+
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+    XCTAssertFalse(title.isTravelling);
+    [self listenTo:@"Freak Show"];
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+    XCTAssertFalse(title.isTravelling, @"It fits");
+    XCTAssertEqual(self.placeOfTitle, 0);
+}
+
+- (void)testReducedMotionCutsALongTitle {
+    [self open];
+    let name = @"Ein Podcast mit einem Namen, der bestimmt nicht in eine einzige Zeile passt";
+    [self listenTo:name];
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    let title = self.view.large.title;
+    XCTAssertFalse(title.isTravelling);
+    XCTAssertEqual(self.placeOfTitle, 0);
+    XCTAssertLessThanOrEqual(NSWidth(title.subviews.firstObject.frame), NSWidth(title.bounds));
+    XCTAssertEqualObjects(title.toolTip, name);
+}
+
+/// A copy of the old number lies above the new one until it is gone.
+- (void)testTheNumberOfListenersDissolvesUnlessNothingMayMove {
+    for (NSNumber *isStill in @[@NO, @YES]) {
+        [self open];
+        self.stage.shelf.prefersNoMotion = isStill.boolValue;
+        [self hear];
+        [self.view togglePlayerSize:nil];
+        [self.stage wait:0.9];
+        let large = self.view.large;
+        let before = large.subviews.count;
+        [large refreshTime];
+        XCTAssertEqual(large.subviews.count, before, @"The same number does not move");
+        self.podcast.listenerCount = 215;
+        [large refreshTime];
+        XCTAssertTrue([large.rightNote.stringValue containsString:@"215"]);
+        XCTAssertEqual(large.subviews.count, before + (isStill.boolValue ? 0 : 1));
+        [self.stage wait:0.9];
+        XCTAssertEqual(large.subviews.count, before);
+        XCTAssertEqual(large.rightNote.alphaValue, 1);
+    }
 }
 
 // MARK: - The analyzer

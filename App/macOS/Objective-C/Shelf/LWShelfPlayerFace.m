@@ -13,7 +13,9 @@
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
 #import "LWShelfPlayerWords.h"
+#import "LWScrollingLabel.h"
 #import "Macros.h"
+#import "NSTextField+Tools.h"
 
 const CGFloat LWSmallCoverEdge = 76;
 
@@ -25,7 +27,7 @@ static const CGFloat kSign = 23, kKeyHeight = 52;
 static const CGFloat kSmallMargin = 14, kSmallBandGap = 16, kSmallTextMargin = 3;
 static const CGFloat kLargeMargin = 34, kGreatestCover = 452;
 /// The room for the controls below the large cover and their margins, without the analyzer.
-static const CGFloat kControlsHeight = 330;
+static const CGFloat kControlsHeight = 302;
 /// The analyzer, the room above it and the little that is left between its bars and the band.
 static const CGFloat kAnalyzerHeight = 48, kAnalyzerTop = 18, kAnalyzerBottom = 4;
 static const CGFloat kRowTop = 24, kRowGap = 18, kBandTop = 22, kBandBottom = 8, kKeysTop = 24, kKeyGap = 6;
@@ -186,9 +188,7 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
 // MARK: -
 
-@implementation LWLargePlayer {
-    NSTextField *_title;
-}
+@implementation LWLargePlayer
 
 - (CGFloat)controlsTop {
     [self layoutSubtreeIfNeeded];
@@ -200,7 +200,10 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
     self.cover.accessibilityLabel = NSLocalizedString(@"Close player", @"VoiceOver label of the cover in the player");
     _showsBars = YES;
-    _title = Label([NSFont systemFontOfSize:27 weight:kTitleWeight], 2);
+    _title = LWScrollingLabel.new;
+    _title.translatesAutoresizingMaskIntoConstraints = YES;
+    _title.font = [NSFont systemFontOfSize:27 weight:kTitleWeight];
+    _title.tracking = -0.7;
     [self addSubview:_title positioned:NSWindowBelow relativeTo:_live];
     let note = [NSFont monospacedDigitSystemFontOfSize:13.5 weight:NSFontWeightMedium];
     _leftNote = _live;
@@ -265,12 +268,7 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
 - (void)refresh {
     [super refresh];
-    let title = NSMutableParagraphStyle.new;
-    title.lineHeightMultiple = 0.92;
-    title.lineBreakMode = NSLineBreakByWordWrapping;
-    _title.attributedStringValue = [[NSAttributedString alloc] initWithString:self.player.episode.title ?: self.player.name ?: @"" attributes:@{
-        NSFontAttributeName: _title.font, NSKernAttributeName: @(-0.7), NSForegroundColorAttributeName: self.ink, NSParagraphStyleAttributeName: title
-    }];
+    _title.stringValue = self.player.episode.title ?: self.player.name ?: @"";
     let isEpisode = self.player.episode != nil;
     _backButton.hidden = _aheadButton.hidden = !isEpisode || !self.retry.isHidden;
     self.button.toolTip = self.button.accessibilityLabel;
@@ -286,8 +284,17 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     let isOver = player.state.sound == LWShelfPlayerSoundEnded;
     _leftNote.stringValue = player.episode ? [LWShelfPlayerWords textOfTime:player.heardTime] : isOver ? @"" : NSLocalizedString(@"Live", @"");
     _middleNote.stringValue = chapter == NSNotFound ? @"" : player.chapters[chapter].title;
-    _rightNote.stringValue = player.episode ? [LWShelfPlayerWords restOfPlayer:player] : isOver ? @"" : [LWShelfPlayerWords textOfListeners:player.listenerCount];
+    if (player.episode) _rightNote.stringValue = [LWShelfPlayerWords restOfPlayer:player];
+    else [self showListeners:isOver ? @"" : [LWShelfPlayerWords textOfListeners:player.listenerCount]];
 }
+
+/// The old number of listeners gives way to the new one.
+- (void)showListeners:(NSString *)text {
+    if ([text isEqualToString:_rightNote.stringValue]) return;
+    [_rightNote setStringValue:text animated:self.window && !self.isHiddenOrHasHiddenAncestor && !self.standsStill];
+}
+
+- (void)setStandsStill:(BOOL)standsStill { _standsStill = _title.standsStill = standsStill; }
 
 - (void)setShowsBars:(BOOL)showsBars {
     if (showsBars == _showsBars) return;
@@ -325,7 +332,7 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     let retry = self.retry.intrinsicContentSize.width;
     // A label begins 2 points before its text.
     let room = width - (self.retry.isHidden ? 0 : retry + kRowGap) + 4;
-    let title = HeightOf(_title, room), status = HeightOf(self.status, room);
+    let title = _title.intrinsicContentSize.height, status = HeightOf(self.status, room);
     let row = title + 2 + status;
     let notes = ceil(_leftNote.font.ascender - _leftNote.font.descender + _leftNote.font.leading);
     let below = row + self.bandTop + LWPlayerBandThickness + kBandBottom + notes + kKeysTop + kKeyHeight;

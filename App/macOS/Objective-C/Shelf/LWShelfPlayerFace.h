@@ -6,7 +6,7 @@
 #import "LWShelfHotspot.h"
 #import "LWShelfPlayer.h"
 
-@class LWPillButton, LWPlayerAnalyzer, LWPlayerBand;
+@class LWPillButton, LWPlayerAnalyzer, LWPlayerBand, LWScrollingLabel;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -73,6 +73,12 @@ FOUNDATION_EXPORT const CGFloat LWSmallCoverEdge;
 
 /// Everything the podcast has to say, with the ways to its pages.
 @interface LWLargePlayer : LWShelfPlayerFace
+
+/// The name of the podcast or the title of the episode. One too long for its line travels.
+@property (nonatomic, readonly) LWScrollingLabel *title;
+
+/// Whether nothing may move by itself. A long title then ends in an ellipsis, and a new number of listeners is just there.
+@property (nonatomic) BOOL standsStill;
 
 /// Open and close a page. The one for the chapters is hidden where there are none.
 @property (nonatomic, readonly) LWPillButton *chaptersButton, *soundButton;

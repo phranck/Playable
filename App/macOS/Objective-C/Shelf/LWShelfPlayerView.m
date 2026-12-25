@@ -553,6 +553,7 @@ static uint32_t ValueOf(NSColor *color) {
     let isPlaying = self.player.state.sound == LWShelfPlayerSoundPlaying;
     let isLarge = self.shownForm > LWShelfPlayerFormSmall;
 
+    self.large.standsStill = self.shelf.prefersNoMotion;
     let hasBars = self.defaults.showsSpectrumAnalyzer;
     if (hasBars != self.large.showsBars) {
         self.large.showsBars = hasBars;
