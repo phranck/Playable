@@ -30,7 +30,7 @@ FOUNDATION_EXPORT NSNotificationName const LWSubscriptionTransferDidChangeNotifi
  Reads and writes all subscriptions as an OPML file. Used on the main thread.
 
  A podcast with live broadcasts is followed through the Podlive account, so it is known on every device. All others are
- followed by their feeds. An import goes on whatever is on the screen, until it is done or called off.
+ followed by their feeds. Only the address of the feed tells which is which, never a name or a website. An import goes on whatever is on the screen, until it is done or called off.
  */
 @interface LWSubscriptionTransfer : NSObject
 
@@ -60,7 +60,10 @@ FOUNDATION_EXPORT NSNotificationName const LWSubscriptionTransferDidChangeNotifi
 /// The listener has read the result.
 - (void)forgetResult;
 
-/// @return All subscriptions as an OPML file, sorted by their names, or `nil` without any.
+/// Whether every subscription is known by now. Before that an exported file would lack some of them.
+@property (nonatomic, readonly, getter=isReady) BOOL ready;
+
+/// @return All subscriptions as an OPML file, sorted by their names, or `nil` without any and before `ready`.
 - (nullable NSData *)exportedFile;
 
 @end

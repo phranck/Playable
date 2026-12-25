@@ -7,8 +7,8 @@
 #import "LWChannel+PodcastText.h"
 #import "LWChannelManager.h"
 #import "LWFeed.h"
-#import "LWLiveMatcher.h"
 #import "LWOPML.h"
+#import "LWPodcastID.h"
 #import "LWPodcastLibrary.h"
 #import "LWSubscriptionTransfer.h"
 #import "LWUserManager.h"
@@ -112,26 +112,16 @@ static NSArray<LWOPMLEntry *> *EntriesOfFile(NSURL *file, NSError **error) {
 /// @return The live podcast of each entry, or `NSNull`.
 - (NSArray *)followLiveOnesOf:(NSArray<LWOPMLEntry *> *)entries result:(LWTransferResult *)result {
     PFUser *listener = _users.currentUser;
-    NSArray<LWChannel *> *channels = listener ? self.liveChannels : @[];
-    NSMutableArray<LWLibraryPodcast *> *podcasts = NSMutableArray.new;
-    [entries enumerateObjectsUsingBlock:^(LWOPMLEntry *entry, NSUInteger index, BOOL *stop) {
-        LWLibraryPodcast *podcast = LWLibraryPodcast.new;
-        podcast.identifier = [NSString stringWithFormat:@"entry %lu", (unsigned long)index];
-        podcast.name = entry.name;
-        podcast.feed = entry.feed;
-        podcast.website = entry.website;
-        [podcasts addObject:podcast];
-    }];
-    NSDictionary<NSString *, NSString *> *matches = [LWLiveMatcher.new matchesOf:podcasts among:channels];
-    NSSet<NSString *> *followedByFeed = [NSSet setWithArray:[LWLiveMatcher.new matchesOf:self.followedFeeds among:channels].allValues];
+    NSDictionary<NSString *, LWChannel *> *channels = listener ? [self channelsByFeed] : @{};
+    NSSet<NSString *> *followedFeeds = [NSSet setWithArray:[self.followedFeeds valueForKey:@"identifier"]];
     NSMutableArray *live = NSMutableArray.new;
     NSMutableArray<LWChannel *> *additions = NSMutableArray.new;
-    for (LWLibraryPodcast *podcast in podcasts) {
-        NSString *match = matches[podcast.identifier];
-        LWChannel *channel = match ? [_catalog podcastWithId:match] : nil;
+    for (LWOPMLEntry *entry in entries) {
+        LWChannel *channel = channels[LWFeedKey(entry.feed.absoluteString) ?: @""];
         [live addObject:channel ?: NSNull.null];
         if (!channel) continue;
-        BOOL isKnown = [listener isSubscribedToChannel:channel] || [additions containsObject:channel] || [followedByFeed containsObject:channel.channelId];
+        NSString *identifier = [_library identifierOfRegistration:channel.channelId feed:entry.feed];
+        BOOL isKnown = [listener isSubscribedToChannel:channel] || [additions containsObject:channel] || (identifier && [followedFeeds containsObject:identifier]);
         if (isKnown) result.known++;
         else {
             result.added++;
@@ -140,6 +130,18 @@ static NSArray<LWOPMLEntry *> *EntriesOfFile(NSURL *file, NSError **error) {
     }
     [listener followChannels:additions];
     return live;
+}
+
+/// The live podcasts by the `LWFeedKey` of each of their feeds.
+- (NSDictionary<NSString *, LWChannel *> *)channelsByFeed {
+    NSMutableDictionary<NSString *, LWChannel *> *channels = NSMutableDictionary.new;
+    for (LWChannel *channel in self.liveChannels) {
+        for (LWChannel *member in channel.members) {
+            NSString *key = LWFeedKey(member.feedURL.absoluteString);
+            if (key && !channels[key]) channels[key] = channel;
+        }
+    }
+    return channels;
 }
 
 - (NSArray<LWChannel *> *)liveChannels {
@@ -164,17 +166,22 @@ static NSArray<LWOPMLEntry *> *EntriesOfFile(NSURL *file, NSError **error) {
 
 // MARK: - Export
 
+- (BOOL)isReady { return _library.isLoaded && (!_users.currentUser || _catalog.liveChannels); }
+
 - (NSData *)exportedFile {
+    if (!self.isReady) return nil;
+
     NSMutableArray<LWOPMLEntry *> *entries = NSMutableArray.new;
-    NSArray<LWLibraryPodcast *> *followed = self.followedFeeds;
-    NSArray<LWChannel *> *channels = self.liveChannels;
-    NSDictionary<NSString *, NSString *> *matches = [LWLiveMatcher.new matchesOf:followed among:channels];
-    for (LWLibraryPodcast *podcast in followed) {
-        [entries addObject:[[LWOPMLEntry alloc] initWithName:podcast.name feed:podcast.feed website:podcast.website]];
+    NSDictionary<NSString *, LWChannel *> *channels = [self channelsByFeed];
+    NSMutableSet<NSString *> *written = NSMutableSet.new;
+    for (LWLibraryPodcast *podcast in self.followedFeeds) {
+        NSURL *feed = podcast.isAway && podcast.moved ? podcast.moved : podcast.feed;
+        [entries addObject:[[LWOPMLEntry alloc] initWithName:podcast.name feed:feed website:podcast.website]];
+        NSString *live = channels[LWFeedKey(podcast.feed.absoluteString) ?: @""].channelId;
+        if (live) [written addObject:live];
     }
-    NSSet<NSString *> *written = [NSSet setWithArray:matches.allValues];
     PFUser *listener = _users.currentUser;
-    for (LWChannel *channel in channels) {
+    for (LWChannel *channel in self.liveChannels) {
         if (![listener isSubscribedToChannel:channel] || [written containsObject:channel.channelId]) continue;
         [entries addObject:[[LWOPMLEntry alloc] initWithName:channel.podcastTitle feed:channel.feedURL website:channel.websiteURL]];
     }

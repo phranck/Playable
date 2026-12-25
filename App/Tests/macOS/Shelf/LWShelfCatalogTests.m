@@ -582,7 +582,7 @@
 }
 
 - (void)testAPodcastThatIsLiveAsWellIsThereOnlyOnce {
-    [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@""];
+    [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link>"];
     NSString *feedOnly = self.source.podcasts.firstObject.identifier;
     [self.source togglePin:feedOnly];
     [self settle];
@@ -644,6 +644,87 @@
     [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
 }
 
+/// Publishes a podcast whose feed the catalog knows.
+- (void)publish:(NSString *)identifier withFeed:(NSString *)address {
+    LWChannel *channel = [self registration:identifier state:@"offline"];
+    channel.parseObject[LWChannelFieldRssFeedUrl] = address;
+    self.catalog.live = @[];
+    self.catalog.offline = @[channel];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+}
+
+- (void)testABookStaysWhetherItsPodcastIsFollowedOrNot {
+    NSString *named = @"917393e3-1b1e-5cef-ace4-edaa54e1f810";
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:[NSString stringWithFormat:@"<rss xmlns:podcast='https://podcastindex.org/namespace/1.0'><channel><title>T</title><podcast:guid>%@</podcast:guid></channel></rss>", named]];
+    };
+    [self publish:@"a" withFeed:@"https://example.org/feed"];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, LWPodcastID(nil, @"https://example.org/feed"));
+    [self.source toggleSubscription:@"a"];
+    [self settle];
+    [self.library refresh];
+    [self waitUntil:^BOOL { return [self.source.podcasts.firstObject.bookID isEqualToString:named]; }];
+
+    [self.source toggleSubscription:@"a"];
+    [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
+    [self settle];
+    XCTAssertFalse(self.source.podcasts.firstObject.isSubscribed);
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, named);
+    XCTAssertEqualObjects([self newSource].podcasts.firstObject.bookID, named);
+}
+
+- (void)testABookStaysThroughTheAccountAndAFeedAtAnotherAddress {
+    [self publish:@"a" withFeed:@"https://example.org/feed"];
+    [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-other</podcast:guid>"];
+    [self waitUntil:^BOOL { return [self.library podcastWithID:@"a"] != nil; }];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.count, 1U);
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
+
+    // The account follows it too, then the feed is left.
+    self.users.listener.followed = @[@"a"];
+    [self publish:@"a" withFeed:@"https://example.org/feed"];
+    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
+    [self.library unsubscribe:@"guid-other"];
+    [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-other"].isSubscribed; }];
+    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
+    XCTAssertEqual(self.library.podcasts.count, 1U);
+}
+
+- (void)testABookNeverChangesWithAnotherFeedOfItsPodcast {
+    [self publish:@"a" withFeed:@"https://example.org/feed"];
+    [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-own</podcast:guid>"];
+    [self waitUntil:^BOOL { return [self.source.podcasts.firstObject.bookID isEqualToString:@"guid-own"]; }];
+    [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-other</podcast:guid>"];
+    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    XCTAssertEqual(self.source.podcasts.count, 1U);
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
+    [self.library unsubscribe:@"guid-own"];
+    [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-own"].isSubscribed; }];
+    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
+}
+
+- (void)testAnotherPodcastOfTheSameNameIsABookOfItsOwn {
+    [self publish:@"a" withFeed:@"https://example.org/feed"];
+    [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://other.example</link>"];
+    XCTAssertEqual(self.source.podcasts.count, 2U);
+}
+
+- (void)testLeavingABookLeavesEveryFeedBehindIt {
+    [self publish:@"a" state:@"offline"];
+    [self follow:@"https://example.org/one" name:@"Evening Talk" head:@"<link>https://example.com/talk</link>"];
+    [self follow:@"https://example.org/two" name:@"Evening Talk" head:@"<link>https://example.com/talk</link>"];
+    XCTAssertEqual(self.source.podcasts.count, 1U);
+    [self.source toggleSubscription:@"a"];
+    [self waitUntil:^BOOL { return ![[self.library.podcasts valueForKey:@"isSubscribed"] containsObject:@YES]; }];
+    [self settle];
+    XCTAssertFalse(self.source.podcasts.firstObject.isSubscribed);
+}
+
 - (void)testABookChangesWithItsPermanentID {
     LWShelfPodcast *podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"a" name:@"Evening Talk"];
     XCTAssertEqualObjects(podcast.bookID, @"a");
@@ -698,8 +779,42 @@
 
 - (LWSubscriptionTransfer *)newTransfer { return [[LWSubscriptionTransfer alloc] initWithLibrary:self.library catalog:self.catalog users:self.users]; }
 
+- (void)testAnImportNeverFollowsAnotherPodcastOfTheSameNameOrWebsite {
+    [self publish:@"a" withFeed:@"https://example.org/live"];
+    [self serveFeeds];
+    LWSubscriptionTransfer *transfer = [self newTransfer];
+    [transfer importFile:[self fileWith:@"<outline text='Evening Talk' xmlUrl='https://other.example/eins' htmlUrl='https://example.com/talk'/><outline text='Evening Talk' type='link' url='https://example.com/talk'/>"]];
+    [self waitUntil:^BOOL { return !transfer.isImporting; }];
+    XCTAssertEqual(self.users.listener.followed.count, 0U);
+    XCTAssertEqualObjects(self.library.podcasts.firstObject.feed.absoluteString, @"https://other.example/eins");
+    XCTAssertEqualObjects(transfer.result.refused, @[@"Evening Talk"]);
+
+    self.users.listener.followed = @[@"a"];
+    XCTAssertEqual(LWOPMLEntries(transfer.exportedFile, NULL).count, 2U, @"Both are followed, so both are written");
+}
+
+- (void)testAnExportWaitsForEverySubscription {
+    [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@""];
+    self.users.listener.followed = @[@"a"];
+    LWSubscriptionTransfer *transfer = [self newTransfer];
+    XCTAssertFalse(transfer.isReady, @"Nobody knows yet what the account follows");
+    XCTAssertNil(transfer.exportedFile);
+    [self publish:@"a" withFeed:@"https://example.org/live"];
+    XCTAssertTrue(transfer.isReady);
+    XCTAssertEqual(LWOPMLEntries(transfer.exportedFile, NULL).count, 2U);
+
+    self.catalog.offline = self.catalog.live = nil;
+    self.users.listener = nil;
+    XCTAssertTrue(transfer.isReady, @"Without an account there is nothing to wait for");
+    LWPodcastLibrary *closed = [[LWPodcastLibrary alloc] initWithFolder:[NSURL fileURLWithPath:@"/dev/null"] loader:[self newLoader]];
+    transfer = [[LWSubscriptionTransfer alloc] initWithLibrary:closed catalog:self.catalog users:self.users];
+    [self settle];
+    XCTAssertFalse(transfer.isReady);
+    [closed close];
+}
+
 - (void)testAnImportFollowsLivePodcastsThroughTheAccountAndAllOthersByTheirFeeds {
-    [self publish:@"a" state:@"live"];
+    [self publish:@"a" withFeed:@"http://example.org/talk/"];
     [self serveFeeds];
     LWSubscriptionTransfer *transfer = [self newTransfer];
     XCTAssertNil(transfer.exportedFile);

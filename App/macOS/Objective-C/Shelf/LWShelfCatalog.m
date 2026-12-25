@@ -218,7 +218,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     let feeds = [NSMutableDictionary<NSString *, LWLibraryPodcast *> new];
     for (LWLibraryPodcast *podcast in followed) {
         let live = _liveIDs[podcast.identifier];
-        if (live && [self isFollowed:podcast]) feeds[live] = podcast;
+        if (!live || ![self isFollowed:podcast]) continue;
+        // Of several feeds of one podcast the one that gave the book its ID counts, or always the same other one.
+        let known = [self knownBookOfChannel:[_catalog podcastWithId:live]];
+        let isFirst = !feeds[live] || [podcast.identifier compare:feeds[live].identifier] == NSOrderedAscending;
+        if ([podcast.identifier isEqualToString:known] || (isFirst && ![feeds[live].identifier isEqualToString:known])) feeds[live] = podcast;
     }
 
     let pins = [NSMutableSet<NSString *> new];
@@ -234,7 +238,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         let feed = feeds[channel.channelId];
         let isFollowed = [listener isSubscribedToChannel:channel];
         let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
-        podcast.bookID = feed.identifier ?: [self bookOfChannel:channel];
+        let known = [self knownBookOfChannel:channel];
+        podcast.bookID = known ?: feed.identifier ?: [self bookOfUnreadChannel:channel];
         podcast.text = channel.podcastSummary ?: @"";
         podcast.creator = channel.creator ?: @"";
         podcast.followers = channel.followerCount;
@@ -248,7 +253,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
         podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
         [podcasts addObject:podcast];
-        if (isFollowed) registrations[channel.channelId] = feed.feed ?: channel.feedURL;
+        // The library remembers which feed belongs to the book, so the book stays the same once nobody follows it.
+        if (isFollowed || feed) registrations[channel.channelId] = feed && (!known || [known isEqualToString:feed.identifier]) ? feed.feed : channel.feedURL;
     }
     for (LWLibraryPodcast *feed in followed) {
         if (_liveIDs[feed.identifier]) continue;
@@ -269,11 +275,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     return podcasts;
 }
 
-/// The permanent ID of a live podcast, from its feed where the catalog names one.
-- (NSString *)bookOfChannel:(LWChannel *)channel {
-    let known = [_library podcastWithID:channel.channelId];
-    if (known) return known.identifier;
+/// The permanent ID of a live podcast whose feed was read on this device, followed or not. It never changes any more.
+- (NSString *)knownBookOfChannel:(LWChannel *)channel { return [_library identifierOfRegistration:channel.channelId feed:channel.feedURL]; }
 
+/// The permanent ID of any other live podcast, from its feed where the catalog names one.
+- (NSString *)bookOfUnreadChannel:(LWChannel *)channel {
     let feed = channel.feedURL.absoluteString;
     if (!feed) return channel.channelId;
     if (!_bookIDs[feed]) _bookIDs[feed] = LWPodcastID(nil, feed) ?: channel.channelId;
@@ -353,14 +359,18 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 - (void)toggleSubscription:(NSString *)identifier {
     let channel = [_catalog podcastWithId:identifier];
     LWLibraryPodcast *feed = nil;
+    let followed = [NSMutableArray<LWLibraryPodcast *> new];
     for (LWLibraryPodcast *podcast in self.podcastsWithFeed) {
-        if ([[self podcastOfRegistration:podcast.identifier] isEqualToString:identifier] && (!feed || [self isFollowed:podcast])) feed = podcast;
+        if (![[self podcastOfRegistration:podcast.identifier] isEqualToString:identifier]) continue;
+        if (!feed || [self isFollowed:podcast]) feed = podcast;
+        if ([self isFollowed:podcast]) [followed addObject:podcast];
     }
     if (!channel && !feed) return;
 
     [_toggledIDs addObject:identifier];
-    if (feed && [self isFollowed:feed]) {
-        [self leavePodcast:feed];
+    if (followed.count) {
+        // Several feeds can stand behind one book.
+        for (LWLibraryPodcast *podcast in followed) [self leavePodcast:podcast];
         if ([_users.currentUser isSubscribedToChannel:channel]) [_users.currentUser toggleSubscriptionForChannel:channel];
     }
     // The account knows live podcasts on every device, so they are followed there.

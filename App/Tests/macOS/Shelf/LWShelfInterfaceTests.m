@@ -30,8 +30,10 @@
 /// A library whose database had to be put aside.
 @interface LWDamagedLibrary : LWPodcastLibrary
 @property (nonatomic) NSURL *aside;
+@property (nonatomic) BOOL comesFromTheFuture;
 @end
 @implementation LWDamagedLibrary
+- (BOOL)isNewer { return self.comesFromTheFuture; }
 - (NSURL *)damagedFile { return self.aside; }
 - (void)forgetDamagedFile { self.aside = nil; }
 @end
@@ -527,6 +529,10 @@
     [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidChangeNotification object:library];
     XCTAssertNil(library.aside);
     XCTAssertEqualObjects([self notice], NSLocalizedString(@"The list of your episodes was damaged. Playable reads it again.", nil));
+
+    library.comesFromTheFuture = YES;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidChangeNotification object:library];
+    XCTAssertEqualObjects([self notice], NSLocalizedString(@"A newer version of Playable made the list of your episodes. Update Playable to see them again.", nil));
 }
 
 @end

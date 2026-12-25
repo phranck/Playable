@@ -43,7 +43,10 @@ static NSString *const kWindowName = @"Shelf";
 @property (nonatomic, copy, nullable) NSString *awaitedPodcast;
 @end
 
-@implementation LWShelfInterface
+@implementation LWShelfInterface {
+    /// Whether the listener knows that an older version of the app was started again.
+    BOOL _hasToldNewer;
+}
 
 - (instancetype)initWithWindow:(LWShelfWindow *)window source:(id<LWShelfSource>)source settings:(LWShelfSettings *)settings
                         player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound defaults:(NSUserDefaults *)defaults {
@@ -99,7 +102,12 @@ static NSString *const kWindowName = @"Shelf";
 }
 
 - (void)tellDamage {
-    if (!self.library.damagedFile || !self.window.isVisible) return;
+    if (!self.window.isVisible) return;
+    if (self.library.isNewer && !_hasToldNewer) {
+        _hasToldNewer = YES;
+        [self.shelf tell:NSLocalizedString(@"A newer version of Playable made the list of your episodes. Update Playable to see them again.", @"Notice after an older version was started again")];
+    }
+    if (!self.library.damagedFile) return;
 
     [self.library forgetDamagedFile];
     [self.shelf tell:NSLocalizedString(@"The list of your episodes was damaged. Playable reads it again.", @"Notice after the database had to be put aside")];

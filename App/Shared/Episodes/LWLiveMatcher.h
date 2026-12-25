@@ -15,8 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWLiveMatcher : NSObject
 
 /**
- Two are the same podcast when their feeds, their websites or their names agree, in this order.
- A website that several of the podcasts share says nothing.
+ Two are the same podcast when their feeds or their websites agree, in this order. A website that several of the podcasts
+ share says nothing without the name. A name alone counts only for a live podcast with neither a feed nor a website,
+ because different podcasts have the same name.
 
  @param podcasts Podcasts with a feed.
  @param channels The live podcasts as the catalog shows them. Each of their registrations counts.

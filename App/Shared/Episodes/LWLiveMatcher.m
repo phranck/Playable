@@ -8,6 +8,12 @@
 #import "LWLiveMatcher.h"
 #import "LWPodcastGrouping.h"
 
+/// What a name is found by, together with the website or alone. `nil` where something of it is missing.
+static NSString *NameAt(LWPodcastIdentity *identity, BOOL withWebsite) {
+    if (!withWebsite || !identity.nameKey) return identity.nameKey;
+    return identity.websiteKey ? [NSString stringWithFormat:@"%@ %@", identity.nameKey, identity.websiteKey] : nil;
+}
+
 @implementation LWLiveMatcher {
     NSDictionary<NSString *, LWPodcastIdentity *> *_identities;
 }
@@ -28,11 +34,18 @@
     NSMutableDictionary *present = [NSMutableDictionary dictionaryWithCapacity:podcasts.count + channels.count];
     NSMutableDictionary<NSString *, NSString *> *feeds = NSMutableDictionary.new, *websites = NSMutableDictionary.new, *names = NSMutableDictionary.new;
     for (LWChannel *channel in channels) {
+        NSMutableArray<LWPodcastIdentity *> *members = NSMutableArray.new;
+        BOOL hasPlace = NO;
         for (LWChannel *member in channel.members) {
             LWPodcastIdentity *identity = [self identityOf:member.channelId name:member.name website:member.websiteURL feed:member.feedURL into:present];
             if (identity.feedKey && !feeds[identity.feedKey]) feeds[identity.feedKey] = channel.channelId;
             if (identity.websiteKey && !websites[identity.websiteKey]) websites[identity.websiteKey] = channel.channelId;
-            if (identity.nameKey && !names[identity.nameKey]) names[identity.nameKey] = channel.channelId;
+            hasPlace = hasPlace || identity.feedKey || identity.websiteKey;
+            [members addObject:identity];
+        }
+        for (LWPodcastIdentity *identity in members) {
+            NSString *name = NameAt(identity, hasPlace);
+            if (name && !names[name]) names[name] = channel.channelId;
         }
     }
 
@@ -46,7 +59,10 @@
         LWPodcastIdentity *identity = present[podcast.identifier];
         NSString *match = identity.feedKey ? feeds[identity.feedKey] : nil;
         if (!match && identity.websiteKey && [shared countForObject:identity.websiteKey] == 1) match = websites[identity.websiteKey];
-        if (!match && identity.nameKey) match = names[identity.nameKey];
+        for (NSNumber *atPlace in @[@YES, @NO]) {
+            NSString *name = match ? nil : NameAt(identity, atPlace.boolValue);
+            if (name) match = names[name];
+        }
         matches[podcast.identifier] = match;
     }
     _identities = present;

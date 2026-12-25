@@ -65,6 +65,9 @@ static NSString *Counted(NSString *key, NSUInteger count) { return [NSString loc
 }
 
 - (void)export {
+    // A file without some of them would look like a complete one.
+    if (!_transfer.isReady) return [self tell:LWSettingsText(@"Playable is still loading your subscriptions. Try again in a moment.")];
+
     let data = _transfer.exportedFile;
     if (!data) return [self tell:LWSettingsText(@"You have not subscribed to anything yet.")];
 

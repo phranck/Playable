@@ -984,6 +984,23 @@
         }
       }
     },
+    "Playable is still loading your subscriptions. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable lädt deine Abos noch. Versuch es gleich noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable is still loading your subscriptions. Try again in a moment."
+          }
+        }
+      }
+    },
     "Playable is there as soon as your Mac runs." : {
       "extractionState" : "manual",
       "localizations" : {

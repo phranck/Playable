@@ -46,6 +46,11 @@
     XCTAssertEqualObjects([matcher matchesOf:podcasts among:@[]], @{});
     NSArray *renamed = @[[self channel:@"c" name:@"Vier" website:nil feed:nil]];
     XCTAssertEqualObjects([matcher matchesOf:podcasts among:renamed], @{@"4": @"c"});
+    // Two that both say where they are at home and disagree only share a name.
+    for (NSArray *place in @[@[@"https://other.example", @""], @[@"", @"https://other.example/feed"]]) {
+        NSArray *other = @[[self channel:@"c" name:@"Vier" website:place[0] feed:place[1]]];
+        XCTAssertEqualObjects([matcher matchesOf:podcasts among:other], @{});
+    }
 }
 
 - (void)testAWebsiteOfSeveralPodcastsSaysNothing {

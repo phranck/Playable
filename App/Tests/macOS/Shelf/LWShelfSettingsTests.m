@@ -81,7 +81,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 @interface LWTestTransfer : LWSubscriptionTransfer
 @property (nonatomic) NSURL *file;
 @property (nonatomic) NSData *list;
-@property (nonatomic) BOOL works;
+@property (nonatomic) BOOL works, waits;
 @property (nonatomic) NSUInteger count, sum, cancellations;
 @property (nonatomic) LWTransferResult *outcome;
 @end
@@ -90,6 +90,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 - (NSUInteger)done { return self.count; }
 - (NSUInteger)total { return self.sum; }
 - (LWTransferResult *)result { return self.outcome; }
+- (BOOL)isReady { return !self.waits; }
 - (NSData *)exportedFile { return self.list; }
 - (void)forgetResult { self.outcome = nil; }
 - (void)cancel { self.cancellations++; }
@@ -546,6 +547,11 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 
 - (void)testAnExportSavesWhatThereIs {
     [self.view openSectionAtIndex:LWTestSectionAccount];
+    self.transfer.waits = YES;
+    [self press:@"Export subscriptions"];
+    XCTAssertNil(self.system.saved);
+    XCTAssertTrue([self reads:LWSettingsText(@"Playable is still loading your subscriptions. Try again in a moment.")]);
+    self.transfer.waits = NO;
     [self press:@"Export subscriptions"];
     XCTAssertNil(self.system.saved);
     XCTAssertTrue([self reads:LWSettingsText(@"You have not subscribed to anything yet.")]);
