@@ -246,6 +246,25 @@
     XCTAssertTrue([[self.stage.shelf.state.books valueForKey:@"identifier"] containsObject:identifier]);
 }
 
+- (void)testTheRowsStayInPlaceAfterAReconnect {
+    [self openWithSubscriptions:3 others:9 page:LWShelfPageBrowse];
+    let before = [self identifiersOf:LWPodcastRow.class];
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    self.stage.example.supply = LWShelfSupplyReady;
+    let latest = self.stage.example.podcasts.lastObject;
+    latest.lastActivity = NSDate.date;
+    [self.stage.example announceChange];
+    XCTAssertEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+
+    // Opening the page anew sorts anew.
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage wait:0.3];
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage wait:0.3];
+    XCTAssertNotEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+}
+
 // MARK: - Search
 
 - (void)testTypingAnywhereSearches {
@@ -293,6 +312,19 @@
     XCTAssertTrue(NSEqualRanges(sheet.field.currentEditor.selectedRange, NSMakeRange(6, 0)));
 }
 
+- (void)testAPastedBookIsCutToWhatIsSearched {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    let book = [@"" stringByPaddingToLength:100000 withString:@"podcast 2 " startingAtIndex:0];
+    sheet.field.stringValue = book;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:sheet.field];
+    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+
+    [self.stage.window makeFirstResponder:self.stage.shelf];
+    self.stage.shelf.search(book);
+    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+}
+
 - (void)testMoreHitsAreShownOnRequest {
     [self openWithSubscriptions:30 others:30 page:LWShelfPageSearch];
     [self.stage.sheet searchFor:@"podcast"];
@@ -301,25 +333,6 @@
     [[self pillWithTitle:NSLocalizedString(@"Show more", nil)] accessibilityPerformPress];
     XCTAssertGreaterThan([self identifiersOf:LWPodcastTile.class].count, 6);
     XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 3);
-}
-
-- (void)testTheRowsStayInPlaceAfterAReconnect {
-    [self openWithSubscriptions:3 others:9 page:LWShelfPageBrowse];
-    let before = [self identifiersOf:LWPodcastRow.class];
-    self.stage.example.supply = LWShelfSupplyOffline;
-    [self.stage.example announceChange];
-    self.stage.example.supply = LWShelfSupplyReady;
-    let latest = self.stage.example.podcasts.lastObject;
-    latest.lastActivity = NSDate.date;
-    [self.stage.example announceChange];
-    XCTAssertEqualObjects([self identifiersOf:LWPodcastRow.class], before);
-
-    // Opening the page anew sorts anew.
-    [self.stage.shelf togglePage:LWShelfPageToday];
-    [self.stage wait:0.3];
-    [self.stage.shelf togglePage:LWShelfPageBrowse];
-    [self.stage wait:0.3];
-    XCTAssertNotEqualObjects([self identifiersOf:LWPodcastRow.class], before);
 }
 
 - (void)testASearchOverThousandsAnswersInTime {
@@ -373,11 +386,34 @@
     [self.stage.example toggleSubscription:@"p1"];
     XCTAssertNotNil(self.stage.shelf.state.suggestions);
 
-    [self.stage.window makeFirstResponder:self.stage.shelf];
-    self.stage.shelf.search(book);
-    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+    for (LWShelfPodcast *podcast in [self.stage.example.podcasts subarrayWithRange:NSMakeRange(10, 26)]) podcast.subscribed = YES;
+    [self.stage.example announceChange];
+    [self.stage wait:0.4];
+    XCTAssertNil(self.stage.shelf.state.suggestions);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageNone, @"The sheet of the first start closes with it");
+    for (LWShelfPodcast *book in self.stage.shelf.state.books) XCTAssertTrue(book.isSubscribed);
 }
 
+- (void)testAnAccountEndsTheFirstStartBehindTheSettings {
+    [self openWithSubscriptions:0 others:40 page:LWShelfPageNone];
+    [self.stage.shelf togglePage:LWShelfPageSettings];
+    self.stage.example.podcasts[20].subscribed = YES;
+    [self.stage.example announceChange];
+    XCTAssertNil(self.stage.shelf.state.suggestions);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings, @"Whoever just signed in stays where they are");
+}
+
+- (void)testSigningInPreparesTheAccount {
+    [self openWithSubscriptions:0 others:20 page:LWShelfPageNone];
+    __block NSUInteger prepared = 0;
+    self.stage.shelf.willSignIn = ^{ prepared++; };
+    [[self pillWithTitle:NSLocalizedString(@"Sign In", nil)] accessibilityPerformPress];
+    XCTAssertEqual(prepared, 1);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings);
+}
+
+- (void)testTheTitleOfTheFirstStartFitsInEveryLanguage {
+    for (NSString *language in @[@"de", @"en"]) {
         let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
         let title = [NSTextField shelfHeadlineWithText:[bundle localizedStringForKey:@"What do you like to hear?" value:nil table:nil]];
         XCTAssertLessThanOrEqual(NSMaxX(title.frame), 482 - LWSpineSheetMargin + 4, @"%@", title.stringValue);

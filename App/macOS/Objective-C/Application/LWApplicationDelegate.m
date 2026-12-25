@@ -969,6 +969,7 @@ continueUserActivity:(NSUserActivity *)userActivity
         [LWShelfPages fillShelf:shelf source:source];
         let settings = [[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:LWUserManager.sharedManager];
         [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
+        shelf.willSignIn = ^{ [settings chooseAccount]; };
         return [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:kShelfWindowName];
     }
 

@@ -7,6 +7,7 @@
 
 #import <XCTest/XCTest.h>
 #import "LWPrivateInterfaces.h"
+#import "LWAccountPage.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
 #import "LWPlayer.h"
@@ -396,6 +397,20 @@
     LWShelfView *shelf = (LWShelfView *)window.contentView;
     [shelf togglePage:LWShelfPageSettings];
     XCTAssertTrue([self view:shelf contains:LWSettingsView.class]);
+}
+
+- (void)testSigningInOpensTheAccount {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
+    NSMutableDictionary *changed = [NSMutableDictionary dictionaryWithDictionary:arguments];
+    changed[@"LWShelfInterface"] = @"YES";
+    [defaults setVolatileDomain:changed forName:NSArgumentDomain];
+    [self addTeardownBlock:^{ [defaults setVolatileDomain:arguments forName:NSArgumentDomain]; }];
+
+    LWShelfView *shelf = (LWShelfView *)[LWApplicationDelegate.new newMainWindow].contentView;
+    shelf.willSignIn();
+    [shelf togglePage:LWShelfPageSettings];
+    XCTAssertTrue([self view:shelf contains:LWAccountPage.class]);
 }
 
 @end

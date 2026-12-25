@@ -51,7 +51,11 @@ static const NSTimeInterval kPulse = 10;
     _browse = [[LWPillButton alloc] initWithTitle:[LWShelfWords nameOfPage:LWShelfPageBrowse] height:LWPillHeightLarge];
     _browse.action = ^{ @strongify(self); [self.shelf togglePage:LWShelfPageBrowse]; };
     _signIn = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Sign In", @"First start, opens the account in the settings") height:LWPillHeight];
-    _signIn.action = ^{ @strongify(self); [self.shelf togglePage:LWShelfPageSettings]; };
+    _signIn.action = ^{
+        @strongify(self);
+        if (self.shelf.willSignIn) self.shelf.willSignIn();
+        [self.shelf togglePage:LWShelfPageSettings];
+    };
     for (NSView *view in @[_done, _browse, _signIn]) [page addSubview:view];
 
     [self refresh];

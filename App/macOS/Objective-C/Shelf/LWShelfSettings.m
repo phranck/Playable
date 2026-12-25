@@ -39,6 +39,9 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL (^isOn)(void)
     return row;
 }
 
+/// The place of the account among the sections.
+static const NSUInteger kAccountIndex = 4;
+
 @implementation LWShelfSettings {
     NSUserDefaults *_defaults;
     LWSettingsSystem *_system;
@@ -54,6 +57,8 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL (^isOn)(void)
     _users = users;
     return self;
 }
+
+- (void)chooseAccount { _openIndex = kAccountIndex; }
 
 - (LWSettingsView *)makeView {
     let users = _users;

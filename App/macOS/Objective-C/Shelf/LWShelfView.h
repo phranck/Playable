@@ -61,6 +61,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Called with a letter or digit typed outside of every text field, and with an empty text when the search is asked for by ⌘F.
 @property (nonatomic, copy, nullable) void (^search)(NSString *letters);
 
+/// Called right before the settings open for signing in, so they can open with the account.
+@property (nonatomic, copy, nullable) dispatch_block_t willSignIn;
+
 /**
  Offers podcasts to a listener who has none, or ends that. It opens and closes the page of today with it.
 
