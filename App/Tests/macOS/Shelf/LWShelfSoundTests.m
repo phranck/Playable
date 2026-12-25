@@ -154,6 +154,76 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualWithAccuracy(self.transport.localVolume, 1, 0.001);
 }
 
+/// Leaves only the kitchen on.
+- (void)playInTheKitchen {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualObjects(self.on, @[@"kitchen"]);
+}
+
+- (void)testTheMacComesBackAsLoudAsTheTotal {
+    [self playInTheKitchen];
+    self.sound.level = 0.05F;
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualWithAccuracy([self levelOf:LWShelfThisMac], 0.05, 0.001);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.05, 0.001);
+    XCTAssertEqualWithAccuracy(self.sound.level, 0.05, 0.001);
+}
+
+- (void)testTheMacComesBackAsLoudAsTheOnlySpeaker {
+    [self playInTheKitchen];
+    [self.sound setLevel:0.1F ofOutput:@"kitchen"];
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.1, 0.001);
+
+    [self.sound toggleOutput:LWShelfThisMac];
+    [self.transport setAirPlayVolume:0.05F forReceiverIdentifier:@"kitchen" completionHandler:nil];
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertLessThanOrEqual(self.transport.localVolume, 0.1F, @"Turned down on the speaker itself");
+}
+
+- (void)testALostSpeakerLeavesTheMacAsLoudAsItWas {
+    [self playInTheKitchen];
+    self.sound.level = 0.05F;
+    self.transport.output.receiverLostHandler(@"kitchen");
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.05, 0.001);
+
+    [self playInTheKitchen];
+    self.sound.level = 0.02F;
+    self.transport.output.endedHandler();
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.02, 0.001);
+}
+
+- (void)testAnotherPodcastDoesNotRaiseAMacThatIsOff {
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
+    [self.defaults setPlayerVolume:0.9F forChannelId:@"b"];
+    [self playInTheKitchen];
+    self.sound.level = 0.05F;
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"b")];
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.05, 0.001);
+}
+
+- (void)testTheNewestVolumeWinsAfterAFailedRequest {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    let output = self.transport.output;
+    output.holdsVolumes = YES;
+    [self.sound setLevel:0.5F ofOutput:@"kitchen"];
+    [self.sound setLevel:0.2F ofOutput:@"kitchen"];
+    [output answer:[NSError errorWithDomain:LWAirPlayOutputErrorDomain code:LWAirPlayOutputErrorSenderFailed userInfo:nil]];
+    [output answer:nil];
+    XCTAssertEqualWithAccuracy(output.speakerVolumes[@"kitchen"].floatValue, 0.2, 0.001);
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.2, 0.001);
+
+    [self.sound setLevel:0.4F ofOutput:@"kitchen"];
+    [output answer:nil];
+    XCTAssertEqualWithAccuracy(output.speakerVolumes[@"kitchen"].floatValue, 0.4, 0.001);
+}
+
 - (void)testAVolumeChangedElsewhereIsShown {
     [self findBoth];
     [self.sound toggleOutput:@"kitchen"];

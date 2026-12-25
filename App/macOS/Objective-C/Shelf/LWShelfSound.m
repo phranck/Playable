@@ -191,6 +191,18 @@ static const float kRounding = 0.04F;
 
     _levels = known;
     [self compareLevels];
+    [self fitThisMac];
+}
+
+/// While this Mac is off, it follows the others in silence. It never comes back louder than what is heard, not even
+/// when the only speaker is lost.
+- (void)fitThisMac {
+    if (_player.soundsHere || !_levels.count) return;
+
+    let level = self.level * (_shares[LWShelfThisMac] ?: @1).floatValue;
+    if (level == _player.localVolume) return;
+    _player.localVolume = level;
+    [self keepLevel:level];
 }
 
 /// Remembers the ratio of the volumes, except in silence, which has none.
@@ -210,6 +222,7 @@ static const float kRounding = 0.04F;
     for (NSString *identifier in _levels.allKeys) {
         [self apply:wanted * (_shares[identifier] ?: @1).floatValue to:identifier];
     }
+    [self fitThisMac];
     [self publish];
 }
 
@@ -218,6 +231,7 @@ static const float kRounding = 0.04F;
 
     [self apply:MIN(MAX(level, 0), 1) to:identifier];
     [self compareLevels];
+    [self fitThisMac];
     [self publish];
 }
 
@@ -244,7 +258,8 @@ static const float kRounding = 0.04F;
         if (!self) return;
         if (error) LWLogError(@"the AirPlay volume could not be changed: %@", error.localizedDescription);
         [self->_unconfirmed removeObject:identifier];
-        if (!error && ![self->_levels[identifier] ?: level isEqualToNumber:level]) [self sendLevelTo:identifier];
+        // A newer volume follows even if this one failed.
+        if (![self->_levels[identifier] ?: level isEqualToNumber:level]) [self sendLevelTo:identifier];
     }];
 }
 
@@ -258,7 +273,8 @@ static const float kRounding = 0.04F;
 - (void)podcastDidStart:(NSNotification *)note {
     LWChannel *channel = note.userInfo[kUserInfoPlayingChannelKey];
     if (channel != _player.currentChannel || _defaults.volumeLevelPersistenceBehaviour != LWPlayerVolumeLevelPersistenceBehaviourPerChannel) return;
-    _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
+    // Whoever listens elsewhere keeps the volume of this moment.
+    if (_player.soundsHere) _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
 }
 
 @end
