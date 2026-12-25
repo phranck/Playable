@@ -163,6 +163,26 @@
     XCTAssertEqual(self.stage.window.firstResponder, tiles[8].hotspot);
 }
 
+- (void)testTheFocusFollowsItsPodcastWhenTheListChanges {
+    [self openWithSubscriptions:20 others:0 page:LWShelfPageAllPodcasts];
+    NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+    let focused = tiles[5].podcast.identifier;
+    [self.stage.window makeFirstResponder:tiles[5].hotspot];
+
+    [self.stage.example toggleSubscription:tiles[2].podcast.identifier];
+    LWPodcastTile *owner = (LWPodcastTile *)((NSView *)self.stage.window.firstResponder).superview;
+    XCTAssertEqualObjects(owner.podcast.identifier, focused);
+    tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+    XCTAssertEqual(tiles[4], owner, @"It moved up with its podcast");
+
+    // Whoever leaves hands the focus to the one in its place.
+    let next = tiles[5].podcast.identifier;
+    [self.stage.example toggleSubscription:focused];
+    owner = (LWPodcastTile *)((NSView *)self.stage.window.firstResponder).superview;
+    XCTAssertTrue([owner isKindOfClass:LWPodcastTile.class], @"%@", owner);
+    XCTAssertEqualObjects(owner.podcast.identifier, next);
+}
+
 // MARK: - Browse
 
 - (void)testBrowsingShowsEveryPodcastInTheChosenOrder {

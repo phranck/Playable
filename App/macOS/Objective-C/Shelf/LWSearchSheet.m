@@ -228,7 +228,14 @@ static const CGFloat kFirstTop = 4;
     return podcasts;
 }
 
-- (void)fill:(NSArray<LWPodcastCell *> *)cells with:(NSArray<LWShelfPodcast *> *)podcasts {
+/// Every podcast that has a cell keeps it, and with it the keyboard focus.
+- (void)fill:(NSMutableArray<LWPodcastCell *> *)cells with:(NSArray<LWShelfPodcast *> *)podcasts {
+    let kept = [NSMutableDictionary<NSString *, LWPodcastCell *> new];
+    for (LWPodcastCell *cell in cells) if (cell.podcast) kept[cell.podcast.identifier] = cell;
+    [podcasts enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
+        let cell = kept[podcast.identifier];
+        if (cell) [cells exchangeObjectAtIndex:index withObjectAtIndex:[cells indexOfObjectIdenticalTo:cell]];
+    }];
     [cells enumerateObjectsUsingBlock:^(LWPodcastCell *cell, NSUInteger index, BOOL *stop) {
         cell.hidden = index >= podcasts.count;
         if (!cell.isHidden) cell.podcast = podcasts[index];

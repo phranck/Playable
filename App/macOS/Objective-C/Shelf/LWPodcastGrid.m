@@ -37,15 +37,48 @@
     _podcasts = [podcasts copy];
     let rows = (podcasts.count + _columns - 1) / _columns;
     self.contentHeight = _insets.top + rows * _size.height + _insets.bottom;
-    [self refresh];
+    [self matchCells];
+}
+
+/// Every podcast keeps its cell, so the keyboard focus and the pointer follow it to its new place.
+- (void)matchCells {
+    let cells = [NSMutableDictionary<NSString *, LWPodcastCell *> new];
+    NSNumber *focused = nil;
+    for (NSNumber *index in _shown) {
+        cells[_shown[index].podcast.identifier] = _shown[index];
+        if ([self hasFocus:_shown[index]]) focused = index;
+    }
+    let owner = focused ? _shown[focused] : nil;
+    [_shown removeAllObjects];
+    [self.podcasts enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
+        let cell = cells[podcast.identifier];
+        if (!cell) return;
+
+        [cells removeObjectForKey:podcast.identifier];
+        self->_shown[@(index)] = cell;
+        cell.frame = [self frameOf:index];
+        [self show:index in:cell];
+        *stop = !cells.count;
+    }];
+    let isOrphaned = owner && cells[owner.podcast.identifier] == owner;
+    // The focus leaves before its cell is hidden, or AppKit would send it somewhere else.
+    if (isOrphaned) [self.window makeFirstResponder:nil];
+    for (LWPodcastCell *cell in cells.allValues) [self spareCell:cell];
+    [self fill];
+    if (!isOrphaned || !self.podcasts.count) return;
+
+    // Whoever took its place takes the focus as well.
+    let heir = _shown[@(MIN(focused.unsignedIntegerValue, self.podcasts.count - 1))];
+    if (heir && !heir.hotspot.isHidden) [self.window makeFirstResponder:heir.hotspot];
+}
+
+- (BOOL)hasFocus:(NSView *)cell {
+    let owner = self.window.firstResponder;
+    return [owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:cell];
 }
 
 - (void)refresh {
-    for (NSNumber *index in _shown.allKeys) {
-        if (index.unsignedIntegerValue < self.podcasts.count) [self show:index.unsignedIntegerValue in:_shown[index]];
-        else [self spare:index];
-    }
-    [self fill];
+    for (NSNumber *index in _shown) [self show:index.unsignedIntegerValue in:_shown[index]];
 }
 
 - (void)setFrameSize:(NSSize)size {
@@ -64,10 +97,8 @@
     if (self.prepare) self.prepare(cell);
 }
 
-- (void)spare:(NSNumber *)index {
-    let cell = _shown[index];
+- (void)spareCell:(LWPodcastCell *)cell {
     cell.hidden = YES;
-    [_shown removeObjectForKey:index];
     [_spare addObject:cell];
 }
 
@@ -81,10 +112,11 @@
     let from = (NSUInteger)first * _columns, to = MIN((NSUInteger)last * _columns, self.podcasts.count);
 
     // The cell with the keyboard focus keeps its podcast even out of sight.
-    let owner = self.window.firstResponder;
     for (NSNumber *index in _shown.allKeys) {
         let i = index.unsignedIntegerValue;
-        if ((i < from || i >= to) && !([owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:_shown[index]])) [self spare:index];
+        if ((i >= from && i < to) || [self hasFocus:_shown[index]]) continue;
+        [self spareCell:_shown[index]];
+        [_shown removeObjectForKey:index];
     }
     for (NSUInteger i = from; i < to; i++) {
         if (_shown[@(i)]) continue;
