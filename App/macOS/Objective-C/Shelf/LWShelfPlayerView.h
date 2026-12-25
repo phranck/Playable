@@ -1,0 +1,66 @@
+//
+//  LWShelfPlayerView.h
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AppKit/AppKit.h>
+#import "LWShelfPlayer.h"
+
+@class LWLargePlayer, LWShelfSound, LWShelfSoundPage, LWShelfView, LWSmallPlayer;
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ The spine at the right edge, which carries the color of the podcast and opens into the large player and its page.
+
+ It enters the shelf with the first podcast and leaves it when the listener stops. The shelf keeps it in between,
+ so it lives as long as the shelf. The sound does not depend on it.
+ */
+@interface LWShelfPlayerView : NSView
+
+/**
+ Puts the player into a shelf, visible as soon as something plays.
+
+ @param shelf  The shelf. The player takes over its `didOpen` and gives way there.
+ @param player What is heard. The view takes over its `didChange`.
+ @param sound  Where it is heard. The view takes over its `didChange`.
+ @return The view, which the shelf keeps.
+ */
+- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+
+/// The parts, for tests.
+@property (nonatomic, readonly) LWSmallPlayer *small;
+@property (nonatomic, readonly) LWLargePlayer *large;
+@property (nonatomic, readonly) LWShelfSoundPage *page;
+
+/// Whether the bars follow the sound and whether the time counts right now.
+@property (nonatomic, readonly) BOOL barsMove, clockRuns;
+
+/**
+ Uses a key where the player has something to do for it: Escape closes one level, the space bar pauses and plays.
+
+ @param event The key press.
+ @return `YES` where nobody else may see it.
+ */
+- (BOOL)useKey:(NSEvent *)event;
+
+/// Changes between the small and the large player.
+- (IBAction)togglePlayerSize:(nullable id)sender;
+
+/// Opens the page for the sound or closes it.
+- (IBAction)togglePlayerSoundPage:(nullable id)sender;
+
+/// Pauses or plays.
+- (IBAction)togglePlayerSound:(nullable id)sender;
+
+/// Discards the podcast.
+- (IBAction)stopPlayer:(nullable id)sender;
+
+/// The commands of the player for the menu bar. They reach whichever player stands in the front window.
++ (NSMenuItem *)newMenuItem;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -1,0 +1,496 @@
+//
+//  LWShelfPlayerViewTests.m
+//  The player in the shelf: its three widths, what it says, its keys and what rests whilst nobody looks.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+
+#import "LWAirPlaySpeakerSearch.h"
+#import "LWCatalogNotifications.h"
+#import "LWLevelControl.h"
+#import "LWPillButton.h"
+#import "LWShelfPlayerFace.h"
+#import "LWShelfPlayerFixture.h"
+#import "LWShelfPlayerView.h"
+#import "LWShelfSound.h"
+#import "LWShelfSoundPage.h"
+#import "LWShelfStage.h"
+#import "NSUserDefaults+Playback.h"
+
+static NSString *const kSuite = @"LWShelfPlayerViewTests";
+
+/// Brings a painted cover and counts who listens to the loudness.
+@interface LWStagePlayer : LWShelfPlayer
+@property (nonatomic) BOOL hasNoCover;
+@property (nonatomic) NSUInteger watchers;
+@property (nonatomic, copy) void (^levels)(NSArray<NSNumber *> *);
+@end
+
+@implementation LWStagePlayer
+
+- (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
+    if (self.hasNoCover) return;
+    let image = [NSImage imageWithSize:NSMakeSize(600, 600) flipped:YES drawingHandler:^BOOL(NSRect rect) {
+        [[NSColor colorWithSRGBRed:0.12 green:0.42 blue:0.45 alpha:1] setFill];
+        NSRectFill(rect);
+        [[NSColor colorWithSRGBRed:0.96 green:0.75 blue:0.27 alpha:1] setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(rect, 120, 120)] fill];
+        return YES;
+    }];
+    completion((__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil]);
+}
+
+- (id)watchLevels:(void (^)(NSArray<NSNumber *> *))handler {
+    self.watchers++;
+    self.levels = handler;
+    return @"levels";
+}
+
+- (void)stopWatchingLevels:(id)token { self.watchers--; }
+
+@end
+
+@interface LWShelfPlayerViewTests : XCTestCase
+@property (nonatomic, strong) LWShelfStage *stage;
+@property (nonatomic, strong) LWQuietPlayer *transport;
+@property (nonatomic, strong) LWQuietBrowser *browser;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWStagePlayer *player;
+@property (nonatomic, strong) LWShelfSound *sound;
+@property (nonatomic, weak) LWShelfPlayerView *view;
+@property (nonatomic, strong) LWChannel *podcast;
+@property (nonatomic) NSTimeInterval now;
+@end
+
+@implementation LWShelfPlayerViewTests
+
+- (void)tearDown {
+    [self.stage close];
+    [self.defaults removePersistentDomainForName:kSuite];
+}
+
+/// Opens a shelf with a player in it. Motions are off unless a test turns them on.
+- (void)openWithSize:(CGSize)size dark:(BOOL)isDark {
+    [self.stage close];
+    self.defaults = [[NSUserDefaults alloc] initWithSuiteName:kSuite];
+    [self.defaults removePersistentDomainForName:kSuite];
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    self.defaults.playerVolume = 0.7F;
+    self.now = 1000;
+    self.transport = LWQuietPlayer.new;
+    self.browser = LWQuietBrowser.new;
+    let browser = self.browser;
+    let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:0.05 browserFactory:^{ return browser; }];
+    self.sound = [[LWShelfSound alloc] initWithPlayer:self.transport search:search defaults:self.defaults];
+    @weakify(self);
+    self.player = [[LWStagePlayer alloc] initWithPlayer:self.transport clock:^{ @strongify(self); return self.now; }];
+    self.stage = [[LWShelfStage alloc] initWithSize:size subscriptions:16 dark:isDark];
+    self.stage.shelf.prefersNoMotion = YES;
+    self.view = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:self.player sound:self.sound];
+}
+
+- (void)open { [self openWithSize:CGSizeMake(1480, 900) dark:NO]; }
+
+- (void)listenTo:(NSString *)name {
+    self.podcast = LWQuietPodcast(name);
+    self.podcast.listenerCount = 214;
+    [self.transport setupPlayerWithChannel:self.podcast];
+    [self settle];
+}
+
+- (void)hear {
+    [self listenTo:@"Freak Show"];
+    [self.transport.lastStream arrive];
+    [self pass:2490];
+}
+
+- (void)pass:(NSTimeInterval)seconds {
+    self.now += seconds;
+    [self.player carryOut];
+    [self settle];
+}
+
+- (void)endBroadcast {
+    LWQuietEnd(self.podcast);
+    [self.transport.lastStream arrive];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:nil];
+    [self.transport.lastStream breakOff];
+}
+
+/// The books are painted in the background before anything takes its place.
+- (void)settle { [self.stage wait:0.25]; }
+
+- (void)press:(LWShelfHotspot *)button {
+    [button accessibilityPerformPress];
+    [self settle];
+}
+
+- (NSEvent *)key:(NSString *)sign {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:self.stage.window.windowNumber
+                             context:nil characters:sign charactersIgnoringModifiers:sign isARepeat:NO keyCode:0];
+}
+
+- (CGFloat)width { return self.view.superview ? NSWidth(self.view.frame) : 0; }
+
+// MARK: - Coming and going
+
+- (void)testItComesWithTheFirstPodcastAndGoesWithStop {
+    [self open];
+    XCTAssertEqual(self.width, 0);
+    [self hear];
+    XCTAssertEqual(self.width, 104);
+    XCTAssertEqual(NSMaxX(self.view.frame), 1480);
+    [self.view stopPlayer:nil];
+    [self settle];
+    XCTAssertEqual(self.width, 0);
+    [self hear];
+    XCTAssertEqual(self.width, 104, @"The shelf kept it");
+}
+
+- (void)testItTakesUpWhatPlaysAlready {
+    [self open];
+    [self hear];
+    [self.player toggleLarge];
+    [self settle];
+    let shelf = self.stage.shelf;
+    let view = [[LWShelfPlayerView alloc] initWithShelf:shelf player:self.player sound:self.sound];
+    [self settle];
+    XCTAssertEqual(NSWidth(view.frame), 520);
+    XCTAssertFalse(view.large.isHidden);
+}
+
+- (void)testClosingTheWindowKeepsTheSound {
+    [self open];
+    [self hear];
+    [self.stage close];
+    [self settle];
+    XCTAssertEqual(self.transport.status, LWPlayerStatusPlaying);
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+}
+
+// MARK: - Three widths
+
+- (void)testTheCoverOpensAndClosesTheLargePlayer {
+    [self open];
+    [self hear];
+    [self press:self.view.small.cover];
+    XCTAssertEqual(self.width, 520);
+    XCTAssertTrue(self.view.small.isHidden);
+    XCTAssertEqual(NSWidth(self.view.large.coverPlace), 452);
+    [self press:self.view.large.cover];
+    XCTAssertEqual(self.width, 104);
+    XCTAssertTrue(self.view.large.isHidden);
+}
+
+- (void)testThePageForTheSoundOpensBesideThePlayer {
+    [self open];
+    [self hear];
+    [self press:self.view.small.cover];
+    [self press:self.view.large.soundButton];
+    XCTAssertEqual(self.width, 1060);
+    XCTAssertEqual(NSMinX(self.view.page.frame), 520);
+    XCTAssertEqual(NSWidth(self.view.page.frame), 540);
+    XCTAssertFalse(self.view.page.isHidden);
+    [self press:self.view.large.soundButton];
+    XCTAssertEqual(self.width, 520);
+    XCTAssertTrue(self.view.page.isHidden);
+}
+
+- (void)testInANarrowWindowThePageTakesThePlaceOfTheCover {
+    [self openWithSize:CGSizeMake(1080, 680) dark:NO];
+    [self hear];
+    [self press:self.view.small.cover];
+    [self press:self.view.large.soundButton];
+    XCTAssertEqual(self.width, 540);
+    XCTAssertTrue(self.view.large.cover.isHidden);
+    XCTAssertLessThan(NSMaxY(self.view.page.frame), NSMinY(self.view.large.button.frame));
+    [self.stage.window setContentSize:NSMakeSize(1480, 900)];
+    [self settle];
+    XCTAssertEqual(self.width, 1060, @"A wider window gives the cover its place back");
+    XCTAssertFalse(self.view.large.cover.isHidden);
+}
+
+- (void)testTheCoverLeavesRoomForTheControlsInALowWindow {
+    [self openWithSize:CGSizeMake(1300, 680) dark:NO];
+    [self listenTo:@"Ein Podcast mit einem Namen, der bestimmt nicht in eine einzige Zeile passt"];
+    [self.transport.lastStream arrive];
+    [self pass:1];
+    [self press:self.view.small.cover];
+    [self.view.large layoutSubtreeIfNeeded];
+    XCTAssertLessThanOrEqual(NSWidth(self.view.large.coverPlace), 320);
+    XCTAssertLessThanOrEqual(NSMaxY(self.view.large.soundButton.frame), 680 - 14);
+}
+
+// MARK: - One thing at a time
+
+- (void)testTheLargePlayerClosesTheSettings {
+    [self open];
+    [self hear];
+    [self.stage.shelf togglePage:LWShelfPageSettings];
+    [self settle];
+    [self press:self.view.small.cover];
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageNone);
+    XCTAssertEqual(self.width, 520);
+}
+
+- (void)testWhateverOpensInTheShelfMakesThePlayerSmall {
+    [self open];
+    [self hear];
+    [self press:self.view.small.cover];
+    [self press:self.view.large.soundButton];
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self settle];
+    XCTAssertEqual(self.width, 104);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageToday);
+}
+
+- (void)testThePageClosesAnOpenBook {
+    [self open];
+    [self hear];
+    [self.stage.shelf toggleBook:@"p1"];
+    [self.stage wait:1];
+    [self press:self.view.small.cover];
+    XCTAssertNotNil(self.stage.shelf.state.openBook);
+    [self press:self.view.large.soundButton];
+    XCTAssertNil(self.stage.shelf.state.openBook);
+}
+
+// MARK: - What it says
+
+- (void)testItTellsTheTimeAndHowManyListen {
+    [self open];
+    [self hear];
+    XCTAssertEqualObjects(self.view.small.status.stringValue, @"41:30");
+    XCTAssertEqualObjects(self.view.large.status.stringValue, @"41:30");
+    XCTAssertTrue([self.view.small.button.accessibilityLabel containsString:@"Freak Show"]);
+}
+
+- (void)testItSaysWhyNothingIsHeard {
+    [self open];
+    [self hear];
+    [self.transport.lastStream breakOff];
+    [self settle];
+    let again = self.view.small.status.stringValue;
+    XCTAssertFalse([again isEqualToString:@"41:30"]);
+    XCTAssertTrue(self.view.small.retry.isHidden);
+
+    for (NSUInteger i = 0; i < 130; i++) {
+        self.now += 1;
+        [self.player carryOut];
+    }
+    [self settle];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundMissing);
+    XCTAssertFalse([self.view.small.status.stringValue isEqualToString:again]);
+    XCTAssertFalse(self.view.small.retry.isHidden);
+    XCTAssertFalse(self.view.large.retry.isHidden);
+    let before = self.transport.streams.count;
+    [self press:self.view.small.retry];
+    XCTAssertGreaterThan(self.transport.streams.count, before);
+}
+
+- (void)testAfterTheEndItStaysWithADeadButton {
+    [self open];
+    [self hear];
+    [self endBroadcast];
+    [self settle];
+    if (self.player.state.sound != LWShelfPlayerSoundEnded) return XCTFail(@"%ld", self.player.state.sound);
+    XCTAssertEqual(self.width, 104);
+    XCTAssertFalse(self.view.small.button.isEnabled);
+}
+
+// MARK: - The page
+
+- (void)testThePageHoldsEveryOutputAndLooksForSpeakersOnlyWhilstItIsOpen {
+    [self open];
+    [self hear];
+    XCTAssertEqual(self.browser.starts, 0);
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    XCTAssertEqual(self.browser.starts, 1);
+    let before = self.view.page.contents.count;
+    [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche"), LWQuietSpeaker(@"study", @"Büro")]];
+    [self settle];
+    XCTAssertEqual(self.view.page.contents.count, before + 2);
+
+    self.stage.watched = NO;
+    XCTAssertEqual(self.browser.stops, 1, @"Nobody sees the page");
+    self.stage.watched = YES;
+    XCTAssertEqual(self.browser.starts, 2);
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    XCTAssertEqual(self.browser.stops, 2);
+}
+
+- (void)testAVolumeMovesUnderTheHand {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    LWLevelControl *bar = nil;
+    for (NSView *view in self.view.page.contents) if ([view isKindOfClass:LWLevelControl.class]) { bar = (LWLevelControl *)view; break; }
+    XCTAssertEqualWithAccuracy(bar.level, 0.7, 0.001);
+    bar.change(0.3);
+    [self settle];
+    XCTAssertEqualWithAccuracy(self.sound.level, 0.3, 0.001);
+    XCTAssertTrue([self.view.page.contents containsObject:bar]);
+}
+
+// MARK: - What moves by itself
+
+- (void)testBarsAndTimeRestWhilstNobodyLooksOrNothingIsHeard {
+    [self open];
+    self.stage.shelf.prefersNoMotion = NO;
+    [self hear];
+    XCTAssertFalse(self.view.barsMove, @"The small player has none");
+    XCTAssertTrue(self.view.clockRuns);
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+    XCTAssertTrue(self.view.barsMove);
+    XCTAssertEqual(self.player.watchers, 1);
+
+    self.stage.watched = NO;
+    XCTAssertFalse(self.view.barsMove);
+    XCTAssertFalse(self.view.clockRuns);
+    XCTAssertEqual(self.player.watchers, 0);
+    self.stage.watched = YES;
+    XCTAssertTrue(self.view.barsMove);
+
+    [self.player toggleSound];
+    [self settle];
+    XCTAssertFalse(self.view.barsMove);
+    XCTAssertFalse(self.view.clockRuns);
+}
+
+- (void)testReducedMotionStopsTheBars {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    XCTAssertFalse(self.view.barsMove);
+    XCTAssertTrue(self.view.clockRuns);
+}
+
+// MARK: - Keys and commands
+
+- (void)testEscapeClosesOneLevelAfterTheOther {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    XCTAssertTrue([self.view useKey:[self key:@"\x1b"]]);
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+    XCTAssertTrue([self.view useKey:[self key:@"\x1b"]]);
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
+    XCTAssertFalse([self.view useKey:[self key:@"\x1b"]], @"The shelf comes next");
+}
+
+- (void)testTheSpaceBarPausesUnlessSomebodyWrites {
+    [self open];
+    XCTAssertFalse([self.view useKey:[self key:@" "]]);
+    [self hear];
+    XCTAssertTrue([self.view useKey:[self key:@" "]]);
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+
+    let field = [NSTextField textFieldWithString:@"a"];
+    [self.stage.shelf addSubview:field];
+    [self.stage.window makeFirstResponder:field];
+    XCTAssertFalse([self.view useKey:[self key:@" "]]);
+}
+
+- (void)testTheMenuReachesThePlayerFromEverywhere {
+    [self open];
+    [self hear];
+    for (NSMenuItem *item in LWShelfPlayerView.newMenuItem.submenu.itemArray) {
+        if (item.isSeparatorItem) continue;
+        XCTAssertEqual([self.stage.window supplementalTargetForAction:item.action sender:nil], self.view, @"%@", item.title);
+    }
+}
+
+- (void)testVoiceOverFindsANameForEverythingThatCanBePressed {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche")]];
+    [self settle];
+    let open = [NSMutableArray<NSView *> arrayWithObject:self.view];
+    while (open.count) {
+        let view = open.lastObject;
+        [open removeLastObject];
+        if (view.isHidden) continue;
+        [open addObjectsFromArray:view.subviews];
+        if (![view isKindOfClass:LWShelfHotspot.class]) continue;
+        XCTAssertGreaterThan(view.accessibilityLabel.length, 0, @"%@", view);
+        XCTAssertGreaterThanOrEqual(NSWidth(view.frame), 28);
+        XCTAssertGreaterThanOrEqual(NSHeight(view.frame), 28);
+    }
+}
+
+// MARK: - For the eye
+
+- (void)testPictures {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+
+    for (NSArray<NSNumber *> *size in @[@[@1080, @680], @[@1480, @900]]) for (NSNumber *isDark in @[@NO, @YES]) {
+        let end = [NSString stringWithFormat:@"%@-%@", size[0], isDark.boolValue ? @"dark" : @"light"];
+        void (^keep)(NSString *) = ^(NSString *name) {
+            [self.stage wait:0.5];
+            [self.stage keep:[NSString stringWithFormat:@"player-%@-%@", name, end]];
+        };
+        [self openWithSize:CGSizeMake(size[0].doubleValue, size[1].doubleValue) dark:isDark.boolValue];
+        [self hear];
+        keep(@"small");
+        self.stage.shelf.prefersNoMotion = NO;
+        [self.view togglePlayerSize:nil];
+        if (!isDark.boolValue) for (NSUInteger i = 1; i < 5; i++) {
+            [self.stage wait:0.12];
+            [self.stage keep:[NSString stringWithFormat:@"player-motion%lu-%@", i, end]];
+        }
+        [self.stage wait:0.8];
+        self.player.levels(@[@0.3, @0.8, @0.6, @0.9, @0.5]);
+        keep(@"large");
+        [self.view togglePlayerSoundPage:nil];
+        [self.stage wait:0.8];
+        [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche"), LWQuietSpeaker(@"study", @"Büro")]];
+        [self.sound toggleOutput:@"kitchen"];
+        keep(@"sound");
+        self.browser.refusal = LWAirPlayBrowserProblemDenied;
+        [self.view togglePlayerSoundPage:nil];
+        [self.stage wait:0.8];
+
+        [self.transport.lastStream breakOff];
+        keep(@"reconnecting-large");
+        for (NSUInteger i = 0; i < 130; i++) { self.now += 1; [self.player carryOut]; }
+        keep(@"missing-large");
+        [self.view togglePlayerSize:nil];
+        [self.stage wait:0.8];
+        keep(@"missing-small");
+        [self.player toggleSound];
+        [self.stage wait:0.5];
+        self.now += 1;
+        keep(@"connecting-small");
+        [self.transport.lastStream arrive];
+        [self.transport.lastStream breakOff];
+        keep(@"reconnecting-small");
+        [self endBroadcast];
+        keep(@"ended-small");
+        [self.view togglePlayerSize:nil];
+        [self.stage wait:0.8];
+        keep(@"ended-large");
+
+        [self.view stopPlayer:nil];
+        self.player.hasNoCover = YES;
+        [self listenTo:@"Ein Podcast mit einem Namen, der nicht in eine Zeile passt"];
+        [self.transport.lastStream arrive];
+        [self pass:61];
+        [self.view togglePlayerSize:nil];
+        [self.stage wait:0.8];
+        keep(@"nocover-large");
+        [self.view togglePlayerSoundPage:nil];
+        keep(@"denied-sound");
+    }
+}
+
+@end
