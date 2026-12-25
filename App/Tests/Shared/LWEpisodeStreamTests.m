@@ -180,4 +180,23 @@
     XCTAssertEqualObjects(kind(@"\0\0\0 ftypisom", @"video/mp4", @"https://example.com/a"), @"public.mpeg-4");
 }
 
+/// The time from the request to the first sound, without the way through the network. It writes `episodes-start.txt` into the temporary folder.
+- (void)testAnEpisodeStartsAtOnce {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_MEASURES"], @"Only on request");
+
+    [self serve:3600];
+    NSMutableString *notes = NSMutableString.new;
+    for (NSNumber *position in @[@0, @1800, @3000]) {
+        NSDate *start = NSDate.date;
+        [self playFrom:position.doubleValue address:@"https://example.com/long.mp3"];
+        [self waitFor:LWAudioStreamStatusPlaying];
+        NSTimeInterval time = -start.timeIntervalSinceNow;
+        [notes appendFormat:@"start at %@ s: %.0f ms\n", position, time * 1000];
+        XCTAssertLessThan(time, 1);
+        [self.stream stop];
+    }
+    NSURL *file = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:@"episodes-start.txt"];
+    [notes writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
 @end

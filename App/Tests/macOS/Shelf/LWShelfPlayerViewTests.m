@@ -723,7 +723,9 @@ static double usedSeconds(void) {
         if (self.player.watchers) self.player.levels(@[@(drand48()), @(drand48()), @(drand48()), @(drand48()), @(drand48())]);
     }];
     let notes = NSMutableString.new;
-    for (NSString *state in @[@"small", @"large", @"large, covered"]) {
+    for (NSString *state in @[@"small", @"large", @"large, covered", @"episode, large", @"episode, small"]) {
+        if ([state isEqual:@"episode, large"]) [self hearEpisode];
+        if ([state isEqual:@"episode, small"]) [self.view togglePlayerSize:nil];
         if ([state isEqual:@"large"]) [self.view togglePlayerSize:nil];
         self.stage.watched = ![state hasSuffix:@"covered"];
         [self.stage wait:2];

@@ -137,4 +137,47 @@ static double usedMegabytes(void) {
     [stage close];
 }
 
+/// Does something and watches the main thread meanwhile.
+- (void)watch:(NSString *)name on:(LWShelfStage *)stage for:(NSTimeInterval)duration action:(void (^)(void))action {
+    let used = usedSeconds();
+    __block CFTimeInterval last = CACurrentMediaTime(), longest = 0;
+    let timer = [NSTimer scheduledTimerWithTimeInterval:0.002 repeats:YES block:^(NSTimer *timer) {
+        let now = CACurrentMediaTime();
+        longest = MAX(longest, now - last);
+        last = now;
+    }];
+    action();
+    [stage wait:duration];
+    [timer invalidate];
+    [self note:[NSString stringWithFormat:@"1000 episodes, %@: longest hold %.1f ms, processor %.0f ms, memory %.0f MB", name,
+                longest * 1000, (usedSeconds() - used) * 1000, usedMegabytes()]];
+    XCTAssertLessThan(longest, 0.05, @"%@", name);
+}
+
+- (void)testAThousandEpisodesStayFluid {
+    let example = [LWShelfExample exampleWithSubscriptions:20];
+    [example addEpisodes:1000 toPodcast:@"p4"];
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
+    [stage wait:2];
+    [self watch:@"book opens" on:stage for:1.5 action:^{ [stage.shelf toggleBook:@"p4"]; }];
+
+    NSScrollView *list = nil;
+    for (NSScrollView *view in [stage viewsOfClass:NSScrollView.class in:stage.booksOutside.lastObject]) {
+        if (NSHeight(view.documentView.frame) > 40000) list = view;
+    }
+    if (!list) return XCTFail(@"No list");
+    __block CGFloat y = 0;
+    [self watch:@"scrolling 3 s, 60 points a frame" on:stage for:3 action:^{
+        [NSTimer scheduledTimerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) {
+            y += 60;
+            [list.contentView scrollToPoint:NSMakePoint(0, y)];
+            [list reflectScrolledClipView:list.contentView];
+            if (y > 10000) [timer invalidate];
+        }];
+    }];
+    [self watch:@"episode opens" on:stage for:1.5 action:^{ [stage.shelf openEpisode:400900 ofPodcast:@"p4"]; }];
+    [self watch:@"book closes" on:stage for:1.5 action:^{ [stage.shelf toggleBook:@"p4"]; }];
+    [stage close];
+}
+
 @end
