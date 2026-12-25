@@ -768,7 +768,7 @@
 /* Shelf: title above the covers */
 "%@ Podcasts" = "%@ Podcasts";
 
-/* Shelf: all podcasts without any */
+/* Shelf: My Podcasts without any */
 "You have not subscribed to anything yet." = "You have not subscribed to anything yet.";
 
 /* Shelf: order of the podcasts */

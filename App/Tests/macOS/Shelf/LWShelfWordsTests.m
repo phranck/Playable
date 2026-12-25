@@ -58,6 +58,16 @@
     XCTAssertTrue([parts[1] containsString:@"8"]);
 }
 
+/// The page shows only what the listener has subscribed to.
+- (void)testThePageOfTheSubscribedPodcastsIsCalledMine {
+    let names = @{@"de": @"Meine Podcasts", @"en": @"My Podcasts"};
+    for (NSString *language in names) {
+        let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
+        XCTAssertEqualObjects([bundle localizedStringForKey:@"My Podcasts" value:nil table:nil], names[language]);
+    }
+    XCTAssertTrue([names.allValues containsObject:[LWShelfWords nameOfPage:LWShelfPageAllPodcasts]]);
+}
+
 - (void)testBothLanguagesHaveEveryText {
     let keys = @[@"%ld min", @"%ld h %ld min", @"Live for %@", @"Live soon", @"Taking a break", @"Fading out", @"Today", @"My Podcasts", @"Browse",
                  @"Search", @"Listen live", @"Subscribe", @"Subscribed", @"Put in Shelf", @"In Shelf", @"Listen", @"Unsubscribe", @"Take out of Shelf",
