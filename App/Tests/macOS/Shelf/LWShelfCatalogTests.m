@@ -564,7 +564,7 @@
     LWFeedReference *reference = [[LWFeedReference alloc] initWithAddress:[NSURL URLWithString:address] name:nil];
     [self.library subscribeToFeeds:@[reference] progress:nil completion:^(LWSubscribeResult *result) { isDone = YES; }];
     [self waitUntil:^{ return isDone; }];
-    [self settle];
+    [self runQueuedWork];
 }
 
 - (LWShelfPodcast *)podcastNamed:(NSString *)name {
@@ -594,7 +594,7 @@
     [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link>"];
     NSString *feedOnly = self.source.podcasts.firstObject.identifier;
     [self.source togglePin:feedOnly];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual([self.source digitOfPodcast:feedOnly], 4U);
 
     [self publish:@"a" state:@"live"];
@@ -627,10 +627,10 @@
     XCTAssertEqual([self newSource].podcasts.count, 0U);
 
     [self.source toggleSubscription:identifier];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed, @"Nobody waits for the server");
     [self waitUntil:^BOOL { return self.library.podcasts.firstObject.isSubscribed; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed);
 }
@@ -641,13 +641,13 @@
     self.catalog.live = @[];
     self.catalog.offline = @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, LWPodcastID(nil, @"https://example.org/feed"));
     XCTAssertEqual(self.library.podcasts.count, 0U);
 
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return [self.library podcastWithID:@"a"] != nil; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
@@ -660,7 +660,7 @@
     self.catalog.live = @[];
     self.catalog.offline = @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
 }
 
 - (void)testABookStaysWhetherItsPodcastIsFollowedOrNot {
@@ -671,13 +671,13 @@
     [self publish:@"a" withFeed:@"https://example.org/feed"];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, LWPodcastID(nil, @"https://example.org/feed"));
     [self.source toggleSubscription:@"a"];
-    [self settle];
+    [self runQueuedWork];
     [self.library refresh];
     [self waitUntil:^BOOL { return [self.source.podcasts.firstObject.bookID isEqualToString:named]; }];
 
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(self.source.podcasts.firstObject.isSubscribed);
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, named);
     XCTAssertEqualObjects([self newSource].podcasts.firstObject.bookID, named);
@@ -687,18 +687,18 @@
     [self publish:@"a" withFeed:@"https://example.org/feed"];
     [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-other</podcast:guid>"];
     [self waitUntil:^BOOL { return [self.library podcastWithID:@"a"] != nil; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
 
     // The account follows it too, then the feed is left.
     self.users.listener.followed = @[@"a"];
     [self publish:@"a" withFeed:@"https://example.org/feed"];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
     [self.library unsubscribe:@"guid-other"];
     [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-other"].isSubscribed; }];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-other");
     XCTAssertEqual(self.library.podcasts.count, 1U);
 }
@@ -708,12 +708,12 @@
     [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-own</podcast:guid>"];
     [self waitUntil:^BOOL { return [self.source.podcasts.firstObject.bookID isEqualToString:@"guid-own"]; }];
     [self follow:@"https://other.example/feed" name:@"Evening Talk" head:@"<link>https://example.com/talk</link><podcast:guid>guid-other</podcast:guid>"];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.count, 1U);
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
     [self.library unsubscribe:@"guid-own"];
     [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-own"].isSubscribed; }];
-    for (NSUInteger i = 0; i < 30; i++) [self settle];
+    for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
 }
 
@@ -730,7 +730,7 @@
     XCTAssertEqual(self.source.podcasts.count, 1U);
     [self.source toggleSubscription:@"a"];
     [self waitUntil:^BOOL { return ![[self.library.podcasts valueForKey:@"isSubscribed"] containsObject:@YES]; }];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(self.source.podcasts.firstObject.isSubscribed);
 }
 
@@ -817,7 +817,7 @@
     XCTAssertTrue(transfer.isReady, @"Without an account there is nothing to wait for");
     LWPodcastLibrary *closed = [[LWPodcastLibrary alloc] initWithFolder:[NSURL fileURLWithPath:@"/dev/null"] loader:[self newLoader]];
     transfer = [[LWSubscriptionTransfer alloc] initWithLibrary:closed catalog:self.catalog users:self.users];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertFalse(transfer.isReady);
     [closed close];
 }
