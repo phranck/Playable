@@ -24,7 +24,9 @@ CGFloat LWShelfSeenX(CALayer *layer) {
     return (layer.presentationLayer ?: layer).position.x;
 }
 
-void LWShelfGlide(CALayer *layer, CGFloat from) {
+void LWShelfGlide(CALayer *layer, CGFloat from) { LWShelfGlideFor(layer, from, LWShelfMotionTime); }
+
+void LWShelfGlideFor(CALayer *layer, CGFloat from, NSTimeInterval duration) {
     [layer removeAnimationForKey:@"glide"];
     let way = from - layer.position.x;
     if (fabs(way) < 0.01) return;
@@ -33,7 +35,7 @@ void LWShelfGlide(CALayer *layer, CGFloat from) {
     glide.additive = YES;
     glide.fromValue = @(way);
     glide.toValue = @0;
-    glide.duration = LWShelfMotionTime;
+    glide.duration = duration;
     glide.timingFunction = LWShelfCurve();
     [layer addAnimation:glide forKey:@"glide"];
 }
