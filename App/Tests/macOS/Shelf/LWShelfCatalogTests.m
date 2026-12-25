@@ -280,7 +280,7 @@
     channel.parseObject[LWChannelFieldCreator] = NSNull.null;
     self.catalog.offline = @[channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.creator, @"");
     LWShelfSearch *search = [[LWShelfSearch alloc] initWithPodcasts:self.source.podcasts];
     XCTAssertEqualObjects([[search podcastsMatching:@"even"] valueForKey:@"identifier"], @[@"a"]);
