@@ -1,5 +1,6 @@
 #import "LWPlaybackSession_Private.h"
 #import "LWChannel.h"
+#import "LWPodcastLibrary.h"
 #import "Macros.h"
 #import "EXTScope.h"
 
@@ -10,6 +11,11 @@ NSNotificationName const LWPlaybackClockNotification = @"LWPlaybackClockNotifica
 // never looks stuck, and seldom enough to be free.
 static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
+/// How much of an episode a crash may forget, in seconds.
+static const NSTimeInterval kNoteInterval = 15;
+/// Closer to its end than this an episode begins again, in seconds.
+static const NSTimeInterval kEndTolerance = 1;
+
 /// Private writes keep the externally observable state consistent at publication.
 @interface LWPlaybackSession ()
 /// Watchers are independent even when two views share the same channel.
@@ -18,6 +24,11 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 @property (nonatomic, strong, nullable) LWAudioStream *stream;
 /// A stopped session has no channel.
 @property (nonatomic, strong) LWChannel *currentChannel;
+@property (nonatomic, strong, nullable) LWEpisode *currentEpisode;
+/// The position as long as no stream knows a better one.
+@property (nonatomic) NSTimeInterval heldPosition;
+/// What `library` knows already.
+@property (nonatomic) NSTimeInterval notedPosition;
 @property (nonatomic, strong) NSTimer *playingTimeTimer;
 /// Monotonic origin of the running clock, ignored while idle.
 @property (nonatomic) NSTimeInterval startedPlayingAt;
@@ -70,7 +81,12 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 - (void)prepareChannel:(LWChannel *)channel {
     [self closeStream];
+    self.currentEpisode = nil;
     self.currentChannel = channel;
+    [self expectSound];
+}
+
+- (void)expectSound {
     self.status = LWPlayerStatusWaiting;
     self.elapsed = 0;
     self.lastError = nil;
@@ -78,10 +94,13 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 - (void)startChannel:(LWChannel *)channel atURL:(NSURL *)url {
     [self prepareChannel:channel];
-    /// A weak identity also distinguishes a retry of the same podcast from its previous attempt.
-    let stream = [self streamForURL:url];
-    self.stream = stream;
     _localVolume = MIN(MAX([self initialLocalVolumeForChannel:channel], 0), 1);
+    [self openStream:[self streamForURL:url]];
+}
+
+- (void)openStream:(LWAudioStream *)stream {
+    /// A weak identity also distinguishes a retry of the same podcast from its previous attempt.
+    self.stream = stream;
     stream.volume = self.localVolume * self.loudness;
     @weakify(self);
     @weakify(stream);
@@ -97,28 +116,104 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     [self publishPlayback];
 }
 
+// MARK: - Episodes
+
+- (LWEpisodeStream *)streamForEpisode:(LWEpisode *)episode position:(NSTimeInterval)position {
+    return [[LWEpisodeStream alloc] initWithURL:episode.audio position:position loader:LWEpisodeStream.sharedLoader];
+}
+
+/// The stream of the current episode, absent whilst a channel plays.
+- (LWEpisodeStream *)episodeStream { return self.currentEpisode ? (LWEpisodeStream *)self.stream : nil; }
+
+- (NSTimeInterval)position {
+    if (!self.currentEpisode) return 0;
+    return self.episodeStream ? self.episodeStream.position : self.heldPosition;
+}
+
+- (NSTimeInterval)length { return self.episodeStream.length > 0 ? self.episodeStream.length : self.currentEpisode.duration; }
+
+- (void)playEpisode:(LWEpisode *)episode {
+    if (self.currentEpisode.number != episode.number || !self.currentEpisode) return [self startEpisode:episode at:episode.position];
+    self.currentEpisode = episode;
+    if (!self.offersPause) [self resumeEpisode];
+}
+
+- (void)resumeEpisode {
+    let episode = self.currentEpisode;
+    if (!episode) return;
+    if (self.length > 0 && self.position >= self.length - kEndTolerance) return [self startEpisode:episode at:0];
+    // A lost connection has no stream, and one that hangs is replaced.
+    if (!self.stream || self.status != LWPlayerStatusPaused) return [self startEpisode:episode at:self.position];
+
+    [self expectSound];
+    if (self.timesConnection) [self startPlayingTimeTimer];
+    [self.stream play];
+    [self publishPlayback];
+}
+
+- (void)startEpisode:(LWEpisode *)episode at:(NSTimeInterval)position {
+    [self closeStream];
+    self.currentChannel = nil;
+    self.currentEpisode = episode;
+    self.heldPosition = self.notedPosition = position;
+    [self expectSound];
+    let stream = [self streamForEpisode:episode position:position];
+    @weakify(self);
+    @weakify(stream);
+    stream.finishedHandler = ^{
+        @strongify(self);
+        @strongify(stream);
+        if (stream && stream == self.stream) [self pause];
+    };
+    [self openStream:stream];
+}
+
+- (void)jumpTo:(NSTimeInterval)position {
+    if (!self.currentEpisode) return;
+    position = MAX(self.length > 0 ? MIN(position, self.length) : position, 0);
+    self.heldPosition = position;
+    [self.episodeStream jumpTo:position];
+    [self noteListening];
+    [self publishPlayback];
+}
+
+- (void)noteListening {
+    let episode = self.currentEpisode;
+    let position = self.position;
+    if (!episode || position == self.notedPosition) return;
+    self.notedPosition = position;
+    [self.library notePosition:position length:self.length ofEpisode:episode];
+}
+
 /// Detach the identity before cancellation can report a result on the main queue.
 - (void)closeStream {
+    [self noteListening];
+    self.heldPosition = self.position;
     let stream = self.stream;
     self.stream = nil;
     stream.spectrumHandler = nil;
     [stream stop];
-    [self.playingTimeTimer invalidate];
-    self.playingTimeTimer = nil;
+    [self stopPlayingTimeTimer];
 }
 
 - (void)pause {
-    if (!self.currentChannel) return;
-    [self closeStream];
+    if (!self.currentChannel && !self.currentEpisode) return;
+    if (self.currentEpisode) {
+        [self noteListening];
+        [self.episodeStream pause];
+        [self stopPlayingTimeTimer];
+    }
+    else [self closeStream];
     self.status = LWPlayerStatusPaused;
     [self publishPlayback];
 }
 
 - (void)stop {
-    if (!self.currentChannel) return;
+    if (!self.currentChannel && !self.currentEpisode) return;
     [self closeStream];
     self.status = LWPlayerStatusUndefined;
     self.currentChannel = nil;
+    self.currentEpisode = nil;
     self.lastError = nil;
     self.elapsed = 0;
     [self publishPlayback];
@@ -164,8 +259,14 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
         @strongify(self);
         if (self.playingTimeTimer != timer) return;
         self.elapsed = NSProcessInfo.processInfo.systemUptime - self.startedPlayingAt;
+        if (self.status == LWPlayerStatusPlaying && fabs(self.position - self.notedPosition) >= kNoteInterval) [self noteListening];
         [self clockTick];
     }];
+}
+
+- (void)stopPlayingTimeTimer {
+    [self.playingTimeTimer invalidate];
+    self.playingTimeTimer = nil;
 }
 
 - (void)clockTick {

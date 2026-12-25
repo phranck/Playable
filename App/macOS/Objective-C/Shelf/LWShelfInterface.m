@@ -77,6 +77,7 @@ static NSString *const kWindowName = @"Shelf";
     let users = LWUserManager.sharedManager;
     let library = LWPodcastLibrary.sharedLibrary;
     let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:users player:transport library:library defaults:defaults];
+    transport.library = library;
     [library start];
     [source watchConnection];
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];

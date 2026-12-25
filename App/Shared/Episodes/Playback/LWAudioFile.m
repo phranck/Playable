@@ -121,6 +121,7 @@ static NSString *const kScheme = @"playable-audio";
 
     if (!part.hasData) [self describe:part start:data];
     part.hasData = YES;
+    self.error = nil;
     [part.wish.dataRequest respondWithData:data];
     if (part.missing < 0) return;
     part.missing -= (int64_t)data.length;

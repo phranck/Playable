@@ -55,7 +55,7 @@ static const int32_t kTimescale = 1000;
 - (void)play {
     _isPaused = NO;
     if (_player) {
-        if (_isAtEnd) return;
+        if (_isAtEnd) return [self itemDidEnd];
         [self setStatus:LWAudioStreamStatusBuffering error:nil];
         [_player play];
         return;
@@ -137,12 +137,19 @@ static const int32_t kTimescale = 1000;
 - (void)itemDidEnd {
     if (_file.error) return [self failWithError:_file.error];
     _isAtEnd = YES;
-    if (self.finishedHandler) self.finishedHandler();
+    let jump = _jump;
+    @weakify(self);
+    // Speakers still play what was handed out last.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(self.latency * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        @strongify(self);
+        if (self && self->_isAtEnd && !self->_isPaused && jump == self->_jump && self.finishedHandler) self.finishedHandler();
+    });
 }
 
 - (void)failWithError:(NSError *)error {
     [self teardown];
-    [self setStatus:LWAudioStreamStatusFailed error:error];
+    // Nobody waits for a paused episode. It connects again with the next `-play`.
+    if (!_isPaused) [self setStatus:LWAudioStreamStatusFailed error:error];
 }
 
 - (void)pause {

@@ -1,5 +1,5 @@
 #import "LWPlaybackSession.h"
-#import "LWAudioStream.h"
+#import "LWEpisodeStream.h"
 
 NS_ASSUME_NONNULL_BEGIN
 /// Platform adapters choose a destination and validate requests before opening a stream.
@@ -32,6 +32,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)startChannel:(LWChannel *)channel atURL:(NSURL *)url;
 /// Creates a fresh, unopened decoder for this attempt. Offline tests supply a transport double.
 - (LWAudioStream *)streamForURL:(NSURL *)url;
+/// Connects to an episode afresh.
+/// @param position Where it begins, in seconds.
+- (void)startEpisode:(LWEpisode *)episode at:(NSTimeInterval)position;
+/// Creates an unopened stream for an episode. Offline tests supply a double.
+- (LWEpisodeStream *)streamForEpisode:(LWEpisode *)episode position:(NSTimeInterval)position;
 /// Applies the current destination before playback starts, including after a pause.
 - (void)routeStreamToDestination;
 /// Publishes changes to metadata or controls without altering the transport.
