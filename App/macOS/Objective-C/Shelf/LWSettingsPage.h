@@ -29,10 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
-/// The settings from top to bottom. All but the last one get a line below them.
+/// The settings from top to bottom. All but the last one get a line below them. A row that stays keeps the focus.
 @property (nonatomic, copy) NSArray<LWSettingsRow *> *rows;
 
-/// Called when Playable becomes active again, because System Settings may have changed something meanwhile.
+/// Called when Playable becomes active again and every row has updated itself, because System Settings may have changed something meanwhile.
 @property (nonatomic, copy, nullable) dispatch_block_t refresh;
 
 /// Arranges the rows again after one of them needs another height.

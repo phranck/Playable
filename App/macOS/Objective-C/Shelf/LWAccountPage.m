@@ -369,7 +369,8 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     let isCurrent = [self begin];
     [_users logOutInBackgroundWithCompletion:^(NSError *error) {
         if (!isCurrent()) return;
-        if (error) [self fail:error sentences:@{}];
+        // The Mac can be signed out although the server did not answer. Then there is nothing left to try again.
+        if (self->_users.userIsAuthenticated) [self fail:error sentences:@{}];
         else [self show:LWAccountTaskNone focus:NO];
     }];
 }
@@ -384,7 +385,7 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     let users = _users;
     let isCurrent = [self begin];
     [users loginInBackgroundWithUsername:users.currentUser.username ?: @"" password:password success:^(PFUser *user) {
-        // Whoever closed the settings meanwhile has not taken the order back, but nobody could tell them of a failure.
+        // Closing the settings does not take the order back. This block keeps the page until the server has answered.
         if (!isCurrent()) return;
         [users deleteAccountWithCompletion:^(Boolean isDeleted) {
             if (!isCurrent()) return;

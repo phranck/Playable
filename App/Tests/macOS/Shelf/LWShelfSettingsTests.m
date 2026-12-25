@@ -70,6 +70,8 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 @property (nonatomic) LWTestAccount *account;
 @property (nonatomic) NSError *error;
 @property (nonatomic) BOOL answersLate, refusesDeletion;
+/// Parse signs out on the Mac even when the server cannot revoke the session.
+@property (nonatomic) BOOL signsOutDespiteError;
 @property (nonatomic, copy) dispatch_block_t late;
 @property (nonatomic) NSMutableArray<NSString *> *calls;
 @end
@@ -105,7 +107,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 }
 - (void)logOutInBackgroundWithCompletion:(LWLogoutHandler)completion {
     [self note:@"logout" then:^{
-        if (!self.error) self.address = nil;
+        if (!self.error || self.signsOutDespiteError) self.address = nil;
         completion(self.error);
     }];
 }
@@ -246,6 +248,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     [self press:@"The same for all" of:@"Remember the volume"];
     XCTAssertEqual([self.defaults integerForKey:@"VolumePersistanceBehaviour"], LWPlayerVolumeLevelPersistenceBehaviourGlobal);
 
+    XCTAssertTrue([self reads:LWSettingsText(@"Connecting brings back your last volume, even if somebody changed it on the speaker meanwhile.")]);
     [self turn:@"Remember the volume of the AirPlay speakers"];
     XCTAssertTrue([self.defaults boolForKey:@"RememberAirPlaySpeakerVolume"]);
     XCTAssertTrue(self.system.remembers);
@@ -270,6 +273,94 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     XCTAssertTrue(choice.isEnabled);
     [self press:@"Not at all" of:@"All others go live"];
     XCTAssertEqual(self.defaults.otherLiveAnnouncement, LWLiveAnnouncementNone);
+}
+
+/// Opens the announcements with a sound of its own for each kind of podcast.
+- (void)openAnnouncementsFollowed:(LWLiveAnnouncement)followed other:(LWLiveAnnouncement)other {
+    let sounds = LWNotificationSound.availableSounds;
+    XCTAssertGreaterThan(sounds.count, 2);
+    self.system.sounds = [@{@(LWLiveAnnouncementScopeFollowed): sounds[0], @(LWLiveAnnouncementScopeOther): sounds[1]} mutableCopy];
+    self.defaults.followedLiveAnnouncement = followed;
+    self.defaults.otherLiveAnnouncement = other;
+    [self.view openSectionAtIndex:LWTestSectionAnnouncements];
+}
+
+- (void)expectSoundForFollowed:(NSUInteger)followed other:(NSUInteger)other {
+    let sounds = LWNotificationSound.availableSounds;
+    XCTAssertEqualObjects(self.system.sounds[@(LWLiveAnnouncementScopeFollowed)], sounds[followed]);
+    XCTAssertEqualObjects(self.system.sounds[@(LWLiveAnnouncementScopeOther)], sounds[other]);
+}
+
+- (void)testTheSoundRowShowsTheSoundInUse {
+    let sounds = LWNotificationSound.availableSounds;
+    [self openAnnouncementsFollowed:LWLiveAnnouncementSilent other:LWLiveAnnouncementWithSound];
+    XCTAssertEqual([self chosenOf:@"Sound"], 1);
+    XCTAssertTrue([self reads:LWSettingsText(@"A click plays it.")]);
+
+    [self press:sounds[1].name of:@"Sound"];
+    XCTAssertEqualObjects(self.system.played, sounds[1]);
+    [self expectSoundForFollowed:0 other:1];
+
+    [self press:sounds[2].name of:@"Sound"];
+    XCTAssertEqual([self chosenOf:@"Sound"], 2);
+    [self expectSoundForFollowed:0 other:2];
+
+    [self press:@"Not at all" of:@"All others go live"];
+    XCTAssertEqual([self chosenOf:@"Sound"], NSNotFound, @"Nothing sounds");
+    [self press:@"With sound" of:@"Your podcasts go live"];
+    XCTAssertEqual([self chosenOf:@"Sound"], 0);
+}
+
+- (void)testTwoDifferentSoundsAreBothNamed {
+    let sounds = LWNotificationSound.availableSounds;
+    [self openAnnouncementsFollowed:LWLiveAnnouncementWithSound other:LWLiveAnnouncementWithSound];
+    let both = [NSString stringWithFormat:LWSettingsText(@"Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both."), sounds[0].name, sounds[1].name];
+    XCTAssertEqual([self chosenOf:@"Sound"], NSNotFound);
+    XCTAssertTrue([self reads:both]);
+    XCTAssertEqualObjects([self viewOf:LWChoiceControl.class named:@"Sound"].accessibilityHelp, both);
+    [self expectSoundForFollowed:0 other:1];
+
+    [self press:sounds[1].name of:@"Sound"];
+    XCTAssertEqual([self chosenOf:@"Sound"], 1);
+    [self expectSoundForFollowed:1 other:1];
+    XCTAssertFalse([self reads:both]);
+    XCTAssertTrue([self reads:LWSettingsText(@"A click plays it.")]);
+}
+
+/// Somebody who comes back from another app goes on where they were.
+- (void)testComingBackKeepsTheKeyboardWhereItWas {
+    [self openStageWithSize:CGSizeMake(1480, 900) dark:NO];
+    let sections = @{@(LWTestSectionAnnouncements): @"All others go live", @(LWTestSectionGeneral): @"Show Playable"};
+    for (NSNumber *section in sections) {
+        [self.view openSectionAtIndex:section.unsignedIntegerValue];
+        [self.stage wait:0.8];
+        let pill = [self viewsOf:LWPillButton.class in:[self viewOf:LWChoiceControl.class named:sections[section]]].lastObject;
+        XCTAssertTrue([self.stage.window makeFirstResponder:pill]);
+        for (NSNumber *isBlocked in @[@NO, @YES, @NO]) {
+            self.system.isBlocked = isBlocked.boolValue;
+            self.system.login = isBlocked.boolValue;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+            XCTAssertEqual(self.stage.window.firstResponder, pill);
+            XCTAssertEqual(pill.window, self.stage.window);
+        }
+    }
+}
+
+- (void)testTheFocusOfARowThatGoesMovesToTheHeading {
+    self.system.isBlocked = YES;
+    [self openStageWithSize:CGSizeMake(1480, 900) dark:NO];
+    [self.view openSectionAtIndex:LWTestSectionAnnouncements];
+    [self.stage wait:0.8];
+    XCTAssertTrue([self.stage.window makeFirstResponder:[self viewOf:LWPillButton.class named:@"Open"]]);
+    self.system.isBlocked = NO;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+    XCTAssertEqual(self.stage.window.firstResponder, self.view.page.heading);
+}
+
+- (void)testAnExplanationUsesTheWidthOfItsRow {
+    let row = [[LWSettingsRow alloc] initWithTitle:@"Title" note:LWSettingsText(@"Then your subscriptions are the same on Mac and iPhone.") control:nil];
+    let line = [[LWSettingsRow alloc] initWithTitle:@"Title" note:@"One line" control:nil];
+    XCTAssertEqual([row heightForWidth:600], [line heightForWidth:600]);
 }
 
 - (void)testBlockedNotificationsLeadToSystemSettings {
@@ -379,6 +470,35 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     self.users.error = nil;
     [self press:@"Sign out"];
     [self viewOf:LWPillButton.class named:@"Sign in"];
+}
+
+- (void)testSigningOutFollowsTheMacEvenWhenTheServerFails {
+    self.users.address = @"frank@example.org";
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    self.users.error = [self parseError:kPFErrorConnectionFailed];
+    self.users.signsOutDespiteError = YES;
+    [self press:@"Sign out"];
+    [self viewOf:LWPillButton.class named:@"Sign in"];
+    XCTAssertFalse([self reads:@"Signed in as %@" with:@"frank@example.org"]);
+}
+
+- (void)testADeletionGoesOnAfterTheSettingsClosed {
+    @autoreleasepool {
+        self.users.address = @"frank@example.org";
+        [self.view openSectionAtIndex:LWTestSectionAccount];
+        [self press:@"Delete the account"];
+        [self type:@"secret" into:LWInputKindPassword];
+        self.users.answersLate = YES;
+        [self press:@"Delete for good"];
+        self.view = nil;
+        self.settings = nil;
+    }
+    let calls = @[@"login frank secret", @"delete"];
+    self.users.late();
+    XCTAssertEqualObjects(self.users.calls, calls);
+    self.users.late();
+    XCTAssertNil(self.users.address);
+    XCTAssertEqualObjects(self.users.calls, calls);
 }
 
 - (void)testDeletingNeedsThePassword {

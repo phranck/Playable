@@ -62,17 +62,28 @@ static const CGFloat kFirstRowRise = 12;
 
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 
-- (void)didBecomeActive { if (self.refresh) self.refresh(); }
+- (void)didBecomeActive {
+    for (LWSettingsRow *row in self.rows) if (row.update) row.update();
+    if (self.refresh) self.refresh();
+}
 
 - (BOOL)isFlipped { return YES; }
 - (NSView *)heading { return _heading; }
 
 - (void)setRows:(NSArray<LWSettingsRow *> *)rows {
-    for (NSView *row in _rows) [row removeFromSuperview];
+    let focus = [self.window.firstResponder isKindOfClass:NSView.class] ? (NSView *)self.window.firstResponder : nil;
+    for (NSView *row in _rows) {
+        if ([rows containsObject:(LWSettingsRow *)row]) continue;
+        if ([focus isDescendantOf:row]) [self.window makeFirstResponder:self.heading];
+        [row removeFromSuperview];
+    }
     _rows = [rows copy];
+    NSView *above = _heading;
     for (LWSettingsRow *row in rows) {
         row.hasLine = row != rows.lastObject;
-        [_ground addSubview:row];
+        // Adding a view a second time would take the focus away from it.
+        if (row.superview != _ground) [_ground addSubview:row positioned:NSWindowAbove relativeTo:above];
+        above = row;
     }
     [self arrange];
 }

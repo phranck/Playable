@@ -14,20 +14,29 @@
 #import "NSColor+Shelf.h"
 #import "NSUserDefaults+Playable.h"
 
-/// A row with a few words to choose from.
-static LWSettingsRow *Choice(NSString *title, NSString *note, NSArray<NSString *> *options, NSInteger chosen, void (^choose)(NSInteger)) {
+/// A row with a few words to choose from. `chosen` reads which one is in use.
+static LWSettingsRow *Choice(NSString *title, NSString *note, NSArray<NSString *> *options, NSInteger (^chosen)(void), void (^choose)(NSInteger)) {
     let control = [[LWChoiceControl alloc] initWithName:title options:options];
-    control.chosenIndex = chosen;
+    let row = [[LWSettingsRow alloc] initWithTitle:title note:note control:control];
+    row.update = ^{ control.chosenIndex = chosen(); };
+    row.update();
     control.choose = choose;
-    return [[LWSettingsRow alloc] initWithTitle:title note:note control:control];
+    return row;
 }
 
-/// A row with a switch.
-static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL isOn, void (^turn)(BOOL)) {
+/// A row with a switch. `isOn` reads whether it is on, also after a change, because macOS may refuse one.
+static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL (^isOn)(void), void (^turn)(BOOL)) {
     let control = [[LWSwitchControl alloc] initWithName:title];
-    control.on = isOn;
-    control.turn = turn;
-    return [[LWSettingsRow alloc] initWithTitle:title note:note accessory:control control:nil];
+    let row = [[LWSettingsRow alloc] initWithTitle:title note:note accessory:control control:nil];
+    row.update = ^{ control.on = isOn(); };
+    row.update();
+    @weakify(control);
+    control.turn = ^(BOOL wantsOn) {
+        @strongify(control);
+        turn(wantsOn);
+        control.on = isOn();
+    };
+    return row;
 }
 
 @implementation LWShelfSettings {
@@ -80,17 +89,17 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL isOn, void (^
     NSArray<NSNumber *> *tints = @[@(LWPlayerTintModeDynamic), @(LWPlayerTintModeSystem), @(LWPlayerTintModeNone)];
     page.rows = @[
         Choice(LWSettingsText(@"Brightness"), nil, @[LWSettingsText(@"Like the Mac"), LWSettingsText(@"Light"), LWSettingsText(@"Dark")],
-               [looks indexOfObject:@(system.appearance)], ^(NSInteger index) { system.appearance = looks[index].integerValue; }),
+               ^{ return (NSInteger)[looks indexOfObject:@(system.appearance)]; }, ^(NSInteger index) { system.appearance = looks[index].integerValue; }),
         Choice(LWSettingsText(@"Color of the player"), nil,
                @[LWSettingsText(@"From the cover"), LWSettingsText(@"From the Mac"), LWSettingsText(@"Neutral")],
-               [tints indexOfObject:@(defaults.playerTintMode)], ^(NSInteger index) { defaults.playerTintMode = tints[index].integerValue; }),
+               ^{ return (NSInteger)[tints indexOfObject:@(defaults.playerTintMode)]; }, ^(NSInteger index) { defaults.playerTintMode = tints[index].integerValue; }),
         Switch(LWSettingsText(@"Color the text and buttons of the player"), LWSettingsText(@"Otherwise they are black or white."),
-               defaults.tintsPlayerDecorations, ^(BOOL isOn) { defaults.tintsPlayerDecorations = isOn; }),
+               ^{ return defaults.tintsPlayerDecorations; }, ^(BOOL isOn) { defaults.tintsPlayerDecorations = isOn; }),
         Choice(LWSettingsText(@"Colors in the background"), LWSettingsText(@"When you work in another app."),
-               @[LWSettingsText(@"Stay colorful"), LWSettingsText(@"Turn gray")], defaults.desaturatesWhenWindowIsInactive,
+               @[LWSettingsText(@"Stay colorful"), LWSettingsText(@"Turn gray")], ^NSInteger { return defaults.desaturatesWhenWindowIsInactive; },
                ^(NSInteger index) { defaults.desaturatesWhenWindowIsInactive = index == 1; }),
         Switch(LWSettingsText(@"Show sound bars"), LWSettingsText(@"They move with what you hear."),
-               defaults.showsSpectrumAnalyzer, ^(BOOL isOn) { defaults.showsSpectrumAnalyzer = isOn; })
+               ^{ return defaults.showsSpectrumAnalyzer; }, ^(BOOL isOn) { defaults.showsSpectrumAnalyzer = isOn; })
     ];
     return page;
 }
@@ -101,91 +110,116 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL isOn, void (^
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"Listening")];
     page.rows = @[
         Choice(LWSettingsText(@"Remember the volume"), nil, @[LWSettingsText(@"The same for all"), LWSettingsText(@"For each podcast")],
-               defaults.volumeLevelPersistenceBehaviour == LWPlayerVolumeLevelPersistenceBehaviourPerChannel,
+               ^NSInteger { return defaults.volumeLevelPersistenceBehaviour == LWPlayerVolumeLevelPersistenceBehaviourPerChannel; },
                ^(NSInteger index) {
                    defaults.volumeLevelPersistenceBehaviour = index ? LWPlayerVolumeLevelPersistenceBehaviourPerChannel
                                                                     : LWPlayerVolumeLevelPersistenceBehaviourGlobal;
                }),
-        Switch(LWSettingsText(@"Remember the volume of the AirPlay speakers"), nil, defaults.remembersAirPlaySpeakerVolume, ^(BOOL isOn) {
-            defaults.remembersAirPlaySpeakerVolume = isOn;
-            [system applyRemembersSpeakerVolume:isOn];
-        })
+        Switch(LWSettingsText(@"Remember the volume of the AirPlay speakers"),
+               LWSettingsText(@"Connecting brings back your last volume, even if somebody changed it on the speaker meanwhile."),
+               ^{ return defaults.remembersAirPlaySpeakerVolume; }, ^(BOOL isOn) {
+                   defaults.remembersAirPlaySpeakerVolume = isOn;
+                   [system applyRemembersSpeakerVolume:isOn];
+               })
     ];
     return page;
 }
 
 - (LWSettingsPage *)announcementsPage {
+    let defaults = _defaults;
+    let system = _system;
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"Announcements")];
+    let loud = LWSettingsText(@"With sound"), quiet = LWSettingsText(@"Without sound");
     @weakify(page);
-    dispatch_block_t refresh = ^{
-        [self->_system askWhetherNotificationsAreBlocked:^(BOOL isBlocked) {
+    let sound = [self soundRowWithArrange:^{
+        @strongify(page);
+        [page arrange];
+    }];
+    NSArray<NSNumber *> *others = @[@(LWLiveAnnouncementWithSound), @(LWLiveAnnouncementSilent), @(LWLiveAnnouncementNone)];
+    let rows = @[
+        // macOS shows these before Playable is asked, so they cannot be switched off here.
+        Choice(LWSettingsText(@"Your podcasts go live"), nil, @[loud, quiet],
+               ^NSInteger { return defaults.followedLiveAnnouncement != LWLiveAnnouncementWithSound; },
+               ^(NSInteger index) {
+                   defaults.followedLiveAnnouncement = index ? LWLiveAnnouncementSilent : LWLiveAnnouncementWithSound;
+                   sound.update();
+               }),
+        sound,
+        Choice(LWSettingsText(@"All others go live"), LWSettingsText(@"Also what you have not subscribed to."),
+               @[loud, quiet, LWSettingsText(@"Not at all")], ^{ return (NSInteger)[others indexOfObject:@(defaults.otherLiveAnnouncement)]; },
+               ^(NSInteger index) {
+                   defaults.otherLiveAnnouncement = others[index].integerValue;
+                   sound.update();
+               })
+    ];
+    let open = [[LWPillButton alloc] initWithTitle:LWSettingsText(@"Open") height:LWPillHeight];
+    open.action = ^{ [system openNotificationSettings]; };
+    let blocked = @[[[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"macOS blocks the notifications.") note:nil accessory:open control:nil]];
+    page.rows = rows;
+    page.refresh = ^{
+        [system askWhetherNotificationsAreBlocked:^(BOOL isBlocked) {
             @strongify(page);
-            page.rows = [self announcementRowsBlocked:isBlocked];
+            page.rows = isBlocked ? [blocked arrayByAddingObjectsFromArray:rows] : rows;
         }];
     };
-    page.rows = [self announcementRowsBlocked:NO];
-    page.refresh = refresh;
-    refresh();
+    page.refresh();
     return page;
 }
 
-- (NSArray<LWSettingsRow *> *)announcementRowsBlocked:(BOOL)isBlocked {
+/**
+ The one sound for both kinds of podcasts. The user defaults keep one for each kind, and the old window can make them differ.
+
+ @param arrange Called after the explanation has changed.
+ @return The row. It shows only what is in use: the sound of every kind that is announced with one.
+ */
+- (LWSettingsRow *)soundRowWithArrange:(dispatch_block_t)arrange {
     let defaults = _defaults;
     let system = _system;
     let sounds = LWNotificationSound.availableSounds;
-    let loud = LWSettingsText(@"With sound"), quiet = LWSettingsText(@"Without sound");
+    NSInteger (^stored)(LWLiveAnnouncementScope) = ^(LWLiveAnnouncementScope scope) { return (NSInteger)[sounds indexOfObject:[system soundForScope:scope]]; };
+    BOOL (^isInUse)(LWLiveAnnouncementScope) = ^BOOL(LWLiveAnnouncementScope scope) {
+        return (scope == LWLiveAnnouncementScopeFollowed ? defaults.followedLiveAnnouncement : defaults.otherLiveAnnouncement) == LWLiveAnnouncementWithSound;
+    };
+    BOOL (^differ)(void) = ^BOOL {
+        return isInUse(LWLiveAnnouncementScopeFollowed) && isInUse(LWLiveAnnouncementScopeOther)
+            && stored(LWLiveAnnouncementScopeFollowed) != stored(LWLiveAnnouncementScopeOther);
+    };
+    NSInteger (^shown)(void) = ^NSInteger {
+        if (differ()) return NSNotFound;
+        if (isInUse(LWLiveAnnouncementScopeFollowed)) return stored(LWLiveAnnouncementScopeFollowed);
+        return isInUse(LWLiveAnnouncementScopeOther) ? stored(LWLiveAnnouncementScopeOther) : NSNotFound;
+    };
 
-    let sound = [[LWChoiceControl alloc] initWithName:LWSettingsText(@"Sound") options:[sounds valueForKey:@"name"]];
-    sound.chosenIndex = [sounds indexOfObject:[system soundForScope:LWLiveAnnouncementScopeFollowed]];
-    sound.choose = ^(NSInteger index) {
-        // The page has one sound for everything, the user defaults keep one for each kind of podcast.
-        [system setSound:sounds[index] forScope:LWLiveAnnouncementScopeFollowed];
-        [system setSound:sounds[index] forScope:LWLiveAnnouncementScopeOther];
+    let control = [[LWChoiceControl alloc] initWithName:LWSettingsText(@"Sound") options:[sounds valueForKey:@"name"]];
+    let row = [[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"Sound") note:LWSettingsText(@"A click plays it.") control:control];
+    @weakify(row);
+    row.update = ^{
+        @strongify(row);
+        control.chosenIndex = shown();
+        control.enabled = isInUse(LWLiveAnnouncementScopeFollowed) || isInUse(LWLiveAnnouncementScopeOther);
+        row.note = !differ() ? LWSettingsText(@"A click plays it.")
+            : [NSString stringWithFormat:LWSettingsText(@"Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both."),
+               [system soundForScope:LWLiveAnnouncementScopeFollowed].name, [system soundForScope:LWLiveAnnouncementScopeOther].name];
+        arrange();
+    };
+    row.update();
+    control.choose = ^(NSInteger index) {
+        @strongify(row);
+        let before = shown();
+        if (index != before) {
+            for (NSNumber *kind in @[@(LWLiveAnnouncementScopeFollowed), @(LWLiveAnnouncementScopeOther)]) {
+                let scope = (LWLiveAnnouncementScope)kind.integerValue;
+                // A kind that is silent now follows along, unless it has a sound of its own that nobody can see here.
+                if (isInUse(scope) || stored(scope) == before) [system setSound:sounds[index] forScope:scope];
+            }
+        }
+        row.update();
         [system playSound:sounds[index]];
     };
-    @weakify(sound);
-    dispatch_block_t update = ^{
-        @strongify(sound);
-        sound.enabled = defaults.followedLiveAnnouncement == LWLiveAnnouncementWithSound || defaults.otherLiveAnnouncement == LWLiveAnnouncementWithSound;
-    };
-    update();
-
-    NSArray<NSNumber *> *others = @[@(LWLiveAnnouncementWithSound), @(LWLiveAnnouncementSilent), @(LWLiveAnnouncementNone)];
-    let rows = [NSMutableArray<LWSettingsRow *> arrayWithObjects:
-        // macOS shows these before Playable is asked, so they cannot be switched off here.
-        Choice(LWSettingsText(@"Your podcasts go live"), nil, @[loud, quiet], defaults.followedLiveAnnouncement != LWLiveAnnouncementWithSound,
-               ^(NSInteger index) {
-                   defaults.followedLiveAnnouncement = index ? LWLiveAnnouncementSilent : LWLiveAnnouncementWithSound;
-                   update();
-               }),
-        [[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"Sound") note:LWSettingsText(@"A click plays it.") control:sound],
-        Choice(LWSettingsText(@"All others go live"), LWSettingsText(@"Also what you have not subscribed to."),
-               @[loud, quiet, LWSettingsText(@"Not at all")], [others indexOfObject:@(defaults.otherLiveAnnouncement)],
-               ^(NSInteger index) {
-                   defaults.otherLiveAnnouncement = others[index].integerValue;
-                   update();
-               }),
-        nil];
-    if (isBlocked) {
-        let open = [[LWPillButton alloc] initWithTitle:LWSettingsText(@"Open") height:LWPillHeight];
-        open.action = ^{ [system openNotificationSettings]; };
-        [rows insertObject:[[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"macOS blocks the notifications.") note:nil accessory:open control:nil] atIndex:0];
-    }
-    return rows;
+    return row;
 }
 
 - (LWSettingsPage *)generalPage {
-    let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"General")];
-    @weakify(page);
-    page.refresh = ^{
-        @strongify(page);
-        page.rows = [self generalRows];
-    };
-    page.rows = [self generalRows];
-    return page;
-}
-
-- (NSArray<LWSettingsRow *> *)generalRows {
     let defaults = _defaults;
     let system = _system;
     let languages = system.languages;
@@ -195,24 +229,18 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL isOn, void (^
         let locale = [NSLocale localeWithLocaleIdentifier:code];
         [names addObject:[[locale localizedStringForLanguageCode:code] capitalizedStringWithLocale:locale] ?: code];
     }
-    let language = defaults.preferredLanguage ? [languages indexOfObject:defaults.preferredLanguage] : NSNotFound;
-
-    let login = [[LWSwitchControl alloc] initWithName:LWSettingsText(@"Start at login")];
-    login.on = system.startsAtLogin;
-    @weakify(login);
-    login.turn = ^(BOOL isOn) {
-        @strongify(login);
-        system.startsAtLogin = isOn;
-        login.on = system.startsAtLogin;
-    };
-    return @[
-        Choice(LWSettingsText(@"Language"), LWSettingsText(@"Changes the next time Playable starts."), names, language == NSNotFound ? 0 : language + 1,
-               ^(NSInteger index) { defaults.preferredLanguage = index ? languages[index - 1] : nil; }),
-        [[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"Start at login") note:LWSettingsText(@"Playable is there as soon as your Mac runs.")
-                                   accessory:login control:nil],
+    let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"General")];
+    page.rows = @[
+        Choice(LWSettingsText(@"Language"), LWSettingsText(@"Changes the next time Playable starts."), names, ^NSInteger {
+                   let language = defaults.preferredLanguage ? [languages indexOfObject:defaults.preferredLanguage] : NSNotFound;
+                   return language == NSNotFound ? 0 : (NSInteger)language + 1;
+               }, ^(NSInteger index) { defaults.preferredLanguage = index ? languages[index - 1] : nil; }),
+        Switch(LWSettingsText(@"Start at login"), LWSettingsText(@"Playable is there as soon as your Mac runs."),
+               ^{ return system.startsAtLogin; }, ^(BOOL isOn) { system.startsAtLogin = isOn; }),
         Choice(LWSettingsText(@"Show Playable"), nil, @[LWSettingsText(@"In the Dock"), LWSettingsText(@"In the menu bar"), LWSettingsText(@"Both")],
-               defaults.applicationPresence, ^(NSInteger index) { defaults.applicationPresence = index; })
+               ^{ return (NSInteger)defaults.applicationPresence; }, ^(NSInteger index) { defaults.applicationPresence = index; })
     ];
+    return page;
 }
 
 @end

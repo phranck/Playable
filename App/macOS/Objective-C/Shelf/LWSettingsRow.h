@@ -38,6 +38,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
+/// The explanation. Only a row that was created with one can change it, and its page has to `arrange` afterwards.
+@property (nonatomic, copy, nullable) NSString *note;
+
+/// Shows the value that is in use now. Called when Playable becomes active again, because it may have changed elsewhere.
+@property (nonatomic, copy, nullable) dispatch_block_t update;
+
 /// Whether a line separates it from the next row.
 @property (nonatomic) BOOL hasLine;
 

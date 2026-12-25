@@ -12,8 +12,8 @@
 #import "NSColor+Shelf.h"
 
 static const CGFloat kPadding = 17, kNoteGap = 3, kControlGap = 11;
-/// The distance between the text and what stands at its right, and the greatest width of an explanation.
-static const CGFloat kAccessoryGap = 16, kNoteWidth = 350;
+/// The distance between the text and what stands at its right.
+static const CGFloat kAccessoryGap = 16;
 static const CGFloat kAccessoryTop = 19;
 static const CGFloat kLine = 0.08;
 
@@ -34,14 +34,21 @@ static const CGFloat kLine = 0.08;
     if (note) {
         _note = LWSettingsLabel(note, 13.5, NSFontWeightRegular, NSColor.shelfSecondaryTextColor);
         [self addSubview:_note];
-        // Whoever reaches the control hears the explanation without looking for it.
-        (accessory ?: control).accessibilityHelp = note;
     }
     _accessory = accessory;
     if (accessory) [self addSubview:accessory];
     _control = control;
     if (control) [self addSubview:control];
+    if (note) self.note = note;
     return self;
+}
+
+- (NSString *)note { return _note.stringValue; }
+
+- (void)setNote:(NSString *)note {
+    _note.stringValue = note ?: @"";
+    // Whoever reaches the control hears the explanation without looking for it.
+    (_accessory ?: _control).accessibilityHelp = note;
 }
 
 - (BOOL)isFlipped { return YES; }
@@ -62,7 +69,7 @@ static const CGFloat kLine = 0.08;
 - (CGFloat)arrangeInWidth:(CGFloat)width {
     let room = width - (_accessory ? NSWidth(_accessory.frame) + kAccessoryGap : 0);
     var bottom = LWSettingsPlace(_title, 0, kPadding, room);
-    if (_note) bottom = LWSettingsPlace(_note, 0, bottom + kNoteGap, MIN(room, kNoteWidth));
+    if (_note) bottom = LWSettingsPlace(_note, 0, bottom + kNoteGap, room);
     if (_accessory) {
         var top = kAccessoryTop;
         if (!_note) {

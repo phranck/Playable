@@ -256,6 +256,23 @@
         }
       }
     },
+    "Connecting brings back your last volume, even if somebody changed it on the speaker meanwhile." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Verbinden gilt wieder deine letzte Lautstärke, auch wenn sie am Lautsprecher inzwischen jemand geändert hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting brings back your last volume, even if somebody changed it on the speaker meanwhile."
+          }
+        }
+      }
+    },
     "Create account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -660,6 +677,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not at all"
+          }
+        }
+      }
+    },
+    "Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade %1$@ für deine Podcasts und %2$@ für alle anderen. Ein Klick nimmt einen für beide."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now %1$@ for your podcasts and %2$@ for all others. A click takes one for both."
           }
         }
       }
