@@ -1,0 +1,136 @@
+//
+//  LWLevelControl.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWLevelControl.h"
+#import "LWShelfLettering.h"
+#import "Macros.h"
+#import "NSColor+Shelf.h"
+
+const CGFloat LWLevelHeight = 52;
+
+static const CGFloat kRadius = 16, kPadding = 18, kGap = 12;
+static const CGFloat kEmptyStrength = 0.06;
+static const double kStep = 0.05;
+
+@implementation LWLevelControl {
+    NSString *_name;
+    BOOL _isDragged;
+}
+
+- (instancetype)initWithName:(NSString *)name {
+    if (!(self = [super initWithFrame:NSMakeRect(0, 0, 0, LWLevelHeight)])) return nil;
+
+    _name = [name copy];
+    _fillColor = NSColor.shelfTextColor;
+    _letteringColor = NSColor.shelfPaperColor;
+    self.layer.cornerRadius = kRadius;
+    self.accessibilityRole = NSAccessibilitySliderRole;
+    self.accessibilityLabel = name;
+    self.accessibilityOrientation = NSAccessibilityOrientationHorizontal;
+    self.accessibilityMinValue = @0;
+    self.accessibilityMaxValue = @100;
+    return self;
+}
+
+- (NSSize)intrinsicContentSize { return NSMakeSize(NSViewNoIntrinsicMetric, LWLevelHeight); }
+
+- (void)setFrameSize:(NSSize)size {
+    [super setFrameSize:size];
+    self.layer.cornerRadius = kRadius;
+}
+
+- (void)setFillColor:(NSColor *)color { _fillColor = color; [self redraw]; }
+- (void)setLetteringColor:(NSColor *)color { _letteringColor = color; [self redraw]; }
+
+// MARK: - Level
+
+- (NSInteger)percent { return lround(self.level * 100); }
+
+- (void)setLevel:(double)level {
+    // A comparison with NaN is false, so it ends at zero.
+    let inside = level > 0 ? MIN(1, level) : 0;
+    if (inside == _level) return;
+
+    _level = inside;
+    self.needsDisplay = YES;
+    NSAccessibilityPostNotification(self, NSAccessibilityValueChangedNotification);
+}
+
+/// A change by the listener.
+- (BOOL)take:(double)level {
+    if (!self.isEnabled) return NO;
+
+    let old = self.level;
+    self.level = level;
+    if (self.level != old && self.change) self.change(self.level);
+    return YES;
+}
+
+/// Goes to the next multiple of a step, so the numbers stay even.
+- (BOOL)step:(NSInteger)direction { return [self take:(double)(lround(self.level / kStep) + direction) * kStep]; }
+
+// MARK: - Pointer
+
+- (void)takeEvent:(NSEvent *)event {
+    let x = [self convertPoint:event.locationInWindow fromView:nil].x;
+    if (NSWidth(self.bounds) > 0) [self take:(double)lround(x / NSWidth(self.bounds) * 100) / 100];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    if (!self.isEnabled) return;
+
+    _isDragged = YES;
+    [self takeEvent:event];
+}
+
+- (void)mouseDragged:(NSEvent *)event { if (_isDragged) [self takeEvent:event]; }
+- (void)mouseUp:(NSEvent *)event { _isDragged = NO; }
+
+// MARK: - Keyboard and VoiceOver
+
+- (void)keyDown:(NSEvent *)event {
+    let step = [LWShelfControl stepOfEvent:event];
+    if (step) [self step:step];
+    else [super keyDown:event];
+}
+
+- (BOOL)accessibilityPerformPress { return NO; }
+- (BOOL)accessibilityPerformIncrement { return [self step:1]; }
+- (BOOL)accessibilityPerformDecrement { return [self step:-1]; }
+- (id)accessibilityValue { return @(self.percent); }
+- (NSString *)accessibilityValueDescription {
+    return [NSNumberFormatter localizedStringFromNumber:@(self.percent / 100.0) numberStyle:NSNumberFormatterPercentStyle];
+}
+
+- (void)setAccessibilityValue:(id)value { if ([value isKindOfClass:NSNumber.class]) [self take:[value doubleValue] / 100]; }
+
+// MARK: - Drawing
+
+- (void)drawRect:(NSRect)dirtyRect {
+    let bounds = self.bounds;
+    let middle = NSMidY(bounds);
+    let number = [[LWShelfLettering alloc] initWithText:@(self.percent).stringValue
+                                                   font:[NSFont monospacedDigitSystemFontOfSize:15 weight:NSFontWeightRegular] limit:CGFLOAT_MAX];
+    let room = NSWidth(bounds) - 2 * kPadding - number.width - kGap;
+    let name = [[LWShelfLettering alloc] initWithText:_name font:[NSFont systemFontOfSize:16 weight:LWShelfStrongWeight] limit:MAX(0, room)];
+    void (^write)(NSColor *) = ^(NSColor *color) {
+        [name drawAtLeft:kPadding middle:middle color:color];
+        [number drawAtLeft:NSWidth(bounds) - kPadding - number.width middle:middle color:color];
+    };
+
+    [[NSBezierPath bezierPathWithRoundedRect:bounds xRadius:kRadius yRadius:kRadius] addClip];
+    [[NSColor.shelfTextColor colorWithAlphaComponent:kEmptyStrength] setFill];
+    NSRectFillUsingOperation(bounds, NSCompositingOperationSourceOver);
+    write(NSColor.shelfTextColor);
+
+    // Where the filling reaches into the lettering, the letters change their color with it.
+    let filled = [self backingAlignedRect:NSMakeRect(0, 0, NSWidth(bounds) * self.level, NSHeight(bounds)) options:NSAlignAllEdgesNearest];
+    [NSBezierPath clipRect:filled];
+    [self.fillColor setFill];
+    NSRectFillUsingOperation(filled, NSCompositingOperationSourceOver);
+    write(self.letteringColor);
+}
+
+@end
