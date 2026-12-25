@@ -4,6 +4,7 @@
 //
 
 #import <CommonCrypto/CommonDigest.h>
+#import "EXTScope.h"
 #import "LWEpisodeStore.h"
 #import "LWFeed.h"
 #import "LWPodcastID.h"

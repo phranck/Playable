@@ -1353,6 +1353,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				224000000000000000000001 /* Episodes */,
 				DC7F8F06F8C3454084E54E65 /* iOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
