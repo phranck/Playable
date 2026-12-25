@@ -7,7 +7,6 @@
 
 #import <XCTest/XCTest.h>
 #import <Cocoa/Cocoa.h>
-#import <objc/runtime.h>
 
 #import "LWPrivateInterfaces.h"
 #import "LWActivitySections.h"
@@ -24,6 +23,7 @@
 #import "NSDictionary+Playable.h"
 #import "NSString+Playable.h"
 #import "PFUser+Playable.h"
+#import "XCTestCase+Playable.h"
 
 /// `LWChannelManager.m`
 @interface LWChannelManager (PodcastGridTesting)
@@ -102,6 +102,7 @@
     self.manager = LWChannelManager.sharedManager;
     self.user = [[PFUser alloc] initWithClassName:PFUser.parseClassName];
 
+    [self reduceMotion:NO];
     PFUser *user = self.user;
     [self replaceMethod:class_getClassMethod(PFUser.class, @selector(currentUser)) withBlock:^PFUser *(id receiver) { return user; }];
     [self replaceMethod:class_getInstanceMethod(LWChannelManager.class, @selector(fetchChannels:))
@@ -121,12 +122,6 @@
 }
 
 // MARK: - Helpers
-
-/// Puts a block in place of a method until the test ends.
-- (void)replaceMethod:(Method)method withBlock:(id)block {
-    IMP original = method_setImplementation(method, imp_implementationWithBlock(block));
-    [self addTeardownBlock:^{ imp_removeBlock(method_setImplementation(method, original)); }];
-}
 
 /// A registration as a fetch hands it over.
 - (PFObject *)registration:(NSString *)identifier name:(NSString *)name state:(NSString *)state followers:(NSInteger)followers {
@@ -487,6 +482,25 @@
             XCTAssertLessThan(NSMaxX(header.chevronView.frame), LWGridWindowWidthForColumns(4), @"%@ %@", language, pair[0]);
         }
     }
+}
+
+/// Reduce Motion updates the grid without the animator. AppKit then lays out what is pending first, here the
+/// podcast that scrolling uncovers, and still asks for it at the place it is about to leave.
+- (void)testReduceMotionCollapsesASectionWhilstALayoutIsPending {
+    [self reduceMotion:YES];
+    NSMutableArray *podcasts = [@[ [self podcast:@"live" state:@"live" days:0] ] mutableCopy];
+    for (NSInteger index = 0; index < 200; index++) {
+        [podcasts addObject:[self podcast:[NSString stringWithFormat:@"recent %ld", index] state:@"offline" days:1]];
+    }
+    LWChannelGridViewController *grid = [self gridInWindowWithPodcasts:podcasts defaults:nil];
+    [self waitForGrid:grid toCount:@[ @1, @200, @0, @0 ]];
+    NSIndexPath *live = [NSIndexPath indexPathForItem:0 inSection:LWActivitySectionOnAir];
+    [grid.collectionView scrollPoint:NSMakePoint(0, NSMaxY(grid.collectionView.bounds))];
+    XCTAssertTrue([self waitUntil:^BOOL { return ![grid.collectionView itemAtIndexPath:live]; }]);
+
+    [grid toggleSection:LWActivitySectionOnAir];
+    [grid.collectionView scrollPoint:NSZeroPoint];
+    [self waitForGrid:grid toCount:@[ @0, @200, @0, @0 ]];
 }
 
 - (void)testFavoritesAndSearchKeepTheNumberOfSections {
