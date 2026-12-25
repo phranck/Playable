@@ -16,8 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Shows the finished picture of a spine and, during a broadcast, the button and the bars on it.
 
- A picture is painted before the shelf moves and never during a motion. A spine that becomes narrower keeps its old
- picture until its right neighbor has covered it.
+ A picture is painted before the shelf moves and never during a motion. The width of a book never changes.
  */
 @interface LWBookSpineView : NSView <LWShortcutRoom>
 
@@ -61,7 +60,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the book left its place. Only the gap remains, and it can still be clicked.
 @property (nonatomic, getter=isOut) BOOL out;
 
-/// Whether the podcast left the shelf. The spine stays as a picture without any control until it is covered.
+/// Whether the podcast left the shelf. The spine stays as a picture without any control until it has faded.
 @property (nonatomic, getter=isLeaving) BOOL leaving;
 
 /// The key of the cover that is shown, or `nil` where it has none.
@@ -70,7 +69,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether nothing may move, as macOS asks for with "Reduce motion".
 @property (nonatomic) BOOL prefersNoMotion;
 
-/// Called when the spine has to lie above its right neighbor, because its shadow falls on it, and when it ends.
+/// Whether the book stands a little in front of the others, because it can be heard.
+@property (nonatomic, readonly, getter=isForward) BOOL forward;
+
+/// Where the spine stands in the shelf as long as it is upright, in points of the shelf.
+@property (nonatomic, readonly) CGRect place;
+
+/// The shadow on the wall. It goes whilst the book is out.
+@property (nonatomic, weak, nullable) CALayer *shade;
+
+/// Called when the spine or its button takes the focus, unless a click gave it.
+@property (nonatomic, copy, nullable) dispatch_block_t didFocus;
+
+/// Called when the spine has to lie above its neighbors, because its shadow falls on them, and when it ends.
 @property (nonatomic, copy, nullable) void (^raise)(BOOL isRaised);
 
 /// How much higher the spine is seen under the pointer right now, `1` at rest.
@@ -87,20 +98,13 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (BOOL)prepareSize:(CGSize)size scale:(CGFloat)scale now:(NSDate *)now completion:(dispatch_block_t)done;
 
-/**
- Shows what was painted.
-
- @param isGliding Whether a motion starts now. Then a narrower picture waits for `-settle`.
- */
-- (void)showPreparedWhilstGliding:(BOOL)isGliding;
-
 /// Shows the line between all spines that "Increase contrast" of macOS asks for, or takes it away.
 - (void)markEdge;
 
 /// Fits the last picture into the current size until a new one is painted, for resizing the window.
 - (void)stretch;
 
-/// Shows what waited for the end of the motion.
+/// Shows what was painted.
 - (void)settle;
 
 /**

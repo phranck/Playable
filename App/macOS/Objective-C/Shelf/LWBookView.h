@@ -26,7 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 
  The view fills the whole shelf, so the book can move freely. Clicks pass through it except for the standing front.
 
- @param spine Delivers the picture of the spine and hands over its button and its bars until the book is back.
+ @param spine Stands upright in the shelf. Delivers the picture of the spine and hands over its button and its bars until the book is back.
  @param front The painted front.
  @param place Where the front stands after the motion, in points.
  @return The book, hiding its spine from now on.

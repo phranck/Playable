@@ -68,11 +68,16 @@
 }
 
 - (LWBookSpineView *)spineOf:(NSString *)identifier {
-    for (LWBookSpineView *view in self.shelf.subviews) {
-        if ([view isKindOfClass:LWBookSpineView.class] && [view.podcast.identifier isEqualToString:identifier]) return view;
-    }
+    for (LWBookSpineView *spine in self.bookSpines) if ([spine.podcast.identifier isEqualToString:identifier]) return spine;
     return nil;
 }
+
+- (LWShelfRowView *)row {
+    for (NSView *view in self.shelf.subviews) if ([view isKindOfClass:LWShelfRowView.class]) return (LWShelfRowView *)view;
+    return nil;
+}
+
+- (NSArray<LWBookSpineView *> *)bookSpines { return (NSArray<LWBookSpineView *> *)self.row.subviews.firstObject.subviews; }
 
 - (NSArray<LWBookView *> *)booksOutside {
     return [self.shelf.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {

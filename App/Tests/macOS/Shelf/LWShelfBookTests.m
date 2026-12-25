@@ -305,8 +305,9 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 - (void)testGoingLiveMovesFinishedPicturesOnly {
     let ids = @[@"p3", @"p4", @"p5", @"p6", @"p7"];
     let width = NSWidth([self.stage spineOf:@"p4"].frame);
+    let silent = [self.stage spineOf:@"p4"].picture;
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return NSWidth([self.stage spineOf:@"p4"].frame) > 1.8 * width; }]);
+    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].picture != silent; }]);
 
     let pictures = [NSMutableArray new];
     for (NSString *identifier in ids) [pictures addObject:[self.stage spineOf:identifier].picture];
@@ -315,10 +316,12 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
         [self.stage wait:0.02];
         for (NSUInteger i = 0; i < ids.count; i++) XCTAssertEqual([self.stage spineOf:ids[i]].picture, pictures[i]);
     }
-    // The narrower ones were ready before the motion and are exchanged once they are covered.
-    [self.stage wait:0.4];
-    XCTAssertNotEqual([self.stage spineOf:@"p5"].picture, pictures[2]);
-    XCTAssertFalse([self.stage spineOf:@"p4"].listen.isHidden);
+    let spine = [self.stage spineOf:@"p4"];
+    XCTAssertEqual(NSWidth(spine.frame), width);
+    XCTAssertFalse(spine.listen.isHidden);
+    XCTAssertTrue(CGRectContainsRect(spine.bounds, spine.listen.frame));
+    XCTAssertEqualWithAccuracy(spine.seenGrowth, 1.0115, 0.0005, @"It stands a little in front of the others");
+    XCTAssertGreaterThan(spine.layer.zPosition, [self.stage spineOf:@"p5"].layer.zPosition);
 }
 
 - (void)testTheMinutesRunFromTheFirstBroadcastToTheLast {
@@ -345,13 +348,13 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 }
 
 - (void)testAnEndedBroadcastKeepsItsPlaceUntilTheNextClick {
-    let width = NSWidth([self.stage spineOf:@"p0"].frame);
-    [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; }];
+    let place = [self.stage spineOf:@"p0"].frame;
+    [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; podcast.subscribed = NO; }];
     [self.stage wait:0.8];
-    XCTAssertEqual(NSWidth([self.stage spineOf:@"p0"].frame), width);
+    XCTAssertTrue(CGRectEqualToRect([self.stage spineOf:@"p0"].frame, place));
     [self.stage clickAt:self.stage.freePoint];
     [self.stage wait:0.8];
-    XCTAssertLessThan(NSWidth([self.stage spineOf:@"p0"].frame), width / 1.8);
+    XCTAssertNil([self.stage spineOf:@"p0"]);
 }
 
 - (void)testBarsMoveOnlyWhilstSomebodyLooks {
@@ -395,7 +398,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 
 // MARK: - Coming and going
 
-- (void)testAPodcastLeavesWhenItsNeighborsHaveCoveredIt {
+- (void)testAPodcastFadesBeforeItLeaves {
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
     XCTAssertTrue([self waitFor:^BOOL{ return self.stage.shelf.state.books.count == 11 && [self.stage spineOf:@"p4"].spine.isHidden; }]);
     XCTAssertNotNil([self.stage spineOf:@"p4"].picture);
@@ -414,7 +417,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     }
 }
 
-- (void)testACoverThatArrivesBeforeTheShelfMovesKeepsTheNewWidths {
+- (void)testACoverThatArrivesBeforeTheShelfMovesShowsPicturesThatFit {
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
     XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
@@ -423,7 +426,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     [self assertEveryPictureFits];
 }
 
-- (void)testAWindowThatIsWatchedAgainBeforeTheShelfMovesKeepsTheNewWidths {
+- (void)testAWindowThatIsWatchedAgainBeforeTheShelfMovesShowsPicturesThatFit {
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
     self.stage.watched = NO;
     self.stage.watched = YES;
@@ -482,8 +485,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 - (void)testVoiceOverFindsTheBooksFromLeftToRight {
     let names = [NSMutableArray<NSString *> new];
     var right = 0.0;
-    for (LWBookSpineView *view in self.stage.shelf.subviews) {
-        if (![view isKindOfClass:LWBookSpineView.class]) continue;
+    for (LWBookSpineView *view in self.stage.bookSpines) {
         XCTAssertGreaterThan(NSMinX(view.frame), right);
         right = NSMinX(view.frame);
         [names addObject:view.podcast.name];

@@ -10,6 +10,7 @@
 #import "LWBookView.h"
 #import "LWShelfCommands.h"
 #import "LWShelfPages.h"
+#import "LWShelfRowView.h"
 #import "LWShelfSheetView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
@@ -97,6 +98,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// What the window had VoiceOver say, the latest last. Nothing is heard.
 @property (nonatomic, readonly) NSArray<NSString *> *announcements;
+
+/// The view that lets the books stand, lean and scroll.
+@property (nonatomic, readonly) LWShelfRowView *row;
+
+/// All spines, also those that are about to fade, from left to right.
+@property (nonatomic, readonly) NSArray<LWBookSpineView *> *bookSpines;
 
 /// The spine of a podcast, or `nil` where none is on screen.
 - (nullable LWBookSpineView *)spineOf:(NSString *)identifier;

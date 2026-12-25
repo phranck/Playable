@@ -7,16 +7,17 @@
 #import "LWCoverPalette.h"
 #import "LWLiveBars.h"
 #import "LWPodcastLanguage.h"
-#import "LWShelfLayout.h"
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 
-static const CGFloat kButtonEdge = 46;
-/// The button of a suggestion, how far it stays above the image, and how much of the colors is left.
-static const CGFloat kPlusEdge = 40, kPlusGap = 16;
+static const CGFloat kButtonEdge = 40;
+/// The light ring that keeps the red button apart from a red book: how thick and how strong.
+static const CGFloat kButtonRing = 1.5, kButtonRingStrength = 0.35;
+/// How far the button of a suggestion stays above the image, and how much of the colors is left.
+static const CGFloat kPlusGap = 16;
 static const CGFloat kPaleGround = 0.16, kPaleInk = 0.72;
 /// The free room between image, word, bars, button and lettering, from the image upward.
 static const CGFloat kGap = 10, kButtonGap = 12;
@@ -25,9 +26,9 @@ static const CGFloat kWordHeight = 17;
 static const CGFloat kDigitRoom = 32;
 static const CGFloat kBadgeGap = 6;
 static const CGFloat kButtonGrowth = 1.1;
-/// The narrowest spine that has room for the button.
-static const CGFloat kControlsWidth = 56;
-static const NSTimeInterval kControlsFade = 0.3;
+/// How much higher a book on air is seen, because it stands a little closer.
+static const CGFloat kForwardGrowth = 1.0115;
+static const NSTimeInterval kControlsFade = 0.3, kShadeFade = 0.2;
 static const CGFloat kShadowWidth = 22, kShadowStrength = 0.46;
 /// Where the shadow begins below the top of the spine, in points.
 static const CGFloat kShadowTop = 9;
@@ -36,7 +37,7 @@ static const NSUInteger kWearRange = 388;
 
 @implementation LWBookSpineView {
     /// Everything that grows under the pointer.
-    CALayer *_body, *_face, *_shadow;
+    CALayer *_body, *_face, *_shadow, *_shadowBefore;
     CALayer *_button, *_sign, *_word;
     LWLiveBars *_bars;
     LWBook *_painted;
@@ -52,6 +53,8 @@ static const NSUInteger kWearRange = 388;
     /// Who waits for the picture that is being painted, or `nil` where none is.
     NSMutableArray<dispatch_block_t> *_waiting;
     BOOL _hasControls;
+    /// Whether the spine lies above its neighbors because of the pointer.
+    BOOL _isRaised;
     /// Whether the picture that is seen shows a suggestion.
     BOOL _isPale, _isNextPale;
 }
@@ -74,14 +77,17 @@ static const NSUInteger kWearRange = 388;
     _face = CALayer.layer;
     _face.contentsGravity = kCAGravityResize;
     _shadow = CALayer.layer;
-    _shadow.opacity = 0;
+    _shadowBefore = CALayer.layer;
+    _shadowBefore.transform = CATransform3DMakeScale(-1, 1, 1);
+    _shadow.opacity = _shadowBefore.opacity = 0;
     _controls = CALayer.layer;
     [self.layer addSublayer:_body];
-    for (CALayer *layer in @[_face, _shadow, _controls]) [_body addSublayer:layer];
+    for (CALayer *layer in @[_face, _shadow, _shadowBefore, _controls]) [_body addSublayer:layer];
 
     _button = CALayer.layer;
     _button.bounds = CGRectMake(0, 0, kButtonEdge, kButtonEdge);
     _button.cornerRadius = kButtonEdge / 2;
+    _button.borderColor = [NSColor colorWithWhite:1 alpha:kButtonRingStrength].CGColor;
     _sign = CALayer.layer;
     _sign.position = CGPointMake(kButtonEdge / 2, kButtonEdge / 2);
     [_button addSublayer:_sign];
@@ -105,12 +111,17 @@ static const NSUInteger kWearRange = 388;
         [self->_button setValue:@(over ? kButtonGrowth : 1) forKeyPath:@"transform.scale"];
     };
     [self addSubview:_listen];
+    _spine.didFocus = _listen.didFocus = ^{ @strongify(self); if (self.didFocus) self.didFocus(); };
     return self;
 }
 
 - (BOOL)isFlipped { return YES; }
 
 - (id)picture { return _face.contents; }
+
+- (BOOL)isForward { return !self.isSuggestion && !self.isLeaving && LWShelfBroadcastIsAudible(self.podcast.broadcast); }
+
+- (CGRect)place { return CGRectOffset(self.frame, NSMinX(self.superview.frame), NSMinY(self.superview.frame)); }
 
 - (void)setCover:(id)cover ground:(uint32_t)ground ink:(uint32_t)ink {
     _book.cover = (__bridge CGImageRef)cover;
@@ -130,12 +141,12 @@ static const NSUInteger kWearRange = 388;
     _book.text = podcast.text;
     _book.live = isAudible;
     _book.strongNote = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
-    _book.note = isPale || size.width < LWShelfNoteWidth ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
-    let controls = isPale ? kPlusGap + kPlusEdge + kButtonGap : !isOnAir || size.width < LWShelfNoteWidth ? 0
-        : isAudible && size.width >= kControlsWidth ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
-                                                    : kGap + LWLiveBars.size.height + kButtonGap;
+    _book.note = isPale ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
+    let controls = isPale ? kPlusGap + kButtonEdge + kButtonGap : !isOnAir ? 0
+        : isAudible ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
+                    : kGap + LWLiveBars.size.height + kButtonGap;
     _book.controlsHeight = controls;
-    _book.titleReserve = self.hasDigit && size.width >= LWShelfLetteringWidth ? kDigitRoom : 0;
+    _book.titleReserve = self.hasDigit ? kDigitRoom : 0;
     _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
     _listen.accessibilityLabel = [self listenLabel];
 
@@ -165,12 +176,6 @@ static const NSUInteger kWearRange = 388;
         self->_nextTitleEnd = titleEnd;
         self->_nextControlsHeight = controls;
     };
-    if (size.width < LWShelfLetteringWidth) {
-        // A plain stripe needs no renderer.
-        take([LWShelfPictures stripeWithScale:scale], 0);
-        _waiting = nil;
-        return NO;
-    }
     NSMutableArray<dispatch_block_t> *waiting = [NSMutableArray arrayWithObject:done];
     _waiting = waiting;
     // The language decides how the spine reads, so it is known before the first picture.
@@ -208,23 +213,23 @@ static const NSUInteger kWearRange = 388;
 
 - (void)markEdge { [NSColor markShelfEdgeOf:self.layer color:[NSColor colorWithShelfValue:(_painted ?: _book).inkColor]]; }
 
-- (void)showPreparedWhilstGliding:(BOOL)isGliding {
-    if (!_next || (isGliding && _nextSize.width < _size.width)) return;
+- (void)settle {
+    if (!_next) return;
 
     _isPale = _isNextPale;
-    let isChange = _face.contents && _nextSize.width == _size.width;
-    if (isChange && !self.isOut) LWShelfDissolve(_face, LWShelfFadeTime);
+    if (_face.contents && !self.isOut) LWShelfDissolve(_face, LWShelfFadeTime);
     LWShelfAtOnce(^{
         self->_face.contents = self->_next;
-        self->_face.backgroundColor = self->_nextSize.width < LWShelfLetteringWidth ? [NSColor colorWithShelfValue:self->_painted.groundColor].CGColor : nil;
+        self->_face.backgroundColor = nil;
         self->_size = self->_nextSize;
         self->_titleEnd = self->_nextTitleEnd;
         self->_controlsHeight = self->_nextControlsHeight;
-        [self place];
+        [self layOut];
         [self markEdge];
     });
     _next = nil;
     [self showControls];
+    [self growUnderPointer];
 }
 
 - (CGRect)freeRoom {
@@ -235,37 +240,32 @@ static const NSUInteger kWearRange = 388;
     return CGRectMake(0, top, _size.width, MAX(0, foot - top));
 }
 
-- (void)settle { [self showPreparedWhilstGliding:NO]; }
-
 /// Lays out everything for the size of the picture that is seen.
-- (void)place {
+- (void)layOut {
     let size = _size;
     _body.bounds = (CGRect) {CGPointZero, size};
     _body.position = CGPointMake(size.width / 2, size.height / 2);
     _face.frame = _body.bounds;
     _shadow.frame = CGRectMake(size.width, 0, kShadowWidth, size.height);
+    _shadowBefore.frame = CGRectMake(-kShadowWidth, 0, kShadowWidth, size.height);
     if (_controls.superlayer == _body) _controls.frame = _body.bounds;
 
     let foot = size.height - [_painted ?: _book spineFootForWidth:size.width];
-    let isAudible = _painted.isLive && size.width >= kControlsWidth;
-    let edge = _isPale ? MIN(kPlusEdge, size.width - 4) : kButtonEdge;
-    _button.bounds = CGRectMake(0, 0, edge, edge);
-    _button.cornerRadius = edge / 2;
-    _sign.position = CGPointMake(edge / 2, edge / 2);
+    let left = (size.width - kButtonEdge) / 2;
     if (_isPale) {
-        _button.position = CGPointMake(size.width / 2, foot - kPlusGap - edge / 2);
-        _listen.frame = CGRectMake((size.width - edge) / 2, foot - kPlusGap - edge, edge, edge);
+        _button.position = CGPointMake(size.width / 2, foot - kPlusGap - kButtonEdge / 2);
+        _listen.frame = CGRectMake(left, foot - kPlusGap - kButtonEdge, kButtonEdge, kButtonEdge);
         return;
     }
     var y = foot - kGap;
-    if (isAudible) {
+    if (_painted.isLive) {
         _word.position = CGPointMake(size.width / 2, y - kWordHeight / 2);
         y -= kWordHeight + kGap;
     }
     _bars.position = CGPointMake(size.width / 2, y - LWLiveBars.size.height / 2);
     y -= LWLiveBars.size.height + kButtonGap;
     _button.position = CGPointMake(size.width / 2, y - kButtonEdge / 2);
-    _listen.frame = CGRectMake((size.width - kButtonEdge) / 2, y - kButtonEdge, kButtonEdge, kButtonEdge);
+    _listen.frame = CGRectMake(left, y - kButtonEdge, kButtonEdge, kButtonEdge);
 }
 
 - (void)setFrameSize:(NSSize)size {
@@ -286,26 +286,30 @@ static const NSUInteger kWearRange = 388;
     if (CGSizeEqualToSize(_size, CGSizeZero) || CGSizeEqualToSize(_size, self.bounds.size)) return;
 
     _size = self.bounds.size;
-    LWShelfAtOnce(^{ [self place]; });
+    LWShelfAtOnce(^{ [self layOut]; });
 }
 
 // MARK: - Broadcast
 
 - (void)showControls {
     if (_isPale) {
-        [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ LWShelfAtOnce(^{ self->_button.backgroundColor = NSColor.shelfTextColor.CGColor; }); }];
+        [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ LWShelfAtOnce(^{
+            self->_button.backgroundColor = NSColor.shelfTextColor.CGColor;
+            self->_button.borderWidth = 0;
+        }); }];
         [self showSign];
     }
     let hasBars = !_isPale && _controlsHeight > 0;
-    let isAudible = hasBars && _painted.isLive && _size.width >= kControlsWidth;
+    let isAudible = hasBars && _painted.isLive;
     if (hasBars) {
         LWShelfAtOnce(^{
             let ink = [NSColor colorWithShelfValue:self->_painted.inkColor];
             self->_bars.color = ink.CGColor;
-            self->_button.backgroundColor = ink.CGColor;
+            self->_button.backgroundColor = NSColor.shelfBadgeColor.CGColor;
+            self->_button.borderWidth = kButtonRing;
             id word = [LWShelfPictures lineWithText:NSLocalizedString(@"Live", @"State of a podcast")
                                                font:[NSFont systemFontOfSize:14 weight:NSFontWeightSemibold]
-                                           tracking:0 color:ink upright:NO limit:kControlsWidth scale:self->_scale];
+                                           tracking:0 color:ink upright:NO limit:self->_size.width scale:self->_scale];
             let size = [LWShelfPictures sizeOfPicture:word scale:self->_scale];
             self->_word.contents = word;
             self->_word.bounds = CGRectMake(0, 0, size.width, size.height);
@@ -315,7 +319,7 @@ static const NSUInteger kWearRange = 388;
     let duration = self.window && !_hasControls && hasBars ? kControlsFade : hasBars ? 0 : kControlsFade;
     LWShelfFade(_bars, hasBars, duration, 0);
     LWShelfFade(_word, isAudible, duration, 0);
-    let hasButton = isAudible || (_isPale && _size.width >= LWShelfLetteringWidth);
+    let hasButton = isAudible || _isPale;
     LWShelfFade(_button, hasButton, duration, 0);
     _hasControls = hasBars;
     [self showHotspots];
@@ -339,7 +343,7 @@ static const NSUInteger kWearRange = 388;
     __block id sign;
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
         sign = [LWShelfPictures sign:self->_isPale ? LWShelfSignPlus : self.isListening ? LWShelfSignPause : LWShelfSignPlay
-                               color:self->_isPale ? NSColor.shelfPaperColor : [NSColor colorWithShelfValue:self->_painted.groundColor] scale:self->_scale];
+                               color:self->_isPale ? NSColor.shelfPaperColor : NSColor.whiteColor scale:self->_scale];
     }];
     let size = [LWShelfPictures sizeOfPicture:sign scale:_scale];
     LWShelfAtOnce(^{
@@ -379,35 +383,45 @@ static const NSUInteger kWearRange = 388;
     return [[_body.presentationLayer ?: _body valueForKeyPath:@"transform.scale.y"] doubleValue];
 }
 
+/// How much higher the spine is without a pointer.
+- (CGFloat)restingGrowth { return self.isForward ? kForwardGrowth : 1; }
+
+/// Gives the spine the height and the shadows on its neighbors that belong to the pointer and to a broadcast.
 - (void)growUnderPointer {
     let isOver = (_spine.isOver || _listen.isOver) && !self.isOut;
-    let growth = isOver && !self.prefersNoMotion ? (CGFloat)BOOK_HOVER_SCALE : 1;
-    if ([[_body valueForKeyPath:@"transform.scale.y"] doubleValue] == growth && (_shadow.opacity > 0) == isOver) return;
+    let growth = isOver && !self.prefersNoMotion ? (CGFloat)BOOK_HOVER_SCALE : self.restingGrowth;
+    let isBefore = isOver || self.isForward;
+    let isSame = [[_body valueForKeyPath:@"transform.scale.y"] doubleValue] == growth && (_shadow.opacity > 0) == isBefore && (_shadowBefore.opacity > 0) == self.isForward;
+    if (isSame && isOver == _isRaised) return;
 
-    if (isOver && !_shadow.contents && self.window) {
+    if (isBefore && !_shadow.contents && self.window) {
         LWShelfAtOnce(^{
-            self->_shadow.contents = [LWShelfPictures shadowWithWidth:kShadowWidth strength:kShadowStrength scale:self.window.backingScaleFactor];
+            self->_shadow.contents = self->_shadowBefore.contents = [LWShelfPictures shadowWithWidth:kShadowWidth strength:kShadowStrength scale:self.window.backingScaleFactor];
             self->_shadow.mask = CAShapeLayer.layer;
+            self->_shadowBefore.mask = CAShapeLayer.layer;
         });
     }
-    if (isOver) {
+    if (isBefore) {
         // The light comes from above, so the shadow begins lower the further it reaches.
         let edge = CGPathCreateMutable();
         let height = _size.height;
         const CGPoint corners[] = {{0, kShadowTop}, {kShadowWidth, kShadowTop + kShadowWidth}, {kShadowWidth, height - kShadowTop}, {0, height - kShadowTop}};
         CGPathAddLines(edge, NULL, corners, 4);
-        LWShelfAtOnce(^{ ((CAShapeLayer *)self->_shadow.mask).path = edge; });
+        LWShelfAtOnce(^{ for (CALayer *shadow in @[self->_shadow, self->_shadowBefore]) ((CAShapeLayer *)shadow.mask).path = edge; });
         CGPathRelease(edge);
     }
     let seen = self.seenGrowth;
     let time = BOOK_HOVER_MS / 1000.0;
-    LWShelfFade(_shadow, isOver, time, 0);
+    LWShelfFade(_shadow, isBefore, time, 0);
+    LWShelfFade(_shadowBefore, self.isForward, time, 0);
     LWShelfAtOnce(^{ [self->_body setValue:@(growth) forKeyPath:@"transform.scale.y"]; });
     let grow = [CABasicAnimation animationWithKeyPath:@"transform.scale.y"];
     grow.fromValue = @(seen);
     grow.duration = self.prefersNoMotion ? 0 : time;
     grow.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.2F :0.7F :0.2F :1];
     [_body addAnimation:grow forKey:@"grow"];
+    if (isOver == _isRaised) return;
+    _isRaised = isOver;
     if (self.raise) self.raise(isOver);
 }
 
@@ -418,6 +432,7 @@ static const NSUInteger kWearRange = 388;
     _spine.accessibilityExpanded = out;
     [self showHotspots];
     LWShelfAtOnce(^{ self->_body.hidden = out; });
+    if (self.shade) LWShelfFade(self.shade, !out, self.prefersNoMotion ? 0 : kShadeFade, 0);
 }
 
 - (void)returnWithGrowth:(CGFloat)growth {
@@ -428,7 +443,7 @@ static const NSUInteger kWearRange = 388;
         [self->_body removeAllAnimations];
         [self->_body setValue:@(growth) forKeyPath:@"transform.scale.y"];
         [self->_shadow removeAllAnimations];
-        self->_shadow.opacity = (float)((growth - 1) / (BOOK_HOVER_SCALE - 1));
+        self->_shadow.opacity = self.isForward ? 1 : (float)((growth - 1) / (BOOK_HOVER_SCALE - 1));
     });
     self.out = NO;
     [_spine refreshPointer];

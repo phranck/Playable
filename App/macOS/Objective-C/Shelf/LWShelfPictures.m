@@ -5,9 +5,9 @@
 
 #import <CoreImage/CoreImage.h>
 #import "LWShelfPictures.h"
-#import "LWShelfLayout.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+@import LWBooks;
 
 static const CGFloat kSpineRadius = 3;
 static const CGFloat kRailWidth = 20;
@@ -18,6 +18,9 @@ static const NSInteger kGrainEdge = 160;
 /// How dark or light the strongest grain is, from 0 to 1.
 static const CGFloat kGrainStrength = 0.035;
 static const CGFloat kSignEdge = 22;
+/// The book whose shadow is painted, as wide as the narrowest one, and how far the shadow reaches beyond it.
+static const CGSize kShadowBook = {BOOK_NARROWEST, 160};
+static const NSEdgeInsets kShadowRoom = {24, 26, 66, 62};
 
 /// Paints into a new picture. The block counts from the upper left corner in points.
 static id Painted(CGSize size, CGFloat scale, NS_NOESCAPE dispatch_block_t paint) {
@@ -166,12 +169,34 @@ static void PaintEnds(CGFloat width, CGFloat height) {
     });
 }
 
-+ (id)stripeWithScale:(CGFloat)scale {
-    let width = LWShelfLetteringWidth;
-    return Painted(CGSizeMake(width, 4), scale, ^{
-        Fade(0, 0.3, 0, CGRectMake(0, 0, width * 0.3, 4), 0);
-        Fade(0, 0, 0.4, CGRectMake(width * 0.6, 0, width * 0.4, 4), 0);
++ (CGRect)frameOfShadowOfBook:(CGSize)size {
+    return CGRectMake(-kShadowRoom.left, -kShadowRoom.top, size.width + kShadowRoom.left + kShadowRoom.right, size.height + kShadowRoom.top + kShadowRoom.bottom);
+}
+
++ (CGRect)middleOfBookShadow {
+    let size = [self frameOfShadowOfBook:kShadowBook].size;
+    return CGRectMake((kShadowRoom.left + kShadowBook.width / 2) / size.width, (kShadowRoom.top + kShadowBook.height / 2) / size.height, 1 / size.width, 1 / size.height);
+}
+
++ (id)bookShadow {
+    static id picture;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        // One pixel per point is enough for something this soft.
+        picture = Painted([self frameOfShadowOfBook:kShadowBook].size, 1, ^{
+            let context = NSGraphicsContext.currentContext.CGContext;
+            const struct { CGFloat right, down, blur, strength; } shadows[] = {{17, 20, 34, 0.7}, {5, 6, 10, 0.65}};
+            for (NSUInteger i = 0; i < sizeof shadows / sizeof *shadows; i++) {
+                // The book itself lies far outside, because only its shadow is wanted. The offset counts upward.
+                const CGFloat away = 1000;
+                let color = CGColorCreateSRGB(0, 0, 0, shadows[i].strength);
+                CGContextSetShadowWithColor(context, CGSizeMake(away + shadows[i].right, -shadows[i].down), shadows[i].blur, color);
+                CGColorRelease(color);
+                Fill(NSColor.blackColor, CGRectMake(kShadowRoom.left - away, kShadowRoom.top, kShadowBook.width, kShadowBook.height));
+            }
+        });
     });
+    return picture;
 }
 
 + (id)lineWithText:(NSString *)text

@@ -104,13 +104,19 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
  */
 + (id)shadowWithWidth:(CGFloat)width strength:(CGFloat)strength scale:(CGFloat)scale;
 
-/**
- The darker edges that keep neighboring color stripes apart.
+/// The soft shadows a book throws on the wall to its lower right: a narrow one and a wide one. It is stretched to the size of the book.
+@property (class, nonatomic, readonly) id bookShadow;
 
- @param scale Pixels per point.
- @return A low picture without a color of its own.
+/// The part of `bookShadow` that is stretched, for `contentsCenter`.
+@property (class, nonatomic, readonly) CGRect middleOfBookShadow;
+
+/**
+ Tells where the shadow of a book lies.
+
+ @param size The size of the book in points.
+ @return The frame of `bookShadow`, counted from the upper left corner of the book.
  */
-+ (id)stripeWithScale:(CGFloat)scale;
++ (CGRect)frameOfShadowOfBook:(CGSize)size;
 
 /**
  One line of text.

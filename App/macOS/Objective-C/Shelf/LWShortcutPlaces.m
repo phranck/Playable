@@ -11,6 +11,7 @@
 #import "LWShelfMotion.h"
 #import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerView.h"
+#import "LWShelfRowView.h"
 #import "LWShelfView.h"
 #import "LWSpineView.h"
 #import "Macros.h"
@@ -104,7 +105,7 @@ static const CGFloat kPlayerMargin = 34;
     let views = [NSMutableArray<NSView *> new];
     for (NSView *spine in _shelf.spines) {
         var view = spine;
-        while (view.superview && view.superview != _shelf) view = view.superview;
+        while (view.superview && view.superview != _shelf && ![view isKindOfClass:LWBookSpineView.class]) view = view.superview;
         [views addObject:view];
     }
     return views;
@@ -150,17 +151,41 @@ static const CGFloat kPlayerMargin = 34;
     [_spots addObject:[[LWShortcutSpot alloc] initWithShortcut:shortcut frame:frame upright:isUpright]];
 }
 
+/// The part of a spine that has room for a badge, in points of the shelf.
+- (CGRect)roomOnSpine:(NSView<LWShortcutRoom> *)view {
+    let free = view.freeRoom;
+    let room = [self seen:free of:view];
+    if (![view isKindOfClass:LWBookSpineView.class] || CGRectIsEmpty(free)) return room;
+
+    // A rail or a page may cover a part of a scrolled book.
+    LWShelfRowView *row = (LWShelfRowView *)view.superview.superview;
+    let seen = CGRectIntersection(room, row.room);
+    return CGRectIsNull(seen) || (CGRectGetWidth(seen) < CGRectGetWidth(room) && CGRectGetWidth(seen) < kLeastSeen) ? CGRectZero : seen;
+}
+
+/// Where the middle of a leaning book is at some height, in points of the shelf.
+- (CGFloat)middleOfSpine:(NSView *)view at:(CGFloat)height {
+    let top = [view convertPoint:NSMakePoint(NSMidX(view.bounds), 0) toView:_shelf];
+    let foot = [view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMaxY(view.bounds)) toView:_shelf];
+    return top.x + (foot.x - top.x) * (height - top.y) / (foot.y - top.y);
+}
+
 /// Puts a badge to the lower end of the free room of a spine, or above the badges that stand there already.
 - (void)place:(LWShortcut *)shortcut onSpine:(NSView *)view {
     if (![view conformsToProtocol:@protocol(LWShortcutRoom)]) return;
 
     let isUpright = shortcut.command != LWShortcutCommandGoBack;
-    let room = [self uncovered:[self seen:((NSView<LWShortcutRoom> *)view).freeRoom of:view]];
+    let room = [self uncovered:[self roomOnSpine:(NSView<LWShortcutRoom> *)view]];
     let size = [LWShortcutBadge sizeForShortcut:shortcut upright:isUpright];
     var frame = CGRectMake(CGRectGetMidX(room) - size.width / 2, CGRectGetMaxY(room) - size.height, size.width, size.height);
     var isFree = CGRectGetWidth(room) > 0;
     while (isFree && CGRectGetMinY(frame) >= CGRectGetMinY(room)) {
         isFree = NO;
+        if (view.frameCenterRotation != 0) {
+            // On a leaning book it follows the middle, and what covers a part of the book must not cover that.
+            frame.origin.x = [self middleOfSpine:view at:CGRectGetMidY(frame)] - size.width / 2;
+            if (CGRectGetMinX(frame) < CGRectGetMinX(room) || CGRectGetMaxX(frame) > CGRectGetMaxX(room)) return;
+        }
         for (LWShortcutSpot *spot in _spots) {
             if (!CGRectIntersectsRect(CGRectInset(spot.frame, -kGap / 2, -kGap / 2), frame)) continue;
             frame.origin.y = CGRectGetMinY(spot.frame) - kGap - size.height;

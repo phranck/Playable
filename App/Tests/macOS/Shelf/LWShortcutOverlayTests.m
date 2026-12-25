@@ -345,12 +345,17 @@
 - (void)testNoBadgeTrailsItsTarget {
     [self open];
     self.stage.shelf.prefersNoMotion = NO;
+    // A book whose broadcast has just ended would stay until the next click.
+    let first = self.stage.example.podcasts[0];
+    first.broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    [self.stage clickAt:self.stage.freePoint];
+    [self.stage wait:0.8];
     [self hold];
     let digits = self.stage.example.digits;
-    let podcast = self.stage.example.podcasts[1];
-    podcast.broadcast = podcast.broadcast == LWShelfBroadcastLive ? LWShelfBroadcastNone : LWShelfBroadcastLive;
-    podcast.liveSince = NSDate.date;
-    let start = NSMinX([self.stage spineOf:digits[@5]].frame);
+    // The first book has no digit. It leaves, so the others of its group move up.
+    first.subscribed = NO;
+    let start = NSMinX([self.stage spineOf:digits[@4]].frame);
     [self.stage.example announceChange];
 
     // Right after Core Animation has handed over a frame, so what is compared is what is seen together.
@@ -360,11 +365,13 @@
     let observer = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting, true, 3000000, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
         frames++;
         if (self.stage.shelf.badges.sublayers.count != self.overlay.shown.count) unlike++;
-        wasAway |= ![self.texts containsObject:@"⌘5"];
+        wasAway |= ![self.texts containsObject:@"⌘4"];
         for (LWShortcutSpot *spot in self.overlay.shown) {
             if (spot.shortcut.command != LWShortcutCommandOpenPodcast) continue;
             let layer = [self.stage spineOf:digits[@(spot.shortcut.number)]].layer;
-            let middle = (layer.presentationLayer ?: layer).position.x + layer.bounds.size.width / 2;
+            let seen = layer.presentationLayer ?: layer;
+            let angle = [[seen valueForKeyPath:@"transform.rotation.z"] doubleValue];
+            let middle = seen.position.x + layer.bounds.size.width / 2 / cos(angle) - (CGRectGetMidY(spot.frame) - seen.position.y) * tan(angle);
             worst = MAX(worst, fabs(CGRectGetMidX(spot.frame) - middle));
         }
     });
@@ -374,12 +381,42 @@
     CFRelease(observer);
     XCTAssertGreaterThan(frames, 30);
     XCTAssertEqual(unlike, 0, @"None fades beside its target");
-    XCTAssertGreaterThan(fabs(NSMinX([self.stage spineOf:digits[@5]].frame) - start), 20, @"The change has to move the shelf");
+    XCTAssertGreaterThan(fabs(NSMinX([self.stage spineOf:digits[@4]].frame) - start), 20, @"The change has to move the shelf");
     XCTAssertLessThanOrEqual(worst, 0.5);
     XCTAssertTrue(wasAway);
-    XCTAssertTrue([self.texts containsObject:@"⌘5"]);
+    XCTAssertTrue([self.texts containsObject:@"⌘4"]);
     [self checkPlacesOf:@"moved"];
     [self checkDigitsOf:@"moved"];
+}
+
+/// In a row that does not fit, badges go along with their books, and what is scrolled away has none.
+- (void)testBadgesFollowAScrolledRow {
+    let example = [LWShelfExample exampleWithSubscriptions:20];
+    for (NSUInteger digit = 4; digit <= 9; digit++) example.digits[@(digit)] = example.podcasts[(digit - 4) * 3 + 4].identifier;
+    [self.stage close];
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) example:example dark:NO];
+    self.stage.shelf.prefersNoMotion = NO;
+    self.overlay.isUndisturbed = ^BOOL(__unused NSTimeInterval duration) { return YES; };
+    let row = self.stage.row;
+    XCTAssertGreaterThan(row.overflow, 0);
+    [self hold];
+    for (NSNumber *isLast in @[@YES, @NO]) {
+        let books = self.stage.bookSpines;
+        [row showBook:(isLast.boolValue ? books.lastObject : books.firstObject).podcast.identifier animated:YES];
+        [self.stage wait:1];
+        var count = 0;
+        for (NSNumber *digit in example.digits) {
+            let spine = [self.stage spineOf:example.digits[digit]];
+            let text = [NSString stringWithFormat:@"⌘%@", digit];
+            if (!CGRectContainsRect(CGRectInset(row.room, 0, -1), spine.place)) {
+                if (!CGRectIntersectsRect(row.room, spine.place)) XCTAssertFalse([self.texts containsObject:text], @"%@", text);
+                continue;
+            }
+            XCTAssertEqualWithAccuracy(CGRectGetMidX([self frameOf:text]), CGRectGetMidX(spine.place), 0.5);
+            count++;
+        }
+        XCTAssertGreaterThan(count, 2);
+    }
 }
 
 /// The place for a digit takes nothing from the time of a broadcast, also in a low window.
