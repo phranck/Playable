@@ -54,6 +54,10 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)showChapters:(NSArray<LWEpisodeChapter *> *)chapters;
 
+/// Takes over how far an episode was heard, if it is the one shown.
+/// @param episode The episode with its new position.
+- (void)noteListeningTo:(LWEpisode *)episode;
+
 /**
  Shows a text in place of an episode.
 

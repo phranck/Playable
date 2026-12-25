@@ -166,6 +166,15 @@ FOUNDATION_EXPORT NSString *const LWPodcastLibraryEpisodeKey;
  */
 - (void)notePosition:(NSTimeInterval)position length:(NSTimeInterval)length ofEpisode:(LWEpisode *)episode;
 
+/**
+ Brings an episode that was loaded a while ago to what was noted last.
+
+ Lists and sheets keep episodes of their own, so whoever plays one asks here where it goes on.
+
+ @param episode The episode, which is changed.
+ */
+- (void)refreshListeningOf:(LWEpisode *)episode;
+
 /// Waits until everything noted so far is stored. Only for the end of the app.
 - (void)finishStoring;
 

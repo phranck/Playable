@@ -52,6 +52,7 @@
 }
 - (NSTimeInterval)position { return self.place; }
 - (NSTimeInterval)length { return self.measured; }
+- (NSTimeInterval)guessedLength { return self.guessed; }
 - (void)arrive { if (self.statusHandler) self.statusHandler(LWAudioStreamStatusPlaying, nil); }
 - (void)breakOff {
     let error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost userInfo:nil];

@@ -219,6 +219,83 @@
     XCTAssertEqualObjects([opened valueForKey:@"absoluteString"], (@[@"https://example.com/eins", @"https://example.com/zwei", @"http://example.com/drei"]));
 }
 
+/// A description of this many paragraphs, each with a link, and all these links.
+- (NSString *)textOf:(NSUInteger)paragraphs links:(NSMutableArray<LWEpisodeLink *> *)links {
+    let text = [NSMutableString new];
+    for (NSUInteger i = 0; i < paragraphs; i++) {
+        [text appendFormat:@"%@Heute reden wir über vieles und auch über das Thema %lu, siehe Seite %lu.", i ? @"\n\n" : @"", i, i];
+        [links addObject:[[LWEpisodeLink alloc] initWithTitle:[NSString stringWithFormat:@"Seite %lu", i]
+                                                      address:[NSURL URLWithString:[NSString stringWithFormat:@"https://example.com/%lu", i]]]];
+    }
+    [links addObject:[[LWEpisodeLink alloc] initWithTitle:@"Anderswo" address:[NSURL URLWithString:@"https://example.com/last"]]];
+    return text;
+}
+
+- (void)testALongTextArrivesInPiecesAndLooksLikeAWhole {
+    let links = [NSMutableArray<LWEpisodeLink *> new];
+    let string = [self textOf:200 links:links];
+    let text = [[LWEpisodeText alloc] initWithFrame:NSZeroRect];
+    var grown = 0UL;
+    __block NSUInteger *steps = &grown;
+    text.didGrow = ^{ (*steps)++; };
+    [text showText:string links:links];
+    let first = [text heightForWidth:500];
+    XCTAssertFalse(text.isWhole);
+    XCTAssertGreaterThan(first, 900, @"more than a window shows");
+    XCTAssertLessThan(first, 4000);
+    text.frame = NSMakeRect(0, 0, 500, first);
+    let seen = [[self.stage viewsOfClass:LWShelfHotspot.class in:text] valueForKey:@"frame"];
+
+    XCTAssertTrue([self waitFor:^BOOL{ return text.isWhole; }]);
+    XCTAssertGreaterThan(grown, 1UL);
+    let height = [text heightForWidth:500];
+    text.frame = NSMakeRect(0, 0, 500, height);
+    let found = [self.stage viewsOfClass:LWShelfHotspot.class in:text];
+    XCTAssertEqual(found.count, links.count);
+    XCTAssertEqualObjects([NSSet setWithArray:[found valueForKey:@"accessibilityLabel"]], [NSSet setWithArray:[links valueForKey:@"title"]]);
+    XCTAssertEqualObjects([[found subarrayWithRange:NSMakeRange(0, [seen count])] valueForKey:@"frame"], seen, @"what was seen first did not move");
+
+    // The same text set at once.
+    let whole = [string stringByAppendingString:@"\n\nAnderswo"];
+    let style = NSMutableParagraphStyle.new;
+    style.minimumLineHeight = style.maximumLineHeight = 24;
+    let storage = [[NSTextStorage alloc] initWithString:whole attributes:@{NSFontAttributeName: [NSFont systemFontOfSize:16], NSParagraphStyleAttributeName: style}];
+    let lines = NSLayoutManager.new;
+    let room = [[NSTextContainer alloc] initWithSize:NSMakeSize(500, CGFLOAT_MAX)];
+    room.lineFragmentPadding = 0;
+    [lines addTextContainer:room];
+    [storage addLayoutManager:lines];
+    [lines ensureLayoutForTextContainer:room];
+    XCTAssertEqualWithAccuracy(height, NSHeight([lines usedRectForTextContainer:room]), 1);
+}
+
+- (void)testAnotherTextEndsTheLongOneBefore {
+    let links = [NSMutableArray<LWEpisodeLink *> new];
+    let text = [[LWEpisodeText alloc] initWithFrame:NSMakeRect(0, 0, 500, 100)];
+    [text showText:[self textOf:200 links:links] links:links];
+    [text showText:@"Kurz" links:@[]];
+    XCTAssertTrue(text.isWhole);
+    [self.stage wait:0.5];
+    XCTAssertEqual([text heightForWidth:500], 24);
+}
+
+- (void)testTheChaptersWaitForTheWholeTextAboveThem {
+    let links = [NSMutableArray<LWEpisodeLink *> new];
+    let episode = LWEpisode.new;
+    episode.number = 1;
+    episode.title = @"Lang";
+    episode.text = [self textOf:200 links:links];
+    episode.links = links;
+    let sheet = [[LWEpisodeSheet alloc] initWithFrame:NSMakeRect(0, 0, 560, 800)];
+    [sheet showEpisode:episode];
+    [sheet showChapters:self.stage.example.chapters];
+    let rows = ^{ return [self.stage viewsOfClass:NSClassFromString(@"LWEpisodeChapterRow") in:sheet]; };
+    XCTAssertEqual(rows().count, 0U);
+    XCTAssertTrue([self waitFor:^BOOL{ return rows().count == 2; }]);
+    let text = [self.stage viewsOfClass:LWEpisodeText.class in:sheet].firstObject;
+    XCTAssertGreaterThan(NSMinY(rows().firstObject.frame), NSMaxY(text.frame));
+}
+
 // MARK: - The keyboard
 
 - (void)testTheArrowsChooseAndReturnPlays {

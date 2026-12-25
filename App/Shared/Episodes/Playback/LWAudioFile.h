@@ -21,14 +21,26 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  @param address Where the file is, as a feed names it.
+ @param isPrecise Whether AVFoundation reads the whole file before it plays, to know the exact place of every moment.
  @param loader  How it is loaded.
  @return The file. Nothing is loaded before `asset` is read.
  */
-- (instancetype)initWithAddress:(NSURL *)address loader:(LWWebLoader *)loader NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithAddress:(NSURL *)address precise:(BOOL)isPrecise loader:(LWWebLoader *)loader NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 /// What AVFoundation plays. The file has to live for as long as this is used.
 @property (nonatomic, readonly) AVURLAsset *asset;
+
+/**
+ Tells whether the length of the file is only a guess.
+
+ An MP3 without a Xing header and a bare AAC stream do not tell their length. AVFoundation derives it from the size and
+ the first bit rate, which is wrong as soon as the bit rate changes.
+
+ @param completion Receives the guess in seconds on the main thread, or 0 where the length is certain or unknown.
+                   Called once the start of the file has been read.
+ */
+- (void)tellGuess:(void (^)(NSTimeInterval guess))completion;
 
 /// Why the last part did not arrive, or `nil` where it did.
 @property (atomic, strong, readonly, nullable) NSError *error;

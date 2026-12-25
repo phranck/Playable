@@ -45,11 +45,18 @@ static const double kEndingOfShort = 0.05;
 }
 
 - (void)takePosition:(NSTimeInterval)position length:(NSTimeInterval)length {
-    if (isfinite(length) && length > 0) self.duration = length;
+    BOOL isMeasured = isfinite(length) && length > 0;
+    if (isMeasured) self.duration = length;
     if (!isfinite(position)) position = 0;
-    BOOL isAtEnd = self.duration > 0 && position >= self.duration - MIN(kEnding, self.duration * kEndingOfShort);
+    BOOL isAtEnd = isMeasured && position >= length - MIN(kEnding, length * kEndingOfShort);
     if (isAtEnd) self.heard = YES;
     self.position = isAtEnd || position < kBeginning ? 0 : position;
+}
+
+- (void)takeListeningOf:(LWEpisode *)other {
+    self.position = other.position;
+    self.heard = other.isHeard;
+    if (other.duration > 0) self.duration = other.duration;
 }
 
 @end

@@ -95,9 +95,13 @@ NS_ASSUME_NONNULL_BEGIN
  The first seconds are no beginning. In its last minute, or the last twentieth of a short one, it counts as heard.
 
  @param position Where it stopped, in seconds. Anything that is no time counts as the start.
- @param length   Its measured length in seconds, or 0 where it is unknown.
+ @param length   Its measured length in seconds, or 0 where it is unknown. Without one it never counts as heard, because a feed may be wrong.
  */
 - (void)takePosition:(NSTimeInterval)position length:(NSTimeInterval)length;
+
+/// Takes over what was listened to and the length from another object of the same episode.
+/// @param other The one that knows better.
+- (void)takeListeningOf:(LWEpisode *)other;
 
 // MARK: - Only from `-[LWPodcastLibrary loadEpisode:completion:]`
 

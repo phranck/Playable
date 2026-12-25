@@ -17,6 +17,8 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 static const NSTimeInterval kNoteInterval = 15;
 /// Closer to its end than this an episode begins again, in seconds.
 static const NSTimeInterval kEndTolerance = 1;
+/// How far a guessed length may be from that of the feed to count as confirmed, as a part of the latter.
+static const double kGuessTolerance = 0.05;
 
 /// Private writes keep the externally observable state consistent at publication.
 @interface LWPlaybackSession ()
@@ -29,6 +31,10 @@ static const NSTimeInterval kEndTolerance = 1;
 @property (nonatomic, strong, nullable) LWEpisode *currentEpisode;
 /// The position as long as no stream knows a better one.
 @property (nonatomic) NSTimeInterval heldPosition;
+/// The measured length as long as no stream knows it.
+@property (nonatomic) NSTimeInterval heldLength;
+/// Whether the current connection has been heard. Before that nobody knows whether its position exists.
+@property (nonatomic) BOOL hasSounded;
 /// What `library` knows already.
 @property (nonatomic) NSTimeInterval notedPosition;
 @property (nonatomic, strong) NSTimer *playingTimeTimer;
@@ -134,9 +140,19 @@ static const NSTimeInterval kEndTolerance = 1;
     return self.episodeStream ? self.episodeStream.position : self.heldPosition;
 }
 
-- (NSTimeInterval)length { return self.episodeStream.length > 0 ? self.episodeStream.length : self.currentEpisode.duration; }
+/// Only this one limits a jump and tells what was heard. A feed may be wrong, and so may a guess, but not both in the same way.
+- (NSTimeInterval)measuredLength {
+    if (!self.currentEpisode) return 0;
+    let stream = self.episodeStream;
+    if (stream.length > 0) return stream.length;
+    let guess = stream.guessedLength, told = self.currentEpisode.duration;
+    return guess > 0 && fabs(guess - told) <= told * kGuessTolerance ? MAX(guess, told) : self.heldLength;
+}
+
+- (NSTimeInterval)length { return self.measuredLength ?: self.currentEpisode.duration ?: self.episodeStream.guessedLength; }
 
 - (void)playEpisode:(LWEpisode *)episode {
+    [self.library refreshListeningOf:episode];
     if (self.currentEpisode.number != episode.number || !self.currentEpisode) return [self startEpisode:episode at:episode.position];
     self.currentEpisode = episode;
     if (!self.offersPause) [self resumeEpisode];
@@ -145,7 +161,8 @@ static const NSTimeInterval kEndTolerance = 1;
 - (void)resumeEpisode {
     let episode = self.currentEpisode;
     if (!episode) return;
-    if (self.length > 0 && self.position >= self.length - kEndTolerance) return [self startEpisode:episode at:0];
+    let length = self.measuredLength;
+    if (length > 0 && self.position >= length - kEndTolerance) return [self startEpisode:episode at:0];
     // A lost connection has no stream, and one that hangs is replaced.
     if (!self.stream || self.status != LWPlayerStatusPaused) return [self startEpisode:episode at:self.position];
 
@@ -157,6 +174,8 @@ static const NSTimeInterval kEndTolerance = 1;
 
 - (void)startEpisode:(LWEpisode *)episode at:(NSTimeInterval)position {
     [self closeStream];
+    if (self.currentEpisode.number != episode.number) self.heldLength = 0;
+    self.hasSounded = NO;
     self.currentChannel = nil;
     self.currentEpisode = episode;
     self.heldPosition = self.notedPosition = position;
@@ -174,7 +193,8 @@ static const NSTimeInterval kEndTolerance = 1;
 
 - (void)jumpTo:(NSTimeInterval)position {
     if (!self.currentEpisode) return;
-    position = MAX(self.length > 0 ? MIN(position, self.length) : position, 0);
+    let length = self.measuredLength;
+    position = MAX(length > 0 ? MIN(position, length) : position, 0);
     self.heldPosition = position;
     [self.episodeStream jumpTo:position];
     [self noteListening];
@@ -183,16 +203,17 @@ static const NSTimeInterval kEndTolerance = 1;
 
 - (void)noteListening {
     let episode = self.currentEpisode;
-    let position = self.position;
-    if (!episode || position == self.notedPosition) return;
+    let position = self.position, length = self.measuredLength;
+    if (!episode || position == self.notedPosition || (!length && !self.hasSounded)) return;
     self.notedPosition = position;
-    [self.library notePosition:position length:self.length ofEpisode:episode];
+    [self.library notePosition:position length:length ofEpisode:episode];
 }
 
 /// Detach the identity before cancellation can report a result on the main queue.
 - (void)closeStream {
     [self noteListening];
     self.heldPosition = self.position;
+    self.heldLength = self.measuredLength;
     let stream = self.stream;
     self.stream = nil;
     stream.spectrumHandler = nil;
@@ -235,6 +256,7 @@ static const NSTimeInterval kEndTolerance = 1;
             [self publishPlayback];
             return;
         case LWAudioStreamStatusPlaying:
+            self.hasSounded = YES;
             if (self.status != LWPlayerStatusWaiting) return;
             self.status = LWPlayerStatusPlaying;
             if (!self.playingTimeTimer) [self startPlayingTimeTimer];

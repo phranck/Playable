@@ -167,9 +167,7 @@ static const CGFloat kYearsWidth = 54, kYearHeight = 28, kYearRight = 6;
 - (void)noteListeningTo:(LWEpisode *)episode {
     for (LWEpisode *known in self.episodes) {
         if (known.number != episode.number) continue;
-        known.position = episode.position;
-        known.heard = episode.isHeard;
-        if (episode.duration > 0) known.duration = episode.duration;
+        [known takeListeningOf:episode];
         [_list refresh];
         return;
     }

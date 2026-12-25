@@ -82,6 +82,7 @@ static const CGFloat kRowHeight = 32, kRowPadding = 8, kRowRadius = 8, kTimeGap 
         if (self.openLink) self.openLink(address);
         else [NSWorkspace.sharedWorkspace openURL:address];
     };
+    _text.didGrow = ^{ @strongify(self); [self place]; };
     _scroll = [LWShelfScrollView new];
     for (NSView *view in @[_facts, _title, _listenButton, _text, _chaptersTitle]) [_scroll.documentView addSubview:view];
     [self addSubview:_scroll];
@@ -158,6 +159,15 @@ static const CGFloat kRowHeight = 32, kRowPadding = 8, kRowRadius = 8, kTimeGap 
     [self showName:episode.title text:episode.text ?: @"" links:episode.links ?: @[]];
 }
 
+- (void)noteListeningTo:(LWEpisode *)episode {
+    if (!self.episode || self.episode.number != episode.number) return;
+    [self.episode takeListeningOf:episode];
+    let facts = [LWEpisodeWords factsOfEpisode:self.episode];
+    if ([facts isEqualToString:_facts.stringValue]) return;
+    _facts.stringValue = facts;
+    [self place];
+}
+
 - (void)showText:(NSString *)text name:(NSString *)name {
     _episode = nil;
     _facts.stringValue = @"";
@@ -214,8 +224,11 @@ static const CGFloat kRowHeight = 32, kRowPadding = 8, kRowRadius = 8, kTimeGap 
     let height = [_text heightForWidth:width];
     _text.frame = NSMakeRect(kMargin, top + kTextGap, width, height);
     if (height > 0) top = NSMaxY(_text.frame);
-    _chaptersTitle.hidden = !_rows.count;
-    if (_rows.count) {
+    // The end of a long text follows a moment later. What stands below it waits, so that nothing moves.
+    let hasChapters = _rows.count && _text.isWhole;
+    _chaptersTitle.hidden = !hasChapters;
+    for (LWEpisodeChapterRow *row in _rows) row.hidden = !hasChapters;
+    if (hasChapters) {
         top = [_chaptersTitle placeAtLeft:kMargin top:top + kChaptersGap width:width] + 6;
         for (LWEpisodeChapterRow *row in _rows) {
             row.frame = NSMakeRect(kMargin - kRowPadding, top, width + 2 * kRowPadding, kRowHeight);

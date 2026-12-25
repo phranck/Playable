@@ -176,6 +176,18 @@ static double usedMegabytes(void) {
         }];
     }];
     [self watch:@"episode opens" on:stage for:1.5 action:^{ [stage.shelf openEpisode:400900 ofPodcast:@"p4"]; }];
+    // As long as a feed may make it, with more links than anybody follows.
+    let text = [NSMutableString new];
+    let links = [NSMutableArray<LWEpisodeLink *> new];
+    for (NSUInteger i = 0; text.length < 100000; i++) {
+        let title = [NSString stringWithFormat:@"Seite Nummer %lu", i];
+        [text appendFormat:@"Heute reden wir über Folge %lu und vieles mehr, siehe %@.\n", i, title];
+        [links addObject:[[LWEpisodeLink alloc] initWithTitle:title address:[NSURL URLWithString:@"https://example.com/"]]];
+    }
+    let longest = example.episodes[@"p4"][3];
+    longest.text = text;
+    longest.links = links;
+    [self watch:@"episode with 100,000 letters opens" on:stage for:3 action:^{ [stage.shelf openEpisode:longest.number ofPodcast:@"p4"]; }];
     [self watch:@"book closes" on:stage for:1.5 action:^{ [stage.shelf toggleBook:@"p4"]; }];
     [stage close];
 }

@@ -247,9 +247,7 @@ static const CGFloat kRowLift = 4;
     if (!row) return;
 
     let episode = row.episode;
-    episode.position = heard.position;
-    episode.heard = heard.isHeard;
-    if (heard.duration > 0) episode.duration = heard.duration;
+    [episode takeListeningOf:heard];
     row.episode = episode;
 }
 

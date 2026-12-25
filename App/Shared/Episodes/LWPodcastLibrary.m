@@ -97,6 +97,8 @@ static NSData *DigestOf(NSData *data) {
     NSDictionary<NSString *, NSURL *> *_registrations;
     /// The chapters out of files by the addresses of those, because sheet and player both ask for them.
     NSCache<NSURL *, NSArray<LWEpisodeChapter *> *> *_chapters;
+    /// What was noted since the start, by the number of the episode. It is ahead of the database and of every loaded episode.
+    NSMutableDictionary<NSNumber *, LWEpisode *> *_noted;
 
     // On the queue
     dispatch_queue_t _queue;
@@ -135,6 +137,7 @@ static NSData *DigestOf(NSData *data) {
     _podcasts = _known = @[];
     _chapters = NSCache.new;
     _chapters.countLimit = kMostChapterFiles;
+    _noted = NSMutableDictionary.new;
     _batches = NSMutableArray.new;
     _due = NSMutableOrderedSet.new;
     _reading = NSMutableSet.new;
@@ -517,16 +520,27 @@ static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
     }));
 }
 
+/// Loads episodes. One that was played on in the meantime is brought up to date.
+- (void)askForEpisodes:(NSArray<LWEpisode *> *(^)(LWEpisodeStore *store))question then:(void (^)(NSArray<LWEpisode *> *episodes))completion {
+    [self ask:question then:^(NSArray<LWEpisode *> *episodes) {
+        for (LWEpisode *episode in episodes) [self refreshListeningOf:episode];
+        completion(episodes);
+    }];
+}
+
 - (void)loadEpisodesOfPodcast:(NSString *)identifier completion:(void (^)(NSArray<LWEpisode *> *))completion {
-    [self ask:^(LWEpisodeStore *store) { return [store episodesOfPodcast:identifier]; } then:completion];
+    [self askForEpisodes:^(LWEpisodeStore *store) { return [store episodesOfPodcast:identifier]; } then:completion];
 }
 
 - (void)loadEpisodesSince:(NSDate *)date limit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *))completion {
-    [self ask:^(LWEpisodeStore *store) { return [store episodesSince:date limit:limit]; } then:completion];
+    [self askForEpisodes:^(LWEpisodeStore *store) { return [store episodesSince:date limit:limit]; } then:completion];
 }
 
 - (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *))completion {
-    [self ask:^(LWEpisodeStore *store) { return [store episodeWithNumber:number]; } then:completion];
+    [self ask:^(LWEpisodeStore *store) { return [store episodeWithNumber:number]; } then:^(LWEpisode *episode) {
+        if (episode) [self refreshListeningOf:episode];
+        completion(episode);
+    }];
 }
 
 - (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *))completion {
@@ -547,7 +561,7 @@ static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
 }
 
 - (void)loadStartedEpisodesWithLimit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *))completion {
-    [self ask:^(LWEpisodeStore *store) { return [store startedEpisodesWithLimit:limit]; } then:completion];
+    [self askForEpisodes:^(LWEpisodeStore *store) { return [store startedEpisodesWithLimit:limit]; } then:completion];
 }
 
 - (void)notePosition:(NSTimeInterval)position length:(NSTimeInterval)length ofEpisode:(LWEpisode *)episode {
@@ -557,9 +571,11 @@ static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
     LWEpisode *noted = LWEpisode.new;
     noted.number = episode.number;
     noted.podcastID = episode.podcastID;
+    noted.guid = episode.guid;
     noted.duration = episode.duration;
     noted.position = episode.position;
     noted.heard = episode.isHeard;
+    _noted[@(noted.number)] = noted;
     NSDate *now = NSDate.date;
     dispatch_async(_queue, ^{
         [self->_store keepListeningOf:noted at:now];
@@ -570,10 +586,16 @@ static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidNoteListeningNotification object:self userInfo:@{LWPodcastLibraryEpisodeKey: noted}];
 }
 
+- (void)refreshListeningOf:(LWEpisode *)episode {
+    LWEpisode *noted = _noted[@(episode.number)];
+    // A database that was made anew gives its numbers again.
+    if ([noted.guid isEqualToString:episode.guid]) [episode takeListeningOf:noted];
+}
+
 - (void)finishStoring { dispatch_sync(_queue, ^{}); }
 
 - (void)findEpisodes:(NSString *)text limit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *))completion {
-    [self ask:^(LWEpisodeStore *store) { return [store episodesMatching:text limit:limit]; } then:completion];
+    [self askForEpisodes:^(LWEpisodeStore *store) { return [store episodesMatching:text limit:limit]; } then:completion];
 }
 
 @end

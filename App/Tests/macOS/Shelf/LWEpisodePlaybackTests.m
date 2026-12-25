@@ -107,6 +107,77 @@
     XCTAssertTrue(episode.isHeard);
 }
 
+/// Asks for an episode whose file has not told its length yet.
+- (LWEpisode *)ask:(int64_t)number feedLength:(NSTimeInterval)length {
+    let episode = LWQuietEpisode(number);
+    episode.duration = length;
+    [self.player playEpisode:episode];
+    self.player.lastEpisodeStream.measured = 0;
+    return episode;
+}
+
+- (void)testAChapterBehindATooShortLengthOfTheFeedNeitherEndsTheEpisodeNorCountsAsHeard {
+    let episode = [self ask:1 feedLength:100];
+    [self.player jumpTo:400];
+    XCTAssertEqual(self.player.position, 400);
+    XCTAssertEqual(self.library.noted.count, 0);
+    [self.player pause];
+    [self.player togglePlayback];
+    XCTAssertEqual(self.player.position, 400, @"it does not begin again");
+    XCTAssertFalse(episode.isHeard);
+
+    self.player.lastEpisodeStream.measured = 1000;
+    [self.player.lastEpisodeStream arrive];
+    [self.player pause];
+    XCTAssertEqual(episode.position, 400);
+    XCTAssertEqual(episode.duration, 1000);
+    XCTAssertFalse(episode.isHeard);
+}
+
+- (void)testAJumpBeforeALostConnectionIsNotForgotten {
+    let episode = [self ask:1 feedLength:100];
+    [self.player jumpTo:400];
+    [self.player.lastEpisodeStream breakOff];
+    XCTAssertEqual(self.player.position, 400);
+    [self.player resume];
+    XCTAssertEqual(self.player.lastEpisodeStream.place, 400);
+    XCTAssertFalse(episode.isHeard);
+}
+
+- (void)testAGuessedLengthLimitsNothingAndMakesNothingHeard {
+    let episode = [self ask:1 feedLength:300];
+    self.player.lastEpisodeStream.guessed = 155;
+    [self.player.lastEpisodeStream arrive];
+    XCTAssertEqual(self.player.length, 300, @"the feed knows better");
+    [self.player jumpTo:298];
+    [self.player pause];
+    XCTAssertEqual(episode.position, 298);
+    XCTAssertEqual(episode.duration, 300);
+    XCTAssertFalse(episode.isHeard);
+    self.player.lastEpisodeStream.measured = 300;
+    [self.player.lastEpisodeStream finish];
+    XCTAssertTrue(episode.isHeard, @"its end was reached");
+
+    let silent = [self ask:2 feedLength:0];
+    self.player.lastEpisodeStream.guessed = 155;
+    [self.player.lastEpisodeStream arrive];
+    XCTAssertEqual(self.player.length, 155);
+    self.player.lastEpisodeStream.place = 154;
+    [self.player pause];
+    XCTAssertEqual(silent.position, 154);
+    XCTAssertEqual(silent.duration, 0);
+    XCTAssertFalse(silent.isHeard);
+}
+
+- (void)testAGuessThatTheFeedConfirmsCounts {
+    let episode = [self ask:1 feedLength:1000];
+    self.player.lastEpisodeStream.guessed = 1003;
+    [self.player.lastEpisodeStream arrive];
+    self.player.lastEpisodeStream.place = 990;
+    [self.player pause];
+    XCTAssertTrue(episode.isHeard);
+}
+
 - (void)testALostConnectionGoesOnWhereItBroke {
     let episode = [self play:1 from:0];
     self.player.lastEpisodeStream.place = 222;

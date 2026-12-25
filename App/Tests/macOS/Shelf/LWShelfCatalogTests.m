@@ -9,6 +9,7 @@
 #import "LWPrivateInterfaces.h"
 #import "LWAccountPage.h"
 #import "LWAirPlaySpeakerSearch.h"
+#import "LWBookEpisodes.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
 @import LWBooks;
@@ -622,6 +623,63 @@
     }];
     [self.library notePosition:20 length:0 ofEpisode:episode];
     [self waitForExpectationsWithTimeout:5 handler:nil];
+}
+
+/// The list, the sheet, Today and the player each hold an episode of their own. All of them have to begin at the one stored place.
+- (void)testAnEpisodeGoesOnAtItsStoredPlaceWhereverItIsStarted {
+    [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@""];
+    let player = LWQuietPlayer.new;
+    player.library = self.library;
+    let source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:player library:self.library defaults:self.defaults];
+    [self settle];
+    LWShelfPodcast *podcast = nil;
+    for (LWShelfPodcast *known in source.podcasts) if ([known.name isEqualToString:@"Nachtlicht"]) podcast = known;
+    let book = [[LWBookEpisodes alloc] initWithPodcast:podcast source:source];
+    [self waitUntil:^BOOL { return book.page.episodes.count == 1; }];
+    let number = book.page.episodes.firstObject.number;
+    book.open = number;
+    [self waitUntil:^BOOL { return book.sheet.episode != nil; }];
+    __block LWEpisode *today = nil;
+    [source loadNewEpisodes:^(NSArray<LWEpisode *> *episodes) { today = episodes.firstObject; }];
+    [self waitUntil:^BOOL { return today != nil; }];
+    XCTAssertNotEqual(book.sheet.episode, book.page.episodes.firstObject);
+
+    LWEpisode *(^stored)(void) = ^LWEpisode *{
+        [self.library finishStoring];
+        __block LWEpisode *found = nil;
+        [self.library loadEpisode:number completion:^(LWEpisode *episode) { found = episode; }];
+        [self waitUntil:^BOOL { return found != nil; }];
+        return found;
+    };
+    __block NSTimeInterval place = 0;
+    // Each way starts it, listens on for a while and then plays something else.
+    NSArray<dispatch_block_t> *ways = @[
+        ^{ XCTAssertTrue([book.page playChosen]); },
+        ^{ book.sheet.listen(book.sheet.episode); },
+        ^{ [source toggleEpisode:today]; },
+        ^{ [player playEpisode:book.page.episodes.firstObject]; },
+        ^{ book.sheet.listen(book.sheet.episode); }
+    ];
+    for (NSUInteger i = 0; i < ways.count; i++) {
+        ways[i]();
+        XCTAssertEqual(player.position, place, @"way %lu", i);
+        [player.lastEpisodeStream arrive];
+        XCTAssertEqual(stored().position, place, @"way %lu overwrites nothing", i);
+        place += 150;
+        player.lastEpisodeStream.place = place;
+        [player playEpisode:LWQuietEpisode(999)];
+        XCTAssertEqual(stored().position, place, @"way %lu", i);
+        XCTAssertEqual(book.sheet.episode.position, place, @"way %lu", i);
+        XCTAssertEqual(book.sheet.episode.duration, 1000);
+    }
+
+    book.sheet.playFrom(book.sheet.episode, 400);
+    XCTAssertEqual(player.position, 400);
+    [player.lastEpisodeStream finish];
+    XCTAssertTrue(stored().isHeard);
+    XCTAssertTrue(book.sheet.episode.isHeard);
+    XCTAssertEqual(book.sheet.episode.position, 0);
+    [player stop];
 }
 
 - (void)testAPodcastThatIsLiveAsWellIsThereOnlyOnce {

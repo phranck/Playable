@@ -19,6 +19,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called for a link. Without it the browser opens it.
 @property (nonatomic, copy, nullable) void (^openLink)(NSURL *address);
 
+/// Whether all of the text is there. The end of a long one follows within moments, so that it holds nobody up.
+@property (nonatomic, readonly, getter=isWhole) BOOL whole;
+
+/// Called whenever more of a long text has been added at its end.
+@property (nonatomic, copy, nullable) dispatch_block_t didGrow;
+
 /**
  Shows a text.
 
@@ -34,7 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
  Breaks the lines for a width.
 
  @param width The width in points.
- @return The height the text needs, or 0 without any.
+ @return The height of what is there so far, or 0 without any text.
  */
 - (CGFloat)heightForWidth:(CGFloat)width;
 
