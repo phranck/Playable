@@ -83,6 +83,10 @@ static const CGFloat kYearsWidth = 54, kYearHeight = 28, kYearRight = 6;
     NSString *all = [[NSString stringWithFormat:NSLocalizedString(@"All %@", @"Filter of the episodes, with their number"), count] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     let filters = [[LWChoiceControl alloc] initWithName:NSLocalizedString(@"Show", @"VoiceOver name of the filters of the episodes")
                                                 options:@[all, NSLocalizedString(@"Unheard", @"Filter of the episodes"), NSLocalizedString(@"Started", @"Filter of the episodes")]];
+    filters.hints = @[
+        NSLocalizedString(@"Every episode of this podcast", @"Tooltip of a filter"), NSLocalizedString(@"Only episodes you have not heard yet", @"Tooltip of a filter"),
+        NSLocalizedString(@"Only episodes you have started", @"Tooltip of a filter")
+    ];
     filters.underlined = YES;
     filters.chosenIndex = self.filter;
     @weakify(self);

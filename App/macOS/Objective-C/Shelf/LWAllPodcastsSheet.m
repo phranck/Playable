@@ -29,6 +29,10 @@ static const CGFloat kTopInset = 8;
     _choice = [[LWChoiceControl alloc] initWithName:NSLocalizedString(@"Show", @"What the filters above the covers do, for VoiceOver") options:@[
         NSLocalizedString(@"All", @"Filter above the covers"), NSLocalizedString(@"Live", @"State of a podcast"), NSLocalizedString(@"In Shelf", @"Button on a front")
     ]];
+    _choice.hints = @[
+        NSLocalizedString(@"Every podcast you subscribed to", @"Tooltip of a filter"), NSLocalizedString(@"Only podcasts that are live now", @"Tooltip of a filter"),
+        NSLocalizedString(@"Only podcasts that stand in your shelf", @"Tooltip of a filter")
+    ];
     _choice.chosenIndex = filter;
     _choice.underlined = YES;
     [self addSubview:_choice];

@@ -52,6 +52,7 @@
 
     let title = self.podcast.isSubscribed ? NSLocalizedString(@"Subscribed", @"Button on a front") : NSLocalizedString(@"Subscribe", @"Button on a front");
     if (![_subscribe.title isEqualToString:title]) _subscribe.title = title;
+    _subscribe.toolTip = [LWShelfWords actionOfSubscriptionTo:self.podcast];
     _subscribe.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", title, self.podcast.name];
 }
 

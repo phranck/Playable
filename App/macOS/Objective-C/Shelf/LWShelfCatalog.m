@@ -111,6 +111,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
     }
+    [center addObserver:self selector:@selector(reload) name:LWUserSessionRecoveredNotification object:nil];
     [center addObserver:self selector:@selector(subscriptionWasRefused:) name:LWChannelSubscriptionRefusedNotification object:nil];
     return self;
 }

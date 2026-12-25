@@ -31,6 +31,14 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSString *)stateOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
 /**
+ What the button that subscribes does next.
+
+ @param podcast The podcast.
+ @return Subscribing or unsubscribing, for its tooltip.
+ */
++ (NSString *)actionOfSubscriptionTo:(LWShelfPodcast *)podcast;
+
+/**
  The broadcast of a podcast and how many hear it.
 
  @param podcast The podcast.

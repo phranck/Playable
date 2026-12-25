@@ -378,6 +378,11 @@
     XCTAssertNil([self.source valueForKey:@"retry"]);
 }
 
+- (void)testARecoveredSessionLoadsAgain {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
+    XCTAssertEqual(self.catalog.refreshes, 1);
+}
+
 - (void)testALostConnectionIsToldAndItsReturnLoadsAgain {
     [self publish:@"a" state:@"offline"];
     self.changes = 0;

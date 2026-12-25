@@ -545,3 +545,39 @@
 
 /* Shelf: VoiceOver value of the analyzer in the player */
 "From the Middle" = "Von der Mitte";
+
+/* Shelf: button in the search field */
+"Clear search" = "Suche löschen";
+
+/* Shelf: tooltip of the button that subscribes */
+"Subscribe to this podcast" = "Diesen Podcast abonnieren";
+
+/* Shelf: tooltip of the button that subscribes */
+"Unsubscribe from this podcast" = "Diesen Podcast abbestellen";
+
+/* Shelf: tooltip of a filter in My Podcasts */
+"Every podcast you subscribed to" = "Alle Podcasts, die du abonniert hast";
+
+/* Shelf: tooltip of a filter in My Podcasts */
+"Only podcasts that are live now" = "Nur Podcasts, die gerade live sind";
+
+/* Shelf: tooltip of a filter in My Podcasts */
+"Only podcasts that stand in your shelf" = "Nur Podcasts, die in deinem Regal stehen";
+
+/* Shelf: tooltip of an order in Browse */
+"Whoever was live last comes first" = "Wer zuletzt live war, steht oben";
+
+/* Shelf: tooltip of an order in Browse */
+"From A to Z" = "Von A bis Z";
+
+/* Shelf: tooltip of an order in Browse */
+"Whoever has the most subscribers comes first" = "Wer die meisten Abonnenten hat, steht oben";
+
+/* Shelf: tooltip of a filter of the episodes */
+"Every episode of this podcast" = "Alle Folgen dieses Podcasts";
+
+/* Shelf: tooltip of a filter of the episodes */
+"Only episodes you have not heard yet" = "Nur Folgen, die du noch nicht gehört hast";
+
+/* Shelf: tooltip of a filter of the episodes */
+"Only episodes you have started" = "Nur Folgen, die du angefangen hast";

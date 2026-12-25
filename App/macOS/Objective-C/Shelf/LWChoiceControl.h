@@ -41,6 +41,9 @@ FOUNDATION_EXPORT const CGFloat LWChoiceReach;
 /// A sign for each word, which an underlined choice shows instead. The words remain for VoiceOver and below the resting pointer.
 @property (nonatomic, copy, nullable) NSArray<NSImage *> *icons;
 
+/// What choosing each word does, told below the resting pointer. A sign without one tells its word.
+@property (nonatomic, copy, nullable) NSArray<NSString *> *hints;
+
 /// The index of the chosen word, or `NSNotFound`. Setting it calls nothing.
 @property (nonatomic) NSInteger chosenIndex;
 

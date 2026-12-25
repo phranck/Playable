@@ -496,6 +496,43 @@
     XCTAssertEqualObjects(self.stage.shelf.state.openBook.name, @"Wrint");
 }
 
+- (void)testTheSearchIsClearedWithAButton {
+    [self openWithSubscriptions:3 others:3 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    // A hidden button is part of the test, and the stage only finds what is seen.
+    NSButton *button = [sheet.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) { return [view isKindOfClass:NSButton.class]; }]].firstObject;
+    XCTAssertEqualObjects(button.accessibilityLabel, NSLocalizedString(@"Clear search", nil));
+    XCTAssertTrue(button.isHidden, @"There is nothing to clear");
+
+    [self.stage press:@"p" modifiers:0];
+    XCTAssertEqualObjects(sheet.field.stringValue, @"p");
+    XCTAssertFalse(button.isHidden);
+    XCTAssertTrue(NSContainsRect(sheet.bounds, button.frame));
+    XCTAssertLessThanOrEqual(NSMaxX(sheet.field.frame), NSMinX(button.frame), @"No letter runs below it");
+
+    [button performClick:nil];
+    XCTAssertEqualObjects(sheet.field.stringValue, @"");
+    XCTAssertTrue(button.isHidden);
+    XCTAssertEqual([self.stage viewsOfClass:LWPodcastTile.class in:sheet].count, 0);
+    [self.stage press:@"w" modifiers:0];
+    XCTAssertEqualObjects(sheet.field.stringValue, @"w", @"The caret stayed in the field");
+}
+
+- (void)testSubscribingAndFilteringAreExplainedBelowTheRestingPointer {
+    [self openWithSubscriptions:3 others:3 page:LWShelfPageBrowse];
+    for (LWPodcastRow *row in [self.stage viewsOfClass:LWPodcastRow.class in:self.stage.sheet]) {
+        let action = row.podcast.isSubscribed ? NSLocalizedString(@"Unsubscribe from this podcast", nil) : NSLocalizedString(@"Subscribe to this podcast", nil);
+        XCTAssertEqualObjects(row.subscribe.toolTip, action);
+    }
+    for (NSNumber *page in @[@(LWShelfPageBrowse), @(LWShelfPageAllPodcasts)]) {
+        if (self.stage.shelf.state.openPage != page.integerValue) [self.stage.shelf togglePage:page.integerValue];
+        [self.stage wait:0.3];
+        for (LWChoiceControl *choice in [self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet]) {
+            for (NSView *pill in choice.subviews) XCTAssertGreaterThan(pill.toolTip.length, 0, @"%@", pill.accessibilityLabel);
+        }
+    }
+}
+
 - (void)testSpaceAndShortcutsDoNotSearch {
     [self openWithSubscriptions:3 others:0 page:LWShelfPageNone];
     [self.stage press:@"x" modifiers:NSEventModifierFlagControl];

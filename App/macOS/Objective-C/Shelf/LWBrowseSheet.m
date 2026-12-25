@@ -42,6 +42,10 @@ static NSImage *LWViewSign(NSString *name) {
         NSLocalizedString(@"Last active", @"Order of the podcasts"), NSLocalizedString(@"By name", @"Order of the podcasts"),
         NSLocalizedString(@"Most followed", @"Order of the podcasts")
     ]];
+    _choice.hints = @[
+        NSLocalizedString(@"Whoever was live last comes first", @"Tooltip of an order"), NSLocalizedString(@"From A to Z", @"Tooltip of an order"),
+        NSLocalizedString(@"Whoever has the most subscribers comes first", @"Tooltip of an order")
+    ];
     _choice.chosenIndex = order;
     _choice.underlined = YES;
     [self addSubview:_choice];

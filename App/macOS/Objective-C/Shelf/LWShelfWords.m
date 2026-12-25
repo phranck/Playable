@@ -64,6 +64,11 @@
     return [NSString stringWithFormat:NSLocalizedString(@"Last active %@", @"Fact about a podcast"), [distance localizedStringForDate:last relativeToDate:now]];
 }
 
++ (NSString *)actionOfSubscriptionTo:(LWShelfPodcast *)podcast {
+    return podcast.isSubscribed ? NSLocalizedString(@"Unsubscribe from this podcast", @"Grid item overlay symbol")
+                                : NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol");
+}
+
 + (NSString *)broadcastOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
     if (podcast.broadcast == LWShelfBroadcastNone) return nil;
 
