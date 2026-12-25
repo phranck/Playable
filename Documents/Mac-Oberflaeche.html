@@ -397,7 +397,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Rahmen</h3>
 <table><tbody>
 <tr><th>System</th><td>macOS 26 oder neuer</td></tr>
-<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei Spracherkennung, Trennung der Stimmen, Apple Intelligence, Übersetzung, Siri und dem Kauf der Vollversion.</td></tr>
+<tr><th>Sprache im Code</th><td>Objective-C mit AppKit und Core Animation. Swift gibt es nur dort, wo Apple nichts anderes anbietet, also bei Spracherkennung, Trennung der Stimmen, Apple Intelligence, Übersetzung, Siri und dem Kauf der Vollversion. Die Bücher zeichnet ein <a href="#buchzeichner">gemeinsamer Teil in C</a>, den auch die Webseite benutzt.</td></tr>
 <tr><th>Bedienelemente</th><td>Alle selbst gezeichnet, keine Standardbuttons, keine Werkzeugleiste, kein Seitenbereich</td></tr>
 <tr><th>Texte</th><td>Deutsch und Englisch, sofort umschaltbar, während die Wiedergabe weiterläuft</td></tr>
 <tr><th>Umfang</th><td>Ausgelegt auf 37 Abos wie heute, geprüft mit 50 und mit 200. Ein geteiltes Regal zeigt 80 Podcasts in zwei Reihen.</td></tr>
@@ -604,7 +604,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><th>Rund</th><td>SF Rounded, Avenir Next, Arial Rounded</td></tr>
 <tr><th>Schreibmaschine</th><td>SF Mono, American Typewriter, Courier New</td></tr>
 </tbody></table>
-<p>Alle sind auf Mac, iPhone und iPad vorhanden, Playable liefert keine mit. Fehlt eine auf einem anderen Gerät, zeigt die Webseite dort eine ähnliche.</p>
+<p>Die Tabelle nennt die Schriften aus dem Entwurf, sie gibt es nur auf Apple-Geräten. Damit Bücher überall gleich aussehen, ersetzt sie der Buchzeichner durch frei lizenzierte, die App und Webseite mitliefern. Fest stehen Playfair Display und Figtree, die übrigen folgen mit ihren Einbänden.</p>
 <h3>Rücken</h3>
 <table><tbody>
 <tr><th>Wölbung</th><td>Leicht. Am linken Rand 30 % Schwarz, bei 34 % der Breite am hellsten mit 13 % Weiß, am rechten Rand wieder 30 % Schwarz. Oben und unten 6 hoch 18 % Schwarz.</td></tr>
@@ -621,6 +621,33 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Bild und großer Buchstabe weichen Titel und Buttons aus. Nur „Titelschild“, „Bauchbinde“, „Umschlagbild“ und „Punkte“ legen Schrift absichtlich über das Bild.</li>
 </ol>
 <p>Das geschieht einmal, bevor sich das Buch bewegt.</p>
+<h3>Lange Beschreibungen</h3>
+<p>Auf dem Deckel sind viereinhalb Zeilen zu sehen. Ist der Text länger, lässt er sich schieben und läuft an beiden Enden auf 14 weich aus, solange dort noch etwas kommt. Titel, Bild und Buttons bleiben stehen.</p>
+</section>
+<section id="buchzeichner" data-i="layout">
+<h2>Buchzeichner</h2>
+<p>Bücher und ihre Bewegung entstehen an einer einzigen Stelle. App und Webseite zeigen deshalb dasselbe Buch, nicht zwei ähnliche.</p>
+<h3>Wer macht was</h3>
+<table><thead><tr><th>Teil</th><th>Aufgabe</th></tr></thead><tbody>
+<tr><th>Gemeinsam, in C</th><td>Einband aus der Kennung, Rücken und Deckel als fertige Bilder, der ganze Text der Beschreibung als eigenes Bild, Bahn beim Herausziehen, Maße für den Zeiger, Farben und Plätze der Buttons</td></tr>
+<tr><th>App</th><td>Übersetzt den Teil direkt, ohne JavaScript. Core Animation bewegt die fertigen Bilder.</td></tr>
+<tr><th>Webseite</th><td>Bekommt denselben Teil als WebAssembly, dazu ein kleines Stück JavaScript. Der Browser bewegt die fertigen Bilder.</td></tr>
+</tbody></table>
+<h3>Bedienung</h3>
+<ul>
+<li>Was man sieht, wird nie ausgetauscht. In der App legen sich erst über das stehende Buch durchsichtige Flächen für Zeiger, Klick, Scrollen und VoiceOver.</li>
+<li>Der Schwung beim Scrollen kommt vom System, in der App wie im Browser.</li>
+<li><kbd>Esc</kbd>, das Kreuz, ein Klick daneben oder auf die Lücke stellt das Buch zurück. Ein Klick auf das Buch selbst tut nichts.</li>
+<li>Mitten in der Bewegung kehrt das Buch genau dort um, wo es gerade ist. Ein Klick auf ein anderes Buch tauscht beide.</li>
+<li>In Safari liegt ein stehendes Buch flach, weil Safari in gedrehten Flächen nicht scrollt. Zu sehen ist davon nichts.</li>
+</ul>
+<h3>Im Versuch gemessen</h3>
+<table><thead><tr><th>Was</th><th>App</th><th>Browser</th></tr></thead><tbody>
+<tr><td>Einen Rücken zeichnen</td><td>rund 2 ms</td><td>rund 5 ms</td></tr>
+<tr><td>Einen Deckel zeichnen</td><td>12 bis 17 ms</td><td>24 bis 33 ms</td></tr>
+<tr><td>Größe</td><td>0,4 MB</td><td>54 KB und 64 KB Schriften</td></tr>
+</tbody></table>
+<p>Der Versuch umfasst drei Einbände. Ihre Bilder sind in App und Browser Punkt für Punkt gleich, und die Bewegung läuft in der App, in Safari, Chrome und Firefox flüssig. Die Deckel zeichnet die App später im Hintergrund.</p>
 </section>
 
 <section id="bewegung" data-i="motion">
@@ -640,7 +667,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Profil öffnet sich</td><td>0,4 s</td><td>Höhe wächst</td></tr>
 <tr><td>Player wird groß</td><td>0,6 s</td><td>Kleiner Player blendet in 0,25 s aus, großer nach 0,1 s in 0,4 s ein. Das Cover wächst von seinem alten Platz an den neuen.</td></tr>
 <tr><td>Seite des Players</td><td>0,6 s</td><td>Inhalt blendet nach 0,15 s in 0,45 s ein</td></tr>
-<tr><td>Zeiger auf einem Buch</td><td>0,16 s</td><td>Oben und unten zusammen 1,35 % höher, die Breite bleibt. Auf beide Nachbarn fällt ein weicher Schatten, links 15, rechts 17 breit.</td></tr>
+<tr><td>Zeiger auf einem Buch</td><td>0,16 s</td><td>Oben und unten zusammen 2,8 % höher, die Breite bleibt. Auf den rechten Nachbarn fällt ein weicher Schatten, 22 breit.</td></tr>
 <tr><td>Zeiger auf einem Themenrücken</td><td>0,2 s</td><td>Helligkeit plus 8 %</td></tr>
 <tr><td>Cover unter dem Zeiger</td><td>0,18 s</td><td>6 % größer mit Schatten</td></tr>
 <tr><td>Kürzel erscheinen</td><td>0,25 s</td><td>Von halber Größe mit leichtem Überschwingen, Punkte 0,2 / 1,4 / 0,4 / 1</td></tr>
@@ -877,7 +904,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <h3>Technik</h3>
 <table><tbody>
 <tr><th>Seite</th><td>Eine einfache Webseite ohne eigenen Server und ohne Zähler. Sie liest das Regal aus der öffentlichen iCloud-Datenbank von Playable.</td></tr>
-<tr><th>Einbände</th><td>Dieselben Regeln und Werte wie in der App, aus einer gemeinsamen Datei</td></tr>
+<tr><th>Einbände</th><td>Vom selben <a href="#buchzeichner">Buchzeichner</a> wie in der App</td></tr>
 <tr><th>Wer live ist</th><td>Aus den Meldungen, die Playable für Ankündigungen ohnehin in iCloud ablegt</td></tr>
 <tr><th>Herz im Browser</th><td>Lesen geht ohne Anmeldung. Für ein Herz verlangt iCloud eine Anmeldung mit dem Apple-Konto, sonst ließe sich nicht verhindern, dass jemand mehrfach zählt. Beim ersten Klick öffnet sich Apples Fenster.</td></tr>
 <tr><th>Regal melden</th><td>Öffnet eine vorbereitete Mail an uns, damit es ohne Konto geht</td></tr>
@@ -1446,9 +1473,8 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <table><thead><tr><th>Neuer Baustein</th><th>Aufgabe</th></tr></thead><tbody>
 <tr><td><code>LWShelfView</code></td><td>Verteilt die Breite, bewegt alle Rücken in einem Zug, hält genau einen offen</td></tr>
 <tr><td><code>LWSpineView</code></td><td>Ein Rücken: Name, Zusatz, Fuß, Button, Zeiger, VoiceOver</td></tr>
-<tr><td><code>LWBookBinding</code></td><td>Einband und alle Maße aus der Kennung. Rein rechnerisch, mit festen Prüfbeispielen, die auch die Webseite bestehen muss.</td></tr>
-<tr><td><code>LWBookSpineView</code></td><td>Zeichnet den Rücken eines Buchs einmal als Bild</td></tr>
-<tr><td><code>LWBookView</code></td><td>Das herausgezogene Buch: Rücken und Deckel als ein Körper, Bahn, Blätter</td></tr>
+<tr><td><a href="#buchzeichner">Buchzeichner</a>, in C</td><td>Einband und alle Maße aus der Kennung, fertige Bilder und die Bahn. Mit festen Prüfbildern für alle 20 Einbände, die App und Webseite gleich bestehen müssen.</td></tr>
+<tr><td><code>LWBookView</code></td><td>Das herausgezogene Buch: Zeigt und bewegt die Bilder des Buchzeichners, nimmt Zeiger, Klick und Scrollen an, dazu die Blätter</td></tr>
 <tr><td><code>LWSharedShelf</code></td><td>Teilen, Adresse, Herzen, Besuch und Melden über iCloud</td></tr>
 <tr><td><code>LWShelfState</code></td><td>Was offen ist, samt Weg zurück mit <kbd>Esc</kbd>. Rein rechnerisch und ohne Fenster prüfbar.</td></tr>
 <tr><td><code>LWShelfLayout</code></td><td>Breiten aus Fenster, Zustand und Anteilen. Ebenfalls ohne Fenster prüfbar.</td></tr>
@@ -1557,7 +1583,6 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <ul>
 <li>Farbe der Wand im Browser: Salbei, Nebelblau, Gipsrosa oder Sand</li>
 <li>Darf auch das Regal in der App zwei Reihen bekommen? Bis dahin bleibt es bei 20 Büchern in einer.</li>
-<li>Tempo beim Herausziehen eines Buchs, im Entwurf 0,82 Sekunden</li>
 </ul>
 <h3>Vor der Veröffentlichung</h3>
 <ul>
@@ -1574,11 +1599,12 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <li>Qualität und Dauer der Zusammenfassungen, Kapitel und Antworten auf Deutsch, auf einem Mac mit M1 und einem neueren</li>
 <li>Berechnete Farben für alle 37 Cover</li>
 <li>Langes Drücken auf der Webseite am iPhone, dort darf kein Menü erscheinen</li>
-<li>Flüssigkeit beim Herausziehen und Verschieben mit 20 Büchern in AppKit</li>
+<li>Flüssigkeit beim Verschieben mit 20 Büchern in AppKit</li>
+<li>Freie Schriften und Prüfbilder für die übrigen 17 Einbände</li>
 <li>Die vier Zielwerte aus „Aufbau im Code“</li>
 </ul>
 </section>
-<footer>Playable, Bauplan für den Mac. Stand 24. Dezember 2026<a href="#ueberblick">Nach oben ↑</a></footer>
+<footer>Playable, Bauplan für den Mac. Stand 25. Dezember 2026<a href="#ueberblick">Nach oben ↑</a></footer>
 </main>
 </div>
 <dialog id="finder" aria-label="Im Bauplan suchen">
