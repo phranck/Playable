@@ -5,8 +5,8 @@
 
 #import "LWShelfPlayerFace.h"
 #import "LWEpisode.h"
-#import "LWLiveBars.h"
 #import "LWPillButton.h"
+#import "LWPlayerAnalyzer.h"
 #import "LWPlayerBand.h"
 #import "LWShelfLayout.h"
 #import "LWShelfLettering.h"
@@ -16,7 +16,6 @@
 #import "Macros.h"
 
 const CGFloat LWSmallCoverEdge = 76;
-const CGFloat LWLargeControlsHeight = 326;
 
 static const CGFloat kButtonEdge = 64;
 /// How far beside the band a click still counts.
@@ -25,6 +24,10 @@ static const CGFloat kBandReach = 8;
 static const CGFloat kSkipButton = 44, kSkipSign = 30, kSkipGap = 8;
 static const CGFloat kSmallMargin = 14, kSmallBandGap = 16, kSmallTextMargin = 3;
 static const CGFloat kLargeMargin = 34, kGreatestCover = 452;
+/// The room for the controls below the large cover and their margins, without the analyzer.
+static const CGFloat kControlsHeight = 326;
+/// The analyzer, the room above it and the little that is left between its bars and the band.
+static const CGFloat kAnalyzerHeight = 48, kAnalyzerTop = 18, kAnalyzerBottom = 4;
 static const CGFloat kRowTop = 24, kRowGap = 18, kBandTop = 22, kBandBottom = 8, kPagesTop = 24, kPagesGap = 6;
 /// The weight 720 of San Francisco.
 static const NSFontWeight kTitleWeight = 0.43;
@@ -183,7 +186,6 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 // MARK: -
 
 @implementation LWLargePlayer {
-    LWLiveBars *_bars;
     NSTextField *_title;
 }
 
@@ -197,8 +199,6 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
     self.cover.accessibilityLabel = NSLocalizedString(@"Close player", @"VoiceOver label of the cover in the player");
     _showsBars = YES;
-    _bars = LWLiveBars.layer;
-    [self.layer addSublayer:_bars];
     _title = Label([NSFont systemFontOfSize:27 weight:kTitleWeight], 2);
     [self addSubview:_title positioned:NSWindowBelow relativeTo:_live];
     let note = [NSFont monospacedDigitSystemFontOfSize:13.5 weight:NSFontWeightMedium];
@@ -211,15 +211,19 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     _rightNote.alignment = NSTextAlignmentRight;
     [self addSubview:_rightNote];
 
+    // Where both can be pressed, the band wins.
+    _analyzer = LWPlayerAnalyzer.new;
+    [self addSubview:_analyzer positioned:NSWindowBelow relativeTo:self.band];
+
     @weakify(self);
     _backButton = [[LWPillButton alloc] initWithTitle:@"" height:kSkipButton];
     _backButton.accessibilityLabel = LWShelfPlayerWords.skipBack;
     _backButton.action = ^{ @strongify(self); [self.player skipBack]; };
-    [self addSubview:_backButton positioned:NSWindowBelow relativeTo:self.band];
+    [self addSubview:_backButton positioned:NSWindowBelow relativeTo:_analyzer];
     _aheadButton = [[LWPillButton alloc] initWithTitle:@"" height:kSkipButton];
     _aheadButton.accessibilityLabel = LWShelfPlayerWords.skipAhead;
     _aheadButton.action = ^{ @strongify(self); [self.player skipAhead]; };
-    [self addSubview:_aheadButton positioned:NSWindowBelow relativeTo:self.band];
+    [self addSubview:_aheadButton positioned:NSWindowBelow relativeTo:_analyzer];
     _chaptersButton = [[LWPillButton alloc] initWithTitle:LWShelfPlayerWords.chaptersPage height:LWPillHeightLarge];
     _chaptersButton.action = ^{ @strongify(self); [self.player togglePage:LWShelfPlayerPageChapters]; };
     [self addSubview:_chaptersButton];
@@ -239,7 +243,7 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
         button.fillColor = NSColor.clearColor;
         button.letteringColor = ink;
     }
-    _bars.color = ink.CGColor;
+    _analyzer.ink = ink;
     [self colorPages];
 }
 
@@ -271,7 +275,6 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     _backButton.icon = [self iconOf:LWShelfSignSkipBack];
     _aheadButton.icon = [self iconOf:LWShelfSignSkipAhead];
     _chaptersButton.hidden = !self.player.chapters.count;
-    [self hideBars];
     [self colorPages];
 }
 
@@ -286,14 +289,10 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     _rightNote.stringValue = player.episode ? [LWShelfPlayerWords restOfPlayer:player] : isOver ? @"" : [LWShelfPlayerWords textOfListeners:player.listenerCount];
 }
 
-- (void)hideBars { LWShelfAtOnce(^{ self->_bars.hidden = !self.showsBars || self.player.episode || !self.retry.isHidden || !self.player.state.canPlay; }); }
-
-- (BOOL)needsLevels { return self.showsBars && !self.player.episode; }
-
 - (void)setShowsBars:(BOOL)showsBars {
     if (showsBars == _showsBars) return;
     _showsBars = showsBars;
-    [self hideBars];
+    _analyzer.hidden = !showsBars;
     self.needsLayout = YES;
 }
 
@@ -306,12 +305,16 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 - (CGRect)coverPlace {
     if (self.givesCoverPlaceAway) return CGRectZero;
 
-    let width = NSWidth(self.bounds);
-    let edge = MAX(LWSmallCoverEdge, MIN(MIN(kGreatestCover, width - 2 * kLargeMargin), NSHeight(self.bounds) - LWLargeControlsHeight - kLargeMargin));
-    return CGRectMake(round((width - edge) / 2), kLargeMargin, edge, edge);
+    let edge = [self coverEdgeInHeight:NSHeight(self.bounds)];
+    return CGRectMake(round((NSWidth(self.bounds) - edge) / 2), kLargeMargin, edge, edge);
 }
 
-- (void)showLevels:(NSArray<NSNumber *> *)bands { [_bars showLevels:bands]; }
+- (CGFloat)coverEdgeInHeight:(CGFloat)height {
+    return MAX(LWSmallCoverEdge, MIN(kGreatestCover, height - kControlsHeight - (self.bandTop - kBandTop) - kLargeMargin));
+}
+
+/// The room between the row with the title and the band. The analyzer stands in it.
+- (CGFloat)bandTop { return self.showsBars ? kAnalyzerTop + kAnalyzerHeight + kAnalyzerBottom : kBandTop; }
 
 - (void)layout {
     [super layout];
@@ -319,21 +322,21 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     let place = self.coverPlace;
     self.cover.frame = place;
 
-    let bars = LWLiveBars.size;
     let retry = self.retry.intrinsicContentSize.width;
     let left = kLargeMargin + kButtonEdge + kRowGap;
-    let beside = !self.retry.isHidden ? retry : self.player.episode ? 2 * kSkipButton + kSkipGap : self.showsBars ? bars.width : 0;
+    let beside = !self.retry.isHidden ? retry : self.player.episode ? 2 * kSkipButton + kSkipGap : 0;
     // A label begins 2 points before its text.
     let room = right - left - (beside > 0 ? beside + kRowGap : 0) + 4;
     let title = HeightOf(_title, room), status = HeightOf(self.status, room);
     let row = MAX(kButtonEdge, title + 2 + status);
     let notes = ceil(_leftNote.font.ascender - _leftNote.font.descender + _leftNote.font.leading);
-    let below = row + kBandTop + LWPlayerBandThickness + kBandBottom + notes + kPagesTop + LWPillHeightLarge;
+    let below = row + self.bandTop + LWPlayerBandThickness + kBandBottom + notes + kPagesTop + LWPillHeightLarge;
     let top = self.givesCoverPlaceAway ? NSHeight(self.bounds) - kLargeMargin - below : CGRectGetMaxY(place) + kRowTop;
 
     [self layoutRowAt:top + row / 2 title:NSMakeSize(room, title) status:status];
-    let band = top + row + kBandTop;
+    let band = top + row + self.bandTop;
     self.band.frame = NSMakeRect(kLargeMargin, band - kBandReach, width, LWPlayerBandThickness + 2 * kBandReach);
+    _analyzer.frame = NSMakeRect(kLargeMargin, band - kAnalyzerBottom - kAnalyzerHeight, width, kAnalyzerHeight);
     let words = band + LWPlayerBandThickness + kBandBottom;
     [self layoutNotes:NSMakeRect(kLargeMargin - 2, words, width + 4, notes)];
     [self layoutPagesAt:words + notes + kPagesTop];
@@ -351,7 +354,6 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     // The signs, not their round ground, end where the band ends.
     _aheadButton.frame = NSMakeRect(right - kSkipButton + (kSkipButton - kSkipSign) / 2, round(middle - kSkipButton / 2), kSkipButton, kSkipButton);
     _backButton.frame = NSOffsetRect(_aheadButton.frame, -kSkipButton - kSkipGap, 0);
-    LWShelfAtOnce(^{ self->_bars.position = CGPointMake(right - LWLiveBars.size.width / 2, round(middle)); });
 }
 
 /// Each has its own share, so the time that goes on moves nothing.

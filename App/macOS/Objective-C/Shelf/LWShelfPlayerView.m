@@ -5,6 +5,7 @@
 
 #import "LWShelfPlayerView.h"
 #import "LWCoverPalette.h"
+#import "LWPlayerAnalyzer.h"
 #import "LWPlayerTint.h"
 #import "LWPillButton.h"
 #import "LWEpisode.h"
@@ -131,15 +132,22 @@ static uint32_t ValueOf(NSColor *color) {
         [center addObserver:self selector:@selector(watchedDidChange) name:name object:nil];
     }
     [center addObserver:self selector:@selector(watchedDidChange) name:LWDidChangeSpectrumSettingNotification object:nil];
+    [center addObserver:self selector:@selector(styleDidChange) name:LWDidChangeSpectrumStyleNotification object:nil];
     for (NSNotificationName name in @[LWDidChangePlayerTintSettingNotification, NSSystemColorsDidChangeNotification]) {
         [center addObserver:self selector:@selector(paint) name:name object:nil];
     }
     // The shelf hears of it first and already knows the answer.
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(watchedDidChange)
                                                            name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
+    _large.analyzer.action = ^{
+        defaults.spectrumStyle = defaults.spectrumStyle == LWSpectrumStyleFromTheMiddle ? LWSpectrumStyleFromTheFloor : LWSpectrumStyleFromTheMiddle;
+    };
+    [self styleDidChange];
     [self playerDidChange];
     return self;
 }
+
+- (void)styleDidChange { self.large.analyzer.style = self.defaults.spectrumStyle; }
 
 - (void)dealloc {
     [_clock invalidate];
@@ -356,7 +364,7 @@ static uint32_t ValueOf(NSColor *color) {
     var place = self.large.coverPlace;
     if (CGRectIsEmpty(place)) place = _cover.bounds.size.width > 0 ? CGRectMake((kPageWidth - _coverEdge) / 2, 34, _coverEdge, _coverEdge) : CGRectMake(34, 34, kCoverEdge, kCoverEdge);
     if (isSmall) {
-        let edge = MIN(kCoverEdge, MAX(LWSmallCoverEdge, NSHeight(self.bounds) - LWLargeControlsHeight - 34));
+        let edge = [self.large coverEdgeInHeight:NSHeight(self.bounds)];
         place = CGRectMake(self.small.cover.frame.origin.x, 14, edge, edge);
     }
     _coverEdge = place.size.width;
@@ -533,16 +541,22 @@ static uint32_t ValueOf(NSColor *color) {
     let isLarge = self.shownForm > LWShelfPlayerFormSmall;
 
     let hasBars = self.defaults.showsSpectrumAnalyzer;
-    self.large.showsBars = hasBars;
-    let moves = self.large.needsLevels && window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
+    if (hasBars != self.large.showsBars) {
+        self.large.showsBars = hasBars;
+        // The cover takes the room or gives it back.
+        if (window && !self.shelf.prefersNoMotion) LWShelfDissolve(self.layer, LWShelfFadeTime);
+        [self arrange];
+        [self.large layoutSubtreeIfNeeded];
+    }
+    let moves = hasBars && window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
     if (moves && !self.levels) {
         @weakify(self);
-        self.levels = [self.player watchLevels:^(NSArray<NSNumber *> *bands) { @strongify(self); [self.large showLevels:bands]; }];
+        self.levels = [self.player watchLevels:^(NSArray<NSNumber *> *bands) { @strongify(self); [self.large.analyzer showLevels:bands]; }];
     }
     else if (!moves && self.levels) {
         [self.player stopWatchingLevels:self.levels];
         self.levels = nil;
-        [self.large showLevels:nil];
+        [self.large.analyzer showLevels:nil];
     }
 
     let counts = window.isSeen && isPlaying;
