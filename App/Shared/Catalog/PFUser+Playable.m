@@ -42,19 +42,45 @@
 }
 
 - (void)toggleSubscriptionForChannel:(LWChannel *)channel {
-    if (![self isSubscribedToChannel:channel]) {
-        [self applySubscription:YES identifier:channel.leader.channelId];
-    } else {
+    BOOL subscribed = ![self isSubscribedToChannel:channel];
+    NSMutableArray<NSString *> *identifiers = NSMutableArray.new;
+    if (subscribed) [identifiers addObject:channel.leader.channelId];
+    else {
         for (LWChannel *member in channel.members) {
-            if ([self.channelIds containsObject:member.channelId]) [self applySubscription:NO identifier:member.channelId];
+            if ([self.channelIds containsObject:member.channelId]) [identifiers addObject:member.channelId];
         }
     }
+    for (NSString *identifier in identifiers) [self applySubscription:subscribed identifier:identifier];
     // The interface shows the subscription the moment it is toggled, so the save has to keep that
     // promise on a connection that is slow or gone. This one is written to disk and sent when the
     // network allows, including after the app has been quit and opened again, whereas a background
     // save simply fails and leaves the screen saying something the server never heard.
-    [self saveEventually];
+    [[self saveEventually] continueWithBlock:^id(BFTask *task) {
+        if (!task.error) return nil;
+        dispatch_async(dispatch_get_main_queue(), ^{ [self takeBackSubscription:subscribed identifiers:identifiers ofChannel:channel]; });
+        return nil;
+    }];
     [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
+}
+
+/**
+ Undoes a change that will never reach the server. Parse tries again after everything that passes by itself, so an error is final.
+
+ @param subscribed  What was refused.
+ @param identifiers The channel IDs it added or removed.
+ @param channel     The podcast.
+ */
+- (void)takeBackSubscription:(BOOL)subscribed identifiers:(NSArray<NSString *> *)identifiers ofChannel:(LWChannel *)channel {
+    // A later choice of the listener stands, and its own answer decides about it.
+    if ([self isSubscribedToChannel:channel] != subscribed) return;
+
+    // Parse keeps the refused change below everything that follows, so only the opposite change hides it.
+    for (NSString *identifier in identifiers) [self applySubscription:!subscribed identifier:identifier];
+    // Within one save Parse cannot join an addition with a removal. This one keeps the next choice in a save of its own.
+    [self saveEventually];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
+    [center postNotificationName:LWChannelSubscriptionRefusedNotification object:channel];
 }
 
 - (NSURL *)avatarURLWithPixels:(NSUInteger)pixels {

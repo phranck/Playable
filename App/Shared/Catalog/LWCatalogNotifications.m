@@ -6,6 +6,7 @@ NSSTRING_CONSTANT(LWCatalogDidRegroupNotification);
 NSSTRING_CONSTANT(LWUserUpdatedNotification);
 NSSTRING_CONSTANT(LWPushNotificationChannelStateUpdated);
 NSSTRING_CONSTANT(LWChannelSubscriptionUpdatedNotification);
+NSSTRING_CONSTANT(LWChannelSubscriptionRefusedNotification);
 NSSTRING_CONSTANT(LWChannelFollowerCountUpdatedNotification);
 NSSTRING_CONSTANT(LWPushNotificationChannelListenerCountUpdated);
 NSSTRING_CONSTANT(LWLogInSuccessNotification);

@@ -10,6 +10,7 @@
 #import "LWShelfLayout.h"
 #import "LWShelfMenu.h"
 #import "LWShelfMotion.h"
+#import "LWShelfNotice.h"
 #import "LWShelfPictures.h"
 #import "LWShelfTag.h"
 #import "LWShelfWindow.h"
@@ -40,7 +41,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     /// Each book that is pulled out lies above the one before.
     LWShelfLevelOut,
     LWShelfLevelPlayer = 100000,
-    LWShelfLevelTag
+    LWShelfLevelTag,
+    LWShelfLevelNotice
 };
 
 @interface LWShelfView ()
@@ -69,6 +71,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic) NSUInteger booksPulledOut;
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *minute;
+@property (nonatomic, weak, nullable) LWShelfNotice *notice;
 @end
 
 /// Whether two keys name the same cover, also where nobody knows either.
@@ -126,6 +129,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         @strongify(self);
         [self sourceDidChange];
     };
+    source.didRefuse = ^(NSString *text) { @strongify(self); [self tell:text]; };
 
     let center = NSNotificationCenter.defaultCenter;
     for (NSNotificationName name in @[NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification]) {
@@ -199,6 +203,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self.state updatePodcasts:self.source.podcasts];
     [self loadMissingCovers];
     [self arrangeAnimated:YES];
+}
+
+/// Tells for a few seconds what did not happen. A newer sentence takes the place of the last one.
+- (void)tell:(NSString *)text {
+    [self.notice removeFromSuperview];
+    let notice = [LWShelfNotice showText:text in:self withoutMotion:self.prefersNoMotion];
+    notice.layer.zPosition = LWShelfLevelNotice;
+    self.notice = notice;
 }
 
 /// Carries out something that opens nothing. Podcasts whose broadcast ended may leave with it.

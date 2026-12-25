@@ -59,7 +59,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     BOOL _isUpdateDue, _isDisconnected;
 }
 
-@synthesize didChange;
+@synthesize didChange, didRefuse;
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog users:(LWUserManager *)users player:(LWPlayer *)player
                        defaults:(NSUserDefaults *)defaults {
@@ -82,6 +82,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
     }
+    [center addObserver:self selector:@selector(subscriptionWasRefused:) name:LWChannelSubscriptionRefusedNotification object:nil];
     return self;
 }
 
@@ -141,10 +142,10 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     return isOffline ? LWShelfSupplyOffline : LWShelfSupplyUnreachable;
 }
 
-- (void)reload { [_catalog refreshWithCompletion:nil]; }
 /// Whether the server cannot be asked right now.
 - (BOOL)isCutOff { return self.supply == LWShelfSupplyOffline || self.supply == LWShelfSupplyUnreachable; }
 
+- (void)reload { [_catalog refreshWithCompletion:nil]; }
 
 - (void)planRetry {
     let isMissing = self.isCutOff;
@@ -186,10 +187,10 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     let pins = [NSSet setWithArray:[_defaults stringArrayForKey:kPinsKey] ?: @[]];
     let listener = _users.currentUser;
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
-
     // Whoever was live before the connection broke may not be any more. Only what is heard is certain.
     let isKnown = !self.isCutOff;
     let listeningID = self.listeningID;
+
     for (NSNumber *section in @[@(LWChannelSectionLive), @(LWChannelSectionOffline)]) {
         for (LWChannel *channel in sections[section]) {
             let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
@@ -248,6 +249,16 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
     [_toggledIDs addObject:identifier];
     [_users.currentUser toggleSubscriptionForChannel:channel];
+}
+
+/// The change is taken back already, so the listener's list says what was not possible.
+- (void)subscriptionWasRefused:(NSNotification *)note {
+    LWChannel *channel = note.object;
+    if (!self.didRefuse || !channel) return;
+
+    let format = [_users.currentUser isSubscribedToChannel:channel] ? NSLocalizedString(@"“%@” could not be unsubscribed from.", @"Notice, name of a podcast")
+                                                                   : NSLocalizedString(@"“%@” could not be subscribed to.", @"Notice, name of a podcast");
+    self.didRefuse([NSString stringWithFormat:format, channel.podcastTitle]);
 }
 
 - (void)togglePin:(NSString *)identifier {

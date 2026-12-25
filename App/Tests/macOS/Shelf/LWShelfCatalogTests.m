@@ -156,6 +156,39 @@
 
 // MARK: - Podcasts
 
+- (void)testWithoutAServerNothingClaimsToBeLive {
+    [self publish:@"a" state:@"live"];
+    [self.source connectionDidChange:NO];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
+
+    self.player.currentChannel = self.catalog.live.firstObject;
+    self.player.status = LWPlayerStatusPlaying;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive, @"It is heard");
+
+    self.player.status = LWPlayerStatusPaused;
+    [self failWithCode:NSURLErrorCannotConnectToHost];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
+    self.catalog.failure = nil;
+    [self.source connectionDidChange:YES];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive);
+}
+
+- (void)testARefusedSubscriptionIsNamed {
+    [self publish:@"a" state:@"offline"];
+    let texts = [NSMutableArray<NSString *> new];
+    self.source.didRefuse = ^(NSString *text) { [texts addObject:text]; };
+    LWChannel *channel = self.catalog.offline.firstObject;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionRefusedNotification object:channel];
+    self.users.listener.followed = @[@"a"];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionRefusedNotification object:channel];
+    XCTAssertEqualObjects(texts, (@[[NSString stringWithFormat:NSLocalizedString(@"“%@” could not be subscribed to.", nil), @"Evening Talk"],
+                                    [NSString stringWithFormat:NSLocalizedString(@"“%@” could not be unsubscribed from.", nil), @"Evening Talk"]]));
+}
+
 - (void)testAPodcastBringsItsTextsAndItsSubscription {
     self.users.listener.followed = @[@"a"];
     [self publish:@"a" state:@"offline"];

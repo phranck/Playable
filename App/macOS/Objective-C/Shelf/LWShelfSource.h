@@ -49,6 +49,9 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 /// Called after `podcasts`, `listeningID` or `supply` changed.
 @property (nonatomic, copy, nullable) dispatch_block_t didChange;
 
+/// Called with a sentence for the listener after something they asked for was refused and taken back.
+@property (nonatomic, copy, nullable) void (^didRefuse)(NSString *text);
+
 /**
  Delivers the cover of a podcast.
 
