@@ -17,7 +17,8 @@ static const CGFloat kOrderTop = 88, kListTop = 128;
     LWPodcastGrid *_list;
     /// What was sorted last. Whoever is new since then follows at the end.
     NSArray<NSString *> *_sorted;
-    BOOL _wasReady;
+    /// Whether a list of a server that answered was shown. From then on only the listener moves the rows.
+    BOOL _isSettled;
 }
 
 - (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source order:(LWShelfOrder)order {
@@ -59,7 +60,7 @@ static const CGFloat kOrderTop = 88, kListTop = 128;
 - (void)refresh {
     let podcasts = self.source.podcasts;
     let isReady = self.source.supply == LWShelfSupplyReady;
-    if (!_sorted.count || (isReady && !_wasReady)) _list.podcasts = [LWShelfLists podcasts:podcasts orderedBy:self.order];
+    if (!_sorted.count || (isReady && !_isSettled)) _list.podcasts = [LWShelfLists podcasts:podcasts orderedBy:self.order];
     else {
         let known = [NSMutableDictionary<NSString *, LWShelfPodcast *> dictionaryWithCapacity:podcasts.count];
         for (LWShelfPodcast *podcast in podcasts) known[podcast.identifier] = podcast;
@@ -73,7 +74,7 @@ static const CGFloat kOrderTop = 88, kListTop = 128;
         [list addObjectsFromArray:[LWShelfLists podcasts:known.allValues orderedBy:self.order]];
         _list.podcasts = list;
     }
-    _wasReady = isReady;
+    _isSettled |= isReady && podcasts.count;
     _sorted = [_list.podcasts valueForKey:@"identifier"];
     _choice.hidden = _list.hidden = !podcasts.count;
     [self place];

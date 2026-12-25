@@ -246,6 +246,25 @@
     XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 3);
 }
 
+- (void)testTheRowsStayInPlaceAfterAReconnect {
+    [self openWithSubscriptions:3 others:9 page:LWShelfPageBrowse];
+    let before = [self identifiersOf:LWPodcastRow.class];
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    self.stage.example.supply = LWShelfSupplyReady;
+    let latest = self.stage.example.podcasts.lastObject;
+    latest.lastActivity = NSDate.date;
+    [self.stage.example announceChange];
+    XCTAssertEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+
+    // Opening the page anew sorts anew.
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage wait:0.3];
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage wait:0.3];
+    XCTAssertNotEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+}
+
 - (void)testASearchOverThousandsAnswersInTime {
     [self openWithSubscriptions:30 others:2970 page:LWShelfPageSearch];
     let start = CFAbsoluteTimeGetCurrent();
