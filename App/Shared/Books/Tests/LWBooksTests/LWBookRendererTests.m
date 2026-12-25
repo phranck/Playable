@@ -61,9 +61,13 @@ static LWBook *Book(int binding) {
 }
 
 - (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size {
+    return [self frontOf:book size:size titles:@[@[@"Listen", @"Pause"], @[@"Subscribe", @"Subscribed"]] filled:0];
+}
+
+- (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size titles:(NSArray<NSArray<NSString *> *> *)titles filled:(NSUInteger)filled {
     XCTestExpectation *painted = [self expectationWithDescription:@"front"];
     __block LWBookFront *result = nil;
-    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:2 buttonTitles:@[@[@"Listen", @"Pause"], @[@"Subscribe", @"Subscribed"]]
+    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:2 buttonTitles:titles filled:filled
                                          completion:^(LWBookFront *front) { result = front; [painted fulfill]; }];
     [self waitForExpectations:@[painted] timeout:10];
     return result;
@@ -123,9 +127,26 @@ static NSData *Pixels(id image) {
 
 - (void)testAFrontTellsWhetherItsButtonsFit {
     XCTAssertTrue([self frontOf:Book(8)].buttonsFit);
-    LWBookFront *small = [self frontOf:Book(8) size:CGSizeMake(180, 250)];
+    LWBookFront *small = [self frontOf:Book(8) size:CGSizeMake(110, 250)];
     XCTAssertFalse(small.buttonsFit);
     XCTAssertEqual(small.buttons.count, 2);
+}
+
+- (void)testButtonsWithoutRoomInTheirRowGoIntoTheNextOne {
+    NSMutableArray<NSArray<NSString *> *> *titles = [NSMutableArray array];
+    for (int digit = 4; digit <= 9; digit++) [titles addObject:@[[NSString stringWithFormat:@"No. %d", digit], @"No. 0"]];
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBookFront *front = [self frontOf:Book(binding) size:kFront titles:titles filled:2];
+        XCTAssertTrue(front.buttonsFit, @"binding %d", binding);
+        const book_rect room = front.layout.actions;
+        XCTAssertGreaterThan(CGRectGetMinY(front.buttons.lastObject.frame), CGRectGetMaxY(front.buttons.firstObject.frame), @"binding %d", binding);
+        for (NSUInteger index = 0; index < front.buttons.count; index++) {
+            LWBookButton *button = front.buttons[index];
+            XCTAssertEqual(button.isFilled, index == 2);
+            XCTAssertTrue(CGRectContainsRect(CGRectMake(room.x - 0.5, room.y - 0.5, room.w + 1, room.h + 1), button.frame), @"binding %d", binding);
+            for (NSUInteger i = 0; i < index; i++) XCTAssertFalse(CGRectIntersectsRect(front.buttons[i].frame, button.frame));
+        }
+    }
 }
 
 - (void)testTheRendererKeepsItsOwnCopyOfABook {

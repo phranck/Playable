@@ -642,6 +642,9 @@
 /* Shelf: button on a front of a podcast that is kept in the shelf */
 "In Shelf" = "Im Regal";
 
+/* Shelf: button on a front that opens the choice between the keyboard shortcuts from Command-4 to Command-9 */
+"Choose a digit" = "Ziffer wählen";
+
 /* Shelf: entry in the menu of a spine */
 "Listen" = "Hören";
 

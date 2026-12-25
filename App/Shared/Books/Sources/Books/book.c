@@ -204,6 +204,15 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
     return true;
 }
 
+/** Moves a row of buttons that starts at 0 to its place in the room. */
+static void place_row(const book_layout *layout, book_button *buttons, int count, float width) {
+    const float rest = layout->actions.w - width;
+    const float start = roundf(layout->actions.x + (layout->centered > 0.0F ? fmaxf(0.0F, rest / 2.0F) : 0.0F));
+    for (int i = 0; i < count; i++) {
+        buttons[i].box.x += start;
+    }
+}
+
 book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons) {
     const lettering l = {book_asset_font(BOOK_BUTTON_FONT), BOOK_BUTTON_TEXT, 0.0F};
     if (l.face == NULL) {
@@ -212,6 +221,9 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
     // Whole points keep every host from rounding in its own way. Rounding down lifts the lettering to its optical middle.
     const float baseline = floorf((BOOK_BUTTON_HEIGHT + book_text_capital(&l)) / 2.0F);
     float x = 0.0F;
+    float y = 0.0F;
+    float widest = 0.0F;
+    int first = 0;
     for (int i = 0; i < count; i++) {
         float w[2];
         for (int k = 0; k < 2; k++) {
@@ -219,19 +231,22 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
             w[k] = book_text_width(&l, name, strlen(name));
         }
         const float width = ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING;
-        buttons[i].box = (book_rect){x, roundf(layout->actions.y), width, BOOK_BUTTON_HEIGHT};
+        if (i > first && x + width > layout->actions.w) {
+            place_row(layout, &buttons[first], i - first, x - BUTTON_GAP);
+            first = i;
+            x = 0.0F;
+            y += BOOK_BUTTON_HEIGHT + BUTTON_GAP;
+        }
+        buttons[i].box = (book_rect){x, roundf(layout->actions.y) + y, width, BOOK_BUTTON_HEIGHT};
         buttons[i].baseline = baseline;
         for (int k = 0; k < 2; k++) {
             buttons[i].text_x[k] = roundf(width - w[k]) / 2.0F;
         }
+        widest = fmaxf(widest, x + width);
         x += width + BUTTON_GAP;
     }
-    const float rest = layout->actions.w - (x - BUTTON_GAP);
-    const float start = roundf(layout->actions.x + (layout->centered > 0.0F ? fmaxf(0.0F, rest / 2.0F) : 0.0F));
-    for (int i = 0; i < count; i++) {
-        buttons[i].box.x += start;
-    }
-    return rest >= 0.0F && layout->actions.h >= BOOK_BUTTON_HEIGHT ? BOOK_ROW_FITS : BOOK_ROW_TOO_LARGE;
+    place_row(layout, &buttons[first], count - first, x - BUTTON_GAP);
+    return widest <= layout->actions.w && y + BOOK_BUTTON_HEIGHT <= layout->actions.h ? BOOK_ROW_FITS : BOOK_ROW_TOO_LARGE;
 }
 
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {

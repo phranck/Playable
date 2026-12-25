@@ -195,6 +195,103 @@
     XCTAssertEqual(self.stage.window.firstResponder, self.stage.booksOutside.firstObject.heading);
 }
 
+// MARK: - The digit of a podcast
+
+- (NSArray<NSString *> *)buttons {
+    let book = self.stage.booksOutside.lastObject;
+    return book.isStanding ? [[book.hotspots valueForKey:@"accessibilityLabel"] subarrayWithRange:NSMakeRange(0, book.hotspots.count - 1)] : @[];
+}
+
+- (BOOL)waitForButtons:(NSArray<NSString *> *)titles { return [self waitFor:^BOOL{ return [self.buttons isEqualToArray:titles]; }]; }
+
+/// Opens a podcast without a broadcast that is kept in the shelf.
+- (NSArray<NSString *> *)openPinnedWithDigit:(NSUInteger)digit {
+    if (digit) self.stage.example.digits[@(digit)] = @"p4";
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.pinned = YES; }];
+    [self press:@"p4"];
+    NSString *name = digit ? [NSString stringWithFormat:@"⌘%lu", digit] : NSLocalizedString(@"Choose a digit", nil);
+    return @[NSLocalizedString(@"Subscribed", nil), NSLocalizedString(@"In Shelf", nil), name];
+}
+
+static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6", @"⌘7", @"⌘8", @"⌘9"]; }
+
+- (void)testAPodcastInTheShelfShowsItsDigitAndOffersTheOthers {
+    let titles = [self openPinnedWithDigit:5];
+    XCTAssertTrue([self waitForButtons:titles]);
+    let book = self.stage.booksOutside.lastObject;
+    self.stage.example.digits[@7] = @"p2";
+    [book.hotspots[2] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+    XCTAssertEqualObjects(book.hotspots[3].accessibilityHelp, self.stage.example.podcasts[2].name);
+    XCTAssertNil(book.hotspots[2].accessibilityHelp);
+    XCTAssertEqualObjects(self.stage.example.requests, @[]);
+
+    [book.hotspots[3] accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.example.requests, @[@"digit 7 p4"]);
+    XCTAssertTrue([self waitForButtons:titles]);
+}
+
+- (void)testTheDigitItHasLeavesEverythingAsItIs {
+    let titles = [self openPinnedWithDigit:4];
+    XCTAssertTrue([self waitForButtons:titles]);
+    [self.stage.booksOutside.lastObject.hotspots[2] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+    [self.stage.booksOutside.lastObject.hotspots[0] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:titles]);
+    XCTAssertEqualObjects(self.stage.example.requests, @[]);
+}
+
+- (void)testEscapeClosesTheChoiceBeforeTheBook {
+    let titles = [self openPinnedWithDigit:4];
+    XCTAssertTrue([self waitForButtons:titles]);
+    [self.stage.booksOutside.lastObject.hotspots[2] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+    [self pressEscape];
+    XCTAssertTrue([self waitForButtons:titles]);
+    [self pressEscape];
+    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+}
+
+- (void)testTheChoiceEndsWithItsBook {
+    let titles = [self openPinnedWithDigit:4];
+    XCTAssertTrue([self waitForButtons:titles]);
+    [self.stage.booksOutside.lastObject.hotspots[2] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+    [self.stage.booksOutside.lastObject.hotspots.lastObject accessibilityPerformPress];
+    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    [self press:@"p4"];
+    XCTAssertTrue([self waitForButtons:titles]);
+
+    [self.stage.booksOutside.lastObject.hotspots[2] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+    [self press:@"p5"];
+    XCTAssertTrue([self waitForButtons:(@[NSLocalizedString(@"Subscribed", nil), NSLocalizedString(@"Put in Shelf", nil)])]);
+    [self press:@"p4"];
+    XCTAssertTrue([self waitForButtons:titles]);
+}
+
+- (void)testTheFocusFollowsTheChoiceOfADigit {
+    let titles = [self openPinnedWithDigit:6];
+    XCTAssertTrue([self waitForButtons:titles]);
+    let book = self.stage.booksOutside.lastObject;
+    [self.stage.window makeFirstResponder:book.hotspots[2]];
+    [self.stage press:@" " modifiers:0];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+    XCTAssertEqual(self.stage.window.firstResponder, book.hotspots[2]);
+    [self.stage.window makeFirstResponder:book.hotspots[5]];
+    [self.stage press:@"\r" modifiers:0];
+    XCTAssertEqualObjects(self.stage.example.requests, @[@"digit 9 p4"]);
+    XCTAssertTrue([self waitForButtons:titles]);
+    XCTAssertEqual(self.stage.window.firstResponder, book.hotspots[2]);
+}
+
+- (void)testAPodcastBeyondTheSixthCanStillGetADigit {
+    let titles = [self openPinnedWithDigit:0];
+    XCTAssertTrue([self waitForButtons:titles]);
+    [self.stage.booksOutside.lastObject.hotspots[2] accessibilityPerformPress];
+    XCTAssertTrue([self waitForButtons:AllDigits()]);
+}
+
 - (void)testOpeningASheetPutsTheBookBack {
     [self press:@"p4"];
     XCTAssertTrue([self waitForStanding]);

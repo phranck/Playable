@@ -50,6 +50,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWBookButton : NSObject
 /// Place on the front in points, measured from the top left corner.
 @property (nonatomic, readonly) CGRect frame;
+/// Whether it stands out from the others.
+@property (nonatomic, readonly, getter=isFilled) BOOL filled;
 /// Lettering before and after pressing, each as large as the button.
 @property (nonatomic, readonly) NSArray *labels;
 /// The same two titles as text, for VoiceOver.
@@ -88,12 +90,14 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param book The book.
 /// @param size Size in points.
 /// @param scale Pixels per point.
-/// @param titles Two titles per button, before and after pressing.
+/// @param titles Two titles per button, before and after pressing. Buttons without room in the row go into the next one.
+/// @param filled The index of the button that stands out, or `NSNotFound`.
 /// @param completion Receives the front on the main thread, or `nil` for an impossible size.
 - (void)paintFrontOfBook:(LWBook *)book
                     size:(CGSize)size
                    scale:(CGFloat)scale
             buttonTitles:(NSArray<NSArray<NSString *> *> *)titles
+                  filled:(NSUInteger)filled
               completion:(void (^)(LWBookFront *_Nullable front))completion;
 @end
 

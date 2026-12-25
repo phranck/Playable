@@ -7,6 +7,7 @@
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
 #import "LWCoverPalette.h"
+#import "LWShelfDigits.h"
 #import "LWShelfLayout.h"
 #import "LWShelfMenu.h"
 #import "LWShelfMotion.h"
@@ -69,11 +70,18 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 /// The painted front of the open podcast until its book takes it over, and what it shows.
 @property (nonatomic, strong, nullable) LWBookFront *front;
 @property (nonatomic, copy, nullable) NSString *frontLook, *askedFrontLook;
+/// What the buttons of the front do, each an `LWFrontButton`, and those of the front that is asked for.
+@property (nonatomic, copy) NSArray<NSNumber *> *frontButtons, *askedFrontButtons;
+/// The podcast whose front offers all digits in place of its buttons.
+@property (nonatomic, copy, nullable) NSString *choosingID;
 @property (nonatomic) NSUInteger booksPulledOut;
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *minute;
 @property (nonatomic, weak, nullable) LWShelfNotice *notice;
 @end
+
+/// The buttons on a front. From `LWShelfFirstDigit` on, the digit itself is the button.
+typedef NS_ENUM(NSUInteger, LWFrontButton) { LWFrontButtonListen, LWFrontButtonSubscribe, LWFrontButtonPin, LWFrontButtonDigit };
 
 /// Whether two keys name the same cover, also where nobody knows either.
 static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { return one == other || [one isEqualToString:other]; }
@@ -203,10 +211,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self arrangeAnimated:YES];
 }
 
-- (void)close { [self closeOneLevel]; }
+- (void)close {
+    self.choosingID = nil;
+    [self closeOneLevel];
+}
 
 - (BOOL)closeOneLevel {
-    if (![self.state closeOneLevel]) return NO;
+    if (self.choosesDigit) self.choosingID = nil;
+    else if (![self.state closeOneLevel]) return NO;
 
     [self arrangeAnimated:YES];
     return YES;
@@ -703,12 +715,31 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     return index == NSNotFound ? last : [self.arrangement frontOfBookAtIndex:index];
 }
 
-/// The titles of the buttons on a front, each before and after pressing. The first one is filled.
-- (NSArray<NSArray<NSString *> *> *)titlesForPodcast:(LWShelfPodcast *)podcast {
-    let titles = @[@[NSLocalizedString(@"Subscribe", @"Button on a front"), NSLocalizedString(@"Subscribed", @"Button on a front")],
-                   @[NSLocalizedString(@"Put in Shelf", @"Button on a front"), NSLocalizedString(@"In Shelf", @"Button on a front")]];
-    if (!LWShelfBroadcastIsAudible(podcast.broadcast)) return titles;
-    return [@[@[NSLocalizedString(@"Listen live", @"Button on a front"), NSLocalizedString(@"Pause", @"Button on a front")]] arrayByAddingObjectsFromArray:titles];
+- (BOOL)choosesDigit { return self.choosingID && self.state.openBook.isPinned && [self.choosingID isEqualToString:self.state.openBook.identifier]; }
+
+- (NSArray<NSNumber *> *)buttonsForPodcast:(LWShelfPodcast *)podcast {
+    let buttons = [NSMutableArray<NSNumber *> new];
+    if (self.choosesDigit) {
+        for (NSUInteger digit = LWShelfFirstDigit; digit <= LWShelfLastDigit; digit++) [buttons addObject:@(digit)];
+        return buttons;
+    }
+    if (LWShelfBroadcastIsAudible(podcast.broadcast)) [buttons addObject:@(LWFrontButtonListen)];
+    [buttons addObjectsFromArray:@[@(LWFrontButtonSubscribe), @(LWFrontButtonPin)]];
+    if (podcast.isPinned) [buttons addObject:@(LWFrontButtonDigit)];
+    return buttons;
+}
+
+/// The titles of a button on a front, before and after pressing.
+- (NSArray<NSString *> *)titlesOfButton:(NSUInteger)button digit:(NSUInteger)digit {
+    switch (button) {
+        case LWFrontButtonListen: return @[NSLocalizedString(@"Listen live", @"Button on a front"), NSLocalizedString(@"Pause", @"Button on a front")];
+        case LWFrontButtonSubscribe: return @[NSLocalizedString(@"Subscribe", @"Button on a front"), NSLocalizedString(@"Subscribed", @"Button on a front")];
+        case LWFrontButtonPin: return @[NSLocalizedString(@"Put in Shelf", @"Button on a front"), NSLocalizedString(@"In Shelf", @"Button on a front")];
+        default: break;
+    }
+    let number = button == LWFrontButtonDigit ? digit : button;
+    NSString *title = number ? [NSString stringWithFormat:@"⌘%lu", number] : @"⌘…";
+    return @[title, title];
 }
 
 /**
@@ -724,21 +755,29 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (index == NSNotFound || scale <= 0) {
         self.front = nil;
         self.askedFrontLook = nil;
+        self.choosingID = nil;
         return NO;
     }
+    if (!self.choosesDigit) self.choosingID = nil;
+    let digit = [self.source digitOfPodcast:podcast.identifier];
+    let buttons = [self buttonsForPodcast:podcast];
     let size = [self.arrangement frontOfBookAtIndex:index].size;
     LWBook *book = [self.books[podcast.identifier].book copy];
     book.title = podcast.name;
     book.text = podcast.text;
-    let look = [NSString stringWithFormat:@"%@|%@|%@|%d|%x|%x|%p|%g|%g|%g", podcast.identifier, podcast.name, podcast.text,
-                LWShelfBroadcastIsAudible(podcast.broadcast), book.groundColor, book.inkColor, book.cover, size.width, size.height, scale];
+    let look = [NSString stringWithFormat:@"%@|%@|%@|%@|%lu|%x|%x|%p|%g|%g|%g", podcast.identifier, podcast.name, podcast.text,
+                [buttons componentsJoinedByString:@" "], digit, book.groundColor, book.inkColor, book.cover, size.width, size.height, scale];
     let isShown = self.outside[podcast.identifier] && [look isEqualToString:self.frontLook];
     if (isShown || (self.front && [look isEqualToString:self.askedFrontLook])) return NO;
 
     self.front = nil;
     self.askedFrontLook = look;
+    self.askedFrontButtons = buttons;
+    let titles = [NSMutableArray<NSArray<NSString *> *> new];
+    for (NSNumber *button in buttons) [titles addObject:[self titlesOfButton:button.unsignedIntegerValue digit:digit]];
+    let filled = self.choosesDigit ? [buttons indexOfObject:@(digit)] : 0;
     @weakify(self);
-    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:scale buttonTitles:[self titlesForPodcast:podcast] completion:^(LWBookFront *front) {
+    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:scale buttonTitles:titles filled:filled completion:^(LWBookFront *front) {
         @strongify(self);
         if ([look isEqualToString:self.askedFrontLook]) self.front = front;
         done();
@@ -747,8 +786,25 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)giveFrontTo:(LWBookView *)book {
+    let focused = [book.hotspots indexOfObjectIdenticalTo:(LWShelfHotspot *)self.window.firstResponder];
+    let button = focused < self.frontButtons.count ? self.frontButtons[focused] : nil;
     [book showFront:self.front place:[self placeOfFront:book.spine.podcast.identifier]];
+    [self frontWasTaken];
+    if (!button || !book.isStanding) return;
+
+    // Between a digit and the choice of one, the focus goes to the button that took the place of the other.
+    let digit = @([self.source digitOfPodcast:book.spine.podcast.identifier]);
+    for (NSNumber *next in @[button, self.choosesDigit ? digit : @(LWFrontButtonDigit), @(LWShelfFirstDigit)]) {
+        let index = [self.frontButtons indexOfObject:next];
+        if (index == NSNotFound) continue;
+        [self focus:book.hotspots[index]];
+        return;
+    }
+}
+
+- (void)frontWasTaken {
     self.frontLook = self.askedFrontLook;
+    self.frontButtons = self.askedFrontButtons;
     self.front = nil;
 }
 
@@ -769,8 +825,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     var book = self.outside[open];
     if (!book && self.front) {
         book = [[LWBookView alloc] initWithSpine:self.books[open] front:self.front place:[self placeOfFront:open]];
-        self.frontLook = self.askedFrontLook;
-        self.front = nil;
+        [self frontWasTaken];
         self.outside[open] = book;
         [self operate:book identifier:open];
         [self addSubview:book];
@@ -793,13 +848,18 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     book.putBack = ^{ @strongify(self); [self close]; };
     book.press = ^(NSUInteger index) {
         @strongify(self);
-        // Without a broadcast the button to listen is missing.
-        let isAudible = LWShelfBroadcastIsAudible(self.state.openBook.broadcast);
-        let button = isAudible ? index : index + 1;
+        if (index >= self.frontButtons.count) return;
+        let button = self.frontButtons[index].unsignedIntegerValue;
         [self request:^{
-            if (button == 0) [self.source toggleListening:identifier];
-            else if (button == 1) [self.source toggleSubscription:identifier];
-            else [self.source togglePin:identifier];
+            switch (button) {
+                case LWFrontButtonListen: [self.source toggleListening:identifier]; break;
+                case LWFrontButtonSubscribe: [self.source toggleSubscription:identifier]; break;
+                case LWFrontButtonPin: [self.source togglePin:identifier]; break;
+                case LWFrontButtonDigit: self.choosingID = identifier; break;
+                default:
+                    self.choosingID = nil;
+                    if (button != [self.source digitOfPodcast:identifier]) [self.source giveDigit:button toPodcast:identifier];
+            }
         }];
     };
     book.didArrive = ^(BOOL isOut) {
@@ -867,11 +927,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     let book = openBook ? self.outside[openBook.identifier] : nil;
     if (book) {
         let pressed = NSMutableIndexSet.new;
-        let first = LWShelfBroadcastIsAudible(openBook.broadcast) ? 1U : 0U;
-        if (first && [openBook.identifier isEqualToString:listeningID]) [pressed addIndex:0];
-        if (openBook.isSubscribed) [pressed addIndex:first];
-        if (openBook.isPinned) [pressed addIndex:first + 1];
+        [self.frontButtons enumerateObjectsUsingBlock:^(NSNumber *button, NSUInteger index, BOOL *stop) {
+            let kind = button.unsignedIntegerValue;
+            if ((kind == LWFrontButtonListen && [openBook.identifier isEqualToString:listeningID]) || (kind == LWFrontButtonSubscribe && openBook.isSubscribed)
+                || (kind == LWFrontButtonPin && openBook.isPinned)) [pressed addIndex:index];
+        }];
         if (![pressed isEqualToIndexSet:book.pressed]) book.pressed = pressed;
+        [self describeDigitsOf:book];
     }
 
     let watches = isAwake && listeningID && self.books[listeningID];
@@ -887,6 +949,27 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [self.source stopWatchingLevels:self.levels];
         self.levels = nil;
     }
+}
+
+/// Tells who has a digit, and what the button without one is for.
+- (void)describeDigitsOf:(LWBookView *)book {
+    if (book.hotspots.count <= self.frontButtons.count) return;
+
+    [self.frontButtons enumerateObjectsUsingBlock:^(NSNumber *button, NSUInteger index, BOOL *stop) {
+        let digit = button.unsignedIntegerValue;
+        if (digit < LWFrontButtonDigit) return;
+        let hotspot = book.hotspots[index];
+        NSString *choose = NSLocalizedString(@"Choose a digit", @"Button on a front, for the shortcut of the podcast");
+        if (digit == LWFrontButtonDigit) {
+            if ([self.source digitOfPodcast:book.spine.podcast.identifier] == 0) hotspot.accessibilityLabel = choose;
+            hotspot.toolTip = hotspot.accessibilityHelp = choose;
+            return;
+        }
+        let owner = [self.source podcastAtDigit:digit];
+        NSString *name = nil;
+        for (LWShelfPodcast *podcast in owner ? self.source.podcasts : @[]) if ([podcast.identifier isEqualToString:owner]) name = podcast.name;
+        hotspot.toolTip = hotspot.accessibilityHelp = name;
+    }];
 }
 
 /// Waits for the next moment in which the length of a broadcast reads differently.
