@@ -128,4 +128,61 @@ static NSData *Pixels(id image) {
     [self waitForExpectations:@[painted] timeout:10];
 }
 
+/// Test vectors from the documentation of the Podcasting 2.0 namespace, tag guid.
+- (void)testAPodcastWithoutAPermanentIDGetsTheOneOfItsAddress {
+    NSDictionary<NSString *, NSString *> *expected = @{
+        @"podnews.net/rss": @"9b024349-ccf0-5f69-a609-6b82873eab3c",
+        @"https://podnews.net/rss/": @"9b024349-ccf0-5f69-a609-6b82873eab3c",
+        @"https://mp3s.nashownotes.com/pc20rss.xml": @"917393e3-1b1e-5cef-ace4-edaa54e1f810",
+    };
+    [expected enumerateKeysAndObjectsUsingBlock:^(NSString *address, NSString *identifier, __unused BOOL *stop) {
+        char result[BOOK_ID_BYTES];
+        XCTAssertTrue(book_permanent_id(address.UTF8String, result));
+        XCTAssertEqualObjects(@(result), identifier);
+    }];
+}
+
+- (void)testAnAddressWithoutContentHasNoPermanentID {
+    char result[BOOK_ID_BYTES];
+    XCTAssertFalse(book_permanent_id(NULL, result));
+    XCTAssertFalse(book_permanent_id("", result));
+    XCTAssertFalse(book_permanent_id("https://///", result));
+}
+
+- (void)testAnAddressMayHaveAnyLength {
+    // 16 bytes of the namespace and the address fill the last block of the hash in every possible way
+    NSMutableSet *seen = [NSMutableSet set];
+    for (NSUInteger length = 1; length <= 130; length++) {
+        char result[BOOK_ID_BYTES];
+        XCTAssertTrue(book_permanent_id([@"" stringByPaddingToLength:length withString:@"a" startingAtIndex:0].UTF8String, result));
+        XCTAssertNotNil([[NSUUID alloc] initWithUUIDString:@(result)]);
+        [seen addObject:@(result)];
+    }
+    XCTAssertEqual(seen.count, 130);
+}
+
+/// Two missing characters would look the same: like the box of the font or like nothing.
+- (void)testEveryScriptHasLetteringOfItsOwn {
+    NSArray<NSArray<NSString *> *> *pairs = @[
+        @[@"ÄÖÜ", @"äöü"], @[@"ß", @"ẞ"], @[@"œ", @"æ"], @[@"ç", @"ş"], @[@"ğ", @"ı"], @[@"İ", @"Ş"], @[@"ñ", @"ń"], @[@"¿", @"¡"],
+        @[@"ł", @"ø"], @[@"ř", @"ž"], @[@"ő", @"ű"], @[@"ơ", @"ế"], @[@"Ω", @"λ"], @[@"Ж", @"д"], @[@"中", @"国"], @[@"播", @"客"],
+        @[@"あ", @"ア"], @[@"한", @"글"], @[@"„", @"“"], @[@"’", @"…"], @[@"€", @"£"],
+    ];
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *book = Book(binding);
+        book.cover = nil;
+        book.title = @"";
+        NSData *blank = Pixels([self spineOf:book size:kSpine]);
+        for (NSArray<NSString *> *pair in pairs) {
+            book.title = pair[0];
+            NSData *first = Pixels([self spineOf:book size:kSpine]);
+            book.title = pair[1];
+            NSData *second = Pixels([self spineOf:book size:kSpine]);
+            XCTAssertNotEqualObjects(first, blank, @"binding %d leaves out %@", binding, pair[0]);
+            XCTAssertNotEqualObjects(second, blank, @"binding %d leaves out %@", binding, pair[1]);
+            XCTAssertNotEqualObjects(first, second, @"binding %d knows neither %@", binding, pair);
+        }
+    }
+}
+
 @end

@@ -10,6 +10,8 @@
 
 /** Upper limit of color stops in one gradient. */
 #define MAX_STOPS 12
+/** Number of elements of an array. */
+#define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 /** Color with alpha, components 0 to 1, not premultiplied. */
 typedef struct {
@@ -47,37 +49,80 @@ color rgb(uint32_t hex, float alpha);
 color dark(int alpha);
 /** White with an alpha of 0 to 255. */
 color light(int alpha);
+/** The same color with another alpha. */
+color faded(color c, float alpha);
+/** Mixture of two opaque colors, share is that of the first one. */
+color mixed(color a, color b, float share);
 
 /** Appends a stop; a position before its predecessor moves up to it. */
 void add_stop(gradient *g, float at, color c);
+/** Appends a stripe of one color with slightly soft edges, so that slanted ones do not look jagged. */
+void add_stripe(gradient *g, float from, float to, color c);
 
 /** Opens a target on foreign memory and clears it. */
 bool target_open(target *t, float w, float h, float scale, uint8_t *pixels);
 /** Releases a target; the pixels stay. */
 void target_close(target *t);
+/** The whole area of a target. */
+book_rect whole(const target *t);
+/** The same rectangle, larger by a distance on all sides. */
+book_rect grown(book_rect r, float by);
 
+/** Turns everything drawn from now on around a point, clockwise. */
+void turn(target *t, float x, float y, float degrees);
+/** Fills the current path. */
+void pour(target *t, color c);
+/** Strokes the current path. */
+void trace(target *t, float width, color c);
 /** Fills a rectangle with one color. */
 void fill(target *t, book_rect r, color c);
+/** Fills a rectangle with rounded corners. */
+void fill_round(target *t, book_rect r, float radius, color c);
 /** Linear gradient over a rectangle; the angle is that of CSS, 0 upwards and 90 to the right. */
 void fill_linear(target *t, book_rect r, float degrees, const gradient *g);
+/** The same from a plain list of stops. */
+void ramp(target *t, book_rect r, float degrees, const stop *s, int n);
 /** Length of the gradient line of fill_linear(), for stops given as a share. */
 float linear_length(book_rect r, float degrees);
-/** Repeating tile with a dot in its center, offset by ox and oy, as an elliptic radial gradient. */
-void fill_dots(target *t, book_rect r, float ox, float oy, float tw, float th, const gradient *g);
-/** Soft shadow of a rectangle turned around its center. The blur is that of CSS. */
-void fill_shadow(target *t, book_rect r, float degrees, float blur, color c);
 
-/** Outlines of a rectangle, drawn inside of it. */
-void frame(target *t, book_rect r, float width, line_style style, color c);
+/** One tile of a repeating pattern of dots. */
+typedef struct {
+    float x, y, w, h;     /**< Place of the first tile inside the rectangle and its size. */
+    float middle;         /**< Height of the dot inside the tile as a share, 0.5 in the middle and 1 at the foot. */
+    bool stretched;       /**< The dot takes the proportions of the tile instead of being round. */
+} tile;
 
-/** Area-averaged copy of an image, cut to cover w by h pixels. NULL when memory runs out. */
-plutovg_surface_t *resized(plutovg_surface_t *image, int w, int h);
+/** Repeats a radial gradient over a rectangle. */
+void fill_tiles(target *t, book_rect r, const tile *k, const gradient *g);
+/** Soft shadow of a rounded rectangle turned around its center. The blur is that of CSS. */
+void fill_shadow(target *t, book_rect r, float radius, float degrees, float blur, color c);
+/** Horizontal line of a thickness, its upper left end at x and y. */
+void rule_line(target *t, float x, float y, float length, float width, line_style style, color c);
+/** Outlines of a rectangle, drawn inside of it. A ridge has no round corners. */
+void frame(target *t, book_rect r, float radius, float width, line_style style, color c);
+
+/** A decoded image together with its reduced copies, which keep painting it small fast. */
+typedef struct picture picture;
+/** Takes over a surface. Returns NULL and releases it when memory runs out or there is none. */
+picture *picture_open(plutovg_surface_t *surface);
+/** Releases a picture. */
+void picture_close(picture *p);
+/** Height of a picture divided by its width. */
+float picture_ratio(const picture *p);
+
 /** Fills the current path of the canvas with an image covering a rectangle, in the canvas coordinates. */
-void fill_image(target *t, plutovg_surface_t *image, book_rect r, float opacity);
-/** Copies an image onto a rectangle; its upper edge runs out over fade points. */
-void place_image(target *t, plutovg_surface_t *image, book_rect r, float opacity, float fade);
+void fill_image(target *t, const picture *image, book_rect r, float opacity);
+/** Copies an image onto a rectangle that may stick out of the target. It is gone at the height clear and complete at full. */
+void place_image(target *t, const picture *image, book_rect r, float opacity, float clear, float full);
+/** Repeats an image over a rectangle; tile is the place and size of one repetition. */
+void fill_texture(target *t, const picture *image, book_rect r, book_rect tile);
 /** Strip of a repeating texture along the upper or lower edge. As a mask it removes what the texture leaves free. */
-void edge_strip(target *t, plutovg_surface_t *image, float offset, float width, float height, bool bottom, bool mask);
+void edge_strip(target *t, const picture *image, float offset, float width, float height, bool bottom, bool mask);
+
+/** Pixel columns or rows whose centers lie between two positions, cut to a limit. */
+void pixel_range(float from, float size, float scale, int limit, int *first, int *last);
+/** Puts a premultiplied color with components of 0 to 255 over a pixel. */
+void blend(uint32_t *d, float r, float g, float b, float a);
 
 /** A loaded font. */
 typedef struct font font;
@@ -85,19 +130,32 @@ typedef struct font font;
 font *font_open(const uint8_t *data, size_t size);
 /** Closes a font. */
 void font_close(font *f);
+/** Names the font that stands in for characters missing in this one, or NULL. */
+void font_link(font *f, const font *next);
+
+/** A font in a size. */
+typedef struct {
+    const font *face;
+    float size, spacing;  /**< Size and additional room between two characters, in points. */
+} lettering;
+
+/** Reads the next character of UTF-8 text; broken bytes count as one replacement character each. */
+int next_char(const char *text, size_t length, size_t *at);
+/** Copies text without the characters that no font has and with single spaces, cut to the room. */
+void text_clean(const font *f, const char *text, char *out, size_t room);
 /** Width of a run of text including kerning and letter spacing. */
-float text_width(const font *f, float size, float spacing, const char *text, size_t length);
+float text_width(const lettering *l, const char *text, size_t length);
 /** Height of capital letters in points. */
-float text_capital(const font *f, float size);
+float text_capital(const lettering *l);
 /** Adds a run of text to the current path, its line box starting at x and y with the given line height. */
-void text_path(target *t, const font *f, float size, float spacing, float line, const char *text, size_t length, float x,
-               float y);
-/** Longest beginning of the text, in bytes, that fits a width. */
-size_t text_fit(const font *f, float size, float spacing, const char *text, float width);
-/** Breaks text into lines of a width; draws them when t is given. Returns the number of lines. */
-int text_block(target *t, const font *f, float size, float spacing, float line, const char *text, book_rect r,
-               bool centered, int max_lines);
+void text_path(target *t, const lettering *l, float line, const char *text, size_t length, float x, float y);
+/** Adds one line, shortened with an ellipsis when it is wider than the room. The box starts at x and y. */
+void text_line(target *t, const lettering *l, float line, const char *text, float room, float x, float y);
+/** Width of the line that text_line() draws. */
+float text_line_width(const lettering *l, const char *text, float room);
+/** Breaks text into lines of a width; adds them to the path when t is given. Returns the number of lines. */
+int text_block(target *t, const lettering *l, float line, const char *text, book_rect r, bool centered, int max_lines);
 /** Width of the widest single word. */
-float widest_word(const font *f, float size, float spacing, const char *text);
+float widest_word(const lettering *l, const char *text);
 
 #endif

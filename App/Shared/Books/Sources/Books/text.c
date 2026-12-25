@@ -11,8 +11,18 @@
 struct font {
     stbtt_fontinfo info;
     uint8_t *data;
+    const font *next;      /**< Stands in for missing characters. */
     float ascent, descent; /**< In font units. */
 };
+
+/** A character as one font draws it. */
+typedef struct {
+    const font *face;
+    int index;
+} glyph;
+
+/** The sign for text that was cut off. */
+static const char DOTS[] = "\xE2\x80\xA6";
 
 font *font_open(const uint8_t *data, size_t size) {
     font *f = calloc(1U, sizeof *f);
@@ -44,8 +54,9 @@ void font_close(font *f) {
     }
 }
 
-/** Reads the next character of UTF-8 text; broken bytes count as one replacement character each. */
-static int next_char(const char *text, size_t length, size_t *at) {
+void font_link(font *f, const font *next) { f->next = next; }
+
+int next_char(const char *text, size_t length, size_t *at) {
     const uint8_t *s = (const uint8_t *)text;
     const uint8_t b = s[*at];
     (*at)++;
@@ -64,49 +75,89 @@ static int next_char(const char *text, size_t length, size_t *at) {
     return c;
 }
 
-/** Distance from one glyph to the next; next is 0 at the end of a run. */
-static float advance(const font *f, float unit, float spacing, int glyph, int next) {
-    int w = 0;
-    stbtt_GetGlyphHMetrics(&f->info, glyph, &w, NULL);
-    if (next != 0) {
-        w += stbtt_GetGlyphKernAdvance(&f->info, glyph, next);
+/** The first font of the chain that has a character; index 0 when none has it. */
+static glyph find(const font *f, int c) {
+    for (const font *g = f; g != NULL; g = g->next) {
+        const int index = stbtt_FindGlyphIndex(&g->info, c);
+        if (index != 0) {
+            return (glyph){g, index};
+        }
     }
-    return (float)w * unit + spacing;
+    return (glyph){f, 0};
 }
 
-/** Glyph of the character at a position, or 0 at the end; moves the position on. */
-static int glyph_at(const font *f, const char *text, size_t length, size_t *at) {
-    return *at < length ? stbtt_FindGlyphIndex(&f->info, next_char(text, length, at)) : 0;
+/** Glyph of the character at a position, or an empty one at the end; moves the position on. */
+static glyph glyph_at(const font *f, const char *text, size_t length, size_t *at) {
+    return *at < length ? find(f, next_char(text, length, at)) : (glyph){NULL, 0};
 }
 
-float text_width(const font *f, float size, float spacing, const char *text, size_t length) {
-    const float unit = stbtt_ScaleForMappingEmToPixels(&f->info, size);
+/** Points per font unit. */
+static float unit(const font *f, float size) { return stbtt_ScaleForMappingEmToPixels(&f->info, size); }
+
+/** Distance from one glyph to the next one, which is empty at the end of a run. */
+static float advance(const lettering *l, glyph g, glyph next) {
+    int w = 0;
+    stbtt_GetGlyphHMetrics(&g.face->info, g.index, &w, NULL);
+    if (next.face == g.face) {
+        w += stbtt_GetGlyphKernAdvance(&g.face->info, g.index, next.index);
+    }
+    return (float)w * unit(g.face, l->size) + l->spacing;
+}
+
+/** True for characters that separate words. */
+static bool is_space(int c) { return (c >= 9 && c <= 13) || c == ' ' || (c >= 0x2000 && c <= 0x200A) || c == 0x3000; }
+
+/** True for characters that only control others, although a font may show something for them. */
+static bool is_control(int c) { return c < 0x20 || (c >= 0x7F && c < 0xA0) || c == 0xAD || (c >= 0x200B && c <= 0x200F); }
+
+void text_clean(const font *f, const char *text, char *out, size_t room) {
+    const size_t length = strlen(text);
+    size_t n = 0U;
+    bool gap = false;
+    for (size_t at = 0U; at < length;) {
+        const size_t from = at;
+        const int c = next_char(text, length, &at);
+        if (is_space(c)) {
+            gap = n > 0U;
+        } else if (!is_control(c) && find(f, c).index != 0) {
+            if (n + (at - from) + 2U > room) {
+                break;
+            }
+            if (gap) {
+                out[n++] = ' ';
+                gap = false;
+            }
+            memcpy(&out[n], &text[from], at - from);
+            n += at - from;
+        }
+    }
+    out[n] = '\0';
+}
+
+float text_width(const lettering *l, const char *text, size_t length) {
     float x = 0.0F;
     size_t at = 0U;
-    int g = glyph_at(f, text, length, &at);
-    bool more = length > 0U;
-    while (more) {
-        more = at < length;
-        const int n = glyph_at(f, text, length, &at);
-        x += advance(f, unit, spacing, g, n);
-        g = n;
+    for (glyph g = glyph_at(l->face, text, length, &at); g.face != NULL;) {
+        const glyph next = glyph_at(l->face, text, length, &at);
+        x += advance(l, g, next);
+        g = next;
     }
     return x;
 }
 
-float text_capital(const font *f, float size) {
+float text_capital(const lettering *l) {
     int top = 0;
-    (void)stbtt_GetCodepointBox(&f->info, 'H', NULL, NULL, NULL, &top);
-    return (float)top * stbtt_ScaleForMappingEmToPixels(&f->info, size);
+    (void)stbtt_GetCodepointBox(&l->face->info, 'H', NULL, NULL, NULL, &top);
+    return (float)top * unit(l->face, l->size);
 }
 
 /** Adds one glyph outline to the current path with its origin at x and y. */
-static void outline(plutovg_canvas_t *c, const font *f, float unit, int glyph, float x, float y) {
+static void outline(plutovg_canvas_t *c, glyph g, float k, float x, float y) {
     stbtt_vertex *v = NULL;
-    const int n = stbtt_GetGlyphShape(&f->info, glyph, &v);
+    const int n = stbtt_GetGlyphShape(&g.face->info, g.index, &v);
     for (int i = 0; i < n; i++) {
-        const float px = x + (float)v[i].x * unit;
-        const float py = y - (float)v[i].y * unit;
+        const float px = x + (float)v[i].x * k;
+        const float py = y - (float)v[i].y * k;
         if (v[i].type == STBTT_vmove) {
             if (i > 0) {
                 plutovg_canvas_close_path(c);
@@ -115,88 +166,136 @@ static void outline(plutovg_canvas_t *c, const font *f, float unit, int glyph, f
         } else if (v[i].type == STBTT_vline) {
             plutovg_canvas_line_to(c, px, py);
         } else {
-            plutovg_canvas_quad_to(c, x + (float)v[i].cx * unit, y - (float)v[i].cy * unit, px, py);
+            plutovg_canvas_quad_to(c, x + (float)v[i].cx * k, y - (float)v[i].cy * k, px, py);
         }
     }
     if (n > 0) {
         plutovg_canvas_close_path(c);
     }
-    stbtt_FreeShape(&f->info, v);
+    stbtt_FreeShape(&g.face->info, v);
 }
 
-void text_path(target *t, const font *f, float size, float spacing, float line, const char *text, size_t length, float x,
-               float y) {
-    const float unit = stbtt_ScaleForMappingEmToPixels(&f->info, size);
-    const float base = y + (line - roundf(f->ascent * unit) - roundf(f->descent * unit)) / 2.0F + roundf(f->ascent * unit);
+void text_path(target *t, const lettering *l, float line, const char *text, size_t length, float x, float y) {
+    const float up = roundf(l->face->ascent * unit(l->face, l->size));
+    const float down = roundf(l->face->descent * unit(l->face, l->size));
+    const float base = y + (line - up - down) / 2.0F + up;
     size_t at = 0U;
-    int g = glyph_at(f, text, length, &at);
-    bool more = length > 0U;
-    while (more) {
-        more = at < length;
-        const int n = glyph_at(f, text, length, &at);
-        outline(t->canvas, f, unit, g, x, base);
-        x += advance(f, unit, spacing, g, n);
-        g = n;
+    for (glyph g = glyph_at(l->face, text, length, &at); g.face != NULL;) {
+        const glyph next = glyph_at(l->face, text, length, &at);
+        outline(t->canvas, g, unit(g.face, l->size), x, base);
+        x += advance(l, g, next);
+        g = next;
     }
 }
 
-size_t text_fit(const font *f, float size, float spacing, const char *text, float width) {
+/** Longest beginning of the text, in bytes, that fits a width. */
+static size_t fitting(const lettering *l, const char *text, float width) {
     const size_t length = strlen(text);
     size_t fits = 0U;
-    size_t at = 0U;
-    while (at < length) {
+    float x = 0.0F;
+    for (size_t at = 0U; at < length; fits = at) {
+        const size_t from = at;
         (void)next_char(text, length, &at);
-        if (text_width(f, size, spacing, text, at) > width) {
+        x += text_width(l, &text[from], at - from);
+        if (x > width) {
             break;
         }
-        fits = at;
     }
     return fits;
 }
 
-/** End of the word starting at a position; a hyphen ends its word. */
-static size_t word_end(const char *text, size_t at) {
-    while (text[at] != '\0' && text[at] != ' ' && text[at] != '-') {
-        at++;
+float text_line_width(const lettering *l, const char *text, float room) {
+    const float w = text_width(l, text, strlen(text));
+    if (w <= room) {
+        return w;
     }
-    return text[at] == '-' ? at + 1U : at;
+    const float tail = text_width(l, DOTS, 3U);
+    return text_width(l, text, fitting(l, text, room - tail)) + tail;
 }
 
-float widest_word(const font *f, float size, float spacing, const char *text) {
+void text_line(target *t, const lettering *l, float line, const char *text, float room, float x, float y) {
+    size_t n = strlen(text);
+    if (text_width(l, text, n) > room) {
+        n = fitting(l, text, room - text_width(l, DOTS, 3U));
+        text_path(t, l, line, DOTS, 3U, x + text_width(l, text, n), y);
+    }
+    text_path(t, l, line, text, n, x, y);
+}
+
+/** True for East Asian characters, between which a line may break anywhere. */
+static bool is_wide(int c) { return c >= 0x2E80 && c <= 0xFFEF; }
+
+/** True for East Asian characters that never start a line. */
+static bool is_closing(int c) {
+    static const int closing[] = {0x3001, 0x3002, 0x300D, 0x300F, 0x3011, 0x30FC, 0xFF01, 0xFF09, 0xFF0C, 0xFF1A, 0xFF1F};
+    for (int i = 0; i < COUNT(closing); i++) {
+        if (closing[i] == c) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** End of the word starting at a position; a hyphen ends its word. */
+static size_t word_end(const char *text, size_t length, size_t from) {
+    size_t at = from;
+    bool wide = false;
+    while (at < length) {
+        size_t next = at;
+        const int c = next_char(text, length, &next);
+        if (c == ' ' || (at > from && (wide || is_wide(c)) && !is_closing(c))) {
+            return at;
+        }
+        if (c == '-') {
+            return next;
+        }
+        wide = is_wide(c);
+        at = next;
+    }
+    return at;
+}
+
+float widest_word(const lettering *l, const char *text) {
+    const size_t length = strlen(text);
     float widest = 0.0F;
-    size_t at = 0U;
-    while (text[at] != '\0') {
-        const size_t end = word_end(text, at);
-        widest = fmaxf(widest, text_width(f, size, spacing, &text[at], end - at));
+    for (size_t at = 0U; at < length;) {
+        const size_t end = word_end(text, length, at);
+        widest = fmaxf(widest, text_width(l, &text[at], end - at));
         at = text[end] == ' ' ? end + 1U : end;
     }
     return widest;
 }
 
-int text_block(target *t, const font *f, float size, float spacing, float line, const char *text, book_rect r,
-               bool centered, int max_lines) {
+int text_block(target *t, const lettering *l, float line, const char *text, book_rect r, bool centered, int max_lines) {
+    const size_t length = strlen(text);
     int lines = 0;
-    size_t at = 0U;
-    while (text[at] != '\0' && lines < max_lines) {
-        size_t end = word_end(text, at);
-        for (;;) {
-            size_t next = text[end] == ' ' ? end + 1U : end;
-            if (text[next] == '\0') {
-                break;
-            }
-            next = word_end(text, next);
-            if (text_width(f, size, spacing, &text[at], next - at) > r.w) {
-                break;
-            }
-            end = next;
+    for (size_t at = 0U; at < length && lines < max_lines; lines++) {
+        size_t end = word_end(text, length, at);
+        float w = text_width(l, &text[at], end - at);
+        if (w > r.w) {
+            // A word wider than the line breaks wherever it has to, after one character at least
+            const size_t fits = fitting(l, &text[at], r.w);
+            size_t one = at;
+            (void)next_char(text, length, &one);
+            end = fits > 0U ? at + fits : one;
+        }
+        while (end < length && w <= r.w) {
+            const size_t next = word_end(text, length, text[end] == ' ' ? end + 1U : end);
+            w += text_width(l, &text[end], next - end);
+            end = w <= r.w ? next : end;
         }
         if (t != NULL) {
-            const float w = text_width(f, size, spacing, &text[at], end - at);
-            text_path(t, f, size, spacing, line, &text[at], end - at, centered ? r.x + (r.w - w) / 2.0F : r.x,
-                      r.y + (float)lines * line);
+            const float y = r.y + (float)lines * line;
+            const bool cut = lines + 1 == max_lines && end < length;
+            w = cut ? text_line_width(l, &text[at], r.w) : text_width(l, &text[at], end - at);
+            const float x = centered ? r.x + (r.w - w) / 2.0F : r.x;
+            if (cut) {
+                text_line(t, l, line, &text[at], r.w, x, y);
+            } else {
+                text_path(t, l, line, &text[at], end - at, x, y);
+            }
         }
-        lines++;
-        at = text[end] == ' ' ? end + 1U : end;
+        at = end < length && text[end] == ' ' ? end + 1U : end;
     }
     return lines;
 }
