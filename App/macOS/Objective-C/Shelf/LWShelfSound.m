@@ -157,7 +157,7 @@ static const float kRounding = 0.04F;
     if (_failure) return _failure;
     switch (_search.state) {
         case LWAirPlaySearchDenied:
-            return NSLocalizedString(@"macOS blocks the search for AirPlay speakers.", @"Sound page");
+            return NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.", @"Sound page");
         case LWAirPlaySearchFailed:
             return NSLocalizedString(@"Playable can't look for AirPlay speakers right now.", @"Sound page");
         case LWAirPlaySearchEmpty:

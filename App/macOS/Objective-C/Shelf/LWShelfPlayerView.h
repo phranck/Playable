@@ -6,7 +6,7 @@
 #import <AppKit/AppKit.h>
 #import "LWShelfPlayer.h"
 
-@class LWLargePlayer, LWShelfSound, LWShelfSoundPage, LWShelfView, LWSmallPlayer;
+@class LWLargePlayer, LWPlayer, LWShelfSound, LWShelfSoundPage, LWShelfView, LWShelfWindow, LWSmallPlayer;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -29,6 +29,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+
+/**
+ Puts a player into the shelf of a window, together with its keys and its menu.
+
+ @param window   The window with the shelf. It keeps the player.
+ @param player   The transport of the app.
+ @param defaults Keeps the volume of this Mac.
+ */
++ (void)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)player defaults:(NSUserDefaults *)defaults;
 
 /// The parts, for tests.
 @property (nonatomic, readonly) LWSmallPlayer *small;

@@ -4,8 +4,11 @@
 //
 
 #import "LWShelfPlayerView.h"
+#import "LWAirPlayBrowser.h"
+#import "LWAirPlaySpeakerSearch.h"
 #import "LWCoverPalette.h"
 #import "LWPillButton.h"
+#import "LWPlayer.h"
 #import "LWShelfHeading.h"
 #import "LWShelfLayout.h"
 #import "LWShelfMotion.h"
@@ -27,7 +30,8 @@ static const CGFloat kRoomForShelf = 3 * 58 + 2 * 20 + 60;
 /// The player shrinks at once and glides afterwards, so its color has to reach further than itself.
 static const CGFloat kOverhang = 1060;
 static const CGFloat kCoverEdge = 452, kSmallCoverRadius = 12, kLargeCoverRadius = 22;
-static const CGFloat kLetterSize = 0.5;
+/// The initial letter in place of a cover: its size and how much of its color lies in the ground.
+static const CGFloat kLetterSize = 0.5, kLetterGround = 0.13;
 static const NSTimeInterval kSmallOut = 0.25, kLargeIn = 0.4, kLargeDelay = 0.1, kPageIn = 0.45, kPageDelay = 0.15, kPageOut = 0.25;
 static const NSTimeInterval kAppearanceTime = 0.5;
 
@@ -47,6 +51,9 @@ static const NSTimeInterval kAppearanceTime = 0.5;
 @property (nonatomic) BOOL searches;
 @property (nonatomic) NSUInteger motion;
 @end
+
+/// How long the search looks before it says that there is no speaker, in seconds.
+static const NSTimeInterval kSearchPatience = 2;
 
 @implementation LWShelfPlayerView {
     CALayer *_ground, *_grain, *_ends, *_leftEdge, *_rightEdge, *_shadow, *_cover;
@@ -109,6 +116,18 @@ static const NSTimeInterval kAppearanceTime = 0.5;
                                                            name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
     [self playerDidChange];
     return self;
+}
+
++ (void)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)transport defaults:(NSUserDefaults *)defaults {
+    let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
+    let player = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
+    let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
+    let view = [[self alloc] initWithShelf:(LWShelfView *)window.contentView player:player sound:sound];
+    window.keyFilter = ^(NSEvent *event) { return [view useKey:event]; };
+
+    let menu = NSApp.mainMenu;
+    let place = NSApp.windowsMenu ? [menu indexOfItemWithSubmenu:NSApp.windowsMenu] : -1;
+    [menu insertItem:self.newMenuItem atIndex:place < 0 ? menu.numberOfItems : place];
 }
 
 - (void)dealloc {
@@ -223,11 +242,11 @@ static const NSTimeInterval kAppearanceTime = 0.5;
     LWShelfAtOnce(^{ self->_ground.backgroundColor = ground.CGColor; });
     for (LWShelfPlayerFace *face in @[self.small, self.large]) [face setGround:ground ink:ink];
     [self.page setGround:ground ink:ink];
-    if (!self.hasCover) [self paintLetterWithInk:ink];
+    if (!self.hasCover) [self paintLetterOn:ground ink:ink];
 }
 
 /// Without a cover the podcast has at least its initial letter.
-- (void)paintLetterWithInk:(NSColor *)ink {
+- (void)paintLetterOn:(NSColor *)ground ink:(NSColor *)ink {
     let name = self.player.name ?: @"";
     let letter = name.length ? [name substringWithRange:[name rangeOfComposedCharacterSequenceAtIndex:0]].localizedUppercaseString : @"";
     let scale = self.window.backingScaleFactor ?: 2;
@@ -242,7 +261,7 @@ static const NSTimeInterval kAppearanceTime = 0.5;
     id picture = [image layerContentsForContentsScale:scale];
     LWShelfAtOnce(^{
         self->_cover.contents = picture;
-        self->_cover.backgroundColor = [ink colorWithAlphaComponent:0.13].CGColor;
+        self->_cover.backgroundColor = [ground blendedColorWithFraction:kLetterGround ofColor:ink].CGColor;
     });
 }
 
@@ -326,7 +345,9 @@ static const NSTimeInterval kAppearanceTime = 0.5;
     [self arrange];
     LWShelfFade(self.small.layer, isSmall, glides ? (isSmall ? kLargeIn : kSmallOut) : 0, isSmall && glides ? kLargeDelay : 0);
     LWShelfFade(self.large.layer, !isSmall, glides ? (isSmall ? kSmallOut : kLargeIn) : 0, !isSmall && glides && old == LWShelfPlayerFormSmall ? kLargeDelay : 0);
-    LWShelfFade(_shadow, !isSmall && !covers, glides ? kLargeIn : 0, 0);
+    // The shadow lies where the cover arrives, so it waits for it.
+    let arrives = glides && !isSmall && !covers && old == LWShelfPlayerFormSmall;
+    LWShelfFade(_shadow, !isSmall && !covers, glides ? kSmallOut : 0, arrives ? LWShelfMotionTime - kSmallOut : 0);
     LWShelfFade(self.page.layer, hasPage, glides ? (hasPage ? kPageIn : kPageOut) : 0, hasPage && glides ? kPageDelay : 0);
     if (glides && !covers) {
         // The layer may have got other measures, so what is seen now is told in the new ones.

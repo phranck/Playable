@@ -42,6 +42,6 @@
 }
 
 + (NSString *)soundPage { return NSLocalizedString(@"Player Sound", @"Page of the player for speakers and volume"); }
-+ (NSString *)tryAgain { return NSLocalizedString(@"Once More", @"Player, tries to connect again"); }
++ (NSString *)tryAgain { return NSLocalizedString(@"Retry", @"Player, tries to connect again"); }
 
 @end

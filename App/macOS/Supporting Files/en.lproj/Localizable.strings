@@ -698,3 +698,69 @@
 
 /* Shelf: VoiceOver label of the cross on a front */
 "Put back" = "Put back";
+
+/* Shelf: VoiceOver label of the cover */
+"Open player" = "Open player";
+
+/* Shelf: VoiceOver label of the cover */
+"Close player" = "Close player";
+
+/* Shelf: VoiceOver label of the whole player */
+"Player" = "Player";
+
+/* Shelf: state of the player */
+"Connecting…" = "Connecting…";
+
+/* Shelf: state of the player */
+"Reconnecting" = "Reconnecting";
+
+/* Shelf: state of the player */
+"Nothing is coming in right now." = "Nothing is coming in right now.";
+
+/* Shelf: state of the player */
+"The broadcast is over." = "The broadcast is over.";
+
+/* Shelf: button of the player, tries to connect again */
+"Retry" = "Retry";
+
+/* Shelf: page of the player for speakers and volume */
+"Player Sound" = "Sound";
+
+/* Shelf: part of the sound page */
+"Where It Plays" = "Where It Plays";
+
+/* Shelf: part of the sound page */
+"Stop by Itself" = "Stop by Itself";
+
+/* Shelf: when the sound stops by itself */
+"Never" = "Never";
+
+/* Shelf: when the sound stops by itself */
+"In 15 min" = "In 15 min";
+
+/* Shelf: when the sound stops by itself */
+"In 30 min" = "In 30 min";
+
+/* Shelf: when the sound stops by itself */
+"In an Hour" = "In an Hour";
+
+/* Shelf: button beside a speaker on the sound page */
+"Off" = "Off";
+
+/* Shelf: VoiceOver label of a speaker */
+"Turn on %@" = "Turn on %@";
+
+/* Shelf: VoiceOver label of a speaker */
+"Turn off %@" = "Turn off %@";
+
+/* Shelf: note on the sound page */
+"Playable can't look for AirPlay speakers right now." = "Playable can’t look for AirPlay speakers right now.";
+
+/* Shelf: note on the sound page */
+"There is no AirPlay speaker around." = "There is no AirPlay speaker around.";
+
+/* Shelf: menu in the menu bar */
+"Playback" = "Playback";
+
+/* Shelf: entry in the menu Playback */
+"Large Player" = "Large Player";

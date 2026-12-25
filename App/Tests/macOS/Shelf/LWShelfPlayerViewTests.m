@@ -428,6 +428,25 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     }
 }
 
+- (void)testAWindowGetsThePlayerWithItsKeysAndItsMenu {
+    let old = NSApp.mainMenu;
+    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
+    [self open];
+    let window = self.stage.window;
+    window.keyFilter = nil;
+    let transport = LWQuietPlayer.new;
+    [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
+    XCTAssertEqual(NSApp.mainMenu.numberOfItems, 1);
+    NSApp.mainMenu = old;
+
+    [transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
+    [self settle];
+    LWShelfPlayerView *view = [window supplementalTargetForAction:@selector(togglePlayerSize:) sender:nil];
+    XCTAssertTrue([view isKindOfClass:LWShelfPlayerView.class]);
+    [view togglePlayerSize:nil];
+    XCTAssertTrue(window.keyFilter([self key:@"\x1b"]));
+}
+
 // MARK: - For the eye
 
 - (void)testPictures {
@@ -436,7 +455,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     for (NSArray<NSNumber *> *size in @[@[@1080, @680], @[@1480, @900]]) for (NSNumber *isDark in @[@NO, @YES]) {
         let end = [NSString stringWithFormat:@"%@-%@", size[0], isDark.boolValue ? @"dark" : @"light"];
         void (^keep)(NSString *) = ^(NSString *name) {
-            [self.stage wait:0.5];
+            [self.stage wait:0.8];
             [self.stage keep:[NSString stringWithFormat:@"player-%@-%@", name, end]];
         };
         [self openWithSize:CGSizeMake(size[0].doubleValue, size[1].doubleValue) dark:isDark.boolValue];

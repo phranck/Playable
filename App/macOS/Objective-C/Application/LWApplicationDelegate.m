@@ -29,6 +29,7 @@
 #import "LWPreferencesAppearance.h"
 #import "LWPreferencesAudio.h"
 #import "LWShelfCatalog.h"
+#import "LWShelfPlayerView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 
@@ -962,7 +963,9 @@ continueUserActivity:(NSUserActivity *)userActivity
     if ([defaults boolForKey:kShelfInterfaceKey]) {
         let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:LWUserManager.sharedManager
                                                       player:LWPlayer.sharedInstance defaults:defaults];
-        return [[LWShelfWindow alloc] initWithShelf:[[LWShelfView alloc] initWithSource:source] autosaveName:kShelfWindowName];
+        let window = [[LWShelfWindow alloc] initWithShelf:[[LWShelfView alloc] initWithSource:source] autosaveName:kShelfWindowName];
+        [LWShelfPlayerView addToWindow:window player:LWPlayer.sharedInstance defaults:defaults];
+        return window;
     }
 
     if (!self.appViewController) {

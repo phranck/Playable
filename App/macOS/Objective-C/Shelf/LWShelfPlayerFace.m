@@ -18,7 +18,7 @@ const CGFloat LWLargeControlsHeight = 326;
 
 static const CGFloat kButtonEdge = 64;
 static const CGFloat kBand = 12;
-static const CGFloat kSmallMargin = 14, kSmallBandGap = 16, kSmallTextMargin = 6;
+static const CGFloat kSmallMargin = 14, kSmallBandGap = 16, kSmallTextMargin = 3;
 static const CGFloat kLargeMargin = 34, kGreatestCover = 452;
 static const CGFloat kRowTop = 24, kRowGap = 18, kBandTop = 22, kBandBottom = 8, kPagesTop = 24, kPagesGap = 6;
 /// The weight 720 of San Francisco.
