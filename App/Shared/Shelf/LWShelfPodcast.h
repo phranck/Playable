@@ -43,6 +43,12 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// The description printed on the front. Empty where the podcast has none.
 @property (nonatomic, copy) NSString *text;
 
+/// The language the catalog names, such as `en` or `de-AT`, or `nil` where it names none.
+@property (nonatomic, copy, nullable) NSString *language;
+
+/// Tells one cover of the podcast from another, or `nil` where nobody knows. A new cover has a new key.
+@property (nonatomic, copy, nullable) NSString *coverKey;
+
 /// Whether the listener follows the podcast.
 @property (nonatomic, getter=isSubscribed) BOOL subscribed;
 

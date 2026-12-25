@@ -129,6 +129,7 @@ GitHub runs the same scripts for every pull request. Code of one app starts only
 | `App/NotificationService` | Notification extension of both apps. Adds the cover to push notifications, on iPhone also the number for the app icon, and applies the language and sound chosen in the app |
 | `App/macOS` | Playable for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
+| `Catalog/bindings` | Chooses a book binding for every podcast by its subject. `select_podcasts.py` picks the podcasts of a language from the Podcast Index database, `assign.py` asks a local language model |
 | `Scripts` | Build, test and check scripts |
 | `CONTEXT.md` | Glossary with the words for code, issues and documentation |
 | `Documents` | Design of the new Mac app, and in `Documents/adr` the decisions behind it |

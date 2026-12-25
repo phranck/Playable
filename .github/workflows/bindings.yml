@@ -1,0 +1,45 @@
+name: Book bindings
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['Catalog/bindings/**', '.github/workflows/bindings.yml']
+permissions:
+  contents: read
+concurrency:
+  group: bindings-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  LLAMA: b13708
+  LLAMA_SHA256: a1c524cb5a5f6e70d11b1ef64b70d0ae8fe227b4e7214158999a3ec8c80ac78a
+  MODEL_REVISION: bfc15c382204943c3a8fff0c750b94ae2364d7a3
+  MODEL_SHA256: 85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87
+jobs:
+  assign:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the rules
+        working-directory: Catalog/bindings
+        run: python3 -m unittest
+      - name: Get llama.cpp
+        run: |
+          nproc; free -g | head -2
+          mkdir -p "$RUNNER_TEMP/llama"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/llama.tar.gz" "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-ubuntu-arm64.tar.gz"
+          echo "$LLAMA_SHA256  $RUNNER_TEMP/llama.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/llama.tar.gz" -C "$RUNNER_TEMP/llama"
+      - name: Get the model
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/model.gguf" "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/$MODEL_REVISION/gemma-4-E4B-it-Q4_K_M.gguf"
+          echo "$MODEL_SHA256  $RUNNER_TEMP/model.gguf" | sha256sum -c
+      - name: Assign bindings
+        run: |
+          server=$(find "$RUNNER_TEMP/llama" -name llama-server -type f)
+          python3 Catalog/bindings/assign.py Catalog/bindings/sample.json bindings.json --model "$RUNNER_TEMP/model.gguf" --server "$server"
+      - name: Check that the model names subjects
+        run: jq -e '[.[] | select(.subjects != [])] | length >= 30' bindings.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bindings
+          path: bindings.json

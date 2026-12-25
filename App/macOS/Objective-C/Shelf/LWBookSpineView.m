@@ -6,6 +6,7 @@
 #import "LWBookSpineView.h"
 #import "LWCoverPalette.h"
 #import "LWLiveBars.h"
+#import "LWPodcastLanguage.h"
 #import "LWShelfLayout.h"
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
@@ -38,7 +39,8 @@ static const NSUInteger kWearRange = 388;
     CGSize _size, _nextSize, _askedSize;
     CGFloat _scale;
     NSString *_askedLook;
-    NSUInteger _asked;
+    /// Counts the pictures that were asked for, and tells which of them was taken last.
+    NSUInteger _asked, _taken;
     /// Who waits for the picture that is being painted, or `nil` where none is.
     NSMutableArray<dispatch_block_t> *_waiting;
     BOOL _hasControls;
@@ -135,9 +137,11 @@ static const NSUInteger kWearRange = 388;
     _askedLook = look;
     _scale = scale;
     let asked = ++_asked;
-    let painted = [_book copy];
+    LWBook *painted = [_book copy];
     void (^take)(id) = ^(id picture) {
-        if (asked != self->_asked) return;
+        // An older picture of the same size fills in until the one with the new cover follows.
+        if (asked < self->_taken || !CGSizeEqualToSize(size, self->_askedSize)) return;
+        self->_taken = asked;
         self->_next = picture;
         self->_nextSize = size;
         self->_painted = painted;
@@ -150,10 +154,14 @@ static const NSUInteger kWearRange = 388;
     }
     NSMutableArray<dispatch_block_t> *waiting = [NSMutableArray arrayWithObject:done];
     _waiting = waiting;
-    [LWBookRenderer.sharedRenderer paintSpineOfBook:painted size:size scale:scale completion:^(id picture) {
-        take(picture);
-        if (self->_waiting == waiting) self->_waiting = nil;
-        for (dispatch_block_t next in waiting) next();
+    // The language decides how the spine reads, so it is known before the first picture.
+    [LWPodcastLanguage examinePodcast:podcast completion:^(BOOL isEnglish) {
+        self->_book.english = painted.english = isEnglish;
+        [LWBookRenderer.sharedRenderer paintSpineOfBook:painted size:size scale:scale completion:^(id picture) {
+            take(picture);
+            if (self->_waiting == waiting) self->_waiting = nil;
+            for (dispatch_block_t next in waiting) next();
+        }];
     }];
     return YES;
 }
@@ -247,8 +255,19 @@ static const NSUInteger kWearRange = 388;
     LWShelfFade(_word, isAudible, duration, 0);
     LWShelfFade(_button, isAudible, duration, 0);
     _hasControls = hasBars;
-    _listen.hidden = !isAudible || self.isOut;
+    [self showHotspots];
     [self moveBars];
+}
+
+/// The button can be used whilst it is seen on a spine that stands in the shelf.
+- (void)showHotspots {
+    _spine.hidden = self.isLeaving;
+    _listen.hidden = self.isLeaving || self.isOut || _button.opacity == 0;
+}
+
+- (void)setLeaving:(BOOL)leaving {
+    _leaving = leaving;
+    [self showHotspots];
 }
 
 - (void)showSign {
@@ -331,7 +350,7 @@ static const NSUInteger kWearRange = 388;
 
     _out = out;
     _spine.accessibilityExpanded = out;
-    _listen.hidden = out || _button.opacity == 0;
+    [self showHotspots];
     LWShelfAtOnce(^{ self->_body.hidden = out; });
 }
 
