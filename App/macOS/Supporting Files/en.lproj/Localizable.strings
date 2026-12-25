@@ -309,7 +309,7 @@
 "Nobody is live right now." = "Nobody is live right now.";
 
 /* Shelf: section of today */
-"Live now" = "Live now";
+"%@ live now" = "%@ live now";
 
 /* Shelf: section of today, episodes that were started */
 "Continue Listening" = "Continue Listening";

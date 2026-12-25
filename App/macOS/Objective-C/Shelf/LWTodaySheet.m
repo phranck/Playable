@@ -4,6 +4,7 @@
 //
 
 #import "LWTodaySheet.h"
+#import "LWAppLanguage.h"
 #import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
 #import "LWPillButton.h"
@@ -103,7 +104,6 @@ static const CGFloat kRowLift = 4;
 - (void)refresh {
     let isWelcome = self.isWelcome;
     self.title = isWelcome ? NSLocalizedString(@"What do you enjoy?", @"First start") : [LWShelfWords nameOfPage:LWShelfPageToday];
-    _section.stringValue = isWelcome ? NSLocalizedString(@"Or listen right away, this is live now", @"First start") : NSLocalizedString(@"Live now", @"Section of today");
 
     let count = [LWShelfLists subscriptionsAmong:self.source.podcasts].count;
     _done.title = [NSString stringWithFormat:NSLocalizedString(@"Done, %ld in the shelf", @"First start"), (long)count];
@@ -113,6 +113,9 @@ static const CGFloat kRowLift = 4;
     _import.hidden = _browse.hidden = _words.hidden = _question.hidden = _signIn.hidden = !isWelcome;
 
     _onAir = [LWShelfLists podcastsOnAirAmong:self.source.podcasts];
+    let number = [LWAppLanguage textOfNumber:@(_onAir.count) style:NSNumberFormatterDecimalStyle];
+    _section.stringValue = isWelcome ? NSLocalizedString(@"Or listen right away, this is live now", @"First start")
+                                     : [NSString stringWithFormat:NSLocalizedString(@"%@ live now", @"Section of today"), number];
     let identifiers = [NSSet setWithArray:[_onAir valueForKey:@"identifier"]];
     for (NSString *identifier in _cards.allKeys) if (![identifiers containsObject:identifier]) {
         [_cards[identifier] removeFromSuperview];

@@ -56,6 +56,9 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// How many listeners follow the podcast.
 @property (nonatomic) NSInteger followers;
 
+/// How many hear the current broadcast. `0` whilst nothing is on or nobody knows.
+@property (nonatomic) NSInteger listeners;
+
 /// The language the catalog names, such as `en` or `de-AT`, or `nil` where it names none.
 @property (nonatomic, copy, nullable) NSString *language;
 

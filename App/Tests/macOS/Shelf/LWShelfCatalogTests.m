@@ -317,6 +317,21 @@
     XCTAssertEqual(self.changes, 1);
 }
 
+- (void)testALivePodcastTellsHowManyListen {
+    [self publish:@"a" state:@"live"];
+    self.catalog.live.firstObject.listenerCount = 23;
+    self.changes = 0;
+    // A push carries no sender, and the live connection names the catalog.
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil];
+    [self settle];
+    XCTAssertEqual(self.changes, 1);
+    XCTAssertEqual(self.source.podcasts.firstObject.listeners, 23);
+
+    [self.source connectionDidChange:NO];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.listeners, 0, @"Without a server nobody knows");
+}
+
 - (void)testANewNumberOfFollowersIsTold {
     [self publish:@"a" state:@"offline"];
     self.changes = 0;

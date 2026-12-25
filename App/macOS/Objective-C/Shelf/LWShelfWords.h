@@ -31,11 +31,20 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSString *)stateOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
 /**
+ The broadcast of a podcast and how many hear it.
+
+ @param podcast The podcast.
+ @param now     The time the length of a broadcast is counted to.
+ @return For example "Live for 34 min, 12 Listeners", or `nil` where nothing is on.
+ */
++ (nullable NSString *)broadcastOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
+
+/**
  What is known about a podcast besides its name and its text.
 
  @param podcast The podcast.
  @param now     The time everything is counted to.
- @return Its broadcast or its last one, and how many follow it. Empty where nothing is known.
+ @return Its broadcast with its listeners or its last one, and how many follow it. Empty where nothing is known.
  */
 + (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
@@ -44,7 +53,7 @@ NS_ASSUME_NONNULL_BEGIN
 
  @param podcast The podcast.
  @param now     The time the length of a broadcast is counted to.
- @return Its name, its broadcast and whether it is pinned, separated by commas.
+ @return Its name, its broadcast, its listeners and whether it is pinned, separated by commas.
  */
 + (NSString *)labelOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 

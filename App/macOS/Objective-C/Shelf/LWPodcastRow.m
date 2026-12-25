@@ -7,6 +7,7 @@
 #import "LWMarkedLabel.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
+#import "LWShelfPlayerWords.h"
 #import "LWShelfSearch.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
@@ -82,7 +83,7 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     let words = [podcast.text substringToIndex:[podcast.text rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, MIN(podcast.text.length, 200U))].length];
     let text = [[words componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@" "];
     let facts = [LWShelfWords factsOfPodcast:podcast now:NSDate.date];
-    _text.stringValue = _isCompact ? podcast.creator : text;
+    _text.stringValue = _isCompact ? [self creatorAndListeners] : text;
     _facts.stringValue = _isCompact ? @"" : facts;
     if (!_isCompact && !text.length) {
         _text.stringValue = facts;
@@ -99,6 +100,13 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     }
     else self.subscribe.chosen = podcast.isSubscribed;
     [self place];
+}
+
+/// The little that fits into a compact row. Whoever is on air also tells how many listen.
+- (NSString *)creatorAndListeners {
+    let listeners = [LWShelfPlayerWords textOfListeners:self.podcast.listeners];
+    if (!listeners.length) return self.podcast.creator;
+    return self.podcast.creator.length ? [@[self.podcast.creator, listeners] componentsJoinedByString:@", "] : listeners;
 }
 
 - (void)pointerIsOver:(BOOL)isOver down:(BOOL)isDown {

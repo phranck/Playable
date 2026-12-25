@@ -21,6 +21,7 @@
 #import "LWShelfSearch.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
+#import "NSString+Playable.h"
 #import "NSTextField+Shelf.h"
 
 @interface LWShelfPagesTests : XCTestCase
@@ -54,6 +55,11 @@
     return [[labels valueForKey:@"stringValue"] componentsJoinedByString:@"\n"];
 }
 
+/// The heading above the podcasts that are live.
+- (NSString *)headingWithNumber:(NSUInteger)number {
+    return [NSString stringWithFormat:NSLocalizedString(@"%@ live now", nil), @(number)];
+}
+
 - (LWPillButton *)pillWithTitle:(NSString *)title {
     for (LWPillButton *pill in [self.stage viewsOfClass:LWPillButton.class in:self.stage.sheet]) if ([pill.title isEqualToString:title]) return pill;
     return nil;
@@ -72,6 +78,21 @@
     [card.hotspot accessibilityPerformPress];
     XCTAssertEqualObjects(self.stage.example.requests.lastObject, [@"listen " stringByAppendingString:card.podcast.identifier]);
     XCTAssertTrue(card.isListening);
+}
+
+- (void)testTodayTellsHowManyAreLiveAndHowManyListen {
+    [self openWithSubscriptions:5 others:4 page:LWShelfPageToday];
+    XCTAssertTrue([self.texts containsString:[self headingWithNumber:5]], @"%@", self.texts);
+    LWLiveCard *card = [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet].firstObject;
+    card.podcast.listeners = 1234;
+    [self.stage.example announceChange];
+    let text = [NSString stringWithFormat:NSString.listenerCountPluralFormatString, 1234L];
+    XCTAssertTrue([self.texts containsString:text], @"%@", self.texts);
+    XCTAssertTrue([card.hotspot.accessibilityHelp containsString:text], @"%@", card.hotspot.accessibilityHelp);
+
+    self.stage.example.podcasts[0].broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    XCTAssertTrue([self.texts containsString:[self headingWithNumber:4]], @"%@", self.texts);
 }
 
 - (void)testTodayFollowsABroadcastThatEnds {
@@ -111,7 +132,7 @@
     XCTAssertGreaterThan(rows[0].episode.position, 0);
     XCTAssertTrue([rows[1].accessibilityLabel containsString:rows[1].line]);
     for (NSTextField *text in [self.stage viewsOfClass:NSTextField.class in:self.stage.sheet]) {
-        if ([text.stringValue isEqualToString:NSLocalizedString(@"Live now", nil)]) XCTAssertTrue(text.isHidden);
+        XCTAssertFalse([text.stringValue isEqualToString:[self headingWithNumber:0]]);
         if ([text.stringValue isEqualToString:NSLocalizedString(@"New", nil)]) {
             XCTAssertGreaterThan(NSMinY(text.frame), NSMaxY(rows[1].frame));
             XCTAssertLessThan(NSMinY(text.frame), NSMinY(rows[2].frame));
