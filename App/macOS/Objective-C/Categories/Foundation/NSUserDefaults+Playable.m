@@ -21,6 +21,7 @@ static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
 
 static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
 static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlaySpeakerVolume";
+static NSString *const kBrowsesInGridKey                   = @"BrowsesInGrid";
 
 @implementation NSUserDefaults (Playable)
 
@@ -200,6 +201,14 @@ static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlay
 
 - (void)setRemembersAirPlaySpeakerVolume:(BOOL)enabled {
     [self setBool:enabled forKey:kRememberAirPlaySpeakerVolumeKey];
+}
+
+- (BOOL)browsesInGrid {
+    return [self boolForKey:kBrowsesInGridKey];
+}
+
+- (void)setBrowsesInGrid:(BOOL)browsesInGrid {
+    [self setBool:browsesInGrid forKey:kBrowsesInGridKey];
 }
 
 @end

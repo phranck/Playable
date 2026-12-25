@@ -69,6 +69,8 @@ static const NSTimeInterval kReachMargin = 1;
         return;
     }
     [self setStatus:LWAudioStreamStatusBuffering error:nil];
+    // It is still being opened and begins to play by itself.
+    if (_file) return;
     _file = [[LWAudioFile alloc] initWithAddress:self.url precise:_isPrecise loader:_loader];
     let file = _file;
     @weakify(self);

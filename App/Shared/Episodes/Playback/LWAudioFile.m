@@ -13,6 +13,8 @@
 static NSString *const kScheme = @"playable-audio";
 /// The size of the head of an ID3 tag, and how much of the sound behind it can contain a Xing header, in bytes.
 static const NSUInteger kTagHead = 10, kSoundHead = 256;
+/// Where a VBRI header stands in the first frame, in bytes. Its place is fixed, and it always has the number of frames.
+static const NSUInteger kVBRIPlace = 36;
 
 /// One wish of AVFoundation and the request that answers it.
 @interface LWAudioPart : NSObject
@@ -72,7 +74,11 @@ static const NSUInteger kTagHead = 10, kSoundHead = 256;
 - (void)close {
     dispatch_async(_queue, ^{
         self->_isClosed = YES;
-        for (LWAudioPart *part in self->_parts) part.callOff();
+        for (LWAudioPart *part in self->_parts) {
+            part.callOff();
+            // AVFoundation keeps the asset, and with it this file, for as long as a wish is open.
+            [part.wish finishLoadingWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil]];
+        }
         [self->_parts removeAllObjects];
     });
 }
@@ -187,6 +193,8 @@ static const NSUInteger kTagHead = 10, kSoundHead = 256;
 
 /// Whether an MP3 says how many frames it has.
 - (BOOL)tellsLength {
+    NSData *mark = [@"VBRI" dataUsingEncoding:NSASCIIStringEncoding];
+    if (_soundHead.length >= kVBRIPlace + mark.length && [[_soundHead subdataWithRange:NSMakeRange(kVBRIPlace, mark.length)] isEqualToData:mark]) return YES;
     for (NSString *name in @[@"Xing", @"Info"]) {
         NSRange found = [_soundHead rangeOfData:[name dataUsingEncoding:NSASCIIStringEncoding] options:0 range:NSMakeRange(0, _soundHead.length)];
         // The lowest bit of the four bytes behind the name stands for the number of frames.

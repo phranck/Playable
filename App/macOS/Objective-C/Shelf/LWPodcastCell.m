@@ -48,6 +48,21 @@
 - (void)refresh {
     [self.cover showPodcast:self.podcast source:self.source];
     self.hotspot.accessibilityLabel = [LWShelfWords labelOfPodcast:self.podcast now:NSDate.date];
+    if (!_subscribe) return;
+
+    let title = self.podcast.isSubscribed ? NSLocalizedString(@"Subscribed", @"Button on a front") : NSLocalizedString(@"Subscribe", @"Button on a front");
+    if (![_subscribe.title isEqualToString:title]) _subscribe.title = title;
+    _subscribe.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", title, self.podcast.name];
+}
+
+- (void)addSubscribeButton {
+    _subscribe = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Subscribe", @"Button on a front") height:LWPillHeight];
+    @weakify(self);
+    _subscribe.action = ^{
+        @strongify(self);
+        if (self.podcast) [self.source toggleSubscription:self.podcast.identifier];
+    };
+    [self addSubview:_subscribe];
 }
 
 - (void)pointerIsOver:(BOOL)isOver down:(BOOL)isDown {}

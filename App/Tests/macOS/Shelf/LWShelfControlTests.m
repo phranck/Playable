@@ -37,6 +37,15 @@ static const NSInteger kScale = 2;
 - (BOOL)prefersNoMotion { return self.standsStill; }
 @end
 
+/// A window on a screen of any scale.
+@interface LWScaledWindow : NSWindow
+@property (nonatomic) CGFloat scale;
+@end
+
+@implementation LWScaledWindow
+- (CGFloat)backingScaleFactor { return self.scale; }
+@end
+
 @interface LWShelfControlTests : XCTestCase
 @property (nonatomic, strong) LWShelfWindow *window;
 @property (nonatomic, strong) NSView *ground;
@@ -86,9 +95,12 @@ static const NSInteger kScale = 2;
 }
 
 /// The rectangle of everything that is much more opaque than the pale ground, in pixels from the upper left corner.
-- (CGRect)inkIn:(NSBitmapImageRep *)map {
+- (CGRect)inkIn:(NSBitmapImageRep *)map { return [self inkIn:map above:map.pixelsHigh]; }
+
+/// The same without the lines from `bottom` on.
+- (CGRect)inkIn:(NSBitmapImageRep *)map above:(NSInteger)bottom {
     var ink = CGRectNull;
-    for (NSInteger y = 0; y < map.pixelsHigh; y++) for (NSInteger x = 0; x < map.pixelsWide; x++) {
+    for (NSInteger y = 0; y < bottom; y++) for (NSInteger x = 0; x < map.pixelsWide; x++) {
         if ([map colorAtX:x y:y].alphaComponent > 0.4) ink = CGRectUnion(ink, CGRectMake(x, y, 1, 1));
     }
     return ink;
@@ -221,6 +233,34 @@ static const NSInteger kScale = 2;
     XCTAssertTrue([pills[0] accessibilityPerformPress]);
     // The last press hit the word that was chosen already.
     XCTAssertEqualObjects(chosen, (@[@2, @1, @0, @0]));
+}
+
+/// Two signs with a line below the chosen one, as beside the orders in Browse.
+- (void)testAChoiceShowsSignsInsteadOfItsWords {
+    let choice = [[LWChoiceControl alloc] initWithName:@"View" options:@[@"List", @"Grid"]];
+    choice.underlined = YES;
+    let words = choice.intrinsicContentSize;
+    let size = [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightMedium];
+    let icons = [NSMutableArray<NSImage *> new];
+    for (NSString *name in @[@"list.bullet", @"square.grid.2x2"]) {
+        [icons addObject:[[NSImage imageWithSystemSymbolName:name accessibilityDescription:nil] imageWithSymbolConfiguration:size]];
+    }
+    choice.icons = icons;
+    choice.chosenIndex = 1;
+    XCTAssertEqual(choice.intrinsicContentSize.height, words.height, @"It stands in one row with words");
+    XCTAssertEqualObjects([choice.subviews valueForKey:@"accessibilityLabel"], (@[@"List", @"Grid"]));
+    XCTAssertEqualObjects([choice.subviews valueForKey:@"toolTip"], (@[@"List", @"Grid"]));
+
+    for (LWPillButton *pill in choice.subviews) {
+        XCTAssertGreaterThanOrEqual(NSWidth(pill.frame), 28);
+        XCTAssertGreaterThanOrEqual(NSHeight(pill.frame), 28);
+        let map = [self pictureOf:pill dark:NO];
+        let line = pill.isChosen ? 2 * kScale : 0;
+        // Without the line at the lower edge, the sign has as much room above as below.
+        let ink = [self inkIn:map above:map.pixelsHigh - line];
+        XCTAssertEqualWithAccuracy(CGRectGetMidX(ink), map.pixelsWide / 2.0, 1);
+        XCTAssertEqualWithAccuracy(CGRectGetMidY(ink), (map.pixelsHigh - 2 * kScale) / 2.0, 1);
+    }
 }
 
 - (void)testVoiceOverFindsAGroupOfRadioButtons {
@@ -407,6 +447,93 @@ static const NSInteger kScale = 2;
         XCTAssertGreaterThan(yellow, 300, @"%@", view);
         XCTAssertGreaterThan(dark, 40, @"%@", view);
         XCTAssertGreaterThan(firstLight, lastYellow - 2, @"%@", view);
+    }
+}
+
+/// A label of the shelf in a window that is never shown.
+- (LWMarkedLabel *)labelWithText:(NSString *)text in:(NSWindow *)window {
+    let label = [LWMarkedLabel shelfLabelWithSize:15 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
+    label.stringValue = text;
+    [label placeAtLeft:4 top:0 width:200];
+    [window.contentView addSubview:label];
+    return label;
+}
+
+- (void)testATextIsPaintedOnceAndAgainWhenItLooksDifferent {
+    let window = [[LWScaledWindow alloc] initWithContentRect:NSMakeRect(-9000, 0, 300, 100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    window.scale = 2;
+    window.contentView.wantsLayer = YES;
+    window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    let first = [self labelWithText:@"Miriam Feld" in:window], second = [self labelWithText:@"Miriam Feld" in:window];
+    // Nothing displays the layers of a window that is not shown.
+    dispatch_block_t show = ^{ for (LWMarkedLabel *label in @[first, second]) [label.layer displayIfNeeded]; };
+    show();
+    id picture = first.layer.contents;
+    XCTAssertNotNil(picture);
+    XCTAssertEqual(second.layer.contents, picture, @"The same text is painted once");
+    let width = CGImageGetWidth((__bridge CGImageRef)picture);
+    XCTAssertLessThan(width, (size_t)(2 * NSWidth(first.bounds)), @"Only as wide as its letters");
+
+    NSArray<dispatch_block_t> *changes = @[
+        ^{ first.stringValue = @"Theo Lang"; }, ^{ first.markedRange = NSMakeRange(0, 4); },
+        ^{ [first placeAtLeft:4 top:0 width:40]; },
+        ^{ window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; },
+        ^{ window.scale = 1; [first viewDidChangeBackingProperties]; }
+    ];
+    NSUInteger number = 0;
+    for (dispatch_block_t change in changes) {
+        change();
+        show();
+        XCTAssertNotNil(first.layer.contents);
+        XCTAssertNotEqual(first.layer.contents, picture, @"Change %lu", number++);
+        picture = first.layer.contents;
+    }
+    XCTAssertEqual(CGImageGetWidth((__bridge CGImageRef)picture), (size_t)NSWidth(first.bounds));
+    [window close];
+}
+
+/// What the layers of a label show together.
+- (NSBitmapImageRep *)layersOf:(LWMarkedLabel *)label dark:(BOOL)isDark {
+    let window = [[LWScaledWindow alloc] initWithContentRect:NSMakeRect(-9000, 0, 300, 100) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    window.releasedWhenClosed = NO;
+    window.scale = kScale;
+    window.appearance = [NSAppearance appearanceNamed:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    window.contentView.wantsLayer = YES;
+    [window.contentView addSubview:label];
+    [label layoutSubtreeIfNeeded];
+    [label.layer displayIfNeeded];
+    [CATransaction flush];
+    XCTAssertEqual(label.layer.sublayers.count, 0U, @"Nothing paints the text a second time");
+
+    let map = [self pictureOf:[[NSView alloc] initWithFrame:label.bounds] dark:isDark];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:map];
+    let image = (__bridge CGImageRef)label.layer.contents;
+    let width = CGImageGetWidth(image) / (CGFloat)kScale, height = CGImageGetHeight(image) / (CGFloat)kScale;
+    CGContextDrawImage(NSGraphicsContext.currentContext.CGContext, CGRectMake(0, NSHeight(label.bounds) - height, width, height), image);
+    NSGraphicsContext.currentContext = nil;
+    [window close];
+    return map;
+}
+
+- (void)testAPaintedTextLooksLikeAnyOther {
+    NSArray<NSString *> *texts = @[@"Miriam Feld", @"Ein ungewöhnlich langer Name für einen Podcast über alles", @"فنجان مع عبدالرحمن", @"日本語 Podcast"];
+    for (NSString *text in texts) for (NSColor *color in @[NSColor.shelfTextColor, NSColor.shelfSecondaryTextColor]) for (NSNumber *isDark in @[@NO, @YES]) {
+        let painted = [LWMarkedLabel shelfLabelWithSize:14 weight:NSFontWeightRegular color:color];
+        let plain = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:color];
+        painted.stringValue = plain.stringValue = text;
+        [painted placeAtLeft:4 top:0 width:200];
+        [plain placeAtLeft:4 top:0 width:200];
+        XCTAssertTrue(NSEqualRects(painted.frame, plain.frame));
+        let one = [self layersOf:painted dark:isDark.boolValue], other = [self pictureOf:plain dark:isDark.boolValue];
+        CGFloat strength = 0;
+        for (NSInteger x = 0; x < one.pixelsWide; x++) for (NSInteger y = 0; y < one.pixelsHigh; y++) {
+            strength = MAX(strength, [one colorAtX:x y:y].alphaComponent);
+        }
+        XCTAssertEqualWithAccuracy(strength, [color colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent, 0.02, @"%@ dark %@", text, isDark);
+        let ink = [self inkIn:one], expected = [self inkIn:other];
+        XCTAssertTrue(CGRectContainsRect(CGRectInset(expected, -1, -1), ink) && CGRectContainsRect(CGRectInset(ink, -1, -1), expected), @"%@: %@ instead of %@", text,
+                      NSStringFromRect(ink), NSStringFromRect(expected));
     }
 }
 

@@ -4,6 +4,7 @@
 //
 
 #import <AppKit/AppKit.h>
+#import "LWPillButton.h"
 #import "LWPodcastCoverView.h"
 #import "LWShelfHotspot.h"
 #import "LWShelfSource.h"
@@ -34,6 +35,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) LWPodcastCoverView *cover;
 /// Covers the whole cell. Buttons of a subclass lie above it.
 @property (nonatomic, readonly) LWShelfHotspot *hotspot;
+
+/// Subscribes and unsubscribes. `nil` until `-addSubscribeButton`.
+@property (nonatomic, readonly, nullable) LWPillButton *subscribe;
+
+/// Adds the button above the area that reacts. A subclass gives it its place and its color.
+- (void)addSubscribeButton;
 
 /// What is shown. Setting it again shows what has changed.
 @property (nonatomic, strong, nullable) LWShelfPodcast *podcast;

@@ -128,7 +128,7 @@
     let calls = [NSMutableArray<NSString *> new];
     self.page.choose = ^(LWEpisode *episode, BOOL isStep) { [calls addObject:[NSString stringWithFormat:@"choose %lld %d", episode.number, isStep]]; };
     self.page.play = ^(LWEpisode *episode) { [calls addObject:[NSString stringWithFormat:@"play %lld", episode.number]]; };
-    LWEpisodeRow *row = [self.list cellAt:1];
+    LWEpisodeRow *row = [self.list cellAtIndex:1];
     [row accessibilityPerformPress];
     XCTAssertTrue([row.accessibilityCustomActions.firstObject.name isEqualToString:@"Hören"]);
     XCTAssertTrue(row.accessibilityCustomActions.firstObject.handler());
@@ -139,7 +139,7 @@
     self.page.episodes = [self episodes:5];
     self.page.chosen = 4;
     self.page.playing = 3;
-    LWEpisodeRow *chosen = [self.list cellAt:1], *playing = [self.list cellAt:2];
+    LWEpisodeRow *chosen = [self.list cellAtIndex:1], *playing = [self.list cellAtIndex:2];
     XCTAssertTrue(chosen.isAccessibilitySelected);
     XCTAssertFalse(playing.isAccessibilitySelected);
     XCTAssertEqualObjects(playing.accessibilityValueDescription, @"Läuft gerade");
@@ -155,7 +155,7 @@
     heard.position = 600;
     heard.duration = 3600;
     [self.page noteListeningTo:heard];
-    LWEpisodeRow *row = [self.list cellAt:0];
+    LWEpisodeRow *row = [self.list cellAtIndex:0];
     XCTAssertEqual(row.episode.position, 600);
     XCTAssertTrue([row.accessibilityLabel containsString:@"noch 50 Min."], @"%@", row.accessibilityLabel);
     XCTAssertEqualObjects(self.rows, rows);

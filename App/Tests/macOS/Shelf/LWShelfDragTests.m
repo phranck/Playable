@@ -207,6 +207,9 @@
     [self.stage clickAt:self.stage.freePoint];
     [self.stage wait:0.2];
     XCTAssertTrue(order());
+    [self.stage.window makeKeyAndOrderFront:nil];
+    [self.stage wait:0.2];
+    XCTAssertTrue(order(), @"Showing the window as the app does");
     [front close];
 }
 

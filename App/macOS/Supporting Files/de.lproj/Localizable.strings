@@ -372,6 +372,12 @@
 /* Shelf: order of the podcasts */
 "Most followed" = "Beliebteste";
 
+/* Shelf: view of the podcasts */
+"List" = "Liste";
+
+/* Shelf: view of the podcasts */
+"Grid" = "Raster";
+
 /* Shelf: empty search */
 "Just start typing" = "Tippe einfach los";
 

@@ -49,6 +49,8 @@
 
 - (void)fit { [self.documentView setFrameSize:NSMakeSize(self.contentSize.width, MAX(self.contentHeight, self.contentSize.height))]; }
 
+- (void)completeRows {}
+
 - (BOOL)turnPageDown:(BOOL)isDown {
     let seen = self.contentView.bounds;
     let last = NSHeight(self.documentView.frame) - NSHeight(seen);

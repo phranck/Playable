@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /**
- Shows the cover of a podcast.
+ Shows the cover of a podcast. It can be given another edge later.
 
  Until it is there, and where there is none, the first letter of the name stands on the color of the book.
  */
