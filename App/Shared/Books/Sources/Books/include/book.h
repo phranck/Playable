@@ -186,6 +186,14 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
 float book_spine_foot(const book_info *book, float width);
 
 /**
+ * Distance from the upper edge of a spine to the lower end of its lettering, in points.
+ * @param width  as in book_paint_spine()
+ * @param height as in book_paint_spine()
+ * @return 0 where the spine has no lettering
+ */
+float book_spine_title_end(const book_info *book, float width, float height);
+
+/**
  * Paints a front without its description, which book_paint_text() delivers so that it can scroll.
  * @param width  as in book_paint_spine()
  * @param height as in book_paint_spine()

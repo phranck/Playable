@@ -7,7 +7,7 @@
 #import "LWShelfSource.h"
 #import "LWShortcutMap.h"
 
-@class LWShelfPlayerView, LWShelfWindow;
+@class LWShelfPlayerView, LWShelfWindow, LWShortcutOverlay;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -43,6 +43,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Opens the settings, and the window first where it is closed.
 - (void)openSettings;
+
+/// Shows the badges whilst the command key is held.
+@property (nonatomic, readonly) LWShortcutOverlay *overlay;
 
 /// Where the next key would apply.
 @property (nonatomic, readonly) LWShortcutPlace place;

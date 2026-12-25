@@ -133,14 +133,15 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
 
 #pragma mark - Painting
 
-- (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id))completion {
+- (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id, CGFloat))completion {
     LWBook *copy = [book copy];
     dispatch_async(_queue, ^{
         const book_info info = [self prepare:copy];
         const id image = [self imageOfSize:size scale:scale paint:^bool(float w, float h, float s, uint8_t *pixels) {
             return book_paint_spine(&info, w, h, s, pixels);
         }];
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(image); });
+        const CGFloat end = image ? book_spine_title_end(&info, (float)size.width, (float)size.height) : 0;
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(image, end); });
     });
 }
 

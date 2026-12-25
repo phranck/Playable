@@ -43,7 +43,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     LWShelfLevelOut,
     LWShelfLevelPlayer = 100000,
     LWShelfLevelTag,
-    LWShelfLevelNotice
+    LWShelfLevelNotice,
+    LWShelfLevelBadges
 };
 
 @interface LWShelfView ()
@@ -90,6 +91,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     CALayer *_back, *_leftRail, *_rightRail, *_floor;
     CALayer *_shadowBefore, *_shadowBehind, *_playerShadow;
     LWShelfTag *_tag;
+    CALayer *_badges;
     CGFloat _paintedHeight, _paintedScale;
 }
 
@@ -147,6 +149,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(displayOptionsDidChange)
                                                            name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
     return self;
+}
+
+- (CALayer *)badges {
+    if (!_badges) _badges = [self addLayerAtLevel:LWShelfLevelBadges];
+    return _badges;
 }
 
 - (void)dealloc {
@@ -554,11 +561,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         if (known) {
             known.podcast = podcast;
             known.suggestion = [self.state isSuggestion:podcast];
+            known.hasDigit = [self.source digitOfPodcast:identifier] > 0;
             continue;
         }
         let spine = [[LWBookSpineView alloc] initWithPodcast:podcast];
         spine.prefersNoMotion = self.prefersNoMotion;
         spine.suggestion = [self.state isSuggestion:podcast];
+        spine.hasDigit = [self.source digitOfPodcast:identifier] > 0;
         self.books[identifier] = spine;
 
         @weakify(self, spine);

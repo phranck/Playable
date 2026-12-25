@@ -1,0 +1,221 @@
+//
+//  LWShortcutPlaces.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShortcutPlaces.h"
+#import "LWBookSpineView.h"
+#import "LWBookView.h"
+#import "LWPillButton.h"
+#import "LWSettingsView.h"
+#import "LWShelfMotion.h"
+#import "LWShelfPlayerFace.h"
+#import "LWShelfPlayerView.h"
+#import "LWShelfView.h"
+#import "LWSpineView.h"
+#import "Macros.h"
+
+/// The least distance between two badges.
+static const CGFloat kGap = 4;
+/// How far badges in a corner stay away from the upper edge.
+static const CGFloat kCornerTop = 6;
+/// How far a badge beside a sign reaches over its button, in points.
+static const CGFloat kBesideSign = 6;
+/// The least part of a spine that has to be seen where something lies over the rest.
+static const CGFloat kLeastSeen = 14;
+static const CGFloat kBelowCover = 6;
+/// The margin on both sides of the large player.
+static const CGFloat kPlayerMargin = 34;
+
+@implementation LWShortcutPlaces {
+    LWShelfView *_shelf;
+    LWShelfPlayerView *_player;
+    NSString *(^_digits)(NSInteger);
+    NSMutableArray<LWShortcutSpot *> *_spots;
+}
+
+- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayerView *)player digits:(NSString *(^)(NSInteger digit))digits {
+    if (!(self = [super init])) return nil;
+
+    _shelf = shelf;
+    _player = player.superview ? player : nil;
+    _digits = [digits copy];
+    _spots = NSMutableArray.new;
+    return self;
+}
+
+- (NSArray<LWShortcutSpot *> *)spotsForShortcuts:(NSArray<LWShortcut *> *)shortcuts {
+    [_spots removeAllObjects];
+    for (LWShortcut *shortcut in shortcuts) [self place:shortcut];
+    return [_spots copy];
+}
+
+- (void)place:(LWShortcut *)shortcut {
+    let spines = [self spineViews];
+    let open = _shelf.openSpineIndex;
+    switch (shortcut.command) {
+        case LWShortcutCommandOpenPage:
+            if (shortcut.number == LWShelfPageSearch || shortcut.number == LWShelfPageSettings) [self place:shortcut besideSignIn:spines.firstObject];
+            else [self place:shortcut onSpine:[self spineIn:spines where:^BOOL(NSView *view) {
+                return [view isKindOfClass:LWSpineView.class] && ((LWSpineView *)view).page == shortcut.number;
+            }]];
+            break;
+        case LWShortcutCommandOpenPodcast: {
+            let podcast = _digits(shortcut.number);
+            [self place:shortcut onSpine:[self spineIn:spines where:^BOOL(NSView *view) {
+                return [view isKindOfClass:LWBookSpineView.class] && [((LWBookSpineView *)view).podcast.identifier isEqualToString:podcast];
+            }]];
+            break;
+        }
+        case LWShortcutCommandOpenSection: {
+            let settings = (LWSettingsView *)_shelf.openContent;
+            if ([settings isKindOfClass:LWSettingsView.class] && shortcut.number <= (NSInteger)settings.rooms.count) [self place:shortcut onSpine:settings.rooms[(NSUInteger)shortcut.number - 1]];
+            break;
+        }
+        case LWShortcutCommandPreviousSpine:
+            if (open != NSNotFound && open > 0) [self place:shortcut onSpine:spines[open - 1]];
+            break;
+        case LWShortcutCommandNextSpine:
+            // With nothing open it leads to the first spine, which has its own digit already.
+            if (open != NSNotFound && open + 1 < spines.count) [self place:shortcut onSpine:spines[open + 1]];
+            break;
+        case LWShortcutCommandTogglePlayer:
+        case LWShortcutCommandToggleSound: [self placeAtPlayer:shortcut]; break;
+        case LWShortcutCommandGoBack:
+            if (_player.isOpen) [self placeAtPlayer:shortcut];
+            else if (open != NSNotFound) [self place:shortcut toClose:spines[open]];
+            break;
+        // These move something that has no place of its own.
+        case LWShortcutCommandFocusPrevious:
+        case LWShortcutCommandFocusNext:
+        case LWShortcutCommandPreviousSection:
+        case LWShortcutCommandNextSection: break;
+    }
+}
+
+// MARK: - Where things are seen
+
+/// The spines from left to right. A book that is out is its `LWBookView`.
+- (NSArray<NSView *> *)spineViews {
+    let views = [NSMutableArray<NSView *> new];
+    for (NSView *spine in _shelf.spines) {
+        var view = spine;
+        while (view.superview && view.superview != _shelf) view = view.superview;
+        [views addObject:view];
+    }
+    return views;
+}
+
+- (NSView *)spineIn:(NSArray<NSView *> *)spines where:(BOOL (^)(NSView *view))test {
+    for (NSView *view in spines) if (test(view)) return view;
+    return nil;
+}
+
+/// An area of a view in points of the shelf, also in the middle of a motion.
+- (CGRect)seen:(CGRect)area of:(NSView *)view {
+    var place = [view convertRect:area toView:_shelf];
+    for (NSView *above = view; above && above != _shelf; above = above.superview) {
+        if (above.layer) place.origin.x += LWShelfSeenX(above.layer) - above.layer.position.x;
+    }
+    return place;
+}
+
+/// What is left of an area beside the open front and the player.
+- (CGRect)uncovered:(CGRect)area {
+    let whole = CGRectGetWidth(area);
+    let covers = [NSMutableArray<NSValue *> new];
+    if (_player) [covers addObject:@([self seen:_player.bounds of:_player])];
+    for (NSView *view in _shelf.subviews) {
+        if ([view isKindOfClass:LWBookView.class] && ((LWBookView *)view).isOut) [covers addObject:@([self seen:((LWBookView *)view).place of:view])];
+    }
+    for (NSValue *value in covers) {
+        let cover = value.rectValue;
+        if (!CGRectIntersectsRect(CGRectInset(cover, 0, -1), area)) continue;
+        let left = MAX(0, CGRectGetMinX(cover) - CGRectGetMinX(area)), right = MAX(0, CGRectGetMaxX(area) - CGRectGetMaxX(cover));
+        if (right > left) area.origin.x = CGRectGetMaxX(area) - right;
+        area.size.width = MAX(left, right);
+    }
+    return CGRectGetWidth(area) < whole && CGRectGetWidth(area) < kLeastSeen ? CGRectZero : area;
+}
+
+// MARK: - Placing
+
+- (void)add:(LWShortcut *)shortcut frame:(CGRect)frame upright:(BOOL)isUpright {
+    let scale = _shelf.window.backingScaleFactor ?: 1;
+    frame.origin = CGPointMake(round(frame.origin.x * scale) / scale, round(frame.origin.y * scale) / scale);
+    [_spots addObject:[[LWShortcutSpot alloc] initWithShortcut:shortcut frame:frame upright:isUpright]];
+}
+
+/// Puts a badge to the lower end of the free room of a spine, or above the badges that stand there already.
+- (void)place:(LWShortcut *)shortcut onSpine:(NSView *)view {
+    if (![view conformsToProtocol:@protocol(LWShortcutRoom)]) return;
+
+    let isUpright = shortcut.command != LWShortcutCommandGoBack;
+    let room = [self uncovered:[self seen:((NSView<LWShortcutRoom> *)view).freeRoom of:view]];
+    let size = [LWShortcutBadge sizeForShortcut:shortcut upright:isUpright];
+    var frame = CGRectMake(CGRectGetMidX(room) - size.width / 2, CGRectGetMaxY(room) - size.height, size.width, size.height);
+    var isFree = CGRectGetWidth(room) > 0;
+    while (isFree && CGRectGetMinY(frame) >= CGRectGetMinY(room)) {
+        isFree = NO;
+        for (LWShortcutSpot *spot in _spots) {
+            if (!CGRectIntersectsRect(CGRectInset(spot.frame, -kGap / 2, -kGap / 2), frame)) continue;
+            frame.origin.y = CGRectGetMinY(spot.frame) - kGap - size.height;
+            isFree = YES;
+            break;
+        }
+        if (isFree) continue;
+        [self add:shortcut frame:frame upright:isUpright];
+        return;
+    }
+}
+
+- (void)place:(LWShortcut *)shortcut besideSignIn:(NSView *)today {
+    if (![today isKindOfClass:LWSpineView.class]) return;
+
+    let hotspots = ((LWSpineView *)today).hotspots;
+    let index = shortcut.number == LWShelfPageSearch ? 1U : 2U;
+    if (index >= hotspots.count) return;
+    let sign = [self seen:hotspots[index].bounds of:hotspots[index]];
+    let size = [LWShortcutBadge sizeForShortcut:shortcut upright:NO];
+    [self add:shortcut frame:CGRectMake(CGRectGetMaxX(sign) - kBesideSign, CGRectGetMidY(sign) - size.height / 2, size.width, size.height) upright:NO];
+}
+
+/// A page closes at its spine and a book at its cross.
+- (void)place:(LWShortcut *)shortcut toClose:(NSView *)view {
+    if (![view isKindOfClass:LWBookView.class]) {
+        [self place:shortcut onSpine:view];
+        return;
+    }
+    let cross = ((LWBookView *)view).hotspots.lastObject;
+    if (!cross) return;
+    let size = [LWShortcutBadge sizeForShortcut:shortcut upright:NO];
+    let place = [self seen:cross.bounds of:cross];
+    [self add:shortcut frame:CGRectMake(CGRectGetMinX(place) - size.width, CGRectGetMidY(place) - size.height / 2, size.width, size.height) upright:NO];
+}
+
+- (void)placeAtPlayer:(LWShortcut *)shortcut {
+    if (!_player) return;
+
+    let isOpen = _player.isOpen;
+    LWShelfPlayerFace *face = isOpen ? _player.large : _player.small;
+    let size = [LWShortcutBadge sizeForShortcut:shortcut upright:NO];
+    if (shortcut.command == LWShortcutCommandToggleSound) {
+        // It lies over the lower edge of the button and leaves its sign free.
+        let button = face.button.isHidden ? face.retry : face.button;
+        let place = [self seen:button.bounds of:button];
+        [self add:shortcut frame:CGRectMake(CGRectGetMidX(place) - size.width / 2, CGRectGetMaxY(place) - size.height / 2, size.width, size.height) upright:NO];
+        return;
+    }
+    if (!isOpen) {
+        let cover = [self seen:face.cover.bounds of:face.cover];
+        [self add:shortcut frame:CGRectMake(CGRectGetMidX(cover) - size.width / 2, CGRectGetMaxY(cover) + kBelowCover, size.width, size.height) upright:NO];
+        return;
+    }
+    // Both ways to make it small stand in the free corner above the cover.
+    let place = [self seen:_player.bounds of:_player];
+    var right = CGRectGetMaxX(place) - kPlayerMargin;
+    for (LWShortcutSpot *spot in _spots) if (CGRectGetMinY(spot.frame) == kCornerTop && CGRectGetMaxX(spot.frame) == right) right = CGRectGetMinX(spot.frame) - kGap;
+    [self add:shortcut frame:CGRectMake(right - size.width, kCornerTop, size.width, size.height) upright:NO];
+}
+
+@end

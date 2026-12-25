@@ -83,8 +83,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param book The book.
 /// @param size Size in points.
 /// @param scale Pixels per point.
-/// @param completion Receives a `CGImageRef` on the main thread, or `nil` for an impossible size.
-- (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id _Nullable image))completion;
+/// @param completion Receives a `CGImageRef` on the main thread, or `nil` for an impossible size, and how far down its lettering
+/// reaches in points, `0` without any.
+- (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id _Nullable image, CGFloat titleEnd))completion;
 
 /// Paints a front with its description and buttons.
 /// @param book The book.

@@ -97,6 +97,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Closes exactly one level and tells whether there was one.
 - (BOOL)closeOneLevel;
 
+/// Lies above everything and takes the badges of the shortcuts. It has no size of its own.
+@property (nonatomic, readonly) CALayer *badges;
+
 /// What stands in the open sheet, or `nil`.
 @property (nonatomic, weak, readonly, nullable) NSView *openContent;
 

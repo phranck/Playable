@@ -47,29 +47,46 @@ static float title_top(const design *d, float height) {
     return height > DESIGNED_HEIGHT ? fmaxf(d->title_top, end * height / SHEET_HEIGHT + TITLE_GAP) : d->title_top;
 }
 
+/** Where title and note stand on a spine, and what fits of them. */
+typedef struct {
+    lettering title, note;
+    char text[NOTE_BYTES]; /**< The note, empty where it has no room. */
+    float top, around;     /**< Upper end of everything, and the margin of the label. */
+    float room, rest;      /**< Greatest length of the title and of the note. */
+    float title_length, length;
+} title_plan;
+
+/** Measures the lettering of a spine. Returns false where nothing fits. */
+static bool plan_title(title_plan *p, const design *d, float width, float height) {
+    const float size = fminf(d->info->live ? LIVE_SIZE : d->size, 0.66F * width);
+    p->around = d->binding == TITLE_PLATE ? d->q[3] : d->binding == MARBLED ? 10.0F : d->binding == THREAD_SEWN ? 9.0F : 0.0F;
+    p->top = title_top(d, height);
+    p->room = height - width - 16.0F - p->top - book_foot_height(d) - d->info->controls - 2.0F * p->around;
+    p->title = (lettering){book_asset_font(d->face), size, d->spacing};
+    if (p->room < size || d->title[0] == '\0') {
+        return false;
+    }
+    p->title_length = book_text_line_width(&p->title, d->title, p->room);
+    p->rest = p->room - p->title_length - NOTE_GAP;
+    p->note = (lettering){book_asset_font(d->binding == LEATHER ? d->face : BOOK_ASSET_TEXT), fminf(NOTE_SIZE, size), 0.0F};
+    p->text[0] = '\0';
+    if (d->info->note != NULL && p->rest >= NOTE_ROOM) {
+        book_text_clean(p->note.face, d->info->note, p->text, sizeof p->text);
+    }
+    p->length = p->text[0] != '\0' ? p->title_length + NOTE_GAP + book_text_line_width(&p->note, p->text, p->rest) : p->title_length;
+    return true;
+}
+
 /** Title and note along the spine with their label. What is too long ends in an ellipsis, a note without room is left out. */
-static void spine_title(target *t, const design *d, float foot) {
-    const float size = fminf(d->info->live ? LIVE_SIZE : d->size, 0.66F * t->w);
-    const bool on_label = d->binding == TITLE_PLATE || d->binding == MARBLED || d->binding == THREAD_SEWN;
-    const float around = d->binding == TITLE_PLATE ? d->q[3] : d->binding == MARBLED ? 10.0F : on_label ? 9.0F : 0.0F;
-    const float top = title_top(d, t->h);
-    const float room = t->h - t->w - 16.0F - top - foot - d->info->controls - 2.0F * around;
-    const lettering l = {book_asset_font(d->face), size, d->spacing};
-    if (room < size || d->title[0] == '\0') {
+static void spine_title(target *t, const design *d) {
+    title_plan p;
+    if (!plan_title(&p, d, t->w, t->h)) {
         return;
     }
-    const float title = book_text_line_width(&l, d->title, room);
-    const float rest = room - title - NOTE_GAP;
-    const book_asset note_face = d->binding == LEATHER ? d->face : BOOK_ASSET_TEXT;
-    const lettering small = {book_asset_font(note_face), fminf(NOTE_SIZE, size), 0.0F};
-    char note[NOTE_BYTES] = "";
-    if (d->info->note != NULL && rest >= NOTE_ROOM) {
-        book_text_clean(small.face, d->info->note, note, sizeof note);
-    }
-    const float w = note[0] != '\0' ? title + NOTE_GAP + book_text_line_width(&small, note, rest) : title;
-    if (on_label) {
+    const float size = p.title.size, w = p.length;
+    if (p.around > 0.0F) {
         const float wide = d->binding == MARBLED ? size : size + 4.0F;
-        const book_rect r = {(t->w - wide) / 2.0F, top, wide, w + 2.0F * around};
+        const book_rect r = {(t->w - wide) / 2.0F, p.top, wide, w + 2.0F * p.around};
         const float radius = d->binding == TITLE_PLATE ? fminf(d->q[5], wide / 2.0F) : 0.0F;
         if (d->binding != MARBLED) {
             book_fill_round(t, book_grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, book_dark(51));
@@ -81,17 +98,26 @@ static void spine_title(target *t, const design *d, float foot) {
         }
     }
     plutovg_canvas_save(t->canvas);
-    book_turn(t, t->w / 2.0F, top + around + w / 2.0F, book_reads_up(d->info) ? -90.0F : 90.0F);
+    book_turn(t, t->w / 2.0F, p.top + p.around + w / 2.0F, book_reads_up(d->info) ? -90.0F : 90.0F);
     const float x = (t->w - w) / 2.0F;
-    const float y = top + around + (w - size) / 2.0F;
+    const float y = p.top + p.around + (w - size) / 2.0F;
     const color ink = d->binding == TITLE_PLATE || d->binding == THREAD_SEWN ? book_rgb(d->label_ink, 1.0F) : d->ink;
-    book_text_line(t, &l, size, d->title, room, x, y);
+    book_text_line(t, &p.title, size, d->title, p.room, x, y);
     book_pour(t, ink);
-    if (note[0] != '\0') {
-        book_text_line(t, &small, size, note, rest, x + title + NOTE_GAP, y);
+    if (p.text[0] != '\0') {
+        book_text_line(t, &p.note, size, p.text, p.rest, x + p.title_length + NOTE_GAP, y);
         book_pour(t, book_faded(ink, 0.82F));
     }
     plutovg_canvas_restore(t->canvas);
+}
+
+float book_spine_title_end(const book_info *book, float width, float height) {
+    if (!book_is_ready(book)) {
+        return 0.0F;
+    }
+    const design d = prepare(book);
+    title_plan p;
+    return plan_title(&p, &d, width, height) ? p.top + p.length + 2.0F * p.around : 0.0F;
 }
 
 /** Side length of the medallion on a leather spine. */
@@ -156,7 +182,7 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
     const float foot = book_foot_height(&d);
     book_fill(&t, book_whole(&t), d.ground);
     book_paint_ground(&t, &d, false);
-    spine_title(&t, &d, foot);
+    spine_title(&t, &d);
     spine_picture(&t, &d, foot);
     spine_light(&t, &d);
     book_edge_strip(&t, book_asset_picture(BOOK_ASSET_WEAR_BOTTOM), book->wear * 1.7F, 360.0F, 20.0F, true, false);

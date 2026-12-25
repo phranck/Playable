@@ -57,6 +57,11 @@
     }];
 }
 
+- (void)hold:(NSEventModifierFlags)modifiers {
+    [self.window sendEvent:[NSEvent keyEventWithType:NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:modifiers timestamp:0 windowNumber:self.window.windowNumber
+                                             context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:55]];
+}
+
 - (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers {
     let event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0 windowNumber:self.window.windowNumber
                                   context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];

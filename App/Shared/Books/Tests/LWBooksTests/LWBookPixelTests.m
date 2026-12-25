@@ -69,7 +69,7 @@ static const size_t kGuard = 64;
 - (void)setUp {
     // The renderer brings the bundled files; the library is idle again as soon as it delivers
     XCTestExpectation *loaded = [self expectationWithDescription:@"loaded"];
-    [LWBookRenderer.sharedRenderer paintSpineOfBook:[LWBook new] size:CGSizeMake(8, 80) scale:1 completion:^(__unused id image) {
+    [LWBookRenderer.sharedRenderer paintSpineOfBook:[LWBook new] size:CGSizeMake(8, 80) scale:1 completion:^(__unused id image, __unused CGFloat titleEnd) {
         [loaded fulfill];
     }];
     [self waitForExpectations:@[loaded] timeout:10];

@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 #import "LWSettingsPage.h"
 #import "LWShelfHotspot.h"
+#import "LWShortcutRoom.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -71,6 +72,9 @@ FOUNDATION_EXPORT const CGFloat LWSettingsSpineWidth;
 
 /// The spines from left to right. That of the open section is hidden.
 @property (nonatomic, copy, readonly) NSArray<LWShelfHotspot *> *spines;
+
+/// The same spines, telling where a badge has room.
+@property (nonatomic, copy, readonly) NSArray<NSView<LWShortcutRoom> *> *rooms;
 
 /// Whether nothing glides. Follows "Reduce motion" of macOS and can be set for tests.
 @property (nonatomic) BOOL prefersNoMotion;

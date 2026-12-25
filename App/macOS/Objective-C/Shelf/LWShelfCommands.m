@@ -9,6 +9,8 @@
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 #import "LWShelfWords.h"
+#import "LWShortcutOverlay.h"
+#import "LWShortcutPlaces.h"
 #import "Macros.h"
 
 @interface LWShelfCommands ()
@@ -29,6 +31,13 @@
     _source = source;
     _items = @[];
     window.keyFilter = ^(NSEvent *event, BOOL isLeft) { return [self useKey:event isLeft:isLeft]; };
+    @weakify(self);
+    _overlay = [[LWShortcutOverlay alloc] initWithLayer:self.shelf.badges spots:^{ @strongify(self); return self ? [self badgeSpots] : @[]; }];
+    window.modifiersDidChange = ^(NSEvent *event) {
+        @strongify(self);
+        self.shelf.badges.contentsScale = self.window.backingScaleFactor;
+        [self.overlay modifiersDidChange:event];
+    };
     return self;
 }
 
@@ -44,6 +53,7 @@
 // MARK: - Keys
 
 - (BOOL)useKey:(NSEvent *)event isLeft:(BOOL)isLeft {
+    [self.overlay keyWasPressed];
     let shortcut = [LWShortcutMap.shelfMap shortcutForEvent:event place:self.place];
     if (!shortcut || !(isLeft || [self isFree:shortcut]) || ![self canCarryOut:shortcut]) return NO;
 
@@ -59,6 +69,31 @@
         case LWShortcutYieldToNobody: return YES;
         case LWShortcutYieldToText: return !self.shelf.isWriting && !(shortcut.command == LWShortcutCommandToggleSound && self.shelf.pressesFocus);
         case LWShortcutYieldToFocus: return NO;
+    }
+}
+
+// MARK: - Badges
+
+- (NSArray<LWShortcutSpot *> *)badgeSpots {
+    let place = self.place;
+    let useful = [NSMutableArray<LWShortcut *> new];
+    for (LWShortcut *shortcut in LWShortcutMap.shelfMap.shortcuts) {
+        let applies = shortcut.place == LWShortcutPlaceEverywhere || shortcut.place == place;
+        if (applies && [self canCarryOut:shortcut] && [self changesSomething:shortcut]) [useful addObject:shortcut];
+    }
+    let places = [[LWShortcutPlaces alloc] initWithShelf:self.shelf player:self.player digits:^(NSInteger digit) { return [self podcastAtDigit:digit]; }];
+    return [places spotsForShortcuts:useful];
+}
+
+/// Whether a shortcut does more than to confirm what is open already.
+- (BOOL)changesSomething:(LWShortcut *)shortcut {
+    let state = self.shelf.state;
+    switch (shortcut.command) {
+        case LWShortcutCommandOpenPage: return state.openPage != shortcut.number;
+        case LWShortcutCommandOpenPodcast: return ![state.openBook.identifier isEqualToString:[self podcastAtDigit:shortcut.number]];
+        case LWShortcutCommandOpenSection: return self.sections.openIndex != (NSUInteger)shortcut.number - 1;
+        case LWShortcutCommandToggleSound: return [self isFree:shortcut];
+        default: return YES;
     }
 }
 

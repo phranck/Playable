@@ -63,6 +63,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Presses a key as the keyboard does. The window answers it although it is not key.
 - (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers;
 
+/// Holds modifier keys, or lets them go with 0.
+- (void)hold:(NSEventModifierFlags)modifiers;
+
 /// The spine of a podcast, or `nil` where none is on screen.
 - (nullable LWBookSpineView *)spineOf:(NSString *)identifier;
 

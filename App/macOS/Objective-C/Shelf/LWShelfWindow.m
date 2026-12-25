@@ -47,10 +47,14 @@ static const CGFloat kButtonsMargin = 5;
                                       NSWindowDidExitFullScreenNotification]) {
         [center addObserver:self selector:@selector(placeButtons) name:name object:self];
     }
+    [center addObserver:self selector:@selector(endHolding) name:NSWindowDidResignKeyNotification object:self];
+    [center addObserver:self selector:@selector(endHolding) name:NSApplicationDidResignActiveNotification object:nil];
     [self placeButtons];
 
     return self;
 }
+
+- (void)endHolding { if (self.modifiersDidChange) self.modifiersDidChange(nil); }
 
 /// The system puts its buttons back whenever it arranges the title bar, so this runs after each of those moments.
 - (void)placeButtons {
@@ -79,6 +83,7 @@ static const CGFloat kButtonsMargin = 5;
 - (void)sendEvent:(NSEvent *)event {
     if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
     else if (event.type == NSEventTypeKeyDown && [self movesFocus:event]) self.keyboardInUse = YES;
+    else if (event.type == NSEventTypeFlagsChanged && self.modifiersDidChange) self.modifiersDidChange(event);
     if ([self usesKey:event isLeft:NO]) return;
     [super sendEvent:event];
 }

@@ -8,8 +8,12 @@
 #import <AppKit/AppKit.h>
 #import "LWShelfHotspot.h"
 #import "LWShelfState.h"
+#import "LWShortcutRoom.h"
 
 NS_ASSUME_NONNULL_BEGIN
+
+/// The distance of the row of badges on the fixed spines from the lower edge of the window, in points.
+FOUNDATION_EXPORT const CGFloat LWSpineBadgeFoot;
 
 /// The distance from the upper edge of a sheet to the room below its heading, in points.
 FOUNDATION_EXPORT const CGFloat LWSpineSheetTop;
@@ -30,7 +34,7 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 
  The sheet gets its whole width at once. The neighbors lie above it and uncover it by gliding aside.
  */
-@interface LWSpineView : NSView
+@interface LWSpineView : NSView <LWShortcutRoom>
 
 /**
  A closed spine.
