@@ -1,4 +1,5 @@
 # Shared by the scripts that build Playable Test for iPhone and Mac. Source this file, do not run it.
+# shellcheck shell=bash
 
 readonly display_name="Playable Test"
 readonly endpoint="https://parse-server-staging.podlive.eu/parse"
