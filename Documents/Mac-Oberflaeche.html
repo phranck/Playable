@@ -629,13 +629,14 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <p>Bücher und ihre Bewegung entstehen an einer einzigen Stelle. App und Webseite zeigen deshalb dasselbe Buch, nicht zwei ähnliche.</p>
 <h3>Wer macht was</h3>
 <table><thead><tr><th>Teil</th><th>Aufgabe</th></tr></thead><tbody>
-<tr><th>Gemeinsam, in C</th><td>Einband aus der Kennung, Rücken und Deckel als fertige Bilder, der ganze Text der Beschreibung als eigenes Bild, Bahn beim Herausziehen, Maße für den Zeiger, Farben und Plätze der Buttons</td></tr>
-<tr><th>App</th><td>Übersetzt den Teil direkt, ohne JavaScript. Core Animation bewegt die fertigen Bilder.</td></tr>
-<tr><th>Webseite</th><td>Bekommt denselben Teil als WebAssembly, dazu ein kleines Stück JavaScript. Der Browser bewegt die fertigen Bilder.</td></tr>
+<tr><th>Gemeinsam, in C</th><td>Einband aus der Kennung, Rücken und Deckel als fertige Bilder, der ganze Text der Beschreibung als eigenes Bild, Bahn beim Herausziehen, Maße für den Zeiger, dazu Platz, Größe, Farben und Grundlinie der Schrift für jeden Button und Platz und Maße des Kreuzes</td></tr>
+<tr><th>App</th><td>Übersetzt den Teil direkt, ohne JavaScript. Core Animation bewegt die fertigen Bilder. Buttons und Kreuz baut die App selbst nach den Vorgaben.</td></tr>
+<tr><th>Webseite</th><td>Bekommt denselben Teil als WebAssembly, dazu ein kleines Stück JavaScript. Der Browser bewegt die fertigen Bilder. Buttons und Kreuz sind echte HTML-Buttons nach denselben Vorgaben.</td></tr>
 </tbody></table>
 <h3>Bedienung</h3>
 <ul>
 <li>Was man sieht, wird nie ausgetauscht. In der App legen sich erst über das stehende Buch durchsichtige Flächen für Zeiger, Klick, Scrollen und VoiceOver.</li>
+<li>Die Buttons nutzen in App und Browser dieselbe mitgelieferte Schrift, Figtree in 13. Keine Plattform legt eigene Maße fest. Kantenglättung darf sich unterscheiden, Platz und Größe nicht.</li>
 <li>Der Schwung beim Scrollen kommt vom System, in der App wie im Browser.</li>
 <li><kbd>Esc</kbd>, das Kreuz, ein Klick daneben oder auf die Lücke stellt das Buch zurück. Ein Klick auf das Buch selbst tut nichts.</li>
 <li>Mitten in der Bewegung kehrt das Buch genau dort um, wo es gerade ist. Ein Klick auf ein anderes Buch tauscht beide.</li>
@@ -647,7 +648,7 @@ code {font:.9em ui-monospace,Menlo,monospace;background:var(--wash);padding:1px 
 <tr><td>Einen Deckel zeichnen</td><td>12 bis 17 ms</td><td>24 bis 33 ms</td></tr>
 <tr><td>Größe</td><td>0,4 MB</td><td>54 KB und 64 KB Schriften</td></tr>
 </tbody></table>
-<p>Der Versuch umfasst drei Einbände. Ihre Bilder sind in App und Browser Punkt für Punkt gleich, und die Bewegung läuft in der App, in Safari, Chrome und Firefox flüssig. Die Deckel zeichnet die App später im Hintergrund.</p>
+<p>Der Versuch umfasst drei Einbände. Ihre Bilder sind in App und Browser Punkt für Punkt gleich. Die Texte der Buttons weichen in ihrer Lage höchstens um 0,1 ab. Die Bewegung läuft in der App, in Safari, Chrome und Firefox flüssig. Die Deckel zeichnet die App später im Hintergrund.</p>
 </section>
 
 <section id="bewegung" data-i="motion">
