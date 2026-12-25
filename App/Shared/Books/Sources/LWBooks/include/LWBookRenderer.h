@@ -39,6 +39,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param width Width of the spine in points.
 /// @return The distance in points.
 - (CGFloat)spineFootForWidth:(CGFloat)width;
+/// Ground of a button on the front. It suits what the button stands on, which some bindings make of paper.
+/// @param filled YES for the first button, which has the color of the lettering.
+/// @param state What the pointer does to the button.
+/// @return The color as 0xRRGGBB.
+- (uint32_t)buttonColorFilled:(BOOL)filled state:(book_button_state)state;
 @end
 
 /// A button on a front: its place and the finished lettering for both of its states.

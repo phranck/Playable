@@ -180,6 +180,16 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     }
 }
 
+- (void)testTheButtonsTakeTheColorsOfWhatTheyStandOn {
+    XCTAssertEqual([Book(8) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0xFFFFFF);
+    XCTAssertEqual([Book(6) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x2B2118);
+    XCTAssertNotEqual([Book(8) buttonColorFilled:NO state:BOOK_BUTTON_IDLE], [Book(8) buttonColorFilled:NO state:BOOK_BUTTON_OVER]);
+    LWBook *unnamed = [LWBook new];
+    unnamed.inkColor = 0x123456;
+    unnamed.binding = 8;
+    XCTAssertEqual([unnamed buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x123456);
+}
+
 - (void)testTheFootEndsAtTheUpperEdgeOfTheImage {
     XCTAssertEqual([Book(8) spineFootForWidth:134], 134);
     XCTAssertEqual([Book(3) spineFootForWidth:134], 60);
