@@ -25,6 +25,7 @@
 #import "LWSwitchControl.h"
 #import "NSUserDefaults+Playable.h"
 #import "NSUserDefaults+Playback.h"
+#import "NSView+WindowDrag.h"
 #import <sys/resource.h>
 
 static NSString *const kSuite = @"LWShelfPlayerViewTests";
@@ -608,6 +609,15 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     }
     XCTAssertEqualWithAccuracy(self.player.heardTime, 600, 2);
     XCTAssertEqualWithAccuracy(band.heard, 0.6, 0.002);
+}
+
+- (void)testTheBandKeepsItsDragOnlyWhilstThereIsAPlaceToGoTo {
+    [self open];
+    let press = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                               windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1];
+    XCTAssertFalse([self.view.small.band keepsDragOfPress:press], @"Without an episode it moves the window");
+    [self hearEpisode];
+    XCTAssertTrue([self.view.small.band keepsDragOfPress:press]);
 }
 
 - (void)testVoiceOverMovesTheBandInSteps {

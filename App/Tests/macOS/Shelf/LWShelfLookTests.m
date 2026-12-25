@@ -103,6 +103,31 @@
     [LWAppLanguage useLanguages:@[@"en"] inBundle:NSBundle.mainBundle];
 }
 
+- (void)testTodayWithEpisodes {
+    for (NSArray<NSNumber *> *size in @[@[@1080, @680], @[@1480, @900]]) for (NSNumber *isDark in @[@NO, @YES]) for (NSString *language in @[@"de", @"en"]) {
+        [LWAppLanguage useLanguages:@[language] inBundle:NSBundle.mainBundle];
+        let example = [LWShelfExample exampleWithSubscriptions:14 others:8];
+        for (NSString *podcast in @[@"p4", @"p5", @"p8", @"p11"]) [example addEpisodes:12 toPodcast:podcast];
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(size[0].doubleValue, size[1].doubleValue) example:example dark:isDark.boolValue];
+        NSString *name = [NSString stringWithFormat:@"today-%@-%@-%@", size[0], isDark.boolValue ? @"dark" : @"light", language];
+        [stage wait:1];
+        [stage keep:[name stringByAppendingString:@"-shelf"]];
+        [stage.shelf togglePage:LWShelfPageToday];
+        [stage wait:1.5];
+        [stage keep:name];
+        for (NSArray<LWEpisode *> *episodes in example.episodes.allValues) for (LWEpisode *episode in episodes) {
+            episode.heard = YES;
+            episode.position = 0;
+        }
+        for (LWShelfPodcast *podcast in example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+        [example announceChange];
+        [stage wait:0.8];
+        [stage keep:[name stringByAppendingString:@"-heard"]];
+        [stage close];
+    }
+    [LWAppLanguage useLanguages:@[@"en"] inBundle:NSBundle.mainBundle];
+}
+
 - (void)testTheChoiceOfADigit {
     for (NSArray<NSNumber *> *size in @[@[@1080, @680], @[@1480, @900]]) for (NSNumber *isDark in @[@NO, @YES]) {
         let example = [LWShelfExample exampleWithSubscriptions:12];
