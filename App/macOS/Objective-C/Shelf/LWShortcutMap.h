@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// What a shortcut does.
 typedef NS_ENUM(NSInteger, LWShortcutCommand) {
-    /// Opens a page. The number is its `LWShelfPage`.
+    /// Opens a page and never closes it. The number is its `LWShelfPage`.
     LWShortcutCommandOpenPage,
     /// Opens the pinned podcast whose digit is the number.
     LWShortcutCommandOpenPodcast,

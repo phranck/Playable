@@ -78,9 +78,22 @@ static const CGFloat kButtonsMargin = 5;
 
 - (void)sendEvent:(NSEvent *)event {
     if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
-    else if (event.type == NSEventTypeKeyDown && event.keyCode == kVK_Tab) self.keyboardInUse = YES;
-    if (event.type == NSEventTypeKeyDown && self.keyFilter && self.keyFilter(event)) return;
+    else if (event.type == NSEventTypeKeyDown && [self movesFocus:event]) self.keyboardInUse = YES;
+    if ([self usesKey:event isLeft:NO]) return;
     [super sendEvent:event];
+}
+
+/// Shortcuts arrive here, before the menu bar is asked and before `-sendEvent:`.
+- (BOOL)performKeyEquivalent:(NSEvent *)event { return [self usesKey:event isLeft:NO] || [super performKeyEquivalent:event]; }
+
+- (void)keyDown:(NSEvent *)event { if (![self usesKey:event isLeft:YES]) [super keyDown:event]; }
+
+- (BOOL)usesKey:(NSEvent *)event isLeft:(BOOL)isLeft { return event.type == NSEventTypeKeyDown && self.keyFilter && self.keyFilter(event, isLeft); }
+
+- (BOOL)movesFocus:(NSEvent *)event {
+    let text = event.charactersIgnoringModifiers;
+    let key = text.length ? [text characterAtIndex:0] : (unichar)0;
+    return event.keyCode == kVK_Tab || (key >= NSUpArrowFunctionKey && key <= NSRightArrowFunctionKey);
 }
 
 /// The window is always asked, whatever holds the focus, so the menu bar reaches the shelf from everywhere.

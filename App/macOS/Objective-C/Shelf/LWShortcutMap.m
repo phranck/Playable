@@ -77,6 +77,10 @@ static NSString *DigitOnKey(unsigned short key) {
             };
         let left = Arrow(NSLeftArrowFunctionKey), right = Arrow(NSRightArrowFunctionKey);
 
+        add(LWShortcutCommandOpenPage, LWShelfPageToday, @"1", NSEventModifierFlagCommand, LWShortcutPlaceShelf);
+        add(LWShortcutCommandOpenPage, LWShelfPageAllPodcasts, @"2", NSEventModifierFlagCommand, LWShortcutPlaceShelf);
+        add(LWShortcutCommandOpenPage, LWShelfPageBrowse, @"3", NSEventModifierFlagCommand, LWShortcutPlaceShelf);
+        add(LWShortcutCommandOpenPage, LWShelfPageSearch, @"f", NSEventModifierFlagCommand, LWShortcutPlaceEverywhere);
         add(LWShortcutCommandOpenPage, LWShelfPageSettings, @",", NSEventModifierFlagCommand, LWShortcutPlaceEverywhere);
         for (NSUInteger digit = LWShelfFirstDigit; digit <= LWShelfLastDigit; digit++) {
             add(LWShortcutCommandOpenPodcast, (NSInteger)digit, @(digit).stringValue, NSEventModifierFlagCommand, LWShortcutPlaceShelf);

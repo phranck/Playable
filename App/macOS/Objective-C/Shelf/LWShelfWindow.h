@@ -25,7 +25,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (instancetype)initWithShelf:(NSView *)shelf autosaveName:(NSString *)autosave;
 
-/// Whether the tabulator key was used since the last click. Only then the focus is visible.
+/// Whether the tabulator key or an arrow was used since the last click. Only then the focus is visible.
 @property (nonatomic, readonly, getter=isKeyboardInUse) BOOL keyboardInUse;
 
 /// Whether somebody can see the window and works with the app. Otherwise everything in it stands still.
@@ -34,8 +34,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether at least a part of the window is on screen, also behind the active app.
 @property (nonatomic, readonly, getter=isSeen) BOOL seen;
 
-/// Asked about every key press before any view sees it. The answer `YES` means that it was used.
-@property (nonatomic, copy, nullable) BOOL (^keyFilter)(NSEvent *event);
+/**
+ Decides about every key, first before anything else gets it and once more after nothing wanted it.
+
+ The block returns whether it used the key. `isLeft` tells that whatever holds the focus had no use for it.
+ */
+@property (nonatomic, copy, nullable) BOOL (^keyFilter)(NSEvent *event, BOOL isLeft);
+
+/// Told of every change of the modifier keys, and with `nil` of everything that ends holding them.
+@property (nonatomic, copy, nullable) void (^modifiersDidChange)(NSEvent *_Nullable event);
 
 @end
 

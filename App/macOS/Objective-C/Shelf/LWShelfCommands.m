@@ -1,0 +1,232 @@
+//
+//  LWShelfCommands.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfCommands.h"
+#import "LWSettingsView.h"
+#import "LWShelfPlayerView.h"
+#import "LWShelfView.h"
+#import "LWShelfWindow.h"
+#import "LWShelfWords.h"
+#import "Macros.h"
+
+@interface LWShelfCommands ()
+@property (nonatomic, weak) LWShelfWindow *window;
+@property (nonatomic, strong) id<LWShelfSource> source;
+@property (nonatomic, readonly) LWShelfView *shelf;
+@property (nonatomic, readonly, nullable) LWSettingsView *sections;
+/// The items whose names and keys depend on what is open and pinned.
+@property (nonatomic, copy) NSArray<NSMenuItem *> *items;
+@end
+
+@implementation LWShelfCommands
+
+- (instancetype)initWithWindow:(LWShelfWindow *)window source:(id<LWShelfSource>)source {
+    if (!(self = [super init])) return nil;
+
+    _window = window;
+    _source = source;
+    _items = @[];
+    window.keyFilter = ^(NSEvent *event, BOOL isLeft) { return [self useKey:event isLeft:isLeft]; };
+    return self;
+}
+
+- (LWShelfView *)shelf { return (LWShelfView *)self.window.contentView; }
+
+- (LWSettingsView *)sections {
+    let content = self.shelf.openContent;
+    return [content isKindOfClass:LWSettingsView.class] ? (LWSettingsView *)content : nil;
+}
+
+- (LWShortcutPlace)place { return self.shelf.state.openPage == LWShelfPageSettings ? LWShortcutPlaceSections : LWShortcutPlaceShelf; }
+
+// MARK: - Keys
+
+- (BOOL)useKey:(NSEvent *)event isLeft:(BOOL)isLeft {
+    let shortcut = [LWShortcutMap.shelfMap shortcutForEvent:event place:self.place];
+    if (!shortcut || !(isLeft || [self isFree:shortcut]) || ![self canCarryOut:shortcut]) return NO;
+
+    // Held down, only walking along the shelf goes on.
+    let walks = shortcut.command == LWShortcutCommandFocusPrevious || shortcut.command == LWShortcutCommandFocusNext;
+    if (!event.isARepeat || walks) [self carryOut:shortcut];
+    return YES;
+}
+
+/// Whether a key may be used before whatever holds the focus has seen it.
+- (BOOL)isFree:(LWShortcut *)shortcut {
+    switch (shortcut.yield) {
+        case LWShortcutYieldToNobody: return YES;
+        case LWShortcutYieldToText: return !self.shelf.isWriting && !(shortcut.command == LWShortcutCommandToggleSound && self.shelf.pressesFocus);
+        case LWShortcutYieldToFocus: return NO;
+    }
+}
+
+// MARK: - What they do
+
+/// The spine a step away from another one, or `nil`. Without a start the way begins outside of the shelf at the left.
+- (NSView *)spineBeside:(NSUInteger)start step:(NSInteger)step {
+    let spines = self.shelf.spines;
+    let index = (start == NSNotFound ? -1 : (NSInteger)start) + step;
+    return index >= 0 && index < (NSInteger)spines.count ? spines[(NSUInteger)index] : nil;
+}
+
+- (NSUInteger)focusStart {
+    let focused = self.shelf.focusedSpineIndex;
+    return focused == NSNotFound ? self.shelf.openSpineIndex : focused;
+}
+
+- (NSString *)podcastAtDigit:(NSInteger)digit { return [self.source podcastAtDigit:(NSUInteger)digit]; }
+
+- (BOOL)canCarryOut:(LWShortcut *)shortcut {
+    let shelf = self.shelf;
+    let sections = self.sections;
+    switch (shortcut.command) {
+        case LWShortcutCommandOpenPage: return [shelf offersPage:shortcut.number];
+        case LWShortcutCommandOpenPodcast: return [self podcastAtDigit:shortcut.number] != nil;
+        case LWShortcutCommandOpenSection: return shortcut.number <= (NSInteger)sections.spines.count;
+        case LWShortcutCommandPreviousSpine: return [self spineBeside:shelf.openSpineIndex step:-1] != nil;
+        case LWShortcutCommandNextSpine: return [self spineBeside:shelf.openSpineIndex step:1] != nil;
+        case LWShortcutCommandFocusPrevious:
+        case LWShortcutCommandFocusNext: return shelf.spines.count > 0;
+        case LWShortcutCommandPreviousSection:
+        case LWShortcutCommandNextSection: return sections != nil;
+        case LWShortcutCommandTogglePlayer: return self.player.superview != nil;
+        case LWShortcutCommandToggleSound: return self.player.canToggleSound;
+        case LWShortcutCommandGoBack: return self.player.isOpen || shelf.state.openPage != LWShelfPageNone || shelf.state.openBook;
+    }
+}
+
+- (void)carryOut:(LWShortcut *)shortcut {
+    let shelf = self.shelf;
+    let sections = self.sections;
+    switch (shortcut.command) {
+        case LWShortcutCommandOpenPage:
+            // The search takes the focus back into its field, also where it is open.
+            if (shortcut.number == LWShelfPageSearch) shelf.search(@"");
+            else if (shelf.state.openPage != shortcut.number) [shelf togglePage:shortcut.number];
+            break;
+        case LWShortcutCommandOpenPodcast: {
+            let podcast = [self podcastAtDigit:shortcut.number];
+            if (![shelf.state.openBook.identifier isEqualToString:podcast]) [shelf toggleBook:podcast];
+            break;
+        }
+        case LWShortcutCommandOpenSection: [sections openSectionAtIndex:(NSUInteger)shortcut.number - 1]; break;
+        case LWShortcutCommandPreviousSpine: [[self spineBeside:shelf.openSpineIndex step:-1] accessibilityPerformPress]; break;
+        case LWShortcutCommandNextSpine: [[self spineBeside:shelf.openSpineIndex step:1] accessibilityPerformPress]; break;
+        case LWShortcutCommandFocusPrevious: [self.window makeFirstResponder:[self spineBeside:self.focusStart step:-1] ?: shelf.spines.firstObject]; break;
+        case LWShortcutCommandFocusNext: [self.window makeFirstResponder:[self spineBeside:self.focusStart step:1] ?: shelf.spines.lastObject]; break;
+        case LWShortcutCommandPreviousSection: if (sections.openIndex > 0) [sections openSectionAtIndex:sections.openIndex - 1]; break;
+        case LWShortcutCommandNextSection: if (sections.openIndex + 1 < sections.spines.count) [sections openSectionAtIndex:sections.openIndex + 1]; break;
+        case LWShortcutCommandTogglePlayer: [self.player togglePlayerSize:nil]; break;
+        case LWShortcutCommandToggleSound: [self.player togglePlayerSound:nil]; break;
+        case LWShortcutCommandGoBack: if (![self.player closeOneLevel]) [shelf closeOneLevel]; break;
+    }
+}
+
+- (void)openSettings { [self open:[LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandOpenPage number:LWShelfPageSettings]]; }
+
+/// Carries out something from the menu bar, which is there also whilst the window is not.
+- (void)open:(LWShortcut *)shortcut {
+    if (self.window.isMiniaturized) [self.window deminiaturize:nil];
+    else if (!self.window.isVisible) [self.window makeKeyAndOrderFront:nil];
+    if ([self canCarryOut:shortcut]) [self carryOut:shortcut];
+}
+
+// MARK: - The menu bar
+
+- (NSMenuItem *)itemForCommand:(LWShortcutCommand)command number:(NSInteger)number title:(NSString *)title {
+    let item = [[NSMenuItem alloc] initWithTitle:title action:NULL keyEquivalent:@""];
+    [self give:item shortcut:[LWShortcutMap.shelfMap shortcutForCommand:command number:number]];
+    return item;
+}
+
+- (void)give:(NSMenuItem *)item shortcut:(LWShortcut *)shortcut {
+    item.target = self;
+    item.action = @selector(chooseItem:);
+    item.representedObject = shortcut;
+    item.keyEquivalent = shortcut.key;
+    item.keyEquivalentModifierMask = shortcut.modifiers;
+}
+
+- (void)chooseItem:(NSMenuItem *)item { [self open:item.representedObject]; }
+
+/// The item with an action, in a menu or below it.
+- (NSMenuItem *)itemWithAction:(NSString *)action in:(NSMenu *)menu {
+    for (NSMenuItem *item in menu.itemArray) {
+        if (item.action == NSSelectorFromString(action)) return item;
+        let below = item.submenu ? [self itemWithAction:action in:item.submenu] : nil;
+        if (below) return below;
+    }
+    return nil;
+}
+
+- (void)takeMenu:(NSMenu *)menu {
+    [self give:[self itemWithAction:@"populatePreferencesWindow:" in:menu] shortcut:[LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandOpenPage number:LWShelfPageSettings]];
+    [self give:[self itemWithAction:@"focusSearchField:" in:menu] shortcut:[LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandOpenPage number:LWShelfPageSearch]];
+
+    let podcasts = [self itemWithAction:@"showAvailablePodcasts" in:menu].menu;
+    if (!podcasts) return;
+    for (NSString *old in @[@"showAvailablePodcasts", @"showSubscribedPodcasts"]) {
+        let item = [self itemWithAction:old in:podcasts];
+        if (item) [podcasts removeItem:item];
+    }
+
+    let items = [NSMutableArray<NSMenuItem *> new];
+    for (LWShortcut *shortcut in LWShortcutMap.shelfMap.shortcuts) {
+        let isPage = shortcut.command == LWShortcutCommandOpenPage && shortcut.place == LWShortcutPlaceShelf;
+        let isDigit = shortcut.command == LWShortcutCommandOpenPodcast || shortcut.command == LWShortcutCommandOpenSection;
+        if (isPage || isDigit) [items addObject:[self itemForCommand:shortcut.command number:shortcut.number title:isPage ? [LWShelfWords nameOfPage:shortcut.number] : @""]];
+    }
+    self.items = items;
+    let left = [self itemForCommand:LWShortcutCommandPreviousSpine number:0 title:NSLocalizedString(@"One Spine to the Left", @"Main Menu Item Title")];
+    let right = [self itemForCommand:LWShortcutCommandNextSpine number:0 title:NSLocalizedString(@"One Spine to the Right", @"Main Menu Item Title")];
+
+    // They come above what the menu keeps, which begins with a line. Each kind gets its own group.
+    NSInteger place = 0;
+    LWShortcut *last = nil;
+    for (NSMenuItem *item in [items arrayByAddingObjectsFromArray:@[left, right]]) {
+        LWShortcut *shortcut = item.representedObject;
+        let isNewGroup = last && shortcut.command != last.command && shortcut.command != LWShortcutCommandNextSpine;
+        if (isNewGroup) [podcasts insertItem:NSMenuItem.separatorItem atIndex:place++];
+        [podcasts insertItem:item atIndex:place++];
+        last = shortcut;
+    }
+    podcasts.delegate = self;
+    [self refreshMenu];
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu { [self refreshMenu]; }
+
+- (void)refreshMenu {
+    let place = self.place;
+    let sections = self.sections.spines;
+    for (NSMenuItem *item in self.items) {
+        LWShortcut *shortcut = item.representedObject;
+        // Digits mean something else inside of the settings, and a key may stand in the menu only once.
+        item.keyEquivalent = shortcut.place == place ? shortcut.key : @"";
+        if (shortcut.command == LWShortcutCommandOpenPage) continue;
+
+        NSString *name = nil;
+        if (shortcut.command == LWShortcutCommandOpenPodcast) {
+            let identifier = [self podcastAtDigit:shortcut.number];
+            for (LWShelfPodcast *podcast in identifier ? self.source.podcasts : @[]) if ([podcast.identifier isEqualToString:identifier]) name = podcast.name;
+        }
+        else if (shortcut.number <= (NSInteger)sections.count) name = sections[(NSUInteger)shortcut.number - 1].accessibilityLabel;
+        item.title = name ?: @"";
+        item.hidden = !name;
+    }
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    LWShortcut *shortcut = item.representedObject;
+    let opens = shortcut.command == LWShortcutCommandOpenPage || shortcut.command == LWShortcutCommandOpenPodcast;
+    if (!opens && !self.window.isVisible) return NO;
+
+    // A key the window did not want belongs to whatever holds the focus.
+    let event = NSApp.currentEvent;
+    let isKey = event.type == NSEventTypeKeyDown && [LWShortcutMap.shelfMap shortcutForEvent:event place:self.place] == shortcut;
+    return !(isKey && self.window.isKeyWindow && ![self isFree:shortcut]) && [self canCarryOut:shortcut];
+}
+
+@end

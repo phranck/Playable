@@ -145,11 +145,6 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self settle];
 }
 
-- (NSEvent *)key:(NSString *)sign {
-    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:self.stage.window.windowNumber
-                             context:nil characters:sign charactersIgnoringModifiers:sign isARepeat:NO keyCode:0];
-}
-
 - (CGFloat)width { return self.view.superview ? NSWidth(self.view.frame) : 0; }
 
 // MARK: - Coming and going
@@ -511,43 +506,6 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 
 // MARK: - Keys and commands
 
-- (void)testEscapeClosesOneLevelAfterTheOther {
-    [self open];
-    [self hear];
-    [self.view togglePlayerSoundPage:nil];
-    [self settle];
-    XCTAssertTrue([self.view useKey:[self key:@"\x1b"]]);
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
-    XCTAssertTrue([self.view useKey:[self key:@"\x1b"]]);
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
-    XCTAssertFalse([self.view useKey:[self key:@"\x1b"]], @"The shelf comes next");
-}
-
-- (void)testTheSpaceBarPausesUnlessSomebodyWrites {
-    [self open];
-    XCTAssertFalse([self.view useKey:[self key:@" "]]);
-    [self hear];
-    XCTAssertTrue([self.view useKey:[self key:@" "]]);
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
-
-    let field = [NSTextField textFieldWithString:@"a"];
-    [self.stage.shelf addSubview:field];
-    [self.stage.window makeFirstResponder:field];
-    XCTAssertFalse([self.view useKey:[self key:@" "]]);
-}
-
-- (void)testASpaceOnItsWayIntoTheSearchDoesNotPause {
-    [self open];
-    [self hear];
-    [LWShelfPages fillShelf:self.stage.shelf source:self.stage.example];
-    [self settle];
-    self.stage.shelf.search(@"a");
-    XCTAssertFalse([self.view useKey:[self key:@" "]]);
-    [self settle];
-    [self.stage.window makeFirstResponder:self.stage.shelf];
-    XCTAssertTrue([self.view useKey:[self key:@" "]]);
-}
-
 - (void)testTheMenuReachesThePlayerFromEverywhere {
     [self open];
     [self hear];
@@ -577,12 +535,11 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     }
 }
 
-- (void)testAWindowGetsThePlayerWithItsKeysAndItsMenu {
+- (void)testAWindowGetsThePlayerWithItsMenu {
     let old = NSApp.mainMenu;
     NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
     [self open];
     let window = self.stage.window;
-    window.keyFilter = nil;
     let transport = LWQuietPlayer.new;
     [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
     XCTAssertEqual(NSApp.mainMenu.numberOfItems, 1);
@@ -592,8 +549,6 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self settle];
     LWShelfPlayerView *view = [window supplementalTargetForAction:@selector(togglePlayerSize:) sender:nil];
     XCTAssertTrue([view isKindOfClass:LWShelfPlayerView.class]);
-    [view togglePlayerSize:nil];
-    XCTAssertTrue(window.keyFilter([self key:@"\x1b"]));
 }
 
 // MARK: - Load

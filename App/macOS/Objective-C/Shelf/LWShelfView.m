@@ -47,6 +47,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 
 @interface LWShelfView ()
 @property (nonatomic, strong) id<LWShelfSource> source;
+@property (nonatomic, weak, readwrite, nullable) NSView *openContent;
 @property (nonatomic, strong) LWShelfLayout *arrangement;
 @property (nonatomic, copy) NSArray<LWSpineView *> *pages;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, LWShelfContentProvider> *providers;
@@ -202,9 +203,16 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self arrangeAnimated:YES];
 }
 
-- (void)close {
-    if ([self.state closeOneLevel]) [self arrangeAnimated:YES];
+- (void)close { [self closeOneLevel]; }
+
+- (BOOL)closeOneLevel {
+    if (![self.state closeOneLevel]) return NO;
+
+    [self arrangeAnimated:YES];
+    return YES;
 }
+
+- (BOOL)offersPage:(LWShelfPage)page { return self.providers[@(page)] != nil; }
 
 - (void)sourceDidChange {
     [self.state updatePodcasts:self.source.podcasts];
@@ -228,10 +236,52 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)keyDown:(NSEvent *)event {
-    // Escape arrives as this character on every keyboard.
-    if ([event.charactersIgnoringModifiers isEqualToString:@"\x1b"] && [self.state closeOneLevel]) [self arrangeAnimated:YES];
-    else if ([self isTyping:event]) self.search(event.characters);
+    if ([self isTyping:event]) self.search(event.characters);
     else [super keyDown:event];
+}
+
+/// The spines from left to right, each with everything that belongs to it.
+- (NSArray<NSView *> *)spineViews {
+    let views = [NSMutableArray<NSView *> new];
+    for (LWSpineView *spine in self.pages) if ([self.arrangement frameOfPage:spine.page].size.width > 0) [views addObject:spine];
+    for (NSString *identifier in self.order) [views addObject:self.outside[identifier].isOut ? self.outside[identifier] : self.books[identifier]];
+    return views;
+}
+
+- (NSArray<NSView *> *)spines {
+    let spines = [NSMutableArray<NSView *> new];
+    for (NSView *view in self.spineViews) {
+        if ([view isKindOfClass:LWSpineView.class]) [spines addObject:((LWSpineView *)view).hotspots.firstObject];
+        else if ([view isKindOfClass:LWBookSpineView.class]) [spines addObject:((LWBookSpineView *)view).spine];
+        else [spines addObject:((LWBookView *)view).heading ?: ((LWBookView *)view).spine.spine];
+    }
+    return spines;
+}
+
+- (NSUInteger)openSpineIndex {
+    let page = self.state.openPage;
+    let book = self.state.openBook.identifier;
+    return [self.spineViews indexOfObjectPassingTest:^BOOL(NSView *view, NSUInteger index, BOOL *stop) {
+        if ([view isKindOfClass:LWSpineView.class]) return ((LWSpineView *)view).page == page;
+        let spine = [view isKindOfClass:LWBookView.class] ? ((LWBookView *)view).spine : (LWBookSpineView *)view;
+        return [spine.podcast.identifier isEqualToString:book];
+    }];
+}
+
+- (NSUInteger)focusedSpineIndex {
+    let owner = self.window.firstResponder;
+    if (![owner isKindOfClass:NSView.class]) return NSNotFound;
+    return [self.spineViews indexOfObjectPassingTest:^BOOL(NSView *view, NSUInteger index, BOOL *stop) { return [(NSView *)owner isDescendantOf:view]; }];
+}
+
+- (BOOL)isWriting {
+    let owner = self.window.firstResponder;
+    return self.awaitsText || ([owner isKindOfClass:NSText.class] && ((NSText *)owner).isEditable);
+}
+
+- (BOOL)pressesFocus {
+    let window = self.window;
+    return [window.firstResponder isKindOfClass:LWShelfHotspot.class] && [window isKindOfClass:LWShelfWindow.class] && ((LWShelfWindow *)window).isKeyboardInUse;
 }
 
 - (BOOL)awaitsText { return self.state.openPage == LWShelfPageSearch && (self.isPreparing || self.isGliding); }
@@ -247,25 +297,6 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     let isFunctionKey = letter >= NSUpArrowFunctionKey && letter <= 0xf8ff;
     return !isFunctionKey && ![NSCharacterSet.controlCharacterSet characterIsMember:letter] && ![NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:letter];
 }
-
-/// The keys of the pages. They open and never close, so pressing one twice changes nothing.
-- (BOOL)performKeyEquivalent:(NSEvent *)event {
-    let modifiers = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift);
-    let key = event.charactersIgnoringModifiers;
-    if (event.type != NSEventTypeKeyDown || modifiers != NSEventModifierFlagCommand || !key) return [super performKeyEquivalent:event];
-
-    if ([key isEqualToString:@"f"] && self.search) {
-        self.search(@"");
-        return YES;
-    }
-    let page = [@{@"1": @(LWShelfPageToday), @"2": @(LWShelfPageAllPodcasts), @"3": @(LWShelfPageBrowse)}[key] integerValue];
-    if (page == LWShelfPageNone || !self.providers[@(page)]) return [super performKeyEquivalent:event];
-    if (page != self.state.openPage) [self togglePage:page];
-    return YES;
-}
-
-/// "Find" of the main menu arrives here through the responder chain.
-- (void)focusSearchField:(id)sender { if (self.search) self.search(@""); }
 
 - (void)mouseDown:(NSEvent *)event {
     [self.state closeOneLevel];
@@ -423,6 +454,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (self.shownPage == open) return;
 
     self.shownPage = open;
+    self.openContent = nil;
     if (open == LWShelfPageNone) {
         if (!self.state.openBook) [self focus:left.hotspots.firstObject];
         return;
@@ -430,7 +462,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     let spine = self.pages[open - 1];
     let provider = self.providers[@(open)];
-    [spine openSheetWithContent:provider ? provider() : nil width:NSWidth(spine.frame) - LWShelfSpineWidth animated:isAnimated];
+    let content = provider ? provider() : nil;
+    self.openContent = content;
+    [spine openSheetWithContent:content width:NSWidth(spine.frame) - LWShelfSpineWidth animated:isAnimated];
     [self focus:spine.heading];
 }
 

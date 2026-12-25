@@ -60,7 +60,8 @@
 - (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers {
     let event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0 windowNumber:self.window.windowNumber
                                   context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];
-    if (![self.shelf performKeyEquivalent:event]) [self.window.firstResponder keyDown:event];
+    // The order in which the system asks.
+    if (![self.window performKeyEquivalent:event]) [self.window sendEvent:event];
 }
 
 - (instancetype)initWithSize:(CGSize)size subscriptions:(NSUInteger)count dark:(BOOL)isDark {
@@ -79,6 +80,7 @@
     _window.animationBehavior = NSWindowAnimationBehaviorNone;
     _window.ignoresMouseEvents = YES;
     _window.appearance = [NSAppearance appearanceNamed:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    _commands = [[LWShelfCommands alloc] initWithWindow:_window source:_example];
     [_window setFrame:NSMakeRect(-9000, 0, size.width, size.height) display:YES];
     [_window orderBack:nil];
     self.watched = YES;

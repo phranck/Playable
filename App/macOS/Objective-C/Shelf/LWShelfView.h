@@ -94,6 +94,34 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Closes whatever is open.
 - (void)close;
 
+/// Closes exactly one level and tells whether there was one.
+- (BOOL)closeOneLevel;
+
+/// What stands in the open sheet, or `nil`.
+@property (nonatomic, weak, readonly, nullable) NSView *openContent;
+
+/**
+ Whether a page can be opened, because it has contents.
+
+ @param page The page.
+ */
+- (BOOL)offersPage:(LWShelfPage)page;
+
+/// Every spine on screen from left to right, as what takes the focus on it.
+@property (nonatomic, copy, readonly) NSArray<NSView *> *spines;
+
+/// Where the open spine stands among `spines`, or `NSNotFound`.
+@property (nonatomic, readonly) NSUInteger openSpineIndex;
+
+/// Where the spine with the focus stands among `spines`, or `NSNotFound`.
+@property (nonatomic, readonly) NSUInteger focusedSpineIndex;
+
+/// Whether a text is being edited, or one is on its way to be.
+@property (nonatomic, readonly) BOOL isWriting;
+
+/// Whether space and return press the button that was reached with the keyboard.
+@property (nonatomic, readonly) BOOL pressesFocus;
+
 @end
 
 NS_ASSUME_NONNULL_END

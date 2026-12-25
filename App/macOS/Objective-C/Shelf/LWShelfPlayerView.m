@@ -19,6 +19,7 @@
 #import "LWShelfSoundPage.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
+#import "LWShortcutMap.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 #import "NSUserDefaults+Playback.h"
@@ -121,16 +122,16 @@ static const NSTimeInterval kSearchPatience = 2;
     return self;
 }
 
-+ (void)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)transport defaults:(NSUserDefaults *)defaults {
++ (instancetype)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)transport defaults:(NSUserDefaults *)defaults {
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
     let player = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
     let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
     let view = [[self alloc] initWithShelf:(LWShelfView *)window.contentView player:player sound:sound defaults:defaults];
-    window.keyFilter = ^(NSEvent *event) { return [view useKey:event]; };
 
     let menu = NSApp.mainMenu;
     let place = NSApp.windowsMenu ? [menu indexOfItemWithSubmenu:NSApp.windowsMenu] : -1;
     [menu insertItem:self.newMenuItem atIndex:place < 0 ? menu.numberOfItems : place];
+    return view;
 }
 
 - (void)dealloc {
@@ -518,29 +519,16 @@ static const NSTimeInterval kSearchPatience = 2;
 - (void)togglePlayerSound:(id)sender { [self.player toggleSound]; }
 - (void)stopPlayer:(id)sender { [self.player stop]; }
 
-/// Whether the space bar belongs to a text, also one that is only on its way, or to a button the listener reached with the keyboard.
-- (BOOL)spaceIsTaken {
-    let owner = self.window.firstResponder;
-    return self.shelf.awaitsText || [owner isKindOfClass:NSText.class] || (self.shelfWindow.isKeyboardInUse && [owner isKindOfClass:LWShelfHotspot.class]);
-}
-
-- (BOOL)useKey:(NSEvent *)event {
-    if (!self.superview || [self.window.firstResponder isKindOfClass:NSText.class]) return NO;
-    if (event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl)) return NO;
-
-    let key = event.charactersIgnoringModifiers;
-    if ([key isEqualToString:@"\x1b"]) return [self.player closeOneLevel];
-    if (![key isEqualToString:@" "] || self.spaceIsTaken) return NO;
-    if (!event.isARepeat) [self.player toggleSound];
-    return YES;
-}
+- (BOOL)isOpen { return self.superview && self.player.state.form > LWShelfPlayerFormSmall; }
+- (BOOL)canToggleSound { return self.superview && self.player.state.canPlay; }
+- (BOOL)closeOneLevel { return self.superview && [self.player closeOneLevel]; }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     let state = self.player.state;
     if (item.action == @selector(togglePlayerSound:)) {
         item.title = self.player.offersPause ? NSLocalizedString(@"Pause", @"") : NSLocalizedString(@"Play", @"");
         let isKey = NSApp.currentEvent.type == NSEventTypeKeyDown;
-        return state.canPlay && !(isKey && self.spaceIsTaken);
+        return state.canPlay && !(isKey && (self.shelf.isWriting || self.shelf.pressesFocus));
     }
     if (item.action == @selector(togglePlayerSize:)) item.state = state.form > LWShelfPlayerFormSmall ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(togglePlayerSoundPage:)) item.state = state.form == LWShelfPlayerFormSoundPage ? NSControlStateValueOn : NSControlStateValueOff;
@@ -549,11 +537,12 @@ static const NSTimeInterval kSearchPatience = 2;
 
 + (NSMenuItem *)newMenuItem {
     let menu = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Playback", @"Main Menu Item Title")];
-    let play = [menu addItemWithTitle:NSLocalizedString(@"Play", @"") action:@selector(togglePlayerSound:) keyEquivalent:@" "];
-    play.keyEquivalentModifierMask = 0;
+    let sound = [LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandToggleSound number:0];
+    let size = [LWShortcutMap.shelfMap shortcutForCommand:LWShortcutCommandTogglePlayer number:0];
+    [menu addItemWithTitle:NSLocalizedString(@"Play", @"") action:@selector(togglePlayerSound:) keyEquivalent:sound.key].keyEquivalentModifierMask = sound.modifiers;
     [menu addItemWithTitle:NSLocalizedString(@"Stop", @"") action:@selector(stopPlayer:) keyEquivalent:@""];
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:NSLocalizedString(@"Large Player", @"Main Menu Item Title") action:@selector(togglePlayerSize:) keyEquivalent:@"p"];
+    [menu addItemWithTitle:NSLocalizedString(@"Large Player", @"Main Menu Item Title") action:@selector(togglePlayerSize:) keyEquivalent:size.key].keyEquivalentModifierMask = size.modifiers;
     [menu addItemWithTitle:LWShelfPlayerWords.soundPage action:@selector(togglePlayerSoundPage:) keyEquivalent:@""];
 
     let item = [[NSMenuItem alloc] initWithTitle:menu.title action:NULL keyEquivalent:@""];

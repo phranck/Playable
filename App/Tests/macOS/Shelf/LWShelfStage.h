@@ -8,6 +8,7 @@
 #import "LWShelfExample.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
+#import "LWShelfCommands.h"
 #import "LWShelfPages.h"
 #import "LWShelfSheetView.h"
 #import "LWShelfView.h"
@@ -42,6 +43,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) LWShelfExample *example;
 @property (nonatomic, readonly) LWShelfView *shelf;
 @property (nonatomic, readonly) LWShelfWindow *window;
+/// The keys of the window.
+@property (nonatomic, readonly) LWShelfCommands *commands;
 
 /// Whether the window pretends that somebody looks at it, which lets its bars move. `YES` at first.
 @property (nonatomic, getter=isWatched) BOOL watched;

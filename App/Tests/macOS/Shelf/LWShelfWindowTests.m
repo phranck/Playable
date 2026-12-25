@@ -151,21 +151,12 @@
     XCTAssertNil(player.superview);
 }
 
-- (void)testEscapeClosesTheSheet {
-    [self.shelf togglePage:LWShelfPageToday];
-    [self.window makeFirstResponder:self.shelf];
-    let escape = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:self.window.windowNumber
-                                   context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
-    [self.window sendEvent:escape];
-    XCTAssertEqual(self.shelf.state.openPage, LWShelfPageNone);
-}
-
 - (void)testTheWindowAsksAboutKeysBeforeAnyView {
     let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:3 dark:NO];
     let asked = [NSMutableArray<NSString *> new];
-    stage.window.keyFilter = ^(NSEvent *event) {
-        [asked addObject:event.characters];
-        return [event.characters isEqualToString:@"\x1b"];
+    stage.window.keyFilter = ^BOOL(NSEvent *event, BOOL isLeft) {
+        [asked addObject:isLeft ? [event.characters stringByAppendingString:@" left"] : event.characters];
+        return isLeft || [event.characters isEqualToString:@"\x1b"];
     };
     [stage.shelf togglePage:LWShelfPageToday];
     for (NSString *key in @[@"\x1b", @"x"]) {
@@ -173,7 +164,7 @@
                                              windowNumber:stage.window.windowNumber context:nil characters:key
                               charactersIgnoringModifiers:key isARepeat:NO keyCode:0]];
     }
-    XCTAssertEqualObjects(asked, (@[@"\x1b", @"x"]));
+    XCTAssertEqualObjects(asked, (@[@"\x1b", @"x", @"x left"]));
     XCTAssertEqual(stage.shelf.state.openPage, LWShelfPageToday, @"The shelf must not see a key that was used");
     [stage close];
 }

@@ -60,7 +60,7 @@ static NSEvent *Press(NSString *text, unsigned short key, NSEventModifierFlags f
 
 - (void)testEveryKeyIsReachedOnGermanAndAmericanKeyboards {
     NSDictionary<NSString *, NSNumber *> *keys = @{@"1": @(kVK_ANSI_1), @"2": @(kVK_ANSI_2), @"3": @(kVK_ANSI_3), @"4": @(kVK_ANSI_4), @"5": @(kVK_ANSI_5),
-        @"6": @(kVK_ANSI_6), @"7": @(kVK_ANSI_7), @"8": @(kVK_ANSI_8), @"9": @(kVK_ANSI_9), @",": @(kVK_ANSI_Comma), @"p": @(kVK_ANSI_P), @" ": @(kVK_Space)};
+        @"6": @(kVK_ANSI_6), @"7": @(kVK_ANSI_7), @"8": @(kVK_ANSI_8), @"9": @(kVK_ANSI_9), @",": @(kVK_ANSI_Comma), @"p": @(kVK_ANSI_P), @"f": @(kVK_ANSI_F), @" ": @(kVK_Space)};
     NSUInteger layouts = 0;
     for (NSString *layout in @[@"com.apple.keylayout.German", @"com.apple.keylayout.US"]) {
         if (!Written(layout, kVK_ANSI_P, 0)) continue;
@@ -96,7 +96,7 @@ static NSEvent *Press(NSString *text, unsigned short key, NSEventModifierFlags f
 
 - (void)testShortcutsReadAsOnTheKeyboard {
     let texts = [NSMutableSet<NSString *> setWithArray:[self.map.shortcuts valueForKey:@"text"]];
-    for (NSString *text in @[@"⌘4", @"⌘9", @"⌘P", @"⌘,", @"⌘←", @"⌘→", @"Esc"]) XCTAssertTrue([texts containsObject:text], @"%@", text);
+    for (NSString *text in @[@"⌘1", @"⌘3", @"⌘F", @"⌘4", @"⌘9", @"⌘P", @"⌘,", @"⌘←", @"⌘→", @"Esc"]) XCTAssertTrue([texts containsObject:text], @"%@", text);
 }
 
 - (void)testWhatDoesNotExistYetIsMissing {

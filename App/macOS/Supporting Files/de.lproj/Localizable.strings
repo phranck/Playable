@@ -833,3 +833,12 @@
 
 /* Shelf: entry in the menu Playback */
 "Large Player" = "Großer Player";
+
+/* Shelf: entry in the menu Podcasts */
+"One Spine to the Left" = "Ein Rücken nach links";
+
+/* Shelf: entry in the menu Podcasts */
+"One Spine to the Right" = "Ein Rücken nach rechts";
+
+/* Shelf: the space bar on the badge of a shortcut */
+"Space" = "Leertaste";
