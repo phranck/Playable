@@ -25,6 +25,11 @@ void LWShelfAnnounce(NSString *text, NSView *view) {
     if ([view.window isKindOfClass:LWShelfWindow.class]) [(LWShelfWindow *)view.window announce:text];
 }
 
+void LWShelfNoteAction(NSView *view) {
+    let window = [view.window isKindOfClass:LWShelfWindow.class] ? (LWShelfWindow *)view.window : nil;
+    if (window.listenerDidAct) window.listenerDidAct();
+}
+
 @implementation LWShelfWindow
 
 - (instancetype)initWithShelf:(NSView *)shelf autosaveName:(NSString *)autosave {
@@ -103,6 +108,7 @@ void LWShelfAnnounce(NSString *text, NSView *view) {
 - (void)sendEvent:(NSEvent *)event {
     let isPress = event.type == NSEventTypeLeftMouseDown || event.type == NSEventTypeRightMouseDown || event.type == NSEventTypeOtherMouseDown;
     if (isPress && self.mouseWasPressed) self.mouseWasPressed();
+    if ((isPress || event.type == NSEventTypeKeyDown) && self.listenerDidAct) self.listenerDidAct();
     if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
     else if (event.type == NSEventTypeKeyDown && [self movesFocus:event]) self.keyboardInUse = YES;
     else if (event.type == NSEventTypeFlagsChanged && self.modifiersDidChange) self.modifiersDidChange(event);

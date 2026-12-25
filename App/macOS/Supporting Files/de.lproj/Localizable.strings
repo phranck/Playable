@@ -287,6 +287,9 @@
 /* Shelf: notice after the server refused it, name of a podcast */
 "“%@” could not be unsubscribed from." = "„%@“ konnte nicht abbestellt werden.";
 
+/* Shelf: notice for a podcast that was asked for from outside */
+"Playable can't find this podcast." = "Playable findet diesen Podcast nicht.";
+
 /* Shelf: button after a failure */
 "Try again" = "Nochmal";
 

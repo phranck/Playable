@@ -37,8 +37,8 @@ static NSString *const kWindowName = @"Shelf";
 @property (nonatomic, strong) LWShelfPages *pages;
 @property (nonatomic, readwrite) LWShelfCommands *commands;
 @property (nonatomic, readwrite) LWShelfPlayerView *playerView;
-/// The podcast that opens as soon as it is known, and what was open when it was asked for.
-@property (nonatomic, copy, nullable) NSString *awaitedPodcast, *openBefore;
+/// The podcast that opens as soon as it is known.
+@property (nonatomic, copy, nullable) NSString *awaitedPodcast;
 @end
 
 @implementation LWShelfInterface
@@ -58,6 +58,11 @@ static NSString *const kWindowName = @"Shelf";
     let center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(rebuild) name:LWAppLanguageDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(openAwaitedPodcast) name:LWShelfSourceDidChangeNotification object:source];
+    for (NSNotificationName name in @[NSWindowWillCloseNotification, NSWindowWillMiniaturizeNotification]) {
+        [center addObserver:self selector:@selector(stopWaiting) name:name object:window];
+    }
+    @weakify(self);
+    window.listenerDidAct = ^{ @strongify(self); [self stopWaiting]; };
     return self;
 }
 
@@ -158,25 +163,25 @@ static NSString *const kWindowName = @"Shelf";
 - (void)openPodcast:(NSString *)identifier {
     [self show:nil];
     self.awaitedPodcast = identifier;
-    self.openBefore = self.whatIsOpen;
     [self openAwaitedPodcast];
 }
 
-/// Tells one thing that is open from another. The suggestions of the first start open by themselves and count as nothing.
-- (NSString *)whatIsOpen {
-    let state = self.shelf.state;
-    let page = state.suggestions && state.openPage == LWShelfPageToday ? LWShelfPageNone : state.openPage;
-    return [NSString stringWithFormat:@"%ld %@", page, state.openBook.identifier];
-}
-
+/// Opens it or tells that it does not exist. Only a source without a trustworthy list lets it wait.
 - (void)openAwaitedPodcast {
     if (!self.awaitedPodcast) return;
 
     let podcast = [self.source podcastOfRegistration:self.awaitedPodcast];
-    let isKnown = podcast && [[self.source.podcasts valueForKey:@"identifier"] containsObject:podcast];
-    let isWanted = [self.whatIsOpen isEqualToString:self.openBefore];
-    if (isKnown || !isWanted) self.awaitedPodcast = nil;
-    if (isKnown && isWanted && ![self.shelf.state.openBook.identifier isEqualToString:podcast]) [self.shelf toggleBook:podcast];
+    let isMissing = !podcast && self.source.supply == LWShelfSupplyReady;
+    // The source knows a podcast a moment before it is in the list.
+    let isListed = podcast && [[self.source.podcasts valueForKey:@"identifier"] containsObject:podcast];
+    if (!isMissing && !isListed) return;
+
+    [self stopWaiting];
+    if (isMissing) [self.shelf tell:NSLocalizedString(@"Playable can't find this podcast.", @"Notice for a podcast that was asked for from outside")];
+    else if (![self.shelf.state.openBook.identifier isEqualToString:podcast]) [self.shelf toggleBook:podcast];
 }
+
+/// Whoever goes on with something else is not surprised by a podcast later.
+- (void)stopWaiting { self.awaitedPodcast = nil; }
 
 @end

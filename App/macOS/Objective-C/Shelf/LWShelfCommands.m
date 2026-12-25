@@ -135,6 +135,7 @@
 }
 
 - (void)carryOut:(LWShortcut *)shortcut {
+    LWShelfNoteAction(self.shelf);
     let shelf = self.shelf;
     let sections = self.sections;
     switch (shortcut.command) {

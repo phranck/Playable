@@ -62,7 +62,9 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Brings the window to the front with an open podcast.
 
- At a cold start nobody knows the podcast yet. It opens as soon as it arrives, unless something else was opened by then.
+ At a cold start or without a connection nobody knows the podcast yet. It opens as soon as it arrives, unless the
+ listener did something else by then or asked for another one. A podcast missing from the loaded catalog is told in the
+ window and forgotten.
 
  @param identifier The ID of the podcast or of any of its registrations.
  */

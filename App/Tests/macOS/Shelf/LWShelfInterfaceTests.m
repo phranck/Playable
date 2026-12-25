@@ -14,6 +14,7 @@
 #import "LWPillButton.h"
 #import "LWSettingsView.h"
 #import "LWShelfInterface.h"
+#import "LWShelfNotice.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
@@ -149,28 +150,116 @@
     XCTAssertEqualObjects(self.state.openBook, self.example.podcasts[2]);
 }
 
-- (void)testAPodcastThatIsNotLoadedYetOpensOnceItArrives {
+/// Takes every podcast away, as before the first answer of the server or without a connection.
+- (NSArray<LWShelfPodcast *> *)loseThePodcasts:(LWShelfSupply)supply {
     let all = self.example.podcasts;
     self.example.podcasts = @[];
+    self.example.supply = supply;
     [self.example announceChange];
-    [self.interface openPodcast:all[5].identifier];
+    return all;
+}
+
+- (void)deliver:(NSArray<LWShelfPodcast *> *)podcasts {
+    self.example.podcasts = podcasts;
+    self.example.supply = LWShelfSupplyReady;
+    [self.example announceChange];
+}
+
+/// What the shelf says at its lower edge, or `nil`.
+- (NSString *)notice {
+    for (NSView *view in self.shelf.subviews) if ([view isKindOfClass:LWShelfNotice.class]) return ((LWShelfNotice *)view).text;
+    return nil;
+}
+
+- (void)testAPodcastThatIsNotLoadedYetOpensOnceItArrives {
+    for (NSNumber *supply in @[@(LWShelfSupplyLoading), @(LWShelfSupplyOffline), @(LWShelfSupplyUnreachable)]) {
+        let all = [self loseThePodcasts:supply.integerValue];
+        [self.interface openPodcast:all[5].identifier];
+        XCTAssertNil(self.state.openBook);
+        XCTAssertNil(self.notice, @"Nobody knows yet");
+        [self deliver:all];
+        XCTAssertEqualObjects(self.state.openBook.identifier, all[5].identifier);
+        [self.shelf close];
+        [self.example announceChange];
+        XCTAssertNil(self.state.openBook, @"It opens once");
+    }
+}
+
+- (void)testAPodcastMissingFromTheLoadedCatalogIsToldAndForgotten {
+    for (NSArray<NSString *> *expected in @[@[@"en", @"Playable can't find this podcast."], @[@"de", @"Playable findet diesen Podcast nicht."]]) {
+        [self speak:expected[0]];
+        [self.interface openPodcast:@"later"];
+        XCTAssertTrue(self.interface.window.isVisible);
+        XCTAssertEqualObjects(self.notice, expected[1]);
+        XCTAssertNil(self.state.openBook);
+
+        let before = self.example.podcasts;
+        [self deliver:[before arrayByAddingObject:[[LWShelfPodcast alloc] initWithIdentifier:@"later" name:@"Later"]]];
+        XCTAssertNil(self.state.openBook, @"Nothing opens by surprise");
+        [self deliver:before];
+    }
+}
+
+- (void)testAPodcastMissingOnceTheCatalogArrivesIsToldAndForgotten {
+    let all = [self loseThePodcasts:LWShelfSupplyLoading];
+    [self.interface openPodcast:@"later"];
+    XCTAssertNil(self.notice);
+    [self deliver:all];
+    XCTAssertNotNil(self.notice);
+    [self deliver:[all arrayByAddingObject:[[LWShelfPodcast alloc] initWithIdentifier:@"later" name:@"Later"]]];
     XCTAssertNil(self.state.openBook);
-    self.example.podcasts = all;
-    [self.example announceChange];
+}
+
+- (void)testANewerRequestReplacesTheOneThatWaits {
+    let all = [self loseThePodcasts:LWShelfSupplyOffline];
+    [self.interface openPodcast:all[5].identifier];
+    [self.interface openPodcast:all[6].identifier];
+    [self deliver:all];
+    XCTAssertEqualObjects(self.state.openBook.identifier, all[6].identifier);
+}
+
+/// The listener may also be done with something by the time the podcast arrives, so nothing has to be open any more.
+- (void)testWhateverTheListenerDoesMeanwhileEndsTheWaiting {
+    let window = self.interface.window;
+    NSEvent *(^key)(void) = ^{ return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:window.windowNumber
+                                                       context:nil characters:@"\t" charactersIgnoringModifiers:@"\t" isARepeat:NO keyCode:48]; };
+    NSEvent *(^click)(void) = ^{ return [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(-50, -50) modifierFlags:0 timestamp:0
+                                                      windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]; };
+    NSDictionary<NSString *, dispatch_block_t> *deeds = @{
+        @"a page opened and closed": ^{ [self.interface openSettings:nil]; [self.shelf close]; },
+        @"a key": ^{ [window sendEvent:key()]; },
+        @"a click": ^{ [window sendEvent:click()]; },
+        @"the large player": ^{ [self.interface.playerView togglePlayerSize:nil]; [self.interface.playerView togglePlayerSize:nil]; },
+        @"the closed window": ^{ [window close]; },
+    };
+    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
+    [self.transport.lastStream arrive];
+    [self show];
+    for (NSString *deed in deeds) {
+        let all = [self loseThePodcasts:LWShelfSupplyOffline];
+        [self.interface openPodcast:all[5].identifier];
+        deeds[deed]();
+        let wasVisible = window.isVisible;
+        [self deliver:all];
+        XCTAssertNil(self.state.openBook, @"%@", deed);
+        XCTAssertEqual(window.isVisible, wasVisible, @"%@", deed);
+    }
+}
+
+- (void)testWaitingGoesOnInAnotherLanguage {
+    [self speak:@"en"];
+    let all = [self loseThePodcasts:LWShelfSupplyLoading];
+    [self.interface openPodcast:all[5].identifier];
+    [self speak:@"de"];
+    [self deliver:all];
     XCTAssertEqualObjects(self.state.openBook.identifier, all[5].identifier);
-    [self.shelf close];
-    [self.example announceChange];
-    XCTAssertNil(self.state.openBook, @"It opens once");
 }
 
 - (void)testWhoeverOpensSomethingElseMeanwhileIsNotInterrupted {
-    let all = self.example.podcasts;
-    self.example.podcasts = @[];
-    [self.example announceChange];
+    let all = [self loseThePodcasts:LWShelfSupplyLoading];
     [self.interface openPodcast:all[5].identifier];
     [self.interface openSettings:nil];
-    self.example.podcasts = all;
-    [self.example announceChange];
+    [self deliver:all];
     XCTAssertEqual(self.state.openPage, LWShelfPageSettings);
     XCTAssertNil(self.state.openBook);
 }

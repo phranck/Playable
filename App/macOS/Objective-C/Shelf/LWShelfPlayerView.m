@@ -535,6 +535,7 @@ static uint32_t ValueOf(NSColor *color) {
 // MARK: - Commands
 
 - (void)togglePlayerSize:(id)sender {
+    LWShelfNoteAction(self);
     [self.player toggleLarge];
     let page = self.shelf.state.openPage;
     // These two need the whole width for themselves.
@@ -542,6 +543,7 @@ static uint32_t ValueOf(NSColor *color) {
 }
 
 - (void)togglePlayerSoundPage:(id)sender {
+    LWShelfNoteAction(self);
     [self.player toggleSoundPage];
     let shelf = self.shelf;
     if (self.player.state.form == LWShelfPlayerFormSoundPage && (shelf.state.openPage != LWShelfPageNone || shelf.state.openBook)) [shelf close];

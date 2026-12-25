@@ -219,12 +219,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)togglePage:(LWShelfPage)page {
+    LWShelfNoteAction(self);
     [self.state togglePage:page];
     if (self.didOpen && self.state.openPage != LWShelfPageNone) self.didOpen();
     [self arrangeAnimated:YES];
 }
 
 - (void)toggleBook:(NSString *)identifier {
+    LWShelfNoteAction(self);
     [self.state toggleBook:identifier];
     if (self.didOpen && self.state.openBook) self.didOpen();
     [self arrangeAnimated:YES];
@@ -238,6 +240,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)close {
+    LWShelfNoteAction(self);
     self.choosingID = nil;
     [self closeOneLevel];
 }
@@ -260,6 +263,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (BOOL)goBack {
+    LWShelfNoteAction(self);
     let level = self.topmostLevel;
     return level && level == self.player ? [(NSView<LWShelfLevels> *)level closeOneLevel] : [self closeOneLevel];
 }
@@ -295,7 +299,6 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self arrangeAnimated:YES];
 }
 
-/// Tells for a few seconds what did not happen. A newer sentence takes the place of the last one.
 - (void)tell:(NSString *)text {
     [self.notice removeFromSuperview];
     let notice = [LWShelfNotice showText:text in:self withoutMotion:self.prefersNoMotion];
@@ -305,6 +308,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 /// Carries out something that opens nothing. Podcasts whose broadcast ended may leave with it.
 - (void)request:(dispatch_block_t)request {
+    LWShelfNoteAction(self);
     [self.state releaseEndedBroadcasts];
     request();
     [self arrangeAnimated:YES];
