@@ -7,8 +7,6 @@
 
 @interface NSUserDefaults (Playable)
 
-@property (nonatomic, assign) LWChannelFilterCriteria channelFilterCriteria;
-
 /**
  Whether the main window stood open when Playable last quit.
 

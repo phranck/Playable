@@ -132,6 +132,16 @@ static NSString *const kTestChannelId = @"playable-tests-listener-count";
     XCTAssertEqualObjects(self.notificationNames, (@[ LWPushNotificationChannelStateUpdated ]));
 }
 
+- (void)testCatchingUpReportsAPodcastThatIsNew {
+    let manager = LWChannelManager.sharedManager;
+    [manager takeFetchedObjects:@[] error:nil];
+
+    [manager catchUpWithFetchedObjects:@[ [self fetchedChannelInState:@"live" listeners:5] ]];
+
+    XCTAssertEqualObjects(self.notificationNames, (@[ LWPushNotificationChannelStateUpdated ]));
+    XCTAssertEqualObjects(self.notifications.firstObject.userInfo[kUserInfoChannelStateKey], @"live");
+}
+
 - (void)testCatchingUpBeforeAnythingIsLoadedReportsNothing {
     let manager = LWChannelManager.sharedManager;
     [manager setValue:nil forKey:@"liveChannels"];

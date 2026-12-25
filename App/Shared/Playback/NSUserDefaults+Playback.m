@@ -11,8 +11,8 @@ static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
 const float kDefaultPlayerVolume = 0.75;
 
 // One key per channel, all of them under the key the global volume already uses. A bare channel
-// identifier would put an opaque key at the top level of the defaults beside PlayerVolume and
-// ChannelFilterCriteria, where nothing says what it is or which code owns it.
+// identifier would put an opaque key at the top level of the defaults beside PlayerVolume,
+// where nothing says what it is or which code owns it.
 static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     return [NSString stringWithFormat:@"%@.%@", LWPrefPlayerVolume, channelId];
 }

@@ -35,8 +35,8 @@ CONFIGURATION = PROJECT / "Config" / "Staging" / "Parse.plist"
 # One run per appearance. The keys are the app's own settings, handed over as launch arguments so the
 # run reads them without writing anything into the settings phranck uses.
 RUNS = [
-    ("light", ["-LWAppearanceMode", "0", "-DesaturateWhenWindowIsInactive", "YES"]),
-    ("dark", ["-LWAppearanceMode", "1", "-DesaturateWhenWindowIsInactive", "NO"]),
+    ("light", ["-CCNAppearanceMode", "0", "-DesaturateWhenWindowIsInactive", "YES"]),
+    ("dark", ["-CCNAppearanceMode", "1", "-DesaturateWhenWindowIsInactive", "NO"]),
 ]
 
 
