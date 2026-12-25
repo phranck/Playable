@@ -6,6 +6,7 @@
 //
 
 #import "LWSettingsPage.h"
+#import "LWTransferRow.h"
 #import "LWUserManager.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -20,10 +21,11 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  The page for whoever is signed in right now.
 
- @param users Carries everything out and knows who is signed in.
+ @param users    Carries everything out and knows who is signed in.
+ @param transfer The row that takes subscriptions along, which stands at the end of the overview, or `nil`.
  @return The page without a size.
  */
-- (instancetype)initWithUsers:(LWUserManager *)users NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithUsers:(LWUserManager *)users transfer:(nullable LWTransferRow *)transfer NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithTitle:(NSString *)title NS_UNAVAILABLE;
 
 @end

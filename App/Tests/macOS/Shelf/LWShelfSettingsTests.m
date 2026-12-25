@@ -9,6 +9,7 @@
 #import "LWAboutPage.h"
 #import "LWCatalogNotifications.h"
 #import "LWChoiceControl.h"
+#import "LWFeed.h"
 #import "LWInputField.h"
 #import "LWPillButton.h"
 #import "LWSettingsText.h"
@@ -38,6 +39,10 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 @property (nonatomic) LWNotificationSound *played;
 @property (nonatomic) NSUInteger openings;
 @property (nonatomic) NSArray<NSString *> *spoken;
+@property (nonatomic) NSURL *chosenFile;
+@property (nonatomic) NSData *saved;
+@property (nonatomic) NSError *saveError;
+@property (nonatomic) NSUInteger questions;
 @end
 @implementation LWTestSystem
 - (LWApplicationAppearance)appearance { return self.look; }
@@ -55,6 +60,50 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 - (void)playSound:(LWNotificationSound *)sound { self.played = sound; }
 - (void)askWhetherNotificationsAreBlocked:(void (^)(BOOL))answer { answer(self.isBlocked); }
 - (void)openNotificationSettings { self.openings++; }
+- (void)chooseSubscriptionsIn:(NSWindow *)window completion:(void (^)(NSURL *))completion {
+    self.questions++;
+    completion(self.chosenFile);
+}
+- (void)saveSubscriptions:(NSData *)data in:(NSWindow *)window completion:(void (^)(NSError *))completion {
+    self.saved = data;
+    completion(self.saveError);
+}
+@end
+
+@interface LWTransferResult ()
+@property (nonatomic, readwrite) NSUInteger added, known;
+@property (nonatomic, copy, readwrite) NSArray<NSString *> *refused;
+@property (nonatomic, readwrite, getter=isCancelled) BOOL cancelled;
+@property (nonatomic, strong, readwrite) NSError *error;
+@end
+
+/// An import that gets on when the test says so.
+@interface LWTestTransfer : LWSubscriptionTransfer
+@property (nonatomic) NSURL *file;
+@property (nonatomic) NSData *list;
+@property (nonatomic) BOOL works;
+@property (nonatomic) NSUInteger count, sum, cancellations;
+@property (nonatomic) LWTransferResult *outcome;
+@end
+@implementation LWTestTransfer
+- (BOOL)isImporting { return self.works; }
+- (NSUInteger)done { return self.count; }
+- (NSUInteger)total { return self.sum; }
+- (LWTransferResult *)result { return self.outcome; }
+- (NSData *)exportedFile { return self.list; }
+- (void)forgetResult { self.outcome = nil; }
+- (void)cancel { self.cancellations++; }
+- (void)announce { [NSNotificationCenter.defaultCenter postNotificationName:LWSubscriptionTransferDidChangeNotification object:self]; }
+- (void)importFile:(NSURL *)file {
+    self.file = file;
+    self.works = YES;
+    [self announce];
+}
+- (void)endWith:(LWTransferResult *)result {
+    self.works = NO;
+    self.outcome = result;
+    [self announce];
+}
 @end
 
 /// A listener that is never saved.
@@ -133,6 +182,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 @property (nonatomic) LWTestSystem *system;
 @property (nonatomic) LWTestAccounts *users;
 @property (nonatomic) LWShelfSettings *settings;
+@property (nonatomic) LWTestTransfer *transfer;
 @property (nonatomic) LWSettingsView *view;
 @property (nonatomic) LWShelfStage *stage;
 @end
@@ -149,6 +199,11 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     self.users.account = [[LWTestAccount alloc] initWithClassName:PFUser.parseClassName];
     self.users.account.testName = @"frank";
     self.settings = [[LWShelfSettings alloc] initWithDefaults:self.defaults system:self.system users:self.users];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnonnull"
+    self.transfer = [[LWTestTransfer alloc] initWithLibrary:nil catalog:nil users:nil];
+#pragma clang diagnostic pop
+    self.settings.transfer = self.transfer;
     self.view = [self.settings makeView];
     self.view.frame = NSMakeRect(0, 0, 804, 800);
 }
@@ -429,6 +484,93 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     self.users.error = nil;
     [self press:@"Sign in"];
     XCTAssertTrue([self reads:@"Signed in as %@" with:@"frank@example.org"]);
+}
+
+- (LWTransferResult *)resultWithAdded:(NSUInteger)added known:(NSUInteger)known refused:(NSArray<NSString *> *)refused {
+    let result = LWTransferResult.new;
+    result.added = added;
+    result.known = known;
+    result.refused = refused;
+    return result;
+}
+
+- (void)testAnImportShowsHowFarItIsAndWhatItBrought {
+    [self openStageWithSize:NSMakeSize(1080, 680) dark:NO];
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    self.system.chosenFile = [NSURL fileURLWithPath:@"/abos.opml"];
+    let import = [self viewOf:LWPillButton.class named:@"Import subscriptions"];
+    [self.stage.window makeFirstResponder:import];
+    [self press:@"Import subscriptions"];
+    XCTAssertEqualObjects(self.transfer.file, self.system.chosenFile);
+    let cancel = [self viewOf:LWPillButton.class named:@"Cancel the import"];
+    XCTAssertEqual(self.stage.window.firstResponder, cancel, @"The keyboard stays where the button was");
+    XCTAssertTrue(import.isHidden);
+
+    self.transfer.count = 12;
+    self.transfer.sum = 300;
+    [self.transfer announce];
+    let progress = [NSString localizedStringWithFormat:LWSettingsText(@"%1$ld of %2$ld podcasts"), 12L, 300L];
+    XCTAssertFalse([self reads:progress], @"Whatever is quick shows nothing");
+    [self.stage wait:0.6];
+    XCTAssertTrue([self reads:progress]);
+    [self press:@"Cancel the import"];
+    XCTAssertEqual(self.transfer.cancellations, 1);
+
+    [self.transfer endWith:[self resultWithAdded:1 known:2 refused:@[@"A", @"B", @"C", @"D"]]];
+    let sentence = [NSString stringWithFormat:@"%@ %@ %@ A, B, C …", [NSString localizedStringWithFormat:LWSettingsText(@"%ld podcasts are new."), 1L],
+                    [NSString localizedStringWithFormat:LWSettingsText(@"You already had %ld."), 2L], [NSString localizedStringWithFormat:LWSettingsText(@"%ld could not be read:"), 4L]];
+    XCTAssertTrue([self reads:sentence]);
+    XCTAssertFalse([sentence containsString:@"1 podcasts"] || [sentence containsString:@"1 Podcasts"], @"%@", sentence);
+    XCTAssertEqual(self.stage.window.firstResponder, import);
+
+    [self.view openSectionAtIndex:LWTestSectionGeneral];
+    [self.stage wait:0.6];
+    XCTAssertNil(self.transfer.outcome, @"It was read");
+}
+
+- (void)testAFileThatIsOfNoUseIsExplained {
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    let result = [self resultWithAdded:0 known:0 refused:@[]];
+    result.error = [NSError errorWithDomain:LWFeedErrorDomain code:LWFeedErrorNoPodcast userInfo:nil];
+    [self.transfer endWith:result];
+    XCTAssertTrue([self reads:LWSettingsText(@"There are no podcasts in this file.")]);
+    result.error = [NSError errorWithDomain:LWFeedErrorDomain code:LWFeedErrorTooLarge userInfo:nil];
+    [self.transfer endWith:result];
+    XCTAssertTrue([self reads:LWSettingsText(@"This file is too large.")]);
+    result.error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:nil];
+    [self.transfer endWith:result];
+    XCTAssertTrue([self reads:LWSettingsText(@"Playable cannot open this file.")]);
+    [self press:@"Import subscriptions"];
+    XCTAssertNil(self.transfer.file, @"Nobody chose a file");
+}
+
+- (void)testAnExportSavesWhatThereIs {
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    [self press:@"Export subscriptions"];
+    XCTAssertNil(self.system.saved);
+    XCTAssertTrue([self reads:LWSettingsText(@"You have not subscribed to anything yet.")]);
+    self.transfer.list = [NSData dataWithBytes:"x" length:1];
+    self.system.saveError = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteOutOfSpaceError userInfo:nil];
+    [self press:@"Export subscriptions"];
+    XCTAssertEqualObjects(self.system.saved, self.transfer.list);
+    XCTAssertTrue([self reads:LWSettingsText(@"The file could not be saved. Try another place.")]);
+    self.users.address = @"frank@example.org";
+    [self.view openSectionAtIndex:LWTestSectionGeneral];
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    [self viewOf:LWPillButton.class named:@"Export subscriptions"];
+    [self press:@"Delete the account"];
+    XCTAssertFalse([self reads:LWSettingsText(@"Take your subscriptions along")], @"One question at a time");
+}
+
+- (void)testTheFirstStartAsksForTheFileOnce {
+    [self.settings chooseImport];
+    [self openStageWithSize:NSMakeSize(1080, 680) dark:NO];
+    XCTAssertEqual(self.view.openIndex, LWTestSectionAccount);
+    XCTAssertEqual(self.system.questions, 1);
+    [self.view openSectionAtIndex:LWTestSectionGeneral];
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    [self.stage wait:0.3];
+    XCTAssertEqual(self.system.questions, 1);
 }
 
 - (void)testCreatingAnAccount {
@@ -730,6 +872,14 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         keep(@"account-signed-in");
         [self press:@"Delete the account"];
         keep(@"account-delete");
+        [self press:@"Cancel"];
+        self.system.chosenFile = [NSURL fileURLWithPath:@"/abos.opml"];
+        self.transfer.count = 128;
+        self.transfer.sum = 300;
+        [self press:@"Import subscriptions"];
+        keep(@"account-importing");
+        [self.transfer endWith:[self resultWithAdded:296 known:3 refused:@[@"Verschollen"]]];
+        keep(@"account-imported");
     }
 }
 

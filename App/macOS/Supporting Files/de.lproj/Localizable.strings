@@ -317,6 +317,12 @@
 /* Shelf: first start */
 "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name." = "Rechts stehen ein paar Vorschläge. Mit Plus holst du sie in dein Regal. Oder tippe einfach einen Namen.";
 
+/* Shelf: button at the first start, reads a file of another podcast app */
+"Import Subscriptions" = "Abos importieren";
+
+/* Shelf: notice after the database had to be put aside */
+"The list of your episodes was damaged. Playable reads it again." = "Die Liste deiner Folgen war beschädigt. Playable liest sie neu ein.";
+
 /* Shelf: button at the first start */
 "Done, %ld in the shelf" = "Fertig, %ld im Regal";
 

@@ -534,6 +534,15 @@
     XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings);
 }
 
+- (void)testTheFirstStartImportsInTheSettings {
+    [self openWithSubscriptions:0 others:20 page:LWShelfPageNone];
+    __block NSUInteger prepared = 0;
+    self.stage.shelf.willImport = ^{ prepared++; };
+    [[self pillWithTitle:NSLocalizedString(@"Import Subscriptions", nil)] accessibilityPerformPress];
+    XCTAssertEqual(prepared, 1);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings);
+}
+
 - (void)testTheTitleOfTheFirstStartFitsInEveryLanguage {
     for (NSString *language in @[@"de", @"en"]) {
         let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];

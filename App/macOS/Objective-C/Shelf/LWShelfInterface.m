@@ -38,6 +38,7 @@ static NSString *const kWindowName = @"Shelf";
 @property (nonatomic, strong) LWShelfPages *pages;
 @property (nonatomic, readwrite) LWShelfCommands *commands;
 @property (nonatomic, readwrite) LWShelfPlayerView *playerView;
+@property (nonatomic, strong, nullable) LWPodcastLibrary *library;
 /// The podcast that opens as soon as it is known.
 @property (nonatomic, copy, nullable) NSString *awaitedPodcast;
 @end
@@ -76,12 +77,32 @@ static NSString *const kWindowName = @"Shelf";
     [library start];
     [source watchConnection];
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
-    return [[self alloc] initWithWindow:[[LWShelfWindow alloc] initWithShelf:NSView.new autosaveName:kWindowName]
-                                 source:source
-                               settings:[[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:users]
-                                 player:[[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }]
-                                  sound:[[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults]
-                               defaults:defaults];
+    let settings = [[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:users];
+    settings.transfer = [[LWSubscriptionTransfer alloc] initWithLibrary:library catalog:LWChannelManager.sharedManager users:users];
+    LWShelfInterface *interface = [[self alloc] initWithWindow:[[LWShelfWindow alloc] initWithShelf:NSView.new autosaveName:kWindowName]
+                                                       source:source
+                                                     settings:settings
+                                                       player:[[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }]
+                                                        sound:[[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults]
+                                                     defaults:defaults];
+    interface.library = library;
+    return interface;
+}
+
+/// Whoever opens the window learns that the episodes of before could not be read.
+- (void)setLibrary:(LWPodcastLibrary *)library {
+    let center = NSNotificationCenter.defaultCenter;
+    _library = library;
+    [center addObserver:self selector:@selector(tellDamage) name:LWPodcastLibraryDidChangeNotification object:library];
+    [center addObserver:self selector:@selector(tellDamage) name:NSWindowDidChangeOcclusionStateNotification object:self.window];
+    [self tellDamage];
+}
+
+- (void)tellDamage {
+    if (!self.library.damagedFile || !self.window.isVisible) return;
+
+    [self.library forgetDamagedFile];
+    [self.shelf tell:NSLocalizedString(@"The list of your episodes was damaged. Playable reads it again.", @"Notice after the database had to be put aside")];
 }
 
 // MARK: - Building
@@ -95,6 +116,7 @@ static NSString *const kWindowName = @"Shelf";
     let settings = self.settings;
     [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
     shelf.willSignIn = ^{ [settings chooseAccount]; };
+    shelf.willImport = ^{ [settings chooseImport]; };
     if (last) {
         shelf.prefersNoMotion = last.prefersNoMotion;
         [self open:last.state in:shelf];
