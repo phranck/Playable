@@ -47,6 +47,7 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     LWSettingsSystem *_system;
     LWUserManager *_users;
     NSUInteger _openIndex;
+    BOOL _asksForFile;
     __weak LWSettingsView *_view;
 }
 
@@ -61,13 +62,27 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
 
 - (void)chooseAccount { _openIndex = kAccountIndex; }
 
+- (void)chooseImport {
+    [self chooseAccount];
+    _asksForFile = YES;
+}
+
+- (LWSettingsPage *)accountPage {
+    let row = _transfer ? [[LWTransferRow alloc] initWithTransfer:_transfer system:_system] : nil;
+    if (_asksForFile) {
+        // The sheet has to be in the window before it can ask for anything.
+        dispatch_async(dispatch_get_main_queue(), ^{ if (row.window) [row chooseFile]; });
+    }
+    _asksForFile = NO;
+    return [[LWAccountPage alloc] initWithUsers:_users transfer:row];
+}
+
 - (void)chooseAbout {
     _openIndex = kAboutIndex;
     if (_view.window) [_view openSectionAtIndex:kAboutIndex];
 }
 
 - (LWSettingsView *)makeView {
-    let users = _users;
     let darkInk = [NSColor colorWithShelfLight:0x15181c dark:0xeef1f2], lightInk = [NSColor colorWithShelfLight:0xffffff dark:0xeef1f2];
     let about = [[LWSettingsSection alloc] initWithName:LWSettingsText(@"About Playable") color:[NSColor colorWithShelfValue:0x15181c]
                                                     ink:NSColor.whiteColor makePage:^{ return LWAboutPage.new; }];
@@ -83,7 +98,7 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
         [[LWSettingsSection alloc] initWithName:LWSettingsText(@"General") color:[NSColor colorWithShelfLight:0x5f727e dark:0x282f34]
                                             ink:lightInk makePage:^{ return [self generalPage]; }],
         [[LWSettingsSection alloc] initWithName:LWSettingsText(@"Account") color:[NSColor colorWithShelfLight:0x40525e dark:0x20272c]
-                                            ink:lightInk makePage:^{ return [[LWAccountPage alloc] initWithUsers:users]; }],
+                                            ink:lightInk makePage:^{ return [self accountPage]; }],
         about
     ] openIndex:_openIndex];
     view.didOpen = ^(NSUInteger index) { self->_openIndex = index; };

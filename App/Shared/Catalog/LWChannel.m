@@ -122,15 +122,21 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 
 // MARK: - Field Access
 
-// A Parse field is absent, NSNull, or a string that the backend may have left blank, so every URL
+// A Parse field is absent, NSNull, or a string that the backend may have left blank, so every text
 // property goes through here rather than trusting the value it gets back.
-- (NSURL *)urlForField:(NSString *)field {
+- (NSString *)textForField:(NSString *)field {
     id value = self.parseObject[field];
-    if (![value isKindOfClass:NSString.class]) {
-        return nil;
-    }
+    return [value isKindOfClass:NSString.class] ? value : nil;
+}
 
-    let trimmedValue = [(NSString *)value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+// A number can be missing in the same ways, and then counts as zero.
+- (NSNumber *)numberForField:(NSString *)field {
+    id value = self.parseObject[field];
+    return [value isKindOfClass:NSNumber.class] ? value : nil;
+}
+
+- (NSURL *)urlForField:(NSString *)field {
+    let trimmedValue = [[self textForField:field] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmedValue.length == 0) {
         return nil;
     }
@@ -167,20 +173,19 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 }
 
 - (NSString *)creator {
-    return self.parseObject[LWChannelFieldCreator];
+    return [self textForField:LWChannelFieldCreator];
 }
 
 - (NSString *)name {
-    id name = self.parseObject[LWChannelFieldName];
-    return [name isKindOfClass:NSString.class] ? name : nil;
+    return [self textForField:LWChannelFieldName];
 }
 
 - (NSString *)email {
-    return self.parseObject[LWChannelFieldEmail];
+    return [self textForField:LWChannelFieldEmail];
 }
 
 - (NSString *)channelDescription {
-    return self.parseObject[LWChannelFieldDescription];
+    return [self textForField:LWChannelFieldDescription];
 }
 
 - (NSURL *)streamURL {
@@ -207,14 +212,14 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 }
 
 - (NSString *)twitterUsername {
-    return self.parseObject[LWChannelFieldTwitterUsername];
+    return [self textForField:LWChannelFieldTwitterUsername];
 }
 
 - (NSInteger)listenerCount {
 #if TARGET_OS_IOS
     if (self.announcedListeners) return self.announcedListeners.integerValue;
 #endif
-    return [self.parseObject[LWChannelFieldListenerCount] integerValue];
+    return [self numberForField:LWChannelFieldListenerCount].integerValue;
 }
 
 // While a broadcast state is provisional, later counts belong to that same broadcast.
@@ -233,7 +238,7 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 #if TARGET_OS_IOS
     if (self.announcedFollowers) return self.announcedFollowers.integerValue;
 #endif
-    return [self.parseObject[LWChannelFieldFollowerCount] integerValue];
+    return [self numberForField:LWChannelFieldFollowerCount].integerValue;
 }
 
 - (void)setFollowerCount:(NSInteger)followerCount {
@@ -247,7 +252,7 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 }
 
 - (BOOL)isEnabled {
-    return [self.parseObject[LWChannelFieldIsEnabled] boolValue];
+    return [self numberForField:LWChannelFieldIsEnabled].boolValue;
 }
 
 // MARK: - Activity
@@ -282,13 +287,8 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 // MARK: - Computed Properties
 
 - (NSURL *)twitterURL {
-    if (self.twitterUsername && self.twitterUsername != (id)NSNull.null) {
-        if (self.twitterUsername.length > 0) {
-            let twitterURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://twitter.com/%@", self.twitterUsername]];
-            return twitterURL;
-        }
-    }
-    return nil;
+    let username = self.twitterUsername;
+    return username.length ? [NSURL URLWithString:[NSString stringWithFormat:@"https://twitter.com/%@", username]] : nil;
 }
 
 - (BOOL)isLive {

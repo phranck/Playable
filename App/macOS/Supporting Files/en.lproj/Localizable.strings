@@ -317,6 +317,15 @@
 /* Shelf: first start */
 "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name." = "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name.";
 
+/* Shelf: button at the first start, reads a file of another podcast app */
+"Import Subscriptions" = "Import Subscriptions";
+
+/* Shelf: notice after the database had to be put aside */
+"The list of your episodes was damaged. Playable reads it again." = "The list of your episodes was damaged. Playable reads it again.";
+
+/* Shelf: notice after an older version was started again */
+"A newer version of Playable made the list of your episodes. Update Playable to see them again." = "A newer version of Playable made the list of your episodes. Update Playable to see them again.";
+
 /* Shelf: button at the first start */
 "Done, %ld in the shelf" = "Done, %ld in the shelf";
 

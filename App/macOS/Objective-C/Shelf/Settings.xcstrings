@@ -1,6 +1,105 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%1$ld of %2$ld podcasts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$ld von %2$ld Podcasts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$ld of %2$ld podcasts"
+          }
+        }
+      }
+    },
+    "%ld could not be read:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld ließ sich nicht lesen:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld ließen sich nicht lesen:"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld could not be read:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld could not be read:"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%ld podcasts are new." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld Podcast ist neu."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld Podcasts sind neu."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld podcast is new."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld podcasts are new."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A click plays it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -120,6 +219,23 @@
         }
       }
     },
+    "As an OPML file that every podcast app understands." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als OPML-Datei, die jeder Podcatcher versteht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As an OPML file that every podcast app understands."
+          }
+        }
+      }
+    },
     "Both" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -167,6 +283,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Cancel the import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel the import"
           }
         }
       }
@@ -409,6 +542,40 @@
         }
       }
     },
+    "Export" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
+    "Export subscriptions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export subscriptions"
+          }
+        }
+      }
+    },
     "For each podcast" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -490,6 +657,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "General"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
+      }
+    },
+    "Import subscriptions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import subscriptions"
           }
         }
       }
@@ -732,6 +933,23 @@
         }
       }
     },
+    "Playable cannot open this file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable kann diese Datei nicht öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable cannot open this file."
+          }
+        }
+      }
+    },
     "Playable cannot reach the server. Check your internet connection." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -745,6 +963,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Playable cannot reach the server. Check your internet connection."
+          }
+        }
+      }
+    },
+    "Playable is reading the file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable liest die Datei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable is reading the file."
+          }
+        }
+      }
+    },
+    "Playable is still loading your subscriptions. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable lädt deine Abos noch. Versuch es gleich noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable is still loading your subscriptions. Try again in a moment."
           }
         }
       }
@@ -1004,6 +1256,23 @@
         }
       }
     },
+    "Take your subscriptions along" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos mitnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take your subscriptions along"
+          }
+        }
+      }
+    },
     "Thanks" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1051,6 +1320,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The email with the link is on its way to %@."
+          }
+        }
+      }
+    },
+    "The file could not be saved. Try another place." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ließ sich nicht sichern. Versuch es an einem anderen Ort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file could not be saved. Try another place."
+          }
+        }
+      }
+    },
+    "The import was canceled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Import ist abgebrochen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The import was canceled."
           }
         }
       }
@@ -1157,6 +1460,23 @@
         }
       }
     },
+    "There are no podcasts in this file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Datei sind keine Podcasts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no podcasts in this file."
+          }
+        }
+      }
+    },
     "There is already an account with this email address." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1204,6 +1524,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "They move with what you hear."
+          }
+        }
+      }
+    },
+    "This file is too large." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist zu groß."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is too large."
           }
         }
       }
@@ -1344,6 +1681,47 @@
         }
       }
     },
+    "You already had %ld." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld hattest du schon."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld hattest du schon."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You already had %ld."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You already had %ld."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "You get an email with a link for a new one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1357,6 +1735,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You get an email with a link for a new one."
+          }
+        }
+      }
+    },
+    "You have not subscribed to anything yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast noch nichts abonniert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have not subscribed to anything yet."
           }
         }
       }

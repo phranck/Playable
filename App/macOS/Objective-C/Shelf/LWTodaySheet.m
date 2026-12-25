@@ -21,7 +21,7 @@ static const NSTimeInterval kPulse = 10;
 @implementation LWTodaySheet {
     LWShelfScrollView *_scroll;
     NSTextField *_section, *_words, *_question;
-    LWPillButton *_done, *_browse, *_signIn;
+    LWPillButton *_done, *_import, *_browse, *_signIn;
     NSMutableDictionary<NSString *, LWLiveCard *> *_cards;
     NSArray<LWShelfPodcast *> *_onAir;
     id _levels;
@@ -48,6 +48,12 @@ static const NSTimeInterval kPulse = 10;
     _done.fillColor = NSColor.shelfTextColor;
     _done.letteringColor = NSColor.shelfPaperColor;
     _done.action = ^{ @strongify(self); [self.shelf suggest:nil]; };
+    _import = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Import Subscriptions", @"First start, reads a file of another podcast app") height:LWPillHeightLarge];
+    _import.action = ^{
+        @strongify(self);
+        if (self.shelf.willImport) self.shelf.willImport();
+        [self.shelf togglePage:LWShelfPageSettings];
+    };
     _browse = [[LWPillButton alloc] initWithTitle:[LWShelfWords nameOfPage:LWShelfPageBrowse] height:LWPillHeightLarge];
     _browse.action = ^{ @strongify(self); [self.shelf togglePage:LWShelfPageBrowse]; };
     _signIn = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Sign In", @"First start, opens the account in the settings") height:LWPillHeight];
@@ -56,7 +62,7 @@ static const NSTimeInterval kPulse = 10;
         if (self.shelf.willSignIn) self.shelf.willSignIn();
         [self.shelf togglePage:LWShelfPageSettings];
     };
-    for (NSView *view in @[_done, _browse, _signIn]) [page addSubview:view];
+    for (NSView *view in @[_done, _import, _browse, _signIn]) [page addSubview:view];
 
     [self refresh];
     return self;
@@ -77,9 +83,9 @@ static const NSTimeInterval kPulse = 10;
     let count = [LWShelfLists subscriptionsAmong:self.source.podcasts].count;
     _done.title = [NSString stringWithFormat:NSLocalizedString(@"Done, %ld in the shelf", @"First start"), (long)count];
     _done.hidden = !isWelcome || !count;
-    _browse.fillColor = count ? nil : NSColor.shelfTextColor;
-    _browse.letteringColor = count ? nil : NSColor.shelfPaperColor;
-    _browse.hidden = _words.hidden = _question.hidden = _signIn.hidden = !isWelcome;
+    _import.fillColor = count ? nil : NSColor.shelfTextColor;
+    _import.letteringColor = count ? nil : NSColor.shelfPaperColor;
+    _import.hidden = _browse.hidden = _words.hidden = _question.hidden = _signIn.hidden = !isWelcome;
 
     _onAir = [LWShelfLists podcastsOnAirAmong:self.source.podcasts];
     let identifiers = [NSSet setWithArray:[_onAir valueForKey:@"identifier"]];
@@ -121,9 +127,13 @@ static const NSTimeInterval kPulse = 10;
     if (isWelcome) {
         y = [_words placeAtLeft:LWSpineSheetMargin top:0 width:room] + 18;
         var x = LWSpineSheetMargin;
-        for (LWPillButton *pill in @[_done, _browse]) {
+        for (LWPillButton *pill in @[_done, _import, _browse]) {
             if (pill.isHidden) continue;
             let size = pill.intrinsicContentSize;
+            if (x > LWSpineSheetMargin && x + size.width > width - LWSpineSheetMargin) {
+                x = LWSpineSheetMargin;
+                y += LWPillHeightLarge + 10;
+            }
             pill.frame = NSMakeRect(x, y, size.width, size.height);
             x += size.width + 10;
         }
