@@ -8,7 +8,6 @@
 #import "LWCatalogNotifications.h"
 #import "Macros.h"
 
-#if TARGET_OS_IOS
 /// The part of Parse's current user storage that writes a restored guest back to disk.
 @protocol LWCurrentUserStorage <NSObject>
 /**
@@ -32,6 +31,7 @@
 + (id<LWCurrentUserStorage>)currentUserController;
 @end
 
+#if TARGET_OS_IOS
 /**
  Reads the anonymous provider ID only when the installed SDK exposes it.
  @param user Local automatic guest or the user returned by its save.
@@ -67,9 +67,9 @@ static NSString *const LWDeviceTokenKey = @"deviceToken";
 @property (nonatomic, copy) NSString *pendingAnonymousID;
 /// The result of the same anonymous save, cleared at every account boundary.
 @property (nonatomic, weak) PFUser *savedGuest;
+#endif
 /// Deleted or expired listener that still needs local logout. Never expose it to favorites.
 @property (nonatomic, weak) PFUser *retiredListener;
-#endif
 /// Keep the failure available to observers that attach after the notification.
 @property (nullable, nonatomic, strong, readwrite) NSError *sessionRecoveryError;
 @end
@@ -156,20 +156,19 @@ LW_SINGLETON(sharedManager)
     return YES;
 }
 
-#if TARGET_OS_IOS
 - (PFUser *)accountSessionUser {
     return PFUser.currentUser;
 }
-#endif
 
 - (PFUser *)currentUser {
-#if TARGET_OS_IOS
     /// A failed local logout cannot make a deleted account usable again.
     PFUser *listener = self.accountSessionUser;
     return listener == self.retiredListener ? nil : listener;
-#else
-    return PFUser.currentUser;
-#endif
+}
+
+/// The detached test session supplies an in-memory installation without initializing Parse.
+- (PFInstallation *)currentInstallation {
+    return PFInstallation.currentInstallation;
 }
 
 #if TARGET_OS_IOS
@@ -313,11 +312,6 @@ LW_SINGLETON(sharedManager)
 }
 
 #if TARGET_OS_IOS
-/// The detached test session supplies an in-memory installation without initializing Parse.
-- (PFInstallation *)currentInstallation {
-    return PFInstallation.currentInstallation;
-}
-
 /**
  Keeps pending listener edits out of the installation save. Parse resolves `_User` through its subclass registry.
  @param objectID The confirmed listener's nonempty server ID.
@@ -458,8 +452,8 @@ LW_SINGLETON(sharedManager)
         [self saveGuest:guest completion:^(NSError *error) { done(); }];
     }];
 #else
-    let currentUser = PFUser.currentUser;
-    let installation = PFInstallation.currentInstallation;
+    let currentUser = self.currentUser;
+    let installation = self.currentInstallation;
 
     if ([PFAnonymousUtils isLinkedWithUser:currentUser]) {
         [currentUser saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
@@ -488,23 +482,18 @@ LW_SINGLETON(sharedManager)
  @param completion Receives the same instance after success, otherwise only the error.
  */
 - (void)registerGuest:(PFUser *)guest username:(NSString *)username password:(NSString *)password email:(NSString *)email completion:(PFUserResultBlock)completion {
-#if TARGET_OS_IOS
     /// Read the provider before the username removes it.
     BOOL anonymous = [PFAnonymousUtils isLinkedWithUser:guest] && [guest respondsToSelector:@selector(authData)];
     id provider = anonymous ? guest.authData[@"anonymous"] : nil;
-#endif
     guest.username = [username copy];
     guest.password = [password copy];
     guest.email = [email copy];
     [guest signUpInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
-#if TARGET_OS_IOS
         if (!succeeded) [self restoreGuest:guest provider:provider];
-#endif
         completion(succeeded ? guest : nil, error);
     }];
 }
 
-#if TARGET_OS_IOS
 /**
  Parse 6.1.1 saves a guest with a server ID instead of signing it up, and a failed save keeps the
  submitted fields but not the provider. The next favorite would send them, and a retry would fail locally.
@@ -520,7 +509,6 @@ LW_SINGLETON(sharedManager)
         [[PFUser currentUserController] saveCurrentObjectAsync:guest];
     }
 }
-#endif
 
 - (void)signupInBackgroundWithUsername:(NSString *)username password:(NSString *)password email:(NSString *)email success:(LWSignUpSuccessHandler)success failure:(LWSignUpFailureHandler)failure {
     let nc = NSNotificationCenter.defaultCenter;
@@ -566,7 +554,7 @@ LW_SINGLETON(sharedManager)
         registerGuest(guest, done);
     }];
 #else
-    registerGuest(PFUser.currentUser, ^{});
+    registerGuest(self.currentUser, ^{});
 #endif
 }
 
@@ -641,33 +629,54 @@ LW_SINGLETON(sharedManager)
 - (void)logOutInBackgroundWithCompletion:(PFUserLogoutResultBlock)completion {
 #if TARGET_OS_IOS
     [self performSessionOperation:^(dispatch_block_t done) {
-        /// Local sign-out and remote revocation finish independently in Parse.
-        PFUser *previous = self.currentUser;
-        [self resetAutomaticUser:^(NSError *error) {
-            /// An account still present after failure must retain its subscriptions.
-            PFUser *guest = self.currentUser;
-            if (!guest || (guest != previous && !guest.objectId.length && [PFAnonymousUtils isLinkedWithUser:guest])) {
-                [self startGuestAfterLogout:guest signedOut:^{
-                    if (completion) completion(error);
-                } completion:done];
-                return;
-            }
-            if (completion) completion(error);
-            done();
-        }];
+        [self logOutCurrentListener:completion done:done];
     }];
 #else
-    [PFUser logOutInBackgroundWithBlock:^(NSError *error) {
-        if (!error) {
-            if (!PFUser.currentUser) [PFUser enableAutomaticUser];
-            PFInstallation.currentInstallation.channels = NSArray.new;
-            [self saveAnonymousUser];
-            [NSNotificationCenter.defaultCenter postNotificationName:LWLogOutNotification object:nil];
-        }
-        if (completion) completion(error);
-    }];
+    [self logOutCurrentListener:completion done:^{}];
 #endif
 }
+
+/**
+ Signs out on this device. Parse revokes the session on the server independently, so the listener who is left
+ decides about the outcome, not the error.
+ @param completion Receives the failure of either part.
+ @param done Releases the session after the new guest was saved.
+ */
+- (void)logOutCurrentListener:(PFUserLogoutResultBlock)completion done:(dispatch_block_t)done {
+    PFUser *previous = self.accountSessionUser;
+    [self resetAutomaticUser:^(NSError *error) {
+        PFUser *guest = self.accountSessionUser;
+        /// An account still present after failure must retain its subscriptions, unless it was deleted.
+        BOOL isReplaced = !guest || (guest != previous && !guest.objectId.length && [PFAnonymousUtils isLinkedWithUser:guest]);
+        if (!isReplaced) {
+            if (guest == self.retiredListener) [self publishLogoutWithGuest:nil];
+            if (completion) completion(error);
+            done();
+            return;
+        }
+#if TARGET_OS_IOS
+        [self startGuestAfterLogout:guest signedOut:^{
+            if (completion) completion(error);
+        } completion:done];
+#else
+        [self publishLogoutWithGuest:guest];
+        if (completion) completion(error);
+        done();
+#endif
+    }];
+}
+
+#if !TARGET_OS_IOS
+/**
+ Publishes the local logout and drops the channels of the previous listener on this device.
+ @param guest The new local guest, or `nil` while a deleted account is still stored on this device.
+ */
+- (void)publishLogoutWithGuest:(PFUser *)guest {
+    self.currentInstallation.channels = @[];
+    if (guest) [self saveAnonymousUser];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLogOutNotification object:nil];
+}
+#endif
 
 - (void)resetPasswordForEmail:(NSString *)email success:(LWResetPasswordSuccessHandler)success failure:(LWResetPasswordFailureHandler)failure {
     NSParameterAssert(email != nil);
@@ -689,7 +698,8 @@ LW_SINGLETON(sharedManager)
 // -delete is the synchronous deleter and the caller runs this on the main queue, so the interface
 // would sit still for the length of the round trip.
 - (void)deleteAccountWithCompletion:(LWDeleteAccountResultHandler)completion {
-    [PFUser.currentUser deleteInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+    PFUser *account = self.currentUser;
+    [account deleteInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
         if (!succeeded) {
             LWLogError(@"could not delete the current user: %@", error.localizedDescription);
             if (completion) {
@@ -698,9 +708,12 @@ LW_SINGLETON(sharedManager)
             return;
         }
 
+        /// The account is gone for good. A failed logout must neither show it again nor deny the deletion.
+        self.retiredListener = account;
         [self logOutInBackgroundWithCompletion:^(NSError *logOutError) {
+            if (logOutError) LWLogError(@"could not sign out after the deletion: %@", logOutError.localizedDescription);
             if (completion) {
-                completion(logOutError == nil);
+                completion(YES);
             }
         }];
     }];
@@ -798,11 +811,7 @@ LW_SINGLETON(sharedManager)
 
 - (void)resetAutomaticUser:(LWSessionHandler)completion {
     [PFUser logOutInBackgroundWithBlock:^(NSError *error) {
-#if TARGET_OS_IOS
         if (!self.currentUser) [PFUser enableAutomaticUser];
-#else
-        [PFUser enableAutomaticUser];
-#endif
         completion(error);
     }];
 }
@@ -826,21 +835,13 @@ LW_SINGLETON(sharedManager)
 
 
 - (BOOL)userIsAuthenticated {
-#if TARGET_OS_IOS
     /// Both fields must come from the same visible listener.
     PFUser *listener = self.currentUser;
     return listener.email != nil && listener.isAuthenticated;
-#else
-    return PFUser.currentUser.email != nil && PFUser.currentUser.isAuthenticated;
-#endif
 }
 
 - (NSString *)userEmail {
-#if TARGET_OS_IOS
     return self.currentUser.email;
-#else
-    return PFUser.currentUser.email;
-#endif
 }
 
 @end

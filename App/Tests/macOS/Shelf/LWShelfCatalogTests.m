@@ -13,6 +13,7 @@
 #import "LWPodcastCard.h"
 #import "LWShareLink.h"
 #import "LWShelfCatalog.h"
+#import "LWSettingsView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 #import "LWUserManager.h"
@@ -374,6 +375,11 @@
 
 // MARK: - Window
 
+- (BOOL)view:(NSView *)root contains:(Class)type {
+    for (NSView *view in root.subviews) if ([view isKindOfClass:type] || [self view:view contains:type]) return YES;
+    return NO;
+}
+
 - (void)testTheLaunchArgumentOpensTheShelf {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
@@ -386,6 +392,10 @@
     XCTAssertTrue([window isKindOfClass:LWShelfWindow.class]);
     XCTAssertTrue([window.contentView isKindOfClass:LWShelfView.class]);
     XCTAssertFalse(window.isVisible);
+
+    LWShelfView *shelf = (LWShelfView *)window.contentView;
+    [shelf togglePage:LWShelfPageSettings];
+    XCTAssertTrue([self view:shelf contains:LWSettingsView.class]);
 }
 
 @end

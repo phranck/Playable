@@ -30,6 +30,7 @@
 #import "LWPreferencesAudio.h"
 #import "LWShelfCatalog.h"
 #import "LWShelfPages.h"
+#import "LWShelfSettings.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 
@@ -966,6 +967,8 @@ continueUserActivity:(NSUserActivity *)userActivity
         [source watchConnection];
         let shelf = [[LWShelfView alloc] initWithSource:source];
         [LWShelfPages fillShelf:shelf source:source];
+        let settings = [[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:LWUserManager.sharedManager];
+        [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
         return [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:kShelfWindowName];
     }
 

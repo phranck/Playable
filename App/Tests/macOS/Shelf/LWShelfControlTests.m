@@ -70,10 +70,12 @@ static const NSInteger kScale = 2;
                           windowNumber:self.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
 }
 
-- (NSBitmapImageRep *)pictureOf:(NSView *)view dark:(BOOL)isDark {
+- (NSBitmapImageRep *)pictureOf:(NSView *)view dark:(BOOL)isDark { return [self pictureOf:view dark:isDark scale:kScale]; }
+
+- (NSBitmapImageRep *)pictureOf:(NSView *)view dark:(BOOL)isDark scale:(NSInteger)scale {
     view.appearance = [NSAppearance appearanceNamed:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
     let size = view.bounds.size;
-    let map = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)size.width * kScale pixelsHigh:(NSInteger)size.height * kScale
+    let map = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)size.width * scale pixelsHigh:(NSInteger)size.height * scale
                                                    bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
                                                   colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
     map.size = size;
@@ -122,6 +124,25 @@ static const NSInteger kScale = 2;
         both.icon = [self square:16];
         both.frameSize = both.intrinsicContentSize;
         [self assertInkOf:both isCenteredWithin:1];
+    }
+}
+
+/// Many symbols do not stand in the middle of their image, so only what is seen of them counts.
+- (void)testRealSymbolsStandInTheMiddle {
+    let names = @[@"play.fill", @"square.and.arrow.up", @"plus", @"checkmark"];
+    for (NSNumber *scale in @[@1, @2]) for (NSNumber *height in @[@(LWPillHeight), @(LWPillHeightLarge)]) for (NSString *name in names) {
+        let size = [NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightSemibold];
+        let icon = [[NSImage imageWithSystemSymbolName:name accessibilityDescription:nil] imageWithSymbolConfiguration:size];
+        for (NSString *title in @[@"", @"HEH"]) {
+            let pill = [[LWPillButton alloc] initWithTitle:title height:height.doubleValue];
+            pill.icon = icon;
+            pill.frameSize = pill.intrinsicContentSize;
+            let map = [self pictureOf:pill dark:NO scale:scale.integerValue];
+            let ink = [self inkIn:map];
+            let what = [NSString stringWithFormat:@"%@ %@ in %@ at %@x", name, title, height, scale];
+            XCTAssertEqualWithAccuracy(CGRectGetMidX(ink), map.pixelsWide / 2.0, 0.5, @"%@", what);
+            if (!title.length) XCTAssertEqualWithAccuracy(CGRectGetMidY(ink), map.pixelsHigh / 2.0, 0.5, @"%@", what);
+        }
     }
 }
 

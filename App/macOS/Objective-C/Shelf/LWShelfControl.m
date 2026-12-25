@@ -8,6 +8,8 @@
 #import "Macros.h"
 
 static const CGFloat kPale = 0.4;
+/// How much of a page stays in view above and below the control the keyboard reached, in points.
+static const CGFloat kViewMargin = 24;
 static const NSTimeInterval kLookTime = 0.2;
 
 @interface LWShelfControl ()
@@ -53,6 +55,12 @@ static const NSTimeInterval kLookTime = 0.2;
 }
 
 - (BOOL)acceptsFirstResponder { return self.isEnabled && super.acceptsFirstResponder; }
+
+/// A control further down in a page comes into view when the keyboard reaches it.
+- (BOOL)becomeFirstResponder {
+    [self scrollRectToVisible:NSInsetRect(self.bounds, 0, -kViewMargin)];
+    return [super becomeFirstResponder];
+}
 
 - (BOOL)accessibilityPerformPress { return self.isEnabled && [super accessibilityPerformPress]; }
 
