@@ -111,6 +111,10 @@ static float choose(const char *id, const char *name, span s) {
 
 int book_binding(const char *id) { return id != NULL ? (int)(book_number(id, "") % BOOK_BINDINGS) + 1 : 0; }
 
+int book_width(const char *id) {
+    return BOOK_NARROWEST + (id != NULL ? (int)(book_number(id, "-width") % (uint32_t)(BOOK_WIDEST - BOOK_NARROWEST + 1)) : 0);
+}
+
 int book_binding_of(const book_info *book) {
     return book->binding >= 1 && book->binding <= BOOK_BINDINGS ? book->binding : book_binding(book->id);
 }

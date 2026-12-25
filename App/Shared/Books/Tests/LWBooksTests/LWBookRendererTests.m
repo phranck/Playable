@@ -113,6 +113,27 @@ static NSData *Pixels(id image) {
     XCTAssertEqual(book_binding("917393e3-1b1e-5cef-ace4-edaa54e1f810"), 11);
 }
 
+- (void)testThePermanentIDChoosesTheWidthForever {
+    XCTAssertEqual(book_width("1"), 49);
+    XCTAssertEqual(book_width("2"), 53);
+    XCTAssertEqual(book_width("917393e3-1b1e-5cef-ace4-edaa54e1f810"), 57);
+    XCTAssertEqual(book_width("9b024349-ccf0-5f69-a609-6b82873eab3c"), 55);
+}
+
+- (void)testEveryWidthFromTheNarrowestToTheWidestBookOccurs {
+    NSMutableIndexSet *widths = [NSMutableIndexSet indexSet];
+    for (int i = 0; i < 1000; i++) {
+        [widths addIndex:(NSUInteger)book_width([NSString stringWithFormat:@"podcast-%d", i].UTF8String)];
+    }
+    XCTAssertEqualObjects(widths, [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(BOOK_NARROWEST, BOOK_WIDEST - BOOK_NARROWEST + 1)]);
+    XCTAssertEqual(BOOK_NARROWEST, 46);
+    XCTAssertEqual(BOOK_WIDEST, 58);
+}
+
+- (void)testAMissingIDHasTheNarrowestBook {
+    XCTAssertEqual(book_width(NULL), BOOK_NARROWEST);
+}
+
 - (void)testABookWithoutACoverIsStillPainted {
     LWBook *book = Book(3);
     book.cover = nil;
