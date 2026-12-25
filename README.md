@@ -134,7 +134,22 @@ SIMULATOR='name=iPhone Air' Scripts/run-iphone-tests.sh LWCatalogViewTests
 
 Both scripts need the Xcode release named in `.xcode-version` and stop with another one.
 
-GitHub runs the same scripts for every pull request. Code of one app starts only the tests of that app, and shared code starts both. Documents start no Mac runner. The check **Result** sums up the run, so it is the one to require for a merge.
+A pull request is tested the way it would be on `main`. This script merges it with the current `main` in a fresh checkout, runs only the tests that the changed files need, and reports the result to GitHub as the commit status **Local tests**:
+
+```bash
+Scripts/check-pull-request.sh 123
+```
+
+Code of one app starts only the tests of that app, and shared code starts both. Documents start none. If the Mac cannot give the tests a fair run, for example because its screen is locked, its Xcode is another one or the packages are missing, the script says so and ends with status 75. The same happens if a suite takes longer than 45 minutes. It then has to run again later. Building one of the apps once brings the packages.
+
+The tests of the Mac app can run on another Mac over SSH, so that this one stays free. It needs the same Xcode release and a user who is logged in at the screen. The iPhone tests always run on this Mac. `--here` runs all of them here:
+
+```bash
+git config playable.testHost <host>
+Scripts/check-pull-request.sh --here 123
+```
+
+GitHub itself runs no app tests. For a pull request it only checks the scripts and workflows, on Linux.
 
 ## Where things are
 
@@ -151,14 +166,11 @@ GitHub runs the same scripts for every pull request. Code of one app starts only
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Catalog/bindings` | Chooses a book binding for every podcast by its subject. `select_podcasts.py` picks the podcasts of a language from the Podcast Index database, `assign.py` asks a local language model |
 | `Scripts` | Build, test and check scripts |
-| `CONTEXT.md` | Glossary with the words for code, issues and documentation |
-| `Documents` | Design of the Mac app, and in `Documents/adr` the decisions behind it |
-| `Playable-iPhone` | Design mockups of the iPhone app |
 | `Ressources` | Sources of the app icons |
 | `ReleaseNotes` | Release notes of Podlive, the former Mac app |
 | `.claude`, `.pi`, `.serena` | Settings of the coding agents. The skill links point to `~/.agents` on the development Mac |
 
-The [Developer Notes](Developer-Notes.md) describe the code style of the Mac app. Its Swift code has [a README of its own](App/macOS/Swift/README.md).
+The Swift code of the Mac app has [a README of its own](App/macOS/Swift/README.md).
 
 The Git history starts with Podlive for macOS. The issues have moved here and kept their numbers. A number without an issue here belongs to a pull request in the [Podlive-MacOS repository](https://github.com/phranck/Podlive-MacOS/pulls?q=is%3Apr).
 

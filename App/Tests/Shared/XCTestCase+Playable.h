@@ -20,8 +20,24 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)replaceMethod:(Method)method withBlock:(id)block;
 
+/**
+ Returns a limit for how long work may take on this Mac.
+
+ The limits in the tests hold for the development Mac. TIME_FACTOR widens them on a slower one.
+
+ @param seconds The limit on the development Mac.
+ */
+- (NSTimeInterval)timeLimit:(NSTimeInterval)seconds;
+
+/**
+ Runs what is queued for the main thread, and what that queues in turn, however slow this Mac is.
+
+ It takes at least 20 milliseconds, so that a test can also tell that something did not happen.
+ */
+- (void)runQueuedWork;
+
 #if TARGET_OS_OSX
-/// Answers for the Reduce Motion setting of this Mac until the test ends. GitHub's runners have it turned on.
+/// Answers for the Reduce Motion setting of this Mac until the test ends.
 - (void)reduceMotion:(BOOL)reduced;
 
 /// Turns Increase Contrast of this Mac on or off for the test, and tells everybody as the system does.

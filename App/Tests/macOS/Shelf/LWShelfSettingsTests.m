@@ -20,6 +20,7 @@
 #import "Macros.h"
 #import "NSUserDefaults+Playable.h"
 #import "PlayableMac-Swift.h"
+#import "XCTestCase+Playable.h"
 
 static NSString *const kSuite = @"ShelfSettingsTests";
 
@@ -700,7 +701,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     [self.view openSectionAtIndex:LWTestSectionAccount];
     self.users.address = @"frank@example.org";
     [NSNotificationCenter.defaultCenter postNotificationName:LWLogInSuccessNotification object:nil];
-    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    [self runQueuedWork];
     XCTAssertTrue([self reads:@"Signed in as %@" with:@"frank@example.org"]);
 }
 

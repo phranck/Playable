@@ -13,6 +13,7 @@
 #import "LWStatusMenuPlayerRow.h"
 #import "LWStatusMenuViewController.h"
 #import "LWSpectrumView.h"
+#import "XCTestCase+Playable.h"
 
 /// Feed synthetic playlist bytes straight to the production parser without a URL session.
 @interface LWAudioStream (PlaylistFixture)
@@ -304,7 +305,7 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     let reports = NSMutableArray.new;
     stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) { [reports addObject:@(status)]; };
     static const float data[2] = {0};
-    void (^settle)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; };
+    void (^settle)(void) = ^{ [self runQueuedWork]; };
     void (^arrive)(void) = ^{
         for (NSUInteger index = 0; index < 48; index++) [stream playPackets:data count:1 bytes:sizeof(data) descriptions:NULL];
         settle();
