@@ -164,7 +164,7 @@ static const CGFloat kSpectrumInset = 6.0;
     ]];
 }
 
-/// Transport and analyzer preferences can change while the panel stays open.
+/// Transport and the switch for the bars can change while the panel stays open.
 - (void)setupNotifications {
     let notificationCenter = NSNotificationCenter.defaultCenter;
     for (NSString *theName in @[ LWPlayerDidStartPlayingNotification,
@@ -173,9 +173,7 @@ static const CGFloat kSpectrumInset = 6.0;
                                 LWPlayerDidStopPlayingNotification ]) {
         [notificationCenter addObserver:self selector:@selector(updatePlayPauseState) name:theName object:nil];
     }
-    for (NSNotificationName name in @[LWDidChangeSpectrumSettingNotification, LWDidChangeSpectrumStyleNotification]) {
-        [notificationCenter addObserver:self selector:@selector(updateSpectrumWatching) name:name object:nil];
-    }
+    [notificationCenter addObserver:self selector:@selector(updateSpectrumWatching) name:LWDidChangeSpectrumSettingNotification object:nil];
 }
 
 - (void)setPanelVisible:(BOOL)panelVisible {
@@ -185,7 +183,6 @@ static const CGFloat kSpectrumInset = 6.0;
 
 /// The row owns at most one subscription, independent of the status icon and audio output.
 - (void)updateSpectrumWatching {
-    self.spectrumView.style = self.defaults.spectrumStyle;
     self.spectrumView.hidden = !self.defaults.showsSpectrumAnalyzer;
     if (!self.panelVisible || self.spectrumView.hidden) {
         if (self.spectrumWatcherToken) {

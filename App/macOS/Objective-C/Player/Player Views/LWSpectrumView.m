@@ -10,11 +10,6 @@
 // as a solid block, without any of them becoming a hair.
 static const CGFloat kBarSpacingShare = 0.1;
 
-// How much further a band drawn from the middle reaches than half the row. Its two halves add up to
-// more than the row is tall, so a loud passage fills it and is then held at its edges, which is what
-// makes the quiet passages in between visible at all.
-static const CGFloat kMiddleReachShare = 1.3;
-
 // The narrowest room a bar is given before the row starts showing fewer of them. Sixteen bands in the
 // width the player bar has come to six points each; in the strip beside the mini player they would come
 // to three, which reads as a texture rather than as a row of bars.
@@ -64,26 +59,7 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 
 // MARK: - NSView
 
-// Decoration whilst nobody wants its clicks, so one goes to whatever lies under it. Where a handler is
-// set, the row takes them.
-- (NSView *)hitTest:(NSPoint)point {
-    return (self.clickHandler ? [super hitTest:point] : nil);
-}
-
-- (void)mouseDown:(NSEvent *)event {
-}
-
-- (void)mouseUp:(NSEvent *)event {
-    if (self.clickHandler) {
-        self.clickHandler();
-    }
-}
-
-- (void)setStyle:(LWSpectrumStyle)style {
-    _style = style;
-
-    [self setNeedsDisplay:YES];
-}
+- (NSView *)hitTest:(NSPoint)point { return nil; }
 
 - (void)drawRect:(NSRect)dirtyRect {
     let bands = [self bandsThatFit];
@@ -104,35 +80,20 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     let barColor = [ink colorWithAlphaComponent:kBarOpacity];
     let markColor = [ink colorWithAlphaComponent:kPeakMarkOpacity];
 
-    // From the middle a band reaches half as far in each direction, so a full deflection still fills the
-    // row and the two ways of drawing it can be held against one another.
-    let fromTheMiddle = (self.style == LWSpectrumStyleFromTheMiddle);
-    let reach = (fromTheMiddle ? (height / 2) * kMiddleReachShare : height);
-    let furthest = (fromTheMiddle ? height / 2 : height);
-
     for (NSUInteger index = 0; index < count; index++) {
         let left = NSMinX(self.bounds) + (index * slot) + ((slot - width) / 2);
         let level = MIN(MAX(bands[index].doubleValue, 0.0), 1.0);
 
-        // Half a bar out of the middle, or a whole one off the floor, and never past the edge of the row.
-        let barReach = MIN(MAX(level * reach, kRestingHeight / (fromTheMiddle ? 2 : 1)), furthest);
-        let barHeight = (fromTheMiddle ? barReach * 2 : barReach);
-        let barBottom = (fromTheMiddle ? NSMidY(self.bounds) - barReach : NSMinY(self.bounds));
+        let barHeight = MIN(MAX(level * height, kRestingHeight), height);
 
         // Rounded by half its width, so a bar at rest is a dot rather than a sliver.
         [barColor setFill];
-        let bar = NSMakeRect(left, barBottom, width, barHeight);
+        let bar = NSMakeRect(left, NSMinY(self.bounds), width, barHeight);
         [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
 
-        // Only where the bands stand on the floor. A mark hanging over a band that reaches both ways has
-        // to be drawn twice to make sense, and two marks over a short bar are more marks than bar.
-        if (fromTheMiddle) {
-            continue;
-        }
-
         let peak = (index < self.levels.peaks.count ? self.levels.peaks[index].doubleValue : 0.0);
-        let markReach = MIN(peak * reach, furthest - kPeakMarkHeight);
-        if (markReach < barReach + kPeakMarkClearance) {
+        let markReach = MIN(peak * height, height - kPeakMarkHeight);
+        if (markReach < barHeight + kPeakMarkClearance) {
             continue;
         }
 
