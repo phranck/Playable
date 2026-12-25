@@ -465,7 +465,6 @@
     NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
     [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
     NSApp.mainMenu = menu;
-    [self.source watchConnection];
     [self publish:@"a" state:@"live"];
     self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
     if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
