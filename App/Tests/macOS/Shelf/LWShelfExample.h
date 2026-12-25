@@ -20,12 +20,27 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (instancetype)exampleWithSubscriptions:(NSUInteger)count;
 
+/**
+ The same podcasts and more that the listener does not follow, all with creators and followers.
+
+ @param count  How many the listener follows.
+ @param others How many more there are. Two of the first ones are on air, where there are as many. Their IDs count on.
+ @return The source.
+ */
++ (instancetype)exampleWithSubscriptions:(NSUInteger)count others:(NSUInteger)others;
+
 /// Every request in order, such as "listen p1".
 @property (nonatomic, readonly) NSMutableArray<NSString *> *requests;
 
 /// Can be replaced, followed by `-announceChange`.
 @property (nonatomic, copy, readwrite) NSArray<LWShelfPodcast *> *podcasts;
 @property (nonatomic, copy, readwrite, nullable) NSString *listeningID;
+
+/// `LWShelfSupplyReady` at first. Can be replaced as well.
+@property (nonatomic, readwrite) LWShelfSupply supply;
+
+/// Whether requests change the podcasts, as they do in the app. `NO` at first.
+@property (nonatomic) BOOL obeys;
 
 /// Tells the shelf that something is different.
 - (void)announceChange;

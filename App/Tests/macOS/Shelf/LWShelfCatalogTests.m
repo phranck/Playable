@@ -32,9 +32,13 @@
 @interface LWShelfTestCatalog : LWChannelManager
 @property (nonatomic, copy) NSArray<LWChannel *> *live;
 @property (nonatomic, copy) NSArray<LWChannel *> *offline;
+@property (nonatomic, strong) NSError *failure;
+@property (nonatomic) NSUInteger refreshes;
 @end
 @implementation LWShelfTestCatalog
 - (NSArray<LWChannel *> *)liveChannels { return self.live; }
+- (NSError *)lastError { return self.failure; }
+- (void)refreshWithCompletion:(LWCatalogResultHandler)completion { self.refreshes++; }
 - (NSDictionary *)channelsMatchingSearchTerm:(NSString *)term favoriteIDs:(NSSet *)favoriteIDs {
     return @{@(LWChannelSectionLive): self.live ?: @[], @(LWChannelSectionOffline): self.offline ?: @[]};
 }
@@ -115,7 +119,8 @@
 - (LWChannel *)registration:(NSString *)identifier state:(NSString *)state {
     PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
         LWChannelFieldName: @"Evening Talk", LWChannelFieldState: state, LWChannelFieldIsEnabled: @YES,
-        LWChannelFieldDescription: @"About the evening", LWChannelFieldWebsiteUrl: @"https://example.com/talk"
+        LWChannelFieldDescription: @"About the evening", LWChannelFieldCreator: @"Nina Berg", LWChannelFieldFollowerCount: @12,
+        LWChannelFieldWebsiteUrl: @"https://example.com/talk"
     }];
     object.objectId = identifier;
     return [LWChannel channelWithObject:object];
@@ -148,6 +153,8 @@
     XCTAssertEqualObjects(podcast.identifier, @"a");
     XCTAssertEqualObjects(podcast.name, @"Evening Talk");
     XCTAssertEqualObjects(podcast.text, @"About the evening");
+    XCTAssertEqualObjects(podcast.creator, @"Nina Berg");
+    XCTAssertEqual(podcast.followers, 12);
     XCTAssertEqualObjects(podcast.website.absoluteString, @"https://example.com/talk");
     XCTAssertTrue(podcast.isSubscribed);
     XCTAssertEqual(podcast.broadcast, LWShelfBroadcastNone);
@@ -182,6 +189,69 @@
     }
     [self settle];
     XCTAssertEqual(self.changes, 1);
+}
+
+- (void)testANewNumberOfFollowersIsTold {
+    [self publish:@"a" state:@"offline"];
+    self.changes = 0;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:self.catalog.offline.firstObject];
+    [self settle];
+    XCTAssertEqual(self.changes, 1);
+}
+
+// MARK: - What is missing
+
+/// Ends a load that failed, as Parse reports it.
+- (void)failWithCode:(NSInteger)code {
+    NSError *cause = [NSError errorWithDomain:NSURLErrorDomain code:code userInfo:nil];
+    self.catalog.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorConnectionFailed userInfo:@{NSUnderlyingErrorKey: cause}];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+}
+
+- (void)testTheFirstLoadIsUnderWayUntilItAnswers {
+    XCTAssertEqual(self.source.supply, LWShelfSupplyLoading);
+    [self publish:@"a" state:@"offline"];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
+}
+
+- (void)testAFailureSaysWhetherThisMacOrTheServerIsToBlame {
+    [self failWithCode:NSURLErrorNotConnectedToInternet];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyOffline);
+    [self failWithCode:NSURLErrorCannotConnectToHost];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyUnreachable);
+    self.catalog.failure = nil;
+    [self publish:@"a" state:@"offline"];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
+}
+
+- (void)testAFailedLoadIsTriedAgainByItself {
+    [self failWithCode:NSURLErrorCannotConnectToHost];
+    NSTimer *retry = [self.source valueForKey:@"retry"];
+    XCTAssertEqualWithAccuracy(retry.fireDate.timeIntervalSinceNow, 60, 2);
+    [retry fire];
+    XCTAssertEqual(self.catalog.refreshes, 1);
+
+    self.catalog.failure = nil;
+    [self publish:@"a" state:@"offline"];
+    XCTAssertNil([self.source valueForKey:@"retry"]);
+}
+
+- (void)testALostConnectionIsToldAndItsReturnLoadsAgain {
+    [self publish:@"a" state:@"offline"];
+    self.changes = 0;
+    [self.source connectionDidChange:YES];
+    [self settle];
+    XCTAssertEqual(self.changes + self.catalog.refreshes, 0, @"Nothing was missing");
+
+    [self.source connectionDidChange:NO];
+    [self settle];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyOffline);
+    XCTAssertEqual(self.changes, 1);
+    [self.source connectionDidChange:YES];
+    [self settle];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
+    XCTAssertEqual(self.catalog.refreshes, 1);
 }
 
 // MARK: - Since when

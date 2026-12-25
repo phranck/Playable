@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Network/Network.h>
 #import "LWShelfCatalog.h"
 #import "LWChannel+Convenience.h"
 #import "LWChannel+PodcastText.h"
@@ -16,6 +17,8 @@
 
 /// The identifiers of the podcasts the listener keeps in the shelf.
 static NSString *const kPinsKey = @"LWShelfPins";
+/// How long after a failure the next try follows, in seconds.
+static const NSTimeInterval kRetryInterval = 60;
 
 /**
  Translates a state of the backend. A test is not meant for listeners, so nothing is on.
@@ -40,6 +43,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 @interface LWShelfCatalog ()
 @property (nonatomic, copy) NSArray<LWShelfPodcast *> *podcasts;
+/// Waits for the next try whilst something is missing.
+@property (nonatomic, strong, nullable) NSTimer *retry;
 @end
 
 @implementation LWShelfCatalog {
@@ -49,7 +54,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     NSUserDefaults *_defaults;
     /// When each registration went on air, as far as this app saw it.
     NSMutableDictionary<NSString *, NSDate *> *_starts;
-    BOOL _isUpdateDue;
+    nw_path_monitor_t _monitor;
+    BOOL _isUpdateDue, _isDisconnected;
 }
 
 @synthesize didChange;
@@ -70,11 +76,16 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidRegroupNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
-    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWUserUpdatedNotification,
+    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification,
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
     }
     return self;
+}
+
+- (void)dealloc {
+    [_retry invalidate];
+    if (_monitor) nw_path_monitor_cancel(_monitor);
 }
 
 // MARK: - Changes
@@ -91,7 +102,9 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 - (void)update {
     _isUpdateDue = NO;
     self.podcasts = [self currentPodcasts];
+    [self planRetry];
     if (self.didChange) self.didChange();
+    [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSourceDidChangeNotification object:self];
 }
 
 /// Arrives before the new list, so the catalog still answers with the state before the change.
@@ -112,6 +125,55 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     }
 }
 
+// MARK: - What is missing
+
+- (LWShelfSupply)supply {
+    if (_isDisconnected) return LWShelfSupplyOffline;
+
+    let error = _catalog.lastError;
+    if (!error) return _catalog.liveChannels ? LWShelfSupplyReady : LWShelfSupplyLoading;
+
+    // Parse reports every failed connection alike and keeps what really happened below it.
+    NSError *cause = error.userInfo[NSUnderlyingErrorKey] ?: error;
+    let isOffline = [cause.domain isEqualToString:NSURLErrorDomain] && cause.code == NSURLErrorNotConnectedToInternet;
+    return isOffline ? LWShelfSupplyOffline : LWShelfSupplyUnreachable;
+}
+
+- (void)reload { [_catalog refreshWithCompletion:nil]; }
+
+- (void)planRetry {
+    let isMissing = self.supply == LWShelfSupplyOffline || self.supply == LWShelfSupplyUnreachable;
+    if (isMissing && self.retry.isValid) return;
+
+    [self.retry invalidate];
+    @weakify(self);
+    self.retry = !isMissing ? nil : [NSTimer scheduledTimerWithTimeInterval:kRetryInterval repeats:YES block:^(NSTimer *timer) {
+        @strongify(self);
+        [self reload];
+    }];
+}
+
+- (void)watchConnection {
+    if (_monitor) return;
+
+    _monitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(_monitor, dispatch_get_main_queue());
+    @weakify(self);
+    nw_path_monitor_set_update_handler(_monitor, ^(nw_path_t path) {
+        @strongify(self);
+        [self connectionDidChange:nw_path_get_status(path) != nw_path_status_unsatisfied];
+    });
+    nw_path_monitor_start(_monitor);
+}
+
+- (void)connectionDidChange:(BOOL)isConnected {
+    if (isConnected != _isDisconnected) return;
+
+    _isDisconnected = !isConnected;
+    if (isConnected) [self reload];
+    [self setNeedsUpdate];
+}
+
 // MARK: - Podcasts
 
 - (NSArray<LWShelfPodcast *> *)currentPodcasts {
@@ -124,6 +186,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         for (LWChannel *channel in sections[section]) {
             let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
             podcast.text = channel.podcastSummary ?: @"";
+            podcast.creator = channel.creator ?: @"";
+            podcast.followers = channel.followerCount;
             podcast.website = channel.websiteURL;
             podcast.subscribed = [listener isSubscribedToChannel:channel];
             podcast.pinned = [channel isFollowedInChannelIds:pins];
@@ -137,6 +201,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 }
 
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
+    // The size of the old grid, so both interfaces share the same decoded covers.
+    [self loadCoverOfPodcast:identifier drawnAt:kGridItemWidth completion:completion];
+}
+
+- (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     let channel = [_catalog podcastWithId:identifier];
     if (!channel) return;
 
@@ -144,9 +213,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
         if (cover) completion(cover);
     };
-    // The size of the old grid, so both interfaces share the same decoded covers.
     let placeholder = NSImage.new;
-    [NSImage loadCoverOfChannel:channel drawnAt:kGridItemWidth placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
+    [NSImage loadCoverOfChannel:channel drawnAt:edge placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
         if (known != placeholder) deliver(known);
     } fetchCompletion:^(NSImage *image, BOOL isCached) { deliver(image); }];
 }

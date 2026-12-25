@@ -41,17 +41,33 @@
     return example;
 }
 
++ (instancetype)exampleWithSubscriptions:(NSUInteger)count others:(NSUInteger)others {
+    let example = [self exampleWithSubscriptions:count + others];
+    NSArray<NSString *> *creators = @[@"Miriam Feld", @"Theo Lang", @"Paul Ostertag", @"Nina Berg", @"Jörg Köhler"];
+    [example.podcasts enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
+        podcast.creator = creators[index % creators.count];
+        podcast.followers = (NSInteger)(index * 379 % 1000);
+        podcast.subscribed = index < count;
+        if (index < count) return;
+        podcast.broadcast = index - count < 2 && others > 1 ? LWShelfBroadcastLive : LWShelfBroadcastNone;
+        podcast.liveSince = podcast.broadcast ? [NSDate dateWithTimeIntervalSinceNow:-60.0 * 21 - 5] : nil;
+    }];
+    return example;
+}
+
 - (instancetype)init {
     if (!(self = [super init])) return nil;
 
     _requests = NSMutableArray.new;
     _watchers = NSMutableDictionary.new;
     _podcasts = @[];
+    _supply = LWShelfSupplyReady;
     return self;
 }
 
 - (void)announceChange {
     if (self.didChange) self.didChange();
+    [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSourceDidChangeNotification object:self];
 }
 
 /// A colored square with the first letter. Every fourth podcast has no cover at all.
@@ -71,8 +87,28 @@
     dispatch_async(dispatch_get_main_queue(), ^{ completion(cover); });
 }
 
-- (void)toggleListening:(NSString *)identifier { [self.requests addObject:[@"listen " stringByAppendingString:identifier]]; }
-- (void)toggleSubscription:(NSString *)identifier { [self.requests addObject:[@"subscribe " stringByAppendingString:identifier]]; }
+- (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
+    [self loadCoverOfPodcast:identifier completion:completion];
+}
+
+- (void)reload { [self.requests addObject:@"reload"]; }
+
+- (void)toggleListening:(NSString *)identifier {
+    [self.requests addObject:[@"listen " stringByAppendingString:identifier]];
+    if (!self.obeys) return;
+
+    self.listeningID = [self.listeningID isEqualToString:identifier] ? nil : identifier;
+    [self announceChange];
+}
+
+- (void)toggleSubscription:(NSString *)identifier {
+    [self.requests addObject:[@"subscribe " stringByAppendingString:identifier]];
+    if (!self.obeys) return;
+
+    for (LWShelfPodcast *podcast in self.podcasts) if ([podcast.identifier isEqualToString:identifier]) podcast.subscribed = !podcast.subscribed;
+    [self announceChange];
+}
+
 - (void)togglePin:(NSString *)identifier { [self.requests addObject:[@"pin " stringByAppendingString:identifier]]; }
 - (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [NSURL URLWithString:@"https://example.com/live"]; }
 
