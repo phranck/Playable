@@ -46,6 +46,11 @@ static NSString *LWAnonymousID(PFUser *user) {
 }
 #endif
 
+#if TARGET_OS_IOS
+/// Field in which earlier test versions stored the token for pushes from the backend.
+static NSString *const LWDeviceTokenKey = @"deviceToken";
+#endif
+
 @interface LWUserManager ()
 @property id notificationObserver;
 @property (nonatomic, readwrite, getter=isRecoveringSession) BOOL recoveringSession;
@@ -337,6 +342,22 @@ LW_SINGLETON(sharedManager)
     [installation saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
         // Retry only for the same listener on the next foreground transition.
         if ((!succeeded || error) && listener && listener == self.currentUser) self.installationListener = listener;
+    }];
+}
+
+- (void)removeDeviceToken {
+    [self performSessionOperation:^(dispatch_block_t done) {
+        PFInstallation *installation = self.currentInstallation;
+        if ([installation[LWDeviceTokenKey] length]) {
+            /// Parse Server 4.5 rejects a deleted token as an invalid query. It accepts an empty one and never sends to it.
+            installation[LWDeviceTokenKey] = @"";
+            NSMutableArray<NSString *> *channels = [installation.channels ?: @[] mutableCopy];
+            [channels removeObject:LWParseRealtimeNotifications];
+            installation.channels = channels;
+            /// A failed save stays pending and is sent with the next one.
+            [installation saveInBackgroundWithBlock:nil];
+        }
+        done();
     }];
 }
 

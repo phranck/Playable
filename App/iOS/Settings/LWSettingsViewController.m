@@ -105,6 +105,10 @@
     return sheet;
 }
 
+- (UIViewController *)languagePage {
+    return [[LWLanguageViewController alloc] initWithPreferences:self.preferences];
+}
+
 /// The close button dismisses the entire settings stack.
 - (void)closeSettings {
     [self dismissViewControllerAnimated:YES completion:nil];

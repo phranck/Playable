@@ -21,6 +21,9 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @interface LWPlaybackSession : NSObject
 /// Nil only when stopped. Pausing and interruptions retain the same catalog identity.
 @property (nullable, nonatomic, readonly) LWChannel *currentChannel;
+/// Supplies name, artwork and subscription of what plays, just as the catalog shows them. A podcast can have
+/// several registrations, and `currentChannel` is the one that is connected. Nil only when stopped.
+@property (nullable, nonatomic, readonly) LWChannel *currentPodcast;
 /// Waiting lasts until the decoder starts playing the buffered audio.
 @property (nonatomic, readonly) LWPlayerStatus status;
 /// Error reported by the last attempt. A clean EOF can interrupt a live stream without an error.

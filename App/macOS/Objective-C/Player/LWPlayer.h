@@ -25,9 +25,20 @@ FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolu
 @interface LWPlayer : LWPlaybackSession
 
 + (nonnull instancetype)sharedInstance;
+
+/**
+ Starts a podcast, pauses it whilst it plays, or picks it up again after a pause.
+
+ A podcast with several registrations stays on the one it is connected to for as long as that one can be
+ heard, and starts the one on air otherwise. A single registration is taken as it is.
+
+ @param channel A podcast from the catalog, or one of its registrations.
+ */
 - (void)setupPlayerWithChannel:(nonnull LWChannel *)channel;
 
 @property (nullable, nonatomic, weak) id<LWPlayerDelegate> delegate;
+/// Advanced with every connection, because one that is attempted again can also bring a missing cover.
+@property (nonatomic, readonly) NSUInteger artworkRevision;
 /// Level of the active destination: the AirPlay group or this Mac.
 @property (nonatomic) float volume;
 

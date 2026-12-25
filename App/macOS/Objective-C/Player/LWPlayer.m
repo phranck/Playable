@@ -10,7 +10,8 @@
 #import "LWAirPlayReceiver.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWChannel.h"
-#import "NSUserDefaults+Podlive.h"
+#import "LWChannelManager.h"
+#import "NSUserDefaults+Playable.h"
 
 #import "NSApplication+Tools.h"
 
@@ -18,6 +19,7 @@ const CGFloat kLWPlayerViewHeight = 73.0;
 NSNotificationName const LWPlayerDidChangeAirPlayVolumeNotification = @"LWPlayerDidChangeAirPlayVolumeNotification";
 
 @interface LWPlayer ()
+@property (nonatomic) NSUInteger artworkRevision;
 @property (nonatomic, strong, nullable) LWAirPlayOutput *airPlayOutput;
 @property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *airPlayReceivers;
 @property (nonatomic, copy) NSDictionary<NSString *, NSNumber *> *airPlaySpeakerVolumes;
@@ -37,7 +39,7 @@ LW_SINGLETON(sharedInstance)
     _airPlaySpeakerVolumes = @{};
     let support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
                                                          inDomains:NSUserDomainMask].firstObject;
-    let file = [[support URLByAppendingPathComponent:@"Podlive" isDirectory:YES]
+    let file = [[support URLByAppendingPathComponent:@"Playable" isDirectory:YES]
                   URLByAppendingPathComponent:@"airplay-volumes.json"];
     PAResult memoryResult = PAResultOK;
     _airPlayVolumeMemory = pa_volume_memory_open(file.path.UTF8String,
@@ -67,7 +69,34 @@ LW_SINGLETON(sharedInstance)
     return NO;
 }
 
-- (void)setupPlayerWithChannel:(nonnull LWChannel *)channel {
+/// Name and cover come from here, so the bar and Control Center show what the grid shows.
+- (LWChannel *)currentPodcast {
+    return [LWChannelManager.sharedManager podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
+}
+
+/// Whether something plays or is about to, which is when the play button offers to pause.
+- (BOOL)isSounding {
+    return (self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting);
+}
+
+/**
+ Decides which registration a request for a podcast is about.
+
+ @param podcast A podcast from the catalog, or a single registration, which is always its own answer.
+ @return The connected registration whilst it can be heard or nothing else of the podcast is on air, and
+         the one to listen to otherwise.
+ */
+- (LWChannel *)registrationToPlayOfPodcast:(LWChannel *)podcast {
+    let connected = [podcast memberWithId:self.currentChannel.channelId];
+    if (connected && (self.isSounding || connected.isLive || !podcast.isLive)) {
+        return connected;
+    }
+
+    return podcast.playbackChannel;
+}
+
+- (void)setupPlayerWithChannel:(nonnull LWChannel *)podcast {
+    let channel = [self registrationToPlayOfPodcast:podcast];
     if (![self canPlayChannel:channel]) {
         return;
     }
@@ -388,13 +417,15 @@ LW_SINGLETON(sharedInstance)
 
 /// Preserve the existing Mac observer order and the destination across stream changes.
 - (void)startChannel:(LWChannel *)channel {
+    self.artworkRevision++;
     [super startChannel:channel];
     [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStartPlayingNotification
                                                       object:nil
                                                     userInfo:@{ kUserInfoPlayingChannelKey: channel }];
 }
 
-/// The Mac delegate closes the player on stream loss.
+/// The Mac delegate closes the player on stream loss. Without one the channel stays, so the failure is
+/// also published like every other transition.
 - (void)playbackFailed:(NSError *)error {
     if ([self.delegate respondsToSelector:@selector(playerDidFailWithError:)]) {
         [self.delegate playerDidFailWithError:error];
@@ -404,6 +435,7 @@ LW_SINGLETON(sharedInstance)
                                                           object:nil
                                                         userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
     }
+    [super playbackFailed:error];
 }
 
 - (void)clockTick {

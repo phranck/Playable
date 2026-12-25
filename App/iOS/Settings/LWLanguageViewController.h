@@ -3,7 +3,7 @@
 NS_ASSUME_NONNULL_BEGIN
 @class LWSettingsPreferences;
 
-/// Selects the language for the next launch without replacing the active bundle.
+/// Selects the app language. The window replaces its pages as soon as the choice is stored.
 @interface LWLanguageViewController : UITableViewController
 /**
  Opens the page with the current selections.

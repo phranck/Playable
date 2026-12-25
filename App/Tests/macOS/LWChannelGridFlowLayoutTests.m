@@ -30,7 +30,7 @@ static const NSTimeInterval kMovementTimeout = 3.0;
 /**
  The flow layout in a window that is not on screen.
 
- That is where the grid is while Podlive lives in the menu bar with its window shut: in memory, on no
+ That is where the grid is while Playable lives in the menu bar with its window shut: in memory, on no
  display. The grid shows one change at a time and takes the next only once the movement in hand has
  ended, so a movement that cannot end there stops every update after it.
  */

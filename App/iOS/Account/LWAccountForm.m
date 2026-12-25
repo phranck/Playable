@@ -18,7 +18,7 @@ static const CGFloat LWFeedbackHeight = 46;
 static const CGFloat LWButtonHeight = 52;
 /// Profile and app artwork use different bounds in the review.
 static const CGFloat LWPortraitEdge = 86;
-/// The app artwork is a square with rounded corners.
+/// The app artwork brings its own rounded corners.
 static const CGFloat LWIconEdge = 70;
 
 /**
@@ -203,7 +203,8 @@ static UIButton *LWAccountButton(NSString *title, BOOL primary) {
     _portrait.contentMode = self.profile ? UIViewContentModeScaleAspectFit : UIViewContentModeScaleAspectFill;
     _portrait.tintColor = UIColor.secondaryLabelColor;
     _portrait.clipsToBounds = YES;
-    _portrait.layer.cornerRadius = self.profile ? LWPortraitEdge / 2 : LWGroupMargin;
+    /// The app artwork already has the corners of this iOS version.
+    _portrait.layer.cornerRadius = self.profile ? LWPortraitEdge / 2 : 0;
     _portrait.layer.cornerCurve = kCACornerCurveContinuous;
     [holder addSubview:_portrait];
     [NSLayoutConstraint activateConstraints:@[

@@ -4,7 +4,7 @@
 //
 
 #import "LWPlayerImageView.h"
-#import "NSImage+Podlive.h"
+#import "NSImage+Playable.h"
 
 // What the symbols leave clear of the edges of the view they sit in. Both are drawn to the same height
 // of mark rather than to the same point size, which is what makes them read as the same size beside

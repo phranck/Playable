@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <UserNotifications/UserNotifications.h>
+#import "LWAppLanguage.h"
 #import "LWApplicationSession.h"
 #import "LWCatalogViewController.h"
 #import "LWLinkRouter.h"
@@ -45,6 +46,8 @@
         self.window.overrideUserInterfaceStyle = self.appearance.interfaceStyle;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(appearanceChanged:)
                                                   name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(languageChanged:)
+                                                  name:LWSettingsLanguageDidChangeNotification object:self.appearance.defaults];
         root = [[LWCatalogViewController alloc] initWithCatalog:app.catalog userManager:app.users refresh:^{ [app refreshCatalog]; }];
         self.window.rootViewController = [root catalogTabsWithPlayer:app.player favorites:app.favorites account:app.accountSession];
         self.links = [[LWLinkRouter alloc] initWithCatalog:app.catalog player:app.player
@@ -85,6 +88,19 @@
     self.window.overrideUserInterfaceStyle = style;
 }
 
+/**
+ Shows the chosen language at once. The player and the catalog belong to the session and are not touched.
+ @param note Main queue change from this window's defaults domain.
+ */
+- (void)languageChanged:(NSNotification *)note {
+    /// The page that made the choice is replaced, so it finishes handling the tap first.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!self.window) return;
+        [LWAppLanguage useLanguages:self.appearance.effectiveLanguages inBundle:NSBundle.mainBundle];
+        [LWCatalogViewController reloadLanguageInTabs:(UITabBarController *)self.window.rootViewController];
+    });
+}
+
 /// A second visible scene shares any pending guest preparation. Selected notifications open in the latest window.
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     [self.applicationSession setVisible:YES forDisplay:self];
@@ -99,7 +115,9 @@
 /// UIKit may disconnect the scene while another display is using the same stream.
 - (void)sceneDidDisconnect:(UIScene *)scene {
     [self.applicationSession setVisible:NO forDisplay:self];
-    [NSNotificationCenter.defaultCenter removeObserver:self name:LWSettingsAppearanceDidChangeNotification object:self.appearance.defaults];
+    for (NSNotificationName name in @[LWSettingsAppearanceDidChangeNotification, LWSettingsLanguageDidChangeNotification]) {
+        [NSNotificationCenter.defaultCenter removeObserver:self name:name object:self.appearance.defaults];
+    }
     self.appearance = nil;
     self.links = nil;
     self.window = nil;

@@ -10,18 +10,20 @@
 
 #import "LWPrivateInterfaces.h"
 #import "LWChannel.h"
-#import "NSString+Podlive.h"
+#import "NSString+Playable.h"
+#import "LWActivitySections.h"
+#import "LWChannelGridContent.h"
 #import "LWChannelGridViewController.h"
 
 /// Registers the real grid observers without loading a view or starting a network request.
 @interface LWChannelGridViewController (CatalogTesting)
 - (void)setupNotifications;
-@property (nonatomic, readonly) NSArray<LWChannel *> *liveChannels;
-@property (nonatomic, readonly) NSArray<LWChannel *> *offlineChannels;
+- (LWChannelGridContent *)currentContent;
+@property (nonatomic, strong) LWChannelGridContent *content;
 @end
 
 /// An identifier no podcast on either backend carries, so nothing the host application shows is touched.
-static NSString *const kTestChannelId = @"podlive-tests-listener-count";
+static NSString *const kTestChannelId = @"playable-tests-listener-count";
 
 /**
  The channel manager and what it tells the rest of the app about the podcasts it holds.
@@ -86,7 +88,7 @@ static NSString *const kTestChannelId = @"podlive-tests-listener-count";
     // Made as a new object rather than one without data, because a channel reads fields this one never
     // sets, and a missing field on an object without data raises where a fetched one answers nil.
     let object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
-        LWChannelFieldName: @"Podlive Tests",
+        LWChannelFieldName: @"Playable Tests",
         LWChannelFieldState: state,
         LWChannelFieldListenerCount: @(listeners),
         LWChannelFieldIsEnabled: @YES,
@@ -135,10 +137,10 @@ static NSString *const kTestChannelId = @"podlive-tests-listener-count";
     [grid setupNotifications];
     let offline = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil];
     [manager takeFetchedObjects:nil error:offline];
-    XCTAssertEqual(grid.liveChannels.count, 0u);
+    XCTAssertEqual([grid.content countInSection:LWActivitySectionOnAir], 0u);
     [manager setValue:@YES forKey:@"catchingUp"];
     [manager takeFetchedObjects:@[ [self fetchedChannelInState:@"live" listeners:5] ] error:nil];
-    XCTAssertEqual(grid.liveChannels.firstObject, [manager loadedChannelWithId:kTestChannelId]);
+    XCTAssertEqual(grid.content.channels[@(LWActivitySectionOnAir)].firstObject, [manager loadedChannelWithId:kTestChannelId]);
     XCTAssertEqual(self.notifications.count, 0u);
 }
 
@@ -149,17 +151,20 @@ static NSString *const kTestChannelId = @"podlive-tests-listener-count";
     [grid setupNotifications];
     let existing = [self fetchedChannelInState:@"offline" listeners:0];
     existing.objectId = @"existing";
+    // The same name would make both one podcast.
+    existing[LWChannelFieldName] = @"Playable Tests Existing";
+    existing[LWChannelFieldLastActivityAt] = NSDate.date;
     [manager takeFetchedObjects:@[ existing ] error:nil];
-    [grid setValue:manager.channelsForCurrentFilterCriteria forKey:@"channels"];
-    let inserted = [self keyValueObservingExpectationForObject:grid keyPath:@"channels" handler:^BOOL(id object, NSDictionary *change) {
-        return grid.liveChannels.count == 1;
+    grid.content = grid.currentContent;
+    let inserted = [self keyValueObservingExpectationForObject:grid keyPath:@"content" handler:^BOOL(id object, NSDictionary *change) {
+        return [grid.content countInSection:LWActivitySectionOnAir] == 1;
     }];
     [manager setValue:@YES forKey:@"fetching"];
     [manager setValue:@YES forKey:@"catchingUp"];
     [manager takeFetchedObjects:@[ existing, [self fetchedChannelInState:@"live" listeners:5] ] error:nil];
     [self waitForExpectations:@[inserted] timeout:3];
-    XCTAssertEqual(grid.liveChannels.firstObject, [manager loadedChannelWithId:kTestChannelId]);
-    XCTAssertEqualObjects(grid.offlineChannels.firstObject.channelId, @"existing");
+    XCTAssertEqual(grid.content.channels[@(LWActivitySectionOnAir)].firstObject, [manager loadedChannelWithId:kTestChannelId]);
+    XCTAssertEqualObjects(grid.content.channels[@(LWActivitySectionRecent)].firstObject.channelId, @"existing");
 }
 
 - (void)testCatchingUpReportsAPodcastThatWentOfflineMeanwhile {

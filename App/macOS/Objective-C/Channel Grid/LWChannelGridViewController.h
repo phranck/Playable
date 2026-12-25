@@ -3,7 +3,25 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+#import "LWActivitySections.h"
+
 @interface LWChannelGridViewController : NSViewController
+
+/**
+ Where the grid remembers which sections are expanded and how they are sorted.
+
+ Nothing is remembered whilst this is nil, which is how tests and previews stay out of the app's own
+ preferences. Set before the view is loaded.
+ */
+@property (nullable, nonatomic, strong) NSUserDefaults *defaults;
+
+/**
+ How the podcasts of every section are sorted, in a search as well. The favorites keep the published order.
+
+ Setting another one remembers it and lets the podcasts travel to their new places. An open panel closes
+ first, and a movement in hand ends before the new one begins.
+ */
+@property (nonatomic, assign) LWActivityOrder sortOrder;
 
 @property (nonatomic, readonly) NSScrollView *scrollView;
 

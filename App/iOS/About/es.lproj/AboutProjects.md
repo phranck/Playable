@@ -2,7 +2,7 @@
 Un framework para crear interfaces de terminal en Swift con la misma sintaxis que SwiftUI. Las vistas, las pilas y los modificadores funcionan como ya sabes. Por debajo no usa ni ncurses ni C. Funciona en macOS y Linux.
 
 [AirplayKit](https://playable-airplay.layered.work)
-Envía audio desde Swift a un altavoz AirPlay 2 en macOS y Linux. Se comunica directamente con el receptor, así que una app puede enviar el audio al altavoz mientras el resto del equipo sigue usando la salida integrada. Podlive lo usa para el botón de AirPlay del reproductor.
+Envía audio desde Swift a un altavoz AirPlay 2 en macOS y Linux. Se comunica directamente con el receptor, así que una app puede enviar el audio al altavoz mientras el resto del equipo sigue usando la salida integrada. Playable lo usa para el botón de AirPlay del reproductor.
 
 [musiccloud](https://musiccloud.io)
 Pega un enlace de un servicio de música en streaming y obtendrás un enlace corto que abre la misma canción o el mismo álbum en los demás servicios. Si el enlace es de Jamendo y la música tiene una licencia Creative Commons, se abre una página donde puedes escucharla y descargarla. Hay una app para macOS, iOS y iPadOS con una extensión para compartir.

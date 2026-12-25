@@ -2,6 +2,7 @@
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayOutput.h"
 #import "LWAirPlayReceiver.h"
+#import "LWAirPlaySpeakerSearch.h"
 #import "NSUserDefaults+Playback.h"
 
 NSNotificationName const LWAirPlayDestinationDidChangeNotification = @"LWAirPlayDestinationDidChangeNotification";
@@ -17,19 +18,14 @@ static NSString *const LWGroupKey = @"";
 @interface LWAirPlayDestination ()
 /// Volume preference and saved speaker levels.
 @property (nonatomic, strong) NSUserDefaults *defaults;
-/// Exists only while the sheet is open.
-@property (nonatomic, strong, nullable) LWAirPlayBrowser *browser;
-/// Turns a silent search into a message.
-@property (nonatomic, strong, nullable) NSTimer *patience;
-/// Latest set reported by the current search.
-@property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *found;
+/// Looks for speakers while the sheet is open.
+@property (nonatomic, strong, readonly) LWAirPlaySpeakerSearch *speakerSearch;
 /// Carries the sound. Absent while this iPhone plays.
 @property (nonatomic, strong, nullable) LWAirPlayOutput *output;
 /// Still pairing or taking its saved level. Never receives audio.
 @property (nonatomic, strong, nullable) LWAirPlayOutput *candidate;
 @property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *selected;
 @property (nonatomic, strong, nullable) LWAirPlayReceiver *pending;
-@property (nonatomic) LWAirPlaySearch search;
 /// Podcast whose levels are in force. Initially `nil`.
 @property (nonatomic, copy, nullable) NSString *channelId;
 /// The newest level per speaker that has not been sent.
@@ -44,16 +40,16 @@ static NSString *const LWGroupKey = @"";
     self = [super init];
     if (!self) return nil;
     _defaults = defaults;
-    _found = @[];
     _selected = @[];
     _queued = NSMutableDictionary.new;
     _writing = NSMutableSet.new;
+    __weak typeof(self) weakSelf = self;
+    _speakerSearch = [[LWAirPlaySpeakerSearch alloc] initWithPatience:LWSearchPatience browserFactory:^{ return [weakSelf makeBrowser]; }];
+    _speakerSearch.changeHandler = ^{ [weakSelf publish]; };
     return self;
 }
 
 - (void)dealloc {
-    [_patience invalidate];
-    [_browser stop];
     [_candidate close];
     [_output close];
 }
@@ -90,7 +86,7 @@ static NSString *const LWGroupKey = @"";
 // MARK: - Search
 
 - (NSArray<LWAirPlayReceiver *> *)receivers {
-    NSMutableArray<LWAirPlayReceiver *> *all = [self.found mutableCopy];
+    NSMutableArray<LWAirPlayReceiver *> *all = [self.speakerSearch.receivers mutableCopy];
     for (LWAirPlayReceiver *receiver in self.selected) if (![all containsObject:receiver]) [all addObject:receiver];
     if (self.pending && ![all containsObject:self.pending]) [all addObject:self.pending];
     return [all sortedArrayUsingComparator:^(LWAirPlayReceiver *left, LWAirPlayReceiver *right) {
@@ -101,70 +97,14 @@ static NSString *const LWGroupKey = @"";
 }
 
 - (NSString *)productNameForReceiver:(LWAirPlayReceiver *)receiver {
-    return [receiver productNameFromResolvedNames:self.browser.productNames];
+    return [receiver productNameFromResolvedNames:self.speakerSearch.productNames];
 }
 
-- (void)startDiscovery {
-    if (self.browser && self.search != LWAirPlaySearchDenied && self.search != LWAirPlaySearchFailed) return;
-    [self endSearch];
-    LWAirPlayBrowser *browser = [self makeBrowser];
-    self.browser = browser;
-    self.search = LWAirPlaySearchRunning;
-    /// The browser owns this block. A report from an earlier search must not reach a later one.
-    __weak typeof(self) weakSelf = self;
-    __weak LWAirPlayBrowser *weakBrowser = browser;
-    browser.receiversChangedHandler = ^(NSArray<LWAirPlayReceiver *> *receivers) {
-        LWAirPlayBrowser *source = weakBrowser;
-        if (source && weakSelf.browser == source) [weakSelf adoptFound:receivers];
-    };
-    self.patience = [NSTimer scheduledTimerWithTimeInterval:LWSearchPatience repeats:NO block:^(NSTimer *timer) {
-        [weakSelf searchStayedEmpty];
-    }];
-    [browser start];
-    if (browser.problem != LWAirPlayBrowserProblemNone) [self adoptFound:@[]];
-    else [self publish];
-}
+- (LWAirPlaySearch)search { return self.speakerSearch.state; }
 
-- (void)stopDiscovery {
-    if (!self.browser) return;
-    [self endSearch];
-    [self publish];
-}
+- (void)startDiscovery { [self.speakerSearch start]; }
 
-/// Release the browser first. Its last report has nobody to go to.
-- (void)endSearch {
-    [self.patience invalidate];
-    self.patience = nil;
-    self.browser.receiversChangedHandler = nil;
-    [self.browser stop];
-    self.browser = nil;
-    self.found = @[];
-    self.search = LWAirPlaySearchIdle;
-}
-
-/**
- A search can be refused after it has started, so every report carries the reason along.
- @param receivers Complete set of visible speakers.
- */
-- (void)adoptFound:(NSArray<LWAirPlayReceiver *> *)receivers {
-    self.found = receivers;
-    if (self.browser.problem == LWAirPlayBrowserProblemDenied) self.search = LWAirPlaySearchDenied;
-    else if (self.browser.problem == LWAirPlayBrowserProblemFailed) self.search = LWAirPlaySearchFailed;
-    else if (receivers.count) self.search = LWAirPlaySearchFound;
-    else self.search = self.patience ? LWAirPlaySearchRunning : LWAirPlaySearchEmpty;
-    if (self.search != LWAirPlaySearchRunning) {
-        [self.patience invalidate];
-        self.patience = nil;
-    }
-    [self publish];
-}
-
-- (void)searchStayedEmpty {
-    self.patience = nil;
-    if (self.search != LWAirPlaySearchRunning) return;
-    self.search = LWAirPlaySearchEmpty;
-    [self publish];
-}
+- (void)stopDiscovery { [self.speakerSearch stop]; }
 
 // MARK: - Destination
 

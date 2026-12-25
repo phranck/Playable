@@ -1,6 +1,6 @@
 //
 //  LWAirPlayOutputConversionTests.m
-//  What Podlive hands a speaker, checked sample by sample.
+//  What Playable hands a speaker, checked sample by sample.
 //
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
@@ -10,7 +10,6 @@
 #import <sys/sysctl.h>
 
 #import "LWAirPlayReceiver.h"
-#import "LWAirPlayBrowser.h"
 #import "LWPlayerAirPlayPopoverController.h"
 #import "LWPlayerVolumeSlider.h"
 #import "LWPlayer.h"
@@ -206,10 +205,8 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"bookshelf" name:@"Büro"
                                                       host:@"test.invalid" port:7000 model:@"Bookshelf"
                                               manufacturer:@"Sonos"];
-    let browser = LWAirPlayBrowser.new;
-    [browser setValue:@{ @"bookshelf": @"SYMFONISK Bookshelf" } forKey:@"productNames"];
     let popover = LWPlayerAirPlayPopoverController.new;
-    [popover setValue:browser forKey:@"browser"];
+    popover.productNames = @{ @"bookshelf": @"SYMFONISK Bookshelf" };
     popover.receivers = @[receiver];
 
     XCTAssertEqualObjects([popover productNameForRow:1], @"SYMFONISK Bookshelf");
@@ -836,7 +833,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 
 - (void)testCVolumeMemoryDefaultsToOffAndCanBeEnabledWithoutCreatingAFile {
     let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                  [NSString stringWithFormat:@"Podlive-volume-memory-%@", NSUUID.UUID.UUIDString]];
+                  [NSString stringWithFormat:@"Playable-volume-memory-%@", NSUUID.UUID.UUIDString]];
     let file = [folder stringByAppendingPathComponent:@"volumes.json"];
     PAResult result = PAResultInternal;
     PAVolumeMemory *memory = pa_volume_memory_open(file.UTF8String, false, &result);
@@ -852,7 +849,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 
 - (void)testCVolumeMemoryRejectsCorruptFileWithoutReplacingIt {
     let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
-                  [NSString stringWithFormat:@"Podlive-volume-memory-%@", NSUUID.UUID.UUIDString]];
+                  [NSString stringWithFormat:@"Playable-volume-memory-%@", NSUUID.UUID.UUIDString]];
     XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:folder
                                             withIntermediateDirectories:YES attributes:nil error:nil]);
     @try {

@@ -1059,6 +1059,33 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     }];
 }
 
+/// Medium-bright covers used to turn tinted controls black or white.
+- (void)testTintedControlsKeepTheCoverColor {
+    LWSettingsPreferences *settings = [[LWSettingsPreferences alloc] initWithDefaults:self.defaults];
+    settings.playerColor = LWSettingsPlayerColorDynamic;
+    settings.tintsPlayerDecorations = YES;
+    /// Less saturation reads as gray or white.
+    const CGFloat visible = 0.15;
+    const NSUInteger hues = 12;
+    for (NSNumber *contrast in @[@(UIAccessibilityContrastNormal), @(UIAccessibilityContrastHigh)]) {
+        UITraitCollection *traits = [UITraitCollection traitCollectionWithAccessibilityContrast:contrast.integerValue];
+        for (NSUInteger index = 0; index < hues; index++) {
+            for (NSNumber *saturation in @[@0.35, @0.6, @0.85]) {
+                for (NSNumber *brightness in @[@0.3, @0.45, @0.6, @0.9]) {
+                    UIColor *color = [UIColor colorWithHue:(CGFloat)index / hues saturation:saturation.doubleValue
+                                                brightness:brightness.doubleValue alpha:1];
+                    UIColor *ink = nil;
+                    [LWPlayerPanel surfaceForCover:LWPlayerTestCover(color) preferences:settings traits:traits foreground:&ink];
+                    CGFloat amount = 0, level = 0;
+                    [ink getHue:NULL saturation:&amount brightness:&level alpha:NULL];
+                    XCTAssertGreaterThan(amount, visible, @"%@", color);
+                    XCTAssertGreaterThan(level, 0.9, @"%@", color);
+                }
+            }
+        }
+    }
+}
+
 /// The two panels reflect live settings changes without restarting playback or the analyzer.
 - (void)testPanelPreferencesFollowCoverAndControlChanges {
     /// A separate settings object exercises notification delivery through the shared suite.
@@ -1082,13 +1109,15 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     XCTAssertEqualObjects(mini.title.textColor, UIColor.whiteColor);
     settings.tintsPlayerDecorations = YES;
     UIColor *ink = full.clock.textColor;
+    /// Tinted controls can darken the panel, equally in both layouts.
+    UIColor *tinted = full.surfaceColor;
     XCTAssertNotEqualObjects(ink, UIColor.whiteColor);
     XCTAssertEqualObjects(mini.title.textColor, ink);
     XCTAssertEqualObjects(full.primary.backgroundColor, ink);
-    XCTAssertEqualObjects(full.primary.tintColor, cover);
+    XCTAssertEqualObjects(full.primary.tintColor, tinted);
     XCTAssertEqualObjects(full.volume.minimumTrackTintColor, ink);
     for (LWPlayerPanel *panel in players) {
-        XCTAssertEqualObjects(panel.surfaceColor, cover);
+        XCTAssertEqualObjects(panel.surfaceColor, tinted);
         XCTAssertEqualObjects(panel.stopButton.tintColor, ink);
         XCTAssertEqualObjects(panel.spectrum.tintColor, ink);
         XCTAssertEqualObjects(panel.message.textColor, ink);
@@ -1098,7 +1127,7 @@ static UIImage *LWPlayerTestCover(UIColor *color) {
     settings.playerColor = LWSettingsPlayerColorNone;
     for (LWPlayerPanel *panel in players) XCTAssertEqualObjects(panel.surfaceColor, neutral);
     settings.playerColor = LWSettingsPlayerColorDynamic;
-    XCTAssertEqualObjects(full.surfaceColor, cover);
+    XCTAssertEqualObjects(full.surfaceColor, tinted);
     XCTAssertEqualObjects(full.clock.textColor, ink);
     XCTAssertEqual(mirror.image, mini.art.image);
     XCTAssertNotNil(link);

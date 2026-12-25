@@ -7,7 +7,7 @@
 
 import XCTest
 
-@testable import Podlive
+@testable import PlayableMac
 
 /**
  The Acknowledgements page against the notices file.

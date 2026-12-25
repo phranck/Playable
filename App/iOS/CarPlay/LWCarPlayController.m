@@ -1,10 +1,11 @@
 #import "LWCarPlayController.h"
+#import "LWAppLanguage.h"
 #import "LWArtworkLoader.h"
 #import "LWChannelManager.h"
 #import "LWLivePlayer.h"
 #import "LWPodcastPresentation.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 @import CarPlay;
 
 /**
@@ -156,8 +157,10 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     [center addObserver:self selector:@selector(reload:) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(reload:) name:LWPushNotificationChannelStateUpdated object:catalog];
     [center addObserver:self selector:@selector(reload:) name:LWChannelFollowerCountUpdatedNotification object:nil];
+    [center addObserver:self selector:@selector(reload:) name:LWCatalogDidRegroupNotification object:catalog];
     [center addObserver:self selector:@selector(reload:) name:LWPodcastFavoritesDidChangeNotification object:favorites];
     [center addObserver:self selector:@selector(reload:) name:LWLivePlaybackAvailabilityDidChangeNotification object:player];
+    [center addObserver:self selector:@selector(reload:) name:LWAppLanguageDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(playbackChanged:) name:LWPlaybackDidChangeNotification object:player];
     [center addObserver:self selector:@selector(playbackChanged:) name:LWLivePlaybackSelectionDidChangeNotification object:player];
     [self reload:nil];
@@ -197,8 +200,6 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     NSUInteger pixels = (NSUInteger)floor(MAX(0, MIN(size.width, size.height)) * scale);
     /// Reconcile both tabs together so unfollowing cannot cancel a still-visible live cover.
     NSMutableDictionary<NSString *, LWCarPlayCover *> *covers = NSMutableDictionary.new;
-    /// Local choices can precede the server's acknowledgment.
-    NSSet<NSString *> *followed = self.favorites.channelIDs;
     /// The vehicle can change its limit while connected.
     NSUInteger limit = self.presentation.maximumItemCount;
     /// Preserve the order the catalog already computed for the iPhone.
@@ -208,8 +209,8 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     for (LWChannel *channel in channels) {
         if (live.count >= limit && favorites.count >= limit) break;
         /// Skip playback lookups for rows that cannot appear on either tab.
-        BOOL favorite = favorites.count < limit && [followed containsObject:channel.channelId];
-        if ((!favorite && live.count >= limit) || ![self.player canPlayIdentifier:channel.channelId]) continue;
+        BOOL favorite = favorites.count < limit && [self.favorites containsPodcast:channel];
+        if ((!favorite && live.count >= limit) || ![self.player playableIdentifierForPodcast:channel]) continue;
         /// Either tab can reach its limit independently.
         CPListItem *liveRow = live.count < limit ? [self itemForChannel:channel favoritesOnly:NO] : nil;
         /// Membership belongs to the current listener, even while a cover is pending.
@@ -236,7 +237,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
                        : NSLocalizedString(@"Loading podcasts…", @"Waiting for the catalog");
     }
     [self.presentation updateItems:live favoritesOnly:NO emptyTitle:empty];
-    if (channels && !followed.count) empty = NSLocalizedString(@"No Favorites Yet", @"No followed podcasts");
+    if (channels && !self.favorites.channelIDs.count) empty = NSLocalizedString(@"No Favorites Yet", @"No followed podcasts");
     [self.presentation updateItems:favorites favoritesOnly:YES emptyTitle:empty];
     for (LWCarPlayCover *cover in self.covers.allValues) [cover loadIfNeeded];
     [self checkSelection];
@@ -291,19 +292,21 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
     item.handler = ^(id<CPSelectableListItem> row, dispatch_block_t completion) {
         /// Retain the controller for this callback only.
         LWCarPlayController *controller = weakSelf;
-        if (!controller.presentation || (favoritesOnly && ![controller.favorites.channelIDs containsObject:identifier]) ||
-            ![controller.player canPlayIdentifier:identifier]) {
+        /// Another registration of the podcast can be on air by now.
+        LWChannel *podcast = [controller.catalog podcastWithId:identifier];
+        NSString *playable = [controller.player playableIdentifierForPodcast:podcast];
+        if (!controller.presentation || !playable || (favoritesOnly && ![controller.favorites containsPodcast:podcast])) {
             completion();
             return;
         }
-        [controller selectIdentifier:identifier completion:completion];
+        [controller selectIdentifier:playable completion:completion];
     };
     return item;
 }
 
 /**
  Only an explicit selection can start or retry playback. A repeated request joins the player's attempt.
- @param identifier Revalidated podcast identity.
+ @param identifier Revalidated registration to connect to.
  @param completion Ends the system indicator once on readiness, cancellation, failure or expiration.
  */
 - (void)selectIdentifier:(NSString *)identifier completion:(dispatch_block_t)completion {
@@ -364,7 +367,7 @@ static NSArray<NSURL *> *LWCarPlaySources(LWChannel *channel) {
 /// Leave the installed lists in place when only the player changes.
 - (void)updateIndicators {
     /// Paused and buffering podcasts have no active playback indicator.
-    NSString *playing = self.player.status == LWPlayerStatusPlaying ? self.player.currentChannel.channelId : nil;
+    NSString *playing = self.player.status == LWPlayerStatusPlaying ? self.player.currentPodcast.channelId : nil;
     for (CPListItem *item in self.items) {
         /// A volume or audience change can publish the same playback state again.
         BOOL active = [playing isEqual:item.userInfo];

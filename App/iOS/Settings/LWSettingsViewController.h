@@ -30,6 +30,9 @@ typedef UIViewController *_Nonnull (^LWSettingsDestination)(void);
 
 /// Call once per root to obtain the modal navigation stack with its native grabber.
 - (UINavigationController *)settingsSheet;
+
+/// Creates the language page for this root. A language change uses it to keep that page open.
+- (UIViewController *)languagePage;
 @end
 
 NS_ASSUME_NONNULL_END

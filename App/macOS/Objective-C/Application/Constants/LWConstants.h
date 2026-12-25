@@ -8,7 +8,7 @@
 #define MAX_WINDOW_WIDTH_IN_GRIDITEMS 8
 
 /**
- Where Podlive shows itself on the Mac.
+ Where Playable shows itself on the Mac.
 
  The Dock and the menu bar are two separate places to be reached from, and an installation that has
  said nothing is in both.
@@ -33,7 +33,7 @@ typedef NS_ENUM(NSInteger, LWPlayerTintMode) {
 
 /// Posted when the interface shape changes, so anything drawing itself in it redraws.
 
-/// Posted when Podlive is asked to show itself somewhere else, which the application delegate answers.
+/// Posted when Playable is asked to show itself somewhere else, which the application delegate answers.
 FOUNDATION_EXPORT NSString *const LWDidChangeApplicationPresenceNotification;
 
 /// Posted when the greyscale setting changes, so every view that follows the window's state re-reads it.
@@ -257,10 +257,6 @@ FOUNDATION_EXPORT CATransform3D LWScaleAboutCentre(NSSize size, CGFloat scale);
 #import "LWCatalogNotifications.h"
 
 
-// Parse Notifications
-FOUNDATION_EXPORT NSString *const LWParseRealtimeNotifications;
-
-
 // NSUserDefaults
 
 
@@ -326,5 +322,6 @@ FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 
 // main window toolbar item identifiers
 FOUNDATION_EXPORT NSString *const kLWChannelFilterIdentifier;
+FOUNDATION_EXPORT NSString *const kLWSortOrderIdentifier;
 FOUNDATION_EXPORT NSString *const kLWToolbarSearchFieldIdentifier;
 FOUNDATION_EXPORT NSString *const kLWToolbarLoginButtonIdentifier;

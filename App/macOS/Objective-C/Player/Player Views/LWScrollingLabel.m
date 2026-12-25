@@ -38,7 +38,7 @@ static const NSTimeInterval kCrossfadeDuration = 0.15;
     self.clipsToBounds = YES;
 
     // Positioned by its frame rather than by constraints, because moving it is the point.
-    let textField = NSTextField.podliveLabel;
+    let textField = NSTextField.playableLabel;
     textField.translatesAutoresizingMaskIntoConstraints = YES;
     textField.lineBreakMode = NSLineBreakByClipping;
     textField.maximumNumberOfLines = 1;

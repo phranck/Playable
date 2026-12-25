@@ -1,4 +1,4 @@
-# libextobjc, the two macros Podlive uses
+# libextobjc, the two macros Playable uses
 
 `@weakify` and `@strongify`, taken from [libextobjc](https://github.com/jspahrsummers/libextobjc) by Justin Spahr-Summers, at `bdec770` (0.4.1 plus 52 commits, February 2020). The project is archived, so this is the state it ended at.
 

@@ -18,10 +18,15 @@ NS_ASSUME_NONNULL_BEGIN
 
  The button holds the choice rather than the popover, because the popover is built when it is first
  needed and exists only whilst it is open.
+
+ The first click makes macOS ask for local network access, and nothing searches the network before
+ it. The popover opens once there is an answer: a speaker, a refusal, or a short silence. While
+ another app or a system dialog is in front, it waits. macOS does not say that its question is still
+ open, so a dialog that leaves Playable in front looks like a quiet network.
  */
 @interface LWPlayerAirPlayControl : LWBaseButton
 
-/// The speakers Podlive is playing to, or an empty array for this Mac.
+/// The speakers Playable is playing to, or an empty array for this Mac.
 @property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *chosenReceivers;
 @property (nonatomic, copy) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
 @property (nonatomic, strong, nullable) NSNumber *groupVolume;

@@ -17,7 +17,7 @@
 
  The two accessors are replaced at load time because `PFApplication` is internal to the SDK: the app
  cannot subclass it, reach it through a configuration option, or keep Parse from asking it. Both are
- replaced rather than only the one Podlive reaches today, so the rule holds for any caller.
+ replaced rather than only the one Playable reaches today, so the rule holds for any caller.
 
  This goes when the SDK carries the hop itself, which is tracked in
  https://github.com/phranck/Playable/issues/35.

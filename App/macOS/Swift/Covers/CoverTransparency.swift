@@ -14,7 +14,7 @@ import Foundation
  a cover disappears. The app therefore fills transparency itself, with whichever of white and black the
  motif stands out against.
  */
-/// `public` puts this into `Podlive-Swift.h`, where `LWImageCache.m` reaches it.
+/// `public` puts this into `PlayableMac-Swift.h`, where `LWImageCache.m` reaches it.
 @objc(LWCoverTransparency)
 nonisolated public final class CoverTransparency: NSObject {
     /// The share of near-black pixels from which a thumbnail counts as having lost its transparency.

@@ -12,7 +12,7 @@ static NSArray<NSString *> *LWLanguageNames(void) {
 }
 
 @interface LWLanguageViewController ()
-/// A selection changes the requested language immediately and the app language on relaunch.
+/// A selection reaches every window through this store.
 @property (nonatomic, strong) LWSettingsPreferences *preferences;
 @end
 
@@ -33,10 +33,6 @@ static NSArray<NSString *> *LWLanguageNames(void) {
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     return LWLanguageNames().count;
-}
-
-- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-    return LWSettingsText(@"The change takes effect the next time you open the app.", @"Language changes require a relaunch");
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {

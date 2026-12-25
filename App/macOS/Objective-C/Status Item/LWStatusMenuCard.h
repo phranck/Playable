@@ -49,7 +49,7 @@ FOUNDATION_EXPORT const CGFloat kLWStatusMenuInnerCornerRadius;
  The size macOS sets a menu in, which is the size the panel reads at.
 
  Asked of NSFont rather than written down, so it follows the system if the menu font ever changes. The
- typeface stays Podlive's own, because the panel is Podlive's; only the size comes from the menu.
+ typeface stays Playable's own, because the panel is Playable's; only the size comes from the menu.
  */
 FOUNDATION_EXPORT CGFloat LWStatusMenuFontSize(void);
 

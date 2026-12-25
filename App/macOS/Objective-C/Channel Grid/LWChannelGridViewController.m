@@ -4,8 +4,10 @@
 //
 
 #import "LWChannelGridViewController.h"
+#import "LWChannelGridContent.h"
 #import "LWChannelGridSectionHeaderView.h"
 #import "LWChannelGridItemDetailView.h"
+#import "LWChannel+PodcastText.h"
 #import "LWChannelGridItem.h"
 #import "LWChannelGridItemView.h"
 #import "LWChannelGridFlowLayout.h"
@@ -13,13 +15,13 @@
 #import "LWContentUnavailableView.h"
 
 #import "LWChannel+Convenience.h"
-#import "NSDictionary+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSView+Podlive.h"
-#import "NSWindow+Podlive.h"
+#import "NSDictionary+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSView+Playable.h"
+#import "NSWindow+Playable.h"
 
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 static NSString *const kItemIdentifier               = @"item";
 static NSString *const kDetailedItemIdentifier       = @"detailedItem";
@@ -30,28 +32,17 @@ static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifie
 // when they are, with a line through it.
 static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
-/**
- What one list has that the other has not, and what has merely moved.
 
- @param itemsToDelete Where podcasts are leaving, in the list as it stands.
- @param itemsToInsert Where podcasts are arriving, in the list being put in place.
- @param itemsToMove   For podcasts that stay but change places: where each one is now, against where it
-                      is going. Ordering by follower count means a podcast can pass its neighbour
-                      without either of them leaving the list.
- */
-typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete,
-                                                             NSSet<NSIndexPath *> *itemsToInsert,
-                                                             NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove);
-
-
-@interface LWChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, LWChannelGridItemDelegate, LWChannelGridItemDetailViewDelegate>
+@interface LWChannelGridViewController () <NSCollectionViewDelegateFlowLayout, NSCollectionViewDataSource, LWChannelGridItemDelegate, LWChannelGridItemDetailViewDelegate>
 @property (nonatomic, strong) NSView *gridClipView;
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSCollectionView *collectionView;
 
-@property (nonatomic, readonly) NSArray<LWChannel *> *liveChannels;
-@property (nonatomic, readonly) NSArray<LWChannel *> *offlineChannels;
-@property (nonatomic, strong) NSDictionary<NSNumber *, NSArray<LWChannel *> *> *channels;
+/// What the grid shows at this moment, or nil until the first catalog has arrived.
+@property (nullable, nonatomic, strong) LWChannelGridContent *content;
+
+/// The values of `LWActivitySection` the listener has collapsed.
+@property (nonatomic, copy) NSIndexSet *collapsedSections;
 
 /// What stands over the grid whilst the subscribed podcasts are empty, and nothing otherwise.
 @property (nullable, nonatomic, strong) LWContentUnavailableView *nothingSubscribedView;
@@ -61,6 +52,9 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 
 /// Whether something changed whilst that was happening, which is looked at again once it has finished.
 @property (nonatomic, assign) BOOL changeWaiting;
+
+/// Whether that something was a search or a new session, which rebuilds the grid instead of moving it.
+@property (nonatomic, assign) BOOL reloadWaiting;
 @end
 
 @implementation LWChannelGridViewController
@@ -89,11 +83,8 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     LWChannelManager *manager = note.object;
     if (!manager.liveChannels) return;
     [NSNotificationCenter.defaultCenter removeObserver:self name:note.name object:manager];
-    self.channels = manager.channelsForCurrentFilterCriteria;
     self.collectionView.alphaValue = 0;
-    [self.collectionView reloadData];
-    [self updateHeaderViews];
-    [(LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
+    [self reloadContent];
 
     @weakify(self);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -141,6 +132,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 - (void)setupNotifications {
     let nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(showFirstCatalog:) name:LWCatalogDidFinishLoadingNotification object:LWChannelManager.sharedManager];
+    [nc addObserver:self selector:@selector(handleCatalogDidRegroupNotification:)              name:LWCatalogDidRegroupNotification object:LWChannelManager.sharedManager];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:LWPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handleChannelFollowerCountUpdatedNotification:)   name:LWChannelFollowerCountUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:LWDidChangeChannelFilterCriteriaNotification object:nil];
@@ -229,10 +221,41 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 
 // MARK: - Custom Accessors
 
+// A grid without a store starts the way one with an empty store does.
+- (NSIndexSet *)collapsedSections {
+    if (!_collapsedSections) {
+        _collapsedSections = [LWActivitySections collapsedSectionsInDefaults:nil];
+    }
+
+    return _collapsedSections;
+}
+
+- (void)setDefaults:(NSUserDefaults *)defaults {
+    _defaults = defaults;
+
+    self.collapsedSections = [LWActivitySections collapsedSectionsInDefaults:defaults];
+    _sortOrder = [LWActivitySections orderInDefaults:defaults];
+}
+
+- (void)setSortOrder:(LWActivityOrder)sortOrder {
+    if (_sortOrder == sortOrder) {
+        return;
+    }
+
+    _sortOrder = sortOrder;
+    [LWActivitySections storeOrder:sortOrder inDefaults:self.defaults];
+
+    @weakify(self);
+    [self closeOpenDetailViewThen:^{
+        @strongify(self);
+        [self showCurrentContent];
+    }];
+}
+
 // Every route that puts a list in place assigns this, from the first fetch to each step of a change, so
 // this is the one place that has to ask whether there is anything to show.
-- (void)setChannels:(NSDictionary<NSNumber *, NSArray<LWChannel *> *> *)channels {
-    _channels = channels;
+- (void)setContent:(LWChannelGridContent *)content {
+    _content = content;
 
     [self updateNothingSubscribedView];
 }
@@ -245,7 +268,10 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
  */
 - (void)updateNothingSubscribedView {
     let subscribed = (LWChannelManager.sharedManager.channelFilterCriteria == LWChannelFilterCriteriaSubscribed);
-    let empty = (self.liveChannels.count == 0 && self.offlineChannels.count == 0);
+    var empty = YES;
+    for (NSArray<LWChannel *> *channels in self.content.channels.allValues) {
+        empty = empty && channels.count == 0;
+    }
 
     if (!subscribed || !empty) {
         [self.nothingSubscribedView removeFromSuperview];
@@ -272,101 +298,158 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 
 // MARK: - Helper
 
-- (void)updateDataSourceWithCompletion:(LWChannelGridViewDataSourceUpdatedCompletion)completion {
-    let currentLiveChannels    = self.channels[@(LWChannelSectionLive)];
-    let currentOfflineChannels = self.channels[@(LWChannelSectionOffline)];
+/**
+ Reads the catalog the way the toolbar segment and the search field currently leave it.
 
-    let currentChannels = LWChannelManager.sharedManager.channelsForCurrentFilterCriteria;
-    let newLiveChannels    = currentChannels[@(LWChannelSectionLive)];
-    let newOfflineChannels = currentChannels[@(LWChannelSectionOffline)];
+ Everything available is divided by the latest activity. The favorites keep live and offline.
+ */
+- (LWChannelGridContent *)currentContent {
+    let manager = LWChannelManager.sharedManager;
+    let catalog = manager.channelsForCurrentFilterCriteria;
 
-    let itemsToDelete      = NSMutableSet.new;
-    let itemsToInsert      = NSMutableSet.new;
-
-
-    // All Deletions
-    for ( NSInteger idx = 0; idx < currentLiveChannels.count; idx++ ) {
-        let entry = currentLiveChannels[idx];
-        if ([newLiveChannels containsObject:entry] == NO) {
-            [itemsToDelete addObject:[NSIndexPath indexPathForItem:idx inSection:LWChannelSectionLive]];
-        }
-    }
-    for ( NSInteger idx = 0; idx < currentOfflineChannels.count; idx++ ) {
-        let entry = currentOfflineChannels[idx];
-        if ([newOfflineChannels containsObject:entry] == NO) {
-            [itemsToDelete addObject:[NSIndexPath indexPathForItem:idx inSection:LWChannelSectionOffline]];
-        }
+    if (manager.channelFilterCriteria == LWChannelFilterCriteriaSubscribed) {
+        return [LWChannelGridContent contentWithCatalog:catalog];
     }
 
-
-    // All Inserts
-    for ( NSInteger idx = 0; idx < newLiveChannels.count; idx++ ) {
-        let entry = newLiveChannels[idx];
-        if ([currentLiveChannels containsObject:entry] == NO) {
-            [itemsToInsert addObject:[NSIndexPath indexPathForItem:idx inSection:LWChannelSectionLive]];
-        }
-    }
-    for ( NSInteger idx = 0; idx < newOfflineChannels.count; idx++ ) {
-        let entry = newOfflineChannels[idx];
-        if ([currentOfflineChannels containsObject:entry] == NO) {
-            [itemsToInsert addObject:[NSIndexPath indexPathForItem:idx inSection:LWChannelSectionOffline]];
-        }
-    }
-
-    // Everything that is in both lists and has changed places. Taken against the old list and the new
-    // one, which is what a batch update wants: where it is now, and where it belongs.
-    let itemsToMove = NSMutableDictionary.new;
-    NSDictionary<NSNumber *, NSArray<LWChannel *> *> *before = @{
-        @(LWChannelSectionLive): currentLiveChannels ?: @[],
-        @(LWChannelSectionOffline): currentOfflineChannels ?: @[]
-    };
-    NSDictionary<NSNumber *, NSArray<LWChannel *> *> *after = @{
-        @(LWChannelSectionLive): newLiveChannels ?: @[],
-        @(LWChannelSectionOffline): newOfflineChannels ?: @[]
-    };
-
-    for (NSNumber *section in before) {
-        [before[section] enumerateObjectsUsingBlock:^(LWChannel *channel, NSUInteger index, BOOL *stop) {
-            let newIndex = [after[section] indexOfObject:channel];
-            if (newIndex == NSNotFound || newIndex == index) {
-                return;
-            }
-
-            itemsToMove[[NSIndexPath indexPathForItem:index inSection:section.integerValue]] =
-                [NSIndexPath indexPathForItem:newIndex inSection:section.integerValue];
-        }];
-    }
-
-    if (completion) {
-        completion([NSSet setWithSet:itemsToDelete], [NSSet setWithSet:itemsToInsert], [NSDictionary dictionaryWithDictionary:itemsToMove]);
-    }
+    return [LWChannelGridContent contentByActivityWithCatalog:catalog
+                                                          now:NSDate.date
+                                                    searching:(manager.searchTerm != nil)
+                                            collapsedSections:self.collapsedSections
+                                                        order:self.sortOrder];
 }
 
-- (void)updateCollectionViewWithItemsToDelete:(NSSet *)itemsToDelete
-                                itemsToInsert:(NSSet *)itemsToInsert
-                                  itemsToMove:(NSDictionary<NSIndexPath *, NSIndexPath *> *)itemsToMove {
-    // One change at a time. Showing one takes about a second, and a second one starting in the middle
-    // animates against a list that is already moving, which AppKit ends the app over. What arrives
-    // meanwhile is only noted here and worked out afresh in -finishShowingAChange.
+/// Rebuilds the grid outright, for a list that differs from the last one in ways no movement explains.
+- (void)reloadContent {
+    // A movement in hand counts the items it was started with, so the grid under it stays as it is.
+    if (self.isShowingAChange) {
+        self.reloadWaiting = YES;
+        return;
+    }
+
+    self.content = self.currentContent;
+    [self.collectionView reloadData];
+    [self updateHeaderViews];
+    [(LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
+}
+
+/**
+ Shows whatever has changed since the grid was last put in place.
+
+ One change at a time. Showing one takes about a second, and a second one starting in the middle animates
+ against a list that is already moving, which AppKit ends the app over. What arrives meanwhile is only
+ noted here and worked out afresh in -finishShowingAChange.
+ */
+- (void)showCurrentContent {
+    // The first catalog is put in place by -showFirstCatalog:, and there is nothing to compare before.
+    if (!self.content) {
+        return;
+    }
+
     if (self.isShowingAChange) {
         self.changeWaiting = YES;
         return;
     }
 
+    // Compared and handed on in one piece. Read a second time, a podcast could have grown old enough for the
+    // next section in between, and the grid would be told the wrong places.
+    let updated = self.currentContent;
+    [self.content compareWithContent:updated completion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
+        let layout = (LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
+
+        if (itemsToDelete.count == 0 && itemsToInsert.count == 0 && itemsToMove.count == 0) {
+            // A heading can still come, go or count differently, where the podcasts behind it are collapsed.
+            self.content = updated;
+            [layout invalidateLayout];
+            [self updateHeaderViews];
+            [self refreshShownPodcasts];
+            return;
+        }
+
+        // The panel belongs to a podcast that is about to leave its place.
+        let openIndexPath = layout.selectedIndexPath;
+        if (openIndexPath && ([itemsToDelete containsObject:openIndexPath] || itemsToMove[openIndexPath])) {
+            @weakify(self);
+            [self closeOpenDetailViewThen:^{
+                @strongify(self);
+                [self showCurrentContent];
+            }];
+            return;
+        }
+
+        [self showContent:updated itemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
+    }];
+}
+
+/// Whether all of these places lie in sections that are being collapsed or expanded.
+- (BOOL)areOnlyTogglingAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths inContent:(LWChannelGridContent *)updated {
+    for (NSIndexPath *indexPath in indexPaths) {
+        if ([self.content hidesPodcastsInSection:indexPath.section] == [updated hidesPodcastsInSection:indexPath.section]) {
+            return NO;
+        }
+    }
+
+    return YES;
+}
+
+- (void)showContent:(LWChannelGridContent *)updated
+      itemsToDelete:(NSSet<NSIndexPath *> *)itemsToDelete
+      itemsToInsert:(NSSet<NSIndexPath *> *)itemsToInsert
+        itemsToMove:(NSDictionary<NSIndexPath *, NSIndexPath *> *)itemsToMove {
     self.showingAChange = YES;
 
-    let updated = LWChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+    // Expanding and collapsing explains itself through the chevron, so it does without movement on request.
+    let still = (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion
+                 && [self areOnlyTogglingAtIndexPaths:itemsToDelete inContent:updated]
+                 && [self areOnlyTogglingAtIndexPaths:itemsToInsert inContent:updated]);
+    let onlyMoving = (itemsToDelete.count == 0 && itemsToInsert.count == 0);
 
     @weakify(self);
     dispatch_async(dispatch_get_main_queue(), ^{
         @strongify(self);
 
+        void (^change)(void) = ^{
+            @strongify(self);
+            [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
+            [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
+
+            // A podcast that stays but changes places travels there. Another order, a new follower or a
+            // new activity does that without anybody arriving or leaving.
+            for (NSIndexPath *from in itemsToMove) {
+                [self.collectionView moveItemAtIndexPath:from toIndexPath:itemsToMove[from]];
+            }
+        };
+
+        if (still) {
+            self.content = updated;
+            [self.collectionView performBatchUpdates:change completionHandler:nil];
+            [self updateHeaderViews];
+            [self afterTheGridHasSettled:^{
+                @strongify(self);
+                [self finishShowingAChange];
+            }];
+            return;
+        }
+
+        // Nothing shrinks or grows here, so the end of the journey is the end of the change.
+        if (onlyMoving) {
+            self.content = updated;
+            [self.collectionView.animator performBatchUpdates:change completionHandler:^(BOOL finished) {
+                @strongify(self);
+                [self afterTheGridHasSettled:^{
+                    @strongify(self);
+                    [self finishShowingAChange];
+                }];
+            }];
+            [self updateHeaderViews];
+            return;
+        }
+
         // What a podcast that changes state should look like is decided in one place, because the two
         // sections and the ordinary case each want a different order of the same three movements.
-        [self applyChannels:updated
-                 departures:itemsToDelete
-                   arrivals:itemsToInsert
-                  otherwise:^{
+        [self applyContent:updated
+                departures:itemsToDelete
+                  arrivals:itemsToInsert
+                 otherwise:^{
             @strongify(self);
 
             // Through the animator, which is what makes the grid close the gap behind what left and
@@ -375,17 +458,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
             // so nothing else is moving at the same time. Measured against a travelling layout, an
             // animated batch update eases the row to a stop and then jumps it 33 points in a single
             // frame when the shorter of the two ends.
-            [self.collectionView.animator performBatchUpdates:^{
-                [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
-                [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
-
-                // A podcast that stays but changes places travels there. Ordering by follower count
-                // means that happens on its own, without anybody arriving or leaving.
-                for (NSIndexPath *from in itemsToMove) {
-                    [self.collectionView moveItemAtIndexPath:from toIndexPath:itemsToMove[from]];
-                }
-
-            } completionHandler:nil];
+            [self.collectionView.animator performBatchUpdates:change completionHandler:nil];
 
         } completion:^{
             @strongify(self);
@@ -398,30 +471,75 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 // the list it was noted against has moved on since.
 - (void)finishShowingAChange {
     self.showingAChange = NO;
+    let changeWaiting = self.changeWaiting;
+    self.changeWaiting = NO;
 
-    if (!self.changeWaiting) {
+    if (self.reloadWaiting) {
+        self.reloadWaiting = NO;
+        @weakify(self);
+        [self closeOpenDetailViewThen:^{
+            @strongify(self);
+            [self reloadContent];
+        }];
         return;
     }
 
-    self.changeWaiting = NO;
-
-    @weakify(self);
-    [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
-        @strongify(self);
-        [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
-    }];
+    [self refreshShownPodcasts];
+    if (changeWaiting) {
+        [self showCurrentContent];
+    }
 }
 
-// The places amongst these that lie in one section.
-- (NSSet<NSIndexPath *> *)indexPaths:(NSSet<NSIndexPath *> *)indexPaths inSection:(NSUInteger)section {
-    let kept = NSMutableSet.new;
-    for (NSIndexPath *indexPath in indexPaths) {
-        if (indexPath.section == section) {
-            [kept addObject:indexPath];
-        }
+/**
+ Writes again whatever is on screen for a podcast that stayed where it is but changed underneath.
+
+ The difference between two lists goes by identifier, so it leaves alone a podcast that gained or lost a
+ registration, and one whose name and cover now come from another registration.
+ */
+- (void)refreshShownPodcasts {
+    for (NSNumber *section in self.content.channels) {
+        [self.content.channels[section] enumerateObjectsUsingBlock:^(LWChannel *channel, NSUInteger index, BOOL *stop) {
+            let item = (LWChannelGridItem *)[self.collectionView itemAtIndexPath:[NSIndexPath indexPathForItem:index inSection:section.integerValue]];
+            if (item && (item.channel != channel || item.shownLeader != channel.leader)) {
+                [self showChannel:channel onItem:item];
+            }
+        }];
     }
 
-    return kept;
+    let openIndexPath = ((LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout).selectedIndexPath;
+    let channels = self.content.channels[@(openIndexPath.section)];
+    if (!openIndexPath || openIndexPath.item >= channels.count) {
+        return;
+    }
+
+    let channel = channels[openIndexPath.item];
+    let detailView = (LWChannelGridItemDetailView *)[self.collectionView supplementaryViewForElementKind:LWCollectionElementKindItemDetail atIndexPath:openIndexPath];
+    if (![detailView isKindOfClass:LWChannelGridItemDetailView.class]) {
+        return;
+    }
+
+    // The panel holds its podcast weakly, so nothing there means it was replaced by its group. A panel that
+    // shows a different podcast belongs to a row on the move and is left alone.
+    let samePodcast = (!detailView.channel || [detailView.channel isEqual:channel]);
+    let day = [channel lastActivityDayWithLocale:NSLocale.currentLocale];
+    let sameDay = (day == detailView.shownActivityDay || [day isEqualToString:detailView.shownActivityDay]);
+    if (samePodcast && (detailView.channel != channel || detailView.shownLeader != channel.leader || !sameDay)) {
+        detailView.channel = channel;
+    }
+}
+
+/**
+ Gives an item its podcast, cover included.
+
+ @param channel The podcast to show.
+ @param item    The item standing at its place.
+ */
+- (void)showChannel:(LWChannel *)channel onItem:(LWChannelGridItem *)item {
+    item.channel = channel;
+    [item.imageView setCoverOfChannel:channel
+                              drawnAt:kGridItemWidth
+                          placeholder:NSImage.channelPlaceholder
+                             animated:YES];
 }
 
 /**
@@ -497,20 +615,25 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 }
 
 - (void)updateHeaderViews {
-    [self updateHeaderViewForSection:LWChannelSectionLive];
-    [self updateHeaderViewForSection:LWChannelSectionOffline];
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        [self updateHeaderViewForSection:section];
+    }
 }
 
-// How many streams are live in a list of channels, which is what decides whether the live section is
-// there at all.
-- (NSUInteger)liveCountIn:(NSDictionary *)channels {
-    return ((NSArray *)channels[@(LWChannelSectionLive)]).count;
+/// How many podcasts a content knows off air, collapsed or not.
+- (NSUInteger)offlineCountOfContent:(LWChannelGridContent *)content {
+    var count = (NSUInteger)0;
+    for (NSInteger section = LWActivitySectionOnAir + 1; section < LWActivitySectionCount; section++) {
+        count += [content countInSection:section];
+    }
+
+    return count;
 }
 
 /**
- Whether this change is one podcast crossing between the two lists.
+ Whether this change is one podcast crossing between the two lists where both ends can be seen.
 
- That is the change the two sequences in -applyChannels:departures:arrivals:otherwise:completion: are
+ That is the change the two sequences in -applyContent:departures:arrivals:otherwise:completion: are
  drawn for, and each of them tells the grid about a single departure and a single arrival. A change
  that replaces whole lists reaches the same fork, because switching the segment to the subscribed
  podcasts empties the live section along with everything else. Taken through a sequence, every place
@@ -519,14 +642,36 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 
  @param departures Where podcasts are leaving, in the list as it stands.
  @param arrivals   Where podcasts are arriving, in the list being put in place.
- @return YES where exactly one podcast leaves one section and exactly one arrives in the other.
+ @param updated    The content being put in place.
+
+ A podcast that comes on air out of a collapsed section leaves no place behind, because the grid does
+ not hold what is collapsed. There is one less off air, which tells it from a podcast that is new.
+
+ Whilst the live section is collapsed no cover arrives in it or leaves it, so there is nothing for either
+ sequence to carry and its heading comes and goes the ordinary way.
+
+ @return YES where exactly one podcast arrives, the same one leaves another section, and one of the two is
+         the live one.
  */
-- (BOOL)isOnePodcastMovingFrom:(NSSet<NSIndexPath *> *)departures to:(NSSet<NSIndexPath *> *)arrivals {
-    if (departures.count != 1 || arrivals.count != 1) {
+- (BOOL)isOnePodcastMovingFrom:(NSSet<NSIndexPath *> *)departures
+                            to:(NSSet<NSIndexPath *> *)arrivals
+                     inContent:(LWChannelGridContent *)updated {
+    if (departures.count > 1 || arrivals.count != 1) {
         return NO;
     }
 
-    return (departures.anyObject.section != arrivals.anyObject.section);
+    let livePlace = ([updated countInSection:LWActivitySectionOnAir] > 0 ? arrivals : departures).anyObject;
+    if (!livePlace || livePlace.section != LWActivitySectionOnAir) {
+        return NO;
+    }
+
+    if (departures.count == 0) {
+        return (updated.isGroupedByActivity
+                && self.content.isGroupedByActivity
+                && [self offlineCountOfContent:updated] < [self offlineCountOfContent:self.content]);
+    }
+
+    return departures.anyObject.section != arrivals.anyObject.section;
 }
 
 /**
@@ -545,20 +690,20 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
  Where the first one comes on air it takes four: it leaves the offline list, the grid closes up behind
  it, the room for the live section comes down, and it arrives up there.
 
- @param updated    The channels to show.
+ @param updated    The content to show.
  @param departures Where items are leaving, in the list as it stands now.
  @param arrivals   Where items are arriving, in the list being put in place.
  @param fallback   Makes room, for the ordinary case, by telling the grid what came and what went.
  @param completion Run once the last of the movements has finished, on the main thread.
  */
-- (void)applyChannels:(NSDictionary *)updated
-           departures:(NSSet<NSIndexPath *> *)departures
-             arrivals:(NSSet<NSIndexPath *> *)arrivals
-            otherwise:(nonnull void (^)(void))fallback
-           completion:(void (^)(void))completion {
+- (void)applyContent:(LWChannelGridContent *)updated
+          departures:(NSSet<NSIndexPath *> *)departures
+            arrivals:(NSSet<NSIndexPath *> *)arrivals
+           otherwise:(nonnull void (^)(void))fallback
+          completion:(void (^)(void))completion {
     let layout = (LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
-    let liveBefore = [self liveCountIn:self.channels];
-    let liveAfter = [self liveCountIn:updated];
+    let liveBefore = [self.content countInSection:LWActivitySectionOnAir];
+    let liveAfter = [updated countInSection:LWActivitySectionOnAir];
 
     @weakify(self);
 
@@ -566,21 +711,24 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     // is a flicker in the middle of a movement, and there is nothing to rebuild: one podcast changed
     // lists and the layout has already carried it to where it goes. So the change is told as the single
     // insertion or deletion it is, without animating it, because the movement has happened by then.
-    void (^applyWithoutAnimating)(NSDictionary *, void (^)(void)) = ^(NSDictionary *channels, void (^change)(void)) {
+    void (^applyWithoutAnimating)(LWChannelGridContent *, void (^)(void)) = ^(LWChannelGridContent *content, void (^change)(void)) {
         @strongify(self);
-        self.channels = channels;
+        self.content = content;
         [self.collectionView performBatchUpdates:change completionHandler:nil];
         [self updateHeaderViews];
     };
 
     // The ordinary way, which is every change bar a podcast crossing between the two lists. It names
     // each place that changed, so it stands whatever the change is: one podcast, a segment switch that
-    // empties both lists, or a list arriving where there was none.
-    if ((liveBefore > 0) == (liveAfter > 0) || ![self isOnePodcastMovingFrom:departures to:arrivals]) {
+    // empties both lists, or a list arriving where there was none. The sequences below tell the grid of
+    // no other movement, so a podcast that passes another at the same moment takes this way as well.
+    if ((liveBefore > 0) == (liveAfter > 0)
+        || ![self isOnePodcastMovingFrom:departures to:arrivals inContent:updated]
+        || ![self.content keepsOrderInContent:updated]) {
         [self popItemsOutAtIndexPaths:departures completion:^{
             @strongify(self);
 
-            self.channels = updated;
+            self.content = updated;
             fallback();
             [self updateHeaderViews];
 
@@ -598,13 +746,10 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
         // The last one off air, in four steps and the mirror of the one below: it shrinks away where it
         // stood, the live section is carried up out of the window with its heading, the offline list
         // opens a gap where it belongs, and it grows out of that gap.
-        let arrival = [self indexPaths:arrivals inSection:LWChannelSectionOffline];
-        NSDictionary *withoutTheArrival = @{
-            @(LWChannelSectionLive): @[],
-            @(LWChannelSectionOffline): self.channels[@(LWChannelSectionOffline)] ?: @[]
-        };
+        let arrival = arrivals;
+        let withoutTheArrival = self.content.contentWithoutLiveChannels;
 
-        [self popItemsOutAtIndexPaths:[self indexPaths:departures inSection:LWChannelSectionLive] completion:^{
+        [self popItemsOutAtIndexPaths:departures completion:^{
             @strongify(self);
 
             [layout collapseLiveSectionWithCompletion:^{
@@ -619,15 +764,14 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
                     // in the same turn. The other way round the grid is drawn once with the section
                     // standing in place again, because putting the offset back is what brings it into
                     // view whilst the list still holds it.
-                    let departure = [self indexPaths:departures inSection:LWChannelSectionLive];
                     applyWithoutAnimating(withoutTheArrival, ^{
                         @strongify(self);
-                        [self.collectionView deleteItemsAtIndexPaths:departure];
+                        [self.collectionView deleteItemsAtIndexPaths:departures];
                     });
 
                     [layout resetLiveSection];
 
-                    self.channels = updated;
+                    self.content = updated;
                     [self.collectionView.animator performBatchUpdates:^{
                         [self.collectionView insertItemsAtIndexPaths:arrival];
 
@@ -650,37 +794,31 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     // The first one on air, in four steps. It shrinks away where it stood in the offline list, the grid
     // closes up behind it, the room for the live section comes down from above, and it grows out of its
     // place up there.
-    let departure = [self indexPaths:departures inSection:LWChannelSectionOffline];
-    NSDictionary *withoutTheDeparture = @{
-        @(LWChannelSectionLive): @[],
-        @(LWChannelSectionOffline): updated[@(LWChannelSectionOffline)] ?: @[]
-    };
+    let withoutTheDeparture = updated.contentWithoutLiveChannels;
 
-    [self popItemsOutAtIndexPaths:departure completion:^{
+    [self popItemsOutAtIndexPaths:departures completion:^{
         @strongify(self);
 
         // The offline list without it, which is what closes the gap. The live section is still empty
         // here, so nothing about this batch update touches it.
-        self.channels = withoutTheDeparture;
+        self.content = withoutTheDeparture;
 
         [self.collectionView.animator performBatchUpdates:^{
-            [self.collectionView deleteItemsAtIndexPaths:departure];
+            [self.collectionView deleteItemsAtIndexPaths:departures];
 
         } completionHandler:^(BOOL finished) {
             @strongify(self);
             [self updateHeaderViews];
-
-            let liveArrival = [self indexPaths:arrivals inSection:LWChannelSectionLive];
 
             [layout revealLiveSectionWithChange:^{
                 @strongify(self);
 
                 // Into the list without a movement, and out of sight, so the room comes down empty and
                 // the podcast arrives in it afterwards rather than riding down with it.
-                layout.itemArrivingOutOfSight = liveArrival.anyObject;
+                layout.itemArrivingOutOfSight = arrivals.anyObject;
                 applyWithoutAnimating(updated, ^{
                     @strongify(self);
-                    [self.collectionView insertItemsAtIndexPaths:liveArrival];
+                    [self.collectionView insertItemsAtIndexPaths:arrivals];
                 });
 
             } completion:^{
@@ -712,12 +850,56 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 // Both the data source and every later update come through here, so a header that is built and one
 // that is refreshed can never end up showing different things.
 - (void)configureHeaderView:(LWChannelGridSectionHeaderView *)header forIndexPath:(NSIndexPath *)indexPath {
-    header.headerSection = indexPath.section;
-    header.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
+    @weakify(self);
+    header.toggleHandler = ^{
+        @strongify(self);
+        [self toggleSection:indexPath.section];
+    };
+    [header showSection:indexPath.section ofContent:self.content expanded:![self.collapsedSections containsIndex:indexPath.section]];
 }
 
-- (NSUInteger)numberOfStreamsInSectionForIndexPath:(NSIndexPath *)indexPath {
-    return self.channels[@(indexPath.section)].count;
+/**
+ Expands or collapses a section and remembers the choice.
+
+ A panel open in that section or below it closes first, because the row it belongs to leaves or moves. One
+ above stays where it is.
+
+ @param section The value of `LWActivitySection` whose heading was clicked.
+ */
+- (void)toggleSection:(NSInteger)section {
+    self.collapsedSections = [LWActivitySections sectionsAfterTogglingSection:section inCollapsed:self.collapsedSections defaults:self.defaults];
+
+    // The chevron answers the click at once, even where a movement in hand has to finish first.
+    [self updateHeaderViews];
+
+    let openIndexPath = ((LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout).selectedIndexPath;
+    if (!openIndexPath || openIndexPath.section < section) {
+        [self showCurrentContent];
+        return;
+    }
+
+    @weakify(self);
+    [self closeOpenDetailViewThen:^{
+        @strongify(self);
+        [self showCurrentContent];
+    }];
+}
+
+/**
+ Stops the player where the registration it plays has gone off air.
+
+ The registration that plays, not its podcast: another one of it can be on air, and one that ends beside the
+ playing one is no reason to stop.
+
+ @param channelId  The registration whose state changed.
+ @param theChannel The podcast it belongs to, whether or not the grid shows it.
+ */
+- (void)stopPlayerIfChannelWithId:(NSString *)channelId hasEndedInPodcast:(LWChannel *)theChannel {
+    let player = LWPlayer.sharedInstance;
+    let registration = [theChannel memberWithId:channelId];
+    if (registration && [player.currentChannel isEqual:registration] && !registration.isLive) {
+        [player stop];
+    }
 }
 
 // MARK: - Notifications
@@ -726,22 +908,24 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     let userInfo = note.userInfo;
 
     let theChannelId = (NSString *)userInfo[kUserInfoChannelIdKey];
-    let channelIndexPathOld = (NSIndexPath *)[self.channels indexPathForChannelWithId:theChannelId];
+    let channelIndexPathOld = (NSIndexPath *)[self.content.channels indexPathForChannelWithId:theChannelId];
 
     let channelManager = LWChannelManager.sharedManager;
     if (!channelIndexPathOld) {
+        // A podcast in a collapsed section has no place in the grid either and takes the same way.
         // A new podcast can arrive before publication. Join the fetch and respect both filters.
         if (!channelManager.liveChannels) return;
         @weakify(self);
         [channelManager refreshWithCompletion:^(NSError *error) {
             @strongify(self);
+            [self stopPlayerIfChannelWithId:theChannelId hasEndedInPodcast:[channelManager podcastWithId:theChannelId]];
             if (error || ![channelManager channelWithId:theChannelId]) return;
             [self handleDidChangeChannelFilterCriteriaNotification:note];
         }];
         return;
     }
     let layout         = (LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
-    let serialQueue    = dispatch_queue_create("com.cocoanaut.serial-queue", DISPATCH_QUEUE_SERIAL);
+    let serialQueue    = dispatch_queue_create("work.layered.playable.serial-queue", DISPATCH_QUEUE_SERIAL);
 
 
     @weakify(self);
@@ -754,18 +938,14 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
                 return;
             }
 
-            // The list is read but not put in place yet. Where this change empties the live section,
-            // the stream that has gone offline has to stay in the grid until it has left the window.
-            let updated = channelManager.channelsForCurrentFilterCriteria;
-            let channelIndexPathNew = (NSIndexPath *)[updated indexPathForChannelWithId:theChannelId];
-
 
             void (^disableHandler)(void) = ^{
                 @strongify(self);
-                let player = LWPlayer.sharedInstance;
-                if ([player.currentChannel isEqual:theChannel] && !theChannel.isLive) {
-                    [player stop];
-                }
+                [self stopPlayerIfChannelWithId:theChannelId hasEndedInPodcast:theChannel];
+
+                // The list is read but not put in place yet. Where this change empties the live section,
+                // the stream that has gone offline has to stay in the grid until it has left the window.
+                let channelIndexPathNew = [self.currentContent.channels indexPathForChannelWithId:theChannelId];
 
                 // A channel that has left the list altogether has no place to invalidate, and a set
                 // built around nothing raises rather than staying empty.
@@ -782,10 +962,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
                 // themselves: AppKit counts the items before and after and aborts where a batch update
                 // disagrees with them, which is what a hand-written single move against a list that
                 // moved in several places would do.
-                [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
-                    @strongify(self);
-                    [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
-                }];
+                [self showCurrentContent];
             };
 
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -803,35 +980,43 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     }];
 }
 
-// The list could not be fetched whilst the session was being refused, so it is fetched again now that
-// there is one the server accepts.
-// A podcast that gains or loses a follower can pass its neighbour, because that is what both lists are
-// ordered by. The manager has already put them in order; what is left is to show the ones that moved
-// travelling to their new places.
+// A podcast that gains or loses a follower can pass its neighbour, among the favorites and wherever the
+// sections are sorted by followers. What is left is to show the ones that moved travelling to their new
+// places.
 - (void)handleChannelFollowerCountUpdatedNotification:(NSNotification *)note {
-    @weakify(self);
-    [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
-        @strongify(self);
+    [self showCurrentContent];
+}
+
+/**
+ Shows which registrations form one podcast after the server's corrections changed that.
+
+ An open panel stays open where no row moves. Where one does, it closes first, as it does for every other
+ change of the list.
+
+ @param note Posted by the shared manager on the main queue.
+ */
+- (void)handleCatalogDidRegroupNotification:(NSNotification *)note {
+    if (!self.content) {
+        return;
+    }
+
+    [self.content compareWithContent:self.currentContent completion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
         if (itemsToMove.count == 0 && itemsToDelete.count == 0 && itemsToInsert.count == 0) {
+            [self showCurrentContent];
             return;
         }
 
-        [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
+        [self handleDidChangeChannelFilterCriteriaNotification:note];
     }];
 }
 
+// The list could not be fetched whilst the session was being refused, so it is fetched again now that
+// there is one the server accepts.
 - (void)handleUserSessionRecoveredNotification:(NSNotification *)note {
     @weakify(self);
     [LWChannelManager.sharedManager updateWithCompletion:^{
         @strongify(self);
-        self.channels = LWChannelManager.sharedManager.channelsForCurrentFilterCriteria;
-
-        dispatch_async(dispatch_get_main_queue(), ^{
-            @strongify(self);
-            [self.collectionView reloadData];
-            [self updateHeaderViews];
-            [(LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
-        });
+        [self reloadContent];
     }];
 }
 
@@ -842,11 +1027,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     @weakify(self);
     let reloadHandler = ^{
         @strongify(self);
-
-        self.channels = LWChannelManager.sharedManager.channelsForCurrentFilterCriteria;
-        [self.collectionView reloadData];
-        [self updateHeaderViews];
-        [(LWChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
+        [self reloadContent];
     };
 
     [self closeOpenDetailViewThen:reloadHandler];
@@ -881,23 +1062,10 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     @weakify(self);
     let transitionHandler = ^{
         @strongify(self);
-        [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
-            @strongify(self);
-            [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
-        }];
+        [self showCurrentContent];
     };
 
     [self closeOpenDetailViewThen:transitionHandler];
-}
-
-// MARK: - Custom Accessors
-
-- (NSArray<LWChannel *> *)liveChannels {
-    return self.channels[@(LWChannelSectionLive)];
-}
-
-- (NSArray<LWChannel *> *)offlineChannels {
-    return self.channels[@(LWChannelSectionOffline)];
 }
 
 // MARK: - NSCollectionViewDelegate
@@ -916,22 +1084,32 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 // announcing a nought. Where the live section is on its way out it still has its stream, and so still
 // its header, which is what lets the two leave together.
 - (NSSize)collectionView:(NSCollectionView *)collectionView layout:(NSCollectionViewLayout *)collectionViewLayout referenceSizeForHeaderInSection:(NSInteger)section {
-    let indexPath = [NSIndexPath indexPathForItem:0 inSection:section];
-    if ([self numberOfStreamsInSectionForIndexPath:indexPath] == 0) {
+    if ([self.content countInSection:section] == 0) {
         return NSZeroSize;
     }
 
     return NSMakeSize(CGFLOAT_MAX, kSectionHeaderHeight);
 }
 
+// An empty or collapsed section takes no room between its neighbors. The live one keeps its own whilst
+// nothing is live, because its movements in and out of the window are measured against it.
+- (NSEdgeInsets)collectionView:(NSCollectionView *)collectionView layout:(NSCollectionViewLayout *)collectionViewLayout insetForSectionAtIndex:(NSInteger)section {
+    let nothingIsLive = (section == LWActivitySectionOnAir && [self.content countInSection:section] == 0);
+    if (!nothingIsLive && self.content.channels[@(section)].count == 0) {
+        return NSEdgeInsetsZero;
+    }
+
+    return ((LWChannelGridFlowLayout *)collectionViewLayout).sectionInset;
+}
+
 // MARK: - NSCollectionViewDataSource
 
 - (NSInteger)collectionView:(NSCollectionView *)collectionView numberOfItemsInSection:(NSInteger)section {
-    return self.channels[@(section)].count;
+    return self.content.channels[@(section)].count;
 }
 
 - (NSInteger)numberOfSectionsInCollectionView:(NSCollectionView *)collectionView {
-    return self.channels.count;
+    return self.content.channels.count;
 }
 
 - (NSView *)collectionView:(NSCollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)elementKind atIndexPath:(NSIndexPath *)indexPath {
@@ -953,7 +1131,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
         // pass, which can be after the podcast has left the list: a stream going off air whilst its
         // detail stands open is exactly that. There is nothing to show then, and an array asked for a
         // row that is no longer there raises.
-        let channels = self.channels[@(indexPath.section)];
+        let channels = self.content.channels[@(indexPath.section)];
         if (indexPath.item >= channels.count) {
             return detailedView;
         }
@@ -973,19 +1151,15 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
 }
 
 - (NSCollectionViewItem *)collectionView:(NSCollectionView *)collectionView itemForRepresentedObjectAtIndexPath:(NSIndexPath *)indexPath {
-    let theChannel = [self.channels[@(indexPath.section)] objectAtIndex:indexPath.item];
+    let theChannel = [self.content.channels[@(indexPath.section)] objectAtIndex:indexPath.item];
 
     let item = (LWChannelGridItem *)[collectionView makeItemWithIdentifier:kItemIdentifier forIndexPath:indexPath];
-    item.channel = theChannel;
     item.delegate = self;
 
     // Built with no size at all where its arrival is still to come. Hiding it afterwards is too late:
     // the grid builds an item on its next pass and would draw it once at full size before anything
     // could reach it.
-    [item.imageView setCoverOfChannel:theChannel
-                              drawnAt:kGridItemWidth
-                          placeholder:NSImage.channelPlaceholder
-                             animated:YES];
+    [self showChannel:theChannel onItem:item];
 
     return item;
 }

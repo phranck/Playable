@@ -65,6 +65,8 @@ typedef NS_ENUM(NSInteger, LWGuestContinuation) {
  @param operation Starts when the previous SDK operation has delivered its final callback.
  */
 - (void)performSessionOperation:(LWSessionOperation)operation;
+/// Removes a token that an earlier test version stored on the backend. Pushes come from iCloud and need none there.
+- (void)removeDeviceToken;
 
 /// The exact SDK owner, including a removed account available only for cleanup. Read within the queue.
 @property (nullable, nonatomic, readonly) PFUser *accountSessionUser;

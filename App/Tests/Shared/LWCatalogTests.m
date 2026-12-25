@@ -1,14 +1,18 @@
 #import <XCTest/XCTest.h>
+#import "LWActivitySections.h"
+#import "LWChannel+PodcastText.h"
 #import "LWBackendSwitch.h"
 #import "LWChannel.h"
 #import "LWChannelManager.h"
 #import "LWLiveQueryClient.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 #import "Macros.h"
 
 @interface LWChannelManager (CatalogTesting)
 - (instancetype)initSingleton;
+/// Delivers a config value the way a finished fetch does.
+- (void)takeCorrections:(nullable id)corrections;
 @end
 
 @interface LWUserManager (CatalogTesting)
@@ -113,12 +117,14 @@
 @property (nonatomic, copy) NSString *storedUserID;
 /// A copy distinguishes a persisted empty list from an absent field.
 @property (nonatomic, copy) NSArray<NSString *> *storedChannels;
+/// Device token from the last successful write.
+@property (nonatomic, copy) NSString *storedToken;
 /// An injected write failure leaves the prior snapshot untouched.
 @property (nonatomic, strong) NSError *failure;
 @end
 
 @implementation LWFixtureInstallation
-@synthesize clears, writes, storedUserID, storedChannels, failure;
+@synthesize clears, writes, storedUserID, storedChannels, storedToken, failure;
 
 /// Read the SDK field directly because the offline test has no dynamic Parse property forwarding.
 - (NSArray<NSString *> *)channels {
@@ -137,6 +143,7 @@
     if (!self.failure) {
         self.storedUserID = [self[kUserKeyPath] objectId];
         self.storedChannels = self.channels;
+        self.storedToken = self[@"deviceToken"];
     }
     if (block) block(!self.failure, self.failure);
 }
@@ -249,13 +256,23 @@
 }
 @end
 
-/// Exercise iPhone backend selection with local dictionaries on both platforms.
+/// Exercise backend selection with local dictionaries.
 @interface LWBackendSwitch (CatalogTesting)
 + (nullable NSDictionary *)previewBackendForConfiguration:(nullable NSDictionary *)configuration
                                          bundleIdentifier:(nullable NSString *)bundleIdentifier;
 @end
 
-/// A bundle with staging alone, and a Mac bundle with a second entry.
+#if TARGET_OS_IOS
+/// The test version on this platform, and the one on the other.
+static NSString *const LWStagingBundle = @"work.layered.playable-ios.staging";
+static NSString *const LWOtherStagingBundle = @"work.layered.playable-mac.staging";
+#else
+/// The test version on this platform, and the one on the other.
+static NSString *const LWStagingBundle = @"work.layered.playable-mac.staging";
+static NSString *const LWOtherStagingBundle = @"work.layered.playable-ios.staging";
+#endif
+
+/// A list with one entry, and the list of the old Mac app with a second one.
 @interface LWStagingFixture : LWBackendSwitch
 @end
 @implementation LWStagingFixture
@@ -826,6 +843,21 @@
     XCTAssertEqual(saved.saves, 0);
 }
 
+/// Earlier test versions stored a token. Other channels stay as they are.
+- (void)testStoredDeviceTokenIsRemovedOnce {
+    let session = self.catalog.session;
+    let installation = [session currentInstallation];
+    [session removeDeviceToken];
+    XCTAssertEqual(session.installation.writes, 0);
+    installation[@"deviceToken"] = @"aa";
+    installation.channels = @[LWParseRealtimeNotifications, @"other"];
+    [session removeDeviceToken];
+    [session removeDeviceToken];
+    XCTAssertEqualObjects(session.installation.storedToken, @"");
+    XCTAssertEqualObjects(session.installation.storedChannels, @[@"other"]);
+    XCTAssertEqual(session.installation.writes, 1);
+}
+
 /// Installation persistence can retry at the next foreground entry without saving the guest twice.
 - (void)testInstallationFailureRetriesOnlyTheAssociationOnForeground {
     let session = self.catalog.session;
@@ -1291,6 +1323,23 @@
     XCTAssertEqualObjects(states, (@[ @"offline", @"live" ]));
 }
 
+/// Only the first event of a finished broadcast says so, whatever was on before. A loaded state never does.
+- (void)testObservedEndOfABroadcastIsMarked {
+    let client = self.catalog.client;
+    [self.catalog startListening];
+    [client deliver:@"{\"op\":\"subscribed\",\"requestId\":1}"];
+    [self answer:@[ [self podcast:@"Alpha" state:@"live" followers:5] ] error:nil];
+    let marks = NSMutableArray.new;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWPushNotificationChannelStateUpdated object:nil queue:nil usingBlock:^(NSNotification *note) {
+        [marks addObject:note.userInfo[kUserInfoBroadcastEndedKey] ?: @NO];
+    }];
+    for (NSString *state in @[@"postshow", @"offline", @"online"]) {
+        [client deliver:[NSString stringWithFormat:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"alpha\",\"state\":\"%@\",\"updatedAt\":\"2026-12-23T01:42:16.054Z\"}}", state]];
+    }
+    [NSNotificationCenter.defaultCenter removeObserver:token];
+    XCTAssertEqualObjects(marks, (@[@NO, @YES, @NO]));
+}
+
 - (void)testStateChangeDuringRefreshTriggersOneCatchUp {
     let client = self.catalog.client;
     [self.catalog startListening];
@@ -1311,7 +1360,7 @@
 /// The standard app requires one complete entry with the exact production endpoint.
 - (void)testPreviewBackendRequiresOneProductionConfiguration {
     /// Both Debug and Release use this identifier for the standard app.
-    let bundle = @"work.layered.playable-ios";
+    let bundle = @"work.layered.Playable";
     /// The fixture starts with an unrelated server and contains only synthetic credentials.
     NSMutableDictionary *entry = [LWStagingFixture.backends.firstObject mutableCopy];
     /// Mutating the single entry exercises each invalid field in isolation.
@@ -1319,7 +1368,7 @@
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle]);
     entry[@"ParseServerUrl"] = @"https://parse-server.podlive.eu/parse";
     XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle], entry);
-    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.playable-ios.staging"]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:LWStagingBundle]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:nil]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{} bundleIdentifier:bundle]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[] } bundleIdentifier:bundle]);
@@ -1335,14 +1384,16 @@
 /// Debug and Release both require the exact Playable Test identity and a single staging entry.
 - (void)testStagingBackendRequiresSeparateBundle {
     /// A suffix alone must never authorize a different app.
-    let bundle = @"work.layered.playable-ios.staging";
+    let bundle = LWStagingBundle;
     /// Only the URL matches the real service. The fixture never opens a connection.
     NSMutableDictionary *entry = [LWStagingFixture.backends.firstObject mutableCopy];
     entry[@"ParseServerUrl"] = @"https://parse-server-staging.podlive.eu/parse";
     /// A single entry lets the test vary the bundle independently of the server.
     let configuration = @{ @"Backends": @[ entry ] };
     XCTAssertEqualObjects([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:bundle], entry);
-    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.playable-ios"]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"work.layered.Playable"]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:LWOtherStagingBundle]);
+    XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"com.cocoanaut.Podlive"]);
     XCTAssertNil([LWBackendSwitch previewBackendForConfiguration:configuration bundleIdentifier:@"other.staging"]);
     XCTAssertNil(([LWBackendSwitch previewBackendForConfiguration:@{ @"Backends": @[ entry, entry ] } bundleIdentifier:bundle]));
     entry[@"ParseServerUrl"] = [entry[@"ParseServerUrl"] stringByAppendingString:@"/"];
@@ -1354,13 +1405,483 @@
     XCTAssertNil(LWBackendSwitch.clientKey);
     XCTAssertNil(LWBackendSwitch.serverUrl);
     XCTAssertFalse([self.catalog.session configureBackend]);
-#if TARGET_OS_IOS
     XCTAssertFalse(LWBackendSwitch.isStaging);
     XCTAssertNil(LWStagingFixture.applicationId);
     XCTAssertNil(LWTwoBackendFixture.applicationId);
-#else
-    XCTAssertEqualObjects(LWTwoBackendFixture.applicationId, LWBackendSwitch.isStaging ? @"fixture-staging" : @"fixture-second");
-#endif
+}
+
+// MARK: - Several Registrations of One Podcast
+
+/**
+ Builds a registration whose identifier differs from its name.
+ @param identifier Invented `objectId`.
+ @param name Podcast name, shared between registrations of one podcast.
+ @param state Parse state.
+ @param followers Follower count of this registration alone.
+ @returns A local object without a website or feed.
+ */
+- (PFObject *)registration:(NSString *)identifier name:(NSString *)name state:(NSString *)state followers:(NSInteger)followers {
+    PFObject *object = [self podcast:name state:state followers:followers];
+    object.objectId = identifier;
+    return object;
+}
+
+/**
+ Publishes a catalog through the normal fetch.
+ @param objects Every registration of the new catalog.
+ */
+- (void)publish:(NSArray<PFObject *> *)objects {
+    [self.catalog refreshWithCompletion:nil];
+    [self answer:objects error:nil];
+}
+
+/**
+ Reads the visible order.
+ @param section Live or offline.
+ @returns The identifier of each card.
+ */
+- (NSArray<NSString *> *)cardsInSection:(LWChannelListSection)section {
+    return [self.catalog.channelsForCurrentFilterCriteria[@(section)] valueForKey:@"channelId"];
+}
+
+/// One card adds up the followers, reads its text from the leader and its broadcast from the member on air.
+- (void)testRegistrationsOfOnePodcastShareOneCard {
+    PFObject *small = [self registration:@"small" name:@"Evening Talk Live" state:@"live" followers:5];
+    small[LWChannelFieldListenerCount] = @42;
+    small[LWChannelFieldStreamUrl] = @"https://stream.invalid/small";
+    small[LWChannelFieldDescription] = @"Small";
+    PFObject *large = [self registration:@"large" name:@"Evening Talk" state:@"offline" followers:20];
+    large[LWChannelFieldStreamUrl] = @"https://stream.invalid/large";
+    large[LWChannelFieldDescription] = @"Large";
+    [self publish:@[[self podcast:@"Other" state:@"live" followers:22], large, small]];
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionLive], (@[@"large", @"other"]));
+    XCTAssertEqual(self.catalog.channelsForCurrentFilterCriteria[@(LWChannelSectionOffline)].count, 0u);
+    LWChannel *card = self.catalog.liveChannels.firstObject;
+    XCTAssertEqual(card.followerCount, 25);
+    XCTAssertEqual(card.listenerCount, 42);
+    XCTAssertEqual(card.state, LWChannelStateLive);
+    XCTAssertEqualObjects(card.name, @"Evening Talk");
+    XCTAssertEqualObjects(card.channelDescription, @"Large");
+    XCTAssertEqualObjects(card.streamURL.lastPathComponent, @"small");
+    XCTAssertEqual(card.playbackChannel, [self.catalog loadedChannelWithId:@"small"]);
+    XCTAssertEqual(card.leader, [self.catalog loadedChannelWithId:@"large"]);
+    for (NSString *identifier in @[@"small", @"large"]) {
+        XCTAssertEqual([self.catalog podcastWithId:identifier], card);
+        XCTAssertEqual([self.catalog channelWithId:identifier], card);
+    }
+    XCTAssertNil([self.catalog podcastWithId:@"missing"]);
+    XCTAssertNil([self.catalog podcastWithId:nil]);
+}
+
+/// Another leader changes the text and nothing that lists, details or selections hold on to.
+- (void)testCardKeepsItsIdentityWhenAnotherRegistrationLeads {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:19],
+                    [self podcast:@"Other" state:@"offline" followers:40]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], (@[@"other", @"a"]));
+    [self.catalog startListening];
+    [self.catalog.client deliver:@"{\"op\":\"connected\"}"];
+    [self.catalog.client deliver:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"b\",\"followerCount\":21}}"];
+    XCTAssertEqual(card.leader.channelId, [self.catalog loadedChannelWithId:@"b"].channelId);
+    XCTAssertEqualObjects(card.name, @"Evening Talk Live");
+    XCTAssertEqualObjects(card.channelId, @"a");
+    XCTAssertEqual(card.followerCount, 41);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], (@[@"a", @"other"]));
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"live" followers:2],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:30]]];
+    XCTAssertEqual(self.catalog.liveChannels.firstObject, card);
+    XCTAssertEqualObjects(card.channelId, @"a");
+}
+
+/// Registrations appear, change their name and disappear whilst the app runs.
+- (void)testCatalogRegroupsWhenRegistrationsChange {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5]]];
+    LWChannel *single = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqual(single, [self.catalog loadedChannelWithId:@"a"]);
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Evening Talk Podcast" state:@"offline" followers:9]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects(card.channelId, @"a");
+    XCTAssertEqual(card.members.count, 2u);
+    XCTAssertEqual([self.catalog loadedChannelWithId:@"a"], single);
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Morning Talk" state:@"offline" followers:9]]];
+    XCTAssertEqual([self.catalog podcastWithId:@"a"], single);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], (@[@"b", @"a"]));
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Evening Talk" state:@"offline" followers:9]]];
+    NSString *shown = [self.catalog podcastWithId:@"a"].channelId, *other = [shown isEqual:@"a"] ? @"b" : @"a";
+    [self publish:@[[self registration:other name:@"Evening Talk" state:@"offline" followers:5]]];
+    XCTAssertNil([self.catalog loadedChannelWithId:shown]);
+    XCTAssertEqualObjects([self.catalog podcastWithId:shown].channelId, other);
+}
+
+/// Two registrations can broadcast at once. The card stays with the first until it ends, and afterward with the last.
+- (void)testCardStaysWithTheBroadcastItShows {
+    PFObject *(^talk)(NSString *, NSString *, NSInteger) = ^(NSString *identifier, NSString *state, NSInteger listeners) {
+        PFObject *object = [self registration:identifier name:@"Evening Talk" state:state followers:[identifier isEqual:@"a"] ? 9 : 5];
+        object[LWChannelFieldListenerCount] = @(listeners);
+        return object;
+    };
+    [self publish:@[talk(@"a", @"offline", 0), talk(@"b", @"live", 3)]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"b");
+    [self publish:@[talk(@"a", @"live", 80), talk(@"b", @"live", 3)]];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"b");
+    [self publish:@[talk(@"a", @"live", 80), talk(@"b", @"postshow", 3)]];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"a");
+    [self publish:@[talk(@"a", @"offline", 0), talk(@"b", @"preshow", 3)]];
+    XCTAssertEqual(card.state, LWChannelStatePreshow);
+    [self publish:@[talk(@"a", @"offline", 0), talk(@"b", @"offline", 0)]];
+    XCTAssertEqualObjects(card.playbackChannel.channelId, @"b");
+    XCTAssertEqual(self.catalog.channelsForCurrentFilterCriteria[@(LWChannelSectionOffline)].firstObject, card);
+}
+
+/// The first list stands without the config. Its arrival regroups once, and a repeated or broken value does nothing.
+- (void)testCorrectionsRegroupTheLoadedCatalogOnce {
+    __block NSInteger regroups = 0;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWCatalogDidRegroupNotification object:self.catalog queue:nil
+                                                          usingBlock:^(NSNotification *note) { regroups++; }];
+    [self addTeardownBlock:^{ [NSNotificationCenter.defaultCenter removeObserver:token]; }];
+    [self.catalog takeCorrections:@"broken"];
+    [self publish:@[[self registration:@"a" name:@"Alpha" state:@"offline" followers:5],
+                    [self registration:@"b" name:@"Bravo" state:@"live" followers:9],
+                    [self registration:@"c" name:@"Bravo Live" state:@"offline" followers:1]]];
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionLive], @[@"b"]);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"a"]);
+    [self.catalog takeCorrections:@{@"merge": @7}];
+    XCTAssertEqual(regroups, 0);
+    NSDictionary *corrections = @{@"merge": @[@[@"a", @"b"]], @"split": @[@"c"]};
+    [self.catalog takeCorrections:corrections];
+    [self.catalog takeCorrections:corrections.copy];
+    XCTAssertEqual(regroups, 1);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionLive], @[@"b"]);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"c"]);
+    XCTAssertEqual([self.catalog podcastWithId:@"a"], self.catalog.liveChannels.firstObject);
+    [self.catalog takeCorrections:nil];
+    XCTAssertEqual(regroups, 2);
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"a"]);
+}
+
+/// The name of a small registration and a follow stored under it both find the card.
+- (void)testSearchAndFavoritesFindCardsThroughAnyRegistration {
+    PFObject *first = [self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20];
+    PFObject *second = [self registration:@"b" name:@"Studio Seven" state:@"offline" followers:3];
+    first[LWChannelFieldWebsiteUrl] = second[LWChannelFieldWebsiteUrl] = @"https://talk.invalid/";
+    [self publish:@[first, second, [self podcast:@"Other" state:@"offline" followers:1]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    XCTAssertEqualObjects([self.catalog channelsMatchingSearchTerm:@"seven" favoriteIDs:nil][@(LWChannelSectionOffline)], @[card]);
+    XCTAssertEqualObjects([self.catalog channelsMatchingSearchTerm:nil favoriteIDs:[NSSet setWithObject:@"b"]][@(LWChannelSectionOffline)], @[card]);
+    self.catalog.session.guest[kChannelsKeyPath] = @[@"b"];
+    self.catalog.channelFilterCriteria = LWChannelFilterCriteriaSubscribed;
+    XCTAssertEqualObjects([self cardsInSection:LWChannelSectionOffline], @[@"a"]);
+    XCTAssertTrue([self.catalog.session.guest isSubscribedToChannel:card]);
+    [self.catalog.session.guest toggleSubscriptionForChannel:card];
+    XCTAssertEqualObjects(self.catalog.session.guest.channelIds, @[]);
+    [self.catalog.session.guest toggleSubscriptionForChannel:card];
+    XCTAssertEqualObjects(self.catalog.session.guest.channelIds, @[@"a"]);
+}
+
+/// Following writes one identifier. Unfollowing removes all of them, also after a failed save and a retry.
+- (void)testFavoritesFollowTheLeaderAndRemoveEveryRegistration {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:3],
+                    [self registration:@"c" name:@"Evening Talk Stream" state:@"offline" followers:2]]];
+    LWChannel *card = [self.catalog podcastWithId:@"c"];
+    LWFixtureUser *guest = self.catalog.session.guest;
+    guest.objectId = @"saved-guest";
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.catalog.session defaults:nil];
+    [favorites toggleChannel:card];
+    XCTAssertEqual(guest.saves, 1);
+    XCTAssertEqualObjects(guest.channelIds, @[@"a"]);
+
+    /// A fresh object has no unsaved operation left from the follow above.
+    LWFixtureUser *returning = [[LWFixtureUser alloc] initWithClassName:PFUser.parseClassName];
+    returning.objectId = guest.objectId;
+    returning[kChannelsKeyPath] = @[@"b", @"other", @"c"];
+    returning.saveError = self.offline;
+    self.catalog.session.guest = returning;
+    [favorites reload];
+    XCTAssertTrue([card isFollowedInChannelIds:favorites.channelIDs]);
+    [favorites toggleChannel:card];
+    XCTAssertFalse([card isFollowedInChannelIds:favorites.channelIDs]);
+    XCTAssertEqualObjects(favorites.saveError, self.offline);
+    XCTAssertEqual(returning.saves, 1);
+    /// The server still has both registrations when the listener comes back.
+    [returning setObject:@[@"b", @"other", @"c"] forKey:kChannelsKeyPath];
+    [favorites reload];
+    XCTAssertEqualObjects(favorites.channelIDs, [NSSet setWithObject:@"other"]);
+    returning.saveError = nil;
+    [favorites retry];
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqual(returning.saves, 3);
+    XCTAssertEqualObjects(returning.channelIds, @[@"other"]);
+}
+
+/// A follow that is still waiting for its save cannot bring the podcast back after it was removed.
+- (void)testUnfollowingAlsoRemovesUnsavedFollows {
+    [self publish:@[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                    [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:19]]];
+    LWChannel *card = [self.catalog podcastWithId:@"a"];
+    LWFixtureUser *guest = self.catalog.session.guest;
+    guest.objectId = @"saved-guest";
+    guest[kChannelsKeyPath] = @[@"b"];
+    guest.deferSave = YES;
+    LWPodcastFavorites *favorites = [[LWPodcastFavorites alloc] initWithUsers:self.catalog.session defaults:nil];
+    [favorites toggleChannel:card];
+    [favorites toggleChannel:card];
+    XCTAssertTrue([favorites.channelIDs containsObject:@"a"]);
+    [favorites toggleChannel:card];
+    XCTAssertEqual(favorites.channelIDs.count, 0u);
+    for (NSInteger attempt = 0; favorites.hasPendingChanges && attempt < 5; attempt++) {
+        PFBooleanResultBlock reply = guest.reply;
+        guest.reply = nil;
+        reply(YES, nil);
+    }
+    XCTAssertFalse(favorites.hasPendingChanges);
+    XCTAssertEqual(guest.channelIds.count, 0u);
+}
+
+// MARK: - Sections by Activity
+
+/**
+ Builds a podcast off air.
+ @param name Podcast name. Its lowercase form is the identifier.
+ @param activity Value of the activity field, or `nil` to leave the field out.
+ @returns A local object with one follower.
+ */
+- (PFObject *)podcast:(NSString *)name activity:(id)activity {
+    PFObject *object = [self podcast:name state:@"offline" followers:1];
+    if (activity) object[LWChannelFieldLastActivityAt] = activity;
+    return object;
+}
+
+/**
+ Divides the published catalog.
+ @param now Moment the ages are measured from.
+ @param order The listener's choice.
+ @returns The identifiers of each section in order.
+ */
+- (NSArray<NSArray<NSString *> *> *)sectionsAt:(NSDate *)now by:(LWActivityOrder)order {
+    NSDictionary *sections = [LWActivitySections sectionsForCatalog:[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil]
+                                                                now:now order:order];
+    XCTAssertEqual(sections.count, (NSUInteger)LWActivitySectionCount);
+    NSMutableArray *identifiers = NSMutableArray.new;
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        [identifiers addObject:[sections[@(section)] valueForKey:@"channelId"]];
+    }
+    return identifiers;
+}
+
+/**
+ Divides the published catalog in the order both apps start with.
+ @param now Moment the ages are measured from.
+ @returns The identifiers of each section in order.
+ */
+- (NSArray<NSArray<NSString *> *> *)sectionsAt:(NSDate *)now {
+    return [self sectionsAt:now by:LWActivityOrderLatest];
+}
+
+/// Exactly 30 and 365 days still belong to the younger section. On air wins over any date.
+- (void)testActivityDividesTheCatalogAtItsLimits {
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+    NSDate *(^ago)(NSTimeInterval) = ^(NSTimeInterval seconds) { return [now dateByAddingTimeInterval:-seconds]; };
+    NSTimeInterval day = 86400;
+    PFObject *live = [self podcast:@"Live" state:@"live" followers:1], *break_ = [self podcast:@"Break" state:@"break" followers:9];
+    live[LWChannelFieldLastActivityAt] = ago(900 * day);
+    [self publish:@[live, break_,
+        [self podcast:@"Zulu" activity:ago(400 * day)], [self podcast:@"alpha" activity:nil],
+        [self podcast:@"Year" activity:ago(365 * day)], [self podcast:@"Over" activity:ago(365 * day + 1)],
+        [self podcast:@"Month" activity:ago(30 * day)], [self podcast:@"Later" activity:ago(30 * day + 1)],
+        [self podcast:@"Today" activity:ago(60)], [self podcast:@"Future" activity:ago(-5 * day)]]];
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[@"live", @"break"], @[@"future", @"today", @"month"],
+                                                   @[@"later", @"year"], @[@"over", @"zulu", @"alpha"]]));
+    XCTAssertEqualObjects([self sectionsAt:[now dateByAddingTimeInterval:2 * day]][LWActivitySectionRecent], (@[@"future", @"today"]));
+}
+
+/// Equal dates fall back to the name, so the order never depends on the server's.
+- (void)testActivityDateAcceptsEveryFormOfTheField {
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+    NSString *text = @"2027-01-14T08:00:00.000Z";
+    [self publish:@[[self podcast:@"Text" activity:text], [self podcast:@"Plain" activity:@"2027-01-14T08:00:00Z"],
+                    [self podcast:@"Event" activity:@{@"__type": @"Date", @"iso": text}],
+                    [self podcast:@"Date" activity:[now dateByAddingTimeInterval:-86400]],
+                    [self podcast:@"Null" activity:NSNull.null], [self podcast:@"Broken" activity:@"yesterday"],
+                    [self podcast:@"Number" activity:@5]]];
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[], @[@"date", @"event", @"plain", @"text"], @[], @[@"broken", @"null", @"number"]]));
+}
+
+/// The leader has been silent for years while another registration of the same podcast was on air last week.
+- (void)testCardIsAsRecentAsItsLatestRegistration {
+    NSDate *now = NSDate.date;
+    PFObject *leader = [self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20];
+    PFObject *other = [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:2];
+    leader[LWChannelFieldLastActivityAt] = [now dateByAddingTimeInterval:-900 * 86400.0];
+    other[LWChannelFieldLastActivityAt] = [now dateByAddingTimeInterval:-7 * 86400.0];
+    [self publish:@[leader, other]];
+    XCTAssertEqualObjects([self sectionsAt:now], (@[@[], @[@"a"], @[], @[]]));
+    XCTAssertEqualObjects([self.catalog podcastWithId:@"a"].lastActivityAt, other[LWChannelFieldLastActivityAt]);
+}
+
+/// The server's activity date still names the previous show when the event arrives, and with the fetch after it.
+- (void)testBroadcastThatJustEndedLeadsTheRecentSection {
+    NSDate *old = [NSDate dateWithTimeIntervalSinceNow:-500 * 86400.0], *recent = [NSDate dateWithTimeIntervalSinceNow:-3600];
+    PFObject *(^show)(NSString *) = ^(NSString *state) {
+        PFObject *object = [self podcast:@"Show" state:state followers:1];
+        object[LWChannelFieldLastActivityAt] = old;
+        return object;
+    };
+    [self publish:@[show(@"live"), [self podcast:@"Other" activity:recent]]];
+    [self.catalog startListening];
+    [self.catalog.client deliver:@"{\"op\":\"connected\"}"];
+    [self.catalog.client deliver:@"{\"op\":\"update\",\"requestId\":1,\"object\":{\"objectId\":\"show\",\"state\":\"offline\"}}"];
+    [self answer:@[show(@"offline"), [self podcast:@"Other" activity:recent]] error:nil];
+    XCTAssertEqualObjects([self sectionsAt:NSDate.date], (@[@[], @[@"show", @"other"], @[], @[]]));
+    [self publish:@[show(@"offline"), [self podcast:@"Other" activity:recent]]];
+    XCTAssertEqualObjects([self sectionsAt:NSDate.date][LWActivitySectionRecent], (@[@"show", @"other"]));
+}
+
+/// The day in the details of both apps. It names days, never a time.
+- (void)testLastActivityNamesTheDayAndHidesOnAir {
+    NSLocale *german = [NSLocale localeWithLocaleIdentifier:@"de_DE"];
+    NSDate *now = NSDate.date;
+    NSDate *yesterday = [NSCalendar.currentCalendar dateByAddingUnit:NSCalendarUnitDay value:-1 toDate:now options:0];
+    NSDateComponents *day = NSDateComponents.new;
+    day.year = 2024; day.month = 3; day.day = 5; day.hour = 12;
+    PFObject *live = [self podcast:@"Live" state:@"live" followers:1];
+    live[LWChannelFieldLastActivityAt] = now;
+    PFObject *leader = [self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20];
+    PFObject *other = [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:2];
+    leader[LWChannelFieldLastActivityAt] = [NSCalendar.currentCalendar dateFromComponents:day];
+    other[LWChannelFieldLastActivityAt] = yesterday;
+    [self publish:@[live, leader, other, [self podcast:@"Never" activity:nil], [self podcast:@"Today" activity:now],
+                    [self podcast:@"Future" activity:[now dateByAddingTimeInterval:3 * 86400]],
+                    [self podcast:@"Old" activity:[NSCalendar.currentCalendar dateFromComponents:day]]]];
+    NSString *(^text)(NSString *, NSLocale *) = ^(NSString *identifier, NSLocale *locale) {
+        return [[self.catalog podcastWithId:identifier] lastActivityDayWithLocale:locale];
+    };
+    XCTAssertNil(text(@"live", german));
+    XCTAssertNil(text(@"never", german));
+    XCTAssertEqualObjects(text(@"today", german), @"Heute");
+    XCTAssertEqualObjects(text(@"future", german), @"Heute");
+    XCTAssertEqualObjects(text(@"a", german), @"Gestern");
+    XCTAssertEqualObjects(text(@"old", german), @"05.03.2024");
+    XCTAssertEqualObjects(text(@"old", [NSLocale localeWithLocaleIdentifier:@"fr_FR"]), @"5 mars 2024");
+}
+
+/// Only the last section starts collapsed, each choice stands alone, and no store remembers nothing.
+- (void)testEachCollapsibleSectionRemembersItsOwnChoice {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    NSIndexSet *(^stored)(void) = ^{ return [LWActivitySections collapsedSectionsInDefaults:[[NSUserDefaults alloc] initWithSuiteName:suite]]; };
+    NSIndexSet *start = [NSIndexSet indexSetWithIndex:LWActivitySectionSilent];
+    XCTAssertEqualObjects(stored(), start);
+    XCTAssertEqualObjects([LWActivitySections collapsedSectionsInDefaults:nil], start);
+
+    NSIndexSet *collapsed = start;
+    for (NSNumber *section in @[@(LWActivitySectionOnAir), @(LWActivitySectionEarlier), @(LWActivitySectionSilent), @(LWActivitySectionOnAir)]) {
+        XCTAssertTrue([LWActivitySections canCollapseSection:section.integerValue]);
+        NSIndexSet *before = collapsed;
+        collapsed = [LWActivitySections sectionsAfterTogglingSection:section.integerValue inCollapsed:before defaults:defaults];
+        XCTAssertNotEqual([collapsed containsIndex:section.integerValue], [before containsIndex:section.integerValue]);
+        XCTAssertEqualObjects(stored(), collapsed);
+    }
+    XCTAssertEqualObjects(collapsed, [NSIndexSet indexSetWithIndex:LWActivitySectionEarlier]);
+
+    XCTAssertFalse([LWActivitySections canCollapseSection:LWActivitySectionRecent]);
+    XCTAssertEqualObjects([LWActivitySections sectionsAfterTogglingSection:LWActivitySectionRecent inCollapsed:collapsed defaults:defaults], collapsed);
+    XCTAssertEqualObjects([LWActivitySections sectionsAfterTogglingSection:LWActivitySectionSilent inCollapsed:start defaults:nil], NSIndexSet.indexSet);
+    XCTAssertEqualObjects(stored(), collapsed);
+}
+
+/// The first version stored a single choice, which still counts.
+- (void)testTheEarlierChoiceForTheLastSectionStillCounts {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    [defaults setBool:YES forKey:@"LWShowsSilentPodcasts"];
+    XCTAssertEqualObjects([LWActivitySections collapsedSectionsInDefaults:defaults], NSIndexSet.indexSet);
+}
+
+/// Podcasts without a date come last by activity, equal ones follow their name, and capitals and umlauts sort like the listener reads them.
+- (void)testEveryOrderSortsEverySection {
+    NSDate *now = [NSDate dateWithTimeIntervalSince1970:1800000000];
+    NSMutableArray<PFObject *> *podcasts = NSMutableArray.new;
+    NSArray<NSNumber *> *ages = @[@1, @1, @100, @500];
+    for (NSInteger section = 0; section < LWActivitySectionCount; section++) {
+        NSDictionary<NSString *, NSArray<NSNumber *> *> *entries = @{@"Zulu": @[@0, @9], @"alpha": @[@2, @5], @"Ähre": @[@1, @5], @"bravo": @[@1, @20]};
+        for (NSString *name in entries) {
+            PFObject *object = [self podcast:[NSString stringWithFormat:@"%@ %ld", name, (long)section]
+                                       state:section == LWActivitySectionOnAir ? @"live" : @"offline" followers:entries[name][1].integerValue];
+            object[LWChannelFieldLastActivityAt] = [now dateByAddingTimeInterval:-86400.0 * (ages[section].integerValue + entries[name][0].integerValue)];
+            [podcasts addObject:object];
+        }
+    }
+    [podcasts addObject:[self podcast:@"Never" state:@"offline" followers:30]];
+    [podcasts addObject:[self podcast:@"early" state:@"offline" followers:0]];
+    [podcasts addObject:[self podcast:@"First" state:@"live" followers:30]];
+    [self publish:podcasts];
+
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *expected = @{
+        @(LWActivityOrderLatest): @[@"zulu", @"ähre", @"bravo", @"alpha"],
+        @(LWActivityOrderName): @[@"ähre", @"alpha", @"bravo", @"zulu"],
+        @(LWActivityOrderFollowers): @[@"bravo", @"zulu", @"ähre", @"alpha"]
+    };
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *live = @{
+        @(LWActivityOrderLatest): @[@"zulu 0", @"ähre 0", @"bravo 0", @"alpha 0", @"first"],
+        @(LWActivityOrderName): @[@"ähre 0", @"alpha 0", @"bravo 0", @"first", @"zulu 0"],
+        @(LWActivityOrderFollowers): @[@"first", @"bravo 0", @"zulu 0", @"ähre 0", @"alpha 0"]
+    };
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *silent = @{
+        @(LWActivityOrderLatest): @[@"zulu 3", @"ähre 3", @"bravo 3", @"alpha 3", @"early", @"never"],
+        @(LWActivityOrderName): @[@"ähre 3", @"alpha 3", @"bravo 3", @"early", @"never", @"zulu 3"],
+        @(LWActivityOrderFollowers): @[@"never", @"bravo 3", @"zulu 3", @"ähre 3", @"alpha 3", @"early"]
+    };
+    NSArray *published = [[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil][@(LWChannelSectionOffline)] valueForKey:@"channelId"];
+    for (NSNumber *order in expected) {
+        NSArray<NSArray<NSString *> *> *sections = [self sectionsAt:now by:order.integerValue];
+        XCTAssertEqualObjects(sections[LWActivitySectionOnAir], live[order]);
+        for (NSNumber *section in @[@(LWActivitySectionRecent), @(LWActivitySectionEarlier)]) {
+            NSMutableArray *names = NSMutableArray.new;
+            for (NSString *name in expected[order]) [names addObject:[NSString stringWithFormat:@"%@ %@", name, section]];
+            XCTAssertEqualObjects(sections[section.integerValue], names);
+        }
+        XCTAssertEqualObjects(sections[LWActivitySectionSilent], silent[order]);
+    }
+    XCTAssertEqualObjects([[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil][@(LWChannelSectionOffline)] valueForKey:@"channelId"], published);
+}
+
+/// A podcast with two registrations counts the followers of both, as the published order does.
+- (void)testCardSortsByTheFollowersOfAllItsRegistrations {
+    NSDate *now = NSDate.date, *activity = [now dateByAddingTimeInterval:-86400];
+    NSArray<PFObject *> *podcasts = @[[self registration:@"a" name:@"Evening Talk" state:@"offline" followers:20],
+                                      [self registration:@"b" name:@"Evening Talk Live" state:@"offline" followers:15],
+                                      [self podcast:@"Other" state:@"offline" followers:30]];
+    for (PFObject *podcast in podcasts) podcast[LWChannelFieldLastActivityAt] = activity;
+    [self publish:podcasts];
+    NSArray<NSString *> *recent = [self sectionsAt:now by:LWActivityOrderFollowers][LWActivitySectionRecent];
+    XCTAssertEqualObjects(recent, (@[@"a", @"other"]));
+    XCTAssertEqualObjects(recent, [[self.catalog channelsMatchingSearchTerm:nil favoriteIDs:nil][@(LWChannelSectionOffline)] valueForKey:@"channelId"]);
+}
+
+/// Both apps start with the latest activity and return to it when the stored value means nothing.
+- (void)testChosenOrderSurvivesTheNextLaunch {
+    NSString *suite = NSUUID.UUID.UUIDString;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    LWActivityOrder (^stored)(void) = ^{ return [LWActivitySections orderInDefaults:[[NSUserDefaults alloc] initWithSuiteName:suite]]; };
+    XCTAssertEqual(stored(), LWActivityOrderLatest);
+    XCTAssertEqual([LWActivitySections orderInDefaults:nil], LWActivityOrderLatest);
+    for (NSNumber *order in @[@(LWActivityOrderFollowers), @(LWActivityOrderName), @(LWActivityOrderLatest)]) {
+        [LWActivitySections storeOrder:order.integerValue inDefaults:defaults];
+        XCTAssertEqual(stored(), order.integerValue);
+    }
+    for (id value in @[@(LWActivityOrderCount), @-1, @"followers", @[@1]]) {
+        [defaults setObject:value forKey:@"LWCatalogOrder"];
+        XCTAssertEqual(stored(), LWActivityOrderLatest);
+    }
 }
 
 @end

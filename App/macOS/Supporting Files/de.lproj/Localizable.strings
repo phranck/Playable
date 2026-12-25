@@ -301,9 +301,11 @@
 
 /* Parse Push Notifications */
 "channel_state_title_live" = "Neuer Live-Stream";
-"channel_state_message_live" = "'%@' ist jetzt live.";
+"channel_state_message_live" = "„%@“ ist jetzt live.";
 "channel_state_title_preshow" = "Neue Preshow";
-"channel_state_message_preshow" = "'%@' hat die Preshow gestartet.";
+"channel_state_message_preshow" = "„%@“ hat die Preshow gestartet.";
+"channel_state_message_live_favorite" = "Einer deiner Favoriten ist jetzt live.";
+"channel_state_message_preshow_favorite" = "Einer deiner Favoriten hat die Preshow gestartet.";
 
 /* Grid Section Header, singular */
 "%@ live stream" = "%@ Live Stream";
@@ -316,6 +318,39 @@
 
 /* Grid Section Header, plural */
 "%@ streams" = "%@ Streams";
+
+/* Grid Section Header */
+"On Air Now" = "Jetzt live";
+
+/* Grid Section Header */
+"Recently on Air" = "Kürzlich auf Sendung";
+
+/* Grid Section Header */
+"A While Ago" = "Länger her";
+
+/* Grid Section Header */
+"Silent for over a Year" = "Seit über einem Jahr still";
+
+/* Period of a grid section, after its title */
+"last 30 days" = "letzte 30 Tage";
+
+/* Period of a grid section, after its title */
+"30 days to 1 year" = "30 Tage bis 1 Jahr";
+
+/* Collapsible grid section, singular */
+"%@, %@ podcast" = "%@, %@ Podcast";
+
+/* Collapsible grid section, plural */
+"%@, %@ podcasts" = "%@, %@ Podcasts";
+
+/* Podcast details, day of the latest activity */
+"Last activity: %@" = "Letzte Aktivität: %@";
+
+/* State of a grid section */
+"Expanded" = "Ausgeklappt";
+
+/* State of a grid section */
+"Collapsed" = "Eingeklappt";
 
 /* Search Field Placeholder */
 "Search podcasts" = "Podcasts durchsuchen";
@@ -365,6 +400,15 @@
 /* AirPlay destination */
 "Playing here" = "Spielt hier";
 
+/* AirPlay without network access */
+"No access to the local network" = "Kein Zugriff auf das lokale Netzwerk";
+
+/* AirPlay without network access */
+"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers." = "AirPlay braucht Zugriff auf das lokale Netzwerk. Erlaube Playable in den Systemeinstellungen „Lokales Netzwerk“, damit du deine Lautsprecher siehst.";
+
+/* AirPlay without network access */
+"Open System Settings" = "Systemeinstellungen öffnen";
+
 /* Toolbar avatar */
 "Not signed in" = "Nicht angemeldet";
 
@@ -387,7 +431,7 @@
 "Launch at Login" = "Bei der Anmeldung starten";
 
 /* Application Presence Label */
-"Show Podlive in" = "Podlive anzeigen in";
+"Show Playable in" = "Playable anzeigen in";
 
 /* Application Presence Item */
 "Dock" = "Dock";
@@ -447,7 +491,7 @@
 "Tinted" = "Eingefärbt";
 
 /* Prefs: Application Presence Description */
-"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Podlive läuft in jedem Fall weiter. Ohne Dock-Symbol öffnest du das Fenster über die Menüleiste.";
+"Playable keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Playable läuft in jedem Fall weiter. Ohne Dock-Symbol öffnest du das Fenster über die Menüleiste.";
 
 /* Prefs: Appearance Description */
 "Auto follows what macOS is set to." = "Auto folgt der Einstellung von macOS.";
@@ -468,7 +512,7 @@
 "Language" = "Sprache";
 
 /* Prefs: Language Description */
-"Podlive speaks the new language the next time it is started." = "Podlive spricht die neue Sprache beim nächsten Start.";
+"Playable speaks the new language the next time it is started." = "Playable spricht die neue Sprache beim nächsten Start.";
 
 /* Preferences toolbar symbol */
 "Appearance settings" = "Einstellungen zum Aussehen";
@@ -506,7 +550,7 @@
 "This is what you hear when a podcast you follow goes live." = "Das hörst Du, wenn ein Podcast, dem Du folgst, live geht.";
 
 /* Prefs: Live Announcement Description */
-"Podlive can tell you when any other podcast goes live, with a sound of its own." = "Podlive kann Dir auch sagen, wenn irgendein anderer Podcast live geht, mit einem eigenen Ton.";
+"Playable can tell you when any other podcast goes live, with a sound of its own." = "Playable kann Dir auch sagen, wenn irgendein anderer Podcast live geht, mit einem eigenen Ton.";
 
 /* Preferences toolbar symbol */
 "Audio settings" = "Audio-Einstellungen";
@@ -526,7 +570,7 @@
 /* About panel: heading above the other projects */
 "Other Projects" = "Weitere Projekte";
 
-/* About panel: heading above the third-party software Podlive ships */
+/* About panel: heading above the third-party software Playable ships */
 "Software by Others" = "Software von anderen";
 
 /* About panel: heading above the bundled typeface */
@@ -540,3 +584,15 @@
 
 /* About panel: button that goes back from the acknowledgements */
 "Back" = "Zurück";
+
+/* Toolbar label and menu title, the order of the podcasts */
+"Sort By" = "Sortieren nach";
+
+/* Sorts the podcasts */
+"Latest Activity" = "Aktualität";
+
+/* Sorts the podcasts */
+"Alphabetical" = "Alphabetisch";
+
+/* Sorts the podcasts */
+"Followers" = "Follower";

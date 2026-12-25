@@ -78,7 +78,7 @@ static NSString *const kPushNotificationUserChannelsUpdatedKey         = @"USER_
 
 - (void)handlePushNotificationChannelStateUpdated:(NSDictionary<NSString *, id> *)payload {
     let nc = NSNotificationCenter.defaultCenter;
-    [nc postNotificationName:LWPushNotificationChannelStateUpdated object:nil userInfo:payload];
+    [nc postNotificationName:LWPushNotificationChannelStateUpdated object:LWChannelManager.sharedManager userInfo:payload];
 }
 
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSDictionary<NSString *, id> *)payload {

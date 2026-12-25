@@ -103,8 +103,13 @@
 @end
 
 /// Trigger the end of the patience without waiting for it.
+@interface LWAirPlaySpeakerSearch (AirPlayFixture)
+- (void)patienceEnded;
+@end
+
+/// Reach the search behind the destination.
 @interface LWAirPlayDestination (AirPlayFixture)
-- (void)searchStayedEmpty;
+@property (nonatomic, readonly) LWAirPlaySpeakerSearch *speakerSearch;
 @end
 
 /// Records its lifetime without opening a connection.
@@ -445,7 +450,7 @@
     [self.destination startDiscovery];
     XCTAssertEqual(self.destination.browsers.count, 1);
     XCTAssertEqual(self.destination.search, LWAirPlaySearchRunning);
-    [self.destination searchStayedEmpty];
+    [self.destination.speakerSearch patienceEnded];
     XCTAssertEqual(self.destination.search, LWAirPlaySearchEmpty);
     [self.destination.browsers.lastObject report:@[self.office, self.kitchen]];
     XCTAssertEqual(self.destination.search, LWAirPlaySearchFound);

@@ -6,20 +6,18 @@
 #import "LWBackendSwitch.h"
 #import "Macros.h"
 
-/// Only the standard iPhone app may use production in either build configuration.
-static NSString *const kProductionBundle = @"work.layered.playable-ios";
+/// The iPhone and the Mac app share this identifier. Only they may use production, in either build configuration.
+static NSString *const kProductionBundle = @"work.layered.Playable";
 /// The scheme, host and mount path must match exactly.
 static NSString *const kProductionServer = @"https://parse-server.podlive.eu/parse";
 /// Playable Test keeps its guest in its own app container in both build configurations.
+#if TARGET_OS_IOS
 static NSString *const kStagingBundle = @"work.layered.playable-ios.staging";
+#else
+static NSString *const kStagingBundle = @"work.layered.playable-mac.staging";
+#endif
 /// Playable Test accepts only this exact endpoint, including the mount path.
 static NSString *const kStagingServer = @"https://parse-server-staging.podlive.eu/parse";
-
-// The position in the Backends array, which carries staging first and production second.
-typedef NS_ENUM(NSInteger, LWBackendType) {
-    LWBackendTypeStaging = 0,
-    LWBackendTypeProduction = 1
-};
 
 static NSString *const kBackendsKey = @"Backends";
 
@@ -43,16 +41,10 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 
 /**
  Reports the environment used for catalog requests.
- @return `YES` for a validated iPhone staging preview or a Mac build that selects staging.
+ @return `YES` for Playable Test with a valid staging entry.
  */
 + (BOOL)isStaging {
-#if TARGET_OS_IOS
     return [kStagingServer isEqual:self.serverUrl];
-#elif !TARGET_OS_IOS && (DEBUG || PODLIVE_STAGING)
-    return YES;
-#else
-    return NO;
-#endif
 }
 
 // MARK: - Reading the file
@@ -65,8 +57,8 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 }
 
 /**
- Validates the complete iPhone entry before exposing any field.
- @param configuration The root dictionary from `Parse.plist`. Legacy arrays are Mac only.
+ Validates the complete entry before exposing any field.
+ @param configuration The root dictionary from `Parse.plist`.
  @param bundleIdentifier The main bundle identifier. Only Playable Test permits staging in either build configuration.
  @return The sole matching entry, or `nil` for an unknown bundle or invalid configuration.
  */
@@ -87,69 +79,16 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     return entry;
 }
 
-#if !TARGET_OS_IOS
-
-/**
- Reads the backend list in staging first order. Older files use the array as their root.
- */
-+ (nullable NSArray *)backends {
-    let path = [self path];
-    if (!path) {
-        LWLogError(@"Parse.plist is missing from the bundle");
-        return nil;
-    }
-
-    let file = [NSDictionary dictionaryWithContentsOfFile:path];
-    if (file) {
-        return file[kBackendsKey];
-    }
-
-    let older = [NSArray arrayWithContentsOfFile:path];
-    if (older) {
-        static dispatch_once_t onceToken;
-        dispatch_once(&onceToken, ^{
-            LWLogInfo(@"Parse.plist carries the older shape, where the array of backends is the whole file. "
-                      @"It still works. Wrap the array under a Backends key when you next touch it.");
-        });
-
-        return older;
-    }
-
-    LWLogError(@"Parse.plist is neither a dictionary nor an array of backends");
-
-    return nil;
-}
-
-#endif
-
 + (NSString *)backendValueForKey:(NSString *)key {
 #if TARGET_OS_SIMULATOR
     return nil;
-#elif TARGET_OS_IOS
+#else
     let path = [self path];
     if (!path) return nil;
     let file = [NSDictionary dictionaryWithContentsOfFile:path];
-    return [self previewBackendForConfiguration:file bundleIdentifier:NSBundle.mainBundle.bundleIdentifier][key];
-#else
-    let backends = [self backends];
-    let backendType = (self.isStaging ? LWBackendTypeStaging : LWBackendTypeProduction);
-
-    // Parse.plist is the only source of the server credentials, so a wrong shape here means the app
-    // cannot talk to anything. It is worth saying so rather than raising an out-of-bounds exception at
-    // launch.
-    if (![backends isKindOfClass:NSArray.class] || backendType >= (LWBackendType)backends.count) {
-        LWLogError(@"Parse.plist has no backend at index %ld", (long)backendType);
-        return nil;
-    }
-
-    id backend = backends[backendType];
-    if (![backend isKindOfClass:NSDictionary.class]) {
-        LWLogError(@"the backend at index %ld in Parse.plist is not a dictionary", (long)backendType);
-        return nil;
-    }
-
-    id value = ((NSDictionary *)backend)[key];
-    return [value isKindOfClass:NSString.class] && [value length] ? value : nil;
+    let backend = [self previewBackendForConfiguration:file bundleIdentifier:NSBundle.mainBundle.bundleIdentifier];
+    if (!backend) LWLogError(@"Parse.plist has no valid entry for this app");
+    return backend[key];
 #endif
 }
 

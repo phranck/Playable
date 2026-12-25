@@ -273,6 +273,64 @@
         }
       }
     },
+    "30 days to 1 year" : {
+      "comment" : "Period below the heading A While Ago",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "30 Tage bis 1 Jahr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "de 30 días a 1 año"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "de 30 jours à 1 an"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "30 gün ile 1 yıl arası"
+          }
+        }
+      }
+    },
+    "A While Ago" : {
+      "comment" : "Heading above podcasts active within the last year",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Länger her"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hace tiempo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Il y a plus longtemps"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Bir Süre Önce"
+          }
+        }
+      }
+    },
     "All Podcasts" : {
       "comment" : "Complete catalog",
       "localizations" : {
@@ -331,6 +389,35 @@
         }
       }
     },
+    "Alphabetical" : {
+      "comment" : "Sorts the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alphabetisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alfabético"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alphabétique"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Alfabetik"
+          }
+        }
+      }
+    },
     "Break" : {
       "localizations" : {
         "de" : {
@@ -355,6 +442,294 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Ara"
+          }
+        }
+      }
+    },
+    "channel_state_message_live" : {
+      "comment" : "Text of an announcement. The backend names this key in its pushes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist jetzt live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is now live."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» ya está en vivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "« %@ » est en direct."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“%@” şimdi canlı yayında."
+          }
+        }
+      }
+    },
+    "channel_state_message_live_favorite" : {
+      "comment" : "Shown when the name of the podcast is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer deiner Favoriten ist jetzt live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your favorites is now live."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uno de tus favoritos ya está en vivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’un de tes favoris est en direct."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorilerinden biri şimdi canlı yayında."
+          }
+        }
+      }
+    },
+    "channel_state_message_offline" : {
+      "comment" : "Replaces an announcement that turned out to be wrong. Appears without a sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist gerade nicht live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” is not live right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "«%@» no está en vivo en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "« %@ » n’est pas en direct pour le moment."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“%@” şu anda canlı yayında değil."
+          }
+        }
+      }
+    },
+    "channel_state_message_offline_favorite" : {
+      "comment" : "Replaces a wrong announcement when the name of the podcast is unknown. Appears without a sound.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer deiner Favoriten ist gerade nicht live."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your favorites is not live right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uno de tus favoritos no está en vivo en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’un de tes favoris n’est pas en direct pour le moment."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorilerinden biri şu anda canlı yayında değil."
+          }
+        }
+      }
+    },
+    "channel_state_message_preshow" : {
+      "comment" : "Text of an announcement. The backend names this key in its pushes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ hat die Preshow gestartet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” has started preshow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» ha empezado la previa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’avant-show de « %@ » a commencé."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "“%@” ön yayına başladı."
+          }
+        }
+      }
+    },
+    "channel_state_message_preshow_favorite" : {
+      "comment" : "Shown when the name of the podcast is unknown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer deiner Favoriten hat die Preshow gestartet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your favorites has started its preshow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Uno de tus favoritos ha empezado la previa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "L’avant-show de l’un de tes favoris a commencé."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Favorilerinden biri ön yayına başladı."
+          }
+        }
+      }
+    },
+    "channel_state_title_live" : {
+      "comment" : "Title of an announcement. The backend names this key in its pushes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Live-Stream"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Live Stream"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva emisión en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nouveau direct"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yeni Canlı Yayın"
+          }
+        }
+      }
+    },
+    "channel_state_title_preshow" : {
+      "comment" : "Title of an announcement. The backend names this key in its pushes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Preshow"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Preshow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva previa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nouvel avant-show"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Yeni Ön Yayın"
           }
         }
       }
@@ -612,6 +987,122 @@
         }
       }
     },
+    "Followers" : {
+      "comment" : "Sorts the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Follower"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seguidores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Abonnés"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Takipçiler"
+          }
+        }
+      }
+    },
+    "last 30 days" : {
+      "comment" : "Period below the heading Recently on Air",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "letzte 30 Tage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "últimos 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "30 derniers jours"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "son 30 gün"
+          }
+        }
+      }
+    },
+    "Last activity" : {
+      "comment" : "Podcast details, followed by a day",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Letzte Aktivität"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Última actividad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dernière activité"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Son etkinlik"
+          }
+        }
+      }
+    },
+    "Latest Activity" : {
+      "comment" : "Sorts the podcasts",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Aktualität"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Actividad más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Activité récente"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Son etkinlik"
+          }
+        }
+      }
+    },
     "Live" : {
       "localizations" : {
         "de" : {
@@ -836,35 +1327,6 @@
         }
       }
     },
-    "Offline" : {
-      "comment" : "Podcast is offline",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Offline"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Desconectado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Hors antenne"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Yayında değil"
-          }
-        }
-      }
-    },
     "On Air" : {
       "comment" : "Playable podcasts",
       "localizations" : {
@@ -890,6 +1352,35 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Yayında"
+          }
+        }
+      }
+    },
+    "On Air Now" : {
+      "comment" : "Heading above all podcasts that are live",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Jetzt live"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En directo ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "En direct maintenant"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Şu Anda Yayında"
           }
         }
       }
@@ -1006,6 +1497,35 @@
         }
       }
     },
+    "Recently on Air" : {
+      "comment" : "Heading above podcasts active within the last 30 days",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kürzlich auf Sendung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Emitidos recientemente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Récemment à l’antenne"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Son Zamanlarda Yayındaydı"
+          }
+        }
+      }
+    },
     "Search" : {
       "localizations" : {
         "de" : {
@@ -1062,60 +1582,60 @@
         }
       }
     },
-    "Show Grid" : {
-      "comment" : "Switch the podcast list to a grid",
+    "Silent for over a Year" : {
+      "comment" : "Heading above podcasts without any activity for a year",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Raster anzeigen"
+            "value" : "Seit über einem Jahr still"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Mostrar cuadrícula"
+            "value" : "En silencio desde hace más de un año"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Afficher en grille"
+            "value" : "Silencieux depuis plus d’un an"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Izgarayı Göster"
+            "value" : "Bir Yıldan Uzun Süredir Sessiz"
           }
         }
       }
     },
-    "Show List" : {
-      "comment" : "Switch the podcast grid to a list",
+    "Sort By" : {
+      "comment" : "Opens the menu with the order of the podcasts",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Liste anzeigen"
+            "value" : "Sortieren nach"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Mostrar lista"
+            "value" : "Ordenar por"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Afficher en liste"
+            "value" : "Trier par"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "machine_translated",
-            "value" : "Listeyi Göster"
+            "value" : "Sıralama ölçütü"
           }
         }
       }
@@ -1285,35 +1805,6 @@
           "stringUnit" : {
             "state" : "machine_translated",
             "value" : "Takibi Bırak"
-          }
-        }
-      }
-    },
-    "Unknown" : {
-      "comment" : "Podcast status is undefined",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Unbekannt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Desconocido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Inconnu"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "machine_translated",
-            "value" : "Bilinmiyor"
           }
         }
       }

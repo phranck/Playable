@@ -40,7 +40,7 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 
 /**
  @param receiver   Where to play, as the browser reported it.
- @param senderName What the speaker shows as the source, such as "Podlive".
+ @param senderName What the speaker shows as the source, such as "Playable".
  */
 - (instancetype)initWithReceiver:(LWAirPlayReceiver *)receiver
                       senderName:(NSString *)senderName;

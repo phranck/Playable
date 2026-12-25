@@ -10,31 +10,15 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
- On iPhone, `Backends` must contain exactly one entry. In both Debug and Release, the bundle
- identifier determines the only permitted server. Playable (`work.layered.playable-ios`) requires
- `https://parse-server.podlive.eu/parse`. Playable Test (`work.layered.playable-ios.staging`)
- requires `https://parse-server-staging.podlive.eu/parse`. An unknown identifier or an invalid
- entry leaves the app offline. Simulator previews and tests stay offline.
+ `Backends` in `Parse.plist` must contain exactly one entry. In both Debug and Release, the bundle
+ identifier determines the only permitted server. Playable (`work.layered.Playable`) requires
+ `https://parse-server.podlive.eu/parse` on iPhone and Mac. Playable Test
+ (`work.layered.playable-ios.staging` and `work.layered.playable-mac.staging`) requires
+ `https://parse-server-staging.podlive.eu/parse`. An unknown identifier or an invalid entry leaves
+ the app offline. Simulator previews and tests stay offline.
 
- The Mac uses two entries.
- On the Mac, Debug talks to staging and Release talks to production. An optimized build meant
- for trying the app out is the third case, and `Scripts/install-staging-build.sh` makes it: it builds
- the Release configuration with `PODLIVE_STAGING` defined, which points that one build at staging and
- leaves everything else as it was.
-
- The Mac `Parse.plist` has this structure:
-
-     <dict>
-         <key>Backends</key>
-         <array>
-             <dict>…staging…</dict>
-             <dict>…production…</dict>
-         </array>
-     </dict>
-
- Each backend holds a `ParseApplicationId`, a `ParseClientKey` and a `ParseServerUrl`.
- Only the Mac accepts a legacy file with the array at its root. Git ignores the credentials.
- A build without a usable configuration returns `nil` for all three fields.
+ The entry holds a `ParseApplicationId`, a `ParseClientKey` and a `ParseServerUrl`. Git ignores the
+ credentials. A build without a usable configuration returns `nil` for all three fields.
  */
 @interface LWBackendSwitch : NSObject
 
@@ -47,7 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Its address, with the `/parse` mount on the end, as Parse.plist carries it.
 @property (class, nonatomic, readonly, nullable) NSString *serverUrl;
 
-/// `YES` for Playable Test with a valid staging entry, Mac Debug or Mac builds with `PODLIVE_STAGING`.
+/// `YES` for Playable Test with a valid staging entry.
 @property (class, nonatomic, readonly) BOOL isStaging;
 
 @end

@@ -14,18 +14,18 @@
 
 #import "LWPreferencesWindowController.h"
 
-#import "NSAppearance+Podlive.h"
+#import "NSAppearance+Playable.h"
 #import "NSApplication+MainMenu.h"
 #import "NSApplication+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
 #import "NSImage+Tools.h"
 #import "NSString+UILabels.h"
-#import "NSView+Podlive.h"
-#import "NSViewController+Podlive.h"
-#import "NSWindow+Podlive.h"
+#import "NSView+Playable.h"
+#import "NSViewController+Playable.h"
+#import "NSWindow+Playable.h"
 
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 
 typedef void(^LWLoginLogoutButtonAction)(__kindof NSButton *actionButton);
@@ -37,6 +37,45 @@ typedef void(^LWLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 static const NSUInteger kPlayerArrivalSampleCount = 240;
 
 static const CGFloat kChannelFilterSegmentWidth = 44.0;
+
+// Keeps the menu clear of the round button it belongs to.
+static const CGFloat kToolbarMenuGap = 6.0;
+
+#pragma mark - LWToolbarMenuButton
+
+/// Opens its menu below itself, on the press like every menu, and from the keyboard and VoiceOver as well.
+@interface LWToolbarMenuButton : LWToolbarActionButton
+@end
+
+@implementation LWToolbarMenuButton
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.title = @"";
+        self.bezelStyle = NSBezelStyleAccessoryBar;
+        self.imagePosition = NSImageOnly;
+        self.imageScaling = NSImageScaleNone;
+        self.target = self;
+        self.action = @selector(openMenu:);
+        self.accessibilityRole = NSAccessibilityMenuButtonRole;
+    }
+    return self;
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    if (self.enabled) {
+        [self openMenu:self];
+    }
+}
+
+- (void)openMenu:(id)sender {
+    self.highlighted = YES;
+    [self.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(self.bounds) + kToolbarMenuGap) inView:self];
+    self.highlighted = NO;
+}
+
+@end
 
 #pragma mark - LWToolbarSearchControl
 
@@ -366,6 +405,7 @@ static const CGFloat kSearchClearHitSize = 24.0;
 @property (nonatomic, readonly) LWLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) LWLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
 @property (nonatomic, strong) NSSegmentedControl *channelFilterControl;
+@property (nonatomic, strong) LWToolbarMenuButton *sortOrderControl;
 @property (nonatomic, strong) LWToolbarSearchControl *searchControl;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
@@ -434,6 +474,7 @@ static const CGFloat kSearchClearHitSize = 24.0;
     // The toolbar only exists once the controller is in a window, so which filter is marked is set here
     // rather than whilst the items are built.
     [self showChannelFilterCriteriaAsSelected:LWChannelManager.sharedManager.channelFilterCriteria];
+    [self updateSortOrderControl];
 }
 
 // The header is as tall as the title bar because it is pinned to the guide that marks it, and the grid
@@ -461,6 +502,7 @@ static const CGFloat kSearchClearHitSize = 24.0;
 
 - (void)setupUI {
     self.gridViewController = LWChannelGridViewController.viewController;
+    self.gridViewController.defaults = NSUserDefaults.standardUserDefaults;
     [self.view addSubview:self.gridViewController.view];
 
     // Sits where the title bar is and frosts the podcasts passing behind it, exactly as the player
@@ -479,6 +521,7 @@ static const CGFloat kSearchClearHitSize = 24.0;
     [nc addObserver:self selector:@selector(handleLogInSignupNotification:)                 name:LWLogInSuccessNotification                object:nil];
     [nc addObserver:self selector:@selector(handleLogOutNotification:)                      name:LWLogOutNotification                      object:nil];
     [nc addObserver:self selector:@selector(handleChannelSubscriptionUpdatedNotification:)  name:LWChannelSubscriptionUpdatedNotification  object:nil];
+    [nc addObserver:self selector:@selector(updateSortOrderControl)                         name:LWDidChangeChannelFilterCriteriaNotification object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStartPlayingNotification:)       name:LWPlayerDidStartPlayingNotification       object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStopPlayingNotification:)        name:LWPlayerDidStopPlayingNotification        object:nil];
 }
@@ -596,6 +639,50 @@ static const CGFloat kSearchClearHitSize = 24.0;
     control.selectedSegment = criteria;
 }
 
+- (LWToolbarMenuButton *)sortOrderControl {
+    if (!_sortOrderControl) {
+        let label = NSLocalizedString(@"Sort By", @"Toolbar label and menu title, the order of the podcasts");
+        _sortOrderControl = [[LWToolbarMenuButton alloc] initWithFrame:NSMakeRect(0, 0, kLWToolbarItemHeight, kLWToolbarItemHeight)];
+        _sortOrderControl.image = [NSImage toolbarActionSymbolNamed:@"arrow.up.arrow.down" description:label];
+        _sortOrderControl.toolTip = label;
+        _sortOrderControl.accessibilityLabel = label;
+        _sortOrderControl.menu = [[NSMenu alloc] initWithTitle:label];
+        _sortOrderControl.menu.itemArray = [self.class sortOrderMenuItemsWithTarget:self];
+        [self updateSortOrderControl];
+    }
+    return _sortOrderControl;
+}
+
+/// The favorites keep the order they are published in, so there is nothing to choose for them.
+- (BOOL)canSort {
+    return LWChannelManager.sharedManager.channelFilterCriteria != LWChannelFilterCriteriaSubscribed;
+}
+
+- (void)updateSortOrderControl {
+    _sortOrderControl.enabled = self.canSort;
+    _sortOrderControl.accessibilityValue = [self.class titleOfSortOrder:self.gridViewController.sortOrder];
+}
+
++ (NSString *)titleOfSortOrder:(LWActivityOrder)order {
+    switch (order) {
+        case LWActivityOrderLatest:    return NSLocalizedString(@"Latest Activity", @"Sorts the podcasts");
+        case LWActivityOrderName:      return NSLocalizedString(@"Alphabetical", @"Sorts the podcasts");
+        case LWActivityOrderFollowers: return NSLocalizedString(@"Followers", @"Sorts the podcasts");
+    }
+    return @"";
+}
+
++ (NSArray<NSMenuItem *> *)sortOrderMenuItemsWithTarget:(id)target {
+    let items = [NSMutableArray<NSMenuItem *> array];
+    for (NSInteger order = 0; order < LWActivityOrderCount; order++) {
+        let item = [[NSMenuItem alloc] initWithTitle:[self titleOfSortOrder:order] action:@selector(selectSortOrder:) keyEquivalent:@""];
+        item.target = target;
+        item.tag = order;
+        [items addObject:item];
+    }
+    return items;
+}
+
 - (LWToolbarSearchControl *)searchControl {
     if (!_searchControl) {
         _searchControl = LWToolbarSearchControl.new;
@@ -608,6 +695,7 @@ static const CGFloat kSearchClearHitSize = 24.0;
     return @[
         NSToolbarFlexibleSpaceItemIdentifier,
         kLWChannelFilterIdentifier,
+        kLWSortOrderIdentifier,
         NSToolbarFlexibleSpaceItemIdentifier,
         kLWToolbarSearchFieldIdentifier,
         NSToolbarSpaceItemIdentifier,
@@ -907,6 +995,12 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
     }
 }
 
+/// The tag of the chosen item is its `LWActivityOrder`.
+- (void)selectSortOrder:(NSMenuItem *)sender {
+    self.gridViewController.sortOrder = sender.tag;
+    [self updateSortOrderControl];
+}
+
 - (void)applyChannelFilterCriteria:(LWChannelFilterCriteria)filterCriteria {
     let channelManager = LWChannelManager.sharedManager;
     if (channelManager.channelFilterCriteria != filterCriteria) {
@@ -959,6 +1053,8 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
         toolbarItem.view = self.searchControl;
     } else if ([itemIdentifier isEqualToString:kLWChannelFilterIdentifier]) {
         toolbarItem.view = self.channelFilterControl;
+    } else if ([itemIdentifier isEqualToString:kLWSortOrderIdentifier]) {
+        toolbarItem.view = self.sortOrderControl;
     } else if ([itemIdentifier isEqualToString:kLWToolbarLoginButtonIdentifier]) {
         toolbarItem.view = self.authenticateButton;
     }
@@ -1023,6 +1119,11 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
     if ([menuItem isEqual:NSApp.subscribedPodcastsMenuItem]) {
         return PFUser.currentUser.hasSubscribedChannels;
+    }
+
+    if (menuItem.action == @selector(selectSortOrder:)) {
+        menuItem.state = (menuItem.tag == self.gridViewController.sortOrder ? NSControlStateValueOn : NSControlStateValueOff);
+        return self.canSort;
     }
 
     return YES;

@@ -17,20 +17,22 @@ typedef NS_ENUM(NSInteger, LWSettingsPlayerColor) {
 typedef NS_ENUM(NSInteger, LWSettingsLanguage) {
     /// Follow the device language order.
     LWSettingsLanguageSystem,
-    /// Request German on the next launch.
+    /// Request German.
     LWSettingsLanguageGerman,
-    /// Request English on the next launch.
+    /// Request English.
     LWSettingsLanguageEnglish,
-    /// Request Spanish on the next launch.
+    /// Request Spanish.
     LWSettingsLanguageSpanish,
-    /// Request French on the next launch.
+    /// Request French.
     LWSettingsLanguageFrench,
-    /// Request Turkish on the next launch.
+    /// Request Turkish.
     LWSettingsLanguageTurkish
 };
 
 /// An appearance choice changed. The notification object is the injected defaults store.
 FOUNDATION_EXPORT NSNotificationName const LWSettingsAppearanceDidChangeNotification;
+/// The requested language changed. The notification object is the injected defaults store.
+FOUNDATION_EXPORT NSNotificationName const LWSettingsLanguageDidChangeNotification;
 
 /// Settings and playback share one store. No access to a scene or player is required.
 @interface LWSettingsPreferences : NSObject
@@ -49,8 +51,10 @@ FOUNDATION_EXPORT NSNotificationName const LWSettingsAppearanceDidChangeNotifica
 @property (nonatomic) LWSettingsPlayerColor playerColor;
 /// Text and symbols are neutral by default.
 @property (nonatomic) BOOL tintsPlayerDecorations;
-/// The requested language can differ from the current bundle language until relaunch.
+/// Stored for the next launch as well. Displays apply the choice when the notification arrives.
 @property (nonatomic) LWSettingsLanguage language;
+/// The chosen language, or the device's preferred languages in order for System.
+@property (nonatomic, copy, readonly) NSArray<NSString *> *effectiveLanguages;
 @end
 
 NS_ASSUME_NONNULL_END

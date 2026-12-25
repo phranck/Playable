@@ -16,18 +16,19 @@
 #import "LWPlayerPlayPauseButton.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSImageView+Podlive.h"
-#import "NSFont+Podlive.h"
-#import "NSString+Podlive.h"
-#import "PFUser+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSImage+Playable.h"
+#import "NSImageView+Playable.h"
+#import "NSFont+Playable.h"
+#import "NSString+Playable.h"
+#import "PFUser+Playable.h"
 
 
 
 @interface LWChannelGridItem () <NSCollectionViewElement>
 @property (nonatomic, readonly) LWChannelGridItemView *contentView;
 @property (nonatomic, strong) NSTrackingArea *tracker;
+@property (nullable, nonatomic, strong) LWChannel *shownLeader;
 @end
 
 @implementation LWChannelGridItem
@@ -171,10 +172,40 @@
 - (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
     [self updateSubscriptionBadgeAnimated:YES];
 
+    // Leaving a podcast can take it out of several registrations, and each has a count of its own.
+    let channel = self.channel;
+    for (LWChannel *member in channel.members) {
+        [self fetchMember:member ofChannel:channel completion:nil];
+    }
+}
+
+/**
+ Fetches one registration back and writes the status line again.
+
+ The podcast takes the answer up itself, because which registration leads and which one is on air can
+ follow from it. An answer that arrives after the item was given another podcast still reaches the one it
+ was asked for.
+
+ @param member     The registration to fetch.
+ @param channel    The podcast it belongs to.
+ @param completion Run on the main thread after a successful answer, whilst the item still shows this podcast.
+                   May be nil.
+ */
+- (void)fetchMember:(LWChannel *)member ofChannel:(LWChannel *)channel completion:(void (^)(void))completion {
     @weakify(self);
-    [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
+    [member.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
         @strongify(self);
+        if (object && !error && [channel memberWithId:object.objectId]) {
+            [channel adoptObject:object];
+        }
+        if (self.channel != channel) {
+            return;
+        }
+
         [self updateChannelStatusLabel];
+        if (completion) {
+            completion();
+        }
     }];
 }
 
@@ -200,16 +231,17 @@
 // MARK: - Push Notifications
 
 - (void)handlePushNotificationChannelStateUpdated:(NSNotification *)note {
-    let userInfo = note.userInfo;
-    if ([self.channel.channelId isEqualToString:userInfo[kUserInfoChannelIdKey]]) {
-        @weakify(self);
-        [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
-            @strongify(self);
-            [self updateChannelStatusLabel];
-            [self updateStateBadgeAnimated:YES];
-            self.contentView.trackingAreaEnabled = YES;
-        }];
+    let member = [self.channel memberWithId:note.userInfo[kUserInfoChannelIdKey]];
+    if (!member) {
+        return;
     }
+
+    @weakify(self);
+    [self fetchMember:member ofChannel:self.channel completion:^{
+        @strongify(self);
+        [self updateStateBadgeAnimated:YES];
+        self.contentView.trackingAreaEnabled = YES;
+    }];
 }
 
 // Nothing is fetched here. The count arrived over the live connection and the manager has already put
@@ -223,7 +255,7 @@
 }
 
 - (void)handleChannelCountUpdated:(NSNotification *)note {
-    if (![self.channel.channelId isEqualToString:note.userInfo[kUserInfoChannelIdKey]]) {
+    if (![self.channel memberWithId:note.userInfo[kUserInfoChannelIdKey]]) {
         return;
     }
 
@@ -242,12 +274,16 @@
 
 - (void)setChannel:(LWChannel *)channel {
     _channel = channel;
+    self.shownLeader = channel.leader;
     [self updateSubscriptionBadgeAnimated:NO];
     [self updateStateBadgeAnimated:NO];
 
     if (_channel) {
         [self updateChannelNameLabel];
         [self updateChannelStatusLabel];
+
+        // Only there whilst the pointer rests on the item, which can be when its podcast is regrouped.
+        self.contentView.controlView.channel = channel;
     }
 }
 
@@ -293,7 +329,7 @@
         [self updateSubscriptionBadgeAnimated:NO];
 
         let player = LWPlayer.sharedInstance;
-        BOOL channelIsPlaying = ([player.currentChannel isEqual:self.channel] && (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting));
+        BOOL channelIsPlaying = ([self.channel memberWithId:player.currentChannel.channelId] && (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting));
 
         let controlView = LWChannelGridItemControlView.new;
         controlView.channel = self.channel;
@@ -355,7 +391,7 @@
 
     let channelNameAttributes = @{
         NSForegroundColorAttributeName: (self.selected ? NSColor.labelColor: NSColor.controlTextColor),
-        NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:14.0]
+        NSFontAttributeName: [NSFont fontWithName:NSFont.playableRegularFontName size:14.0]
     };
 
     NSMutableParagraphStyle *style = [NSParagraphStyle.defaultParagraphStyle mutableCopy];

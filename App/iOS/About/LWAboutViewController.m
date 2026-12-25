@@ -1,5 +1,6 @@
 #import "LWAboutViewController.h"
 #import "LWAboutContent.h"
+#import "LWAppIcon.h"
 #import "LWSettingsUI.h"
 
 /// About-specific text comes from the same class bundle as the Markdown documents.
@@ -17,8 +18,6 @@ typedef NS_ENUM(NSInteger, LWAboutRow) {
 
 /// The icon spans approximately 240 pixels in the threefold iPhone reference.
 static const CGFloat LWIconSide = 80;
-/// Round the unmasked bundle image to match the corners on screen 35.
-static const CGFloat LWIconRadius = 18;
 /// The identity lines form a compact group at the default text size.
 static const CGFloat LWIdentitySpacing = 6;
 /// Separate blocks of prose and leave the same inset around the identity.
@@ -83,7 +82,7 @@ static UIView *LWAboutSection(UIStackView *stack, CGFloat top) {
     stack.axis = UILayoutConstraintAxisVertical;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [section.contentView addSubview:stack];
-    /// Use the table's directional margins for both portrait and landscape.
+    /// Use the table's directional margins.
     UILayoutGuide *margins = section.contentView.layoutMarginsGuide;
     [NSLayoutConstraint activateConstraints:@[
         [stack.leadingAnchor constraintEqualToAnchor:margins.leadingAnchor],
@@ -94,7 +93,7 @@ static UIView *LWAboutSection(UIStackView *stack, CGFloat top) {
     return section;
 }
 
-/// Returns the installed app's localized identity, including its staging name and icon.
+/// Returns the installed app's localized identity, including its staging name.
 static LWAboutContent *LWInstalledIdentity(void) {
     NSBundle *app = NSBundle.mainBundle;
     /// Localized keys override only the matching entries from the built property list.
@@ -182,12 +181,6 @@ static LWAboutContent *LWInstalledIdentity(void) {
     return self;
 }
 
-+ (UIImage *)appIcon {
-    /// The primary icon is packaged by the active target's asset compiler.
-    NSString *name = LWInstalledIdentity().iconName;
-    return name.length ? [UIImage imageNamed:name inBundle:NSBundle.mainBundle withConfiguration:nil] : nil;
-}
-
 + (UITableViewController *)acknowledgmentsViewController {
     /// The class bundle contains the original legal resources in the app and hostless tests.
     NSBundle *bundle = [NSBundle bundleForClass:LWAboutContent.class];
@@ -227,14 +220,11 @@ static LWAboutContent *LWInstalledIdentity(void) {
     UIStackView *stack = UIStackView.new;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = LWIdentitySpacing;
-    UIImage *image = LWAboutViewController.appIcon;
+    UIImage *image = LWAppIcon.current.image;
     if (image) {
         /// The name immediately below already identifies the icon to VoiceOver.
         UIImageView *icon = [[UIImageView alloc] initWithImage:image];
         icon.isAccessibilityElement = NO;
-        icon.layer.cornerCurve = kCACornerCurveContinuous;
-        icon.layer.cornerRadius = LWIconRadius;
-        icon.clipsToBounds = YES;
         [icon.widthAnchor constraintEqualToConstant:LWIconSide].active = YES;
         [icon.heightAnchor constraintEqualToConstant:LWIconSide].active = YES;
         [stack addArrangedSubview:icon];

@@ -10,9 +10,9 @@
 #import "LWSpectrumView.h"
 
 #import "NSApplication+Tools.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
-// The symbol Podlive is known by in the menu bar.
+// The symbol Playable is known by in the menu bar.
 static NSString *const kStatusItemSymbolName = @"waveform.path";
 
 // How large it is drawn. The bar stands 22 points tall on every Mac, and a symbol of this size keeps
@@ -127,6 +127,9 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
     let notificationCenter = NSNotificationCenter.defaultCenter;
     [notificationCenter addObserver:self selector:@selector(refreshChannels) name:LWPushNotificationChannelStateUpdated object:nil];
     [notificationCenter addObserver:self selector:@selector(refreshChannels) name:LWUserSessionRecoveredNotification object:nil];
+
+    // Several registrations can turn out to be one podcast, which changes the figure and the panel's rows.
+    [notificationCenter addObserver:self selector:@selector(showChannels) name:LWCatalogDidRegroupNotification object:nil];
 
     // What the item shows follows what the player is doing, and the setting that governs the analyser
     // governs this one too: somebody who has switched the bars off in the player has not asked for them
@@ -260,17 +263,22 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
         // The manager answers on the queue it parsed on, and everything below draws.
         dispatch_async(dispatch_get_main_queue(), ^{
             @strongify(self);
-            [self updateLiveCount];
-
-            // Only whilst somebody is looking. A panel that is shut is built afresh when it is opened.
-            // Shown again rather than only rebuilt, because a list of a different length is a panel of a
-            // different height and it hangs from the menu bar by its top edge.
-            if (self.panel.isVisible) {
-                [self.menuViewController reload];
-                [self.panel showBelowStatusItemButton:self.statusItem.button];
-            }
+            [self showChannels];
         });
     }];
+}
+
+/// Shows the list as the manager holds it, on the main thread and without asking for a new one.
+- (void)showChannels {
+    [self updateLiveCount];
+
+    // Only whilst somebody is looking. A panel that is shut is built afresh when it is opened.
+    // Shown again rather than only rebuilt, because a list of a different length is a panel of a
+    // different height and it hangs from the menu bar by its top edge.
+    if (self.panel.isVisible) {
+        [self.menuViewController reload];
+        [self.panel showBelowStatusItemButton:self.statusItem.button];
+    }
 }
 
 // The figure stands beside the mark whilst anybody is on air, and nothing stands there otherwise, so

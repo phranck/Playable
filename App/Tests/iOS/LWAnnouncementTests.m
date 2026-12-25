@@ -6,8 +6,9 @@
 #import "LWLiveAnnouncementPolicy.h"
 #import "LWLocalAnnouncer.h"
 #import "LWNotificationResponder.h"
+#import "LWPodcastCard.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// The managers' designated setup allocates only local state.
 @interface LWChannelManager (AnnouncementFixture)
@@ -183,7 +184,7 @@
     [self.favorites toggleChannel:self.show];
     [self.favorites toggleChannel:self.running];
     [self.favorites reload];
-    XCTAssertEqualObjects(self.center.permissions, @[@(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)]);
+    XCTAssertEqualObjects(self.center.permissions, @[@(UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge)]);
 }
 
 - (void)testUnfollowedPodcastIsAnnouncedOncePerState {
@@ -210,6 +211,40 @@
     [self report:LWChannelStatePreshow channel:self.show];
     [self report:LWChannelStateLive channel:self.show];
     XCTAssertEqual(self.center.requests.count, 0U);
+}
+
+/// No push arrives for a registration that is not stored, although the listener follows its podcast.
+- (void)testFollowedPodcastIsAnnouncedOnceThroughAnotherRegistration {
+    self.running.offline = YES;
+    LWPodcastCard *card = [[LWPodcastCard alloc] initWithMembers:@[self.show, self.running] identifier:self.show.channelId];
+    self.users.listener.loaded = @[self.show.channelId];
+    [self.favorites reload];
+    self.catalog.published = @[card];
+    [self.catalog publish];
+    [self report:LWChannelStateLive channel:self.running];
+    XCTAssertEqual(self.center.requests.count, 1U);
+    /// Favorites sound by default and other podcasts do not.
+    XCTAssertNotNil(self.center.requests.firstObject.content.sound);
+    XCTAssertTrue([self.center.requests.firstObject.content.body containsString:card.channelId]);
+    [self report:LWChannelStateLive channel:self.running];
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual(self.center.requests.count, 1U);
+    /// One registration ends while the other stays on air, so the broadcast is still the same.
+    [self report:LWChannelStateOffline channel:self.show];
+    [self report:LWChannelStateLive channel:self.running];
+    XCTAssertEqual(self.center.requests.count, 1U);
+}
+
+/// Two registrations that nobody follows can go live together and are still one podcast.
+- (void)testUnfollowedPodcastWithTwoRegistrationsIsAnnouncedOnce {
+    self.running.offline = YES;
+    [self.favorites reload];
+    self.catalog.published = @[[[LWPodcastCard alloc] initWithMembers:@[self.show, self.running] identifier:self.show.channelId]];
+    [self.catalog publish];
+    [self report:LWChannelStateLive channel:self.running];
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual(self.center.requests.count, 1U);
+    XCTAssertNil(self.center.requests.firstObject.content.sound);
 }
 
 - (void)testBroadcastRunningAtLaunchStaysSilent {
@@ -241,6 +276,16 @@
     XCTAssertEqual(self.center.requests.count, 1U);
 }
 
+/// Playback keeps the catalog connected behind a locked screen, where nothing is announced.
+- (void)testHiddenAppAnnouncesNothing {
+    [self.favorites reload];
+    [self loadCatalog];
+    [self.announcer suspend];
+    [self loadCatalog];
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual(self.center.requests.count, 0U);
+}
+
 /// An empty selection is no answer while nobody is signed in.
 - (void)testReportsWaitForAKnownListener {
     LWAnnouncementListener *listener = self.users.listener;
@@ -267,6 +312,54 @@
                     withCompletionHandler:^(UNNotificationPresentationOptions options) { shown = options; }];
         XCTAssertEqual(shown, audible ? silent | UNNotificationPresentationOptionSound : silent);
     }
+}
+
+/**
+ Delivers a broadcast push to the open app.
+ @param state New state named by the backend.
+ @param responder Decides through the announcer.
+ @returns How the system would show it.
+ */
+- (UNNotificationPresentationOptions)push:(LWChannelState)state responder:(LWNotificationResponder *)responder {
+    LWNotificationChoice *choice = [self choice:UNNotificationDefaultActionIdentifier date:NSDate.date sound:UNNotificationSound.defaultSound];
+    UNMutableNotificationContent *content = choice.notification.request.content.mutableCopy;
+    content.userInfo = @{kRemoteNotificationPayloadKey: @{
+        kUserInfoChannelIdKey: self.show.channelId, kUserInfoChannelStateKey: [LWChannel stateStringForChannelState:state]
+    }};
+    choice.notification.request = [UNNotificationRequest requestWithIdentifier:@"push" content:content trigger:nil];
+    __block UNNotificationPresentationOptions shown = UNNotificationPresentationOptionNone;
+    [responder userNotificationCenter:(id)self.center willPresentNotification:(id)choice.notification
+                withCompletionHandler:^(UNNotificationPresentationOptions options) { shown = options; }];
+    return shown;
+}
+
+/// The catalog and the backend report the same broadcast, in either order and repeatedly.
+- (void)testPushInTheOpenAppIsShownOncePerState {
+    self.users.listener.loaded = @[self.show.channelId];
+    [self.favorites reload];
+    [self loadCatalog];
+    LWNotificationResponder *responder = LWNotificationResponder.new;
+    responder.announcer = self.announcer;
+    UNNotificationPresentationOptions audible = UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList
+        | UNNotificationPresentationOptionSound;
+    [self report:LWChannelStatePreshow channel:self.show];
+    XCTAssertEqual([self push:LWChannelStatePreshow responder:responder], audible);
+    XCTAssertEqual([self push:LWChannelStatePreshow responder:responder], UNNotificationPresentationOptionNone);
+    XCTAssertEqual([self push:LWChannelStateLive responder:responder], audible);
+    [self report:LWChannelStateLive channel:self.show];
+    XCTAssertEqual([self push:LWChannelStateLive responder:responder], UNNotificationPresentationOptionNone);
+    XCTAssertEqual(self.center.requests.count, 0U);
+    [self report:LWChannelStateOffline channel:self.show];
+    XCTAssertEqual([self push:LWChannelStateLive responder:responder], audible);
+}
+
+/// Permission can be granted long after launch, and the registration must not wait for the next one.
+- (void)testAnsweredPermissionIsReported {
+    XCTestExpectation *answered = [self expectationWithDescription:@"Answer reported"];
+    self.announcer.didAnswerPermission = ^{ [answered fulfill]; };
+    [self.favorites reload];
+    [self.favorites toggleChannel:self.show];
+    [self waitForExpectations:@[answered] timeout:1];
 }
 
 /// Both callbacks of a cold launch can deliver the same response, in either order.

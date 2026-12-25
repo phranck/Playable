@@ -334,9 +334,11 @@
 
 /* Parse Push Notifications */
 "channel_state_title_live" = "New Live Stream";
-"channel_state_message_live" = "'%@' has started live stream.";
+"channel_state_message_live" = "“%@” is now live.";
 "channel_state_title_preshow" = "New Preshow";
-"channel_state_message_preshow" = "'%@' has started preshow.";
+"channel_state_message_preshow" = "“%@” has started preshow.";
+"channel_state_message_live_favorite" = "One of your favorites is now live.";
+"channel_state_message_preshow_favorite" = "One of your favorites has started its preshow.";
 
 /* Grid Section Header, singular */
 "%@ live stream" = "%@ live stream";
@@ -349,6 +351,39 @@
 
 /* Grid Section Header, plural */
 "%@ streams" = "%@ streams";
+
+/* Grid Section Header */
+"On Air Now" = "On Air Now";
+
+/* Grid Section Header */
+"Recently on Air" = "Recently on Air";
+
+/* Grid Section Header */
+"A While Ago" = "A While Ago";
+
+/* Grid Section Header */
+"Silent for over a Year" = "Silent for over a Year";
+
+/* Period of a grid section, after its title */
+"last 30 days" = "last 30 days";
+
+/* Period of a grid section, after its title */
+"30 days to 1 year" = "30 days to 1 year";
+
+/* Collapsible grid section, singular */
+"%@, %@ podcast" = "%@, %@ podcast";
+
+/* Collapsible grid section, plural */
+"%@, %@ podcasts" = "%@, %@ podcasts";
+
+/* Podcast details, day of the latest activity */
+"Last activity: %@" = "Last activity: %@";
+
+/* State of a grid section */
+"Expanded" = "Expanded";
+
+/* State of a grid section */
+"Collapsed" = "Collapsed";
 
 /* Search Field Placeholder */
 "Search podcasts" = "Search podcasts";
@@ -398,6 +433,15 @@
 /* AirPlay destination */
 "Playing here" = "Playing here";
 
+/* AirPlay without network access */
+"No access to the local network" = "No access to the local network";
+
+/* AirPlay without network access */
+"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers." = "AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.";
+
+/* AirPlay without network access */
+"Open System Settings" = "Open System Settings";
+
 /* Toolbar avatar */
 "Not signed in" = "Not signed in";
 
@@ -420,7 +464,7 @@
 "Launch at Login" = "Launch at Login";
 
 /* Application Presence Label */
-"Show Podlive in" = "Show Podlive in";
+"Show Playable in" = "Show Playable in";
 
 /* Application Presence Item */
 "Dock" = "Dock";
@@ -480,7 +524,7 @@
 "Tinted" = "Tinted";
 
 /* Prefs: Application Presence Description */
-"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar.";
+"Playable keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Playable keeps running either way. Without the Dock icon the window is opened from the menu bar.";
 
 /* Prefs: Appearance Description */
 "Auto follows what macOS is set to." = "Auto follows what macOS is set to.";
@@ -504,7 +548,7 @@
 "System" = "System";
 
 /* Prefs: Language Description */
-"Podlive speaks the new language the next time it is started." = "Podlive speaks the new language the next time it is started.";
+"Playable speaks the new language the next time it is started." = "Playable speaks the new language the next time it is started.";
 
 /* Preferences toolbar symbol */
 "Appearance settings" = "Appearance settings";
@@ -542,7 +586,7 @@
 "This is what you hear when a podcast you follow goes live." = "This is what you hear when a podcast you follow goes live.";
 
 /* Prefs: Live Announcement Description */
-"Podlive can tell you when any other podcast goes live, with a sound of its own." = "Podlive can tell you when any other podcast goes live, with a sound of its own.";
+"Playable can tell you when any other podcast goes live, with a sound of its own." = "Playable can tell you when any other podcast goes live, with a sound of its own.";
 
 /* Preferences toolbar symbol */
 "Audio settings" = "Audio settings";
@@ -559,7 +603,7 @@
 /* About panel: heading above the other projects */
 "Other Projects" = "Other Projects";
 
-/* About panel: heading above the third-party software Podlive ships */
+/* About panel: heading above the third-party software Playable ships */
 "Software by Others" = "Software by Others";
 
 /* About panel: heading above the bundled typeface */
@@ -573,3 +617,15 @@
 
 /* About panel: button that goes back from the acknowledgements */
 "Back" = "Back";
+
+/* Toolbar label and menu title, the order of the podcasts */
+"Sort By" = "Sort By";
+
+/* Sorts the podcasts */
+"Latest Activity" = "Latest Activity";
+
+/* Sorts the podcasts */
+"Alphabetical" = "Alphabetical";
+
+/* Sorts the podcasts */
+"Followers" = "Followers";

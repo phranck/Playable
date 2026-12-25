@@ -1,6 +1,6 @@
 #import "LWAccountLiveService.h"
 #import "LWBackendSwitch.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /**
  Finalize a prepared login on the main queue. A rejection discards the token without installing it.

@@ -1,5 +1,6 @@
 #import <XCTest/XCTest.h>
 #import "LWSettingsPreferences.h"
+#import "LWAppLanguage.h"
 #import "LWSettingsViewController.h"
 #import "LWAppearanceViewController.h"
 #import "LWLanguageViewController.h"
@@ -10,7 +11,7 @@
 #import "LWAudioSettingsViewController.h"
 #import "LWUserManager.h"
 #import "LWAccountSession.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 
 /// A detached catalog has no subscription or pending fetch.
 @interface LWChannelManager (SettingsTesting)
@@ -35,8 +36,6 @@
 @interface LWCatalogViewController (SettingsTesting)
 /// Open the settings sheet from a mounted navigation item.
 - (void)showSettings;
-/// Switch layout without replacing the other toolbar actions.
-- (void)toggleLayout;
 /// Open the account sheet from its navigation item.
 - (void)showAccount;
 /**
@@ -244,7 +243,6 @@ static const NSUInteger LWPreviewCount = 8;
                             @(LWSettingsLanguageSpanish): @"es", @(LWSettingsLanguageFrench): @"fr",
                             @(LWSettingsLanguageTurkish): @"tr"};
     XCTAssertEqual([table numberOfRowsInSection:0], (NSInteger)names.count);
-    XCTAssertTrue([page tableView:table titleForFooterInSection:0].length > 0);
     for (NSNumber *choice in @[@(LWSettingsLanguageGerman), @(LWSettingsLanguageEnglish), @(LWSettingsLanguageSpanish),
                                @(LWSettingsLanguageFrench), @(LWSettingsLanguageTurkish), @(LWSettingsLanguageSystem)]) {
         NSIndexPath *path = [NSIndexPath indexPathForRow:choice.integerValue inSection:0];
@@ -273,7 +271,9 @@ static const NSUInteger LWPreviewCount = 8;
  */
 - (void)collectControlsIn:(UIView *)view target:(UIViewController *)target into:(NSMutableArray<UIControl *> *)controls {
     if ([view isKindOfClass:UIControl.class] && [((UIControl *)view).allTargets containsObject:target]) {
-        [controls addObject:(UIControl *)view];
+        /// `LWAppIconTests` covers the icons, which iOS stores instead of these preferences.
+        NSArray *actions = [(UIControl *)view actionsForTarget:target forControlEvent:UIControlEventTouchUpInside];
+        if (![actions containsObject:@"selectIcon:"]) [controls addObject:(UIControl *)view];
         return;
     }
     NSArray *children = [view isKindOfClass:UIStackView.class] ? ((UIStackView *)view).arrangedSubviews : view.subviews;
@@ -420,8 +420,8 @@ static const NSUInteger LWPreviewCount = 8;
     XCTAssertEqual(audioRequests, 1U);
 }
 
-/// Each tab keeps its own gear and layout action. The sheet uses the catalog's preferences.
-- (void)testSettingsAndLayoutActionsShareAllThreeTabs {
+/// Each tab keeps its own gear. The sheet uses the catalog's preferences.
+- (void)testSettingsActionIsOnAllThreeTabs {
     /// A dark sheet distinguishes this suite from the default automatic appearance.
     self.preferences.interfaceStyle = UIUserInterfaceStyleDark;
     LWChannelManager *catalog = [[LWChannelManager alloc] initSingleton];
@@ -432,18 +432,17 @@ static const NSUInteger LWPreviewCount = 8;
     UITabBarController *tabs = root.catalogTabs;
     XCTAssertEqual(tabs.viewControllers.count, 3U);
     for (UINavigationController *stack in tabs.viewControllers) {
-        /// The first trailing action reflects the current layout. The other presents settings.
+        /// The last action presents settings. Only the Podcasts tab sorts, at the trailing edge.
         LWCatalogViewController *page = (LWCatalogViewController *)stack.topViewController;
         [page loadViewIfNeeded];
         NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
-        XCTAssertEqual(buttons.count, 2U);
-        XCTAssertEqual(buttons.firstObject.action, @selector(toggleLayout));
+        BOOL sorts = stack == tabs.viewControllers.firstObject;
+        XCTAssertEqual(buttons.count, sorts ? 2U : 1U);
+        XCTAssertEqual(buttons.firstObject.menu != nil, sorts);
         XCTAssertEqual(buttons.lastObject.target, page);
         XCTAssertEqual(buttons.lastObject.action, @selector(showSettings));
         XCTAssertNotNil(buttons.lastObject.image);
         XCTAssertTrue(buttons.lastObject.accessibilityLabel.length > 0);
-        [page toggleLayout];
-        XCTAssertEqualObjects(page.navigationItem.rightBarButtonItems, buttons);
     }
     [root showSettings];
     XCTAssertTrue([root.sheet isKindOfClass:UINavigationController.class]);
@@ -468,7 +467,7 @@ static const NSUInteger LWPreviewCount = 8;
         [page loadViewIfNeeded];
         /// UIKit places the last trailing item to the left of the gear.
         NSArray<UIBarButtonItem *> *buttons = page.navigationItem.rightBarButtonItems;
-        XCTAssertEqual(buttons.count, 3U);
+        XCTAssertEqual(buttons.count, stack == tabs.viewControllers.firstObject ? 3U : 2U);
         XCTAssertEqual(buttons.lastObject.target, page);
         XCTAssertEqual(buttons.lastObject.action, @selector(showAccount));
         XCTAssertNotNil(buttons.lastObject.image);
@@ -582,6 +581,81 @@ static const NSUInteger LWPreviewCount = 8;
     for (NSString *device in devices) {
         XCTAssertEqualObjects([NSBundle preferredLocalizationsFromArray:bundle.localizations forPreferences:@[device]].firstObject, devices[device]);
     }
+}
+
+/// Give the loaded bundle its launch language back for the other tests.
+- (void)restoreLanguageAfterTest {
+    NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
+    NSString *language = bundle.preferredLocalizations.firstObject;
+    [self addTeardownBlock:^{ [LWAppLanguage useLanguages:@[language] inBundle:bundle]; }];
+}
+
+/// Texts, plural forms and documents follow each choice within the same process.
+- (void)testLoadedBundleSwitchesLanguageWithoutRelaunch {
+    [self restoreLanguageAfterTest];
+    NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
+    NSDictionary<NSNumber *, NSArray<NSString *> *> *expected = @{
+        @(LWSettingsLanguageGerman): @[@"Sprache", @"0 Zuhörende", @"1 Zuhörende"],
+        @(LWSettingsLanguageEnglish): @[@"Language", @"0 listeners", @"1 listener"],
+        @(LWSettingsLanguageSpanish): @[@"Idioma", @"0 oyentes", @"1 oyente"],
+        @(LWSettingsLanguageFrench): @[@"Langue", @"0 auditeur", @"1 auditeur"],
+        @(LWSettingsLanguageTurkish): @[@"Dil", @"0 dinleyici", @"1 dinleyici"]
+    };
+    NSMutableSet *stories = NSMutableSet.new;
+    for (NSNumber *choice in expected) {
+        XCTestExpectation *change = [self expectationForNotification:LWSettingsLanguageDidChangeNotification object:self.preferences.defaults handler:nil];
+        self.preferences.language = choice.integerValue;
+        [self waitForExpectations:@[change] timeout:0];
+        [LWAppLanguage useLanguages:self.preferences.effectiveLanguages inBundle:bundle];
+        XCTAssertEqualObjects([bundle localizedStringForKey:@"Language" value:nil table:@"Settings"], expected[choice][0]);
+        NSString *format = [bundle localizedStringForKey:@"%ld listeners" value:nil table:nil];
+        for (long count = 0; count < 2; count++) {
+            NSString *text = [[NSString alloc] initWithFormat:format locale:LWAppLanguage.locale, count];
+            XCTAssertEqualObjects(text, expected[choice][count + 1]);
+        }
+        NSURL *story = [bundle URLForResource:@"AboutStory" withExtension:@"md"];
+        XCTAssertNotNil(story);
+        if (story) [stories addObject:[NSString stringWithContentsOfURL:story encoding:NSUTF8StringEncoding error:nil]];
+    }
+    XCTAssertEqual(stories.count, expected.count);
+    /// System follows the device list, which every process inherits from the global domain.
+    self.preferences.language = LWSettingsLanguageSystem;
+    XCTAssertTrue(self.preferences.effectiveLanguages.count > 0);
+}
+
+/// Open pages change their text but keep the tab, query and filter. The replaced pages are released.
+- (void)testReloadKeepsTabQueryAndFilter {
+    [self restoreLanguageAfterTest];
+    NSBundle *bundle = [NSBundle bundleForClass:LWSettingsPreferences.class];
+    __weak LWCatalogViewController *replaced = nil;
+    UITabBarController *tabs = nil;
+    @autoreleasepool {
+        [LWAppLanguage useLanguages:@[@"en"] inBundle:bundle];
+        LWCatalogViewController *root = [[LWCatalogViewController alloc] initWithCatalog:[[LWChannelManager alloc] initSingleton]
+            userManager:[[LWSettingsUsers alloc] initSingleton] defaults:self.preferences.defaults
+            refresh:^{ XCTFail(@"A language change must not refresh the catalog"); }];
+        replaced = root;
+        tabs = root.catalogTabs;
+        for (UINavigationController *stack in tabs.viewControllers) [stack.topViewController loadViewIfNeeded];
+        LWCatalogViewController *search = (LWCatalogViewController *)((UINavigationController *)tabs.viewControllers[2]).topViewController;
+        ((UITextField *)[search valueForKey:@"searchField"]).text = @"radio";
+        ((UISegmentedControl *)[root valueForKey:@"filter"]).selectedSegmentIndex = 0;
+        tabs.selectedIndex = 2;
+        XCTAssertEqualObjects(root.navigationItem.rightBarButtonItems.lastObject.accessibilityLabel, @"Settings");
+        [LWAppLanguage useLanguages:@[@"es"] inBundle:bundle];
+        [LWCatalogViewController reloadLanguageInTabs:tabs];
+    }
+    XCTAssertNil(replaced);
+    XCTAssertEqual(tabs.selectedIndex, 2U);
+    XCTAssertEqual(tabs.viewControllers.count, 3U);
+    for (UINavigationController *stack in tabs.viewControllers) {
+        XCTAssertEqualObjects(stack.topViewController.navigationItem.rightBarButtonItems.lastObject.accessibilityLabel, @"Ajustes");
+    }
+    UIViewController *first = ((UINavigationController *)tabs.viewControllers[0]).topViewController;
+    UIViewController *search = ((UINavigationController *)tabs.viewControllers[2]).topViewController;
+    XCTAssertEqual(tabs.delegate, (id)first);
+    XCTAssertEqual(((UISegmentedControl *)[first valueForKey:@"filter"]).selectedSegmentIndex, 0);
+    XCTAssertEqualObjects(((UITextField *)[search valueForKey:@"searchField"]).text, @"radio");
 }
 
 /// Compare the built tables because a missing translation would silently show English.

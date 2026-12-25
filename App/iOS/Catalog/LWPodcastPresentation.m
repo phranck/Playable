@@ -1,16 +1,5 @@
 #import "LWPodcastPresentation.h"
-
-/**
- Normalizes optional Parse fields before passing them to UIKit.
- @param value A string, missing field or null marker.
- @returns Text without surrounding whitespace, or `nil` for absent content.
- */
-static NSString *LWMetadata(id value) {
-    if (![value isKindOfClass:NSString.class]) return nil;
-    /// A blank field must not leave an empty row in the details.
-    NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    return text.length ? text : nil;
-}
+#import "LWAppLanguage.h"
 
 /**
  Limits external navigation to web destinations with a host and no embedded credentials.
@@ -28,15 +17,11 @@ static void LWAppendLink(NSMutableArray<UIAction *> *links, NSURL *url, NSString
 
 @implementation LWChannel (PodcastPresentation)
 
-- (NSString *)podcastTitle { return LWMetadata(self.name) ?: self.channelId; }
-- (NSString *)podcastCreator { return LWMetadata(self.creator); }
-- (NSString *)podcastSummary { return LWMetadata(self.channelDescription); }
-
 - (NSString *)audienceText {
     if (self.isLive) {
-        return [NSString localizedStringWithFormat:NSLocalizedString(@"%ld listeners", @"Current audience"), (long)self.listenerCount];
+        return [[NSString alloc] initWithFormat:NSLocalizedString(@"%ld listeners", @"Current audience") locale:LWAppLanguage.locale, (long)self.listenerCount];
     }
-    return [NSString localizedStringWithFormat:NSLocalizedString(@"%ld followers", @"Podcast followers"), (long)self.followerCount];
+    return [[NSString alloc] initWithFormat:NSLocalizedString(@"%ld followers", @"Podcast followers") locale:LWAppLanguage.locale, (long)self.followerCount];
 }
 
 - (NSString *)badgeText {
@@ -56,7 +41,7 @@ static void LWAppendLink(NSMutableArray<UIAction *> *links, NSURL *url, NSString
     /// Only actual destinations occupy space in the group.
     NSMutableArray<UIAction *> *links = NSMutableArray.new;
     LWAppendLink(links, self.websiteURL, NSLocalizedString(@"Website", @"Podcast link"), @"safari");
-    if (LWMetadata(self.twitterUsername)) {
+    if ([LWChannel podcastTextFromValue:self.twitterUsername]) {
         LWAppendLink(links, self.twitterURL, NSLocalizedString(@"Twitter", @"Podcast link"), @"at");
     }
     LWAppendLink(links, self.chatURL, NSLocalizedString(@"Chat", @"Podcast link"), @"bubble.left");

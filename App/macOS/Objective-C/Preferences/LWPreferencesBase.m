@@ -85,7 +85,7 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
 // MARK: - Settings Controls
 
 + (NSTextField *)settingsLabelWithString:(NSString *)labelText {
-    let label = NSTextField.podliveLabel;
+    let label = NSTextField.playableLabel;
     label.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
     label.alignment = NSTextAlignmentRight;
     label.maximumNumberOfLines = 0;
@@ -99,7 +99,7 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
 }
 
 + (NSTextField *)settingsDescriptionWithString:(NSString *)descriptionText {
-    let description = NSTextField.podliveLabel;
+    let description = NSTextField.playableLabel;
     description.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     description.textColor = NSColor.secondaryLabelColor;
     description.alignment = NSTextAlignmentLeft;

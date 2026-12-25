@@ -31,7 +31,7 @@ static const CGFloat LWThumbSize = 16;
 static const CGFloat LWCornerRadius = 6;
 /// The light rim adds the same share of white as the Mac badge.
 static const CGFloat LWRimWhite = 0.4;
-/// Podlive subscription blue from `NSColor+Podlive.m`.
+/// Playable subscription blue from `NSColor+Playable.m`.
 static const NSUInteger LWFavoriteBlue = 0x007fcf;
 
 /**
@@ -86,6 +86,8 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 
 + (UIColor *)favoriteColor { return LWFill(LWFavoriteBlue); }
 
++ (UIColor *)fillForState:(LWChannelState)state dark:(BOOL)dark { return LWStateFill(state, dark); }
+
 /** Creates the reusable layers once.
  @param frame Initial bounds supplied by the containing view.
  @returns An unmarked cover.
@@ -127,10 +129,18 @@ static UIColor *LWStateFill(LWChannelState state, BOOL dark) {
 + (void)configureThumb:(UIButton *)button favorite:(BOOL)favorite {
     /// A configuration update keeps the button and VoiceOver focus in place.
     UIButtonConfiguration *config = button.configuration;
-    config.image = [UIImage systemImageNamed:favorite ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
+    config.image = [self thumbForFavorite:favorite];
     button.symbolAnimationEnabled = LWMotionForView(button) == LWViewMotionMove;
     button.configuration = config;
-    button.accessibilityLabel = favorite ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
+    button.accessibilityLabel = [self actionTitleForFavorite:favorite];
+}
+
++ (UIImage *)thumbForFavorite:(BOOL)favorite {
+    return [UIImage systemImageNamed:favorite ? @"hand.thumbsup.fill" : @"hand.thumbsup"];
+}
+
++ (NSString *)actionTitleForFavorite:(BOOL)favorite {
+    return favorite ? NSLocalizedString(@"Unfollow Podcast", @"Remove a favorite") : NSLocalizedString(@"Follow Podcast", @"Add a favorite");
 }
 
 /**

@@ -5,7 +5,7 @@
 
 #import "LWContentUnavailableView.h"
 
-#import "NSFont+Podlive.h"
+#import "NSFont+Playable.h"
 #import "NSTextField+Tools.h"
 
 // What stands here is read at a glance or not at all, so the three parts take the three colours the
@@ -108,8 +108,8 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
     self.symbolView = symbolView;
     [self addSubview:symbolView];
 
-    let titleLabel = LWPlainLabel.podliveLabel;
-    titleLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:metrics.titleFontSize];
+    let titleLabel = LWPlainLabel.playableLabel;
+    titleLabel.font = [NSFont fontWithName:NSFont.playableMediumFontName size:metrics.titleFontSize];
     titleLabel.textColor = NSColor.labelColor;
     titleLabel.alignment = NSTextAlignmentCenter;
     titleLabel.stringValue = title;
@@ -135,8 +135,8 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
 
     // Wrapped at a width of its own rather than at whatever room it is given, because a sentence run
     // across a whole window is a sentence nobody reads to the end of.
-    let messageLabel = LWPlainLabel.podliveLabel;
-    messageLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:metrics.messageFontSize];
+    let messageLabel = LWPlainLabel.playableLabel;
+    messageLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:metrics.messageFontSize];
     messageLabel.textColor = NSColor.secondaryLabelColor;
     messageLabel.alignment = NSTextAlignmentCenter;
     messageLabel.stringValue = message;

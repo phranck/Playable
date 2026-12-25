@@ -4,15 +4,14 @@
 //
 
 #import "LWPlayerAirPlayPopoverController.h"
-#import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
 #import "LWPlayerVolumeSlider.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <sys/sysctl.h>
 
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
 
 static const CGFloat kContentWidth = 340.0;
 static const CGFloat kContentPadding = 6.0;
@@ -50,11 +49,15 @@ static const CGFloat kRowToggleSize = 18.0;
 static const CGFloat kSpinnerSize = 16.0;
 static const CGFloat kStatusCenterInset = 20.0;
 
+/// The notice under the list: the gap between its lines, and the room above and below them.
+static const CGFloat kNoticeSpacing = 8.0;
+static const CGFloat kNoticePadding = 10.0;
+
 /// How far the hover mark is inset from the row, and how round it is.
 static const CGFloat kHoverInset = 3.0;
 static const CGFloat kHoverCornerRadius = 9.0;
 
-static NSString *const kGroupVolumeRequestKey = @"<Podlive group volume>";
+static NSString *const kGroupVolumeRequestKey = @"<Playable group volume>";
 
 typedef NS_ENUM(NSInteger, LWAirPlayRow) {
     /// Always first, and always there, because the audio has to be somewhere.
@@ -182,7 +185,6 @@ static const NSInteger kFirstReceiverRow = 1;
 
 
 @interface LWPlayerAirPlayPopoverController () <NSTableViewDataSource, NSTableViewDelegate>
-@property (nonatomic, strong) LWAirPlayBrowser *browser;
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) LWAirPlayTableView *tableView;
 @property (nonatomic, strong) LWAirPlayTableView *macTableView;
@@ -191,8 +193,14 @@ static const NSInteger kFirstReceiverRow = 1;
 @property (nonatomic, strong) NSView *groupFooter;
 @property (nonatomic, strong) NSView *footerHost;
 @property (nonatomic, strong) NSLayoutConstraint *footerHeight;
+/// Says that the local network is withheld. Hidden otherwise.
+@property (nonatomic, strong) NSStackView *accessNotice;
+@property (nonatomic, strong) NSButton *settingsButton;
+/// End the popover below the list or below the notice. Only one of them is active.
+@property (nonatomic, strong) NSLayoutConstraint *listBottom;
+@property (nonatomic, strong) NSLayoutConstraint *noticeBottom;
 
-/// What the browser has found, sorted by name. The Mac is not in here; it is row zero.
+/// What the search has found, sorted by name. The Mac is not in here; it is row zero.
 @property (nonatomic, strong) NSArray<LWAirPlayReceiver *> *receivers;
 @property (nonatomic, assign) BOOL changePending;
 @property (nonatomic, copy, nullable) NSString *pendingReceiverIdentifier;
@@ -231,32 +239,16 @@ static const NSInteger kFirstReceiverRow = 1;
     self.view.translatesAutoresizingMaskIntoConstraints = NO;
 
     [self setupList];
+    [self setupAccessNotice];
     [self setupConstraints];
+    [self updateAccessNotice];
 }
 
 - (void)viewWillAppear {
     [super viewWillAppear];
 
-    // A browse costs a socket and a thread, so it runs whilst somebody is looking and not otherwise.
-    if (!self.browser) {
-        _browser = LWAirPlayBrowser.new;
-
-        @weakify(self);
-        _browser.receiversChangedHandler = ^(NSArray<LWAirPlayReceiver *> *receivers) {
-            @strongify(self);
-            [self adoptReceivers:receivers];
-        };
-    }
-
-    [self.browser start];
     [self reloadRows];
     [self updateListHeight];
-}
-
-- (void)viewDidDisappear {
-    [super viewDidDisappear];
-
-    [self.browser stop];
 }
 
 - (void)viewDidAppear {
@@ -407,6 +399,11 @@ static const NSInteger kFirstReceiverRow = 1;
                onSlider:self.visibleGroupSlider label:self.visibleGroupVolumeLabel];
 }
 
+- (void)setAccessDenied:(BOOL)accessDenied {
+    _accessDenied = accessDenied;
+    if (self.isViewLoaded) [self updateAccessNotice];
+}
+
 - (void)reloadRows {
     [self.visibleSpeakerSliders removeAllObjects];
     [self.visibleSpeakerVolumeLabels removeAllObjects];
@@ -484,8 +481,57 @@ static const NSInteger kFirstReceiverRow = 1;
         [_scrollView.topAnchor constraintEqualToAnchor:_macHeader.bottomAnchor],
         [_scrollView.leftAnchor constraintEqualToAnchor:self.view.leftAnchor constant:kContentPadding],
         [_scrollView.rightAnchor constraintEqualToAnchor:self.view.rightAnchor constant:-kContentPadding],
-        [_scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-kContentPadding],
     ]];
+}
+
+/// Builds the notice in the type and the text column of the rows above it.
+- (void)setupAccessNotice {
+    let textInset = kRowInset + kRowSymbolWidth + kRowSpacing + kContentPadding;
+    let trailingInset = kRowInset + kContentPadding;
+    let textWidth = kContentWidth + 2 * kContentPadding - textInset - trailingInset;
+
+    let title = [NSTextField wrappingLabelWithString:NSLocalizedString(@"No access to the local network", @"AirPlay without network access")];
+    title.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
+    title.textColor = NSColor.labelColor;
+
+    let message = [NSTextField wrappingLabelWithString:
+                   NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.",
+                                     @"AirPlay without network access")];
+    message.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowSubtitleFontSize]
+                ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
+    message.textColor = NSColor.secondaryLabelColor;
+
+    for (NSTextField *label in @[title, message]) {
+        label.selectable = NO;
+        label.preferredMaxLayoutWidth = textWidth;
+    }
+
+    _settingsButton = [NSButton buttonWithTitle:NSLocalizedString(@"Open System Settings", @"AirPlay without network access")
+                                         target:self action:@selector(settingsClicked:)];
+
+    _accessNotice = [NSStackView stackViewWithViews:@[title, message, _settingsButton]];
+    _accessNotice.translatesAutoresizingMaskIntoConstraints = NO;
+    _accessNotice.orientation = NSUserInterfaceLayoutOrientationVertical;
+    _accessNotice.alignment = NSLayoutAttributeLeading;
+    _accessNotice.spacing = kNoticeSpacing;
+    [self.view addSubview:_accessNotice];
+
+    _listBottom = [_scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-kContentPadding];
+    _noticeBottom = [_accessNotice.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor
+                                                              constant:-(kNoticePadding + kContentPadding)];
+    [NSLayoutConstraint activateConstraints:@[
+        [_accessNotice.topAnchor constraintEqualToAnchor:_scrollView.bottomAnchor constant:kNoticePadding],
+        [_accessNotice.leftAnchor constraintEqualToAnchor:self.view.leftAnchor constant:textInset],
+        [_accessNotice.widthAnchor constraintEqualToConstant:textWidth],
+    ]];
+}
+
+/// Makes room for the notice only while it has something to say.
+- (void)updateAccessNotice {
+    self.accessNotice.hidden = !self.accessDenied;
+    self.listBottom.active = NO;
+    self.noticeBottom.active = NO;
+    (self.accessDenied ? self.noticeBottom : self.listBottom).active = YES;
 }
 
 - (LWAirPlayTableView *)newDestinationTable {
@@ -579,7 +625,7 @@ static const NSInteger kFirstReceiverRow = 1;
     let label = [NSTextField labelWithString:name];
     label.translatesAutoresizingMaskIntoConstraints = NO;
     label.lineBreakMode = NSLineBreakByTruncatingTail;
-    label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
+    label.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
     label.textColor = (receiver || chosen) ? NSColor.labelColor : NSColor.secondaryLabelColor;
     [cell addSubview:label];
 
@@ -591,7 +637,7 @@ static const NSInteger kFirstReceiverRow = 1;
         subtitle = [NSTextField labelWithString:product];
         subtitle.translatesAutoresizingMaskIntoConstraints = NO;
         subtitle.lineBreakMode = NSLineBreakByTruncatingTail;
-        subtitle.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+        subtitle.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowSubtitleFontSize]
                         ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
         subtitle.textColor = NSColor.secondaryLabelColor;
         subtitle.alphaValue = kRowSubtitleOpacity;
@@ -711,7 +757,7 @@ static const NSInteger kFirstReceiverRow = 1;
     let row = NSView.new;
     let title = [NSTextField labelWithString:NSLocalizedString(@"Group volume", @"AirPlay volume")];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+    title.font = [NSFont fontWithName:NSFont.playableRegularFontName size:kRowSubtitleFontSize]
               ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
     title.textColor = NSColor.secondaryLabelColor;
 
@@ -847,6 +893,10 @@ static const NSInteger kFirstReceiverRow = 1;
 
 // MARK: - Actions
 
+- (void)settingsClicked:(NSButton *)sender {
+    if (self.settingsHandler) self.settingsHandler();
+}
+
 - (void)rowClicked:(NSTableView *)sender {
     let clickedRow = sender.clickedRow;
     if (self.changePending || clickedRow < 0) return;
@@ -973,7 +1023,7 @@ static const NSInteger kFirstReceiverRow = 1;
 /// What the row says under the name: the product, such as "Sonos One".
 - (nullable NSString *)productNameForRow:(NSInteger)row {
     let receiver = [self receiverForRow:row];
-    return receiver ? [receiver productNameFromResolvedNames:self.browser.productNames]
+    return receiver ? [receiver productNameFromResolvedNames:self.productNames]
                     : [LWAirPlayReceiver productNameForManufacturer:@"" model:[self.class modelIdentifierOfThisMac]];
 }
 

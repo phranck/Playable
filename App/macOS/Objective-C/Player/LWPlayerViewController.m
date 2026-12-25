@@ -16,10 +16,10 @@
 #import "LWAirPlayOutput.h"
 #import "LWChannel.h"
 
-#import "NSAppearance+Podlive.h"
-#import "NSSlider+Podlive.h"
+#import "NSAppearance+Playable.h"
+#import "NSSlider+Playable.h"
 #import "NSString+Tools.h"
-#import "NSUserDefaults+Podlive.h"
+#import "NSUserDefaults+Playable.h"
 
 
 @interface LWPlayerViewController () <LWPlayerDelegate>

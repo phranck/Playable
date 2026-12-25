@@ -1,2 +1,5 @@
-/* The reason macOS gives when it asks whether Podlive may reach devices on the local network. */
-"NSLocalNetworkUsageDescription" = "Podlive sucht in Deinem Netzwerk nach AirPlay-Lautsprechern, damit Du einen Podcast dorthin schicken kannst.";
+/* The reason macOS gives when it asks whether Playable may reach devices on the local network. */
+"NSLocalNetworkUsageDescription" = "Playable sucht in Deinem Netzwerk nach AirPlay-Lautsprechern, damit Du einen Podcast dorthin schicken kannst.";
+
+/* The app never asks for the location. The App Store wants a reason because the Parse SDK contains code that could. */
+"NSLocationUsageDescription" = "Playable verwendet Deinen Standort nicht.";

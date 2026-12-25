@@ -22,8 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^imageChanged)(UIImage *_Nullable image);
 
 /**
- Resolves the shared grid and list size from the larger of their two rendered edges.
- @param edge Largest intended cover edge in points. Pass the detail edge for a detail image.
+ Resolves the decoded size from the rendered edge.
+ @param edge Intended cover edge in points. Pass the detail edge for a detail image.
  @param scale Current display scale. An unspecified scale uses one pixel per point.
  @returns A positive whole pixel count with a bounded upper limit.
  */

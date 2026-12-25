@@ -5,27 +5,30 @@
 
 @import Carbon;
 
-#import "NSView+Podlive.h"
+#import "NSView+Playable.h"
 #import "LWChannelGridItemDetailView.h"
 #import "LWChannelGridItem.h"
 #import "LWChannel.h"
+#import "LWChannel+PodcastText.h"
 #import "LWChannelGridFlowLayout.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
-#import "NSFont+Podlive.h"
-#import "NSImage+Podlive.h"
+#import "NSColor+Playable.h"
+#import "NSFont+Playable.h"
+#import "NSImage+Playable.h"
 #import "NSImage+Tools.h"
-#import "NSImageView+Podlive.h"
+#import "NSImageView+Playable.h"
 #import "NSTextField+Tools.h"
 
 
 static const CGFloat kLWChannelGridItemArrowHeight = 11.0;
 static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
+static const CGFloat kLWDetailIconEdgeLength = 24.0;
 
 
 
 @interface LWChannelGridItemDetailView ()
+@property (nullable, nonatomic, weak) LWChannel *shownLeader;
 @property (nonatomic, strong) NSView *contentClip;
 @property (nonatomic, strong) NSView *container;
 @property (nonatomic, readonly) NSEdgeInsets containerEdgeInset;
@@ -39,6 +42,9 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 @property (nonatomic, strong) NSButton *websiteButton;
 @property (nonatomic, strong) NSButton *twitterButton;
 @property (nonatomic, strong) NSButton *chatButton;
+@property (nullable, nonatomic, copy) NSString *shownActivityDay;
+@property (nullable, nonatomic, strong) NSImageView *lastActivityIcon;
+@property (nullable, nonatomic, strong) NSTextField *lastActivity;
 @property (nonatomic, readonly) CGFloat imageEdgeLength;
 @end
 
@@ -69,7 +75,14 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
     // LWChannelGridViewController binds this view to the layout every time it hands one out, and the
     // binding keeps the layout observing a view that is on its way back into the reuse pool.
     [self unbind:LWSelectedItemFrameKeyPath];
+    [self removeContents];
 
+    self.delegate = nil;
+    self.selectedItemFrame = NSZeroRect;
+}
+
+/// Takes out everything `setupUI` builds, so it can be built for another podcast or another text.
+- (void)removeContents {
     [self.coverart removeFromSuperview];
     self.coverart = nil;
 
@@ -91,14 +104,17 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
     [self.chatButton removeFromSuperview];
     self.chatButton = nil;
 
+    [self.lastActivityIcon removeFromSuperview];
+    self.lastActivityIcon = nil;
+
+    [self.lastActivity removeFromSuperview];
+    self.lastActivity = nil;
+
     [self.container removeFromSuperview];
     self.container = nil;
 
     [self.contentClip removeFromSuperview];
     self.contentClip = nil;
-
-    self.delegate = nil;
-    self.selectedItemFrame = NSZeroRect;
 }
 
 - (void)setupUI {
@@ -123,7 +139,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
     [self.contentClip addSubview:self.container];
 
 
-    self.coverart = NSImageView.podliveRoundedImageView;
+    self.coverart = NSImageView.playableRoundedImageView;
     [self.container addSubview:self.coverart];
 
     [self.coverart setCoverOfChannel:self.channel
@@ -133,7 +149,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
 
     let title = [self defaultTextField];
-    title.font = [NSFont fontWithName:NSFont.podliveBoldFontName size:26.0];
+    title.font = [NSFont fontWithName:NSFont.playableBoldFontName size:26.0];
     title.textColor = NSColor.labelColor;
     title.stringValue = self.channel.name;
     title.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -144,7 +160,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
     if (self.channel.creator && ![self.channel.creator isEqual:[NSNull null]]) {
         let author = [self defaultTextField];
-        author.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
+        author.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
         author.textColor = NSColor.disabledControlTextColor;
         author.stringValue = [self.channel.creator copy];
         author.cell.wraps = YES;
@@ -157,7 +173,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
     if (self.channel.channelDescription) {
         let channelDescriptionLabel = [self defaultTextField];
-        channelDescriptionLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
+        channelDescriptionLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:16.0];
         channelDescriptionLabel.textColor = NSColor.labelColor;
         channelDescriptionLabel.stringValue = [self.channel.channelDescription copy];
         channelDescriptionLabel.usesSingleLineMode = NO;
@@ -198,6 +214,27 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
         };
         self.chatButton = chatButton;
         [self.container addSubview:self.chatButton];
+    }
+
+
+    self.shownActivityDay = [self.channel lastActivityDayWithLocale:NSLocale.currentLocale];
+    if (self.shownActivityDay) {
+        let lastActivityIcon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"clock" accessibilityDescription:nil]];
+        lastActivityIcon.translatesAutoresizingMaskIntoConstraints = NO;
+        lastActivityIcon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:18.0 weight:NSFontWeightRegular];
+        lastActivityIcon.contentTintColor = NSColor.labelColor;
+        // The text beside it already says everything.
+        lastActivityIcon.accessibilityElement = NO;
+        self.lastActivityIcon = lastActivityIcon;
+        [self.container addSubview:self.lastActivityIcon];
+
+        let lastActivity = [self defaultTextField];
+        lastActivity.font = [NSFont fontWithName:NSFont.playableRegularFontName size:13.0];
+        lastActivity.textColor = NSColor.labelColor;
+        lastActivity.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Last activity: %@", @"Podcast details, day of the latest activity"), self.shownActivityDay];
+        lastActivity.lineBreakMode = NSLineBreakByTruncatingTail;
+        self.lastActivity = lastActivity;
+        [self.container addSubview:self.lastActivity];
     }
 }
 
@@ -283,6 +320,21 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
             [self.chatButton.bottomAnchor constraintEqualToAnchor:self.coverart.bottomAnchor],
             [self.chatButton.topAnchor constraintGreaterThanOrEqualToAnchor:bottomAnchor]
         ]];
+        rightAnchor = self.chatButton.rightAnchor;
+    }
+
+    // The last entry of the same row, which leaves the fixed height as it is.
+    if (self.lastActivity) {
+        [constraints addObjectsFromArray:@[
+            [self.lastActivityIcon.leftAnchor constraintEqualToAnchor:rightAnchor constant:kOuterEdgeMargin],
+            [self.lastActivityIcon.bottomAnchor constraintEqualToAnchor:self.coverart.bottomAnchor],
+            [self.lastActivityIcon.topAnchor constraintGreaterThanOrEqualToAnchor:bottomAnchor],
+            [self.lastActivityIcon.widthAnchor constraintEqualToConstant:kLWDetailIconEdgeLength],
+            [self.lastActivityIcon.heightAnchor constraintEqualToConstant:kLWDetailIconEdgeLength],
+            [self.lastActivity.leftAnchor constraintEqualToAnchor:self.lastActivityIcon.rightAnchor constant:kInnerEdgeMargin],
+            [self.lastActivity.centerYAnchor constraintEqualToAnchor:self.lastActivityIcon.centerYAnchor],
+            [self.lastActivity.rightAnchor constraintLessThanOrEqualToAnchor:self.lastActivity.superview.rightAnchor constant:-self.containerEdgeInset.right],
+        ]];
     }
 
     [NSLayoutConstraint activateConstraints:constraints];
@@ -315,7 +367,10 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 
 - (void)setChannel:(LWChannel *)channel {
     _channel = channel;
+    self.shownLeader = channel.leader;
 
+    // An open panel is written again when another registration of its podcast takes the lead.
+    [self removeContents];
     [self setupUI];
     [self setupConstraints];
     [self setNeedsDisplay:YES];
@@ -324,7 +379,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let textField = NSTextField.podliveLabel;
+    let textField = NSTextField.playableLabel;
     textField.textColor  = NSColor.textColor;
     textField.selectable = YES;
 
@@ -334,7 +389,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
 - (NSButton *)defaultButtonWithImageName:(NSString *)imageName {
     var _image = [NSImage imageNamed:imageName];
     _image = [_image imageTintedWithColor:NSColor.labelColor];
-    _image.size = NSMakeSize(24.0, 24.0);
+    _image.size = NSMakeSize(kLWDetailIconEdgeLength, kLWDetailIconEdgeLength);
 
     let _button = [NSButton buttonWithImage:_image actionHandler:nil];
     _button.translatesAutoresizingMaskIntoConstraints = NO;

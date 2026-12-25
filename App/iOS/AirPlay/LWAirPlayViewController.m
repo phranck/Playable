@@ -1,4 +1,5 @@
 #import "LWAirPlayViewController.h"
+#import "LWAppLanguage.h"
 #import "LWAirPlayDestination.h"
 #import "LWAirPlayReceiver.h"
 #import "LWArtworkView.h"
@@ -212,7 +213,7 @@ static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
 }
 
 - (void)refreshPodcast {
-    LWChannel *channel = self.player.currentChannel;
+    LWChannel *channel = self.player.currentPodcast;
     if (!channel) return;
     BOOL changed = ![self.identifier isEqual:channel.channelId];
     if (changed || self.cover.revision != self.player.artworkRevision) {
@@ -594,7 +595,7 @@ static UISlider *LWVolumeSlider(id target, SEL action, SEL ended) {
         case LWAirPlayFailureRemoval:    message = receivers.firstObject.removalFailureMessage; break;
         case LWAirPlayFailureLost: {
             /// Only a loss can affect several speakers at once.
-            NSString *names = [NSListFormatter localizedStringByJoiningStrings:[receivers valueForKey:@"name"]];
+            NSString *names = [LWAppLanguage listOfNames:[receivers valueForKey:@"name"]];
             message = [NSString localizedStringWithFormat:LWAirPlayText(@"The connection to %@ was lost.", @"A connected speaker went away"), names];
             break;
         }

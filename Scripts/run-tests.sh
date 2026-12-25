@@ -3,7 +3,7 @@
 #  run-tests.sh
 #  Runs the unit tests.
 #
-#  XCTest loads the tests into a copy of Podlive that runs the AppKit event
+#  XCTest loads the tests into a copy of Playable that runs the AppKit event
 #  loop without the application delegate. Its bundle ID gives it a separate
 #  sandbox for preferences, caches and any local Parse data.
 #
@@ -25,7 +25,7 @@ set -euo pipefail
 # Return its status even when the filter finds no matching line.
 run_xcodebuild() {
     xcodebuild "$@" 2>&1 |
-        grep -E "error:|warning: .*PodliveTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
+        grep -E "error:|warning: .*PlayableMacTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
         return "${PIPESTATUS[0]}"
 }
 
@@ -43,18 +43,18 @@ derived=".build/tests"
 
 # Both actions must use the same local Mac and test products.
 destination='platform=macOS,arch=arm64'
-# Xcode appends the target name so the app and test bundle have distinct IDs.
-bundle_prefix=work.layered.tests
+# The notification extension adds its own name to this ID, and the test bundle has another one.
+host_id=work.layered.tests.PlayableMac
 
 # Keep the sandbox and leave out push, network access and backend credentials.
 build_arguments=(
     build-for-testing
-    -project App/Podlive.xcodeproj
-    -scheme Podlive
+    -project App/Playable.xcodeproj
+    -scheme PlayableMac
     -destination "$destination"
     -derivedDataPath "$derived"
     -skipPackageUpdates -disableAutomaticPackageResolution
-    "PRODUCT_BUNDLE_IDENTIFIER=$bundle_prefix.\$(TARGET_NAME:rfc1034identifier)"
+    "PLAYABLE_IDENTIFIER=$host_id"
     CODE_SIGN_ENTITLEMENTS=
     ENABLE_APP_SANDBOX=YES
     EXCLUDED_SOURCE_FILE_NAMES=Parse.plist
@@ -65,13 +65,12 @@ run_xcodebuild "${build_arguments[@]}"
 
 # Select only the plan for the active SDK, even if older builds are present.
 products="$derived/Build/Products"
-plan="$products/Podlive_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
+plan="$products/PlayableMac_macosx$(xcrun --sdk macosx --show-sdk-version)-arm64.xctestrun"
 # The Debug entry point skips the application delegate under XCTest.
-host_path=Debug/Podlive.app
-host_id="$bundle_prefix.Podlive"
-if [[ $(plutil -extract PodliveTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
-      $(plutil -extract PodliveTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
-    echo "The test plan does not select the isolated Podlive host." >&2
+host_path=Debug/Playable.app
+if [[ $(plutil -extract PlayableMacTests.TestHostBundleIdentifier raw "$plan") != "$host_id" ||
+      $(plutil -extract PlayableMacTests.TestHostPath raw "$plan") != "__TESTROOT__/$host_path" ]]; then
+    echo "The test plan does not select the isolated Playable host." >&2
     exit 1
 fi
 
@@ -100,7 +99,7 @@ arguments=(
 )
 
 if [ $# -gt 0 ]; then
-    arguments+=(-only-testing:"PodliveTests/$1")
+    arguments+=(-only-testing:"PlayableMacTests/$1")
 fi
 
 run_xcodebuild "${arguments[@]}"

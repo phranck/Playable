@@ -8,7 +8,7 @@
 import Synchronization
 import XCTest
 
-@testable import Podlive
+@testable import PlayableMac
 
 /**
  What `FeedCover` finds in the head of a feed.

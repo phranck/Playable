@@ -8,7 +8,7 @@
 #import "LWPlaybackSession_Private.h"
 #import "LWPlaybackAudioSession.h"
 #import "LWUserManager.h"
-#import "PFUser+Podlive.h"
+#import "PFUser+Playable.h"
 @import CarPlay;
 
 #if DEBUG
@@ -662,6 +662,30 @@ static const CGFloat LWCarPlayOtherScale = 2;
     [self tap:old];
     XCTAssertNil(self.player.currentChannel);
     XCTAssertEqual(self.display.completions, 1U);
+}
+
+/// One row stands for all registrations, plays the one on air and counts as a favorite through any of them.
+- (void)testPodcastWithTwoRegistrationsHasOneRowAndPlaysTheBroadcast {
+    PFObject *(^talk)(NSString *, NSString *, LWChannelState, NSInteger) = ^(NSString *identifier, NSString *name, LWChannelState state, NSInteger followers) {
+        PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
+            LWChannelFieldName: name, LWChannelFieldIsEnabled: @YES, LWChannelFieldFollowerCount: @(followers),
+            LWChannelFieldState: [LWChannel stateStringForChannelState:state], LWChannelFieldStreamUrl: LWDirectAddress
+        }];
+        object.objectId = identifier;
+        return object;
+    };
+    self.phone.users.currentUser[kChannelsKeyPath] = @[@"small"];
+    [self.phone.favorites reload];
+    [self.phone.catalog takeFetchedObjects:@[talk(@"large", @"Evening Talk", LWChannelStateOffline, 40),
+                                             talk(@"small", @"Evening Talk Live", LWChannelStateLive, 2)] error:nil];
+    XCTAssertEqual(self.display.live.count, 1U);
+    XCTAssertEqual(self.display.favorites.count, 1U);
+    XCTAssertEqualObjects(self.display.live.firstObject.text, @"Evening Talk");
+    [self tap:self.display.live.firstObject];
+    XCTAssertEqualObjects(self.player.currentChannel.channelId, @"small");
+    [self report:LWAudioStreamStatusPlaying];
+    XCTAssertTrue(self.display.live.firstObject.isPlaying);
+    XCTAssertTrue(self.display.favorites.firstObject.isPlaying);
 }
 
 /// Repeated requests through both tabs share the phone's stream and present only when it is ready.
