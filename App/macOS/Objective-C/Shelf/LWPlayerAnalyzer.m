@@ -232,7 +232,8 @@ static void AddPill(CGMutablePathRef path, CGRect rect) {
         mark.origin.y = mark.size.height - kMark - (place > 0 ? place : _heights[i].doubleValue);
         mark.size.height = kMark;
         if (place <= 0) mark = CGRectMake(CGRectGetMidX(mark), mark.origin.y, kHidden, kMark);
-        AddPill(path, mark);
+        // Round ends would not be seen at this height, but cost most of the work for the marks.
+        CGPathAddRect(path, NULL, mark);
     }
     return (__bridge_transfer id)path;
 }

@@ -27,6 +27,7 @@
 #import "NSUserDefaults+Playback.h"
 #import "NSView+WindowDrag.h"
 #import "LWPlayerAnalyzer.h"
+#import <libproc.h>
 #import <sys/resource.h>
 
 static NSString *const kSuite = @"LWShelfPlayerViewTests";
@@ -821,6 +822,13 @@ static NSArray<NSNumber *> *speech(double time) {
 }
 
 /// 43 readings a second arrive four at a time, as from a stream of 44,100 samples analyzed 1,024 at a time.
+/// Instructions carried out so far, in millions. Unlike time, they hardly depend on the core or on other programs.
+static double usedInstructions(void) {
+    struct rusage_info_v4 usage = {0};
+    proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&usage);
+    return usage.ri_instructions / 1e6;
+}
+
 - (void)testAPlayingPlayerNeedsNextToNothing {
     XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_MEASURES"], @"Only on request");
 
@@ -841,14 +849,15 @@ static NSArray<NSNumber *> *speech(double time) {
         if ([state hasSuffix:@"paused"]) [self.player toggleSound];
         [self.stage wait:2];
         // Processor time, and the best of several runs: other programs only ever make a run look worse.
-        var percent = DBL_MAX;
+        var percent = DBL_MAX, instructions = DBL_MAX;
         for (NSUInteger run = 0; run < 4; run++) {
-            let used = usedSeconds();
+            let used = usedSeconds(), done = usedInstructions();
             let start = CACurrentMediaTime();
             [self.stage wait:6];
             percent = MIN(percent, 100 * (usedSeconds() - used) / (CACurrentMediaTime() - start));
+            instructions = MIN(instructions, (usedInstructions() - done) / (CACurrentMediaTime() - start));
         }
-        [notes appendFormat:@"player %@: %.2f %%\n", state, percent];
+        [notes appendFormat:@"player %@: %.2f %%, %.0f million instructions a second\n", state, percent, instructions];
         XCTAssertLessThan(percent, 3);
     }
     [timer invalidate];
