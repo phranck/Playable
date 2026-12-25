@@ -117,6 +117,7 @@
 
 - (void)toggleSubscription:(NSString *)identifier {
     [self.requests addObject:[@"subscribe " stringByAppendingString:identifier]];
+    [_toggledIDs addObject:identifier];
     if (!self.obeys) return;
 
     for (LWShelfPodcast *podcast in self.podcasts) if ([podcast.identifier isEqualToString:identifier]) podcast.subscribed = !podcast.subscribed;

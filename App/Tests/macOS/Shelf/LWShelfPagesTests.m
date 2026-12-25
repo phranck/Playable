@@ -366,15 +366,12 @@
     XCTAssertEqual(self.stage.shelf.state.books.count, 1);
 }
 
-- (void)testTheTitleOfTheFirstStartFitsInEveryLanguage {
-    for (NSString *language in @[@"de", @"en"]) {
-- (void)testAPastedBookIsCutToWhatIsSearched {
-    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
-    LWSearchSheet *sheet = self.stage.sheet;
-    let book = [@"" stringByPaddingToLength:100000 withString:@"podcast 2 " startingAtIndex:0];
-    sheet.field.stringValue = book;
-    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:sheet.field];
-    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+- (void)testTheFirstStartEndsWhenAnAccountBringsSubscriptions {
+    [self openWithSubscriptions:0 others:40 page:LWShelfPageNone];
+    XCTAssertEqual(self.stage.shelf.state.suggestions.count, 14);
+    // One of them was chosen by hand before. It is not the account.
+    [self.stage.example toggleSubscription:@"p1"];
+    XCTAssertNotNil(self.stage.shelf.state.suggestions);
 
     [self.stage.window makeFirstResponder:self.stage.shelf];
     self.stage.shelf.search(book);

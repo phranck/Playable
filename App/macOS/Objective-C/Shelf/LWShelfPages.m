@@ -43,7 +43,7 @@ static const NSUInteger kSuggestions = 14;
     _shelf = shelf;
     _source = source;
     _text = @"";
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(suggestIfNeeded) name:LWShelfSourceDidChangeNotification object:source];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sourceDidChange) name:LWShelfSourceDidChangeNotification object:source];
     return self;
 }
 
@@ -84,9 +84,24 @@ static const NSUInteger kSuggestions = 14;
     [self.searchSheet focusField];
 }
 
+- (void)sourceDidChange {
+    if (self.shelf.state.suggestions) [self endSuggestionsIfAnswered];
+    else [self suggestIfNeeded];
+}
+
+/// An account that brings subscriptions answers the question of the first start. What the plus added does not, because more may follow.
+- (void)endSuggestionsIfAnswered {
+    let toggled = self.source.toggledIDs;
+    for (LWShelfPodcast *podcast in [LWShelfLists subscriptionsAmong:self.source.podcasts]) {
+        if ([toggled containsObject:podcast.identifier]) continue;
+        [self.shelf suggest:nil];
+        return;
+    }
+}
+
 /// Whoever follows nothing gets suggestions, but only once it is certain that they follow nothing.
 - (void)suggestIfNeeded {
-    if (self.shelf.state.suggestions || self.source.supply != LWShelfSupplyReady) return;
+    if (self.source.supply != LWShelfSupplyReady) return;
 
     let podcasts = self.source.podcasts;
     if (!podcasts.count || [LWShelfLists subscriptionsAmong:podcasts].count) return;

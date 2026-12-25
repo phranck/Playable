@@ -43,6 +43,9 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 /// Whether `podcasts` can be trusted right now. After a failure the source tries again by itself.
 @property (nonatomic, readonly) LWShelfSupply supply;
 
+/// Every podcast that went through `-toggleSubscription:` since the start. All other subscriptions came with the account.
+@property (nonatomic, copy, readonly) NSSet<NSString *> *toggledIDs;
+
 /// Called after `podcasts`, `listeningID` or `supply` changed.
 @property (nonatomic, copy, nullable) dispatch_block_t didChange;
 
@@ -63,9 +66,6 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
  */
 - (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id cover))completion;
 
-/// Loads the podcasts anew.
-- (void)reload;
-
 /**
  The cover of a podcast where it is in memory already. Nothing is loaded for it.
 
@@ -74,6 +74,9 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
  @return A `CGImageRef`, or `nil`.
  */
 - (nullable id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge;
+
+/// Loads the podcasts anew.
+- (void)reload;
 
 /**
  Starts the live broadcast of a podcast, or pauses it whilst it plays.

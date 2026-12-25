@@ -54,6 +54,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     NSUserDefaults *_defaults;
     /// When each registration went on air, as far as this app saw it.
     NSMutableDictionary<NSString *, NSDate *> *_starts;
+    NSMutableSet<NSString *> *_toggledIDs;
     nw_path_monitor_t _monitor;
     BOOL _isUpdateDue, _isDisconnected;
 }
@@ -69,6 +70,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     _player = player;
     _defaults = defaults;
     _starts = NSMutableDictionary.new;
+    _toggledIDs = NSMutableSet.new;
     _podcasts = [self currentPodcasts];
 
     let center = NSNotificationCenter.defaultCenter;
@@ -220,8 +222,6 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     } fetchCompletion:^(NSImage *image, BOOL isCached) { deliver(image); }];
 }
 
-- (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [LWShareLink urlForChannel:[_catalog podcastWithId:identifier]]; }
-
 - (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge {
     let channel = [_catalog podcastWithId:identifier];
     if (!channel) return nil;
@@ -230,11 +230,18 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     return (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
 }
 
+- (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [LWShareLink urlForChannel:[_catalog podcastWithId:identifier]]; }
+
 // MARK: - Requests
+
+- (NSSet<NSString *> *)toggledIDs { return _toggledIDs; }
 
 - (void)toggleSubscription:(NSString *)identifier {
     let channel = [_catalog podcastWithId:identifier];
-    if (channel) [_users.currentUser toggleSubscriptionForChannel:channel];
+    if (!channel) return;
+
+    [_toggledIDs addObject:identifier];
+    [_users.currentUser toggleSubscriptionForChannel:channel];
 }
 
 - (void)togglePin:(NSString *)identifier {
