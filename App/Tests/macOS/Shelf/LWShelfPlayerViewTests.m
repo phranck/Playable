@@ -27,6 +27,8 @@
 #import "NSUserDefaults+Playback.h"
 #import "NSView+WindowDrag.h"
 #import "LWPlayerAnalyzer.h"
+#import "LWPlayerKey.h"
+#import "LWSpectrumView.h"
 #import <libproc.h>
 #import <sys/resource.h>
 
@@ -37,12 +39,9 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 @property (nonatomic) BOOL hasNoCover;
 @property (nonatomic) NSUInteger watchers;
 @property (nonatomic, copy) void (^levels)(NSArray<NSNumber *> *);
-@property (nonatomic, readwrite) NSTimeInterval levelInterval;
 @end
 
 @implementation LWStagePlayer
-
-@synthesize levelInterval = _levelInterval;
 
 - (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     if (self.hasNoCover) return;
@@ -265,7 +264,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self press:self.view.large.soundButton];
     XCTAssertEqual(self.width, 540);
     XCTAssertTrue(self.view.large.cover.isHidden);
-    XCTAssertLessThan(NSMaxY(self.view.soundPage.frame), NSMinY(self.view.large.button.frame));
+    XCTAssertLessThan(NSMaxY(self.view.soundPage.frame), self.view.large.controlsTop + 24);
     [self.stage.window setContentSize:NSMakeSize(1480, 900)];
     [self settle];
     XCTAssertEqual(self.width, 1060, @"A wider window gives the cover its place back");
@@ -492,7 +491,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertTrue(large.showsBars);
     XCTAssertFalse(large.analyzer.isHidden);
     let controls = large.controlsTop;
-    let gap = NSMinY(large.band.frame) - NSMaxY(large.button.frame);
+    let gap = NSMinY(large.band.frame) - NSMaxY(large.status.frame);
 
     [self turnTheBars];
     XCTAssertFalse(self.view.barsMove);
@@ -500,14 +499,14 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertFalse(large.showsBars);
     XCTAssertTrue(large.analyzer.isHidden);
     XCTAssertEqual(large.controlsTop, controls);
-    XCTAssertLessThanOrEqual(NSMinY(large.band.frame) - NSMaxY(large.button.frame), gap - NSHeight(large.analyzer.frame), @"They leave no gap");
+    XCTAssertLessThanOrEqual(NSMinY(large.band.frame) - NSMaxY(large.status.frame), gap - NSHeight(large.analyzer.frame), @"They leave no gap");
 
     [self turnTheBars];
     XCTAssertTrue(self.view.barsMove);
     XCTAssertTrue(large.showsBars);
     XCTAssertFalse(large.analyzer.isHidden);
     XCTAssertEqual(large.controlsTop, controls);
-    XCTAssertEqual(NSMinY(large.band.frame) - NSMaxY(large.button.frame), gap);
+    XCTAssertEqual(NSMinY(large.band.frame) - NSMaxY(large.status.frame), gap);
 }
 
 - (void)testTheBarsStayOffFromTheStart {
@@ -574,13 +573,50 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
         XCTAssertEqual(NSMinX(frame), 34);
         XCTAssertEqual(NSWidth(frame), 452);
         XCTAssertEqual(NSMaxY(frame), NSMidY(large.band.frame) - LWPlayerBandThickness / 2 - 4);
-        XCTAssertGreaterThan(NSMinY(frame), MAX(NSMaxY(large.button.frame), NSMaxY(large.status.frame)));
-        XCTAssertGreaterThanOrEqual(NSMinY(large.button.frame), CGRectGetMaxY(large.coverPlace));
+        XCTAssertGreaterThan(NSMinY(frame), NSMaxY(large.status.frame));
+        XCTAssertGreaterThanOrEqual(large.controlsTop, CGRectGetMaxY(large.coverPlace));
         XCTAssertLessThanOrEqual(NSMaxY(large.stopButton.frame), size.sizeValue.height - 34);
         XCTAssertGreaterThanOrEqual(NSWidth(large.coverPlace), 260);
         XCTAssertEqualObjects(large.analyzer.ink, large.ink);
         XCTAssertEqual(NSWidth([[self.view valueForKey:@"_cover"] frame]), NSWidth(large.coverPlace));
     }
+}
+
+/// All buttons look the same and stand side by side below the band.
+- (void)testAllButtonsStandInOneRow {
+    for (NSNumber *isEpisode in @[@NO, @YES]) {
+        [self openLargeWithSize:CGSizeMake(1080, 680) episode:isEpisode.boolValue];
+        let large = self.view.large;
+        let keys = isEpisode.boolValue ? @[large.backButton, large.button, large.aheadButton, large.stopButton, large.chaptersButton, large.soundButton]
+                                       : @[large.button, large.stopButton, large.soundButton];
+        var left = 34.0;
+        for (LWPillButton *key in keys) {
+            XCTAssertFalse(key.isHidden);
+            XCTAssertTrue([key isKindOfClass:LWPlayerKey.class]);
+            XCTAssertEqual(key.title.length, 0U);
+            XCTAssertNotNil(key.icon);
+            XCTAssertGreaterThan(key.accessibilityLabel.length, 0U);
+            XCTAssertEqualObjects(key.toolTip, key.accessibilityLabel);
+            XCTAssertEqualObjects(key.fillColor, large.stopButton.fillColor);
+            XCTAssertEqualObjects(key.letteringColor, large.ink);
+            XCTAssertEqualWithAccuracy(NSMinX(key.frame), left, 0.01);
+            XCTAssertEqual(NSMinY(key.frame), NSMinY(large.stopButton.frame));
+            XCTAssertEqualWithAccuracy(NSWidth(key.frame), NSWidth(large.stopButton.frame), 0.01);
+            left = NSMaxX(key.frame) + 6;
+        }
+        XCTAssertEqualWithAccuracy(left - 6, 34 + 452, 0.01);
+        XCTAssertGreaterThan(NSMinY(large.button.frame), NSMaxY(large.leftNote.frame));
+    }
+}
+
+/// Another app in front changes nothing as long as the window is seen.
+- (void)testTheBarsMoveBehindAnotherApp {
+    [self openLargeWithSize:CGSizeMake(1480, 900) episode:NO];
+    self.stage.isInBackground = YES;
+    XCTAssertFalse(self.stage.isWatched);
+    XCTAssertTrue(self.view.barsMove);
+    self.stage.watched = NO;
+    XCTAssertFalse(self.view.barsMove);
 }
 
 - (void)testTheCoverGrowsAtOnceWhereTheBarsGo {
@@ -599,16 +635,13 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
         [self openLargeWithSize:CGSizeMake(1480, 900) episode:isEpisode.boolValue];
         let analyzer = self.view.large.analyzer;
         XCTAssertEqual(self.player.watchers, 1);
-        self.player.levelInterval = isEpisode.boolValue ? 1024.0 / 22050 : 1024.0 / 48000;
         self.player.levels(@[@0.5, @0.5, @0.5]);
-        XCTAssertEqual(analyzer.readingTime, self.player.levelInterval);
-        [self.stage wait:0.05];
-        XCTAssertEqualWithAccuracy(analyzer.heights.firstObject.doubleValue, NSHeight(analyzer.frame) / 2, 0.01);
+        XCTAssertEqualObjects(analyzer.row.bands, (@[@0.5, @0.5, @0.5]));
         [self.player toggleSound];
         [self settle];
         XCTAssertEqual(self.player.watchers, 0);
         XCTAssertFalse(analyzer.isHidden, @"It rests where it is");
-        XCTAssertEqual(analyzer.heights.firstObject.doubleValue, 2);
+        XCTAssertEqualObjects([NSSet setWithArray:analyzer.row.bands], [NSSet setWithObject:@0]);
     }
 }
 

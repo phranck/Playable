@@ -11,7 +11,7 @@
 #import "Macros.h"
 #import "NSView+WindowDrag.h"
 
-const CGFloat LWPlayerBandThickness = 12;
+const CGFloat LWPlayerBandThickness = 6;
 
 static const CGFloat kGap = 3;
 /// A part shorter than this joins the one before it.

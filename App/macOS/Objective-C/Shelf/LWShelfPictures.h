@@ -15,10 +15,7 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
     LWShelfSignPause,
     LWShelfSignSearch,
     LWShelfSignSettings,
-    LWShelfSignPlus,
-    /// Rounds arrows with the seconds in their middle.
-    LWShelfSignSkipBack,
-    LWShelfSignSkipAhead
+    LWShelfSignPlus
 };
 
 /**

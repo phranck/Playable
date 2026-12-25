@@ -227,7 +227,6 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)stopWatchingLevels:(id)token { [_player removeSpectrumWatcher:token]; }
 
-- (NSTimeInterval)levelInterval { return _player.spectrumInterval; }
 
 // MARK: - Requests
 

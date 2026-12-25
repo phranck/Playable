@@ -548,12 +548,11 @@ static uint32_t ValueOf(NSColor *color) {
         [self arrange];
         [self.large layoutSubtreeIfNeeded];
     }
-    let moves = hasBars && window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
+    let moves = hasBars && window.isSeen && isPlaying && isLarge && !self.shelf.prefersNoMotion;
     if (moves && !self.levels) {
         @weakify(self);
         self.levels = [self.player watchLevels:^(NSArray<NSNumber *> *bands) {
             @strongify(self);
-            self.large.analyzer.readingTime = self.player.levelInterval;
             [self.large.analyzer showLevels:bands];
         }];
     }
