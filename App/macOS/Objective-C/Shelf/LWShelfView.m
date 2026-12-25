@@ -242,14 +242,23 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (self.source.supply != LWShelfSupplyReady) return;
 
     let onAir = [NSMutableSet<NSString *> new];
+    let names = [NSMutableArray<NSString *> new];
     for (LWShelfPodcast *podcast in self.source.podcasts) {
         if (podcast.broadcast != LWShelfBroadcastLive) continue;
         [onAir addObject:podcast.identifier];
         let isFollowed = podcast.isSubscribed || podcast.isPinned;
         if (!isFollowed || !self.onAir || [self.onAir containsObject:podcast.identifier] || !self.isWatched) continue;
-        LWShelfAnnounce([NSString stringWithFormat:NSLocalizedString(@"%@ is live now.", @"VoiceOver announcement of the shelf"), podcast.name], self);
+        [names addObject:podcast.name];
     }
     self.onAir = onAir;
+    if (!names.count) return;
+
+    // One after the other, each announcement would cut off the one before.
+    let list = NSListFormatter.new;
+    list.locale = [NSLocale localeWithLocaleIdentifier:NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en"];
+    NSString *format = names.count == 1 ? NSLocalizedString(@"%@ is live now.", @"VoiceOver announcement of the shelf")
+                                        : NSLocalizedString(@"%@ are live now.", @"VoiceOver announcement of the shelf");
+    LWShelfAnnounce([NSString stringWithFormat:format, [list stringFromItems:names]], self);
 }
 
 - (void)sourceDidChange {

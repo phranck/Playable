@@ -738,6 +738,9 @@
 /* Shelf: VoiceOver announcement, a podcast of the listener went live */
 "%@ is live now." = "%@ is live now.";
 
+/* Shelf: VoiceOver announcement, several podcasts of the listener went live together. The placeholder is their list */
+"%@ are live now." = "%@ are live now.";
+
 /* Shelf: today without a broadcast */
 "Nobody is live right now." = "Nobody is live right now.";
 

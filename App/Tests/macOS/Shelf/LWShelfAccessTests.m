@@ -419,6 +419,21 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     XCTAssertEqual(self.stage.announcements.count, 1U);
 }
 
+- (void)testSeveralPodcastsThatGoLiveTogetherAreAnnouncedInOneSentence {
+    for (NSNumber *index in @[@4, @5]) {
+        self.stage.example.podcasts[index.unsignedIntegerValue].broadcast = LWShelfBroadcastLive;
+        self.stage.example.podcasts[index.unsignedIntegerValue].liveSince = NSDate.date;
+    }
+    [self.stage.example announceChange];
+    [self.stage wait:0.2];
+    XCTAssertEqual(self.stage.announcements.count, 1U, @"%@", self.stage.announcements);
+    for (NSNumber *index in @[@4, @5]) XCTAssertTrue([self.stage.announcements.lastObject containsString:self.stage.example.podcasts[index.unsignedIntegerValue].name]);
+    let end = [NSString stringWithFormat:NSLocalizedString(@"%@ are live now.", nil), @""];
+    XCTAssertTrue([self.stage.announcements.lastObject hasSuffix:end], @"%@", self.stage.announcements);
+    let german = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:@"de" ofType:@"lproj"]];
+    XCTAssertEqualObjects([german localizedStringForKey:@"%@ are live now." value:nil table:nil], @"%@ sind jetzt live.");
+}
+
 - (void)testAServerThatComesBackAnnouncesNobody {
     self.stage.example.supply = LWShelfSupplyUnreachable;
     [self.stage.example announceChange];
