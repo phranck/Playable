@@ -48,6 +48,14 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSString *)broadcastOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
 /**
+ How many people follow a podcast.
+
+ @param podcast The podcast.
+ @return For example "1,234 subscribers", or `nil` where nobody does or nothing is known.
+ */
++ (nullable NSString *)followersOfPodcast:(LWShelfPodcast *)podcast;
+
+/**
  What is known about a podcast besides its name and its text.
 
  @param podcast The podcast.

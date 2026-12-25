@@ -76,15 +76,20 @@
     return listeners.length ? [@[state, listeners] componentsJoinedByString:@", "] : state;
 }
 
++ (NSString *)followersOfPodcast:(LWShelfPodcast *)podcast {
+    if (podcast.followers < 1) return nil;
+    if (podcast.followers == 1) return NSLocalizedString(@"1 subscriber", @"Fact about a podcast");
+
+    let count = [LWAppLanguage textOfNumber:@(podcast.followers) style:NSNumberFormatterDecimalStyle];
+    return [NSString stringWithFormat:NSLocalizedString(@"%@ subscribers", @"Fact about a podcast"), count];
+}
+
 + (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
     let facts = [NSMutableArray<NSString *> new];
     let state = [self broadcastOfPodcast:podcast now:now] ?: [self stateOfPodcast:podcast now:now];
     if (state) [facts addObject:state];
-    if (podcast.followers == 1) [facts addObject:NSLocalizedString(@"1 subscriber", @"Fact about a podcast")];
-    else if (podcast.followers > 1) {
-        let count = [LWAppLanguage textOfNumber:@(podcast.followers) style:NSNumberFormatterDecimalStyle];
-        [facts addObject:[NSString stringWithFormat:NSLocalizedString(@"%@ subscribers", @"Fact about a podcast"), count]];
-    }
+    let followers = [self followersOfPodcast:podcast];
+    if (followers) [facts addObject:followers];
     return [facts componentsJoinedByString:@", "];
 }
 

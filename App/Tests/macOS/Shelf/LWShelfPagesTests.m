@@ -6,6 +6,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWAppLanguage.h"
 #import "LWChoiceControl.h"
 #import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
@@ -20,6 +21,7 @@
 #import "LWShelfPictures.h"
 #import "LWShelfSearch.h"
 #import "LWShelfStage.h"
+#import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSString+Playable.h"
 #import "NSTextField+Shelf.h"
@@ -314,13 +316,95 @@
     NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
     XCTAssertEqual(tiles.count, 20);
     XCTAssertEqual(NSMinX(tiles[1].frame) - NSMinX(tiles[0].frame), 101);
-    XCTAssertEqual(NSMinY(tiles[7].frame) - NSMinY(tiles[0].frame), 118);
+    XCTAssertEqual(NSMinY(tiles[7].frame) - NSMinY(tiles[0].frame), 136);
     XCTAssertEqual(NSMinY(tiles[6].frame), NSMinY(tiles[0].frame));
     XCTAssertEqualObjects(tiles.firstObject.podcast.name, @"Apfelfunk");
     XCTAssertTrue([self.stage.sheet.title containsString:@"20"], @"%@", self.stage.sheet.title);
 
     [tiles[3].hotspot accessibilityPerformPress];
     XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, tiles[3].podcast.identifier);
+}
+
+- (void)testTheWallTellsHowManyFollowEachPodcast {
+    [self openWithSubscriptions:20 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastTile *tile = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet][4];
+    tile.podcast.followers = 12345;
+    [self.stage.example announceChange];
+    let lines = [[self.stage viewsOfClass:NSTextField.class in:tile] valueForKey:@"stringValue"];
+    XCTAssertTrue([lines containsObject:[LWAppLanguage textOfNumber:@12345 style:NSNumberFormatterDecimalStyle]], @"%@", lines);
+    XCTAssertTrue([tile.hotspot.accessibilityHelp containsString:[LWShelfWords followersOfPodcast:tile.podcast]], @"%@", tile.hotspot.accessibilityHelp);
+}
+
+- (void)testTheWallUnsubscribesDirectly {
+    [self openWithSubscriptions:20 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastTile *tile = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet][4];
+    let identifier = tile.podcast.identifier;
+    XCTAssertEqualObjects(tile.subscribe.toolTip, NSLocalizedString(@"Unsubscribe from this podcast", nil));
+    XCTAssertTrue([tile.subscribe.accessibilityLabel containsString:tile.podcast.name]);
+    XCTAssertTrue(NSContainsRect(tile.cover.frame, tile.subscribe.frame));
+    XCTAssertFalse(NSIntersectsRect(tile.play.frame, tile.subscribe.frame));
+    XCTAssertEqual(tile.subscribe.layer.opacity, 0, @"The covers stay a wall of covers");
+    [tile.hotspot pointerIsOver:YES down:NO];
+    XCTAssertEqual(tile.subscribe.layer.opacity, 1);
+
+    [tile.subscribe accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.example.requests.lastObject, [@"subscribe " stringByAppendingString:identifier]);
+    XCTAssertFalse([[self identifiersOf:LWPodcastTile.class] containsObject:identifier]);
+}
+
+- (void)testCoversAndRowsPlayAndPauseDirectly {
+    [self openWithSubscriptions:5 others:5 page:LWShelfPageNone];
+    for (NSString *place in @[@"wall", @"list", @"grid", @"search"]) {
+        let page = [place isEqualToString:@"wall"] ? LWShelfPageAllPodcasts : [place isEqualToString:@"search"] ? LWShelfPageSearch : LWShelfPageBrowse;
+        if (self.stage.shelf.state.openPage != page) [self.stage.shelf togglePage:page];
+        [self.stage wait:0.3];
+        if ([place isEqualToString:@"grid"]) ((LWChoiceControl *)[self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet].lastObject).choose(1);
+        if (page == LWShelfPageSearch) [(LWSearchSheet *)self.stage.sheet searchFor:@"a"];
+
+        NSUInteger audible = 0;
+        for (LWPodcastCell *cell in [self.stage viewsOfClass:LWPodcastCell.class in:self.stage.sheet]) {
+            let isAudible = LWShelfBroadcastIsAudible(cell.podcast.broadcast);
+            XCTAssertEqual(cell.play.isHidden, !isAudible, @"%@: %@", place, cell.podcast.name);
+            if (!isAudible) continue;
+
+            audible++;
+            let identifier = cell.podcast.identifier, name = cell.podcast.name;
+            XCTAssertTrue(NSContainsRect(cell.cover.frame, cell.play.frame), @"%@", place);
+            XCTAssertEqual(cell.play.layer.opacity, 0, @"%@", place);
+            [cell.hotspot pointerIsOver:YES down:NO];
+            XCTAssertEqual(cell.play.layer.opacity, 1, @"%@", place);
+            // The button takes the pointer from the area below it and has to stay.
+            [cell.hotspot pointerIsOver:NO down:NO];
+            [cell.play pointerIsOver:YES down:NO];
+            XCTAssertEqual(cell.play.layer.opacity, 1, @"%@", place);
+            XCTAssertEqualObjects(cell.play.accessibilityLabel, ([NSString stringWithFormat:NSLocalizedString(@"Listen to %@ live", nil), name]));
+            XCTAssertEqualObjects(cell.play.toolTip, cell.play.accessibilityLabel);
+
+            [cell.play accessibilityPerformPress];
+            XCTAssertEqualObjects(self.stage.example.listeningID, identifier, @"%@", place);
+            XCTAssertEqualObjects(cell.play.accessibilityLabel, ([NSString stringWithFormat:NSLocalizedString(@"Pause %@", nil), name]));
+            [cell.play accessibilityPerformPress];
+            XCTAssertNil(self.stage.example.listeningID, @"%@", place);
+            [cell.play pointerIsOver:NO down:NO];
+            XCTAssertEqual(cell.play.layer.opacity, 0, @"%@", place);
+            XCTAssertEqual(self.stage.shelf.state.openPage, page, @"Nothing was opened");
+        }
+        XCTAssertGreaterThan(audible, 0U, @"%@", place);
+    }
+}
+
+- (void)testTheKeyboardReachesTheButtonsOnACoverAndShowsThem {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastTile *tile = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet][1];
+    [self.stage.window makeFirstResponder:tile.hotspot];
+    [self.stage press:[NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey] modifiers:0];
+    LWPodcastTile *owner = (LWPodcastTile *)((NSView *)self.stage.window.firstResponder).superview;
+    XCTAssertEqual(owner.subscribe.layer.opacity, 1);
+    XCTAssertEqual(tile.subscribe.layer.opacity, 0);
+    [self.stage.window makeFirstResponder:owner.subscribe];
+    XCTAssertEqual(owner.subscribe.layer.opacity, 1);
+    [self.stage.window makeFirstResponder:nil];
+    XCTAssertEqual(owner.subscribe.layer.opacity, 0);
 }
 
 - (void)testAFilterFadesCoversWithoutMovingThem {
@@ -332,6 +416,7 @@
     for (LWPodcastTile *tile in [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet]) {
         XCTAssertEqual(tile.isFaded, tile.podcast.broadcast != LWShelfBroadcastLive);
         XCTAssertEqual(tile.hotspot.isHidden, tile.isFaded);
+        XCTAssertEqual(tile.subscribe.isHidden, tile.isFaded);
     }
 }
 

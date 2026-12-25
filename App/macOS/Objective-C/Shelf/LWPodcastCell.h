@@ -39,8 +39,25 @@ NS_ASSUME_NONNULL_BEGIN
 /// Subscribes and unsubscribes. `nil` until `-addSubscribeButton`.
 @property (nonatomic, readonly, nullable) LWPillButton *subscribe;
 
+/// Plays and pauses what is on air. Hidden whilst nothing is, and `nil` until `-addPlayButtonWithEdge:`.
+@property (nonatomic, readonly, nullable) LWPillButton *play;
+
 /// Adds the button above the area that reacts. A subclass gives it its place and its color.
 - (void)addSubscribeButton;
+
+/**
+ Adds the same button as a sign on the cover. It is only seen below the pointer and the focus.
+
+ @param edge Its width and height in points. A subclass gives it its place.
+ */
+- (void)addSubscribeButtonOnCoverWithEdge:(CGFloat)edge;
+
+/**
+ Adds the button that plays and pauses, on the cover. It is only seen below the pointer and the focus.
+
+ @param edge Its width and height in points. A subclass gives it its place.
+ */
+- (void)addPlayButtonWithEdge:(CGFloat)edge;
 
 /// What is shown. Setting it again shows what has changed.
 @property (nonatomic, strong, nullable) LWShelfPodcast *podcast;

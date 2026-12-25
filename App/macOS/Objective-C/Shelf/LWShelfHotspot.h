@@ -30,6 +30,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called when the look below has to change: whether the pointer is over the area and whether it presses.
 @property (nonatomic, copy, nullable) void (^look)(BOOL over, BOOL down);
 
+/// Called when the blue frame of the keyboard appears or goes.
+@property (nonatomic, copy, nullable) void (^frameDidChange)(BOOL isShown);
+
 /// Whether the pointer is over the area.
 @property (nonatomic, readonly, getter=isOver) BOOL over;
 
