@@ -279,7 +279,8 @@
     unknown.duration = 1800;
     [unknown takePosition:1799 length:0];
     XCTAssertEqual(unknown.duration, 1800);
-    XCTAssertTrue(unknown.isHeard, @"without a measured length that of the feed counts");
+    XCTAssertFalse(unknown.isHeard, @"the feed may be wrong");
+    XCTAssertEqual(unknown.position, 1799);
     for (NSNumber *odd in @[@NAN, @INFINITY, @(-5)]) {
         [episode takePosition:odd.doubleValue length:odd.doubleValue];
         XCTAssertEqual(episode.position, 0, @"%@", odd);

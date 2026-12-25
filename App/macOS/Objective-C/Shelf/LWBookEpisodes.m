@@ -85,7 +85,9 @@
 
 - (void)sourceDidNoteListening:(NSNotification *)notification {
     LWEpisode *episode = notification.userInfo[LWShelfSourceEpisodeKey];
-    if (episode) [self.page noteListeningTo:episode];
+    if (!episode) return;
+    [self.page noteListeningTo:episode];
+    [self.sheet noteListeningTo:episode];
 }
 
 // MARK: - The second sheet

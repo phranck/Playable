@@ -18,10 +18,12 @@ static const NSTimeInterval kLongestDelay = 2;
 static const NSTimeInterval kLongestDelay = 0;
 #endif
 static const int32_t kTimescale = 1000;
+/// The distance a jump keeps from the end of a guess, in seconds.
+static const NSTimeInterval kReachMargin = 1;
 
 @interface LWEpisodeStream ()
 @property (nonatomic, strong, nullable) AVPlayer *player;
-@property (nonatomic, readwrite) NSTimeInterval length;
+@property (nonatomic, readwrite) NSTimeInterval length, guessedLength;
 @end
 
 @implementation LWEpisodeStream {
@@ -30,6 +32,12 @@ static const int32_t kTimescale = 1000;
     LWEpisodeTap *_tap;
     /// Where the player is sent or will begin, or -1 once it is there.
     NSTimeInterval _target;
+    /// Where the sound began last. Speakers have played nothing from before it.
+    NSTimeInterval _start;
+    /// How far AVFoundation believes the file to go where it only guesses, or 0. It plays on behind that, but never jumps there.
+    NSTimeInterval _reach;
+    /// Whether the file is read as a whole before it plays, which takes long but leads everywhere.
+    BOOL _isPrecise;
     /// Tells the last jump from those before it.
     NSUInteger _jump;
     BOOL _isPaused, _isAtEnd;
@@ -61,18 +69,32 @@ static const int32_t kTimescale = 1000;
         return;
     }
     [self setStatus:LWAudioStreamStatusBuffering error:nil];
-    _file = [[LWAudioFile alloc] initWithAddress:self.url loader:_loader];
+    _file = [[LWAudioFile alloc] initWithAddress:self.url precise:_isPrecise loader:_loader];
     let file = _file;
     @weakify(self);
     file.failureHandler = ^{ @strongify(self); [self fileDidFail]; };
     [file.asset loadTracksWithMediaType:AVMediaTypeAudio completionHandler:^(NSArray<AVAssetTrack *> *tracks, NSError *error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
+        [file tellGuess:^(NSTimeInterval guess) {
             @strongify(self);
             if (!self || self->_file != file) return;
-            if (tracks.count) [self playTrack:tracks.firstObject];
+            self->_reach = guess;
+            if (self.length <= 0) self.guessedLength = guess;
+            if (tracks.count && [self isOutOfReach:self->_target]) [self readWhole];
+            else if (tracks.count) [self playTrack:tracks.firstObject];
             else [self failWithError:file.error ?: error ?: [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotDecodeContentData userInfo:nil]];
-        });
+        }];
     }];
+}
+
+- (BOOL)isOutOfReach:(NSTimeInterval)position { return _reach > 0 && position > _reach - kReachMargin; }
+
+/// Opens the file again in the way that leads everywhere.
+- (void)readWhole {
+    let target = _target;
+    [self teardown];
+    _target = target;
+    _isPrecise = YES;
+    if (!_isPaused) [self play];
 }
 
 - (void)playTrack:(AVAssetTrack *)track {
@@ -93,7 +115,10 @@ static const int32_t kTimescale = 1000;
     [player addObserver:self forKeyPath:@"timeControlStatus" options:0 context:NULL];
     [player addObserver:self forKeyPath:@"currentItem.status" options:0 context:NULL];
     if (_target > 0) [self seek];
-    else _target = -1;
+    else {
+        _target = -1;
+        _start = 0;
+    }
     if (!_isPaused) [player play];
 }
 
@@ -106,9 +131,9 @@ static const int32_t kTimescale = 1000;
 - (void)followPlayer {
     let item = _player.currentItem;
     if (item.status == AVPlayerItemStatusFailed) return [self failWithError:_file.error ?: item.error];
-    if (item.status == AVPlayerItemStatusReadyToPlay) {
+    if (item.status == AVPlayerItemStatusReadyToPlay && !_reach) {
         let length = CMTimeGetSeconds(item.duration);
-        self.length = isfinite(length) && length > 0 ? length : 0;
+        if (isfinite(length) && length > 0) self.length = length;
     }
     if (_isPaused || _isAtEnd) return;
     switch (_player.timeControlStatus) {
@@ -137,6 +162,12 @@ static const int32_t kTimescale = 1000;
 - (void)itemDidEnd {
     if (_file.error) return [self failWithError:_file.error];
     _isAtEnd = YES;
+    if (self.length <= 0) {
+        // Whatever was guessed, this is the end.
+        let end = CMTimeGetSeconds(_player.currentTime);
+        self.length = isfinite(end) ? end : 0;
+        self.guessedLength = 0;
+    }
     let jump = _jump;
     @weakify(self);
     // Speakers still play what was handed out last.
@@ -154,11 +185,12 @@ static const int32_t kTimescale = 1000;
 
 - (void)pause {
     if (_isPaused) return;
+    let wasAtEnd = _isAtEnd;
     let heard = self.position;
     _isPaused = YES;
     [_player pause];
     // What speakers had not played yet is thrown away and has to come again.
-    if (self.latency > 0) [self jumpTo:heard];
+    if (self.latency > 0 && !wasAtEnd) [self jumpTo:heard];
     [self setStatus:LWAudioStreamStatusIdle error:nil];
 }
 
@@ -185,7 +217,7 @@ static const int32_t kTimescale = 1000;
     if (_target >= 0) return _target;
     if (_isAtEnd && _length > 0) return _length;
     let position = CMTimeGetSeconds(_player.currentTime);
-    return isfinite(position) ? MAX(position - self.latency, 0) : 0;
+    return isfinite(position) ? MAX(position - self.latency, _start) : _start;
 }
 
 - (void)jumpTo:(NSTimeInterval)position {
@@ -193,12 +225,14 @@ static const int32_t kTimescale = 1000;
     let wasAtEnd = _isAtEnd;
     _isAtEnd = NO;
     if (!_player) return;
+    if ([self isOutOfReach:_target]) return [self readWhole];
     [self seek];
     if (wasAtEnd && !_isPaused) [_player play];
 }
 
 - (void)seek {
     let jump = ++_jump;
+    _start = _target;
     @weakify(self);
     [_player seekToTime:CMTimeMakeWithSeconds(_target, kTimescale) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero completionHandler:^(BOOL finished) {
         dispatch_async(dispatch_get_main_queue(), ^{

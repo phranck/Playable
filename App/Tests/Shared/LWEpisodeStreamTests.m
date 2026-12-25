@@ -36,8 +36,9 @@
 }
 
 /// Serves an episode of this length.
-- (void)serve:(NSTimeInterval)seconds {
-    NSData *file = [LWTestAudio toneOf:seconds];
+- (void)serve:(NSTimeInterval)seconds { [self serveFile:[LWTestAudio toneOf:seconds]]; }
+
+- (void)serveFile:(NSData *)file {
     LWTestServer.handler = ^(NSURLRequest *request) { return [LWTestAudio answerWithFile:file forRequest:request]; };
 }
 
@@ -58,6 +59,7 @@
     XCTAssertTrue(condition());
 }
 
+- (void)settle:(NSTimeInterval)seconds { [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]]; }
 - (void)waitFor:(LWAudioStreamStatus)status { [self waitUntil:^{ return (BOOL)(self.stream.status == status); }]; }
 
 - (void)testItBeginsWhereItIsToldAndKnowsItsLength {
@@ -97,9 +99,113 @@
     [self playFrom:20 address:@"https://example.com/a.mp3"];
     self.stream.latency = 2;
     [self waitFor:LWAudioStreamStatusPlaying];
-    [self waitUntil:^{ return (BOOL)(self.stream.position < 20); }];
+    [self settle:0.5];
+    XCTAssertEqual(self.stream.position, 20, @"the speakers have not begun yet");
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 20.3); }];
+    XCTAssertLessThan(self.stream.position, 21);
+}
+
+- (void)testWithSpeakersNeitherAPauseNorAJumpMovesThePositionBack {
+    [self serve:60];
+    [self playFrom:20 address:@"https://example.com/a.mp3"];
+    self.stream.latency = 2;
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 20.3); }];
     [self.stream pause];
-    XCTAssertEqualWithAccuracy(self.stream.position, 18.1, 0.5);
+    NSTimeInterval held = self.stream.position;
+    [self settle:0.3];
+    XCTAssertEqualWithAccuracy(self.stream.position, held, 0.001);
+    for (NSUInteger i = 0; i < 2; i++) {
+        [self.stream play];
+        [self waitFor:LWAudioStreamStatusPlaying];
+        [self settle:0.3];
+        [self.stream pause];
+        [self settle:0.2];
+        XCTAssertEqualWithAccuracy(self.stream.position, held, 0.001, @"nothing more was heard");
+    }
+    [self.stream jumpTo:45];
+    [self settle:0.3];
+    XCTAssertEqual(self.stream.position, 45);
+    [self.stream play];
+    [self waitFor:LWAudioStreamStatusPlaying];
+    [self settle:0.3];
+    XCTAssertEqual(self.stream.position, 45);
+}
+
+- (void)testWithSpeakersAPauseAtTheEndStaysTheEnd {
+    [self serve:20];
+    __block NSUInteger ends = 0;
+    [self playFrom:19.5 address:@"https://example.com/a.mp3"];
+    self.stream.latency = 1;
+    self.stream.finishedHandler = ^{ ends++; };
+    [self waitUntil:^{ return (BOOL)(ends > 0); }];
+    [self.stream pause];
+    [self settle:0.3];
+    XCTAssertEqualWithAccuracy(self.stream.position, 20, 0.01);
+}
+
+- (void)testALengthThatIsOnlyGuessedNeitherEndsNorHidesTheRest {
+    [self serveFile:[LWTestAudio silenceOf:12 falling:YES told:NO]];
+    __block NSUInteger ends = 0;
+    [self playFrom:6 address:@"https://example.com/a.mp3"];
+    self.stream.finishedHandler = ^{ ends++; };
+    [self waitFor:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.stream.length, 0);
+    XCTAssertEqualWithAccuracy(self.stream.guessedLength, 7.5, 0.5);
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 8.5); }];
+    XCTAssertEqual(ends, 0);
+
+    [self.stream jumpTo:11];
+    XCTAssertEqual(self.stream.position, 11);
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 11.2); }];
+    XCTAssertEqual(ends, 0);
+    XCTAssertEqualWithAccuracy(self.stream.length, 12, 0.1, @"now the whole file was read");
+    [self waitUntil:^{ return (BOOL)(ends > 0); }];
+    XCTAssertEqualWithAccuracy(self.stream.position, 12, 0.1);
+}
+
+- (void)testAPlaceBehindTheGuessedLengthIsReachedAtOnceAndWhilePaused {
+    [self serveFile:[LWTestAudio silenceOf:60 falling:YES told:NO]];
+    __block NSUInteger ends = 0;
+    [self playFrom:50 address:@"https://example.com/a.mp3"];
+    self.stream.finishedHandler = ^{ ends++; };
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 50.2); }];
+    XCTAssertEqualWithAccuracy(self.stream.length, 60, 0.1);
+    [self.stream stop];
+
+    [self playFrom:3 address:@"https://example.com/a.mp3"];
+    self.stream.finishedHandler = ^{ ends++; };
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 3.2); }];
+    [self.stream pause];
+    [self.stream jumpTo:55];
+    [self settle:0.3];
+    XCTAssertEqual(self.stream.position, 55);
+    XCTAssertEqual(self.stream.status, LWAudioStreamStatusIdle);
+    [self.stream play];
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 55.2); }];
+    XCTAssertEqual(ends, 0);
+}
+
+- (void)testTheEndTellsTheLengthAndAHeaderDoesFromTheStart {
+    [self serveFile:[LWTestAudio silenceOf:12 falling:NO told:NO]];
+    __block NSUInteger ends = 0;
+    [self playFrom:9 address:@"https://example.com/a.mp3"];
+    self.stream.finishedHandler = ^{ ends++; };
+    [self waitFor:LWAudioStreamStatusPlaying];
+    XCTAssertEqual(self.stream.length, 0);
+    XCTAssertGreaterThan(self.stream.guessedLength, 15);
+    [self waitUntil:^{ return (BOOL)(ends > 0); }];
+    XCTAssertEqualWithAccuracy(self.stream.length, 12, 0.2);
+    XCTAssertEqual(self.stream.position, self.stream.length);
+    [self.stream stop];
+
+    // A cover stands before the sound and is longer than what arrives at first.
+    NSMutableData *file = [NSMutableData dataWithBytes:(uint8_t[]){'I', 'D', '3', 4, 0, 0, 0, 0x0C, 0, 0} length:10];
+    [file increaseLengthBy:0x0C << 14];
+    [file appendData:[LWTestAudio silenceOf:60 falling:YES told:YES]];
+    [self serveFile:file];
+    [self playFrom:50 address:@"https://example.com/b.mp3"];
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 50.2); }];
+    XCTAssertEqualWithAccuracy(self.stream.length, 60, 0.2);
 }
 
 - (void)testTheEndIsReportedOnceAndAnotherJumpPlaysOn {

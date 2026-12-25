@@ -34,6 +34,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSTimeInterval place;
 /// Its measured length.
 @property (nonatomic) NSTimeInterval measured;
+/// What its file only lets guess of its length.
+@property (nonatomic) NSTimeInterval guessed;
 /// What was asked of it, in this order: `play`, `pause`, `stop`, or the target of a jump.
 @property (nonatomic, readonly) NSMutableArray<NSString *> *calls;
 /// Reports sound.

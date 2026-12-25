@@ -158,6 +158,15 @@ static const CGFloat kRowHeight = 32, kRowPadding = 8, kRowRadius = 8, kTimeGap 
     [self showName:episode.title text:episode.text ?: @"" links:episode.links ?: @[]];
 }
 
+- (void)noteListeningTo:(LWEpisode *)episode {
+    if (!self.episode || self.episode.number != episode.number) return;
+    [self.episode takeListeningOf:episode];
+    let facts = [LWEpisodeWords factsOfEpisode:self.episode];
+    if ([facts isEqualToString:_facts.stringValue]) return;
+    _facts.stringValue = facts;
+    [self place];
+}
+
 - (void)showText:(NSString *)text name:(NSString *)name {
     _episode = nil;
     _facts.stringValue = @"";

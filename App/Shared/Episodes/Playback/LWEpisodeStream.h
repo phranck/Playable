@@ -36,8 +36,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// What is heard, or where it will go on, in seconds. While it jumps, this is already the target.
 @property (nonatomic, readonly) NSTimeInterval position;
 
-/// The measured length in seconds, or 0 until it is known.
+/// The measured length in seconds, or 0 until it is known. A file that only allows a guess tells it at its end.
 @property (nonatomic, readonly) NSTimeInterval length;
+
+/// What the size of the file and its first bit rate lead to in seconds, where nothing better is known. Otherwise 0.
+@property (nonatomic, readonly) NSTimeInterval guessedLength;
 
 /// Called on the main thread once the last sound has played. A connection that broke off fails instead.
 @property (nonatomic, copy, nullable) dispatch_block_t finishedHandler;
