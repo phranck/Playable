@@ -59,6 +59,15 @@ class SelectTests(unittest.TestCase):
         self.assertEqual(select_podcasts.podcast_id('', 'https://mp3s.nashownotes.com/pc20rss.xml'),
                          '917393e3-1b1e-5cef-ace4-edaa54e1f810')
 
+    def test_derived_id_drops_any_scheme(self):
+        """The renderer drops every scheme as well, such as `feed+https`."""
+        self.assertEqual(select_podcasts.podcast_id('', 'feed+https://mp3s.nashownotes.com/pc20rss.xml/'),
+                         '917393e3-1b1e-5cef-ace4-edaa54e1f810')
+
+    def test_without_guid_and_address(self):
+        """Nothing identifies such a podcast, so it is left out."""
+        self.assertEqual(self.titles({'url': ' '}), [])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -37,6 +37,8 @@ jobs:
         run: |
           server=$(find "$RUNNER_TEMP/llama" -name llama-server -type f)
           python3 Catalog/bindings/assign.py Catalog/bindings/sample.json bindings.json --model "$RUNNER_TEMP/model.gguf" --server "$server"
+      - name: Check that the model names subjects
+        run: jq -e '[.[] | select(.subjects != [])] | length >= 30' bindings.json
       - uses: actions/upload-artifact@v7
         with:
           name: bindings

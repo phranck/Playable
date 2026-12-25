@@ -9,14 +9,20 @@ import argparse
 import concurrent.futures
 import json
 import pathlib
+import signal
+import socket
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 BINDING_COUNT = 42
-#: Characters of the description the model reads.
+#: The renderer puts this before an ID when it chooses a binding by the ID alone.
+RENDERER_PREFIX = 'playable-3135-'
+#: Characters of title and description the model reads.
+TITLE_LIMIT = 300
 DESCRIPTION_LIMIT = 700
 SAVE_INTERVAL = 50
 #: Tokens for one question: the subject list, the text of the podcast and the answer.
@@ -30,10 +36,10 @@ INSTRUCTION = (
 
 
 def fixed_number(text):
-    """Returns the 32-bit number that follows from a fixed ID, the same as `kennzahl` in the book renderer."""
+    """Returns the 32-bit number that follows from a fixed ID, the same as in the book renderer."""
     h = 2166136261
-    for character in text:
-        h = ((h ^ ord(character)) * 16777619) & 0xFFFFFFFF
+    for byte in text.encode():
+        h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
     h ^= h >> 15
     h = (h * 2246822519) & 0xFFFFFFFF
     return h ^ (h >> 13)
@@ -54,10 +60,10 @@ def choose_binding(podcast_id, subjects, numbers, broad):
 
     Every subject fits several bindings, and the fixed ID picks one of them, so that podcasts on the same subject do
     not all look alike. After a clear first subject only its own bindings count, after a broad one those of all named
-    subjects. Without subjects the ID alone decides.
+    subjects. Without subjects the ID alone decides, exactly as in the renderer.
     """
     if not subjects:
-        return fixed_number(podcast_id) % BINDING_COUNT + 1
+        return fixed_number(RENDERER_PREFIX + podcast_id) % BINDING_COUNT + 1
     relevant = subjects if subjects[0] in broad else subjects[:1]
     named = list(dict.fromkeys(number for s in relevant for number in numbers[s]))
     return named[fixed_number(podcast_id + '-thema') % len(named)]
@@ -68,7 +74,7 @@ def request_body(podcast, numbers):
     schema = {'type': 'object', 'required': ['themen'], 'properties': {
         'themen': {'type': 'array', 'maxItems': 3, 'items': {'type': 'string', 'enum': list(numbers)}}}}
     text = 'Titel: {}\nKategorien: {}\nBeschreibung: {}'.format(
-        podcast['title'], ', '.join(podcast['categories']) or 'keine',
+        podcast['title'][:TITLE_LIMIT], ', '.join(podcast['categories']) or 'keine',
         podcast['description'][:DESCRIPTION_LIMIT] or 'keine')
     return {
         'messages': [
@@ -79,12 +85,24 @@ def request_body(podcast, numbers):
 
 
 def ask(base, podcast, numbers):
-    """Returns the subjects the model names for a podcast, best first and without repetitions."""
+    """Returns the subjects the model names for a podcast, best first and without repetitions.
+
+    Raises urllib.error.HTTPError when the server refuses the question.
+    """
     request = urllib.request.Request(base + '/v1/chat/completions', json.dumps(request_body(podcast, numbers)).encode(),
                                      {'Content-Type': 'application/json'})
     with urllib.request.urlopen(request, timeout=300) as response:
         answer = json.load(response)
     return list(dict.fromkeys(json.loads(answer['choices'][0]['message']['content'])['themen']))
+
+
+def ask_or_skip(base, podcast, numbers):
+    """Returns the subjects like `ask`, or None when the server refuses this one podcast."""
+    try:
+        return ask(base, podcast, numbers)
+    except urllib.error.HTTPError as error:
+        print(f"{podcast['id']} is left for the next run: {error}", file=sys.stderr)
+        return None
 
 
 def wait_until_ready(base, server):
@@ -128,17 +146,26 @@ def main():
         print('Every podcast already has a binding.')
         return
 
+    with socket.socket() as probe:
+        if probe.connect_ex(('127.0.0.1', options.port)) == 0:
+            sys.exit(f'Port {options.port} is in use, perhaps by a server with another model.')
+    # A terminated run ends like a finished one: it saves its results and stops the server.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+
     base = f'http://127.0.0.1:{options.port}'
     server = subprocess.Popen(
         [options.server, '--host', '127.0.0.1', '--port', str(options.port), '-m', str(options.model),
-         '-c', str(CONTEXT_PER_QUESTION * options.parallel), '-np', str(options.parallel), '--jinja', '--reasoning-budget', '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+         '-c', str(CONTEXT_PER_QUESTION * options.parallel), '-np', str(options.parallel), '--jinja', '--reasoning-budget', '0'],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     pool = concurrent.futures.ThreadPoolExecutor(options.parallel)
     try:
         started = time.monotonic()
         wait_until_ready(base, server)
         loaded = time.monotonic()
-        answers = pool.map(lambda podcast: ask(base, podcast, numbers), podcasts)
+        answers = pool.map(lambda podcast: ask_or_skip(base, podcast, numbers), podcasts)
         for count, (podcast, subjects) in enumerate(zip(podcasts, answers), 1):
+            if subjects is None:
+                continue
             binding = choose_binding(podcast['id'], subjects, numbers, broad)
             results[podcast['id']] = {'binding': binding, 'subjects': subjects}
             print(f"{podcast['title']}: {binding}, {subjects}", flush=True)

@@ -2,7 +2,7 @@
 """Selects the active podcasts of one language from the weekly Podcast Index database for assign.py.
 
 Active means at least three episodes and one within the last twelve months. A podcast that is listed several times
-counts once, with its most recent feed.
+counts once, with its most popular and then most recent feed.
 """
 import argparse
 import html
@@ -31,21 +31,21 @@ def podcast_id(guid, url):
     """Returns the podcast:guid, or derives it from the feed address when the feed has none."""
     if guid.strip():
         return guid.strip().lower()
-    return str(uuid.uuid5(GUID_NAMESPACE, re.sub(r'^[a-z]+://', '', url.strip(), flags=re.I).rstrip('/')))
+    return str(uuid.uuid5(GUID_NAMESPACE, re.sub(r'^[^:/?#]*://', '', url.strip()).rstrip('/')))
 
 
 def select(database, language):
     """Returns the active podcasts of a language, the most popular first.
 
     "Now" is the date of the newest feed update in the database, so that the same database always gives the same list.
-    Episodes dated in the future do not make a podcast active for longer.
+    An episode dated in the future counts as a recent one.
     """
     now, = database.execute('SELECT max(lastUpdate) FROM podcasts').fetchone()
     rows = database.execute(
         f'''SELECT podcastGuid, url, title, description, {', '.join(CATEGORY_COLUMNS)} FROM podcasts
             WHERE (lower(language) = :language OR lower(language) LIKE :language || '-%'
                    OR lower(language) LIKE :language || '\\_%' ESCAPE '\\')
-              AND dead = 0 AND title != '' AND episodeCount >= :episodes AND newestItemPubdate > :since
+              AND dead = 0 AND title != '' AND trim(podcastGuid || url) != '' AND episodeCount >= :episodes AND newestItemPubdate > :since
             ORDER BY popularityScore DESC, newestItemPubdate DESC, id''',
         {'language': language.lower(), 'episodes': MINIMUM_EPISODES, 'since': now - ACTIVE_SECONDS})
     podcasts = {}
