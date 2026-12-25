@@ -517,3 +517,6 @@
 
 /* Shelf: VoiceOver value of a year beside the episodes */
 "Reading Here" = "Hier bist du";
+
+/* Shelf: click on the description on a front, for VoiceOver */
+"Show the Whole Description" = "Ganze Beschreibung zeigen";

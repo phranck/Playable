@@ -105,6 +105,14 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  */
 - (void)toggleBook:(NSString *)identifier;
 
+/**
+ Pulls a podcast out, unless it is out already, with one of its episodes on the second sheet.
+
+ @param number     The number of the episode.
+ @param identifier The permanent ID of the podcast. An unknown one changes nothing.
+ */
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier;
+
 /// Closes whatever is open.
 - (void)close;
 
