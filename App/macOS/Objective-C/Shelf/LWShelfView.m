@@ -53,7 +53,6 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 
 @interface LWShelfView ()
 @property (nonatomic, strong) id<LWShelfSource> source;
-@property (nonatomic, weak, readwrite, nullable) NSView *openContent;
 @property (nonatomic, strong) LWShelfLayout *arrangement;
 @property (nonatomic, copy) NSArray<LWSpineView *> *pages;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, LWShelfContentProvider> *providers;
@@ -229,15 +228,26 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)togglePage:(LWShelfPage)page {
     LWShelfNoteAction(self);
+    // Whoever asks for the page behind a book gets a new one.
+    for (LWSpineView *spine in self.pages) spine.keepsSheet = NO;
     [self.state togglePage:page];
-    if (self.didOpen && self.state.openPage != LWShelfPageNone) self.didOpen();
-    [self arrangeAnimated:YES];
+    [self showWhatIsOpen];
 }
 
 - (void)toggleBook:(NSString *)identifier {
     LWShelfNoteAction(self);
     [self.state toggleBook:identifier];
-    if (self.didOpen && self.state.openBook) self.didOpen();
+    [self showWhatIsOpen];
+}
+
+- (void)openBookFromPage:(NSString *)identifier {
+    LWShelfNoteAction(self);
+    [self.state openBookFromPage:identifier];
+    [self showWhatIsOpen];
+}
+
+- (void)showWhatIsOpen {
+    if (self.didOpen && (self.state.openPage != LWShelfPageNone || self.state.openBook)) self.didOpen();
     [self arrangeAnimated:YES];
 }
 
@@ -251,16 +261,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (void)close {
     LWShelfNoteAction(self);
     self.choosingID = nil;
-    // The second sheet leaves with its book.
-    if (self.state.openEpisode) [self.state toggleEpisode:0];
-    [self closeOneLevel];
+    [self.state togglePage:LWShelfPageNone];
+    [self arrangeAnimated:YES];
 }
 
 - (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier {
     LWShelfNoteAction(self);
     [self.state openEpisode:number ofPodcast:identifier];
-    if (self.didOpen && self.state.openBook) self.didOpen();
-    [self arrangeAnimated:YES];
+    [self showWhatIsOpen];
 }
 
 /// Shows an episode of the open podcast. The arrows never close it.
@@ -272,11 +280,24 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (BOOL)closeOneLevel {
-    if (self.choosesDigit) self.choosingID = nil;
-    else if (![self.state closeOneLevel]) return NO;
+    if (self.choosesDigit) {
+        self.choosingID = nil;
+        [self arrangeAnimated:YES];
+        return YES;
+    }
+    let closesSheet = self.state.openEpisode != 0;
+    if (![self.state closeOneLevel]) return NO;
 
-    [self arrangeAnimated:YES];
+    // Below the second sheet its book was open all along.
+    if (closesSheet) [self arrangeAnimated:YES];
+    else [self showWhatIsOpen];
     return YES;
+}
+
+/// Closes the open book also whilst its front offers the digits.
+- (BOOL)putBack {
+    self.choosingID = nil;
+    return [self closeOneLevel];
 }
 
 - (NSView *)topmostLevel {
@@ -320,9 +341,12 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)sourceDidChange {
     [self announceBroadcasts];
+    let page = self.state.openPage;
     [self.state updatePodcasts:self.source.podcasts];
     [self loadMissingCovers];
-    [self arrangeAnimated:YES];
+    // An open podcast that is gone leads back to its page.
+    if (self.state.openPage != page) [self showWhatIsOpen];
+    else [self arrangeAnimated:YES];
 }
 
 - (void)tell:(NSString *)text {
@@ -426,7 +450,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (!_isPressed) return;
 
     _isPressed = NO;
-    [self.state closeOneLevel];
+    if ([self putBack]) return;
     [self.state releaseEndedBroadcasts];
     [self arrangeAnimated:YES];
 }
@@ -512,6 +536,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     LWShelfAtOnce(^{
         [self arrangeBooksAnimated:glides];
         [self arrangePagesAnimated:glides];
+        for (LWSpineView *spine in self.pages) spine.keepsSheet = spine.page == self.state.pageBehind;
         [self arrangeRailsAnimated:glides];
         [self arrangeOutsideAnimated:glides];
     });
@@ -579,6 +604,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     else [view.layer removeAnimationForKey:@"glide"];
 }
 
+- (NSView *)openContent { return self.shownPage == LWShelfPageNone ? nil : self.pages[self.shownPage - 1].content; }
+
 - (void)arrangePagesAnimated:(BOOL)isAnimated {
     let open = self.state.openPage;
     let left = self.shownPage == LWShelfPageNone || self.shownPage == open ? nil : self.pages[self.shownPage - 1];
@@ -593,16 +620,18 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (self.shownPage == open) return;
 
     self.shownPage = open;
-    self.openContent = nil;
     if (open == LWShelfPageNone) {
         if (!self.state.openBook) [self focus:left.hotspots.firstObject];
         return;
     }
 
     let spine = self.pages[open - 1];
+    if ([spine reopenSheetAnimated:isAnimated]) {
+        [self focus:spine.placeOfReturn];
+        return;
+    }
     let provider = self.providers[@(open)];
     let content = provider ? provider() : nil;
-    self.openContent = content;
     [spine openSheetWithContent:content width:NSWidth(spine.frame) - LWShelfSpineWidth animated:isAnimated];
     [self focus:spine.heading];
 }
@@ -989,7 +1018,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)operate:(LWBookView *)book identifier:(NSString *)identifier {
     @weakify(self, book);
-    book.putBack = ^{ @strongify(self); [self close]; };
+    book.putBack = ^{
+        @strongify(self);
+        LWShelfNoteAction(self);
+        // The second sheet leaves with its book.
+        if (self.state.openEpisode) [self.state toggleEpisode:0];
+        [self putBack];
+    };
     book.showWholeText = ^{ @strongify(self); [self chooseEpisode:LWShelfWholeText isStep:NO]; };
     book.press = ^(NSUInteger index) {
         @strongify(self);

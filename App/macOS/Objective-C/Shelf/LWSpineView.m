@@ -55,6 +55,7 @@ static const NSFontWeight kNameWeight = 0.35;
     LWShelfHotspot *_spine;
     NSArray<LWSpineButton *> *_buttons;
     LWSpineSheet *_sheet, *_content;
+    NSView *_filling;
     NSTextField *_headline;
     NSView *_heading;
     CGSize _paintedSize;
@@ -126,11 +127,17 @@ static const NSFontWeight kNameWeight = 0.35;
 }
 
 - (NSView *)heading { return _isOpen ? _heading : nil; }
+- (NSView *)content { return _isOpen ? _filling : nil; }
+
+- (NSView *)placeOfReturn {
+    let content = (id<LWSpineSheetContent>)self.content;
+    return ([content respondsToSelector:@selector(placeOfReturn)] ? content.placeOfReturn : nil) ?: self.heading;
+}
 
 // MARK: - Sheet
 
 - (void)openSheetWithContent:(NSView *)content width:(CGFloat)width animated:(BOOL)isAnimated {
-    [self removeSheet];
+    [self dropSheet];
     _isOpen = YES;
     _spine.accessibilityExpanded = YES;
 
@@ -149,6 +156,7 @@ static const NSFontWeight kNameWeight = 0.35;
         _heading.frame = _headline.frame;
         [_content addSubview:_heading];
     }
+    _filling = content;
     if (content) {
         content.frame = _content.bounds;
         [_content addSubview:content];
@@ -169,13 +177,43 @@ static const NSFontWeight kNameWeight = 0.35;
     LWShelfFade(_content.layer, 0, isAnimated ? kContentFadeOut : 0, 0);
 }
 
+- (BOOL)reopenSheetAnimated:(BOOL)isAnimated {
+    if (!self.keepsSheet || !_sheet || _isOpen) return NO;
+
+    _isOpen = YES;
+    _spine.accessibilityExpanded = YES;
+    [self fitSheet];
+    if (!_sheet.superview) [self addSubview:_sheet];
+    LWShelfFade(_content.layer, 1, isAnimated ? kContentFadeIn : 0, 0);
+    return YES;
+}
+
+- (void)setKeepsSheet:(BOOL)keepsSheet {
+    _keepsSheet = keepsSheet;
+    if (!keepsSheet && !_isOpen && !_sheet.superview) [self dropSheet];
+}
+
 - (void)removeSheet {
     if (_isOpen) return;
 
+    if (self.keepsSheet) [_sheet removeFromSuperview];
+    else [self dropSheet];
+}
+
+- (void)dropSheet {
     [_sheet removeFromSuperview];
     _sheet = _content = nil;
+    _filling = nil;
     _headline = nil;
     _heading = nil;
+}
+
+/// Gives an open sheet the room beside the spine.
+- (void)fitSheet {
+    let size = self.bounds.size;
+    _sheet.frame = NSMakeRect(LWShelfSpineWidth, 0, size.width - LWShelfSpineWidth, size.height);
+    for (NSView *view in _content.subviews) if (view != _heading && view != _headline) view.frame = _sheet.bounds;
+    _content.frame = _sheet.bounds;
 }
 
 - (void)colorSheet {
@@ -199,11 +237,7 @@ static const NSFontWeight kNameWeight = 0.35;
         }
     });
     _spine.frame = NSMakeRect(0, 0, MIN(LWShelfSpineWidth, size.width), size.height);
-    if (_isOpen) {
-        _sheet.frame = NSMakeRect(LWShelfSpineWidth, 0, size.width - LWShelfSpineWidth, size.height);
-        for (NSView *view in _content.subviews) if (view != _heading && view != _headline) view.frame = _sheet.bounds;
-        _content.frame = _sheet.bounds;
-    }
+    if (_isOpen) [self fitSheet];
     [self paintIfNeeded];
 }
 

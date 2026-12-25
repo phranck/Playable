@@ -294,6 +294,34 @@
     XCTAssertEqualObjects(self.state.openBook.identifier, all[5].identifier);
 }
 
+- (void)testAPodcastAskedForFromOutsideForgetsThePageBehind {
+    [self show];
+    [self.shelf togglePage:LWShelfPageBrowse];
+    [self.shelf openBookFromPage:self.example.podcasts[5].identifier];
+    [self wait:0.3];
+    [self.interface openPodcast:self.example.podcasts[6].identifier];
+    [self wait:0.3];
+    XCTAssertEqualObjects(self.state.openBook, self.example.podcasts[6]);
+    [self.shelf goBack];
+    [self wait:0.3];
+    XCTAssertNil(self.state.openBook);
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+}
+
+- (void)testABookLeadsBackToItsPageInAnotherLanguage {
+    [self speak:@"en"];
+    [self show];
+    [self.shelf togglePage:LWShelfPageBrowse];
+    [self.shelf openBookFromPage:self.example.podcasts[5].identifier];
+    [self speak:@"de"];
+    XCTAssertEqualObjects(self.state.openBook.identifier, self.example.podcasts[5].identifier);
+    [self wait:0.5];
+    [self.shelf goBack];
+    [self wait:0.5];
+    XCTAssertEqual(self.state.openPage, LWShelfPageBrowse);
+    XCTAssertTrue([self.shelf.openContent isKindOfClass:LWBrowseSheet.class]);
+}
+
 - (void)testWhoeverOpensSomethingElseMeanwhileIsNotInterrupted {
     let all = [self loseThePodcasts:LWShelfSupplyLoading];
     [self.interface openPodcast:all[5].identifier];

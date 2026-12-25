@@ -123,6 +123,31 @@
     XCTAssertEqual(self.stage.shelf.state.openEpisode, 300020);
 }
 
+- (void)testAnEpisodeLeadsBackToItsRowInToday {
+    [self openWithEpisodes];
+    let sheet = self.stage.sheet;
+    let row = self.episodeRows[2];
+    __block NSUInteger openings = 0;
+    [row accessibilityPerformPress];
+    [self.stage wait:0.6];
+    self.stage.shelf.didOpen = ^{ openings++; };
+    [self.stage.shelf goBack];
+    [self.stage wait:0.6];
+    XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, @"p3", @"The second sheet is a level of its own");
+    XCTAssertEqual(openings, 0, @"Nothing opened, so the large player may stay");
+    [self.stage.shelf goBack];
+    [self.stage wait:0.6];
+    XCTAssertEqual(self.stage.sheet, sheet);
+    XCTAssertEqual(openings, 1);
+    XCTAssertEqual(self.stage.window.firstResponder, row);
+
+    [row accessibilityPerformPress];
+    [self.stage wait:0.6];
+    self.stage.booksOutside.lastObject.putBack();
+    [self.stage wait:0.6];
+    XCTAssertEqual(self.stage.sheet, sheet, @"The cross takes the second sheet along");
+}
+
 - (void)testAnEpisodeFillsItsBarInToday {
     [self openWithEpisodes];
     let row = self.episodeRows[2];

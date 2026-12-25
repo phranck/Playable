@@ -38,6 +38,8 @@ static const CGFloat kRowLift = 4;
     /// What is suggested, chosen once, so subscribing takes nothing away from under the pointer.
     NSArray<LWPodcastRow *> *_suggestions;
     BOOL _isLoading, _isOutdated;
+    /// The episode whose row the book came out of, or `0`.
+    int64_t _openedEpisode;
     id _levels;
     NSTimer *_pulse;
 }
@@ -197,7 +199,12 @@ static const CGFloat kRowLift = 4;
         row.playing = episode.number == self.source.listeningEpisode;
         row.pale = self.source.supply == LWShelfSupplyOffline;
         @weakify(self);
-        row.action = ^{ @strongify(self); [self.shelf openEpisode:episode.number ofPodcast:podcast]; };
+        row.action = ^{
+            @strongify(self);
+            if (!self) return;
+            self->_openedEpisode = episode.number;
+            [self.shelf openEpisode:episode.number ofPodcast:podcast];
+        };
     }
     for (NSNumber *number in left) {
         [_rows[number] removeFromSuperview];
@@ -205,6 +212,14 @@ static const CGFloat kRowLift = 4;
     }
     [self showSuggestions];
 }
+
+- (void)openBook:(NSString *)identifier {
+    _openedEpisode = 0;
+    [super openBook:identifier];
+}
+
+/// An episode that was heard to its end meanwhile has no row any more.
+- (NSView *)placeOfReturn { return _openedEpisode ? _rows[@(_openedEpisode)] : super.placeOfReturn; }
 
 /// Whether every episode was heard. Whoever follows only live podcasts has none that could be.
 - (BOOL)hasNothingLeft {
@@ -380,6 +395,8 @@ static const CGFloat kRowLift = 4;
     if (self.window) return;
     [self watchTime];
     [self watchLevels:NO];
+    // Outside of a window the bars lose their motion. The refresh on the way back wakes them again.
+    for (LWLiveCard *card in _cards.allValues) card.awake = NO;
 }
 
 @end
