@@ -51,7 +51,7 @@ final class AboutNoticesTests: XCTestCase {
         let credited = Set(AboutContent.components.map(\.name))
 
         for name in ["libextobjc", "Bolts", "Parse SDK for iOS and macOS",
-                     "AirplayKit", "swift-crypto", "BigInt"] {
+                     "AirplayKit", "swift-crypto", "BigInt", "PlutoVG", "FreeType", "stb"] {
             XCTAssertTrue(credited.contains(name), "\(name) ships and is credited nowhere")
         }
     }

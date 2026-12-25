@@ -12,12 +12,16 @@
 #      Scripts/run-tests.sh LWAudioStreamTapTests
 #      Scripts/run-tests.sh LWAudioStreamTapTests/testTheTapSurvivesTwoThreadsDecidingAtOnce
 #
+#  The package that paints the books brings its own tests, which need no app.
+#  They run first, or alone for a filter that starts with LWBook. On GitHub the
+#  workflow runs them in a step of their own.
+#
 #  A Mac without a developer certificate, such as a GitHub runner, signs the
 #  test host ad hoc:
 #
 #      CODE_SIGN_IDENTITY=- Scripts/run-tests.sh
 #
-#  The notices check runs first. It answers a question no test can, because what
+#  The notices check runs before all tests. It answers a question no test can, because what
 #  it reads is a file in another repository, and this script is the gate every
 #  change here goes through.
 #
@@ -34,6 +38,13 @@ run_xcodebuild() {
         return "${PIPESTATUS[0]}"
 }
 
+# Test the package of the books, which needs neither the app nor its sandbox.
+run_book_tests() {
+    swift test --package-path App/Shared/Books --scratch-path .build/books "$@" 2>&1 |
+        grep -E "error:|Test Case .*(failed|passed)|Executed [0-9]+ tests" ||
+        return "${PIPESTATUS[0]}"
+}
+
 # The shell regression check sources the filter without building or running the app.
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
 
@@ -42,6 +53,16 @@ cd "$root"
 
 Scripts/check-xcode.sh
 Scripts/check-notices.sh
+
+case "${1:-}" in
+LWBook*)
+    run_book_tests --filter "$1"
+    exit
+    ;;
+"")
+    [[ -n ${GITHUB_ACTIONS:-} ]] || run_book_tests
+    ;;
+esac
 
 # Its own derived data, so a test run never disturbs the staging build that sits
 # in ~/Applications and is what gets listened to.
