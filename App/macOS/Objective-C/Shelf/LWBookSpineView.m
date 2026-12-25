@@ -15,6 +15,9 @@
 #import "NSColor+Shelf.h"
 
 static const CGFloat kButtonEdge = 46;
+/// The button of a suggestion, how far it stays above the image, and how much of the colors is left.
+static const CGFloat kPlusEdge = 40, kPlusGap = 16;
+static const CGFloat kPaleGround = 0.16, kPaleInk = 0.72;
 /// The free room between image, word, bars, button and lettering, from the image upward.
 static const CGFloat kGap = 10, kButtonGap = 12;
 static const CGFloat kWordHeight = 17;
@@ -44,6 +47,8 @@ static const NSUInteger kWearRange = 388;
     /// Who waits for the picture that is being painted, or `nil` where none is.
     NSMutableArray<dispatch_block_t> *_waiting;
     BOOL _hasControls;
+    /// Whether the picture that is seen shows a suggestion.
+    BOOL _isPale, _isNextPale;
 }
 
 - (instancetype)initWithPodcast:(LWShelfPodcast *)podcast {
@@ -113,19 +118,21 @@ static const NSUInteger kWearRange = 388;
 
 - (BOOL)prepareSize:(CGSize)size scale:(CGFloat)scale now:(NSDate *)now completion:(dispatch_block_t)done {
     let podcast = self.podcast;
-    let isAudible = LWShelfBroadcastIsAudible(podcast.broadcast);
-    let isOnAir = podcast.broadcast != LWShelfBroadcastNone;
+    let isPale = self.isSuggestion;
+    let isAudible = !isPale && LWShelfBroadcastIsAudible(podcast.broadcast);
+    let isOnAir = !isPale && podcast.broadcast != LWShelfBroadcastNone;
     _book.title = podcast.name;
     _book.text = podcast.text;
     _book.live = isAudible;
-    _book.note = size.width < LWShelfNoteWidth ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
-    _book.controlsHeight = !isOnAir || size.width < LWShelfNoteWidth ? 0
+    _book.note = isPale || size.width < LWShelfNoteWidth ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
+    _book.controlsHeight = isPale ? kPlusGap + kPlusEdge + kButtonGap : !isOnAir || size.width < LWShelfNoteWidth ? 0
         : isAudible && size.width >= kControlsWidth ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
                                                     : kGap + LWLiveBars.size.height + kButtonGap;
     _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
     _listen.accessibilityLabel = [self listenLabel];
 
-    let look = [NSString stringWithFormat:@"%@|%@|%d|%g|%g", _book.title, _book.note, _book.isLive, _book.controlsHeight, scale];
+    let look = [NSString stringWithFormat:@"%@|%@|%d|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.controlsHeight, scale,
+                isPale ? self.effectiveAppearance.name : nil];
     if (CGSizeEqualToSize(size, _askedSize) && [look isEqualToString:_askedLook]) {
         // The same picture may still be on its way for a motion that was replaced by this one.
         if (_waiting) [_waiting addObject:done];
@@ -138,6 +145,7 @@ static const NSUInteger kWearRange = 388;
     _scale = scale;
     let asked = ++_asked;
     LWBook *painted = [_book copy];
+    if (isPale) [self bleach:painted];
     void (^take)(id) = ^(id picture) {
         // An older picture of the same size fills in until the one with the new cover follows.
         if (asked < self->_taken || !CGSizeEqualToSize(size, self->_askedSize)) return;
@@ -145,6 +153,7 @@ static const NSUInteger kWearRange = 388;
         self->_next = picture;
         self->_nextSize = size;
         self->_painted = painted;
+        self->_isNextPale = isPale;
     };
     if (size.width < LWShelfLetteringWidth) {
         // A plain stripe needs no renderer.
@@ -166,7 +175,23 @@ static const NSUInteger kWearRange = 388;
     return YES;
 }
 
+/// Takes most of the color out of a book.
+- (void)bleach:(LWBook *)book {
+    if (book.cover) book.cover = (__bridge CGImageRef)[LWShelfPictures paleCover:(__bridge id)book.cover];
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        let ground = [[NSColor.shelfSpineColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] blendedColorWithFraction:kPaleGround ofColor:[NSColor colorWithShelfValue:book.groundColor]];
+        let ink = [ground blendedColorWithFraction:kPaleInk ofColor:[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace]];
+        book.groundColor = [self valueOf:ground];
+        book.inkColor = [self valueOf:ink];
+    }];
+}
+
+- (uint32_t)valueOf:(NSColor *)color {
+    return (uint32_t)lround(color.redComponent * 255) << 16 | (uint32_t)lround(color.greenComponent * 255) << 8 | (uint32_t)lround(color.blueComponent * 255);
+}
+
 - (NSString *)listenLabel {
+    if (self.isSuggestion) return [NSString stringWithFormat:NSLocalizedString(@"Subscribe to %@", @"Round button on the spine of a suggestion"), self.podcast.name];
     return [NSString stringWithFormat:self.isListening ? NSLocalizedString(@"Pause %@", @"Round button on a spine")
                                                        : NSLocalizedString(@"Listen to %@ live", @"Round button on a spine"), self.podcast.name];
 }
@@ -174,6 +199,7 @@ static const NSUInteger kWearRange = 388;
 - (void)showPreparedWhilstGliding:(BOOL)isGliding {
     if (!_next || (isGliding && _nextSize.width < _size.width)) return;
 
+    _isPale = _isNextPale;
     let isChange = _face.contents && _nextSize.width == _size.width;
     if (isChange && !self.isOut) LWShelfDissolve(_face, LWShelfFadeTime);
     LWShelfAtOnce(^{
@@ -199,6 +225,15 @@ static const NSUInteger kWearRange = 388;
 
     let foot = size.height - [_painted ?: _book spineFootForWidth:size.width];
     let isAudible = _painted.isLive && size.width >= kControlsWidth;
+    let edge = _isPale ? MIN(kPlusEdge, size.width - 4) : kButtonEdge;
+    _button.bounds = CGRectMake(0, 0, edge, edge);
+    _button.cornerRadius = edge / 2;
+    _sign.position = CGPointMake(edge / 2, edge / 2);
+    if (_isPale) {
+        _button.position = CGPointMake(size.width / 2, foot - kPlusGap - edge / 2);
+        _listen.frame = CGRectMake((size.width - edge) / 2, foot - kPlusGap - edge, edge, edge);
+        return;
+    }
     var y = foot - kGap;
     if (isAudible) {
         _word.position = CGPointMake(size.width / 2, y - kWordHeight / 2);
@@ -234,7 +269,11 @@ static const NSUInteger kWearRange = 388;
 // MARK: - Broadcast
 
 - (void)showControls {
-    let hasBars = _painted.controlsHeight > 0;
+    if (_isPale) {
+        [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ LWShelfAtOnce(^{ self->_button.backgroundColor = NSColor.shelfTextColor.CGColor; }); }];
+        [self showSign];
+    }
+    let hasBars = !_isPale && _painted.controlsHeight > 0;
     let isAudible = hasBars && _painted.isLive && _size.width >= kControlsWidth;
     if (hasBars) {
         LWShelfAtOnce(^{
@@ -253,7 +292,8 @@ static const NSUInteger kWearRange = 388;
     let duration = self.window && !_hasControls && hasBars ? kControlsFade : hasBars ? 0 : kControlsFade;
     LWShelfFade(_bars, hasBars, duration, 0);
     LWShelfFade(_word, isAudible, duration, 0);
-    LWShelfFade(_button, isAudible, duration, 0);
+    let hasButton = isAudible || (_isPale && _size.width >= LWShelfLetteringWidth);
+    LWShelfFade(_button, hasButton, duration, 0);
     _hasControls = hasBars;
     [self showHotspots];
     [self moveBars];
@@ -273,8 +313,11 @@ static const NSUInteger kWearRange = 388;
 - (void)showSign {
     if (!_painted || _scale <= 0) return;
 
-    id sign = [LWShelfPictures sign:self.isListening ? LWShelfSignPause : LWShelfSignPlay
-                              color:[NSColor colorWithShelfValue:_painted.groundColor] scale:_scale];
+    __block id sign;
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        sign = [LWShelfPictures sign:self->_isPale ? LWShelfSignPlus : self.isListening ? LWShelfSignPause : LWShelfSignPlay
+                               color:self->_isPale ? NSColor.shelfPaperColor : [NSColor colorWithShelfValue:self->_painted.groundColor] scale:self->_scale];
+    }];
     let size = [LWShelfPictures sizeOfPicture:sign scale:_scale];
     LWShelfAtOnce(^{
         self->_sign.contents = sign;

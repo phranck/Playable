@@ -5,20 +5,57 @@
 
 #import "LWChoiceControl.h"
 #import "LWPillButton.h"
+#import "LWShelfLettering.h"
 #import "Macros.h"
+#import "NSColor+Shelf.h"
+
+const CGFloat LWChoiceReach = 4;
 
 static const CGFloat kGap = 6;
+/// Underlined words: the room between their letters, the height of a row and that of the line at its lower edge.
+static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
 
 /// One word of a choice.
 @interface LWChoicePill : LWPillButton
 /// Moves the focus by a number of pills.
 @property (nonatomic, copy, nullable) void (^step)(NSInteger step);
+/// Whether it is a word with a line instead of a pill.
+@property (nonatomic, getter=isUnderlined) BOOL underlined;
 @end
 
 @implementation LWChoicePill
 
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityRadioButtonRole; }
 - (id)accessibilityValue { return @(self.isChosen); }
+
+- (LWShelfLettering *)wordWithWeight:(NSFontWeight)weight {
+    return [[LWShelfLettering alloc] initWithText:self.title font:[NSFont systemFontOfSize:15 weight:weight] limit:CGFLOAT_MAX];
+}
+
+/// As wide as the chosen word, which is stronger, so choosing moves nothing.
+- (NSSize)intrinsicContentSize {
+    if (!self.isUnderlined) return super.intrinsicContentSize;
+    return NSMakeSize(ceil([self wordWithWeight:LWShelfStrongWeight].width) + 2 * LWChoiceReach, kWordHeight);
+}
+
+- (void)setFrameSize:(NSSize)size {
+    [super setFrameSize:size];
+    if (self.isUnderlined) self.layer.cornerRadius = LWChoiceReach;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    if (!self.isUnderlined) {
+        [super drawRect:dirtyRect];
+        return;
+    }
+    let word = [self wordWithWeight:self.isChosen ? LWShelfStrongWeight : NSFontWeightRegular];
+    let isStrong = self.isChosen || self.isLit;
+    [word drawAtLeft:LWChoiceReach middle:(NSHeight(self.bounds) - kLineHeight) / 2 color:isStrong ? NSColor.shelfTextColor : NSColor.shelfSideColor];
+    if (!self.isChosen) return;
+
+    [NSColor.shelfTextColor setFill];
+    NSRectFill(NSMakeRect(LWChoiceReach, NSHeight(self.bounds) - kLineHeight, NSWidth(self.bounds) - 2 * LWChoiceReach, kLineHeight));
+}
 
 - (void)keyDown:(NSEvent *)event {
     let step = [LWShelfControl stepOfEvent:event];
@@ -75,6 +112,12 @@ static const CGFloat kGap = 6;
     [_pills enumerateObjectsUsingBlock:^(LWChoicePill *pill, NSUInteger index, BOOL *stop) { pill.chosen = (NSInteger)index == chosenIndex; }];
 }
 
+- (void)setUnderlined:(BOOL)underlined {
+    _underlined = underlined;
+    for (LWChoicePill *pill in _pills) pill.underlined = underlined;
+    [self setFrameSize:self.intrinsicContentSize];
+}
+
 - (void)setEnabled:(BOOL)enabled {
     _enabled = enabled;
     self.accessibilityEnabled = enabled;
@@ -85,18 +128,19 @@ static const CGFloat kGap = 6;
 
 /// Walks along the rows and tells the place of each pill. Answers with the size of all.
 - (NSSize)walkWithWidth:(CGFloat)width place:(void (NS_NOESCAPE ^)(LWChoicePill *pill, NSRect frame))place {
+    let height = self.isUnderlined ? kWordHeight : LWPillHeight, gap = self.isUnderlined ? kWordGap - 2 * LWChoiceReach : kGap;
     var x = 0.0, y = 0.0, right = 0.0;
     for (LWChoicePill *pill in _pills) {
-        let size = NSMakeSize(MIN(width, pill.intrinsicContentSize.width), LWPillHeight);
+        let size = NSMakeSize(MIN(width, pill.intrinsicContentSize.width), height);
         if (x > 0 && x + size.width > width) {
             x = 0;
-            y += LWPillHeight + kGap;
+            y += height + kGap;
         }
         place(pill, NSMakeRect(x, y, size.width, size.height));
         right = MAX(right, x + size.width);
-        x += size.width + kGap;
+        x += size.width + gap;
     }
-    return NSMakeSize(right, y + LWPillHeight);
+    return NSMakeSize(right, y + height);
 }
 
 - (CGFloat)heightForWidth:(CGFloat)width {

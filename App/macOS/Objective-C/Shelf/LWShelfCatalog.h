@@ -34,6 +34,16 @@ NS_ASSUME_NONNULL_BEGIN
                        defaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
+/// Notices from now on when this Mac loses its connection or gets it back.
+- (void)watchConnection;
+
+/**
+ Takes over the state of the connection. A returned one loads everything that was missed.
+
+ @param isConnected Whether this Mac reaches any network.
+ */
+- (void)connectionDidChange:(BOOL)isConnected;
+
 @end
 
 NS_ASSUME_NONNULL_END

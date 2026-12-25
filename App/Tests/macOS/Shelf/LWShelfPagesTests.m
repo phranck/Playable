@@ -1,0 +1,652 @@
+//
+//  LWShelfPagesTests.m
+//  Today, all podcasts, browsing and searching inside the shelf.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+#import "LWChoiceControl.h"
+#import "LWLiveCard.h"
+#import "LWMarkedLabel.h"
+#import "LWPillButton.h"
+#import "LWPodcastGrid.h"
+#import "LWPodcastRow.h"
+#import "LWPodcastTile.h"
+#import "LWSearchSheet.h"
+#import "LWShelfLists.h"
+#import "LWShelfNotice.h"
+#import "LWShelfPictures.h"
+#import "LWShelfSearch.h"
+#import "LWShelfStage.h"
+#import "Macros.h"
+#import "NSTextField+Shelf.h"
+
+@interface LWShelfPagesTests : XCTestCase
+@property (nonatomic, strong) LWShelfStage *stage;
+@end
+
+@implementation LWShelfPagesTests
+
+- (void)tearDown {
+    [self.stage close];
+    self.stage = nil;
+}
+
+/// Opens a window whose requests change the podcasts.
+- (void)openWithSubscriptions:(NSUInteger)count others:(NSUInteger)others page:(LWShelfPage)page {
+    let example = [LWShelfExample exampleWithSubscriptions:count others:others];
+    example.obeys = YES;
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
+    self.stage.shelf.prefersNoMotion = YES;
+    if (page != LWShelfPageNone) [self.stage.shelf togglePage:page];
+    [self.stage wait:0.5];
+}
+
+- (NSArray<NSString *> *)identifiersOf:(Class)cellClass {
+    return [[self.stage viewsOfClass:cellClass in:self.stage.sheet] valueForKeyPath:@"podcast.identifier"];
+}
+
+/// Every text a listener reads in the sheet, one line each.
+- (NSString *)texts {
+    return [[[self.stage viewsOfClass:NSTextField.class in:self.stage.sheet] valueForKey:@"stringValue"] componentsJoinedByString:@"\n"];
+}
+
+- (LWPillButton *)pillWithTitle:(NSString *)title {
+    for (LWPillButton *pill in [self.stage viewsOfClass:LWPillButton.class in:self.stage.sheet]) if ([pill.title isEqualToString:title]) return pill;
+    return nil;
+}
+
+// MARK: - Today
+
+- (void)testTodayShowsEverythingOnAirAndPlaysItAtOnce {
+    [self openWithSubscriptions:5 others:4 page:LWShelfPageToday];
+    XCTAssertEqualObjects([NSSet setWithArray:[[self identifiersOf:LWLiveCard.class] subarrayWithRange:NSMakeRange(0, 3)]], ([NSSet setWithObjects:@"p0", @"p1", @"p2", nil]));
+    XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 5);
+    LWLiveCard *card = [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet].firstObject;
+    XCTAssertEqual(NSWidth(card.frame), 414);
+    XCTAssertEqual(NSHeight(card.frame), 96);
+
+    [card.hotspot accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.example.requests.lastObject, [@"listen " stringByAppendingString:card.podcast.identifier]);
+    XCTAssertTrue(card.isListening);
+}
+
+- (void)testTodayFollowsABroadcastThatEnds {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageToday];
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 0);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nobody is live right now.", nil)], @"%@", self.texts);
+}
+
+- (void)testAFailureSaysWhatIsMissingAndOffersAnotherTry {
+    [self openWithSubscriptions:5 others:4 page:LWShelfPageToday];
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline. Loaded episodes still play.", nil)], @"%@", self.texts);
+    XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 0);
+
+    self.stage.example.supply = LWShelfSupplyUnreachable;
+    [self.stage.example announceChange];
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Playable cannot tell right now whether anybody is live.", nil)], @"%@", self.texts);
+    [[self pillWithTitle:NSLocalizedString(@"Try again", nil)] accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.example.requests.lastObject, @"reload");
+}
+
+- (void)testSpinesAndPagesAgreeWithoutAServer {
+    [self openWithSubscriptions:5 others:4 page:LWShelfPageToday];
+    self.stage.example.listeningID = @"p1";
+    self.stage.example.supply = LWShelfSupplyUnreachable;
+    [self.stage.example announceChange];
+    [self.stage wait:0.2];
+    let live = NSLocalizedString(@"Live", nil);
+    XCTAssertFalse([[self.stage spineOf:@"p0"].spine.accessibilityLabel containsString:live], @"%@", [self.stage spineOf:@"p0"].spine.accessibilityLabel);
+    XCTAssertTrue([[self.stage spineOf:@"p1"].spine.accessibilityLabel containsString:live], @"What is heard is live");
+    XCTAssertEqualObjects([self identifiersOf:LWLiveCard.class], @[@"p1"]);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Playable cannot tell right now whether anybody is live.", nil)], @"%@", self.texts);
+}
+
+- (void)testNothingTicksInACoveredWindow {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageToday];
+    XCTAssertNotNil([self.stage.sheet valueForKey:@"pulse"]);
+    self.stage.watched = NO;
+    XCTAssertNil([self.stage.sheet valueForKey:@"pulse"]);
+    self.stage.watched = YES;
+    XCTAssertNotNil([self.stage.sheet valueForKey:@"pulse"]);
+}
+
+- (void)testARefusedSubscriptionIsTold {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageToday];
+    self.stage.example.didRefuse(@"p7 says no");
+    [self.stage wait:0.1];
+    LWShelfNotice *notice = [self.stage viewsOfClass:LWShelfNotice.class in:self.stage.shelf].firstObject;
+    XCTAssertEqualObjects(notice.text, @"p7 says no");
+    XCTAssertEqualWithAccuracy(NSMidX(notice.frame), NSMidX(self.stage.shelf.bounds), 1);
+    XCTAssertGreaterThan(notice.layer.position.y, NSHeight(self.stage.shelf.bounds) / 2, @"Down is down, so it slides in from below");
+    XCTAssertNil([notice hitTest:notice.frame.origin], @"It takes no clicks");
+    [notice hide];
+    [self.stage wait:0.3];
+    XCTAssertEqual([self.stage viewsOfClass:LWShelfNotice.class in:self.stage.shelf].count, 0);
+}
+
+- (void)testLoadingIsMentionedOnlyWhereItTakesLonger {
+    let example = [LWShelfExample exampleWithSubscriptions:0 others:0];
+    example.supply = LWShelfSupplyLoading;
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
+    self.stage.shelf.prefersNoMotion = YES;
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage wait:0.1];
+    let text = NSLocalizedString(@"One moment.", nil);
+    XCTAssertFalse([self.texts containsString:text]);
+    [self.stage wait:0.6];
+    XCTAssertTrue([self.texts containsString:text], @"%@", self.texts);
+}
+
+// MARK: - All podcasts
+
+- (void)testTheWallShowsEverySubscriptionInSevenColumns {
+    [self openWithSubscriptions:20 others:10 page:LWShelfPageAllPodcasts];
+    NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+    XCTAssertEqual(tiles.count, 20);
+    XCTAssertEqual(NSMinX(tiles[1].frame) - NSMinX(tiles[0].frame), 101);
+    XCTAssertEqual(NSMinY(tiles[7].frame) - NSMinY(tiles[0].frame), 118);
+    XCTAssertEqual(NSMinY(tiles[6].frame), NSMinY(tiles[0].frame));
+    XCTAssertEqualObjects(tiles.firstObject.podcast.name, @"Apfelfunk");
+    XCTAssertTrue([self.stage.sheet.title containsString:@"20"], @"%@", self.stage.sheet.title);
+
+    [tiles[3].hotspot accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, tiles[3].podcast.identifier);
+}
+
+- (void)testAFilterFadesCoversWithoutMovingThem {
+    [self openWithSubscriptions:20 others:0 page:LWShelfPageAllPodcasts];
+    LWChoiceControl *filter = [self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet].firstObject;
+    let before = [self identifiersOf:LWPodcastTile.class];
+    filter.choose(1);
+    XCTAssertEqualObjects([self identifiersOf:LWPodcastTile.class], before);
+    for (LWPodcastTile *tile in [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet]) {
+        XCTAssertEqual(tile.isFaded, tile.podcast.broadcast != LWShelfBroadcastLive);
+        XCTAssertEqual(tile.hotspot.isHidden, tile.isFaded);
+    }
+}
+
+- (void)testAWallOfThousandsKeepsOnlyWhatIsSeen {
+    [self openWithSubscriptions:3000 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastGrid *grid = [self.stage viewsOfClass:LWPodcastGrid.class in:self.stage.sheet].firstObject;
+    let count = [self identifiersOf:LWPodcastTile.class].count;
+    XCTAssertGreaterThan(count, 40);
+    XCTAssertLessThan(count, 90);
+
+    let start = CFAbsoluteTimeGetCurrent();
+    let steps = 200;
+    for (NSInteger i = 1; i <= steps; i++) {
+        [grid.contentView scrollToPoint:NSMakePoint(0, (NSHeight(grid.documentView.frame) - NSHeight(grid.contentView.bounds)) * i / steps)];
+        [grid reflectScrolledClipView:grid.contentView];
+    }
+    let perStep = (CFAbsoluteTimeGetCurrent() - start) / steps;
+    NSLog(@"One jump over two screens: %.2f ms", perStep * 1000);
+    XCTAssertLessThan(perStep, 0.008, @"A whole new screen has to fit into one frame");
+    XCTAssertLessThan([self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet].count, 90);
+    XCTAssertTrue([[self identifiersOf:LWPodcastTile.class] containsObject:[LWShelfLists subscriptionsAmong:self.stage.example.podcasts].lastObject.identifier]);
+}
+
+- (void)testTheArrowsWalkOverTheWall {
+    [self openWithSubscriptions:20 others:0 page:LWShelfPageAllPodcasts];
+    NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+    [self.stage.window makeFirstResponder:tiles[0].hotspot];
+    [self.stage press:[NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey] modifiers:0];
+    XCTAssertEqual(self.stage.window.firstResponder, tiles[7].hotspot);
+    [self.stage press:[NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey] modifiers:0];
+    XCTAssertEqual(self.stage.window.firstResponder, tiles[8].hotspot);
+}
+
+- (void)testTheFocusFollowsItsPodcastWhenTheListChanges {
+    [self openWithSubscriptions:20 others:0 page:LWShelfPageAllPodcasts];
+    NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+    let focused = tiles[5].podcast.identifier;
+    [self.stage.window makeFirstResponder:tiles[5].hotspot];
+
+    [self.stage.example toggleSubscription:tiles[2].podcast.identifier];
+    LWPodcastTile *owner = (LWPodcastTile *)((NSView *)self.stage.window.firstResponder).superview;
+    XCTAssertEqualObjects(owner.podcast.identifier, focused);
+    tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+    XCTAssertEqual(tiles[4], owner, @"It moved up with its podcast");
+
+    // Whoever leaves hands the focus to the one in its place.
+    let next = tiles[5].podcast.identifier;
+    [self.stage.example toggleSubscription:focused];
+    owner = (LWPodcastTile *)((NSView *)self.stage.window.firstResponder).superview;
+    XCTAssertTrue([owner isKindOfClass:LWPodcastTile.class], @"%@", owner);
+    XCTAssertEqualObjects(owner.podcast.identifier, next);
+}
+
+- (void)testAKnownCoverIsThereAtOnce {
+    [self openWithSubscriptions:300 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastGrid *grid = [self.stage viewsOfClass:LWPodcastGrid.class in:self.stage.sheet].firstObject;
+    let first = [NSSet setWithArray:[self identifiersOf:LWPodcastTile.class]];
+    for (NSNumber *top in @[@5000, @0]) {
+        [grid.contentView scrollToPoint:NSMakePoint(0, top.doubleValue)];
+        [grid reflectScrolledClipView:grid.contentView];
+        if (top.doubleValue > 0) [self.stage wait:0.3];
+    }
+    NSUInteger known = 0;
+    for (LWPodcastTile *tile in [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet]) {
+        let number = [tile.podcast.identifier substringFromIndex:1].integerValue;
+        if (![first containsObject:tile.podcast.identifier] || number % 4 == 3) continue;
+        known++;
+        XCTAssertNotNil(tile.cover.picture, @"%@", tile.podcast.name);
+        for (CALayer *body in tile.cover.layer.sublayers) for (CALayer *face in body.sublayers) XCTAssertEqual(face.animationKeys.count, 0, @"It dissolves again");
+    }
+    XCTAssertGreaterThan(known, 30);
+}
+
+- (void)testFastScrollingAsksOnlyForWhatStaysInSight {
+    [self openWithSubscriptions:0 others:3000 page:LWShelfPageBrowse];
+    LWPodcastGrid *grid = [self.stage viewsOfClass:LWPodcastGrid.class in:self.stage.sheet].firstObject;
+    [self.stage.example.coverRequests removeAllObjects];
+    for (NSInteger i = 1; i <= 120; i++) {
+        [grid.contentView scrollToPoint:NSMakePoint(0, (NSHeight(grid.documentView.frame) - NSHeight(grid.contentView.bounds)) * i / 120)];
+        [grid reflectScrolledClipView:grid.contentView];
+        [self.stage wait:0.005];
+    }
+    [self.stage wait:0.4];
+    let asked = self.stage.example.coverRequests;
+    let seen = [NSSet setWithArray:[self identifiersOf:LWPodcastRow.class]];
+    XCTAssertTrue([seen isSubsetOfSet:asked], @"What stays gets its cover");
+    XCTAssertLessThanOrEqual(asked.count, seen.count + 5, @"%lu asked, %lu in sight", asked.count, seen.count);
+}
+
+// MARK: - Browse
+
+- (void)testBrowsingShowsEveryPodcastInTheChosenOrder {
+    // So few that every one of them is in sight and has a row.
+    [self openWithSubscriptions:3 others:5 page:LWShelfPageBrowse];
+    XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 8);
+    LWChoiceControl *order = [self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet].firstObject;
+    for (NSInteger i = 0; i < 3; i++) {
+        order.choose(i);
+        XCTAssertEqualObjects([self identifiersOf:LWPodcastRow.class],
+                              [[LWShelfLists podcasts:self.stage.example.podcasts orderedBy:(LWShelfOrder)i] valueForKey:@"identifier"]);
+    }
+}
+
+- (void)testSubscribingWhilstBrowsingLeavesTheRowInPlace {
+    [self openWithSubscriptions:3 others:9 page:LWShelfPageBrowse];
+    let before = [self identifiersOf:LWPodcastRow.class];
+    LWPodcastRow *row = nil;
+    for (LWPodcastRow *next in [self.stage viewsOfClass:LWPodcastRow.class in:self.stage.sheet]) if (!next.podcast.isSubscribed) row = next;
+    let identifier = row.podcast.identifier;
+    [row.subscribe accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.example.requests.lastObject, [@"subscribe " stringByAppendingString:identifier]);
+    XCTAssertTrue(row.subscribe.isChosen);
+    XCTAssertEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+    XCTAssertTrue([[self.stage.shelf.state.books valueForKey:@"identifier"] containsObject:identifier]);
+}
+
+- (void)testTheSearchInvitesToSubscribe {
+    [self openWithSubscriptions:3 others:9 page:LWShelfPageSearch];
+    [(LWSearchSheet *)self.stage.sheet searchFor:@"podcast"];
+    LWPodcastRow *row = [self.stage viewsOfClass:LWPodcastRow.class in:self.stage.sheet].firstObject;
+    XCTAssertNotNil(row.subscribe.fillColor, @"The dark button is what one is meant to press");
+    [row.subscribe accessibilityPerformPress];
+    XCTAssertTrue(row.podcast.isSubscribed);
+    XCTAssertNil(row.subscribe.fillColor);
+    XCTAssertFalse(row.subscribe.isChosen);
+}
+
+- (void)testTheRowsStayInPlaceAfterAReconnect {
+    [self openWithSubscriptions:3 others:9 page:LWShelfPageBrowse];
+    let before = [self identifiersOf:LWPodcastRow.class];
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    self.stage.example.supply = LWShelfSupplyReady;
+    let latest = self.stage.example.podcasts.lastObject;
+    latest.lastActivity = NSDate.date;
+    [self.stage.example announceChange];
+    XCTAssertEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+
+    // Opening the page anew sorts anew.
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage wait:0.3];
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage wait:0.3];
+    XCTAssertNotEqualObjects([self identifiersOf:LWPodcastRow.class], before);
+}
+
+// MARK: - Search
+
+- (void)testTypingAnywhereSearches {
+    [self openWithSubscriptions:8 others:8 page:LWShelfPageNone];
+    [self.stage press:@"w" modifiers:0];
+    [self.stage press:@"r" modifiers:0];
+    [self.stage wait:0.6];
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSearch);
+    LWSearchSheet *sheet = self.stage.sheet;
+    XCTAssertEqualObjects(sheet.field.stringValue, @"wr");
+    XCTAssertEqualObjects([[self.stage viewsOfClass:LWPodcastRow.class in:sheet] valueForKeyPath:@"podcast.name"], @[@"Wrint"]);
+
+    [self.stage press:@"i" modifiers:0];
+    XCTAssertEqualObjects(sheet.field.stringValue, @"wri", @"The keyboard writes on where typing began");
+    [self.stage press:@"\r" modifiers:0];
+    XCTAssertEqualObjects(self.stage.shelf.state.openBook.name, @"Wrint");
+}
+
+- (void)testSpaceAndShortcutsDoNotSearch {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageNone];
+    [self.stage press:@"x" modifiers:NSEventModifierFlagControl];
+    [self.stage press:[NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey] modifiers:0];
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageNone);
+}
+
+- (void)testWhatIsTypedBesideTheFieldArrivesInIt {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    [sheet searchFor:@"podcast"];
+    for (NSString *key in @[@"&", @"-", @"4"]) {
+        [self.stage.window makeFirstResponder:self.stage.shelf];
+        [self.stage press:key modifiers:0];
+    }
+    XCTAssertEqualObjects(sheet.field.stringValue, @"podcast&-4");
+    // Space belongs to the player everywhere outside of a text.
+    [self.stage.window makeFirstResponder:self.stage.shelf];
+    for (NSString *key in @[@" ", @"\t", [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey]]) [self.stage.shelf keyDown:[self keyEvent:key]];
+    XCTAssertEqualObjects(sheet.field.stringValue, @"podcast&-4");
+}
+
+- (NSEvent *)keyEvent:(NSString *)key {
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:self.stage.window.windowNumber
+                             context:nil characters:key charactersIgnoringModifiers:key isARepeat:NO keyCode:0];
+}
+
+- (void)testASpaceWhilstTheSearchOpensIsKept {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageNone];
+    for (NSString *key in @[@"a", @" ", @"b"]) [self.stage.shelf keyDown:[self keyEvent:key]];
+    [self.stage wait:0.5];
+    XCTAssertEqualObjects(((LWSearchSheet *)self.stage.sheet).field.stringValue, @"a b");
+}
+
+- (void)testHitsThatVanishLeaveAWord {
+    [self openWithSubscriptions:10 others:10 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    [sheet searchFor:@"miriam"];
+    let podcasts = self.stage.example.podcasts;
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 2);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline. Loaded episodes still play.", nil)], @"%@", self.texts);
+
+    self.stage.example.supply = LWShelfSupplyReady;
+    self.stage.example.podcasts = [podcasts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"creator != 'Miriam Feld'"]];
+    [self.stage.example announceChange];
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nothing found.", nil)], @"%@", self.texts);
+    XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 0);
+
+    self.stage.example.podcasts = podcasts;
+    [self.stage.example announceChange];
+    XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 2, @"They return with their podcasts");
+}
+
+- (void)testTheTypedLettersAreMarkedInNames {
+    [self openWithSubscriptions:10 others:10 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    [sheet searchFor:@" KOH "];
+    let pill = [self pillWithTitle:@"Jörg Köhler"];
+    XCTAssertTrue(NSEqualRanges(pill.markedRange, NSMakeRange(5, 3)), @"%@", NSStringFromRange(pill.markedRange));
+
+    [sheet searchFor:@"eintracht pod"];
+    XCTAssertEqualObjects(self.markedLetters, @[@"Eintracht Pod"]);
+    [sheet searchFor:@"podcast eintracht"];
+    XCTAssertEqualObjects(self.markedLetters, @[@"Podcast"], @"In another order the first word");
+    [sheet searchFor:@"audio"];
+    XCTAssertEqualObjects(self.markedLetters, @[@"Audio"]);
+    [sheet searchFor:@""];
+    XCTAssertEqualObjects(self.markedLetters, @[]);
+}
+
+/// The marked letters of every name that is seen.
+- (NSArray<NSString *> *)markedLetters {
+    let letters = [NSMutableArray<NSString *> new];
+    for (LWMarkedLabel *label in [self.stage viewsOfClass:LWMarkedLabel.class in:self.stage.sheet]) {
+        if (!label.isHiddenOrHasHiddenAncestor && label.markedRange.length) [letters addObject:[label.stringValue substringWithRange:label.markedRange]];
+    }
+    return letters;
+}
+
+- (void)testFiltersAndOrdersAreUnderlinedWords {
+    [self openWithSubscriptions:20 others:5 page:LWShelfPageAllPodcasts];
+    XCTAssertTrue(((LWChoiceControl *)[self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet].firstObject).isUnderlined);
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage wait:0.3];
+    XCTAssertTrue(((LWChoiceControl *)[self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet].firstObject).isUnderlined);
+}
+
+- (void)testTheSearchFindsCreatorsAndSeparatesWhatIsFollowed {
+    [self openWithSubscriptions:10 others:10 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    [sheet searchFor:@"miriam"];
+    XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 2);
+    XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 2);
+    LWPodcastRow *row = [self.stage viewsOfClass:LWPodcastRow.class in:sheet].firstObject;
+    [row.subscribe accessibilityPerformPress];
+    XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 2, @"Nothing leaves from under the pointer");
+
+    [sheet searchFor:@"xqxqxq"];
+    XCTAssertTrue([self.texts containsString:@"xqxqxq"], @"%@", self.texts);
+}
+
+- (void)testASearchFromOutsideLeavesTheCaretBehindTheText {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    [sheet focusField];
+    [sheet searchFor:@"miriam"];
+    XCTAssertTrue(NSEqualRanges(sheet.field.currentEditor.selectedRange, NSMakeRange(6, 0)));
+}
+
+- (void)testAPastedBookIsCutToWhatIsSearched {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    let book = [@"" stringByPaddingToLength:100000 withString:@"podcast 2 " startingAtIndex:0];
+    sheet.field.stringValue = book;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:sheet.field];
+    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+
+    [self.stage.window makeFirstResponder:self.stage.shelf];
+    self.stage.shelf.search(book);
+    XCTAssertEqual(sheet.field.stringValue.length, LWShelfSearchLimit);
+}
+
+- (void)testMoreHitsAreShownOnRequest {
+    [self openWithSubscriptions:30 others:30 page:LWShelfPageSearch];
+    [self.stage.sheet searchFor:@"podcast"];
+    XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 6);
+    XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 3);
+    [[self pillWithTitle:NSLocalizedString(@"Show more", nil)] accessibilityPerformPress];
+    XCTAssertGreaterThan([self identifiersOf:LWPodcastTile.class].count, 6);
+    XCTAssertEqual([self identifiersOf:LWPodcastRow.class].count, 3);
+}
+
+- (void)testASearchOverThousandsAnswersInTime {
+    [self openWithSubscriptions:30 others:2970 page:LWShelfPageSearch];
+    let start = CFAbsoluteTimeGetCurrent();
+    [self.stage.sheet searchFor:@"podcast 2"];
+    let duration = CFAbsoluteTimeGetCurrent() - start;
+    NSLog(@"A search over 3000 podcasts: %.1f ms", duration * 1000);
+    XCTAssertLessThan(duration, 0.1);
+}
+
+- (void)testTheKeysOfThePages {
+    [self openWithSubscriptions:3 others:3 page:LWShelfPageNone];
+    NSDictionary<NSString *, NSNumber *> *pages = @{@"1": @(LWShelfPageToday), @"2": @(LWShelfPageAllPodcasts), @"3": @(LWShelfPageBrowse), @"f": @(LWShelfPageSearch)};
+    for (NSString *key in pages) {
+        [self.stage press:key modifiers:NSEventModifierFlagCommand];
+        XCTAssertEqual(self.stage.shelf.state.openPage, pages[key].integerValue, @"%@", key);
+    }
+}
+
+// MARK: - First start
+
+- (void)testAListenerWithoutPodcastsGetsSuggestions {
+    [self openWithSubscriptions:0 others:30 page:LWShelfPageNone];
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageToday);
+    XCTAssertEqual(self.stage.shelf.state.books.count, 14);
+    XCTAssertEqualObjects(self.stage.sheet.title, NSLocalizedString(@"What do you enjoy?", nil));
+    XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 2);
+
+    let spine = [self.stage spineOf:self.stage.shelf.state.books.firstObject.identifier];
+    XCTAssertTrue(spine.isSuggestion);
+    XCTAssertFalse(spine.listen.isHidden);
+    [spine.listen accessibilityPerformPress];
+    [self.stage wait:0.4];
+    XCTAssertEqualObjects(self.stage.example.requests.lastObject, [@"subscribe " stringByAppendingString:spine.podcast.identifier]);
+    XCTAssertFalse(spine.isSuggestion);
+    XCTAssertEqual(self.stage.shelf.state.books.count, 14);
+
+    let done = [self pillWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Done, %ld in the shelf", nil), 1L]];
+    XCTAssertNotNil(done);
+    [done accessibilityPerformPress];
+    [self.stage wait:0.4];
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageNone);
+    XCTAssertEqual(self.stage.shelf.state.books.count, 1);
+}
+
+- (void)testTheFirstStartEndsWhenAnAccountBringsSubscriptions {
+    [self openWithSubscriptions:0 others:40 page:LWShelfPageNone];
+    XCTAssertEqual(self.stage.shelf.state.suggestions.count, 14);
+    // One of them was chosen by hand before. It is not the account.
+    [self.stage.example toggleSubscription:@"p1"];
+    XCTAssertNotNil(self.stage.shelf.state.suggestions);
+
+    for (LWShelfPodcast *podcast in [self.stage.example.podcasts subarrayWithRange:NSMakeRange(10, 26)]) podcast.subscribed = YES;
+    [self.stage.example announceChange];
+    [self.stage wait:0.4];
+    XCTAssertNil(self.stage.shelf.state.suggestions);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageNone, @"The sheet of the first start closes with it");
+    for (LWShelfPodcast *book in self.stage.shelf.state.books) XCTAssertTrue(book.isSubscribed);
+}
+
+- (void)testAnAccountEndsTheFirstStartBehindTheSettings {
+    [self openWithSubscriptions:0 others:40 page:LWShelfPageNone];
+    [self.stage.shelf togglePage:LWShelfPageSettings];
+    self.stage.example.podcasts[20].subscribed = YES;
+    [self.stage.example announceChange];
+    XCTAssertNil(self.stage.shelf.state.suggestions);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings, @"Whoever just signed in stays where they are");
+}
+
+- (void)testSigningInPreparesTheAccount {
+    [self openWithSubscriptions:0 others:20 page:LWShelfPageNone];
+    __block NSUInteger prepared = 0;
+    self.stage.shelf.willSignIn = ^{ prepared++; };
+    [[self pillWithTitle:NSLocalizedString(@"Sign In", nil)] accessibilityPerformPress];
+    XCTAssertEqual(prepared, 1);
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings);
+}
+
+- (void)testTheTitleOfTheFirstStartFitsInEveryLanguage {
+    for (NSString *language in @[@"de", @"en"]) {
+        let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
+        let title = [NSTextField shelfHeadlineWithText:[bundle localizedStringForKey:@"What do you enjoy?" value:nil table:nil]];
+        XCTAssertLessThanOrEqual(NSMaxX(title.frame), 482 - LWSpineSheetMargin + 4, @"%@", title.stringValue);
+    }
+}
+
+- (void)testTheCoverOfASuggestionLosesHalfItsColor {
+    CGFloat (^saturation)(id) = ^(id image) {
+        return [[[[NSBitmapImageRep alloc] initWithCGImage:(__bridge CGImageRef)image] colorAtX:1 y:1] saturationComponent];
+    };
+    let map = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:4 pixelsHigh:4 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+                                                        isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    for (NSInteger i = 0; i < 16; i++) [map setColor:[NSColor colorWithDeviceRed:0.9 green:0.2 blue:0.2 alpha:1] atX:i % 4 y:i / 4];
+    id cover = (__bridge id)map.CGImage;
+    let before = saturation(cover), after = saturation([LWShelfPictures paleCover:cover]);
+    XCTAssertGreaterThan(after, before * 0.25);
+    XCTAssertLessThan(after, before * 0.75);
+}
+
+- (void)testSuggestionsWaitForTheServer {
+    let example = [LWShelfExample exampleWithSubscriptions:0 others:0];
+    example.supply = LWShelfSupplyUnreachable;
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) example:example dark:NO];
+    XCTAssertNil(self.stage.shelf.state.suggestions);
+    example.podcasts = [LWShelfExample exampleWithSubscriptions:0 others:5].podcasts;
+    example.supply = LWShelfSupplyReady;
+    [example announceChange];
+    XCTAssertEqual(self.stage.shelf.state.suggestions.count, 5);
+}
+
+- (void)testAClosedShelfIsForgotten {
+    __weak LWShelfView *shelf;
+    @autoreleasepool {
+        [self openWithSubscriptions:3 others:3 page:LWShelfPageBrowse];
+        shelf = self.stage.shelf;
+        [self.stage close];
+        self.stage = nil;
+    }
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    XCTAssertNil(shelf);
+}
+
+// MARK: - Pictures
+
+- (void)testKeepPictures {
+    if (!NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"]) return;
+
+    NSDictionary<NSString *, NSValue *> *sizes = @{@"1080": @(NSMakeSize(1080, 680)), @"1480": @(NSMakeSize(1480, 900)), @"2200": @(NSMakeSize(2200, 1300))};
+    NSArray<NSString *> *names = @[@"", @"heute", @"", @"alle", @"stoebern", @"suche"];
+    for (NSString *width in sizes) for (NSNumber *dark in @[@NO, @YES]) {
+        NSString *end = [NSString stringWithFormat:@"-%@%@", width, dark.boolValue ? @"-dunkel" : @""];
+        let example = [LWShelfExample exampleWithSubscriptions:37 others:60];
+        example.obeys = YES;
+        self.stage = [[LWShelfStage alloc] initWithSize:sizes[width].sizeValue example:example dark:dark.boolValue];
+        for (NSNumber *page in @[@(LWShelfPageToday), @(LWShelfPageAllPodcasts), @(LWShelfPageBrowse), @(LWShelfPageSearch)]) {
+            [self.stage.shelf togglePage:page.integerValue];
+            [self.stage wait:1.2];
+            if (page.integerValue == LWShelfPageSearch) {
+                [self.stage keep:[@"suche-leer" stringByAppendingString:end]];
+                [self.stage.sheet searchFor:@"mi"];
+                [self.stage wait:0.4];
+            }
+            [self.stage keep:[names[page.unsignedIntegerValue] stringByAppendingString:end]];
+            if (page.integerValue == LWShelfPageAllPodcasts) {
+                ((LWChoiceControl *)[self.stage viewsOfClass:LWChoiceControl.class in:self.stage.sheet].firstObject).choose(1);
+                [self.stage wait:0.5];
+                [self.stage keep:[@"alle-live" stringByAppendingString:end]];
+            }
+        }
+        example.didRefuse([NSString stringWithFormat:NSLocalizedString(@"“%@” could not be subscribed to.", nil), @"Freak Show"]);
+        [self.stage wait:0.6];
+        [self.stage keep:[@"suche-meldung" stringByAppendingString:end]];
+        for (NSNumber *supply in @[@(LWShelfSupplyOffline), @(LWShelfSupplyUnreachable)]) {
+            example.supply = supply.integerValue;
+            [example announceChange];
+            for (NSNumber *page in @[@(LWShelfPageToday), @(LWShelfPageBrowse)]) {
+                [self.stage.shelf togglePage:page.integerValue];
+                [self.stage wait:1.2];
+                [self.stage keep:[NSString stringWithFormat:@"%@-%@%@", names[page.unsignedIntegerValue], supply.integerValue == LWShelfSupplyOffline ? @"offline" : @"server", end]];
+            }
+        }
+        [self.stage close];
+
+        self.stage = [[LWShelfStage alloc] initWithSize:sizes[width].sizeValue example:[LWShelfExample exampleWithSubscriptions:0 others:40] dark:dark.boolValue];
+        self.stage.example.obeys = YES;
+        [self.stage wait:1];
+        [self.stage keep:[@"erster-start" stringByAppendingString:end]];
+        [self.stage.example toggleSubscription:self.stage.shelf.state.books[2].identifier];
+        [self.stage wait:1];
+        [self.stage keep:[@"erster-start-abo" stringByAppendingString:end]];
+        [self.stage close];
+
+        let empty = [LWShelfExample exampleWithSubscriptions:0 others:0];
+        empty.supply = LWShelfSupplyUnreachable;
+        self.stage = [[LWShelfStage alloc] initWithSize:sizes[width].sizeValue example:empty dark:dark.boolValue];
+        for (NSNumber *page in @[@(LWShelfPageAllPodcasts), @(LWShelfPageBrowse), @(LWShelfPageSearch)]) {
+            [self.stage.shelf togglePage:page.integerValue];
+            [self.stage wait:1.2];
+            [self.stage keep:[NSString stringWithFormat:@"%@-nichts%@", names[page.unsignedIntegerValue], end]];
+        }
+        [self.stage close];
+    }
+}
+
+@end

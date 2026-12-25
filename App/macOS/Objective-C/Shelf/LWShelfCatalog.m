@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Network/Network.h>
 #import "LWShelfCatalog.h"
 #import "LWChannel+Convenience.h"
 #import "LWChannel+PodcastText.h"
@@ -16,6 +17,8 @@
 
 /// The identifiers of the podcasts the listener keeps in the shelf.
 static NSString *const kPinsKey = @"LWShelfPins";
+/// How long after a failure the next try follows, in seconds.
+static const NSTimeInterval kRetryInterval = 60;
 
 /**
  Translates a state of the backend. A test is not meant for listeners, so nothing is on.
@@ -40,6 +43,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 @interface LWShelfCatalog ()
 @property (nonatomic, copy) NSArray<LWShelfPodcast *> *podcasts;
+/// Waits for the next try whilst something is missing.
+@property (nonatomic, strong, nullable) NSTimer *retry;
 @end
 
 @implementation LWShelfCatalog {
@@ -49,10 +54,12 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     NSUserDefaults *_defaults;
     /// When each registration went on air, as far as this app saw it.
     NSMutableDictionary<NSString *, NSDate *> *_starts;
-    BOOL _isUpdateDue;
+    NSMutableSet<NSString *> *_toggledIDs;
+    nw_path_monitor_t _monitor;
+    BOOL _isUpdateDue, _isDisconnected;
 }
 
-@synthesize didChange;
+@synthesize didChange, didRefuse;
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog users:(LWUserManager *)users player:(LWPlayer *)player
                        defaults:(NSUserDefaults *)defaults {
@@ -63,6 +70,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     _player = player;
     _defaults = defaults;
     _starts = NSMutableDictionary.new;
+    _toggledIDs = NSMutableSet.new;
     _podcasts = [self currentPodcasts];
 
     let center = NSNotificationCenter.defaultCenter;
@@ -70,11 +78,17 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidRegroupNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
-    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWUserUpdatedNotification,
+    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification,
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
     }
+    [center addObserver:self selector:@selector(subscriptionWasRefused:) name:LWChannelSubscriptionRefusedNotification object:nil];
     return self;
+}
+
+- (void)dealloc {
+    [_retry invalidate];
+    if (_monitor) nw_path_monitor_cancel(_monitor);
 }
 
 // MARK: - Changes
@@ -91,7 +105,9 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 - (void)update {
     _isUpdateDue = NO;
     self.podcasts = [self currentPodcasts];
+    [self planRetry];
     if (self.didChange) self.didChange();
+    [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSourceDidChangeNotification object:self];
 }
 
 /// Arrives before the new list, so the catalog still answers with the state before the change.
@@ -112,6 +128,58 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     }
 }
 
+// MARK: - What is missing
+
+- (LWShelfSupply)supply {
+    if (_isDisconnected) return LWShelfSupplyOffline;
+
+    let error = _catalog.lastError;
+    if (!error) return _catalog.liveChannels ? LWShelfSupplyReady : LWShelfSupplyLoading;
+
+    // Parse reports every failed connection alike and keeps what really happened below it.
+    NSError *cause = error.userInfo[NSUnderlyingErrorKey] ?: error;
+    let isOffline = [cause.domain isEqualToString:NSURLErrorDomain] && cause.code == NSURLErrorNotConnectedToInternet;
+    return isOffline ? LWShelfSupplyOffline : LWShelfSupplyUnreachable;
+}
+
+/// Whether the server cannot be asked right now.
+- (BOOL)isCutOff { return self.supply == LWShelfSupplyOffline || self.supply == LWShelfSupplyUnreachable; }
+
+- (void)reload { [_catalog refreshWithCompletion:nil]; }
+
+- (void)planRetry {
+    let isMissing = self.isCutOff;
+    if (isMissing && self.retry.isValid) return;
+
+    [self.retry invalidate];
+    @weakify(self);
+    self.retry = !isMissing ? nil : [NSTimer scheduledTimerWithTimeInterval:kRetryInterval repeats:YES block:^(NSTimer *timer) {
+        @strongify(self);
+        [self reload];
+    }];
+}
+
+- (void)watchConnection {
+    if (_monitor) return;
+
+    _monitor = nw_path_monitor_create();
+    nw_path_monitor_set_queue(_monitor, dispatch_get_main_queue());
+    @weakify(self);
+    nw_path_monitor_set_update_handler(_monitor, ^(nw_path_t path) {
+        @strongify(self);
+        [self connectionDidChange:nw_path_get_status(path) != nw_path_status_unsatisfied];
+    });
+    nw_path_monitor_start(_monitor);
+}
+
+- (void)connectionDidChange:(BOOL)isConnected {
+    if (isConnected != _isDisconnected) return;
+
+    _isDisconnected = !isConnected;
+    if (isConnected) [self reload];
+    [self setNeedsUpdate];
+}
+
 // MARK: - Podcasts
 
 - (NSArray<LWShelfPodcast *> *)currentPodcasts {
@@ -119,17 +187,22 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     let pins = [NSSet setWithArray:[_defaults stringArrayForKey:kPinsKey] ?: @[]];
     let listener = _users.currentUser;
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
+    // Whoever was live before the connection broke may not be any more. Only what is heard is certain.
+    let isKnown = !self.isCutOff;
+    let listeningID = self.listeningID;
 
     for (NSNumber *section in @[@(LWChannelSectionLive), @(LWChannelSectionOffline)]) {
         for (LWChannel *channel in sections[section]) {
             let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
             podcast.text = channel.podcastSummary ?: @"";
+            podcast.creator = channel.creator ?: @"";
+            podcast.followers = channel.followerCount;
             podcast.website = channel.websiteURL;
             podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kGridItemWidth];
             podcast.subscribed = [listener isSubscribedToChannel:channel];
             podcast.pinned = [channel isFollowedInChannelIds:pins];
             podcast.lastActivity = channel.lastActivityAt;
-            podcast.broadcast = LWShelfBroadcastOfState(channel.state);
+            if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
             podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
             [podcasts addObject:podcast];
         }
@@ -138,6 +211,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 }
 
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
+    // The size of the old grid, so both interfaces share the same decoded covers.
+    [self loadCoverOfPodcast:identifier drawnAt:kGridItemWidth completion:completion];
+}
+
+- (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     let channel = [_catalog podcastWithId:identifier];
     if (!channel) return;
 
@@ -145,20 +223,42 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
         if (cover) completion(cover);
     };
-    // The size of the old grid, so both interfaces share the same decoded covers.
     let placeholder = NSImage.new;
-    [NSImage loadCoverOfChannel:channel drawnAt:kGridItemWidth placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
+    [NSImage loadCoverOfChannel:channel drawnAt:edge placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
         if (known != placeholder) deliver(known);
     } fetchCompletion:^(NSImage *image, BOOL isCached) { deliver(image); }];
+}
+
+- (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge {
+    let channel = [_catalog podcastWithId:identifier];
+    if (!channel) return nil;
+
+    let image = [LWImageCache.sharedInstance cachedImageInMemoryForKey:[NSImage keyOfCoverOfChannel:channel drawnAt:edge]];
+    return (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
 }
 
 - (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [LWShareLink urlForChannel:[_catalog podcastWithId:identifier]]; }
 
 // MARK: - Requests
 
+- (NSSet<NSString *> *)toggledIDs { return _toggledIDs; }
+
 - (void)toggleSubscription:(NSString *)identifier {
     let channel = [_catalog podcastWithId:identifier];
-    if (channel) [_users.currentUser toggleSubscriptionForChannel:channel];
+    if (!channel) return;
+
+    [_toggledIDs addObject:identifier];
+    [_users.currentUser toggleSubscriptionForChannel:channel];
+}
+
+/// The change is taken back already, so the listener's list says what was not possible.
+- (void)subscriptionWasRefused:(NSNotification *)note {
+    LWChannel *channel = note.object;
+    if (!self.didRefuse || !channel) return;
+
+    let format = [_users.currentUser isSubscribedToChannel:channel] ? NSLocalizedString(@"“%@” could not be unsubscribed from.", @"Notice, name of a podcast")
+                                                                   : NSLocalizedString(@"“%@” could not be subscribed to.", @"Notice, name of a podcast");
+    self.didRefuse([NSString stringWithFormat:format, channel.podcastTitle]);
 }
 
 - (void)togglePin:(NSString *)identifier {

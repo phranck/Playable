@@ -31,6 +31,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// The frame around what the keyboard would press.
 @property (class, nonatomic, readonly) NSColor *shelfFocusColor;
 
+/// Text beside the main thing, paler than that. As dark as it where macOS is asked for more contrast.
+@property (class, nonatomic, readonly) NSColor *shelfSideColor;
+/// The ground of the word that marks a broadcast.
+@property (class, nonatomic, readonly) NSColor *shelfBadgeColor;
+
 /**
  A color with one value for each appearance.
 
@@ -39,6 +44,19 @@ NS_ASSUME_NONNULL_BEGIN
  @return A color that follows the appearance it is drawn in.
  */
 + (NSColor *)colorWithShelfLight:(uint32_t)light dark:(uint32_t)dark;
+
+/// Found letters on their yellow ground, the same in both appearances.
+@property (class, nonatomic, readonly) NSColor *shelfMarkTextColor;
+
+/**
+ Lays the yellow ground of found letters into the current view.
+
+ @param left   Where the letters begin. The ground reaches one point further.
+ @param right  Where they end.
+ @param top    Its upper edge.
+ @param height Its height.
+ */
++ (void)fillShelfMarkFrom:(CGFloat)left to:(CGFloat)right top:(CGFloat)top height:(CGFloat)height;
 
 /**
  An opaque sRGB color.

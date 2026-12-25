@@ -47,7 +47,20 @@ FOUNDATION_EXPORT const CGFloat LWShelfLetteringWidth;
                         page:(LWShelfPage)page
                  playerWidth:(CGFloat)playerWidth
                         wide:(NSArray<NSNumber *> *)wide
-                       scale:(CGFloat)scale NS_DESIGNATED_INITIALIZER;
+                       scale:(CGFloat)scale;
+
+/**
+ Computes all places for a listener who may have no podcasts of their own yet.
+
+ @param hidesAll Whether the spine of all podcasts is missing as long as its page is closed, because it would be empty.
+ @return The layout, otherwise as above.
+ */
+- (instancetype)initWithSize:(CGSize)size
+                        page:(LWShelfPage)page
+                 playerWidth:(CGFloat)playerWidth
+                        wide:(NSArray<NSNumber *> *)wide
+                       scale:(CGFloat)scale
+            hidesAllPodcasts:(BOOL)hidesAll NS_DESIGNATED_INITIALIZER;
 
 /// Not available, because there is no place without a window.
 - (instancetype)init NS_UNAVAILABLE;

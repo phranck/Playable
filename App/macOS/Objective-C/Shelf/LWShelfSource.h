@@ -9,6 +9,24 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Whether the podcasts and their broadcasts are up to date.
+typedef NS_ENUM(NSInteger, LWShelfSupply) {
+    /// The first load has not answered yet.
+    LWShelfSupplyLoading,
+    LWShelfSupplyReady,
+    /// This Mac has no connection. What was known before stays.
+    LWShelfSupplyOffline,
+    /// The server does not answer. What was known before stays.
+    LWShelfSupplyUnreachable
+};
+
+/**
+ Posted by a source on the main thread after `didChange`, with itself as the object.
+
+ `didChange` belongs to the shelf. Everything inside a sheet listens to this instead.
+ */
+FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
+
 /**
  Delivers podcasts and covers to the shelf and carries out what the listener asks for.
 
@@ -22,8 +40,17 @@ NS_ASSUME_NONNULL_BEGIN
 /// The podcast that plays or connects right now, or `nil`.
 @property (nonatomic, copy, readonly, nullable) NSString *listeningID;
 
-/// Called after `podcasts` or `listeningID` changed.
+/// Whether `podcasts` can be trusted right now. After a failure the source tries again by itself.
+@property (nonatomic, readonly) LWShelfSupply supply;
+
+/// Every podcast that went through `-toggleSubscription:` since the start. All other subscriptions came with the account.
+@property (nonatomic, copy, readonly) NSSet<NSString *> *toggledIDs;
+
+/// Called after `podcasts`, `listeningID` or `supply` changed.
 @property (nonatomic, copy, nullable) dispatch_block_t didChange;
+
+/// Called with a sentence for the listener after something they asked for was refused and taken back.
+@property (nonatomic, copy, nullable) void (^didRefuse)(NSString *text);
 
 /**
  Delivers the cover of a podcast.
@@ -32,6 +59,27 @@ NS_ASSUME_NONNULL_BEGIN
  @param completion Receives a `CGImageRef`. Called at most once, and not at all without a cover.
  */
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id cover))completion;
+
+/**
+ Delivers the cover of a podcast no larger than it is drawn.
+
+ @param identifier The permanent ID of the podcast.
+ @param edge       Its edge in points.
+ @param completion Receives a `CGImageRef`, never before this returns. Not called without a cover.
+ */
+- (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id cover))completion;
+
+/**
+ The cover of a podcast where it is in memory already. Nothing is loaded for it.
+
+ @param identifier The permanent ID of the podcast.
+ @param edge       Its edge in points, as it was asked for before.
+ @return A `CGImageRef`, or `nil`.
+ */
+- (nullable id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge;
+
+/// Loads the podcasts anew.
+- (void)reload;
 
 /**
  Starts the live broadcast of a podcast, or pauses it whilst it plays.

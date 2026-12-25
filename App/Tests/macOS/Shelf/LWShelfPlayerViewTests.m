@@ -536,6 +536,18 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertFalse([self.view useKey:[self key:@" "]]);
 }
 
+- (void)testASpaceOnItsWayIntoTheSearchDoesNotPause {
+    [self open];
+    [self hear];
+    [LWShelfPages fillShelf:self.stage.shelf source:self.stage.example];
+    [self settle];
+    self.stage.shelf.search(@"a");
+    XCTAssertFalse([self.view useKey:[self key:@" "]]);
+    [self settle];
+    [self.stage.window makeFirstResponder:self.stage.shelf];
+    XCTAssertTrue([self.view useKey:[self key:@" "]]);
+}
+
 - (void)testTheMenuReachesThePlayerFromEverywhere {
     [self open];
     [self hear];

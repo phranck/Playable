@@ -34,6 +34,9 @@ FOUNDATION_EXPORT const CGFloat LWPillHeight, LWPillHeightLarge;
 /// The title. Setting it changes the `accessibilityLabel` as well.
 @property (nonatomic, copy) NSString *title;
 
+/// The letters of the title somebody searched for, on a yellow ground. An empty range, as at first, marks none.
+@property (nonatomic) NSRange markedRange;
+
 /// A sign before the title. Only its opacity counts, because it takes the color of the title. Its middle is that of what is
 /// seen, not that of the image, whose margins do not count.
 @property (nonatomic, strong, nullable) NSImage *icon;

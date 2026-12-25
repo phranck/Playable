@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <CoreImage/CoreImage.h>
 #import "LWShelfPictures.h"
 #import "LWShelfLayout.h"
 #import "Macros.h"
@@ -232,8 +233,24 @@ static void PaintEnds(CGFloat width, CGFloat height) {
                 [path appendBezierPathWithOvalInRect:NSMakeRect(6.3, 13.3, 5.4, 5.4)];
                 [path stroke];
                 break;
+            case LWShelfSignPlus:
+                [path moveToPoint:NSMakePoint(11, 4.5)];
+                [path lineToPoint:NSMakePoint(11, 17.5)];
+                [path moveToPoint:NSMakePoint(4.5, 11)];
+                [path lineToPoint:NSMakePoint(17.5, 11)];
+                [path stroke];
+                break;
         }
     });
+}
+
++ (id)paleCover:(id)cover {
+    static CIContext *context;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ context = [CIContext context]; });
+    let image = [CIImage imageWithCGImage:(__bridge CGImageRef)cover];
+    let pale = [image imageByApplyingFilter:@"CIColorControls" withInputParameters:@{kCIInputSaturationKey: @0.5}];
+    return CFBridgingRelease([context createCGImage:pale fromRect:image.extent]) ?: cover;
 }
 
 + (CGSize)sizeOfPicture:(id)picture scale:(CGFloat)scale {

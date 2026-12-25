@@ -17,6 +17,14 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetTop;
 /// The margin of a sheet on every side, in points.
 FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 
+/// What a content adopts to bring a heading of its own. The sheet then paints none.
+@protocol LWSpineSheetContent <NSObject>
+
+/// Stands inside the content and gets the focus after the sheet opened.
+@property (nonatomic, readonly) NSView *heading;
+
+@end
+
 /**
  Shows the name of a page from top to bottom. An open one has its sheet to the right of it.
 

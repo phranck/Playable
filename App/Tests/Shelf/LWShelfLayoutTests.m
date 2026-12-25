@@ -122,4 +122,13 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
     XCTAssertEqual(CGRectGetMaxX([layout frontOfBookAtIndex:15]), CGRectGetMinX(layout.rightRail));
 }
 
+- (void)testWithoutPodcastsOfItsOwnTheShelfHasNoSpineForThem {
+    LWShelfLayout *(^layout)(LWShelfPage) = ^(LWShelfPage page) {
+        return [[LWShelfLayout alloc] initWithSize:CGSizeMake(1480, 900) page:page playerWidth:0 wide:Books(14, 0) scale:2 hidesAllPodcasts:YES];
+    };
+    XCTAssertEqual([layout(LWShelfPageToday) frameOfPage:LWShelfPageAllPodcasts].size.width, 0);
+    XCTAssertEqual([layout(LWShelfPageToday) frameOfPage:LWShelfPageBrowse].origin.x, LWShelfSpineWidth + 482);
+    XCTAssertGreaterThan([layout(LWShelfPageAllPodcasts) frameOfPage:LWShelfPageAllPodcasts].size.width, LWShelfSpineWidth);
+}
+
 @end

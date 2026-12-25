@@ -34,6 +34,8 @@
 @property (nonatomic) NSInteger saves;
 @property (nonatomic) NSInteger fetches;
 @property (nonatomic) NSInteger queuedSaves;
+/// Lets every queued save end as one the server refuses for good.
+@property (nonatomic, strong) NSError *refusal;
 /// Delay a single save until the test supplies an explicit result.
 @property (nonatomic) BOOL deferSave;
 /// Captures only local fixture requests, never a Parse network task.
@@ -58,7 +60,7 @@
 @end
 
 @implementation LWFixtureUser
-@synthesize saves, fetches, queuedSaves, saveError, fetchError, deferSave, reply, anonymousID, fetchedChannels;
+@synthesize saves, fetches, queuedSaves, refusal, saveError, fetchError, deferSave, reply, anonymousID, fetchedChannels;
 @synthesize signupReply, username, password, email, deletionError;
 
 /// Parse strips the anonymous link as soon as the registration name is set.
@@ -116,7 +118,7 @@
 }
 - (BFTask<NSNumber *> *)saveEventually {
     self.queuedSaves++;
-    return [BFTask taskWithResult:@YES];
+    return self.refusal ? [BFTask taskWithError:self.refusal] : [BFTask taskWithResult:@YES];
 }
 @end
 
@@ -379,6 +381,24 @@ static NSString *const LWOtherStagingBundle = @"work.layered.playable-ios.stagin
     [returning toggleSubscriptionForChannel:alpha];
     XCTAssertNil([self.catalog channelWithId:@"alpha"]);
     XCTAssertEqual(returning.queuedSaves, 1);
+}
+
+/// Parse drops a change the server refuses for good. The screen must not go on showing it.
+- (void)testARefusedSubscriptionIsTakenBack {
+    [self.catalog refreshWithCompletion:nil];
+    [self answer:@[ [self podcast:@"Alpha" state:@"offline" followers:8] ] error:nil];
+    let alpha = [self.catalog loadedChannelWithId:@"alpha"];
+    let user = self.catalog.session.guest;
+    user.refusal = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorOperationForbidden userInfo:nil];
+    for (NSNumber *wasSubscribed in @[@NO, @YES]) {
+        user[kChannelsKeyPath] = wasSubscribed.boolValue ? @[@"alpha"] : @[];
+        let refused = [self expectationForNotification:LWChannelSubscriptionRefusedNotification object:alpha handler:nil];
+        [user toggleSubscriptionForChannel:alpha];
+        XCTAssertNotEqual([user isSubscribedToChannel:alpha], wasSubscribed.boolValue);
+        [self waitForExpectations:@[refused] timeout:2];
+        XCTAssertEqual([user isSubscribedToChannel:alpha], wasSubscribed.boolValue);
+        XCTAssertEqualObjects(user.channelIds, wasSubscribed.boolValue ? @[@"alpha"] : @[]);
+    }
 }
 
 /// Search and Favorites read the same identities without changing a different view's scope.

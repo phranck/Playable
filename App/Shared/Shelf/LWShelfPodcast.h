@@ -43,6 +43,12 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// The description printed on the front. Empty where the podcast has none.
 @property (nonatomic, copy) NSString *text;
 
+/// Who makes the podcast. Empty where nobody is named.
+@property (nonatomic, copy) NSString *creator;
+
+/// How many listeners follow the podcast.
+@property (nonatomic) NSInteger followers;
+
 /// The language the catalog names, such as `en` or `de-AT`, or `nil` where it names none.
 @property (nonatomic, copy, nullable) NSString *language;
 

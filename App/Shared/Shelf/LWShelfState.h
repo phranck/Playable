@@ -42,6 +42,22 @@ FOUNDATION_EXPORT const NSUInteger LWShelfCapacity;
 @property (nonatomic, readonly, nullable) LWShelfPodcast *openBook;
 
 /**
+ The podcasts offered to a listener who has none yet, or `nil` once that is over.
+
+ They stand in the shelf beside the first subscriptions. Meanwhile all books are equally wide, and closing leads
+ back to today, because nothing else explains the shelf.
+ */
+@property (nonatomic, copy, nullable) NSArray<NSString *> *suggestions;
+
+/**
+ Tells whether a book is only offered.
+
+ @param podcast A podcast from `books`.
+ @return `NO` as soon as the listener follows it.
+ */
+- (BOOL)isSuggestion:(LWShelfPodcast *)podcast;
+
+/**
  Takes over what is known about all podcasts and fills the shelf anew.
 
  Subscribed podcasts on air come first, then pinned ones, then the other subscriptions with the latest

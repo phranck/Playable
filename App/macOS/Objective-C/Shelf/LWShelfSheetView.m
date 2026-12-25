@@ -1,0 +1,194 @@
+//
+//  LWShelfSheetView.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfSheetView.h"
+#import "LWPillButton.h"
+#import "LWPodcastCell.h"
+#import "LWShelfHeading.h"
+#import "LWShelfWindow.h"
+#import "Macros.h"
+#import "NSColor+Shelf.h"
+#import "NSTextField+Shelf.h"
+
+const CGFloat LWShelfSectionHead = 28, LWShelfSectionGap = 26;
+
+/// Answers that come faster than this are not announced, in seconds.
+static const NSTimeInterval kPatience = 0.4;
+
+LWShelfSheetView *LWShelfSheetOf(NSView *view) {
+    while (view && ![view isKindOfClass:LWShelfSheetView.class]) view = view.superview;
+    return (LWShelfSheetView *)view;
+}
+
+@implementation LWShelfSheetView {
+    NSTextField *_headline, *_notice;
+    LWShelfHeading *_heading;
+    LWPillButton *_retry;
+    BOOL _isLate;
+}
+
+- (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source {
+    if (!(self = [super initWithFrame:NSZeroRect])) return nil;
+
+    _shelf = shelf;
+    _source = source;
+    _title = @"";
+    _heading = [[LWShelfHeading alloc] initWithText:@""];
+    [self addSubview:_heading];
+
+    let center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(refresh) name:LWShelfSourceDidChangeNotification object:source];
+    for (NSNotificationName name in @[NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification]) {
+        [center addObserver:self selector:@selector(refresh) name:name object:nil];
+    }
+    @weakify(self);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kPatience * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        @strongify(self);
+        if (!self) return;
+        self->_isLate = YES;
+        if (self.source.supply == LWShelfSupplyLoading) [self refresh];
+    });
+    return self;
+}
+
+- (BOOL)isFlipped { return YES; }
+
+- (NSView *)heading { return _heading; }
+
+- (void)setTitle:(NSString *)title {
+    if ([title isEqualToString:_title]) return;
+
+    _title = [title copy];
+    [_headline removeFromSuperview];
+    _headline = [NSTextField shelfHeadlineWithText:title];
+    [self addSubview:_headline positioned:NSWindowBelow relativeTo:_heading];
+    _heading.accessibilityLabel = title;
+    _heading.frame = _headline.frame;
+}
+
+- (BOOL)prefersNoMotion { return self.shelf ? self.shelf.prefersNoMotion : YES; }
+
+- (BOOL)isWatched { return [self.window isKindOfClass:LWShelfWindow.class] && ((LWShelfWindow *)self.window).isWatched; }
+
+- (BOOL)isAwake { return !self.prefersNoMotion && self.isWatched; }
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    let center = NSNotificationCenter.defaultCenter;
+    [center removeObserver:self name:NSWindowDidChangeOcclusionStateNotification object:nil];
+    if (!self.window) return;
+
+    [center addObserver:self selector:@selector(refresh) name:NSWindowDidChangeOcclusionStateNotification object:self.window];
+    [self refresh];
+}
+
+- (void)setFrameSize:(NSSize)size {
+    [super setFrameSize:size];
+    [self place];
+}
+
+- (void)refresh { [self place]; }
+- (void)place {}
+
+- (void)openBook:(NSString *)identifier { [self.shelf toggleBook:identifier]; }
+
+// MARK: - What is missing
+
+- (BOOL)isCutOff { return self.source.supply == LWShelfSupplyOffline || self.source.supply == LWShelfSupplyUnreachable; }
+
+- (NSString *)supplyTextWhenUnreachable:(NSString *)unreachable {
+    switch (self.source.supply) {
+        case LWShelfSupplyLoading:     return _isLate ? NSLocalizedString(@"One moment.", @"Sheet whilst podcasts load") : nil;
+        case LWShelfSupplyReady:       return nil;
+        case LWShelfSupplyOffline:     return NSLocalizedString(@"You are offline. Loaded episodes still play.", @"Sheet without a connection");
+        case LWShelfSupplyUnreachable: return unreachable;
+    }
+    return nil;
+}
+
+- (CGFloat)showNotice:(NSString *)text top:(CGFloat)top in:(NSView *)view {
+    if (text && !_notice) {
+        _notice = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
+        _retry = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Try again", @"Button in a sheet after a failure") height:LWPillHeight];
+        @weakify(self);
+        _retry.action = ^{ @strongify(self); [self.source reload]; };
+    }
+    _notice.hidden = !text;
+    _retry.hidden = !text || !self.isCutOff;
+    if (!text) return top;
+
+    if (_notice.superview != view) for (NSView *part in @[_notice, _retry]) [view addSubview:part];
+    if (![_notice.stringValue isEqualToString:text]) {
+        _notice.stringValue = text;
+        if (self.window) NSAccessibilityPostNotificationWithUserInfo(self.window, NSAccessibilityAnnouncementRequestedNotification, @{NSAccessibilityAnnouncementKey: text});
+    }
+    var bottom = [_notice placeAtLeft:LWSpineSheetMargin top:top width:NSWidth(view.bounds) - 2 * LWSpineSheetMargin];
+    if (!_retry.isHidden) {
+        [_retry setFrameOrigin:NSMakePoint(LWSpineSheetMargin, bottom + 14)];
+        bottom = NSMaxY(_retry.frame);
+    }
+    return bottom;
+}
+
+// MARK: - Keyboard
+
+- (void)keyDown:(NSEvent *)event {
+    if (![self moveFocusWithEvent:event]) [super keyDown:event];
+}
+
+- (void)gatherCellsIn:(NSView *)view into:(NSMutableArray<LWPodcastCell *> *)cells {
+    for (NSView *child in view.subviews) {
+        if (child.isHidden) continue;
+        if (![child isKindOfClass:LWPodcastCell.class]) [self gatherCellsIn:child into:cells];
+        else if (!((LWPodcastCell *)child).hotspot.isHidden) [cells addObject:(LWPodcastCell *)child];
+    }
+}
+
+/// The nearest cell beside, above or below a view. The nearest row wins, and within it the nearest column.
+- (LWPodcastCell *)cellFrom:(NSView *)start key:(unichar)key {
+    let from = [self convertRect:start.bounds fromView:start];
+    let cells = [NSMutableArray<LWPodcastCell *> new];
+    [self gatherCellsIn:self into:cells];
+    LWPodcastCell *best = nil;
+    var least = HUGE_VAL;
+    for (LWPodcastCell *cell in cells) {
+        let to = [self convertRect:cell.bounds fromView:cell];
+        let isSideways = key == NSLeftArrowFunctionKey || key == NSRightArrowFunctionKey;
+        let sameRow = MIN(NSMaxY(from), NSMaxY(to)) - MAX(NSMinY(from), NSMinY(to)) > 1;
+        if (isSideways != sameRow) continue;
+
+        let way = key == NSDownArrowFunctionKey ? NSMinY(to) - NSMaxY(from) : key == NSUpArrowFunctionKey ? NSMinY(from) - NSMaxY(to)
+                : key == NSRightArrowFunctionKey ? NSMinX(to) - NSMaxX(from) : NSMinX(from) - NSMaxX(to);
+        if (way < -1) continue;
+
+        let distance = way * 1000 + (isSideways ? 0 : fabs(NSMinX(to) - NSMinX(from)));
+        if (distance < least) {
+            least = distance;
+            best = cell;
+        }
+    }
+    return best;
+}
+
+- (BOOL)moveFocusWithEvent:(NSEvent *)event {
+    let key = event.charactersIgnoringModifiers.length ? [event.charactersIgnoringModifiers characterAtIndex:0] : (unichar)0;
+    let isArrow = key == NSUpArrowFunctionKey || key == NSDownArrowFunctionKey || key == NSLeftArrowFunctionKey || key == NSRightArrowFunctionKey;
+    if (!isArrow || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl)) return NO;
+
+    let owner = self.window.firstResponder;
+    NSView *start = [owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:self] ? (NSView *)owner : self.heading;
+    var next = [self cellFrom:start key:key];
+    let scroll = (LWShelfScrollView *)start.enclosingScrollView;
+    let isVertical = key == NSUpArrowFunctionKey || key == NSDownArrowFunctionKey;
+    // A filter may leave several screens without anything to reach.
+    while (!next && isVertical && [scroll isKindOfClass:LWShelfScrollView.class] && [scroll turnPageDown:key == NSDownArrowFunctionKey]) next = [self cellFrom:start key:key];
+    if (!next) return NO;
+
+    [self.window makeFirstResponder:next.hotspot];
+    [next scrollRectToVisible:NSInsetRect(next.bounds, 0, -14)];
+    return YES;
+}
+
+@end

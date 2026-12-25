@@ -68,6 +68,7 @@ static NSRect LWVisibleRect(NSImage *image, CGFloat scale) {
 
 - (void)setTitle:(NSString *)title {
     _title = [title copy];
+    _markedRange = NSMakeRange(0, 0);
     self.accessibilityLabel = title;
     [self invalidateIntrinsicContentSize];
     [self redraw];
@@ -81,6 +82,7 @@ static NSRect LWVisibleRect(NSImage *image, CGFloat scale) {
 
 - (void)setFillColor:(NSColor *)color { _fillColor = color; [self redraw]; }
 - (void)setLetteringColor:(NSColor *)color { _letteringColor = color; [self redraw]; }
+- (void)setMarkedRange:(NSRange)range { _markedRange = range; [self redraw]; }
 - (void)setWeight:(NSFontWeight)weight { _weight = weight; [self redraw]; }
 
 - (void)setChosen:(BOOL)chosen {
@@ -133,6 +135,7 @@ static NSRect LWVisibleRect(NSImage *image, CGFloat scale) {
     // The advance of a line is a little wider than its ink, which must not cost it a letter.
     let line = [self letteringWithWeight:self.isChosen ? LWShelfStrongWeight : self.weight
                                    limit:NSWidth(bounds) - 2 * padding - icon - self.gap + 4];
+    line.markedRange = self.markedRange;
     let left = (NSWidth(bounds) - icon - self.gap - line.width) / 2;
     if (self.icon) {
         // On whole pixels it looks exactly as it was measured.

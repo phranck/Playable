@@ -36,7 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// What the renderer needs to know, with the colors of the cover.
 @property (nonatomic, readonly) LWBook *book;
 
-/// The areas that can be operated: the spine and below its name the button to listen.
+/// The areas that can be operated: the spine and below its name the button to listen, or to subscribe to a suggestion.
 @property (nonatomic, readonly) LWShelfHotspot *spine, *listen;
 
 /// The finished picture that is seen, or `nil` for a plain color.
@@ -47,6 +47,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Whether the sound of this podcast is playing or connecting.
 @property (nonatomic, getter=isListening) BOOL listening;
+
+/// Whether the podcast is only offered. The spine is pale then, and its button subscribes. Shown with the next picture.
+@property (nonatomic, getter=isSuggestion) BOOL suggestion;
 
 /// Whether the bars may move.
 @property (nonatomic, getter=isAwake) BOOL awake;

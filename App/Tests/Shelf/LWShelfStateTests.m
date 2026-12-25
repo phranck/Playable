@@ -233,4 +233,35 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     XCTAssertEqual(self.state.openBook.broadcast, LWShelfBroadcastLive);
 }
 
+// MARK: - Suggestions
+
+- (void)testSuggestionsStandInTheShelfUntilTheyEnd {
+    let live = Unknown(@"Live");
+    live.broadcast = LWShelfBroadcastLive;
+    [self.state updatePodcasts:@[live, Unknown(@"Other"), Unknown(@"Quiet")]];
+    self.state.suggestions = @[@"Quiet", @"Live", @"gone"];
+    XCTAssertEqualObjects(self.names, (@[@"Live", @"Quiet"]));
+    XCTAssertTrue([self.state isSuggestion:live]);
+    XCTAssertFalse([self.state isWide:live], @"All suggestions are equally wide");
+
+    live.subscribed = YES;
+    [self.state updatePodcasts:@[live, Unknown(@"Other"), Unknown(@"Quiet")]];
+    XCTAssertFalse([self.state isSuggestion:live]);
+    self.state.suggestions = nil;
+    XCTAssertEqualObjects(self.names, @[@"Live"]);
+    XCTAssertTrue([self.state isWide:live]);
+}
+
+- (void)testWithSuggestionsClosingLeadsBackToToday {
+    [self.state updatePodcasts:@[Unknown(@"Quiet")]];
+    self.state.suggestions = @[@"Quiet"];
+    [self.state toggleBook:@"Quiet"];
+    XCTAssertTrue([self.state closeOneLevel]);
+    XCTAssertEqual(self.state.openPage, LWShelfPageToday);
+    XCTAssertFalse([self.state closeOneLevel], @"There is nothing below today");
+    [self.state togglePage:LWShelfPageSearch];
+    XCTAssertTrue([self.state closeOneLevel]);
+    XCTAssertEqual(self.state.openPage, LWShelfPageToday);
+}
+
 @end

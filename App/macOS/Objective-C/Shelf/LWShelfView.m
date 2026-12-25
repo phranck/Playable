@@ -10,6 +10,7 @@
 #import "LWShelfLayout.h"
 #import "LWShelfMenu.h"
 #import "LWShelfMotion.h"
+#import "LWShelfNotice.h"
 #import "LWShelfPictures.h"
 #import "LWShelfTag.h"
 #import "LWShelfWindow.h"
@@ -40,7 +41,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     /// Each book that is pulled out lies above the one before.
     LWShelfLevelOut,
     LWShelfLevelPlayer = 100000,
-    LWShelfLevelTag
+    LWShelfLevelTag,
+    LWShelfLevelNotice
 };
 
 @interface LWShelfView ()
@@ -69,6 +71,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic) NSUInteger booksPulledOut;
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *minute;
+@property (nonatomic, weak, nullable) LWShelfNotice *notice;
 @end
 
 /// Whether two keys name the same cover, also where nobody knows either.
@@ -126,6 +129,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         @strongify(self);
         [self sourceDidChange];
     };
+    source.didRefuse = ^(NSString *text) { @strongify(self); [self tell:text]; };
 
     let center = NSNotificationCenter.defaultCenter;
     for (NSNotificationName name in @[NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification]) {
@@ -191,6 +195,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self arrangeAnimated:YES];
 }
 
+- (void)suggest:(NSArray<NSString *> *)identifiers {
+    self.state.suggestions = identifiers;
+    let isIdle = self.state.openPage == LWShelfPageNone && !self.state.openBook;
+    if (identifiers ? isIdle : self.state.openPage == LWShelfPageToday) [self.state togglePage:LWShelfPageToday];
+    [self arrangeAnimated:YES];
+}
+
 - (void)close {
     if ([self.state closeOneLevel]) [self arrangeAnimated:YES];
 }
@@ -199,6 +210,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self.state updatePodcasts:self.source.podcasts];
     [self loadMissingCovers];
     [self arrangeAnimated:YES];
+}
+
+/// Tells for a few seconds what did not happen. A newer sentence takes the place of the last one.
+- (void)tell:(NSString *)text {
+    [self.notice removeFromSuperview];
+    let notice = [LWShelfNotice showText:text in:self withoutMotion:self.prefersNoMotion];
+    notice.layer.zPosition = LWShelfLevelNotice;
+    self.notice = notice;
 }
 
 /// Carries out something that opens nothing. Podcasts whose broadcast ended may leave with it.
@@ -211,8 +230,42 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (void)keyDown:(NSEvent *)event {
     // Escape arrives as this character on every keyboard.
     if ([event.charactersIgnoringModifiers isEqualToString:@"\x1b"] && [self.state closeOneLevel]) [self arrangeAnimated:YES];
+    else if ([self isTyping:event]) self.search(event.characters);
     else [super keyDown:event];
 }
+
+- (BOOL)awaitsText { return self.state.openPage == LWShelfPageSearch && (self.isPreparing || self.isGliding); }
+
+- (BOOL)isTyping:(NSEvent *)event {
+    if (!self.search || !event.characters.length || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) return NO;
+    let letter = [event.characters characterAtIndex:0];
+    if ([NSCharacterSet.alphanumericCharacterSet characterIsMember:letter]) return YES;
+    if (self.state.openPage != LWShelfPageSearch) return NO;
+
+    // Outside of a text space belongs to the player. Whilst the search opens, its text is only on its way.
+    if (letter == ' ') return self.awaitsText;
+    let isFunctionKey = letter >= NSUpArrowFunctionKey && letter <= 0xf8ff;
+    return !isFunctionKey && ![NSCharacterSet.controlCharacterSet characterIsMember:letter] && ![NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:letter];
+}
+
+/// The keys of the pages. They open and never close, so pressing one twice changes nothing.
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    let modifiers = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift);
+    let key = event.charactersIgnoringModifiers;
+    if (event.type != NSEventTypeKeyDown || modifiers != NSEventModifierFlagCommand || !key) return [super performKeyEquivalent:event];
+
+    if ([key isEqualToString:@"f"] && self.search) {
+        self.search(@"");
+        return YES;
+    }
+    let page = [@{@"1": @(LWShelfPageToday), @"2": @(LWShelfPageAllPodcasts), @"3": @(LWShelfPageBrowse)}[key] integerValue];
+    if (page == LWShelfPageNone || !self.providers[@(page)]) return [super performKeyEquivalent:event];
+    if (page != self.state.openPage) [self togglePage:page];
+    return YES;
+}
+
+/// "Find" of the main menu arrives here through the responder chain.
+- (void)focusSearchField:(id)sender { if (self.search) self.search(@""); }
 
 - (void)mouseDown:(NSEvent *)event {
     [self.state closeOneLevel];
@@ -253,7 +306,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
                                           page:self.state.openPage
                                    playerWidth:self.playerWidth
                                           wide:wide
-                                         scale:self.window.backingScaleFactor ?: 1];
+                                         scale:self.window.backingScaleFactor ?: 1
+                              hidesAllPodcasts:self.state.suggestions && ![[self.state.books valueForKey:@"isSubscribed"] containsObject:@YES]];
 }
 
 /**
@@ -441,6 +495,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     for (CALayer *layer in @[_leftRail, _rightRail, _floor]) LWShelfDissolve(layer, kAppearanceTime);
     LWShelfAtOnce(^{ [self paintRails]; });
+    // Suggestions take their color from the fixed spines.
+    if (self.state.suggestions) [self paintBooks];
 }
 
 // MARK: - Books in the shelf
@@ -451,15 +507,24 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         let known = self.books[identifier];
         if (known) {
             known.podcast = podcast;
+            known.suggestion = [self.state isSuggestion:podcast];
             continue;
         }
         let spine = [[LWBookSpineView alloc] initWithPodcast:podcast];
         spine.prefersNoMotion = self.prefersNoMotion;
+        spine.suggestion = [self.state isSuggestion:podcast];
         self.books[identifier] = spine;
 
         @weakify(self, spine);
         spine.spine.action = ^{ @strongify(self); [self toggleBook:identifier]; };
-        spine.listen.action = ^{ @strongify(self); [self request:^{ [self.source toggleListening:identifier]; }]; };
+        spine.listen.action = ^{
+            @strongify(self, spine);
+            let isSuggestion = spine.isSuggestion;
+            [self request:^{
+                if (isSuggestion) [self.source toggleSubscription:identifier];
+                else [self.source toggleListening:identifier];
+            }];
+        };
         spine.spine.contextMenu = spine.listen.contextMenu = ^NSMenu *{
             @strongify(self, spine);
             return self && spine ? [LWShelfMenu menuForPodcast:spine.podcast source:self.source] : nil;
