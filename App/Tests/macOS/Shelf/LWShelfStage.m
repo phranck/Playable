@@ -23,8 +23,8 @@
 - (BOOL)isWatched { return self.pretendsToBeWatched; }
 - (BOOL)isSeen { return self.pretendsToBeWatched; }
 - (BOOL)canBecomeKeyWindow { return self.pretendsToWaitBehind; }
-- (void)makeKeyWindow {}
-- (void)makeKeyAndOrderFront:(id)sender {}
+- (void)makeKeyWindow { if (!self.pretendsToWaitBehind) [super makeKeyWindow]; }
+- (void)makeKeyAndOrderFront:(id)sender { if (!self.pretendsToWaitBehind) [super makeKeyAndOrderFront:sender]; }
 - (NSWindowStyleMask)styleMask { return super.styleMask | (self.pretendsToFillTheScreen ? NSWindowStyleMaskFullScreen : 0); }
 
 - (void)announce:(NSString *)text {
