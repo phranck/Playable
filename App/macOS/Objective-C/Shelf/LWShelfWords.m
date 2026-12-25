@@ -36,7 +36,7 @@
     return [self noteOfPodcast:podcast now:now style:NSDateComponentsFormatterUnitsStyleShort];
 }
 
-+ (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
++ (NSString *)stateOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
     static NSRelativeDateTimeFormatter *distance;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -46,15 +46,18 @@
     // The language may have changed since the last call.
     if (![distance.locale isEqual:LWAppLanguage.locale]) distance.locale = LWAppLanguage.locale;
 
+    if (podcast.broadcast != LWShelfBroadcastNone) return [self noteOfPodcast:podcast now:now] ?: NSLocalizedString(@"Live", @"State of a podcast");
+    if (!podcast.lastActivity) return nil;
+
+    // A clock that is a little late must not put the last broadcast into the future.
+    let last = [podcast.lastActivity earlierDate:now];
+    return [NSString stringWithFormat:NSLocalizedString(@"Last active %@", @"Fact about a podcast"), [distance localizedStringForDate:last relativeToDate:now]];
+}
+
++ (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
     let facts = [NSMutableArray<NSString *> new];
-    if (podcast.broadcast != LWShelfBroadcastNone) {
-        [facts addObject:[self noteOfPodcast:podcast now:now] ?: NSLocalizedString(@"Live", @"State of a podcast")];
-    }
-    else if (podcast.lastActivity) {
-        // A clock that is a little late must not put the last broadcast into the future.
-        let last = [podcast.lastActivity earlierDate:now];
-        [facts addObject:[NSString stringWithFormat:NSLocalizedString(@"Last active %@", @"Fact about a podcast"), [distance localizedStringForDate:last relativeToDate:now]]];
-    }
+    let state = [self stateOfPodcast:podcast now:now];
+    if (state) [facts addObject:state];
     if (podcast.followers == 1) [facts addObject:NSLocalizedString(@"1 subscriber", @"Fact about a podcast")];
     else if (podcast.followers > 1) {
         let count = [LWAppLanguage textOfNumber:@(podcast.followers) style:NSNumberFormatterDecimalStyle];

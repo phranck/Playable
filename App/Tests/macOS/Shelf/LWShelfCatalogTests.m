@@ -466,7 +466,7 @@
     self.source = [self newSource];
     LWShelfView *shelf = [[LWShelfView alloc] initWithSource:self.source];
     shelf.prefersNoMotion = YES;
-    [LWShelfPages fillShelf:shelf source:self.source after:nil];
+    [LWShelfPages fillShelf:shelf source:self.source defaults:self.defaults after:nil];
     LWShelfWindow *window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:NSUUID.UUID.UUIDString];
     LWShelfPlayer *hearing = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
     LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];

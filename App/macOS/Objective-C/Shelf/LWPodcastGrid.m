@@ -7,9 +7,11 @@
 #import "Macros.h"
 
 @implementation LWPodcastGrid {
+    /// What the grid was made with, and what follows from it for the present width.
     NSUInteger _columns;
-    NSSize _size;
-    CGFloat _gap;
+    NSSize _least, _size;
+    CGFloat _leastGap, _gap;
+    BOOL _fills;
     NSEdgeInsets _insets;
     LWPodcastCell *(^_make)(void);
     /// The cells in use by the index of their podcast, and those that wait for one.
@@ -21,8 +23,8 @@
     if (!(self = [super initWithFrame:NSZeroRect])) return nil;
 
     _columns = columns;
-    _size = size;
-    _gap = gap;
+    _least = _size = size;
+    _leastGap = _gap = gap;
     _insets = insets;
     _make = [make copy];
     _podcasts = @[];
@@ -33,11 +35,34 @@
     return self;
 }
 
+- (instancetype)initWithLeastCellSize:(NSSize)size gap:(CGFloat)gap insets:(NSEdgeInsets)insets cell:(LWPodcastCell *(^)(void))make {
+    if (!(self = [self initWithColumns:1 cellSize:size gap:gap insets:insets cell:make])) return nil;
+
+    _fills = YES;
+    return self;
+}
+
 - (void)setPodcasts:(NSArray<LWShelfPodcast *> *)podcasts {
     _podcasts = [podcasts copy];
-    let rows = (podcasts.count + _columns - 1) / _columns;
-    self.contentHeight = _insets.top + rows * _size.height + _insets.bottom;
+    [self measureRows];
     [self matchCells];
+}
+
+- (void)measureRows {
+    let rows = (self.podcasts.count + _columns - 1) / _columns;
+    self.contentHeight = _insets.top + rows * _size.height + _insets.bottom;
+}
+
+/// Finds the columns for the present width. Their edges stand on whole points, and the gaps share what is left.
+- (void)measureColumns {
+    let room = self.contentSize.width - _insets.left - _insets.right;
+    if (!_fills || room < _least.width) return;
+
+    _columns = (NSUInteger)floor((room + _leastGap) / (_least.width + _leastGap));
+    let gaps = _columns - 1;
+    let width = floor((room - gaps * _leastGap) / _columns);
+    _size = NSMakeSize(width, _least.height + width - _least.width);
+    _gap = gaps ? (room - _columns * width) / gaps : 0;
 }
 
 /// Every podcast keeps its cell, so the keyboard focus and the pointer follow it to its new place.
@@ -82,13 +107,20 @@
 }
 
 - (void)setFrameSize:(NSSize)size {
+    let top = _fills ? self.topIndex : 0;
+    let height = _size.height;
     [super setFrameSize:size];
+    [self measureColumns];
+    if (_size.height != height) {
+        [self measureRows];
+        [self scrollToIndex:top];
+    }
     [_shown enumerateKeysAndObjectsUsingBlock:^(NSNumber *index, LWPodcastCell *cell, BOOL *stop) { cell.frame = [self frameOf:index.unsignedIntegerValue]; }];
     [self fill];
 }
 
 - (NSRect)frameOf:(NSUInteger)index {
-    let width = _columns > 1 ? _size.width : self.contentSize.width - _insets.left - _insets.right;
+    let width = _fills || _columns > 1 ? _size.width : self.contentSize.width - _insets.left - _insets.right;
     return NSMakeRect(_insets.left + index % _columns * (width + _gap), _insets.top + index / _columns * _size.height, width, _size.height);
 }
 
@@ -100,6 +132,46 @@
 - (void)spareCell:(LWPodcastCell *)cell {
     cell.hidden = YES;
     [_spare addObject:cell];
+}
+
+// MARK: - Place and focus
+
+- (NSUInteger)topIndex {
+    if (!self.podcasts.count) return 0;
+
+    let row = MAX(0, round((NSMinY(self.contentView.bounds) - _insets.top) / _size.height));
+    return MIN((NSUInteger)row * _columns, self.podcasts.count - 1);
+}
+
+- (void)scrollToIndex:(NSUInteger)index {
+    let row = index / _columns;
+    let end = NSHeight(self.documentView.frame) - NSHeight(self.contentView.bounds);
+    [self.contentView scrollToPoint:NSMakePoint(0, MAX(0, MIN(end, row ? _insets.top + row * _size.height : 0)))];
+    [self reflectScrolledClipView:self.contentView];
+}
+
+- (LWPodcastCell *)focusedCell {
+    for (LWPodcastCell *cell in _shown.allValues) if ([self hasFocus:cell]) return cell;
+    return nil;
+}
+
+- (LWPodcastCell *)cellAtIndex:(NSUInteger)index {
+    if (!_shown[@(index)]) [self giveCellTo:index];
+    return _shown[@(index)];
+}
+
+- (void)giveCellTo:(NSUInteger)index {
+    var cell = _spare.lastObject;
+    if (cell) [_spare removeLastObject];
+    else {
+        cell = _make();
+        cell.hidden = YES;
+        [self.documentView addSubview:cell];
+    }
+    _shown[@(index)] = cell;
+    cell.frame = [self frameOf:index];
+    [self show:index in:cell];
+    cell.hidden = NO;
 }
 
 /// Gives every podcast in sight a cell.
@@ -118,21 +190,7 @@
         [self spareCell:_shown[index]];
         [_shown removeObjectForKey:index];
     }
-    for (NSUInteger i = from; i < to; i++) {
-        if (_shown[@(i)]) continue;
-
-        var cell = _spare.lastObject;
-        if (cell) [_spare removeLastObject];
-        else {
-            cell = _make();
-            cell.hidden = YES;
-            [self.documentView addSubview:cell];
-        }
-        _shown[@(i)] = cell;
-        cell.frame = [self frameOf:i];
-        [self show:i in:cell];
-        cell.hidden = NO;
-    }
+    for (NSUInteger i = from; i < to; i++) if (!_shown[@(i)]) [self giveCellTo:i];
 }
 
 @end

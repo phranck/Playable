@@ -100,8 +100,10 @@
     if (!(self = [super init])) return nil;
 
     _example = example;
+    _defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
+    [_defaults removePersistentDomainForName:self.className];
     _shelf = [[LWShelfView alloc] initWithSource:_example];
-    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example after:nil];
+    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example defaults:_defaults after:nil];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfStage"];
     _window = [[LWShelfStageWindow alloc] initWithShelf:_shelf autosaveName:@"ShelfStage"];
     _window.frameAutosaveName = @"";
@@ -141,6 +143,7 @@
 }
 
 - (void)close {
+    [self.defaults removePersistentDomainForName:self.className];
     [self.window orderOut:nil];
     [self.window close];
 }

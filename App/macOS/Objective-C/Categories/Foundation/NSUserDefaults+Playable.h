@@ -91,5 +91,7 @@
 /// The same, for every other podcast.
 @property (nonatomic, copy, nullable) NSString *otherNotificationSoundFileName;
 
+/// Whether Browse shows its podcasts as a grid of covers. A new installation shows the list.
+@property (nonatomic, assign) BOOL browsesInGrid;
 
 @end

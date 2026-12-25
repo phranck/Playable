@@ -29,23 +29,20 @@ static const NSTimeInterval kStay = 0.12;
     /// Counts the podcasts, so a wait for a former one ends without a load.
     NSUInteger _turn;
     BOOL _isRaised, _isWaiting;
+    CGFloat _radius;
 }
 
 - (instancetype)initWithEdge:(CGFloat)edge radius:(CGFloat)radius {
     if (!(self = [super initWithFrame:NSMakeRect(0, 0, edge, edge)])) return nil;
 
+    _radius = radius;
     self.wantsLayer = YES;
     self.layer.masksToBounds = NO;
     _body = CALayer.layer;
-    _body.frame = self.bounds;
     _body.shadowOpacity = 0;
     _body.shadowRadius = kShadowRadius;
     _body.shadowOffset = CGSizeMake(0, kShadowOffset);
-    let outline = CGPathCreateWithRoundedRect(_body.bounds, radius, radius, NULL);
-    _body.shadowPath = outline;
-    CGPathRelease(outline);
     _face = CALayer.layer;
-    _face.frame = _body.bounds;
     _face.cornerRadius = radius;
     _face.masksToBounds = YES;
     _face.contentsGravity = kCAGravityResizeAspectFill;
@@ -53,7 +50,29 @@ static const NSTimeInterval kStay = 0.12;
     [_face addSublayer:_letter];
     [_body addSublayer:_face];
     [self.layer addSublayer:_body];
+    [self fillEdge];
     return self;
+}
+
+- (void)setFrameSize:(NSSize)size {
+    let isOther = !NSEqualSizes(size, self.frame.size);
+    [super setFrameSize:size];
+    if (!isOther || !_body) return;
+
+    [self fillEdge];
+    if (_name && !_picture) [self showLetter];
+}
+
+/// Gives every layer the size of the view, also whilst the cover is lifted.
+- (void)fillEdge {
+    let bounds = self.bounds;
+    LWShelfAtOnce(^{
+        self->_body.bounds = self->_face.frame = bounds;
+        self->_body.position = CGPointMake(NSMidX(bounds), NSMidY(bounds));
+        let outline = CGPathCreateWithRoundedRect(bounds, self->_radius, self->_radius, NULL);
+        self->_body.shadowPath = outline;
+        CGPathRelease(outline);
+    });
 }
 
 - (BOOL)isFlipped { return YES; }

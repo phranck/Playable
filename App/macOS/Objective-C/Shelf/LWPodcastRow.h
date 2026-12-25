@@ -3,7 +3,6 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
-#import "LWPillButton.h"
 #import "LWPodcastCell.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -23,9 +22,6 @@ FOUNDATION_EXPORT const CGFloat LWPodcastRowHeight, LWPodcastRowHeightCompact;
  @return The row in its size.
  */
 - (instancetype)initWithWidth:(CGFloat)width source:(id<LWShelfSource>)source compact:(BOOL)isCompact;
-
-/// Filled whilst nobody follows the podcast, and chosen afterwards.
-@property (nonatomic, readonly) LWPillButton *subscribe;
 
 @end
 
