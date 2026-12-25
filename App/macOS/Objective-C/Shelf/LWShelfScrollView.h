@@ -13,6 +13,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// The height of the document in points. It never becomes lower than the view.
 @property (nonatomic) CGFloat contentHeight;
 
+/// Called before the keyboard looks for the next cell. A view that puts off cells whilst somebody scrolls creates them now.
+- (void)completeRows;
+
 /**
  Scrolls by one page.
 

@@ -22,8 +22,7 @@ static const CGFloat kGroundRadius = 16;
 static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 
 @implementation LWPodcastRow {
-    LWMarkedLabel *_name;
-    NSTextField *_text, *_facts;
+    LWMarkedLabel *_name, *_text, *_facts;
     CALayer *_ground;
     BOOL _isCompact;
 }
@@ -42,12 +41,9 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     [self.layer addSublayer:_ground];
 
     _name = [LWMarkedLabel shelfLabelWithSize:isCompact ? 15 : 17 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
-    _text = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    _facts = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    for (NSTextField *line in @[_name, _text, _facts]) {
-        line.accessibilityElement = NO;
-        [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
-    }
+    _text = [LWMarkedLabel shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    _facts = [LWMarkedLabel shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    for (LWMarkedLabel *line in @[_name, _text, _facts]) [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
 
     [self addSubscribeButton];
     return self;
@@ -70,7 +66,7 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 
     let left = NSMaxX(self.cover.frame) + kGap, width = right - kGap - left;
     var y = (height - (_text.isHidden ? 20 : _facts.isHidden ? 40 : 60)) / 2 - 1;
-    for (NSTextField *line in @[_name, _text, _facts]) {
+    for (LWMarkedLabel *line in @[_name, _text, _facts]) {
         if (line.isHidden) continue;
         [line placeAtLeft:left top:y width:width];
         y += line == _name ? 22 : 20;

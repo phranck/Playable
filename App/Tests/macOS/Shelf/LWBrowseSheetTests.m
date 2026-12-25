@@ -11,6 +11,7 @@
 #import "LWBrowseSheet.h"
 #import "LWChoiceControl.h"
 #import "LWConstants.h"
+#import "LWMarkedLabel.h"
 #import "LWPillButton.h"
 #import "LWPodcastGrid.h"
 #import "LWPodcastRow.h"
@@ -62,6 +63,22 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     [self.seen.contentView scrollToPoint:NSMakePoint(0, top)];
     [self.seen reflectScrolledClipView:self.seen.contentView];
 }
+
+- (void)resizeTo:(CGFloat)width {
+    [self.stage.window setFrame:NSMakeRect(-9000, 0, width, 900) display:NO];
+    [self.stage.window layoutIfNeeded];
+}
+
+/// The page ends right below the last podcast, so nothing is out of reach and nothing is empty.
+- (void)assertThePageFitsAt:(CGFloat)width {
+    let height = NSHeight(self.seen.documentView.frame);
+    [self scrollTo:height - NSHeight(self.seen.contentView.bounds)];
+    let last = self.cells.lastObject;
+    XCTAssertEqualObjects(last.podcast.identifier, self.seen.podcasts.lastObject.identifier, @"%.0f", width);
+    XCTAssertEqual(height - NSMaxY(last.frame), LWSpineSheetMargin - 10, @"%.0f", width);
+}
+
+- (BOOL)isInSight:(LWPodcastCell *)cell { return NSContainsRect(NSInsetRect(self.seen.contentView.bounds, 0, -1), cell.frame); }
 
 /// The cells that are not cut off at the upper edge.
 - (NSArray<LWPodcastCell *> *)cellsInSight {
@@ -138,7 +155,7 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
         XCTAssertEqualWithAccuracy(NSMinX(first), LWSpineSheetMargin, 0.01);
         XCTAssertEqualWithAccuracy(NSMaxX(last), LWSpineSheetMargin + room, 0.01);
         let gap = NSMinX(second) - NSMaxX(first);
-        XCTAssertEqualWithAccuracy(columns * NSWidth(first) + (columns - 1) * gap, room, 0.01, @"Every gap is the same");
+        XCTAssertEqualWithAccuracy(columns * NSWidth(first) + (columns - 1) * gap, room, 0.5 * (columns - 1), @"Every gap is the same but for a part of a pixel");
         XCTAssertGreaterThan((columns + 1) * 160 + columns * gap, room, @"Another column would not fit");
         [self tearDown];
     }
@@ -157,13 +174,116 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     }
 }
 
+- (void)testThePageFitsAtTheFirstSwitch {
+    for (NSNumber *width in @[@1214, @1216, @1218]) {
+        [self openWithSubscriptions:20 others:280 width:width.doubleValue];
+        [self show:kGrid];
+        [self assertThePageFitsAt:width.doubleValue];
+        [self tearDown];
+    }
+}
+
+- (void)testThePageFitsAtEveryWidth {
+    [self openWithSubscriptions:20 others:280 width:1480];
+    [self show:kGrid];
+    for (CGFloat width = 1138; width <= 1141; width++) {
+        [self resizeTo:1480];
+        [self resizeTo:width];
+        [self assertThePageFitsAt:width];
+    }
+    for (CGFloat width = 1080; width <= 1800; width += 15) {
+        [self resizeTo:width];
+        [self assertThePageFitsAt:width];
+    }
+}
+
+/// Where the number of columns changes and the size of the cells does not depends on the books on the shelf, so every width is tried here.
+- (void)testAGridCountsItsRowsAtEveryWidth {
+    let example = [LWShelfExample exampleWithSubscriptions:0 others:60];
+    LWPodcastGrid *(^make)(void) = ^{
+        let grid = [[LWPodcastGrid alloc] initWithLeastCellSize:LWPodcastTileLeastSize gap:4 insets:NSEdgeInsetsMake(0, 40, 30, 40) cell:^LWPodcastCell *{
+            return [[LWPodcastTile alloc] initWithButtonAndSource:example];
+        }];
+        grid.podcasts = example.podcasts;
+        return grid;
+    };
+    LWPodcastGrid *used = make();
+    // Prime to the range, so the steps lead to every width and most of them over several columns.
+    for (NSUInteger step = 0, width = 500; step < 1000; step++, width = 500 + (width - 500 + 367) % 1000) {
+        for (LWPodcastGrid *grid in step % 10 ? @[used] : @[used, make()]) {
+            [grid setFrameSize:NSMakeSize(width, 300)];
+            let last = [grid cellAtIndex:59];
+            XCTAssertEqual(NSHeight(grid.documentView.frame), NSMaxY(last.frame) + 30, @"%lu", width);
+            let second = [grid cellAtIndex:1];
+            XCTAssertEqual(NSMinX(second.frame), round(NSMinX(second.frame)), @"Blurred at %lu", width);
+        }
+    }
+}
+
+- (void)testTheTopPodcastStaysWhenTheColumnsChange {
+    [self openWithSubscriptions:20 others:480 width:1480];
+    [self show:kGrid];
+    [self scrollTo:62 * NSHeight(self.cells.firstObject.frame)];
+    let top = self.cellsInSight.firstObject.podcast.identifier;
+    for (NSInteger round = 0; round < 3; round++) for (NSNumber *width in @[@1080, @1140, @1700, @1480]) {
+        [self resizeTo:width.doubleValue];
+        let first = self.cellsInSight.firstObject;
+        NSMutableArray<NSString *> *row = NSMutableArray.new;
+        for (LWPodcastCell *cell in self.cellsInSight) if (NSMinY(cell.frame) == NSMinY(first.frame)) [row addObject:cell.podcast.identifier];
+        XCTAssertTrue([row containsObject:top], @"%@ is not in the first row at %@", top, width);
+    }
+    XCTAssertEqualObjects(self.cellsInSight.firstObject.podcast.identifier, top);
+}
+
+- (void)testTheRowAheadComesInSmallSteps {
+    [self openWithSubscriptions:20 others:480 width:1480];
+    [self show:kGrid];
+    [self.stage wait:0.3];
+    var known = [NSSet setWithArray:[self.cells valueForKeyPath:@"podcast.identifier"]];
+    for (NSNumber *way in @[@60, @(-60)]) for (NSInteger step = 0; step < 40; step++) {
+        let top = NSMinY(self.seen.contentView.bounds) + way.doubleValue;
+        [self scrollTo:top];
+        let now = [NSMutableSet setWithArray:[self.cells valueForKeyPath:@"podcast.identifier"]];
+        let all = [now copy];
+        [now minusSet:known];
+        // The way back begins with a row that was let go at once.
+        if (step > 5) XCTAssertLessThanOrEqual(now.count, 2U, @"%@ at step %ld", way, step);
+        known = all;
+        let height = NSHeight(self.cells.firstObject.frame);
+        let seen = (NSUInteger)(ceil((top + NSHeight(self.seen.contentView.bounds)) / height) - floor(top / height)) * 5;
+        NSUInteger found = 0;
+        for (LWPodcastCell *cell in self.cells) if (NSIntersectsRect(cell.frame, self.seen.contentView.bounds)) found++;
+        XCTAssertEqual(found, seen, @"Nothing in sight is missing");
+    }
+}
+
+- (void)testTheRowAheadIsWholeForTheArrowsAndAfterAPause {
+    [self openWithSubscriptions:20 others:480 width:1480];
+    [self show:kGrid];
+    let height = NSHeight(self.cells.firstObject.frame);
+    for (CGFloat top = 0; top <= 6 * height; top += 60) [self scrollTo:top];
+    let bottom = NSMaxY(self.seen.contentView.bounds);
+    LWPodcastCell *last = nil;
+    for (LWPodcastCell *cell in self.cells) if (NSMinY(cell.frame) < bottom) last = cell;
+    let index = [self.seen.podcasts indexOfObject:last.podcast];
+    [self.stage.window makeFirstResponder:last.hotspot];
+    [self.stage press:Key(NSDownArrowFunctionKey) modifiers:0];
+    XCTAssertEqualObjects(self.focusedCell.podcast.identifier, self.seen.podcasts[index + 5].identifier);
+
+    [self scrollTo:NSMinY(self.seen.contentView.bounds) + 60];
+    [self.stage wait:0.3];
+    let seen = self.seen.contentView.bounds;
+    let rows = ceil(NSMaxY(seen) / height) + 1 - (floor(NSMinY(seen) / height) - 1);
+    XCTAssertEqual(self.cells.count, (NSUInteger)rows * 5);
+}
+
 - (void)testATileTellsWhatIsKnownAndSubscribesInPlace {
     [self openWithSubscriptions:3 others:9 width:1480];
     [self show:kGrid];
     let tiles = self.cells;
     XCTAssertEqual(tiles.count, 12);
     for (LWPodcastTile *tile in tiles) {
-        let texts = [[self.stage viewsOfClass:NSTextField.class in:tile] valueForKey:@"stringValue"];
+        let texts = [[self.stage viewsOfClass:LWMarkedLabel.class in:tile] valueForKey:@"stringValue"];
         XCTAssertEqualObjects(texts[0], tile.podcast.name);
         XCTAssertTrue([texts[1] length] > 0 && ![texts[1] containsString:@","], @"%@", texts);
         XCTAssertEqual(tile.subscribe.isChosen, tile.podcast.isSubscribed);
@@ -254,12 +374,56 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     [self show:kList];
     XCTAssertEqualObjects(self.focusedCell.podcast.identifier, identifier);
     XCTAssertEqual(self.stage.window.firstResponder, ((LWPodcastRow *)self.focusedCell).subscribe);
-    XCTAssertGreaterThan(NSMinY(self.seen.contentView.bounds), 2000, @"The page stays where it was");
+    XCTAssertTrue([self isInSight:self.focusedCell], @"Whoever has the focus is seen");
 
     [self.stage.window makeFirstResponder:self.views.subviews[kGrid]];
     [self.stage press:@" " modifiers:0];
     XCTAssertEqual(self.views.chosenIndex, kGrid);
     XCTAssertEqual(self.stage.window.firstResponder, self.views.subviews[kGrid]);
+}
+
+- (void)testTheFocusIsInSightAfterTheSwitch {
+    [self openWithSubscriptions:3 others:97 width:1480];
+    [self show:kGrid];
+    [self.stage.window makeFirstResponder:self.cells[12].hotspot];
+    let identifier = self.focusedCell.podcast.identifier;
+    for (NSInteger time = 0; time < 4; time++) {
+        [self show:time % 2 ? kGrid : kList];
+        XCTAssertEqualObjects(self.focusedCell.podcast.identifier, identifier);
+        XCTAssertTrue([self isInSight:self.focusedCell], @"Switch %ld", time);
+    }
+}
+
+- (void)testAViewFollowsWhatChangedWhilstItWasHidden {
+    [self openWithSubscriptions:3 others:97 width:1480];
+    let example = self.stage.example;
+    for (NSNumber *view in @[@(kGrid), @(kList)]) {
+        [self show:view.integerValue];
+        let podcasts = [example.podcasts mutableCopy];
+        let gone = self.seen.podcasts[1].identifier;
+        [podcasts removeObject:self.seen.podcasts[1]];
+        let guest = [[LWShelfPodcast alloc] initWithIdentifier:[NSString stringWithFormat:@"p90%@", view] name:@"Newcomer"];
+        [podcasts addObject:guest];
+        let renamed = [[LWShelfPodcast alloc] initWithIdentifier:self.seen.podcasts[0].identifier name:[NSString stringWithFormat:@"Renamed %@", view]];
+        renamed.broadcast = LWShelfBroadcastLive;
+        renamed.liveSince = [NSDate dateWithTimeIntervalSinceNow:-605];
+        podcasts[[podcasts indexOfObject:self.seen.podcasts[0]]] = renamed;
+        example.podcasts = podcasts;
+        [example announceChange];
+
+        [self show:1 - view.integerValue];
+        NSArray<NSString *> *order = [self.seen.podcasts valueForKey:@"identifier"];
+        XCTAssertFalse([order containsObject:gone]);
+        XCTAssertEqualObjects(order.lastObject, guest.identifier);
+        XCTAssertEqual(self.seen.podcasts.count, 100U);
+        XCTAssertFalse([[self.cells valueForKeyPath:@"podcast.identifier"] containsObject:gone]);
+        let first = self.cells.firstObject;
+        XCTAssertEqualObjects(first.podcast, renamed);
+        XCTAssertTrue([[[self.stage viewsOfClass:LWMarkedLabel.class in:first] valueForKey:@"stringValue"] containsObject:renamed.name]);
+        XCTAssertTrue([first.hotspot.accessibilityLabel hasPrefix:renamed.name]);
+        [self assertThePageFitsAt:1480];
+        [self scrollTo:0];
+    }
 }
 
 - (void)testTheSwitchDissolvesWithAndWithoutMotion {

@@ -49,7 +49,8 @@
 
 /// Every text a listener reads in the sheet, one line each.
 - (NSString *)texts {
-    return [[[self.stage viewsOfClass:NSTextField.class in:self.stage.sheet] valueForKey:@"stringValue"] componentsJoinedByString:@"\n"];
+    let labels = [[self.stage viewsOfClass:NSTextField.class in:self.stage.sheet] arrayByAddingObjectsFromArray:[self.stage viewsOfClass:LWMarkedLabel.class in:self.stage.sheet]];
+    return [[labels valueForKey:@"stringValue"] componentsJoinedByString:@"\n"];
 }
 
 - (LWPillButton *)pillWithTitle:(NSString *)title {

@@ -8,7 +8,11 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Shows any number of podcasts in columns, but has cells only for those that are seen and for one row above and below.
+/**
+ Shows any number of podcasts in columns, but has cells only for those that are seen and for one row above and below.
+
+ Whilst somebody scrolls, the row ahead fills step by step, and as soon as they pause both rows are whole.
+ */
 @interface LWPodcastGrid : LWShelfScrollView
 
 /**
@@ -46,7 +50,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Shows every visible podcast again.
 - (void)refresh;
 
-/// The first podcast of the uppermost row of which at least half is seen. `0` without podcasts.
+/**
+ The first podcast of the uppermost row of which at least half is seen, or the one last scrolled to as long as nobody has scrolled since.
+ `0` without podcasts.
+ */
 @property (nonatomic, readonly) NSUInteger topIndex;
 
 /**
@@ -55,6 +62,14 @@ NS_ASSUME_NONNULL_BEGIN
  @param index The place of the podcast in `podcasts`.
  */
 - (void)scrollToIndex:(NSUInteger)index;
+
+/**
+ Does the same, but goes only so far that another podcast is in sight as well.
+
+ @param index The place of the podcast in `podcasts` that is to be at the top.
+ @param other The place of the one that has to be in sight.
+ */
+- (void)scrollToIndex:(NSUInteger)index showing:(NSUInteger)other;
 
 /// The cell that has the keyboard focus, or that contains what has it.
 @property (nonatomic, readonly, nullable) __kindof LWPodcastCell *focusedCell;

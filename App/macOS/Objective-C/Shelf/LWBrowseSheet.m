@@ -30,10 +30,6 @@ static NSImage *LWViewSign(NSString *name) {
     NSArray<NSString *> *_sorted;
     /// Whether a list of a server that answered was shown. From then on only the listener moves the rows.
     BOOL _isSettled;
-    /// The podcast at the top when the view was last switched, and how far the page was scrolled then. As long as nobody scrolls, it
-    /// leads back, because a row of the grid has several podcasts.
-    NSString *_anchor;
-    CGFloat _anchorTop;
 }
 
 - (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source order:(LWShelfOrder)order grid:(BOOL)showsGrid {
@@ -74,7 +70,6 @@ static NSImage *LWViewSign(NSString *name) {
         self->_order = index;
         self->_choice.chosenIndex = index;
         self->_sorted = nil;
-        self->_anchor = nil;
         [self refresh];
         [self.seen scrollToIndex:0];
         if (self.didOrder) self.didOrder(index);
@@ -103,13 +98,12 @@ static NSImage *LWViewSign(NSString *name) {
     return cell;
 }
 
-/// Goes from the list to the grid or back. The podcast at the top and the one with the keyboard focus stay the same.
+/// Goes from the list to the grid or back. The podcast at the top and the one with the keyboard focus stay the same, and the latter is seen.
 - (void)showGrid:(BOOL)showsGrid {
     if (showsGrid == self.showsGrid) return;
 
     let last = self.seen;
-    let isUntouched = _anchor && NSMinY(last.contentView.bounds) == _anchorTop;
-    if (!isUntouched) _anchor = _sorted.count ? _sorted[last.topIndex] : nil;
+    NSString *first = _sorted.count ? _sorted[last.topIndex] : nil;
     let owner = last.focusedCell;
     let isOnButton = owner.subscribe && self.window.firstResponder == owner.subscribe;
 
@@ -124,9 +118,9 @@ static NSImage *LWViewSign(NSString *name) {
         let heir = [next cellAtIndex:focused];
         [self.window makeFirstResponder:isOnButton ? heir.subscribe : heir.hotspot];
     }
-    let top = _anchor ? [_sorted indexOfObject:_anchor] : NSNotFound;
-    [next scrollToIndex:top == NSNotFound ? 0 : top];
-    _anchorTop = NSMinY(next.contentView.bounds);
+    let place = first ? [_sorted indexOfObject:first] : NSNotFound;
+    let top = place == NSNotFound ? 0 : place;
+    [next scrollToIndex:top showing:focused == NSNotFound ? top : focused];
     last.hidden = YES;
     if (self.didSwitch) self.didSwitch(showsGrid);
 }

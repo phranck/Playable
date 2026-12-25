@@ -12,6 +12,7 @@
 #import "LWAppLanguage.h"
 #import "LWBrowseSheet.h"
 #import "LWLevelControl.h"
+#import "LWMarkedLabel.h"
 #import "LWPillButton.h"
 #import "LWSettingsView.h"
 #import "LWShelfInterface.h"
@@ -111,7 +112,7 @@
         [views removeLastObject];
         [views addObjectsFromArray:view.subviews];
         for (id text in @[view.accessibilityLabel ?: @"", view.accessibilityHelp ?: @"", view.toolTip ?: @"",
-                          [view isKindOfClass:NSTextField.class] ? ((NSTextField *)view).stringValue : @""]) [texts addObject:text];
+                          [view isKindOfClass:NSTextField.class] || [view isKindOfClass:LWMarkedLabel.class] ? [view valueForKey:@"stringValue"] : @""]) [texts addObject:text];
     }
     for (NSMenuItem *item in [self itemsOf:NSApp.mainMenu]) [texts addObject:item.title];
     return [texts componentsJoinedByString:@"\n"];
@@ -381,12 +382,14 @@
     [self.shelf togglePage:LWShelfPageBrowse];
     [self wait:0.3];
     XCTAssertTrue([self press:@"Grid" in:self.shelf]);
+    XCTAssertTrue([self.everyText containsString:@" ago"]);
     [self speak:@"de"];
     [self wait:0.3];
     XCTAssertTrue(((LWBrowseSheet *)self.shelf.openContent).showsGrid);
     let texts = [self.everyText componentsSeparatedByString:@"\n"];
     XCTAssertTrue([texts containsObject:@"Liste"] && [texts containsObject:@"Raster"]);
     XCTAssertFalse([texts containsObject:@"List"] || [texts containsObject:@"Grid"]);
+    XCTAssertTrue([self.everyText containsString:@"vor "] && ![self.everyText containsString:@" ago"], @"The tiles as well");
 }
 
 - (void)testThePageAboutPlayableFollowsTheLanguage {

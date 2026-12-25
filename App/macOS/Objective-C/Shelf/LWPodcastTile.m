@@ -60,7 +60,7 @@ static const NSTimeInterval kFilterTime = 0.3;
 @implementation LWPodcastTile {
     LWMarkedLabel *_name;
     /// Only the larger tile has it, and it has no mark.
-    NSTextField *_state;
+    LWMarkedLabel *_state;
     LWLiveBadge *_badge;
 }
 
@@ -69,7 +69,6 @@ static const NSTimeInterval kFilterTime = 0.3;
     if (!self) return nil;
 
     _name = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfTextColor];
-    _name.accessibilityElement = NO;
     [_name placeAtLeft:0 top:kNameTop width:LWPodcastTileWidth];
     [self addSubview:_name positioned:NSWindowBelow relativeTo:self.hotspot];
     return self;
@@ -81,11 +80,8 @@ static const NSTimeInterval kFilterTime = 0.3;
 
     self.hotspot.layer.cornerRadius = kLargeRadius + LWPodcastTileReach;
     _name = [LWMarkedLabel shelfLabelWithSize:15 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
-    _state = [NSTextField shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    for (NSTextField *line in @[_name, _state]) {
-        line.accessibilityElement = NO;
-        [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
-    }
+    _state = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    for (LWMarkedLabel *line in @[_name, _state]) [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
     [self addSubscribeButton];
     [self place];
     return self;
