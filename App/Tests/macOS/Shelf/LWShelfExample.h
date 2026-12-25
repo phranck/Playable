@@ -36,6 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readwrite) NSArray<LWShelfPodcast *> *podcasts;
 @property (nonatomic, copy, readwrite, nullable) NSString *listeningID;
 
+/// Whether a stage also fills the sheets. `YES` for an example with others.
+@property (nonatomic) BOOL providesPages;
+
 /// `LWShelfSupplyReady` at first. Can be replaced as well.
 @property (nonatomic, readwrite) LWShelfSupply supply;
 

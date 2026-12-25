@@ -58,6 +58,16 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  */
 - (void)setPlayer:(nullable NSView *)player width:(CGFloat)width;
 
+/// Called with a letter or digit typed outside of every text field, and with an empty text when the search is asked for by ⌘F.
+@property (nonatomic, copy, nullable) void (^search)(NSString *letters);
+
+/**
+ Offers podcasts to a listener who has none, or ends that. It opens and closes the page of today with it.
+
+ @param identifiers The IDs of the podcasts, or `nil`.
+ */
+- (void)suggest:(nullable NSArray<NSString *> *)identifiers;
+
 /**
  Opens a sheet, or closes it where it is open already.
 

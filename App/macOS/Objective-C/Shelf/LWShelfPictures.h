@@ -14,7 +14,8 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
     LWShelfSignPlay,
     LWShelfSignPause,
     LWShelfSignSearch,
-    LWShelfSignSettings
+    LWShelfSignSettings,
+    LWShelfSignPlus
 };
 
 /**

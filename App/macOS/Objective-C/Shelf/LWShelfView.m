@@ -179,6 +179,13 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     [self arrangeAnimated:YES];
 }
 
+- (void)suggest:(NSArray<NSString *> *)identifiers {
+    self.state.suggestions = identifiers;
+    let isIdle = self.state.openPage == LWShelfPageNone && !self.state.openBook;
+    if (identifiers ? isIdle : self.state.openPage == LWShelfPageToday) [self.state togglePage:LWShelfPageToday];
+    [self arrangeAnimated:YES];
+}
+
 - (void)close {
     if ([self.state closeOneLevel]) [self arrangeAnimated:YES];
 }
@@ -198,8 +205,33 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 - (void)keyDown:(NSEvent *)event {
     // Escape arrives as this character on every keyboard.
     if ([event.charactersIgnoringModifiers isEqualToString:@"\x1b"] && [self.state closeOneLevel]) [self arrangeAnimated:YES];
+    else if ([self isTyping:event]) self.search(event.characters);
     else [super keyDown:event];
 }
+
+- (BOOL)isTyping:(NSEvent *)event {
+    if (!self.search || !event.characters.length || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) return NO;
+    return [NSCharacterSet.alphanumericCharacterSet characterIsMember:[event.characters characterAtIndex:0]];
+}
+
+/// The keys of the pages. They open and never close, so pressing one twice changes nothing.
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    let modifiers = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift);
+    let key = event.charactersIgnoringModifiers;
+    if (event.type != NSEventTypeKeyDown || modifiers != NSEventModifierFlagCommand || !key) return [super performKeyEquivalent:event];
+
+    if ([key isEqualToString:@"f"] && self.search) {
+        self.search(@"");
+        return YES;
+    }
+    let page = [@{@"1": @(LWShelfPageToday), @"2": @(LWShelfPageAllPodcasts), @"3": @(LWShelfPageBrowse)}[key] integerValue];
+    if (page == LWShelfPageNone || !self.providers[@(page)]) return [super performKeyEquivalent:event];
+    if (page != self.state.openPage) [self togglePage:page];
+    return YES;
+}
+
+/// "Find" of the main menu arrives here through the responder chain.
+- (void)focusSearchField:(id)sender { if (self.search) self.search(@""); }
 
 - (void)mouseDown:(NSEvent *)event {
     [self.state closeOneLevel];
@@ -240,7 +272,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
                                           page:self.state.openPage
                                    playerWidth:self.playerWidth
                                           wide:wide
-                                         scale:self.window.backingScaleFactor ?: 1];
+                                         scale:self.window.backingScaleFactor ?: 1
+                              hidesAllPodcasts:self.state.suggestions && ![[self.state.books valueForKey:@"isSubscribed"] containsObject:@YES]];
 }
 
 /**
@@ -425,6 +458,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 
     for (CALayer *layer in @[_leftRail, _rightRail, _floor]) LWShelfDissolve(layer, kAppearanceTime);
     LWShelfAtOnce(^{ [self paintRails]; });
+    // Suggestions take their color from the fixed spines.
+    if (self.state.suggestions) [self paintBooks];
 }
 
 // MARK: - Books in the shelf
@@ -435,15 +470,24 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
         let known = self.books[identifier];
         if (known) {
             known.podcast = podcast;
+            known.suggestion = [self.state isSuggestion:podcast];
             continue;
         }
         let spine = [[LWBookSpineView alloc] initWithPodcast:podcast];
         spine.prefersNoMotion = self.prefersNoMotion;
+        spine.suggestion = [self.state isSuggestion:podcast];
         self.books[identifier] = spine;
 
         @weakify(self, spine);
         spine.spine.action = ^{ @strongify(self); [self toggleBook:identifier]; };
-        spine.listen.action = ^{ @strongify(self); [self request:^{ [self.source toggleListening:identifier]; }]; };
+        spine.listen.action = ^{
+            @strongify(self, spine);
+            let isSuggestion = spine.isSuggestion;
+            [self request:^{
+                if (isSuggestion) [self.source toggleSubscription:identifier];
+                else [self.source toggleListening:identifier];
+            }];
+        };
         spine.spine.contextMenu = spine.listen.contextMenu = ^NSMenu *{
             @strongify(self, spine);
             return self && spine ? [LWShelfMenu menuForPodcast:spine.podcast source:self.source] : nil;

@@ -43,6 +43,7 @@
 
 + (instancetype)exampleWithSubscriptions:(NSUInteger)count others:(NSUInteger)others {
     let example = [self exampleWithSubscriptions:count + others];
+    example.providesPages = YES;
     NSArray<NSString *> *creators = @[@"Miriam Feld", @"Theo Lang", @"Paul Ostertag", @"Nina Berg", @"Jörg Köhler"];
     [example.podcasts enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
         podcast.creator = creators[index % creators.count];

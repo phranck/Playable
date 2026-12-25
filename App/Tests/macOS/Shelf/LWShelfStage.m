@@ -41,11 +41,37 @@
     }]];
 }
 
+- (LWShelfSheetView *)sheet { return [self viewsOfClass:LWShelfSheetView.class in:self.shelf].firstObject; }
+
+- (NSArray<NSView *> *)viewsOfClass:(Class)viewClass in:(NSView *)view {
+    let found = [NSMutableArray<NSView *> new];
+    for (NSView *child in view.subviews) {
+        if (child.isHidden) continue;
+        if ([child isKindOfClass:viewClass]) [found addObject:child];
+        [found addObjectsFromArray:[self viewsOfClass:viewClass in:child]];
+    }
+    return [found sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+        let first = [a convertRect:a.bounds toView:self.shelf].origin, second = [b convertRect:b.bounds toView:self.shelf].origin;
+        return [@(first.y) compare:@(second.y)] ?: [@(first.x) compare:@(second.x)];
+    }];
+}
+
+- (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers {
+    let event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0 windowNumber:self.window.windowNumber
+                                  context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];
+    if (![self.shelf performKeyEquivalent:event]) [self.window.firstResponder keyDown:event];
+}
+
 - (instancetype)initWithSize:(CGSize)size subscriptions:(NSUInteger)count dark:(BOOL)isDark {
+    return [self initWithSize:size example:[LWShelfExample exampleWithSubscriptions:count] dark:isDark];
+}
+
+- (instancetype)initWithSize:(CGSize)size example:(LWShelfExample *)example dark:(BOOL)isDark {
     if (!(self = [super init])) return nil;
 
-    _example = [LWShelfExample exampleWithSubscriptions:count];
+    _example = example;
     _shelf = [[LWShelfView alloc] initWithSource:_example];
+    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfStage"];
     _window = [[LWShelfStageWindow alloc] initWithShelf:_shelf autosaveName:@"ShelfStage"];
     _window.frameAutosaveName = @"";

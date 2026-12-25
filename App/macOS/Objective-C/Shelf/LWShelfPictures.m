@@ -204,6 +204,13 @@ static NSColor *Grain(void) {
                 [path appendBezierPathWithOvalInRect:NSMakeRect(6.3, 13.3, 5.4, 5.4)];
                 [path stroke];
                 break;
+            case LWShelfSignPlus:
+                [path moveToPoint:NSMakePoint(11, 4.5)];
+                [path lineToPoint:NSMakePoint(11, 17.5)];
+                [path moveToPoint:NSMakePoint(4.5, 11)];
+                [path lineToPoint:NSMakePoint(17.5, 11)];
+                [path stroke];
+                break;
         }
     });
 }

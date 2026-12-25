@@ -665,3 +665,99 @@
 
 /* Shelf: VoiceOver label of the cross on a front */
 "Put back" = "Zurückstellen";
+
+/* Shelf: VoiceOver label of the round plus on the spine of a suggestion */
+"Subscribe to %@" = "%@ abonnieren";
+
+/* Shelf: fact about a podcast, followed by a distance such as "3 days ago" */
+"Last active %@" = "Zuletzt live %@";
+
+/* Shelf: fact about a podcast */
+"1 subscriber" = "1 Abonnent";
+
+/* Shelf: fact about a podcast */
+"%@ subscribers" = "%@ Abonnenten";
+
+/* Shelf: a page whilst podcasts load */
+"One moment." = "Einen Moment.";
+
+/* Shelf: a page without a connection */
+"You are offline." = "Du bist offline.";
+
+/* Shelf: button after a failure */
+"Try again" = "Nochmal";
+
+/* Shelf: today without the server */
+"Playable cannot tell right now whether anybody is live." = "Ob jemand live ist, weiß Playable gerade nicht.";
+
+/* Shelf: a page without the server */
+"Playable cannot reach its server right now." = "Playable erreicht seinen Server gerade nicht.";
+
+/* Shelf: today without a broadcast */
+"Nobody is live right now." = "Gerade ist niemand live.";
+
+/* Shelf: section of today */
+"Live now" = "Jetzt live";
+
+/* Shelf: title at the first start */
+"What do you like to hear?" = "Was hörst du gern?";
+
+/* Shelf: first start */
+"A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name." = "Rechts stehen ein paar Vorschläge. Mit Plus holst du sie in dein Regal. Oder tippe einfach einen Namen.";
+
+/* Shelf: button at the first start */
+"Done, %ld in the shelf" = "Fertig, %ld im Regal";
+
+/* Shelf: section at the first start */
+"Or listen right away, this is live now" = "Oder hör gleich rein, das läuft gerade live";
+
+/* Shelf: first start */
+"Do you have an account already?" = "Du hast schon ein Konto?";
+
+/* Shelf: button at the first start */
+"Sign In" = "Anmelden";
+
+/* Shelf: what the filters above the covers do, for VoiceOver */
+"Show" = "Zeigen";
+
+/* Shelf: filter above the covers */
+"All" = "Alle";
+
+/* Shelf: title above the covers */
+"1 Podcast" = "1 Podcast";
+
+/* Shelf: title above the covers */
+"%@ Podcasts" = "%@ Podcasts";
+
+/* Shelf: all podcasts without any */
+"You have not subscribed to anything yet." = "Du hast noch nichts abonniert.";
+
+/* Shelf: order of the podcasts */
+"Last active" = "Zuletzt live";
+
+/* Shelf: order of the podcasts */
+"By name" = "Nach Name";
+
+/* Shelf: order of the podcasts */
+"Most followed" = "Beliebteste";
+
+/* Shelf: empty search */
+"Just start typing" = "Tippe einfach los";
+
+/* Shelf: what the search finds */
+"Podcasts or people" = "Podcasts oder Leute";
+
+/* Shelf: section of the search */
+"Your podcasts" = "Deine Podcasts";
+
+/* Shelf: section of the search */
+"People" = "Leute";
+
+/* Shelf: section of the search */
+"Not subscribed yet" = "Noch nicht abonniert";
+
+/* Shelf: button below the hits of a search */
+"Show more" = "Mehr zeigen";
+
+/* Shelf: search without a hit */
+"Nothing found." = "Nichts gefunden.";
