@@ -12,14 +12,13 @@
 const NSTimeInterval LWFeedInterval = 30 * 60;
 /// The longest wait after many failures, in seconds.
 static const NSTimeInterval kLongestWait = 24 * 3600;
-/// From this many failures on another address of the same podcast is trusted more.
-static const NSInteger kManyFailures = 3;
 static NSString *const kFileName = @"Episodes.sqlite";
 
 /// What every list of episodes reads, in the order of `EpisodeFrom`.
 #define EPISODE_COLUMNS @"e.number, e.podcast, e.guid, e.title, e.date, e.duration, e.audio, e.audio_bytes, e.website, e.cover, e.listed, e.persons"
 
 @implementation LWFeedState
+- (NSURL *)place { return self.moved ?: self.feed; }
 @end
 
 // MARK: - Values
@@ -110,14 +109,16 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 + (NSArray<NSString *> *)migrations {
     return @[
         @"CREATE TABLE podcast ("
-         "  id TEXT PRIMARY KEY NOT NULL, feed TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', creator TEXT NOT NULL DEFAULT '',"
+         "  id TEXT PRIMARY KEY NOT NULL, feed TEXT NOT NULL, feed_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', creator TEXT NOT NULL DEFAULT '',"
          "  language TEXT, website TEXT, cover TEXT, locked INTEGER NOT NULL DEFAULT 0,"
          // When the listener changed it last. A later choice of another device can win that way, also one to stop following.
          "  subscribed INTEGER NOT NULL DEFAULT 0, subscribed_changed REAL, live INTEGER NOT NULL DEFAULT 0,"
+         // Where the feed was read last if not at its own address, and whether that one no longer answers.
+         "  moved TEXT, away INTEGER NOT NULL DEFAULT 0,"
+         // Whether the feed has named an ID. Only the first one counts.
+         "  named INTEGER NOT NULL DEFAULT 0,"
          "  etag TEXT, modified TEXT, digest BLOB, failures INTEGER NOT NULL DEFAULT 0, next_check REAL NOT NULL DEFAULT 0"
          ") WITHOUT ROWID;"
-         "CREATE TABLE feed_address (key TEXT PRIMARY KEY NOT NULL, podcast TEXT NOT NULL REFERENCES podcast(id) ON UPDATE CASCADE ON DELETE CASCADE) WITHOUT ROWID;"
-         "CREATE INDEX feed_address_podcast ON feed_address(podcast);"
          // Former IDs and the registrations of live podcasts.
          "CREATE TABLE other_name (name TEXT PRIMARY KEY NOT NULL, podcast TEXT NOT NULL REFERENCES podcast(id) ON UPDATE CASCADE ON DELETE CASCADE) WITHOUT ROWID;"
          "CREATE INDEX other_name_podcast ON other_name(podcast);"
@@ -131,7 +132,7 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
          ");"
          "CREATE INDEX episode_podcast_placed ON episode(podcast, placed);"
          "CREATE INDEX episode_placed ON episode(placed);"
-         "CREATE VIRTUAL TABLE episode_search USING fts5(title, persons, text, content='episode', content_rowid='number', tokenize='unicode61 remove_diacritics 2', prefix='2 3');"
+         "CREATE VIRTUAL TABLE episode_search USING fts5(title, persons, text, content='episode', content_rowid='number', tokenize='unicode61 remove_diacritics 2');"
          "CREATE TRIGGER episode_added AFTER INSERT ON episode BEGIN"
          "  INSERT INTO episode_search(rowid, title, persons, text) VALUES (new.number, new.title, new.persons, new.text); END;"
          "CREATE TRIGGER episode_removed AFTER DELETE ON episode BEGIN"
@@ -157,7 +158,8 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 - (void)open {
     NSError *error = nil;
     _database = [LWDatabase databaseWithFile:self.file migrations:LWEpisodeStore.migrations error:&error];
-    if (_database || !LWDatabaseIsUnusable(error)) return;
+    _newer = [error.domain isEqualToString:LWDatabaseErrorDomain] && error.code == LWDatabaseErrorNewer;
+    if (_database || !LWDatabaseIsDamaged(error)) return;
     [self setFileAside];
     _database = [LWDatabase databaseWithFile:self.file migrations:LWEpisodeStore.migrations error:&error];
 }
@@ -182,11 +184,10 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
     return file;
 }
 
-- (BOOL)repairWithPodcasts:(NSArray<LWLibraryPodcast *> *)podcasts {
+- (BOOL)replaceIfDamaged {
     if (!_database.isDamaged) return NO;
     [self setFileAside];
     [self open];
-    for (LWLibraryPodcast *podcast in podcasts) if (podcast.isSubscribed) [self subscribeToFeed:podcast.feed name:podcast.name added:NULL];
     return YES;
 }
 
@@ -210,7 +211,7 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 
 - (NSArray<LWLibraryPodcast *> *)podcasts {
     NSMutableArray<LWLibraryPodcast *> *podcasts = NSMutableArray.new;
-    [_database ask:@"SELECT id, feed, name, text, creator, language, website, cover, locked, subscribed, failures, (SELECT MAX(placed) FROM episode WHERE podcast = podcast.id)"
+    BOOL isRead = [_database ask:@"SELECT id, feed, name, text, creator, language, website, cover, locked, subscribed, failures, moved, away, (SELECT MAX(placed) FROM episode WHERE podcast = podcast.id)"
                     " FROM podcast WHERE subscribed OR live" with:@[] row:^(LWDatabaseRow *row) {
         LWLibraryPodcast *podcast = LWLibraryPodcast.new;
         podcast.identifier = [row textAt:0];
@@ -224,10 +225,12 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
         podcast.locked = [row numberAt:8].boolValue;
         podcast.subscribed = [row numberAt:9].boolValue;
         podcast.failures = [row numberAt:10].integerValue;
-        podcast.latest = DateFrom([row numberAt:11]);
+        podcast.moved = AddressFrom([row textAt:11]);
+        podcast.away = [row numberAt:12].boolValue;
+        podcast.latest = DateFrom([row numberAt:13]);
         [podcasts addObject:podcast];
     }];
-    return podcasts;
+    return isRead ? podcasts : nil;
 }
 
 - (NSDictionary<NSString *, NSString *> *)otherNames {
@@ -236,19 +239,41 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
     return names;
 }
 
+- (NSDictionary<NSString *, NSString *> *)feedOwners {
+    NSMutableDictionary *owners = NSMutableDictionary.new;
+    [_database ask:@"SELECT feed_key, id FROM podcast" with:@[] row:^(LWDatabaseRow *row) { owners[[row textAt:0]] = [row textAt:1]; }];
+    return owners;
+}
+
+- (BOOL)isEmpty {
+    __block BOOL isEmpty = YES;
+    return [_database ask:@"SELECT 1 FROM podcast LIMIT 1" with:@[] row:^(LWDatabaseRow *row) { isEmpty = NO; }] && isEmpty;
+}
+
 /// Finds the podcast of a feed or adds it without following it.
 - (NSString *)podcastOfFeed:(NSURL *)feed name:(NSString *)name {
     NSString *address = feed.absoluteString, *key = LWFeedKey(address);
     if (!key) return nil;
-    NSString *known = [self textFor:@"SELECT podcast FROM feed_address WHERE key = ?" with:@[key]];
+    NSString *known = [self textFor:@"SELECT id FROM podcast WHERE feed_key = ?" with:@[key]];
     if (known) return known;
 
     NSString *identifier = LWPodcastID(nil, address);
-    // A podcast that moved away and whose former address is used by another one keeps its ID.
+    // A feed can name the ID that belongs to the address of another one.
     if ([self presentID:identifier]) identifier = NSUUID.UUID.UUIDString.lowercaseString;
-    BOOL isAdded = [_database run:@"INSERT INTO podcast (id, feed, name) VALUES (?, ?, ?)" with:@[identifier, address, name.length ? name : feed.host ?: address]] &&
-                   [_database run:@"INSERT INTO feed_address (key, podcast) VALUES (?, ?)" with:@[key, identifier]];
+    BOOL isAdded = [_database run:@"INSERT INTO podcast (id, feed, feed_key, name) VALUES (?, ?, ?, ?)" with:@[identifier, address, key, name.length ? name : feed.host ?: address]];
     return isAdded ? identifier : nil;
+}
+
+- (BOOL)restorePodcasts:(NSArray<LWLibraryPodcast *> *)podcasts {
+    return [_database transaction:^BOOL {
+        for (LWLibraryPodcast *podcast in podcasts) {
+            NSString *address = podcast.feed.absoluteString, *key = LWFeedKey(address);
+            BOOL isNamed = ![podcast.identifier isEqualToString:LWPodcastID(nil, address)];
+            if (![self->_database run:@"INSERT OR IGNORE INTO podcast (id, feed, feed_key, name, moved, named, subscribed, subscribed_changed) VALUES (?, ?, ?, ?, ?, ?, 1, ?)"
+                                 with:@[podcast.identifier, address, key, podcast.name, OrNull(podcast.moved.absoluteString), @(isNamed), SecondsFrom(NSDate.date)]]) return NO;
+        }
+        return YES;
+    }];
 }
 
 - (NSString *)subscribeToFeed:(NSURL *)feed name:(NSString *)name added:(BOOL *)isAdded {
@@ -273,15 +298,29 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 - (void)followRegistrations:(NSDictionary<NSString *, NSURL *> *)feeds {
     [_database transaction:^BOOL {
         [self->_database run:@"UPDATE podcast SET live = 0 WHERE live" with:@[]];
+        NSMutableSet<NSString *> *keys = NSMutableSet.new;
+        for (NSURL *feed in feeds.allValues) [keys addObject:LWFeedKey(feed.absoluteString) ?: @""];
         for (NSString *registration in feeds) {
+            if (![self moveRegistration:registration to:feeds[registration] beside:keys]) return NO;
             NSString *identifier = [self podcastOfFeed:feeds[registration] name:nil];
-            if (!identifier) continue;
+            if (!identifier) return NO;
             [self->_database run:@"UPDATE podcast SET live = 1 WHERE id = ?" with:@[identifier]];
             [self->_database run:@"INSERT INTO other_name (name, podcast) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET podcast = excluded.podcast WHERE podcast <> excluded.podcast"
                             with:@[registration, identifier]];
         }
         return YES;
     }];
+}
+
+/// A live podcast whose owner enters another feed stays the same podcast, unless the former feed is still followed.
+/// @param keys The `LWFeedKey` of every feed that is followed through the account.
+- (BOOL)moveRegistration:(NSString *)registration to:(NSURL *)feed beside:(NSSet<NSString *> *)keys {
+    NSString *address = feed.absoluteString, *key = LWFeedKey(address);
+    NSString *former = [self textFor:@"SELECT feed_key FROM podcast WHERE id = (SELECT podcast FROM other_name WHERE name = ?)" with:@[registration]];
+    if (!former || [keys containsObject:former]) return YES;
+    return [_database run:@"UPDATE podcast SET feed = ?1, feed_key = ?2, moved = NULL, away = 0, etag = NULL, modified = NULL, digest = NULL, next_check = 0"
+                                  " WHERE id = (SELECT podcast FROM other_name WHERE name = ?3) AND NOT subscribed"
+                                  " AND NOT EXISTS (SELECT 1 FROM podcast WHERE feed_key = ?2)" with:@[address, key, registration]];
 }
 
 - (NSArray<NSString *> *)podcastsDueAt:(NSDate *)date {
@@ -293,12 +332,13 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 
 - (LWFeedState *)stateOfFeed:(NSString *)identifier {
     __block LWFeedState *state = nil;
-    [_database ask:@"SELECT feed, etag, modified, digest FROM podcast WHERE id = ?" with:@[[self presentID:identifier] ?: @""] row:^(LWDatabaseRow *row) {
+    [_database ask:@"SELECT feed, etag, modified, digest, moved FROM podcast WHERE id = ?" with:@[[self presentID:identifier] ?: @""] row:^(LWDatabaseRow *row) {
         state = LWFeedState.new;
         state.feed = AddressFrom([row textAt:0]);
         state.etag = [row textAt:1];
         state.modified = [row textAt:2];
         state.digest = [row dataAt:3];
+        state.moved = AddressFrom([row textAt:4]);
     }];
     return state;
 }
@@ -308,7 +348,7 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
 - (void)noteUnchanged:(NSString *)identifier state:(LWFeedState *)state nextAt:(NSDate *)date {
     [_database transaction:^BOOL {
         NSString *present = [self presentID:identifier];
-        return present && [self keepState:state ofPodcast:present nextAt:date] != nil;
+        return present && [self keepState:state ofPodcast:present nextAt:date];
     }];
 }
 
@@ -319,91 +359,39 @@ static NSString *TitleKey(NSString *title, NSNumber *date) { return date ? [NSSt
               with:@[SecondsFrom(date), @(kLongestWait), @(LWFeedInterval), present]];
 }
 
-/// Keeps the address and its marks. Where another podcast has this address already, both become one.
-/// @return The ID of the podcast that is left, or `nil` after a failure.
-- (NSString *)keepState:(LWFeedState *)state ofPodcast:(NSString *)identifier nextAt:(NSDate *)date {
-    NSString *address = state.feed.absoluteString, *key = LWFeedKey(address);
-    NSString *owner = key ? [self textFor:@"SELECT podcast FROM feed_address WHERE key = ?" with:@[key]] : nil;
-    if (owner && ![owner isEqualToString:identifier]) {
-        if (![self join:identifier with:owner]) return nil;
-        identifier = owner;
-    }
-    BOOL isKept = key && [_database run:@"INSERT OR IGNORE INTO feed_address (key, podcast) VALUES (?, ?)" with:@[key, identifier]] &&
-                  [_database run:@"UPDATE podcast SET feed = ?, etag = ?, modified = ?, digest = ?, failures = 0, next_check = ? WHERE id = ?"
-                            with:@[address, OrNull(state.etag), OrNull(state.modified), OrNull(state.digest), SecondsFrom(date), identifier]];
-    return isKept ? identifier : nil;
+/// Keeps the marks of a feed and where it was read. Its own address never changes, so a podcast can always go back.
+- (BOOL)keepState:(LWFeedState *)state ofPodcast:(NSString *)identifier nextAt:(NSDate *)date {
+    return [_database run:@"UPDATE podcast SET moved = ?, away = ?, etag = ?, modified = ?, digest = ?, failures = 0, next_check = ? WHERE id = ?"
+                     with:@[OrNull(state.moved.absoluteString), @(state.isAway), OrNull(state.etag), OrNull(state.modified), OrNull(state.digest), SecondsFrom(date), identifier]];
 }
 
 /**
- Turns two podcasts into one. Episodes that both have stay those of the podcast that is left.
+ Gives a podcast the first ID its feed names.
 
- @param identifier The podcast that disappears.
- @param other      The podcast that is left.
- @return `NO` after a failure.
- */
-- (BOOL)join:(NSString *)identifier with:(NSString *)other {
-    return [_database run:@"UPDATE podcast SET subscribed = MAX(podcast.subscribed, o.subscribed), live = MAX(podcast.live, o.live),"
-                           " subscribed_changed = COALESCE(MAX(podcast.subscribed_changed, o.subscribed_changed), podcast.subscribed_changed, o.subscribed_changed)"
-                           " FROM (SELECT subscribed, live, subscribed_changed FROM podcast WHERE id = ?) AS o WHERE id = ?" with:@[identifier, other]] &&
-           [_database run:@"UPDATE OR IGNORE episode SET podcast = ? WHERE podcast = ?" with:@[other, identifier]] &&
-           [_database run:@"UPDATE feed_address SET podcast = ? WHERE podcast = ?" with:@[other, identifier]] &&
-           [_database run:@"UPDATE other_name SET podcast = ? WHERE podcast = ?" with:@[other, identifier]] &&
-           [_database run:@"DELETE FROM podcast WHERE id = ?" with:@[identifier]] &&
-           [_database run:@"INSERT OR REPLACE INTO other_name (name, podcast) VALUES (?, ?)" with:@[identifier, other]];
-}
-
-/**
- Gives a podcast the ID its feed names.
-
- Anybody can write the ID of somebody else into a feed. So a podcast that is here already is only joined where the name
- agrees too, and it keeps its own address as long as that one answers.
+ Anybody can write the ID of somebody else into a feed. So one that is taken already stays with its podcast, and this one
+ keeps the ID of its address.
 
  @param feed       The feed.
  @param identifier The present ID.
- @param state      The address the feed was read from.
  @return The ID from now on, or `nil` after a failure.
  */
-- (NSString *)identify:(LWFeed *)feed ofPodcast:(NSString *)identifier state:(LWFeedState *)state {
-    // Without one of its own it keeps what it has, also after it moved to another address.
+- (NSString *)identify:(LWFeed *)feed ofPodcast:(NSString *)identifier {
     NSString *named = feed.guid ? LWPodcastID(feed.guid, nil) : nil;
-    if (!named || [named isEqualToString:identifier]) return identifier;
+    if (!named) return identifier;
+    if (![_database run:@"UPDATE podcast SET named = 1 WHERE id = ? AND NOT named" with:@[identifier]]) return nil;
+    if (!_database.changedRows || [self presentID:named]) return identifier;
 
-    NSString *owner = [self presentID:named];
-    if ([owner isEqualToString:identifier]) return identifier;
-    if (!owner) {
-        BOOL isRenamed = [_database run:@"UPDATE podcast SET id = ? WHERE id = ?" with:@[named, identifier]] &&
-                         [_database run:@"INSERT OR REPLACE INTO other_name (name, podcast) VALUES (?, ?)" with:@[identifier, named]];
-        return isRenamed ? named : nil;
-    }
-
-    __block BOOL isSame = NO;
-    [_database ask:@"SELECT name, feed, etag, modified, failures >= ? OR NOT (subscribed OR live) FROM podcast WHERE id = ?" with:@[@(kManyFailures), owner] row:^(LWDatabaseRow *row) {
-        NSStringCompareOptions options = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch;
-        isSame = feed.title.length && [feed.title compare:[row textAt:0] options:options] == NSOrderedSame;
-        BOOL isLeft = [row numberAt:4].boolValue;
-        if (!isSame || isLeft) return;
-        state.feed = AddressFrom([row textAt:1]);
-        state.etag = [row textAt:2];
-        state.modified = [row textAt:3];
-        // The file at that address may be another one.
-        state.digest = nil;
-    }];
-    if (!isSame) return identifier;
-    return [self join:identifier with:owner] ? owner : nil;
+    BOOL isRenamed = [_database run:@"UPDATE podcast SET id = ? WHERE id = ?" with:@[named, identifier]] &&
+                     [_database run:@"INSERT OR REPLACE INTO other_name (name, podcast) VALUES (?, ?)" with:@[identifier, named]];
+    return isRenamed ? named : nil;
 }
 
 - (NSString *)keepFeed:(LWFeed *)feed ofPodcast:(NSString *)identifier state:(LWFeedState *)state nextAt:(NSDate *)date {
     __block NSString *result = nil;
     BOOL isKept = [_database transaction:^BOOL {
         NSString *present = [self presentID:identifier];
-        LWFeedState *own = LWFeedState.new;
-        own.feed = state.feed;
-        own.etag = state.etag;
-        own.modified = state.modified;
-        own.digest = state.digest;
-        result = present ? [self identify:feed ofPodcast:present state:own] : nil;
-        result = result ? [self keepState:own ofPodcast:result nextAt:date] : nil;
-        return result && [self keepFieldsOf:feed forPodcast:result] && [self keepEpisodesOf:feed forPodcast:result];
+        result = present ? [self identify:feed ofPodcast:present] : nil;
+        return result && [self keepState:state ofPodcast:result nextAt:date] && [self keepFieldsOf:feed forPodcast:result] && [self keepEpisodesOf:feed forPodcast:result];
     }];
     return isKept ? result : nil;
 }

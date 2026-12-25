@@ -22,7 +22,7 @@ static const NSTimeInterval kPulse = 300, kFirstPulse = 3;
 /// Many feeds in a row are told together, in seconds.
 static const NSTimeInterval kTellingTogether = 0.3;
 /// Names the followed feeds beside the database, because nothing else brings them back after damage.
-static NSString *const kSubscriptionsFile = @"Subscriptions.plist";
+static NSString *const kSubscriptionsFile = @"Subscriptions.plist", *const kFormerSubscriptionsFile = @"Subscriptions-former.plist";
 
 @implementation LWFeedReference
 
@@ -80,13 +80,14 @@ static NSData *DigestOf(NSData *data) {
 @property (nonatomic, getter=isLoaded) BOOL loaded;
 @property (nonatomic, copy) NSArray<LWLibraryPodcast *> *podcasts;
 @property (nonatomic, copy, nullable) NSURL *damagedFile;
+@property (nonatomic, getter=isNewer) BOOL newer;
 @end
 
 @implementation LWPodcastLibrary {
     // On the main thread
     NSTimer *_pulse;
     NSDictionary<NSString *, LWLibraryPodcast *> *_byID;
-    NSDictionary<NSString *, NSString *> *_otherNames;
+    NSDictionary<NSString *, NSString *> *_otherNames, *_feedOwners;
     NSDictionary<NSString *, NSURL *> *_registrations;
 
     // On the queue
@@ -96,11 +97,15 @@ static NSData *DigestOf(NSData *data) {
     LWWebLoader *_loader;
     NSArray<LWLibraryPodcast *> *_known;
     NSArray *_savedSubscriptions;
+    /// The feeds of the account by their registrations, as they were named last.
+    NSDictionary<NSString *, NSURL *> *_followed;
     NSMutableArray<LWSubscribeBatch *> *_batches;
     /// Podcasts whose feeds are read as soon as there is room, and those that are being read.
     NSMutableOrderedSet<NSString *> *_due;
     NSMutableSet<NSString *> *_reading;
     NSUInteger _running;
+    /// Whether the database knows at least what the list of followed feeds knew.
+    BOOL _isRestored;
     BOOL _isTelling, _isClosed;
 }
 
@@ -132,46 +137,88 @@ static NSData *DigestOf(NSData *data) {
 
 - (NSURL *)subscriptionsFile { return [_folder URLByAppendingPathComponent:kSubscriptionsFile]; }
 
+/// The list as it was before the last change.
+- (NSURL *)formerSubscriptionsFile { return [_folder URLByAppendingPathComponent:kFormerSubscriptionsFile]; }
+
 - (void)open {
     _store = [[LWEpisodeStore alloc] initWithFolder:_folder];
-    NSURL *damaged = [_store takeFileSetAside];
-    if (damaged) {
-        NSData *data = [NSData dataWithContentsOfURL:self.subscriptionsFile];
-        id saved = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:nil] : nil;
-        for (id each in [saved isKindOfClass:NSArray.class] ? saved : @[]) {
-            if (![each isKindOfClass:NSArray.class] || [each count] != 2) continue;
-            NSURL *feed = [each[0] isKindOfClass:NSString.class] ? LWWebAddress(each[0], nil) : nil;
-            if (feed && [each[1] isKindOfClass:NSString.class]) [_store subscribeToFeed:feed name:each[1] added:NULL];
-        }
+    [self restore];
+    [self tell];
+}
+
+/// Reads a list as it was saved, or `nil` where there is none.
+static NSArray *ListIn(NSURL *file) {
+    NSData *data = [NSData dataWithContentsOfURL:file];
+    id list = data ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:nil] : nil;
+    return [list isKindOfClass:NSArray.class] ? list : nil;
+}
+
+static NSData *DataFrom(NSArray *list) { return [NSPropertyListSerialization dataWithPropertyList:list format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil]; }
+
+/// The podcasts of a saved list.
+static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
+    NSMutableArray<LWLibraryPodcast *> *podcasts = NSMutableArray.new;
+    for (NSDictionary *each in list) {
+        if (![each isKindOfClass:NSDictionary.class]) continue;
+        NSString *(^text)(NSString *) = ^NSString *(NSString *key) { return [each[key] isKindOfClass:NSString.class] ? each[key] : nil; };
+        LWLibraryPodcast *podcast = LWLibraryPodcast.new;
+        podcast.feed = LWWebAddress(text(@"feed"), nil);
+        podcast.identifier = text(@"id") ?: LWPodcastID(nil, podcast.feed.absoluteString);
+        podcast.name = text(@"name") ?: podcast.feed.host;
+        podcast.moved = LWWebAddress(text(@"moved"), nil);
+        if (podcast.feed && podcast.identifier) [podcasts addObject:podcast];
     }
-    [self tell:damaged];
+    return podcasts;
 }
 
-/// Keeps the followed feeds a second time whenever they change.
+/// Fills an empty database with what was followed before it was lost.
+- (void)restore {
+    _isRestored = _store.isOpen;
+    if (_store.isEmpty) _isRestored = [_store restorePodcasts:PodcastsFrom(ListIn(self.subscriptionsFile) ?: ListIn(self.formerSubscriptionsFile))];
+    if (_followed) [_store followRegistrations:_followed];
+}
+
+/// Keeps the followed feeds a second time whenever they change. Only what was read without an error gets here.
 - (void)saveSubscriptions {
-    if (!_store.isOpen) return;
-    NSMutableArray *list = NSMutableArray.new;
-    for (LWLibraryPodcast *podcast in _known) if (podcast.isSubscribed) [list addObject:@[podcast.feed.absoluteString, podcast.name]];
-    [list sortUsingComparator:^NSComparisonResult(NSArray *one, NSArray *other) { return [one[0] compare:other[0]]; }];
+    if (!_isRestored) return;
+    NSMutableArray<NSDictionary *> *list = NSMutableArray.new;
+    for (LWLibraryPodcast *podcast in _known) {
+        if (!podcast.isSubscribed) continue;
+        NSMutableDictionary *entry = [@{@"id": podcast.identifier, @"feed": podcast.feed.absoluteString, @"name": podcast.name} mutableCopy];
+        entry[@"moved"] = podcast.moved.absoluteString;
+        [list addObject:entry];
+    }
+    [list sortUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"feed" ascending:YES]]];
+    _savedSubscriptions = _savedSubscriptions ?: ListIn(self.subscriptionsFile);
     if ([list isEqual:_savedSubscriptions]) return;
-    NSData *data = [NSPropertyListSerialization dataWithPropertyList:list format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
-    if ([data writeToURL:self.subscriptionsFile atomically:YES]) _savedSubscriptions = list;
+
+    BOOL isKept = !_savedSubscriptions || [DataFrom(_savedSubscriptions) writeToURL:self.formerSubscriptionsFile atomically:YES];
+    if (isKept && [DataFrom(list) writeToURL:self.subscriptionsFile atomically:YES]) _savedSubscriptions = list;
 }
 
-/// Hands the present podcasts to the main thread.
-- (void)tell:(NSURL *)damaged {
-    _known = _store.podcasts;
-    NSDictionary *otherNames = _store.otherNames;
-    [self saveSubscriptions];
+/// Hands the present podcasts to the main thread. Where they cannot be read, those of before stay.
+- (void)tell {
+    NSArray<LWLibraryPodcast *> *podcasts = _store.podcasts;
+    if ([self replaceIfDamaged]) podcasts = _store.podcasts;
+    if (podcasts) {
+        _known = podcasts;
+        [self saveSubscriptions];
+    }
 
-    NSArray *podcasts = _known;
+    NSDictionary *otherNames = podcasts ? _store.otherNames : nil, *feedOwners = podcasts ? _store.feedOwners : nil;
+    NSURL *damaged = [_store takeFileSetAside];
+    BOOL isNewer = _store.isNewer;
     NSMutableDictionary *byID = [NSMutableDictionary dictionaryWithCapacity:podcasts.count];
     for (LWLibraryPodcast *podcast in podcasts) byID[podcast.identifier] = podcast;
     dispatch_async(dispatch_get_main_queue(), ^{
-        self.podcasts = podcasts;
-        self->_byID = byID;
-        self->_otherNames = otherNames;
-        self.loaded = YES;
+        if (podcasts) {
+            self.podcasts = podcasts;
+            self->_byID = byID;
+            self->_otherNames = otherNames;
+            self->_feedOwners = feedOwners;
+            self.loaded = YES;
+        }
+        self.newer = isNewer;
         if (damaged) self.damagedFile = damaged;
         [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidChangeNotification object:self];
     });
@@ -183,14 +230,22 @@ static NSData *DigestOf(NSData *data) {
     _isTelling = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kTellingTogether * NSEC_PER_SEC)), _queue, ^{
         self->_isTelling = NO;
-        if (!self->_isClosed) [self tell:nil];
+        if (!self->_isClosed) [self tell];
     });
 }
 
 /// Replaces the database once SQLite found it damaged.
+/// @return Whether it had to.
+- (BOOL)replaceIfDamaged {
+    if (![_store replaceIfDamaged]) return NO;
+    [self restore];
+    return YES;
+}
+
+/// Looks for damage after the database was used.
 - (void)repairIfNeeded {
-    if (_isClosed || ![_store repairWithPodcasts:_known]) return;
-    [self tell:[_store takeFileSetAside]];
+    if (_isClosed || ![self replaceIfDamaged]) return;
+    [self tell];
     [self readDue];
 }
 
@@ -210,6 +265,10 @@ static NSData *DigestOf(NSData *data) {
 
 - (LWLibraryPodcast *)podcastWithID:(NSString *)identifier {
     return _byID[identifier] ?: _byID[_otherNames[identifier] ?: @""];
+}
+
+- (NSString *)identifierOfRegistration:(NSString *)registration feed:(NSURL *)feed {
+    return _otherNames[registration] ?: _feedOwners[LWFeedKey(feed.absoluteString) ?: @""];
 }
 
 - (dispatch_block_t)subscribeToFeeds:(NSArray<LWFeedReference *> *)feeds progress:(void (^)(NSUInteger))progress completion:(void (^)(LWSubscribeResult *))completion {
@@ -240,7 +299,7 @@ static NSData *DigestOf(NSData *data) {
     dispatch_async(_queue, ^{
         [self->_store unsubscribe:identifier];
         [self repairIfNeeded];
-        [self tell:nil];
+        [self tell];
     });
 }
 
@@ -251,6 +310,7 @@ static NSData *DigestOf(NSData *data) {
     _registrations = allowed;
     BOOL isStarted = _pulse != nil;
     dispatch_async(_queue, ^{
+        self->_followed = allowed;
         [self->_store followRegistrations:allowed];
         [self repairIfNeeded];
         [self noteChange];
@@ -275,6 +335,8 @@ static NSData *DigestOf(NSData *data) {
 
 - (void)readDue {
     if (_isClosed) return;
+    // Whatever kept the database from opening may be over.
+    if (!_store.isOpen) [self open];
     [_due addObjectsFromArray:[_store podcastsDueAt:NSDate.date]];
     [_due minusSet:_reading];
     [self readMore];
@@ -344,13 +406,8 @@ static NSData *DigestOf(NSData *data) {
         }
         else {
             BOOL isAdded = NO;
-            NSArray *before = [self->_store.podcasts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"subscribed = YES"]];
             NSString *podcast = [self->_store subscribeToFeed:reference.address name:reference.name added:&isAdded];
-            if (podcast && feed) {
-                NSString *present = [self->_store keepFeed:feed ofPodcast:podcast state:latest nextAt:[NSDate dateWithTimeIntervalSinceNow:LWFeedInterval]];
-                // Under another address it was here already.
-                if (present && [[before valueForKey:@"identifier"] containsObject:present]) isAdded = NO;
-            }
+            if (podcast && feed) [self->_store keepFeed:feed ofPodcast:podcast state:latest nextAt:[NSDate dateWithTimeIntervalSinceNow:LWFeedInterval]];
             else if (podcast && !IsOffline(error)) [self->_store noteFailure:podcast at:NSDate.date];
             if (isAdded) batch.result.added++;
             else if (podcast) batch.result.known++;
@@ -371,45 +428,67 @@ static NSData *DigestOf(NSData *data) {
     if (batch.waiting.count || batch.running) return;
     [_batches removeObject:batch];
     // The podcasts arrive before the answer that speaks of them.
-    if (!_isClosed) [self tell:nil];
+    if (!_isClosed) [self tell];
     if (batch.completion) dispatch_async(dispatch_get_main_queue(), ^{ batch.completion(batch.result); });
 }
 
 /**
- Loads and reads a feed. A feed that says it has moved is read at its new place, where that works.
+ Loads and reads a feed.
+
+ Its own address is always asked first, so a podcast is back as soon as its server no longer sends it elsewhere. The place it
+ moved to counts for this one reading. Only where the own address fails, the last such place is asked by itself.
 
  @param state What is known about the last time.
  @param then  Called on the queue with the state for the next time.
  */
 - (void)read:(LWFeedState *)state then:(LWFeedHandler)then {
-    [self load:state then:^(LWFeed *feed, LWFeedState *latest, NSError *error) {
+    [self load:state.feed state:state then:^(LWFeed *feed, LWFeedState *latest, NSError *error) {
+        if (error && !IsOffline(error) && state.moved) {
+            return [self load:state.moved state:state then:^(LWFeed *other, LWFeedState *otherState, NSError *otherError) {
+                otherState.away = YES;
+                then(other, otherState, otherError ? error : nil);
+            }];
+        }
         NSURL *moved = feed.movedTo;
-        if (!moved || [LWFeedKey(moved.absoluteString) isEqualToString:LWFeedKey(latest.feed.absoluteString)]) return then(feed, latest, error);
+        if (!moved || [LWFeedKey(moved.absoluteString) isEqualToString:LWFeedKey(latest.place.absoluteString)]) return then(feed, latest, error);
 
-        LWFeedState *next = LWFeedState.new;
-        next.feed = moved;
-        [self load:next then:^(LWFeed *other, LWFeedState *otherState, NSError *otherError) {
-            BOOL isThere = other.episodes.count > 0;
+        [self load:moved state:state then:^(LWFeed *other, LWFeedState *otherState, NSError *otherError) {
+            BOOL isThere = !otherError && (!other || other.episodes.count);
             then(isThere ? other : feed, isThere ? otherState : latest, nil);
         }];
     }];
 }
 
-- (void)load:(LWFeedState *)state then:(LWFeedHandler)then {
+/**
+ Loads and reads a file.
+
+ @param address Where to ask, which is the address of the feed or a place it moved to.
+ @param state   What is known about the last time.
+ @param then    Called on the queue.
+ */
+- (void)load:(NSURL *)address state:(LWFeedState *)state then:(LWFeedHandler)then {
     dispatch_queue_t queue = _queue;
-    [_loader loadAddress:state.feed etag:state.etag modified:state.modified largest:LWFeedLargestSize completion:^(LWWebFile *file, NSError *problem) {
+    [_loader loadAddress:address etag:state.etag modified:state.modified largest:LWFeedLargestSize completion:^(LWWebFile *file, NSError *problem) {
+        LWFeedState *latest = LWFeedState.new;
+        latest.feed = state.feed;
+        if (file && ![file.lastingAddress isEqual:state.feed]) latest.moved = file.lastingAddress;
+        // Marks and relative addresses mean something else at another place.
+        BOOL isSamePlace = [latest.place isEqual:state.place];
+        if (file && !file.data && !isSamePlace && (state.etag || state.modified)) {
+            LWFeedState *unmarked = LWFeedState.new;
+            unmarked.feed = state.feed;
+            return [self load:address state:unmarked then:then];
+        }
         // The loader goes on with other files whilst this one is read.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
             @autoreleasepool {
                 NSError *error = problem;
                 LWFeed *feed = nil;
-                LWFeedState *latest = LWFeedState.new;
-                latest.feed = file.lastingAddress ?: state.feed;
-                latest.etag = file.etag ?: (file && !file.data ? state.etag : nil);
-                latest.modified = file.modified ?: (file && !file.data ? state.modified : nil);
+                BOOL isUnchanged = file && !file.data;
+                latest.etag = file.etag ?: isUnchanged ? state.etag : nil;
+                latest.modified = file.modified ?: isUnchanged ? state.modified : nil;
                 latest.digest = file.data ? DigestOf(file.data) : state.digest;
-                // Relative addresses change their meaning with the place of the feed.
-                BOOL isSame = [latest.digest isEqual:state.digest] && [latest.feed isEqual:state.feed];
+                BOOL isSame = isSamePlace && [latest.digest isEqual:state.digest];
                 if (file.data && !isSame) feed = [LWFeed feedWithData:file.data address:file.address error:&error];
                 dispatch_async(queue, ^{ then(feed, latest, error); });
             }

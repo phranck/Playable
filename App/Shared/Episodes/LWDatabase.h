@@ -92,11 +92,11 @@ FOUNDATION_EXPORT NSErrorDomain const LWDatabaseErrorDomain;
 FOUNDATION_EXPORT const NSInteger LWDatabaseErrorNewer;
 
 /**
- Tells whether a file is of no use to this Playable.
+ Tells whether a file is damaged for good.
 
  @param error What opening it answered.
- @return `YES` for a damaged file and for one of a newer Playable, `NO` where a later try may succeed.
+ @return `NO` where a later try or a newer version of the app may succeed.
  */
-FOUNDATION_EXPORT BOOL LWDatabaseIsUnusable(NSError *_Nullable error);
+FOUNDATION_EXPORT BOOL LWDatabaseIsDamaged(NSError *_Nullable error);
 
 NS_ASSUME_NONNULL_END

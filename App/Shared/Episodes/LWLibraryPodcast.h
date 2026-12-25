@@ -14,8 +14,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The permanent ID. It changes at most once, when the feed turns out to name an ID of its own.
 @property (nonatomic, copy) NSString *identifier;
-/// The address the feed is read from.
+/// The address the podcast is followed by. It stays, wherever the feed moves.
 @property (nonatomic, copy) NSURL *feed;
+/// Where the feed is read instead since it moved for good, or `nil`.
+@property (nonatomic, copy, nullable) NSURL *moved;
+/// Whether only `moved` still answers.
+@property (nonatomic, getter=isAway) BOOL away;
 /// Never empty. Until the feed was read it is the name the podcast was added with, or the host of its feed.
 @property (nonatomic, copy) NSString *name;
 /// The description as plain text, or empty.

@@ -6,6 +6,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWDatabase.h"
 #import "LWEpisodeStore.h"
 #import "LWPodcastLibrary.h"
 #import "LWTestServer.h"
@@ -116,15 +117,15 @@
     XCTAssertEqualObjects(self.library.podcasts.firstObject.name, @"Vorläufig");
 }
 
-- (void)testAPodcastUnderTwoAddressesIsFollowedOnce {
+- (void)testTwoAddressesStayTwoPodcastsBecauseAnybodyCanWriteAnID {
     NSString *body = [self.class feed:@"A" head:@"<podcast:guid>917393e3-1b1e-5cef-ace4-edaa54e1f810</podcast:guid>" episodes:2];
     LWTestAnswer *answer = [LWTestAnswer answerWithStatus:200 headers:nil body:body];
-    [self serve:@{@"https://a.example/mp3": answer, @"https://a.example/m4a": answer}];
-    XCTAssertEqual([self subscribe:@[@"https://a.example/mp3"]].added, 1u);
-    LWSubscribeResult *result = [self subscribe:@[@"https://a.example/m4a"]];
-    XCTAssertEqual(result.added, 0u);
-    XCTAssertEqual(result.known, 1u);
-    XCTAssertEqual(self.library.podcasts.count, 1u);
+    [self serve:@{@"https://a.example/feed": answer, @"https://b.example/feed": answer}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    NSArray *numbers = [[self episodesOf:@"917393e3-1b1e-5cef-ace4-edaa54e1f810"] valueForKey:@"number"];
+    XCTAssertEqual([self subscribe:@[@"https://b.example/feed"]].added, 1u);
+    XCTAssertEqual(self.library.podcasts.count, 2u);
+    XCTAssertEqualObjects([[self episodesOf:@"917393e3-1b1e-5cef-ace4-edaa54e1f810"] valueForKey:@"number"], numbers);
 }
 
 - (void)testADueFeedIsAskedOnlyForWhatHasChanged {
@@ -157,7 +158,7 @@
     [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:head episodes:1]],
                   @"https://b.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:head episodes:2]]}];
     [self subscribe:@[@"https://a.example/feed"]];
-    XCTAssertEqualObjects(self.library.podcasts.firstObject.feed.host, @"b.example");
+    XCTAssertEqualObjects(self.library.podcasts.firstObject.feed.host, @"a.example", @"the old place is kept");
     XCTAssertEqual([self episodesOf:self.library.podcasts.firstObject.identifier].count, 2u);
     XCTAssertEqual([self subscribe:@[@"https://a.example/feed"]].known, 1u);
 }
@@ -232,6 +233,216 @@
     }];
     [self waitUntil:^BOOL { return full != nil; }];
     XCTAssertEqualObjects(full.text, @"Text");
+}
+
+// MARK: - Damage
+
+- (NSURL *)database { return [self.folder URLByAppendingPathComponent:@"Episodes.sqlite"]; }
+
+- (void)closeLibrary {
+    [self.library close];
+    [self episodesOf:@""];
+}
+
+/// Overwrites pages of the closed database.
+/// @param isHit Receives the number of the page, from 0 on, and its first byte, which tells its kind.
+- (void)damagePages:(BOOL (^)(NSUInteger page, uint8_t kind))isHit {
+    NSMutableData *data = [NSMutableData dataWithContentsOfURL:self.database];
+    uint8_t *bytes = data.mutableBytes;
+    for (NSUInteger page = 0; (page + 1) * 4096 <= data.length; page++) if (isHit(page, bytes[page * 4096])) memset(bytes + page * 4096, 0x5A, 4096);
+    [data writeToURL:self.database atomically:YES];
+}
+
+- (NSArray<NSString *> *)followedHosts {
+    NSArray *followed = [self.library.podcasts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"subscribed = YES"]];
+    return [[followed valueForKeyPath:@"feed.host"] sortedArrayUsingSelector:@selector(compare:)];
+}
+
+- (NSArray<NSString *> *)followFive {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:[LWPodcastLibraryTests feed:request.URL.host head:@"" episodes:2]];
+    };
+    NSArray *hosts = @[@"a.example", @"b.example", @"c.example", @"d.example", @"e.example"];
+    NSMutableArray *addresses = NSMutableArray.new;
+    for (NSString *host in hosts) [addresses addObject:[NSString stringWithFormat:@"https://%@/feed", host]];
+    [self subscribe:addresses];
+    XCTAssertEqualObjects(self.followedHosts, hosts);
+    return hosts;
+}
+
+- (void)testDamageBehindTheFirstPageLosesNoSubscription {
+    NSArray *hosts = [self followFive];
+    [self closeLibrary];
+    [self damagePages:^BOOL(NSUInteger page, uint8_t kind) { return page > 0; }];
+    self.library = [self openLibrary];
+    XCTAssertEqualObjects(self.followedHosts, hosts);
+    XCTAssertNotNil(self.library.damagedFile);
+
+    [self closeLibrary];
+    self.library = [self openLibrary];
+    XCTAssertEqualObjects(self.followedHosts, hosts);
+}
+
+- (void)testALostDatabaseBringsTheSubscriptionsBackWithTheirIDs {
+    NSString *body = [self.class feed:@"A" head:@"<podcast:guid>guid-1</podcast:guid>" episodes:2];
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:body]}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    [self closeLibrary];
+    for (NSString *end in @[@"", @"-wal", @"-shm"]) [NSFileManager.defaultManager removeItemAtPath:[self.database.path stringByAppendingString:end] error:nil];
+    self.library = [self openLibrary];
+    XCTAssertEqualObjects(self.followedHosts, @[@"a.example"]);
+    XCTAssertEqualObjects(self.library.podcasts.firstObject.identifier, @"guid-1");
+}
+
+- (void)testAListThatCannotBeReadIsReplacedByTheOneBefore {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:[LWPodcastLibraryTests feed:request.URL.host head:@"" episodes:1]];
+    };
+    [self subscribe:@[@"https://a.example/feed"]];
+    [self subscribe:@[@"https://b.example/feed"]];
+    [self closeLibrary];
+    NSData *noise = [@"noise" dataUsingEncoding:NSUTF8StringEncoding];
+    [noise writeToURL:[self.folder URLByAppendingPathComponent:@"Subscriptions.plist"] atomically:YES];
+    [noise writeToURL:self.database atomically:YES];
+    self.library = [self openLibrary];
+    XCTAssertTrue([self.followedHosts containsObject:@"a.example"]);
+}
+
+- (void)testWhoeverLeftEverythingStaysWithoutSubscriptions {
+    [self followFive];
+    for (LWLibraryPodcast *podcast in self.library.podcasts) [self.library unsubscribe:podcast.identifier];
+    [self closeLibrary];
+    self.library = [self openLibrary];
+    XCTAssertEqualObjects(self.followedHosts, @[]);
+}
+
+- (void)testARepairKeepsTheLivePodcasts {
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"" episodes:3000]]}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    [self closeLibrary];
+    // Only the rows of the episodes, so nothing is noticed before somebody reads them.
+    [self damagePages:^BOOL(NSUInteger page, uint8_t kind) { return page > 40 && kind == 0x0D; }];
+    self.library = [self openLibrary];
+    NSDictionary *registrations = @{@"channel": [NSURL URLWithString:@"https://live.example/feed"]};
+    [self.library followRegistrations:registrations];
+    [self waitUntil:^BOOL { return [self.library podcastWithID:@"channel"] != nil; }];
+    XCTAssertNil(self.library.damagedFile);
+
+    [self episodesOf:self.library.podcasts.firstObject.identifier];
+    [self episodesOf:self.library.podcasts.lastObject.identifier];
+    [self waitUntil:^BOOL { return self.library.damagedFile != nil; }];
+    XCTAssertNotNil([self.library podcastWithID:@"channel"]);
+    XCTAssertEqualObjects(self.followedHosts, @[@"a.example"]);
+    [self.library followRegistrations:registrations];
+    XCTAssertNotNil([self.library podcastWithID:@"channel"]);
+}
+
+- (void)testADatabaseOfANewerVersionIsNamedAsSuchAndKeepsTheList {
+    [self followFive];
+    [self closeLibrary];
+    NSURL *list = [self.folder URLByAppendingPathComponent:@"Subscriptions.plist"];
+    NSData *before = [NSData dataWithContentsOfURL:list];
+    [[LWDatabase databaseWithFile:self.database migrations:[LWEpisodeStore.migrations arrayByAddingObject:@"CREATE TABLE later (x)"] error:nil] close];
+    LWWebLoader *loader = [[LWWebLoader alloc] initWithConfiguration:LWTestServer.configuration isLocal:^BOOL(NSString *host) { return NO; }];
+    self.library = [[LWPodcastLibrary alloc] initWithFolder:self.folder loader:loader];
+    [self waitUntil:^BOOL { return self.library.isNewer; }];
+    XCTAssertFalse(self.library.isLoaded);
+    XCTAssertNil(self.library.damagedFile);
+    XCTAssertEqualObjects([NSData dataWithContentsOfURL:list], before);
+}
+
+- (void)testADatabaseThatCouldNotBeOpenedIsTriedAgain {
+    [self followFive];
+    [self closeLibrary];
+    NSFileManager *files = NSFileManager.defaultManager;
+    [files setAttributes:@{NSFilePosixPermissions: @0} ofItemAtPath:self.database.path error:nil];
+    LWWebLoader *loader = [[LWWebLoader alloc] initWithConfiguration:LWTestServer.configuration isLocal:^BOOL(NSString *host) { return NO; }];
+    self.library = [[LWPodcastLibrary alloc] initWithFolder:self.folder loader:loader];
+    [self episodesOf:@""];
+    XCTAssertFalse(self.library.isLoaded);
+    [files setAttributes:@{NSFilePosixPermissions: @0600} ofItemAtPath:self.database.path error:nil];
+    [self.library refresh];
+    [self waitUntil:^BOOL { return self.followedHosts.count == 5; }];
+}
+
+// MARK: - Identity
+
+- (void)testTheIDOfAPodcastThatWasLeftIsStillKnown {
+    NSURL *feed = [NSURL URLWithString:@"https://a.example/feed"];
+    [self serve:@{feed.absoluteString: [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"<podcast:guid>guid-1</podcast:guid>" episodes:1]]}];
+    XCTAssertNil([self.library identifierOfRegistration:@"channel" feed:feed]);
+    [self.library followRegistrations:@{@"channel": feed}];
+    [self.library refresh];
+    [self waitUntil:^BOOL { return [self.library podcastWithID:@"guid-1"] != nil; }];
+    [self.library followRegistrations:@{}];
+    [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
+    XCTAssertEqualObjects([self.library identifierOfRegistration:@"channel" feed:nil], @"guid-1");
+    XCTAssertEqualObjects([self.library identifierOfRegistration:@"another" feed:[NSURL URLWithString:@"http://a.example/feed/"]], @"guid-1");
+}
+
+- (void)testHostsThatAllLeadToOneFeedMakeNoPodcastDisappear {
+    NSArray *hosts = [self followFive];
+    NSSet *names = [NSSet setWithArray:[self.library.podcasts valueForKey:@"name"]], *IDs = [NSSet setWithArray:[self.library.podcasts valueForKey:@"identifier"]];
+    [self letTimePass];
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        if (![request.URL.host isEqualToString:@"closed.example"]) return [LWTestAnswer answerWithStatus:301 headers:@{@"Location": @"https://closed.example/feed"} body:nil];
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:[LWPodcastLibraryTests feed:@"This host has closed" head:@"<podcast:guid>closed</podcast:guid>" episodes:1]];
+    };
+    [self.library refresh];
+    [self waitUntil:^BOOL { return [[NSSet setWithArray:[self.library.podcasts valueForKey:@"name"]] isEqual:[NSSet setWithObject:@"This host has closed"]]; }];
+    XCTAssertEqualObjects(self.followedHosts, hosts);
+
+    // The hosts answer by themselves again.
+    [self letTimePass];
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:[LWPodcastLibraryTests feed:request.URL.host head:@"" episodes:2]];
+    };
+    [self.library refresh];
+    [self waitUntil:^BOOL { return [[NSSet setWithArray:[self.library.podcasts valueForKey:@"name"]] isEqual:names]; }];
+    XCTAssertEqualObjects(self.followedHosts, hosts);
+    for (NSString *identifier in IDs) XCTAssertNotNil([self.library podcastWithID:identifier]);
+}
+
+- (void)testAPodcastGoesOnAtItsNewPlaceOnceTheOldOneIsGone {
+    LWTestAnswer *there = [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"" episodes:2]];
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:301 headers:@{@"Location": @"https://b.example/feed"} body:nil], @"https://b.example/feed": there}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    XCTAssertEqualObjects(self.followedHosts, @[@"a.example"]);
+
+    [self letTimePass];
+    [self serve:@{@"https://b.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"" episodes:3]]}];
+    [self.library refresh];
+    [self waitUntil:^BOOL { return [self episodesOf:self.library.podcasts.firstObject.identifier].count == 3; }];
+    XCTAssertEqual(self.library.podcasts.firstObject.failures, 0);
+}
+
+- (void)testAnUnchangedAnswerCountsOnlyFromThePlaceTheMarksBelongTo {
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:301 headers:@{@"Location": @"https://b.example/feed"} body:nil],
+                  @"https://b.example/feed": [LWTestAnswer answerWithStatus:200 headers:@{@"ETag": @"\"1\""} body:[self.class feed:@"B" head:@"" episodes:1]]}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    [self letTimePass];
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        if ([request valueForHTTPHeaderField:@"If-None-Match"]) return [LWTestAnswer answerWithStatus:304 headers:nil body:nil];
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:[LWPodcastLibraryTests feed:@"A" head:@"" episodes:2]];
+    };
+    [self.library refresh];
+    [self waitUntil:^BOOL { return [self.library.podcasts.firstObject.name isEqualToString:@"A"]; }];
+}
+
+- (void)testTheIDChangesOnlyOnce {
+    NSString *(^bodyWith)(int) = ^(int i) {
+        return [LWPodcastLibraryTests feed:[NSString stringWithFormat:@"Name %d", i] head:[NSString stringWithFormat:@"<podcast:guid>g%d</podcast:guid>", i] episodes:1];
+    };
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:bodyWith(0)]}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    for (int i = 1; i < 4; i++) {
+        [self letTimePass];
+        [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:bodyWith(i)]}];
+        [self.library refresh];
+        NSString *name = [NSString stringWithFormat:@"Name %d", i];
+        [self waitUntil:^BOOL { return [self.library.podcasts.firstObject.name isEqualToString:name]; }];
+        XCTAssertEqualObjects(self.library.podcasts.firstObject.identifier, @"g0");
+    }
 }
 
 @end

@@ -66,7 +66,7 @@
     NSArray *interrupted = @[migrations[0], broken, migrations[2]];
     XCTAssertNil([LWDatabase databaseWithFile:self.file migrations:interrupted error:&error]);
     XCTAssertNotNil(error);
-    XCTAssertFalse(LWDatabaseIsUnusable(error), @"the file itself is fine");
+    XCTAssertFalse(LWDatabaseIsDamaged(error), @"the file itself is fine");
 
     LWDatabase *database = [self openWith:migrations];
     XCTAssertEqualObjects([self textsFrom:database asking:@"SELECT name || size FROM cup"], @[@"blue3"]);
@@ -76,13 +76,14 @@
     [[self openWith:LWDatabaseTests.migrations] close];
     NSError *error = nil;
     XCTAssertNil([LWDatabase databaseWithFile:self.file migrations:@[LWDatabaseTests.migrations[0]] error:&error]);
-    XCTAssertTrue(LWDatabaseIsUnusable(error));
+    XCTAssertEqual(error.code, LWDatabaseErrorNewer);
+    XCTAssertFalse(LWDatabaseIsDamaged(error), @"nothing is wrong with it");
 
     error = nil;
     [NSFileManager.defaultManager removeItemAtURL:self.file error:nil];
     [[@"" stringByPaddingToLength:9000 withString:@"not a database " startingAtIndex:0] writeToURL:self.file atomically:YES encoding:NSUTF8StringEncoding error:nil];
     XCTAssertNil([LWDatabase databaseWithFile:self.file migrations:LWDatabaseTests.migrations error:&error]);
-    XCTAssertTrue(LWDatabaseIsUnusable(error));
+    XCTAssertTrue(LWDatabaseIsDamaged(error));
 }
 
 - (void)testValuesOfEveryKindComeBackAndAreNeverReadAsSQL {

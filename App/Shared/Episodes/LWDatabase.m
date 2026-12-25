@@ -13,9 +13,9 @@ const NSInteger LWDatabaseErrorNewer = -1;
 /// How long a statement waits for another process, in milliseconds.
 static const int kPatience = 5000;
 
-BOOL LWDatabaseIsUnusable(NSError *error) {
+BOOL LWDatabaseIsDamaged(NSError *error) {
     if (![error.domain isEqualToString:LWDatabaseErrorDomain]) return NO;
-    return error.code == LWDatabaseErrorNewer || error.code == SQLITE_CORRUPT || error.code == SQLITE_NOTADB;
+    return error.code == SQLITE_CORRUPT || error.code == SQLITE_NOTADB;
 }
 
 @interface LWDatabaseRow ()
@@ -134,7 +134,7 @@ BOOL LWDatabaseIsUnusable(NSError *error) {
 /// Notes a failure. The texts of SQLite name tables and columns but never a value.
 - (BOOL)fail:(NSString *)what {
     NSError *error = [self lastError];
-    if (LWDatabaseIsUnusable(error)) _damaged = YES;
+    if (LWDatabaseIsDamaged(error)) _damaged = YES;
     LWLogError(@"database: %@ failed with %ld, %@", what, (long)error.code, error.localizedDescription);
     return NO;
 }

@@ -75,7 +75,7 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastLibraryDidChangeNotification
 
 // MARK: - Podcasts
 
-/// Whether the database was read.
+/// Whether the database was read. It stays `NO` as long as that fails.
 @property (nonatomic, readonly, getter=isLoaded) BOOL loaded;
 
 /// Every podcast whose feed is read, in no order. `isSubscribed` tells whom the listener follows by the feed itself.
@@ -84,6 +84,15 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastLibraryDidChangeNotification
 /// @param identifier Any ID of the podcast.
 /// @return The podcast, or `nil`.
 - (nullable LWLibraryPodcast *)podcastWithID:(NSString *)identifier;
+
+/**
+ The permanent ID of a live podcast whose feed is or was read here, whether anybody follows it or not.
+
+ @param registration The ID of the registration.
+ @param feed         The address the registration names, or `nil`.
+ @return The ID, or `nil` for a podcast this device has never read.
+ */
+- (nullable NSString *)identifierOfRegistration:(NSString *)registration feed:(nullable NSURL *)feed;
 
 /**
  Follows podcasts by their feeds.
@@ -108,6 +117,9 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastLibraryDidChangeNotification
 
 /// The file with the episodes of before that could not be read and was put aside, or `nil`.
 @property (nonatomic, copy, readonly, nullable) NSURL *damagedFile;
+
+/// Whether a newer version of the app has made the database. It stays untouched, and until an update nothing of it is seen here.
+@property (nonatomic, readonly, getter=isNewer) BOOL newer;
 
 /// The listener knows about `damagedFile`.
 - (void)forgetDamagedFile;

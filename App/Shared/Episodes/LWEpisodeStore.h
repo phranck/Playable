@@ -14,7 +14,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// What is needed to ask for a feed again.
 @interface LWFeedState : NSObject
+/// The address the podcast is followed by. It is always asked first.
 @property (nonatomic, copy) NSURL *feed;
+/// Where the feed was read instead after it moved for good, or `nil`.
+@property (nonatomic, copy, nullable) NSURL *moved;
+/// Whether only `moved` still answers.
+@property (nonatomic, getter=isAway) BOOL away;
+/// Where the feed was read, which is what the marks below belong to.
+@property (nonatomic, readonly) NSURL *place;
 @property (nonatomic, copy, nullable) NSString *etag, *modified;
 /// A hash of the last file, for servers that always send all of it.
 @property (nonatomic, copy, nullable) NSData *digest;
@@ -42,29 +49,42 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether there is a database.
 @property (nonatomic, readonly, getter=isOpen) BOOL open;
 
+/// Whether a newer version of the app has made the database. It stays where it is, and nothing is read or changed.
+@property (nonatomic, readonly, getter=isNewer) BOOL newer;
+
+/// Whether the database was read and has never known a podcast. One that was left is still known.
+@property (nonatomic, readonly, getter=isEmpty) BOOL empty;
+
 /// The damaged file that was put aside since the last question, or `nil`. Asking forgets it.
 - (nullable NSURL *)takeFileSetAside;
 
-/**
- Puts a database aside that turned out to be damaged, and brings the podcasts into an empty one.
+/// Puts a database aside that turned out to be damaged. An empty one takes its place.
+/// @return Whether anything had to be done.
+- (BOOL)replaceIfDamaged;
 
- @param podcasts What is still known.
- @return Whether anything had to be done.
+/**
+ Follows podcasts again after their database was lost, all of them or none.
+
+ @param podcasts Each with its ID, feed, name and possibly where the feed moved to.
+ @return `NO` after a failure.
  */
-- (BOOL)repairWithPodcasts:(NSArray<LWLibraryPodcast *> *)podcasts;
+- (BOOL)restorePodcasts:(NSArray<LWLibraryPodcast *> *)podcasts;
 
 - (void)close;
 
 // MARK: - Podcasts
 
-/// Every podcast that is followed by its feed or through the Podlive account, in no order.
-- (NSArray<LWLibraryPodcast *> *)podcasts;
+/// Every podcast that is followed by its feed or through the Podlive account, in no order, or `nil` where they cannot be read.
+- (nullable NSArray<LWLibraryPodcast *> *)podcasts;
 
 /// The present ID by every former ID and every registration.
 - (NSDictionary<NSString *, NSString *> *)otherNames;
 
+/// The present ID by the `LWFeedKey` of every feed that is or was read here, followed or not.
+- (NSDictionary<NSString *, NSString *> *)feedOwners;
+
 /**
- Follows a feed. One that is known by this or a former address is not added again.
+ Follows a feed. One that is known by this address is not added again.
 
  @param feed Its address.
  @param name How to call it until it was read, or `nil`.
@@ -95,7 +115,7 @@ NS_ASSUME_NONNULL_BEGIN
  Keeps a feed.
 
  New episodes are added, changed ones are brought up to date, and those the feed no longer names stay without being listed.
- The podcast takes the ID its feed names. Where that is already another podcast here, both become one.
+ The podcast takes the first ID its feed names, unless another one here has it. Two podcasts never become one.
 
  @param feed       The feed.
  @param identifier The podcast it was read for.

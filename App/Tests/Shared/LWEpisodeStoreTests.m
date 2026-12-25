@@ -125,28 +125,6 @@
     XCTAssertEqualObjects([self follow:@"https://example.com/feed"], podcast);
 }
 
-- (void)testTwoAddressesOfOnePodcastBecomeOne {
-    NSString *head = @"<title>Kaffee</title><podcast:guid>guid-1</podcast:guid>";
-    [self keep:[self feed:head episodes:@[@[@"1", @"Eins", @"1.mp3", @1]]] in:[self follow:@"https://example.com/feed"] at:@"https://example.com/feed"];
-    NSString *second = [self follow:@"https://example.org/other"];
-    XCTAssertEqual(self.store.podcasts.count, 2u);
-    NSString *podcast = [self keep:[self feed:head episodes:@[@[@"2", @"Zwei", @"2.mp3", @2], @[@"1", @"Eins", @"1.mp3", @1]]] in:second at:@"https://example.org/other"];
-    XCTAssertEqualObjects(podcast, @"guid-1");
-    XCTAssertEqual(self.store.podcasts.count, 1u);
-    XCTAssertEqualObjects(self.store.podcasts.firstObject.feed.absoluteString, @"https://example.com/feed", @"the address that works stays");
-    XCTAssertEqualObjects([self titlesOf:second], (@[@"Zwei", @"Eins"]));
-    XCTAssertEqualObjects([self follow:@"https://example.org/other"], @"guid-1");
-}
-
-- (void)testAPodcastWhoseAddressIsDeadTakesTheNewOne {
-    NSString *head = @"<title>Kaffee</title><podcast:guid>guid-1</podcast:guid>";
-    NSString *first = [self keep:[self feed:head episodes:@[@[@"1", @"Eins", @"1.mp3", @1]]] in:[self follow:@"https://example.com/feed"] at:@"https://example.com/feed"];
-    for (int i = 0; i < 3; i++) [self.store noteFailure:first at:NSDate.date];
-    [self keep:[self feed:head episodes:@[]] in:[self follow:@"https://example.org/other"] at:@"https://example.org/other"];
-    XCTAssertEqualObjects(self.store.podcasts.firstObject.feed.absoluteString, @"https://example.org/other");
-    XCTAssertEqual(self.store.podcasts.firstObject.failures, 0);
-}
-
 - (void)testAFeedCannotTakeOverAnotherPodcastByItsID {
     [self keep:[self feed:@"<title>Kaffee</title><podcast:guid>guid-1</podcast:guid>" episodes:@[@[@"1", @"Eins", @"1.mp3", @1]]] in:[self follow:@"https://example.com/feed"] at:@"https://example.com/feed"];
     NSString *evil = [self follow:@"https://evil.example/feed"];
@@ -157,19 +135,51 @@
     XCTAssertEqualObjects([self.store stateOfFeed:evil].feed.host, @"evil.example");
 }
 
-- (void)testAMovedFeedKeepsItsPodcastAndJoinsTheOneThatIsThereAlready {
-    NSString *podcast = [self follow:@"https://example.com/feed"];
-    [self keep:[self feed:@"<title>P</title>" episodes:@[@[@"1", @"Eins", @"1.mp3", @1]]] in:podcast at:@"https://example.org/new"];
-    XCTAssertEqualObjects([self.store stateOfFeed:podcast].feed.absoluteString, @"https://example.org/new");
-    XCTAssertEqualObjects([self follow:@"https://example.org/new"], podcast);
-    XCTAssertEqualObjects([self follow:@"https://example.com/feed"], podcast);
-
-    NSString *third = [self follow:@"https://example.net/third"];
+- (void)testAMovedFeedKeepsItsAddressAndTakesNoOther {
+    NSString *podcast = [self follow:@"https://example.com/feed"], *other = [self follow:@"https://example.org/new"];
     LWFeedState *state = LWFeedState.new;
-    state.feed = [NSURL URLWithString:@"https://example.org/new"];
-    [self.store noteUnchanged:third state:state nextAt:NSDate.date];
+    state.feed = [NSURL URLWithString:@"https://example.com/feed"];
+    state.moved = [NSURL URLWithString:@"https://example.org/new"];
+    [self.store keepFeed:[self feed:@"<title>P</title>" episodes:@[@[@"1", @"Eins", @"1.mp3", @1]]] ofPodcast:podcast state:state nextAt:NSDate.date];
+    XCTAssertEqualObjects([self.store stateOfFeed:podcast].feed.absoluteString, @"https://example.com/feed");
+    XCTAssertEqualObjects([self.store stateOfFeed:podcast].place.absoluteString, @"https://example.org/new");
+    XCTAssertEqualObjects([self follow:@"https://example.org/new"], other);
+    XCTAssertEqual(self.store.podcasts.count, 2u);
+}
+
+- (void)testALivePodcastWithAnotherFeedStaysTheSame {
+    NSURL *first = [NSURL URLWithString:@"https://example.com/feed"], *second = [NSURL URLWithString:@"https://example.org/feed"];
+    [self.store followRegistrations:@{@"live-1": first, @"live-2": first}];
+    NSString *podcast = self.store.otherNames[@"live-1"];
+    [self.store followRegistrations:@{@"live-1": second, @"live-2": second}];
+    XCTAssertEqualObjects(self.store.otherNames[@"live-1"], podcast);
+    XCTAssertEqualObjects(self.store.podcasts.firstObject.feed, second);
     XCTAssertEqual(self.store.podcasts.count, 1u);
-    XCTAssertEqual([self titlesOf:third].count, 1u);
+
+    // Whoever still uses the feed keeps it.
+    [self.store followRegistrations:@{@"live-1": first, @"live-2": second}];
+    XCTAssertNotEqualObjects(self.store.otherNames[@"live-1"], podcast);
+    XCTAssertEqualObjects(self.store.otherNames[@"live-2"], podcast);
+    [self.store subscribeToFeed:second name:nil added:NULL];
+    [self.store followRegistrations:@{@"live-2": [NSURL URLWithString:@"https://evil.example/feed"]}];
+    XCTAssertEqualObjects([self.store stateOfFeed:podcast].feed, second, @"nobody else decides about what the listener follows");
+}
+
+- (void)testADatabaseOfANewerVersionStaysUntouched {
+    [self follow:@"https://example.com/feed"];
+    [self.store close];
+    NSURL *file = [self.folder URLByAppendingPathComponent:@"Episodes.sqlite"];
+    NSMutableArray *migrations = [LWEpisodeStore.migrations mutableCopy];
+    [migrations addObject:@"CREATE TABLE later (x)"];
+    [[LWDatabase databaseWithFile:file migrations:migrations error:nil] close];
+    NSData *before = [NSData dataWithContentsOfURL:file];
+
+    self.store = [[LWEpisodeStore alloc] initWithFolder:self.folder];
+    XCTAssertFalse(self.store.isOpen);
+    XCTAssertTrue(self.store.isNewer);
+    XCTAssertNil(self.store.podcasts);
+    XCTAssertNil([self.store takeFileSetAside]);
+    XCTAssertEqualObjects([NSData dataWithContentsOfURL:file], before);
 }
 
 - (void)testAFeedIsDueAfterHalfAnHourAndLaterAfterEveryFailure {
@@ -231,28 +241,6 @@
     XCTAssertEqual([NSData dataWithContentsOfURL:aside].length, 20000u);
     XCTAssertNil([self.store takeFileSetAside]);
     XCTAssertNotNil([self follow:@"https://example.com/feed"]);
-}
-
-- (void)testDamageWhilstRunningKeepsTheSubscriptions {
-    NSString *podcast = [self follow:@"https://example.com/feed"];
-    NSMutableArray *many = NSMutableArray.new;
-    for (int i = 0; i < 3000; i++) [many addObject:@[@(i), [NSString stringWithFormat:@"Folge %d", i], [NSString stringWithFormat:@"%d.mp3", i], @1]];
-    [self keep:[self feed:@"" episodes:many] in:podcast at:@"https://example.com/feed"];
-    NSArray *known = self.store.podcasts;
-    [self.store close];
-
-    NSURL *file = [self.folder URLByAppendingPathComponent:@"Episodes.sqlite"];
-    NSMutableData *data = [NSMutableData dataWithContentsOfURL:file];
-    // The first pages with the tables stay, so the file opens.
-    for (NSUInteger place = 40 * 4096; place + 4096 <= data.length; place += 4096) memset((char *)data.mutableBytes + place, 0x5A, 4096);
-    [data writeToURL:file atomically:YES];
-    self.store = [[LWEpisodeStore alloc] initWithFolder:self.folder];
-    XCTAssertTrue(self.store.isOpen);
-    [self.store episodesOfPodcast:podcast];
-    XCTAssertTrue([self.store repairWithPodcasts:known]);
-    XCTAssertFalse([self.store repairWithPodcasts:known]);
-    XCTAssertNotNil([self.store takeFileSetAside]);
-    XCTAssertEqualObjects(self.store.podcasts.firstObject.identifier, podcast);
 }
 
 - (void)testWithoutADatabaseEverythingIsEmptyAndNothingBreaks {
