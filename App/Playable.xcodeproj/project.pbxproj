@@ -643,6 +643,7 @@
 		218000000000000000000004 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		218000000000000000000005 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		217000000000000000000002 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
+		224000000000000000000001 /* Episodes */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Episodes; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -948,6 +949,7 @@
 				034000000000000000000010 /* NowPlaying */,
 				FDECAEB630DA0E910070E529 /* Playback */,
 				203000000000000000000001 /* Announcements */,
+				224000000000000000000001 /* Episodes */,
 				217000000000000000000001 /* Shelf */,
 			);
 			path = Shared;
@@ -1296,6 +1298,7 @@
 				203000000000000000000206 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				224000000000000000000001 /* Episodes */,
 				217000000000000000000001 /* Shelf */,
 				218000000000000000000004 /* Shelf */,
 			);
@@ -1325,6 +1328,7 @@
 				172000000000000000000018 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				224000000000000000000001 /* Episodes */,
 				FD888A6C30D9E662000F2225 /* iOS */,
 			);
 			name = Playable;
@@ -1349,6 +1353,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				224000000000000000000001 /* Episodes */,
 				DC7F8F06F8C3454084E54E65 /* iOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);

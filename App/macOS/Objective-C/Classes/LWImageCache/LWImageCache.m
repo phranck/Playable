@@ -5,6 +5,7 @@
 
 #import "LWImageCache.h"
 #import "LWChannel.h"
+#import "LWWebLoader.h"
 #import "PlayableMac-Swift.h"
 
 @import ImageIO;
@@ -30,6 +31,11 @@ static const CGFloat kCoverPixelsPerPoint = 2.0;
 // Gravatar sends at 96 pixels, so this only guards against a server sending something far larger.
 static const CGFloat kLargestImageByAddressInPixels = 512.0;
 
+// The largest cover of a feed, as a file and unpacked. Podcast directories ask for 3000 pixels at the most,
+// and a small file can unpack to far more than any memory holds.
+static const NSUInteger kLargestFeedCover = 20 * 1024 * 1024;
+static const double kMostPixelsOfFeedCover = 100e6;
+
 
 /**
  What a single fetch answers with.
@@ -48,6 +54,8 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
 @end
 
 @interface NSImage (CoverFetching)
+/// How many pixels a cover needs that is drawn at an edge in points.
++ (CGFloat)pixelEdgeForPointEdge:(CGFloat)pointEdge;
 + (NSURLSession *)coverSession;
 
 /**
@@ -317,7 +325,10 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
 @property (nonatomic, strong) NSCache<NSString *, NSImage *> *memoryCache;
 @end
 
-@implementation LWImageCache
+@implementation LWImageCache {
+    // Who waits for which cover of a feed. Main thread only.
+    NSMutableDictionary<NSString *, NSMutableArray<void (^)(NSImage *)> *> *_waiting;
+}
 
 LW_SINGLETON(sharedInstance)
 
@@ -336,6 +347,60 @@ LW_SINGLETON(sharedInstance)
 - (NSImage *_Nullable)cachedImageInMemoryForKey:(NSString *_Nonnull)imageKey {
     NSParameterAssert(imageKey != nil);
     return [self.memoryCache objectForKey:imageKey];
+}
+
+// MARK: - Covers named by a feed
+
+- (LWWebLoader *)feedCoverLoader {
+    if (!_feedCoverLoader) {
+        let configuration = LWWebLoader.configuration;
+        configuration.URLCache = NSImage.coverSession.configuration.URLCache;
+        configuration.requestCachePolicy = NSURLRequestUseProtocolCachePolicy;
+        _feedCoverLoader = [[LWWebLoader alloc] initWithConfiguration:configuration isLocal:nil];
+    }
+    return _feedCoverLoader;
+}
+
+- (NSString *)keyOfFeedCover:(NSURL *)address drawnAt:(CGFloat)pointEdge {
+    return [NSString stringWithFormat:@"feed cover %@ %.0f", address.absoluteString, [NSImage pixelEdgeForPointEdge:pointEdge]];
+}
+
+- (void)loadFeedCover:(NSURL *)address drawnAt:(CGFloat)pointEdge completion:(void (^)(NSImage *))completion {
+    let key = [self keyOfFeedCover:address drawnAt:pointEdge];
+    let known = [self cachedImageInMemoryForKey:key];
+    if (known) {
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(known); });
+        return;
+    }
+    if (!_waiting) _waiting = NSMutableDictionary.new;
+    if (_waiting[key]) {
+        [_waiting[key] addObject:completion];
+        return;
+    }
+    _waiting[key] = [NSMutableArray arrayWithObject:completion];
+
+    [self.feedCoverLoader loadAddress:address etag:nil modified:nil largest:kLargestFeedCover completion:^(LWWebFile *file, NSError *error) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            let image = [LWImageCache isOfBelievableSize:file.data] ? [self imageFromData:file.data decodedAt:[NSImage pixelEdgeForPointEdge:pointEdge]] : nil;
+            [self keepImage:image forKey:key];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NSArray<void (^)(NSImage *)> *answers = self->_waiting[key];
+                self->_waiting[key] = nil;
+                for (void (^answer)(NSImage *) in answers) answer(image);
+            });
+        });
+    }];
+}
+
+// Asked before anything is unpacked.
++ (BOOL)isOfBelievableSize:(NSData *)data {
+    let source = data.length ? CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL) : NULL;
+    if (!source) return NO;
+
+    NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    CFRelease(source);
+    let pixels = [properties[(id)kCGImagePropertyPixelWidth] doubleValue] * [properties[(id)kCGImagePropertyPixelHeight] doubleValue];
+    return pixels > 0 && pixels <= kMostPixelsOfFeedCover;
 }
 
 // MARK: - Private

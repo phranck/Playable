@@ -63,6 +63,22 @@
     [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
 }
 
+- (void)followChannels:(NSArray<LWChannel *> *)channels {
+    NSMutableArray<LWChannel *> *additions = NSMutableArray.new;
+    for (LWChannel *channel in channels) if (![self isSubscribedToChannel:channel]) [additions addObject:channel];
+    if (!additions.count) return;
+
+    for (LWChannel *channel in additions) [self applySubscription:YES identifier:channel.leader.channelId];
+    [[self saveEventually] continueWithBlock:^id(BFTask *task) {
+        if (!task.error) return nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (LWChannel *channel in additions) [self takeBackSubscription:YES identifiers:@[channel.leader.channelId] ofChannel:channel];
+        });
+        return nil;
+    }];
+    for (LWChannel *channel in additions) [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
+}
+
 /**
  Undoes a change that will never reach the server. Parse tries again after everything that passes by itself, so an error is final.
 

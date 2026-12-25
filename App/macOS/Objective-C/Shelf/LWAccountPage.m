@@ -32,6 +32,7 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
 
 @implementation LWAccountPage {
     LWUserManager *_users;
+    LWTransferRow *_transfer;
     LWAccountTask _task;
     NSArray<LWInputField *> *_fields;
     NSArray<LWPillButton *> *_buttons;
@@ -42,10 +43,13 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     BOOL _isBusy;
 }
 
-- (instancetype)initWithUsers:(LWUserManager *)users {
+- (instancetype)initWithUsers:(LWUserManager *)users transfer:(LWTransferRow *)transfer {
     if (!(self = [super initWithTitle:LWSettingsText(@"Account")])) return nil;
 
     _users = users;
+    _transfer = transfer;
+    @weakify(self);
+    transfer.didResize = ^{ @strongify(self); [self arrange]; };
     for (NSNotificationName name in @[LWLogInSuccessNotification, LWSignUpSuccessNotification, LWLogOutNotification]) {
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(listenerDidChange) name:name object:nil];
     }
@@ -80,7 +84,8 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     _buttons = @[];
 
     if (self.window) LWShelfDissolve(self.layer, LWShelfFadeTime);
-    self.rows = _users.userIsAuthenticated ? [self rowsOfListener] : [self rowsOfGuest];
+    let rows = _users.userIsAuthenticated ? [self rowsOfListener] : [self rowsOfGuest];
+    self.rows = _transfer && task == LWAccountTaskNone ? [rows arrayByAddingObject:_transfer] : rows;
 }
 
 - (void)show:(LWAccountTask)task focus:(BOOL)isFocused {

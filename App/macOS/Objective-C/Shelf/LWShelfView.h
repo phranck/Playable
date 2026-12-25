@@ -82,6 +82,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Called right before the settings open for signing in, so they can open with the account.
 @property (nonatomic, copy, nullable) dispatch_block_t willSignIn;
 
+/// Called right before the settings open for importing subscriptions, so they can ask for the file.
+@property (nonatomic, copy, nullable) dispatch_block_t willImport;
+
 /**
  Offers podcasts to a listener who has none, or ends that. It opens and closes the page of today with it.
 

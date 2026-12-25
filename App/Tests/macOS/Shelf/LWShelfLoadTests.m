@@ -19,6 +19,7 @@
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
+#import "XCTestCase+Playable.h"
 
 /// Runs only with SHELF_MEASURES, because it takes its time and needs a quiet Mac.
 @interface LWShelfLoadTests : XCTestCase
@@ -171,8 +172,8 @@ static double usedMegabytes(void) {
         [timer invalidate];
         [self note:[NSString stringWithFormat:@"motion %@: call %.1f ms, longest hold %.1f ms, holds over a frame %lu, processor %.0f ms", identifier,
               call * 1000, longest * 1000, missed, (usedSeconds() - used) * 1000]];
-        XCTAssertLessThan(call, 0.1);
-        XCTAssertLessThan(longest, 0.05);
+        XCTAssertLessThan(call, [self timeLimit:0.1]);
+        XCTAssertLessThan(longest, [self timeLimit:0.05]);
     }
     [stage close];
 }

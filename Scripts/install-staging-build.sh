@@ -45,6 +45,8 @@ readonly app="$work/DerivedData/Build/Products/Release/Playable.app"
 codesign --verify --strict -R="identifier \"$identifier\"" "$app"
 # Without this entitlement AirPlay cannot open its sockets, which looks like a speaker that refuses.
 codesign --verify --strict -R='entitlement["com.apple.security.network.server"] exists' "$app"
+# Without this one no window opens to choose or save the file with the subscriptions.
+codesign --verify --strict -R='entitlement["com.apple.security.files.user-selected.read-write"] exists' "$app"
 # Without this container the app crashes at launch. Reports of a test version belong to the development data.
 entitlements="$(codesign -d --entitlements - --xml "$app" 2>/dev/null)"
 grep -q '<string>iCloud.work.layered.playable</string>' <<<"$entitlements"
