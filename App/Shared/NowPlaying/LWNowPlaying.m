@@ -94,8 +94,9 @@
         case LWPlayerStatusWaiting:
             return MPNowPlayingPlaybackStatePlaying;
         case LWPlayerStatusPaused:
-        case LWPlayerStatusEnded:
             return MPNowPlayingPlaybackStatePaused;
+        case LWPlayerStatusEnded:
+            return _player.triesAgain ? MPNowPlayingPlaybackStatePlaying : MPNowPlayingPlaybackStatePaused;
         case LWPlayerStatusUndefined:
             return MPNowPlayingPlaybackStateStopped;
     }

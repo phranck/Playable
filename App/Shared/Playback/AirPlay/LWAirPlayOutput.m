@@ -70,6 +70,7 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     _receivers = [receivers copy];
     _senderName = [senderName copy];
     _volume = 1.0f;
+    _loudness = 1.0f;
     _speakerVolumes = @{};
     _sessionQueue = dispatch_queue_create("work.layered.playable.airplay", DISPATCH_QUEUE_SERIAL);
     _sessionLock = NSLock.new;
@@ -383,6 +384,8 @@ static const float kAirPlayQuietestDecibels = -30.0f;
         return;
     }
 
+    [LWAirPlayOutput scaleBuffer:converted by:self.loudness];
+
     // Interleaved, so every sample sits in the first channel's block.
     [self.sessionLock lock];
     let group = self.closed ? NULL : self.group;
@@ -397,6 +400,20 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     if (group && !taken && !running) {
         [self reportEnded];
     }
+}
+
+/**
+ Makes 16 bit samples quieter in place.
+
+ @param buffer Interleaved stereo, owned by the caller.
+ @param factor From 0 to 1.
+ */
++ (void)scaleBuffer:(AVAudioPCMBuffer *)buffer by:(float)factor {
+    if (factor >= 1) return;
+
+    int16_t *samples = buffer.int16ChannelData[0];
+    let count = (NSUInteger)buffer.frameLength * buffer.format.channelCount;
+    for (NSUInteger index = 0; index < count; index++) samples[index] = (int16_t)((float)samples[index] * factor);
 }
 
 - (NSUInteger)discardHeldAudio {

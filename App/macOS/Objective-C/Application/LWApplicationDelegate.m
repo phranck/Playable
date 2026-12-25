@@ -29,6 +29,7 @@
 #import "LWPreferencesAppearance.h"
 #import "LWPreferencesAudio.h"
 #import "LWShelfCatalog.h"
+#import "LWShelfPlayerView.h"
 #import "LWShelfSettings.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
@@ -667,7 +668,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
         // Handed to the player, the request would pause it.
         let player = LWPlayer.sharedInstance;
         let podcast = [LWChannelManager.sharedManager podcastWithId:channelId] ?: channel;
-        let sounding = (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting);
+        let sounding = player.offersPause;
         if (sounding && [podcast memberWithId:player.currentChannel.channelId]) {
             return;
         }
@@ -966,7 +967,9 @@ continueUserActivity:(NSUserActivity *)userActivity
         let shelf = [[LWShelfView alloc] initWithSource:source];
         let settings = [[LWShelfSettings alloc] initWithDefaults:defaults system:LWSettingsSystem.new users:LWUserManager.sharedManager];
         [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
-        return [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:kShelfWindowName];
+        let window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:kShelfWindowName];
+        [LWShelfPlayerView addToWindow:window player:LWPlayer.sharedInstance defaults:defaults];
+        return window;
     }
 
     if (!self.appViewController) {

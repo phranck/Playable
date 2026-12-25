@@ -15,6 +15,7 @@
 @implementation LWShelfStageWindow
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
 - (BOOL)isWatched { return self.pretendsToBeWatched; }
+- (BOOL)isSeen { return self.pretendsToBeWatched; }
 - (BOOL)canBecomeKeyWindow { return NO; }
 - (BOOL)canBecomeMainWindow { return NO; }
 @end

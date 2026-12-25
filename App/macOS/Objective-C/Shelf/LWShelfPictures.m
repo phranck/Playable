@@ -74,7 +74,36 @@ static NSColor *Grain(void) {
     return grain;
 }
 
+static void PaintLeftEdge(CGFloat height, BOOL isDark) {
+    let light = isDark ? 0.13 : 0.19;
+    Fade(1, 0, light, CGRectMake(1, 0, 3, height), 0);
+    Fade(1, light, 0, CGRectMake(4, 0, 9, height), 0);
+    Fill([NSColor colorWithWhite:1 alpha:isDark ? 0.16 : 0.24], CGRectMake(0, 0, 1, height));
+}
+
+static void PaintRightEdge(CGFloat width, CGFloat height, BOOL isDark) {
+    Fade(0, 0, isDark ? 0.24 : 0.17, CGRectMake(width - 12, 0, 11, height), 0);
+    Fill([NSColor colorWithWhite:0 alpha:isDark ? 0.41 : 0.29], CGRectMake(width - 1, 0, 1, height));
+}
+
+static void PaintEnds(CGFloat width, CGFloat height) {
+    Fade(0, 0.12, 0, CGRectMake(0, 0, width, 12), 90);
+    Fade(0, 0, 0.11, CGRectMake(0, height - 9, width, 9), 90);
+}
+
 @implementation LWShelfPictures
+
++ (NSColor *)grain { return Grain(); }
+
++ (id)spineEdgeWithHeight:(CGFloat)height side:(NSRectEdge)side scale:(CGFloat)scale {
+    let isDark = self.isDark;
+    let isLeft = side == NSRectEdgeMinX;
+    return Painted(CGSizeMake(isLeft ? 13 : 12, height), scale, ^{ isLeft ? PaintLeftEdge(height, isDark) : PaintRightEdge(12, height, isDark); });
+}
+
++ (id)spineEndsWithHeight:(CGFloat)height scale:(CGFloat)scale {
+    return Painted(CGSizeMake(4, height), scale, ^{ PaintEnds(4, height); });
+}
 
 + (BOOL)isDark {
     let match = [NSAppearance.currentDrawingAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
@@ -94,14 +123,9 @@ static NSColor *Grain(void) {
         Fill(color, CGRectMake(0, 0, width, height));
         Fill(Grain(), CGRectMake(0, 0, width, height));
 
-        let light = isDark ? 0.13 : 0.19;
-        Fade(1, 0, light, CGRectMake(1, 0, 3, height), 0);
-        Fade(1, light, 0, CGRectMake(4, 0, 9, height), 0);
-        Fade(0, 0, isDark ? 0.24 : 0.17, CGRectMake(width - 12, 0, 11, height), 0);
-        Fade(0, 0.12, 0, CGRectMake(0, 0, width, 12), 90);
-        Fade(0, 0, 0.11, CGRectMake(0, height - 9, width, 9), 90);
-        Fill([NSColor colorWithWhite:1 alpha:isDark ? 0.16 : 0.24], CGRectMake(0, 0, 1, height));
-        Fill([NSColor colorWithWhite:0 alpha:isDark ? 0.41 : 0.29], CGRectMake(width - 1, 0, 1, height));
+        PaintLeftEdge(height, isDark);
+        PaintRightEdge(width, height, isDark);
+        PaintEnds(width, height);
     });
 }
 

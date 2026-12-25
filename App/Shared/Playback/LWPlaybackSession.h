@@ -24,7 +24,7 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 /// Supplies name, artwork and subscription of what plays, just as the catalog shows them. A podcast can have
 /// several registrations, and `currentChannel` is the one that is connected. Nil only when stopped.
 @property (nullable, nonatomic, readonly) LWChannel *currentPodcast;
-/// Waiting lasts until the decoder starts playing the buffered audio.
+/// Waiting lasts until the decoder starts playing the buffered audio. It returns when the audio runs dry.
 @property (nonatomic, readonly) LWPlayerStatus status;
 /// Error reported by the last attempt. A clean EOF can interrupt a live stream without an error.
 @property (nonatomic, readonly, nullable) NSError *lastError;
@@ -32,6 +32,18 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nonatomic, readonly) NSTimeInterval elapsed;
 /// Local mixer gain independent of any receiver levels.
 @property (nonatomic) float localVolume;
+/// How loud everything is compared with the chosen volumes, from 0 to 1. It fades the sound without moving a volume.
+@property (nonatomic) float loudness;
+
+/**
+ Whether somebody opens a lost connection again by itself. `NO` until they say so.
+
+ An ended status then lasts only until the next attempt, so media keys and headphones go on offering to pause.
+ */
+@property (nonatomic) BOOL triesAgain;
+
+/// Whether something plays or is about to, which is when a play button offers to pause.
+@property (nonatomic, readonly) BOOL offersPause;
 
 /// Closes the connection while retaining the channel and its clock reading.
 - (void)pause;

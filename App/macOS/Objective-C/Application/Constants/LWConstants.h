@@ -44,6 +44,9 @@ FOUNDATION_EXPORT NSString *const LWDidChangeDesaturationSettingNotification;
 /// Posted when the player is told to take its colour from somewhere else.
 FOUNDATION_EXPORT NSString *const LWDidChangePlayerTintSettingNotification;
 
+/// The page in System Settings that lets Playable use the local network, which AirPlay needs.
+FOUNDATION_EXPORT NSString *const LWLocalNetworkSettingsAddress;
+
 @interface LWConstants : NSObject
 @end
 
