@@ -9,6 +9,7 @@
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
 #import "LWShelfRow.h"
+#import "LWShelfRowMotion.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 #import "NSView+ShelfOrder.h"
@@ -137,40 +138,75 @@
     XCTAssertTrue([self waitFor:^BOOL{ return spine.isForward && spine.frameCenterRotation == 0; }]);
 }
 
-/// From one frame to the next no book moves further than the fastest glide, also where a motion is replaced by another one.
+/// In every frame each book is seen where the motion model has it, and the row scrolls no faster than its glide, also where one is replaced by another.
 - (void)testNothingJumps {
     [self openWith:14];
-    let seen = [NSMutableDictionary<NSString *, NSNumber *> new];
-    __block var last = CACurrentMediaTime();
-    __block var fastest = 0.0;
+    let row = self.stage.row;
+    LWShelfRowMotion *motion = [row valueForKey:@"motion"];
+    let content = row.subviews.firstObject.layer;
+    // Core Animation keeps what is seen for a whole transaction. This layer moves a point per second and tells which moment that is.
+    let clock = CALayer.layer;
+    let hand = [CABasicAnimation animationWithKeyPath:@"position.x"];
+    hand.fromValue = @0;
+    hand.toValue = @1000;
+    hand.duration = 1000;
+    let start = hand.beginTime = CACurrentMediaTime();
+    [clock addAnimation:hand forKey:@"hand"];
+    [self.stage.shelf.layer addSublayer:clock];
+    [self.stage wait:0.05];
+
+    __block var last = 0.0, furthest = 0.0, jump = 0.0, scrolled = self.seenScroll, glide = 0.0, wheel = 0.0;
     __block var frames = 0;
     let observer = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting, true, 3000000, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
-        let now = CACurrentMediaTime();
+        let moment = start + LWShelfSeenX(clock);
+        if (moment <= last) return;
+
+        let time = [[row valueForKey:@"now"] doubleValue] - (CACurrentMediaTime() - moment);
         for (LWBookSpineView *spine in self.stage.bookSpines) {
-            let place = [self.stage.row seenLeftOfSpine:spine];
-            let before = seen[spine.podcast.identifier];
-            // A pause of the test itself is no jump of a book.
-            if (before) fastest = MAX(fastest, fabs(place - before.doubleValue) / MAX(1.0 / 60, now - last));
-            seen[spine.podcast.identifier] = @(place);
+            // Both clocks agree within 3 ms, which is 9 points of the fastest glide. Before Core Animation plays a motion, its clock stands still.
+            var least = HUGE_VAL, most = -HUGE_VAL;
+            for (NSNumber *apart in @[@-0.003, @0, @0.003]) {
+                let pose = [motion poseOfBook:spine.podcast.identifier at:MAX(time + apart.doubleValue, [[row valueForKey:@"began"] doubleValue])];
+                let place = pose.middle.x - pose.width / 2 * cos(pose.angle) + NSHeight(spine.bounds) / 2 * sin(pose.angle);
+                least = MIN(least, place);
+                most = MAX(most, place);
+            }
+            let seen = LWShelfSeenX(spine.layer);
+            furthest = MAX(furthest, MAX(least - seen, seen - most));
         }
-        last = now;
+        // The curve of a glide is steepest at its beginning, 0.85 / 0.2 of its whole way in its whole time.
+        let seen = self.seenScroll;
+        let way = fabs([((CABasicAnimation *)[content animationForKey:@"glide"]).fromValue doubleValue]);
+        if (last > 0) jump = MAX(jump, fabs(seen - scrolled) - MAX(way, glide) * 4.25 / LWShelfMotionTime * (moment - last) - wheel);
+        if (seen == row.scroll) wheel = 0;
+        scrolled = seen;
+        glide = way;
+        last = moment;
         frames++;
     });
-    [self.stage.shelf togglePage:LWShelfPageToday];
-    [self.stage wait:0.05];
     CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
-    [self.stage wait:0.2];
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage wait:0.25];
     [self.stage.shelf togglePage:LWShelfPageToday];
     [self.stage wait:0.2];
     [self change:@"p6" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
     [self.stage wait:0.25];
     [self change:@"p7" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
-    [self.stage wait:1.5];
+    [self.stage wait:1];
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage wait:1];
+    XCTAssertGreaterThan(row.overflow, 40);
+    [row showBook:self.stage.bookSpines.lastObject.podcast.identifier animated:YES];
+    XCTAssertTrue([self waitFor:^BOOL{ return self.seenScroll > 10; }]);
+    wheel = 10;
+    [self scrollBy:10 at:NSMakePoint(CGRectGetMidX(row.room), 300)];
+    [self.stage wait:0.8];
     CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
     CFRelease(observer);
+    [clock removeFromSuperlayer];
     XCTAssertGreaterThan(frames, 60);
-    // 540 points in 0.6 seconds begin with about 3800 points per second. A jump would be many times that.
-    XCTAssertLessThan(fastest, 6000);
+    XCTAssertLessThan(furthest, 4);
+    XCTAssertLessThan(jump, 4);
 }
 
 - (void)testANewBookComesOutFromBehindItsNeighbors {
