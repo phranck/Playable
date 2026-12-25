@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Carbon/Carbon.h>
 #import <dlfcn.h>
 #import "LWShelfStage.h"
 #import "Macros.h"
@@ -10,6 +11,7 @@
 /// Stays where it is put, even where no screen is.
 @interface LWShelfStageWindow : LWShelfWindow
 @property (nonatomic) BOOL pretendsToBeWatched;
+@property (nonatomic, readonly) NSMutableArray<NSString *> *announcements;
 @end
 
 @implementation LWShelfStageWindow
@@ -17,6 +19,11 @@
 - (BOOL)isWatched { return self.pretendsToBeWatched; }
 - (BOOL)isSeen { return self.pretendsToBeWatched; }
 - (BOOL)canBecomeKeyWindow { return NO; }
+
+- (void)announce:(NSString *)text {
+    if (!_announcements) _announcements = NSMutableArray.new;
+    [_announcements addObject:text];
+}
 - (BOOL)canBecomeMainWindow { return NO; }
 @end
 
@@ -57,6 +64,21 @@
     }];
 }
 
+- (NSArray<NSString *> *)announcements { return ((LWShelfStageWindow *)self.window).announcements ?: @[]; }
+
+- (void)gatherElementsBelow:(id<NSAccessibility>)element into:(NSMutableArray *)found {
+    for (id child in element.accessibilityChildren) {
+        [found addObject:child];
+        [self gatherElementsBelow:child into:found];
+    }
+}
+
+- (NSArray<id<NSAccessibility>> *)elements {
+    let found = NSMutableArray.new;
+    [self gatherElementsBelow:self.shelf into:found];
+    return found;
+}
+
 - (void)hold:(NSEventModifierFlags)modifiers {
     [self.window sendEvent:[NSEvent keyEventWithType:NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:modifiers timestamp:0 windowNumber:self.window.windowNumber
                                              context:nil characters:@"" charactersIgnoringModifiers:@"" isARepeat:NO keyCode:55]];
@@ -64,7 +86,8 @@
 
 - (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers {
     let event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:modifiers timestamp:0 windowNumber:self.window.windowNumber
-                                  context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0];
+                                  context:nil characters:characters charactersIgnoringModifiers:characters isARepeat:NO
+                                     keyCode:[@[@"\t", @"\x19"] containsObject:characters] ? kVK_Tab : 0];
     // The order in which the system asks.
     if (![self.window performKeyEquivalent:event]) [self.window sendEvent:event];
 }

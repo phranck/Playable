@@ -735,6 +735,9 @@
 /* Shelf: a page without the server */
 "Playable cannot reach its server right now." = "Playable cannot reach its server right now.";
 
+/* Shelf: VoiceOver announcement, a podcast of the listener went live */
+"%@ is live now." = "%@ is live now.";
+
 /* Shelf: today without a broadcast */
 "Nobody is live right now." = "Nobody is live right now.";
 

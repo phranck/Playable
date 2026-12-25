@@ -10,6 +10,7 @@
 #import "LWSettingsFlow.h"
 #import "LWSettingsText.h"
 #import "LWShelfMotion.h"
+#import "LWShelfWindow.h"
 #import "LWUserManager+Avatar.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -228,9 +229,7 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     if (!message.length) return;
 
     [self scrollMessageIntoView];
-    NSAccessibilityPostNotificationWithUserInfo(self.window ?: NSApp, NSAccessibilityAnnouncementRequestedNotification, @{
-        NSAccessibilityAnnouncementKey: message, NSAccessibilityPriorityKey: @(NSAccessibilityPriorityHigh)
-    });
+    LWShelfAnnounce(message, self);
 }
 
 - (void)scrollMessageIntoView { [_message scrollRectToVisible:NSInsetRect(_message.bounds, 0, -LWPillHeightLarge)]; }

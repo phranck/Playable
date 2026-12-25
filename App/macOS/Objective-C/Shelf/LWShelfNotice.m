@@ -6,6 +6,7 @@
 #import "LWShelfNotice.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
+#import "LWShelfWindow.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 
@@ -22,9 +23,7 @@ static const NSTimeInterval kSlideTime = 0.35, kStayTime = 6;
     [notice setFrameOrigin:NSMakePoint(round((NSWidth(view.bounds) - size.width) / 2), NSHeight(view.bounds) - kBottom - size.height)];
     [view addSubview:notice];
     [notice appearWithoutMotion:prefersNoMotion];
-    if (view.window) {
-        NSAccessibilityPostNotificationWithUserInfo(view.window, NSAccessibilityAnnouncementRequestedNotification, @{NSAccessibilityAnnouncementKey: text});
-    }
+    LWShelfAnnounce(text, view);
 
     @weakify(notice);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kStayTime * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ @strongify(notice); [notice hide]; });

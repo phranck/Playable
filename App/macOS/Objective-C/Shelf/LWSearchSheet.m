@@ -75,7 +75,7 @@ static const CGFloat kFirstTop = 4;
         return color;
     }];
     _field.placeholderAttributedString = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"Just start typing", @"Empty search") attributes:pale];
-    _field.accessibilityLabel = [LWShelfWords nameOfPage:LWShelfPageSearch];
+    _field.cell.accessibilityLabel = [LWShelfWords nameOfPage:LWShelfPageSearch];
     _field.delegate = self;
     [self addSubview:_field];
 
@@ -119,6 +119,13 @@ static const CGFloat kFirstTop = 4;
 }
 
 - (NSView *)heading { return _field; }
+
+/// The field takes the place of a heading, and an empty one would be read out.
+- (NSArray *)accessibilityChildren {
+    let children = [super.accessibilityChildren mutableCopy];
+    [children removeObject:super.heading];
+    return children;
+}
 
 - (void)focusField { [self.window makeFirstResponder:_field]; }
 
@@ -328,6 +335,15 @@ static const CGFloat kFirstTop = 4;
 }
 
 // MARK: - Keyboard
+
+/// Above the first hit lies the field.
+- (BOOL)moveFocusWithEvent:(NSEvent *)event {
+    if ([super moveFocusWithEvent:event]) return YES;
+    if (![event.charactersIgnoringModifiers isEqualToString:[NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey]]) return NO;
+
+    [self focusField];
+    return YES;
+}
 
 - (void)controlTextDidChange:(NSNotification *)notification { [self searchFor:_field.stringValue]; }
 

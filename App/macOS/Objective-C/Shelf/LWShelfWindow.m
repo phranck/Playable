@@ -5,8 +5,10 @@
 
 #import <Carbon/Carbon.h>
 #import "LWShelfWindow.h"
+#import "LWShelfHotspot.h"
 #import "LWShelfLayout.h"
 #import "Macros.h"
+#import "NSView+ShelfOrder.h"
 
 static const NSSize kFirstSize = {1480, 900};
 static const NSSize kSmallestSize = {1080, 680};
@@ -17,6 +19,10 @@ static const CGFloat kButtonsMargin = 5;
 @interface LWShelfWindow ()
 @property (nonatomic, getter=isKeyboardInUse) BOOL keyboardInUse;
 @end
+
+void LWShelfAnnounce(NSString *text, NSView *view) {
+    if ([view.window isKindOfClass:LWShelfWindow.class]) [(LWShelfWindow *)view.window announce:text];
+}
 
 @implementation LWShelfWindow
 
@@ -36,7 +42,6 @@ static const CGFloat kButtonsMargin = 5;
     self.releasedWhenClosed = NO;
     self.contentView = shelf;
     self.initialFirstResponder = shelf;
-    self.autorecalculatesKeyViewLoop = YES;
     self.contentMinSize = kSmallestSize;
 
     if (![self setFrameUsingName:autosave]) [self center];
@@ -80,18 +85,54 @@ static const CGFloat kButtonsMargin = 5;
 - (BOOL)isSeen { return (self.occlusionState & NSWindowOcclusionStateVisible) != 0; }
 - (BOOL)isWatched { return NSApp.isActive && self.isSeen; }
 
+- (void)announce:(NSString *)text {
+    NSAccessibilityPostNotificationWithUserInfo(self, NSAccessibilityAnnouncementRequestedNotification, @{
+        NSAccessibilityAnnouncementKey: text, NSAccessibilityPriorityKey: @(NSAccessibilityPriorityMedium)
+    });
+}
+
+/// The focus may be somewhere before the keyboard is used for the first time.
+- (void)setKeyboardInUse:(BOOL)isInUse {
+    if (isInUse == _keyboardInUse) return;
+
+    _keyboardInUse = isInUse;
+    if ([self.firstResponder isKindOfClass:LWShelfHotspot.class]) [(LWShelfHotspot *)self.firstResponder showFocus];
+}
+
 - (void)sendEvent:(NSEvent *)event {
     if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
     else if (event.type == NSEventTypeKeyDown && [self movesFocus:event]) self.keyboardInUse = YES;
     else if (event.type == NSEventTypeFlagsChanged && self.modifiersDidChange) self.modifiersDidChange(event);
     if ([self usesKey:event isLeft:NO]) return;
+    // A field would only look for the next view that the system knows, and stay.
+    if (self.isWriting && [self tabulates:event]) return;
     [super sendEvent:event];
 }
 
 /// Shortcuts arrive here, before the menu bar is asked and before `-sendEvent:`.
 - (BOOL)performKeyEquivalent:(NSEvent *)event { return [self usesKey:event isLeft:NO] || [super performKeyEquivalent:event]; }
 
-- (void)keyDown:(NSEvent *)event { if (![self usesKey:event isLeft:YES]) [super keyDown:event]; }
+- (void)keyDown:(NSEvent *)event {
+    if ([self usesKey:event isLeft:YES]) return;
+
+    if (![self tabulates:event]) [super keyDown:event];
+}
+
+/// Moves the focus for the tabulator key. With ⌃, ⌥ or ⌘ the key means something else.
+- (BOOL)tabulates:(NSEvent *)event {
+    let others = NSEventModifierFlagControl | NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    if (event.type != NSEventTypeKeyDown || event.keyCode != kVK_Tab || event.modifierFlags & others) return NO;
+
+    if (event.modifierFlags & NSEventModifierFlagShift) [self selectPreviousKeyView:nil];
+    else [self selectNextKeyView:nil];
+    return YES;
+}
+
+/// Whether somebody writes in a field and no input method waits for the end of a word.
+- (BOOL)isWriting {
+    let editor = [self.firstResponder isKindOfClass:NSTextView.class] ? (NSTextView *)self.firstResponder : nil;
+    return editor.isFieldEditor && !editor.hasMarkedText;
+}
 
 - (BOOL)usesKey:(NSEvent *)event isLeft:(BOOL)isLeft { return event.type == NSEventTypeKeyDown && self.keyFilter && self.keyFilter(event, isLeft); }
 
@@ -100,6 +141,34 @@ static const CGFloat kButtonsMargin = 5;
     let key = text.length ? [text characterAtIndex:0] : (unichar)0;
     return event.keyCode == kVK_Tab || (key >= NSUpArrowFunctionKey && key <= NSRightArrowFunctionKey);
 }
+
+// MARK: - The order of the tabulator key
+
+/// The view that has the focus. The editor of a field works for the field.
+- (NSView *)focusedView {
+    let owner = self.firstResponder;
+    let isEditor = [owner isKindOfClass:NSText.class] && ((NSText *)owner).isFieldEditor;
+    id view = isEditor ? ((NSText *)owner).delegate : owner;
+    return [view isKindOfClass:NSView.class] ? view : nil;
+}
+
+/// Hands the focus to the next view that takes it, and at the end begins again.
+- (void)moveFocusFrom:(NSView *)start step:(NSInteger)step {
+    let views = self.contentView.shelfViewsInOrder;
+    let count = (NSInteger)views.count;
+    let index = start ? [views indexOfObjectIdenticalTo:start] : NSNotFound;
+    let from = index != NSNotFound ? (NSInteger)index : step > 0 ? -1 : count;
+    for (NSInteger i = 1; i <= count; i++) {
+        let next = views[(NSUInteger)(((from + i * step) % count + count) % count)];
+        if (!next.canBecomeKeyView) continue;
+        [self makeFirstResponder:next];
+        [next scrollRectToVisible:next.bounds];
+        return;
+    }
+}
+
+- (void)selectNextKeyView:(id)sender { [self moveFocusFrom:self.focusedView step:1]; }
+- (void)selectPreviousKeyView:(id)sender { [self moveFocusFrom:self.focusedView step:-1]; }
 
 /// The window is always asked, whatever holds the focus, so the menu bar reaches the shelf from everywhere.
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender {

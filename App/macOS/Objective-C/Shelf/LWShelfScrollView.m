@@ -4,13 +4,17 @@
 //
 
 #import "LWShelfScrollView.h"
+#import "LWShelfSheetView.h"
 #import "Macros.h"
+#import "NSView+ShelfOrder.h"
 
 @interface LWShelfScrollDocument : NSView
 @end
 
 @implementation LWShelfScrollDocument
 - (BOOL)isFlipped { return YES; }
+/// Cells are used again in any order.
+- (NSArray *)accessibilityChildren { return self.shelfElementsInOrder; }
 @end
 
 @implementation LWShelfScrollView
@@ -27,6 +31,8 @@
     self.documentView = [LWShelfScrollDocument new];
     return self;
 }
+
+- (NSString *)accessibilityLabel { return LWShelfSheetOf(self).heading.accessibilityLabel; }
 
 /// A mouse with a wheel would otherwise bring the wide scrollers back.
 - (void)setScrollerStyle:(NSScrollerStyle)style { [super setScrollerStyle:NSScrollerStyleOverlay]; }

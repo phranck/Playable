@@ -147,6 +147,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     _scroller.scrollerStyle = NSScrollerStyleOverlay;
     _scroller.automaticallyAdjustsContentInsets = NO;
     _scroller.documentView = _sheet;
+    _scroller.accessibilityLabel = LWShelfPlayerWords.soundPage;
     _window = LWShelfSoundSheet.new;
     _window.wantsLayer = YES;
     [_window addSubview:_scroller];

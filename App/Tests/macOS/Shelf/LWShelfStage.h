@@ -66,6 +66,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Holds modifier keys, or lets them go with 0.
 - (void)hold:(NSEventModifierFlags)modifiers;
 
+/// Everything VoiceOver finds in the shelf, in its order.
+@property (nonatomic, readonly) NSArray<id<NSAccessibility>> *elements;
+
+/// What the window had VoiceOver say, the latest last. Nothing is heard.
+@property (nonatomic, readonly) NSArray<NSString *> *announcements;
+
 /// The spine of a podcast, or `nil` where none is on screen.
 - (nullable LWBookSpineView *)spineOf:(NSString *)identifier;
 

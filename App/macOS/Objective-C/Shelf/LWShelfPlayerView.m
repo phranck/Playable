@@ -193,6 +193,7 @@ static const NSTimeInterval kSearchPatience = 2;
     if (![state.podcastID isEqualToString:self.shownPodcast ?: @""] && (state.podcastID || self.shownPodcast)) [self takePodcast];
     // Without a network there was no cover either, so it is asked for again as soon as the sound comes.
     else if (!self.hasCover && state.sound == LWShelfPlayerSoundPlaying && self.shownSound != LWShelfPlayerSoundPlaying) [self loadCover];
+    if (state.sound != self.shownSound && state.sound >= LWShelfPlayerSoundReconnecting) LWShelfAnnounce([LWShelfPlayerWords messageOfPlayer:self.player], self);
     self.shownSound = state.sound;
 
     if (state.form == LWShelfPlayerFormHidden) self.shownForm = LWShelfPlayerFormHidden;

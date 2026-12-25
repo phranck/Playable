@@ -143,6 +143,8 @@ static const NSFontWeight kNameWeight = 0.35;
     if ([content conformsToProtocol:@protocol(LWSpineSheetContent)]) _heading = ((id<LWSpineSheetContent>)content).heading;
     else {
         _headline = [NSTextField shelfHeadlineWithText:[LWShelfWords nameOfPage:self.page]];
+        // The heading already says it.
+        _headline.cell.accessibilityElement = NO;
         [_content addSubview:_headline];
         _heading = [[LWShelfHeading alloc] initWithText:_headline.stringValue];
         _heading.frame = _headline.frame;

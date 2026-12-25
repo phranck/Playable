@@ -41,6 +41,13 @@ static const CGFloat kOrderTop = 88, kListTop = 128;
         @strongify(self);
         let row = [[LWPodcastRow alloc] initWithWidth:400 source:self.source compact:NO];
         row.open = ^(NSString *identifier) { @strongify(self); [self openBook:identifier]; };
+        @weakify(row);
+        row.hotspot.returnAction = ^{
+            @strongify(self, row);
+            let podcast = row.podcast;
+            if (podcast.isSubscribed) [self openBook:podcast.identifier];
+            else if (podcast) [self.source toggleSubscription:podcast.identifier];
+        };
         return row;
     }];
     _choice.choose = ^(NSInteger index) {

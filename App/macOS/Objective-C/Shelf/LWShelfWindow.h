@@ -25,6 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (instancetype)initWithShelf:(NSView *)shelf autosaveName:(NSString *)autosave;
 
+/// Lets VoiceOver say something that nobody has the focus on.
+- (void)announce:(NSString *)text;
+
 /// Whether the tabulator key or an arrow was used since the last click. Only then the focus is visible.
 @property (nonatomic, readonly, getter=isKeyboardInUse) BOOL keyboardInUse;
 
@@ -45,5 +48,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) void (^modifiersDidChange)(NSEvent *_Nullable event);
 
 @end
+
+/// Lets VoiceOver say something about a view. Outside of a shelf window nothing is said.
+FOUNDATION_EXPORT void LWShelfAnnounce(NSString *text, NSView *view);
 
 NS_ASSUME_NONNULL_END

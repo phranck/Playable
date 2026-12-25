@@ -114,8 +114,8 @@ static NSColor *White(CGFloat strength) {
             return;
         }
         self.selectedRange = NSMakeRange(0, 0);
-        if (isForward) [self.window selectKeyViewFollowingView:self];
-        else [self.window selectKeyViewPrecedingView:self];
+        if (isForward) [self.window selectNextKeyView:self];
+        else [self.window selectPreviousKeyView:self];
         return;
     }
     if (event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter) {
@@ -197,6 +197,7 @@ static NSColor *White(CGFloat strength) {
     _scroller.scrollerStyle = NSScrollerStyleOverlay;
     _scroller.automaticallyAdjustsContentInsets = NO;
     _scroller.documentView = _ground;
+    _scroller.accessibilityLabel = LWSettingsText(@"About Playable");
     _window = LWAboutGround.new;
     _window.wantsLayer = YES;
     [_window addSubview:_scroller];

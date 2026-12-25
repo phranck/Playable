@@ -32,7 +32,7 @@ static void *kResponderContext = &kResponderContext;
     _field.placeholderAttributedString = [[NSAttributedString alloc] initWithString:name attributes:@{
         NSFontAttributeName: _field.font, NSForegroundColorAttributeName: NSColor.shelfSecondaryTextColor
     }];
-    _field.accessibilityLabel = name;
+    _field.cell.accessibilityLabel = name;
     _field.bordered = NO;
     _field.drawsBackground = NO;
     _field.focusRingType = NSFocusRingTypeNone;

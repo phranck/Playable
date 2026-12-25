@@ -18,6 +18,7 @@
 #import "LWSpineView.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSView+ShelfOrder.h"
 
 /// How much of the shadow of the floor stands above it, in points.
 static const CGFloat kFloorShadow = 3;
@@ -79,6 +80,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *minute;
 @property (nonatomic, weak, nullable) LWShelfNotice *notice;
+/// Who was live when the server was asked last, by ID, or `nil` before its first answer.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *onAir;
 @end
 
 /// The buttons on a front. From `LWShelfFirstDigit` on, the digit itself is the button.
@@ -136,6 +139,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     _pages = pages;
 
     [_state updatePodcasts:source.podcasts];
+    [self announceBroadcasts];
     source.didChange = ^{
         @strongify(self);
         [self sourceDidChange];
@@ -233,7 +237,23 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (BOOL)offersPage:(LWShelfPage)page { return self.providers[@(page)] != nil; }
 
+/// Says who went live since the last look. Without the server nobody knows, so what was known before stays.
+- (void)announceBroadcasts {
+    if (self.source.supply != LWShelfSupplyReady) return;
+
+    let onAir = [NSMutableSet<NSString *> new];
+    for (LWShelfPodcast *podcast in self.source.podcasts) {
+        if (podcast.broadcast != LWShelfBroadcastLive) continue;
+        [onAir addObject:podcast.identifier];
+        let isFollowed = podcast.isSubscribed || podcast.isPinned;
+        if (!isFollowed || !self.onAir || [self.onAir containsObject:podcast.identifier] || !self.isWatched) continue;
+        LWShelfAnnounce([NSString stringWithFormat:NSLocalizedString(@"%@ is live now.", @"VoiceOver announcement of the shelf"), podcast.name], self);
+    }
+    self.onAir = onAir;
+}
+
 - (void)sourceDidChange {
+    [self announceBroadcasts];
     [self.state updatePodcasts:self.source.podcasts];
     [self loadMissingCovers];
     [self arrangeAnimated:YES];
@@ -257,6 +277,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (void)keyDown:(NSEvent *)event {
     if ([self isTyping:event]) self.search(event.characters);
     else [super keyDown:event];
+}
+
+/// From left to right. A front lies above its neighbors, so its place alone would not tell where it belongs.
+- (NSArray *)accessibilityChildren {
+    let views = [self.spineViews mutableCopy];
+    for (NSView *view in @[self.player ?: NSNull.null, self.notice ?: NSNull.null]) if ([view isKindOfClass:NSView.class] && view.superview == self) [views addObject:view];
+    return NSAccessibilityUnignoredChildren(views);
 }
 
 /// The spines from left to right, each with everything that belongs to it.
