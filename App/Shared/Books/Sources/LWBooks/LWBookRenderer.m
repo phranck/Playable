@@ -80,6 +80,7 @@ static const size_t kLargestCover = 1200;
     copy.live = self.live;
     copy.strongNote = self.strongNote;
     copy.controlsHeight = self.controlsHeight;
+    copy.titleReserve = self.titleReserve;
     copy.cover = self.cover;
     return copy;
 }
@@ -227,6 +228,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .live = book.isLive,
         .strong_note = book.isStrongNote,
         .controls = (float)book.controlsHeight,
+        .reserve = (float)book.titleReserve,
     };
 }
 

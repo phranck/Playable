@@ -9,13 +9,17 @@
 
 static const NSEventModifierFlags kModifiers = NSEventModifierFlagCommand | NSEventModifierFlagShift | NSEventModifierFlagOption | NSEventModifierFlagControl;
 static const NSTimeInterval kWait = 0.5, kWaitAfterKey = 0.9, kStep = 1.0 / 60;
+/// Core Animation hands its changes to the screen with 2000000, so this comes before.
+static const CFIndex kBeforeFrame = 1000000;
 
 @implementation LWShortcutOverlay {
     CALayer *_layer;
     NSArray<LWShortcutSpot *> *(^_spots)(void);
     NSMutableDictionary<NSString *, LWShortcutBadge *> *_badges;
-    /// Waits for the badges, and moves them once they are there.
+    /// Waits for the badges, and wakes the main thread once they are there.
     NSTimer *_timer;
+    /// Looks at the badges before every frame, or `NULL` whilst there are none.
+    CFRunLoopObserverRef _observer;
     /// Since when nothing but the command key may have been pressed.
     NSTimeInterval _start;
     BOOL _isHeld;
@@ -40,12 +44,14 @@ static const NSTimeInterval kWait = 0.5, kWaitAfterKey = 0.9, kStep = 1.0 / 60;
 
 - (void)dealloc {
     [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
-    [_timer invalidate];
+    [self stop];
 }
 
 - (void)displayOptionsDidChange {
     self.prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
     self.needsContrast = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
+    // The whole shelf is painted again now, which can take a while.
+    if (_observer) [self follow];
 }
 
 - (void)modifiersDidChange:(NSEvent *)event {
@@ -62,26 +68,37 @@ static const NSTimeInterval kWait = 0.5, kWaitAfterKey = 0.9, kStep = 1.0 / 60;
     if (_isHeld) [self waitFor:kWaitAfterKey];
 }
 
-- (void)runEvery:(NSTimeInterval)interval repeats:(BOOL)repeats block:(dispatch_block_t)block {
-    [_timer invalidate];
-    _timer = [NSTimer timerWithTimeInterval:interval repeats:repeats block:^(NSTimer *timer) { block(); }];
-    [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
-}
-
 - (void)waitFor:(NSTimeInterval)duration {
     _start = CACurrentMediaTime();
     @weakify(self);
-    [self runEvery:duration repeats:NO block:^{ @strongify(self); [self show]; }];
+    [self run:[NSTimer timerWithTimeInterval:duration repeats:NO block:^(NSTimer *timer) { @strongify(self); [self show]; }]];
 }
 
+- (void)run:(NSTimer *)timer {
+    [_timer invalidate];
+    _timer = timer;
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+}
+
+/**
+ Shows the badges and keeps them right.
+
+ They are looked at whenever the main thread has nothing left to do, right before Core Animation shows the next frame.
+ So they change together with whatever moves, and never a frame later. The timer only wakes the main thread.
+ */
 - (void)show {
     // After a key nobody told the window about, only letting go and holding again brings the badges.
     if (![self follow]) return;
+    [self run:[NSTimer timerWithTimeInterval:kStep repeats:YES block:^(NSTimer *timer) {}]];
     @weakify(self);
-    [self runEvery:kStep repeats:YES block:^{ @strongify(self); [self follow]; }];
+    _observer = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting, true, kBeforeFrame, ^(CFRunLoopObserverRef observer, CFRunLoopActivity activity) {
+        @strongify(self);
+        [self follow];
+    });
+    CFRunLoopAddObserver(CFRunLoopGetMain(), _observer, kCFRunLoopCommonModes);
 }
 
-/// Puts every badge where its target is seen now. Returns whether they may stay.
+/// Puts every badge to its target. Returns whether they may stay.
 - (BOOL)follow {
     if (!self.isUndisturbed(CACurrentMediaTime() - _start)) {
         [self hide];
@@ -94,32 +111,39 @@ static const NSTimeInterval kWait = 0.5, kWaitAfterKey = 0.9, kStep = 1.0 / 60;
         let key = [NSString stringWithFormat:@"%ld %ld %d", spot.shortcut.command, spot.shortcut.number, spot.isUpright];
         [gone removeObject:key];
         let known = _badges[key];
-        if (known) {
-            let middle = CGPointMake(CGRectGetMidX(spot.frame), CGRectGetMidY(spot.frame));
-            if (!CGPointEqualToPoint(known.position, middle)) LWShelfAtOnce(^{ known.position = middle; });
-            continue;
-        }
-        LWShortcutBadge *badge = LWShortcutBadge.layer;
+        LWShortcutBadge *badge = known ?: LWShortcutBadge.layer;
+        [badge showSpot:spot scale:self.scale contrast:self.needsContrast];
+        if (known) continue;
+
         _badges[key] = badge;
         [_layer addSublayer:badge];
-        [badge showSpot:spot scale:self.scale contrast:self.needsContrast];
         [badge appearGrowing:!self.prefersNoMotion];
     }
-    for (NSString *key in gone) {
-        [_badges[key] vanish];
-        _badges[key] = nil;
-    }
+    for (NSString *key in gone) [self remove:key];
     return YES;
+}
+
+/// A badge goes at once. Fading out, it would stay behind where its target begins to move.
+- (void)remove:(NSString *)key {
+    LWShelfAtOnce(^{ [self->_badges[key] removeFromSuperlayer]; });
+    _badges[key] = nil;
 }
 
 - (CGFloat)scale { return MAX(1, _layer.contentsScale); }
 
-- (void)hide {
+- (void)stop {
     [_timer invalidate];
     _timer = nil;
+    if (!_observer) return;
+    CFRunLoopObserverInvalidate(_observer);
+    CFRelease(_observer);
+    _observer = NULL;
+}
+
+- (void)hide {
+    [self stop];
     _shown = @[];
-    for (LWShortcutBadge *badge in _badges.allValues) [badge vanish];
-    [_badges removeAllObjects];
+    for (NSString *key in _badges.allKeys) [self remove:key];
 }
 
 @end

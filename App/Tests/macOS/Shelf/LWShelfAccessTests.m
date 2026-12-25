@@ -12,6 +12,7 @@
 #import "LWPodcastTile.h"
 #import "LWSearchSheet.h"
 #import "LWShelfHeading.h"
+#import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
 #import "LWShelfScrollView.h"
@@ -317,6 +318,33 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     XCTAssertEqual(self.owner, [self.stage spineOf:@"p1"].spine);
 }
 
+- (void)testStoppingThePlayerHandsItsFocusToTheShelf {
+    let shelf = self.stage.shelf;
+    NSDictionary<NSString *, dispatch_block_t> *scenes = @{
+        @"nothing": ^{}, @"today": ^{ [self open:LWShelfPageToday]; }, @"book": ^{ [self openBook:@"p1"]; }
+    };
+    for (NSString *scene in scenes) for (NSNumber *isLarge in @[@NO, @YES]) {
+        [self listen];
+        scenes[scene]();
+        if (isLarge.boolValue) [self.playerView togglePlayerSize:nil];
+        [self.stage wait:0.3];
+        LWShelfPlayerFace *face = isLarge.boolValue ? self.playerView.large : self.playerView.small;
+        [self.stage.window makeFirstResponder:face.button];
+        XCTAssertEqual(self.owner, face.button);
+        [self.playerView stopPlayer:nil];
+        [self.stage wait:0.3];
+
+        XCTAssertNil(self.playerView.superview);
+        let open = shelf.openSpineIndex;
+        NSView *expected = shelf.spines[open == NSNotFound ? 0 : open];
+        if ([scene isEqualToString:@"today"]) XCTAssertEqualObjects(self.owner.accessibilityRole, @"AXHeading");
+        else XCTAssertEqual(self.owner, expected, @"%@ %@", scene, isLarge);
+        XCTAssertFalse(self.owner.isHiddenOrHasHiddenAncestor);
+        [shelf close];
+        [self.stage wait:0.3];
+    }
+}
+
 // MARK: - Contrast
 
 /// Whether every spine on screen has a line around it.
@@ -417,6 +445,21 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     self.stage.example.podcasts.lastObject.broadcast = LWShelfBroadcastLive;
     [self.stage.example announceChange];
     XCTAssertEqual(self.stage.announcements.count, 1U);
+}
+
+- (void)testSeveralPodcastsThatGoLiveTogetherAreAnnouncedInOneSentence {
+    for (NSNumber *index in @[@4, @5]) {
+        self.stage.example.podcasts[index.unsignedIntegerValue].broadcast = LWShelfBroadcastLive;
+        self.stage.example.podcasts[index.unsignedIntegerValue].liveSince = NSDate.date;
+    }
+    [self.stage.example announceChange];
+    [self.stage wait:0.2];
+    XCTAssertEqual(self.stage.announcements.count, 1U, @"%@", self.stage.announcements);
+    for (NSNumber *index in @[@4, @5]) XCTAssertTrue([self.stage.announcements.lastObject containsString:self.stage.example.podcasts[index.unsignedIntegerValue].name]);
+    let end = [NSString stringWithFormat:NSLocalizedString(@"%@ are live now.", nil), @""];
+    XCTAssertTrue([self.stage.announcements.lastObject hasSuffix:end], @"%@", self.stage.announcements);
+    let german = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:@"de" ofType:@"lproj"]];
+    XCTAssertEqualObjects([german localizedStringForKey:@"%@ are live now." value:nil table:nil], @"%@ sind jetzt live.");
 }
 
 - (void)testAServerThatComesBackAnnouncesNobody {

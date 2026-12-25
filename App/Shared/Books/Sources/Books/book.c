@@ -3,6 +3,7 @@
  * @brief Puts the parts of a book together: material, decoration, lettering, picture, light and wear.
  */
 #include "bindings.h"
+#include <float.h>
 #include <math.h>
 #include <string.h>
 
@@ -11,10 +12,9 @@
 /** Room between the lettering of a button and its ends, and between two buttons. */
 #define BUTTON_PADDING 18.0F
 #define BUTTON_GAP 8.0F
-/** Size of the note behind the title, its distance from the title and the least room it needs. */
+/** Size of the note behind the title and its distance from the title. */
 #define NOTE_SIZE 14.5F
 #define NOTE_GAP 16.0F
-#define NOTE_ROOM 48.0F
 /** Longest note in bytes. */
 #define NOTE_BYTES 200
 /** Size of the title of a live book. */
@@ -52,8 +52,8 @@ typedef struct {
     lettering title, note;
     char text[NOTE_BYTES]; /**< The note, empty where it has no room. */
     float top, around;     /**< Upper end of everything, and the margin of the label. */
-    float room, rest;      /**< Greatest length of the title and of the note. */
-    float title_length, length;
+    float room;            /**< Greatest length of the title. */
+    float title_length, note_length, length;
 } title_plan;
 
 /** Measures the lettering of a spine. Returns false where nothing fits. */
@@ -61,23 +61,32 @@ static bool plan_title(title_plan *p, const design *d, float width, float height
     const float size = fminf(d->info->live ? LIVE_SIZE : d->size, 0.66F * width);
     p->around = d->binding == TITLE_PLATE ? d->q[3] : d->binding == MARBLED ? 10.0F : d->binding == THREAD_SEWN ? 9.0F : 0.0F;
     p->top = title_top(d, height);
-    p->room = height - width - 16.0F - p->top - book_foot_height(d) - d->info->controls - 2.0F * p->around;
+    p->room = height - width - 16.0F - p->top - book_foot_height(d) - d->info->controls - d->info->reserve - 2.0F * p->around;
     p->title = (lettering){book_asset_font(d->face), size, d->spacing};
     if (p->room < size || d->title[0] == '\0') {
         return false;
     }
     p->title_length = book_text_line_width(&p->title, d->title, p->room);
-    p->rest = p->room - p->title_length - NOTE_GAP;
     p->note = (lettering){book_asset_font(d->binding == LEATHER ? d->face : BOOK_ASSET_TEXT), fminf(NOTE_SIZE, size), 0.0F};
     p->text[0] = '\0';
-    if (d->info->note != NULL && p->rest >= NOTE_ROOM) {
+    p->length = p->title_length;
+    if (d->info->note != NULL) {
         book_text_clean(p->note.face, d->info->note, p->text, sizeof p->text);
     }
-    p->length = p->text[0] != '\0' ? p->title_length + NOTE_GAP + book_text_line_width(&p->note, p->text, p->rest) : p->title_length;
+    if (p->text[0] != '\0') {
+        // Half a note could say something wrong, such as a time without its minutes.
+        p->note_length = book_text_line_width(&p->note, p->text, FLT_MAX);
+        const float whole = p->title_length + NOTE_GAP + p->note_length;
+        if (whole <= p->room + d->info->reserve) {
+            p->length = whole;
+        } else {
+            p->text[0] = '\0';
+        }
+    }
     return true;
 }
 
-/** Title and note along the spine with their label. What is too long ends in an ellipsis, a note without room is left out. */
+/** Title and note along the spine with their label. A title that is too long ends in an ellipsis, a note without room is left out. */
 static void spine_title(target *t, const design *d) {
     title_plan p;
     if (!plan_title(&p, d, t->w, t->h)) {
@@ -105,7 +114,7 @@ static void spine_title(target *t, const design *d) {
     book_text_line(t, &p.title, size, d->title, p.room, x, y);
     book_pour(t, ink);
     if (p.text[0] != '\0') {
-        book_text_line(t, &p.note, size, p.text, p.rest, x + p.title_length + NOTE_GAP, y);
+        book_text_line(t, &p.note, size, p.text, p.note_length, x + p.title_length + NOTE_GAP, y);
         book_pour(t, book_faded(ink, d->info->strong_note ? 1.0F : 0.82F));
     }
     plutovg_canvas_restore(t->canvas);
@@ -117,7 +126,7 @@ float book_spine_title_end(const book_info *book, float width, float height) {
     }
     const design d = prepare(book);
     title_plan p;
-    return plan_title(&p, &d, width, height) ? p.top + p.length + 2.0F * p.around : 0.0F;
+    return plan_title(&p, &d, width, height) ? p.top + p.title_length + 2.0F * p.around : 0.0F;
 }
 
 /** Side length of the medallion on a leather spine. */

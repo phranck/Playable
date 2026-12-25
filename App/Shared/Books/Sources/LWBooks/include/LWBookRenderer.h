@@ -35,6 +35,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, getter=isStrongNote) BOOL strongNote;
 /// Height above the image of the spine that stays free for the controls of the host, in points.
 @property (nonatomic) CGFloat controlsHeight;
+/// Height above the controls that the title leaves free as well, in points. The note may stand there.
+@property (nonatomic) CGFloat titleReserve;
 /// Cover of the podcast. Without one its place shows the color of the book.
 @property (nonatomic, nullable) CGImageRef cover;
 /// Distance from the lower edge of the spine to the upper edge of its image. Live controls stand above it.
@@ -85,8 +87,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param book The book.
 /// @param size Size in points.
 /// @param scale Pixels per point.
-/// @param completion Receives a `CGImageRef` on the main thread, or `nil` for an impossible size, and how far down its lettering
-/// reaches in points, `0` without any.
+/// @param completion Receives a `CGImageRef` on the main thread, or `nil` for an impossible size, and how far down its title
+/// reaches in points, `0` without any. The note stands below that.
 - (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id _Nullable image, CGFloat titleEnd))completion;
 
 /// Paints a front with its description and buttons.

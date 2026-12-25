@@ -60,7 +60,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic) LWShelfPage shownPage;
 /// Counts the motions, so the end of a replaced one changes nothing.
 @property (nonatomic) NSUInteger motion;
-@property (nonatomic) BOOL isGliding;
+@property (nonatomic, readwrite) BOOL isGliding;
 /// Whether the pictures for the next arrangement are still being painted, so nothing stands where it belongs yet.
 @property (nonatomic) BOOL isPreparing;
 /// Every spine on screen by the ID of its podcast, also those that are about to be covered.
@@ -198,6 +198,20 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self arrangeAnimated:YES];
 }
 
+- (void)takeFocusOfPlayer {
+    let owner = self.window.firstResponder;
+    if (![owner isKindOfClass:NSView.class] || !self.player || ![(NSView *)owner isDescendantOf:self.player]) return;
+    [self giveFocusTo:self.mainElement];
+}
+
+/// The heading of whatever is open, or else its spine, or else the first one.
+- (NSView *)mainElement {
+    let page = self.state.openPage;
+    let heading = page == LWShelfPageNone ? nil : self.pages[page - 1].heading;
+    let open = self.openSpineIndex;
+    return heading ?: (open == NSNotFound ? self.spines.firstObject : self.spines[open]);
+}
+
 /// The menu bar reaches the player from everywhere in the window.
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
     return [self.player respondsToSelector:action] ? self.player : [super supplementalTargetForAction:action sender:sender];
@@ -235,6 +249,20 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     return YES;
 }
 
+- (NSView *)topmostLevel {
+    let isPlayer = [self.player conformsToProtocol:@protocol(LWShelfLevels)] && ((NSView<LWShelfLevels> *)self.player).isOpen;
+    if (isPlayer) return self.player;
+    let open = self.openSpineIndex;
+    if (open != NSNotFound) return self.spines[open];
+    // What was opened a moment ago may not have its place yet.
+    return self.state.openPage != LWShelfPageNone || self.state.openBook ? self : nil;
+}
+
+- (BOOL)goBack {
+    let level = self.topmostLevel;
+    return level && level == self.player ? [(NSView<LWShelfLevels> *)level closeOneLevel] : [self closeOneLevel];
+}
+
 - (BOOL)offersPage:(LWShelfPage)page { return self.providers[@(page)] != nil; }
 
 /// Says who went live since the last look. Without the server nobody knows, so what was known before stays.
@@ -242,14 +270,23 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (self.source.supply != LWShelfSupplyReady) return;
 
     let onAir = [NSMutableSet<NSString *> new];
+    let names = [NSMutableArray<NSString *> new];
     for (LWShelfPodcast *podcast in self.source.podcasts) {
         if (podcast.broadcast != LWShelfBroadcastLive) continue;
         [onAir addObject:podcast.identifier];
         let isFollowed = podcast.isSubscribed || podcast.isPinned;
         if (!isFollowed || !self.onAir || [self.onAir containsObject:podcast.identifier] || !self.isWatched) continue;
-        LWShelfAnnounce([NSString stringWithFormat:NSLocalizedString(@"%@ is live now.", @"VoiceOver announcement of the shelf"), podcast.name], self);
+        [names addObject:podcast.name];
     }
     self.onAir = onAir;
+    if (!names.count) return;
+
+    // One after the other, each announcement would cut off the one before.
+    let list = NSListFormatter.new;
+    list.locale = [NSLocale localeWithLocaleIdentifier:NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en"];
+    NSString *format = names.count == 1 ? NSLocalizedString(@"%@ is live now.", @"VoiceOver announcement of the shelf")
+                                        : NSLocalizedString(@"%@ are live now.", @"VoiceOver announcement of the shelf");
+    LWShelfAnnounce([NSString stringWithFormat:format, [list stringFromItems:names]], self);
 }
 
 - (void)sourceDidChange {
@@ -914,6 +951,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     let owner = self.window.firstResponder;
     if ([owner isKindOfClass:NSView.class] && (![(NSView *)owner isDescendantOf:self] || (self.player && [(NSView *)owner isDescendantOf:self.player]))) return;
+    [self giveFocusTo:view];
+}
+
+- (void)giveFocusTo:(NSView *)view {
+    if (!view) return;
     [self.window makeFirstResponder:view];
     NSAccessibilityPostNotificationWithUserInfo(view, NSAccessibilityFocusedUIElementChangedNotification, nil);
     NSAccessibilityPostNotificationWithUserInfo(self.window, NSAccessibilityLayoutChangedNotification, @{NSAccessibilityUIElementsKey: @[view]});

@@ -236,6 +236,52 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     }
 }
 
+- (CGFloat)titleEndOf:(LWBook *)book size:(CGSize)size {
+    __block CGFloat end = 0;
+    XCTestExpectation *painted = [self expectationWithDescription:@"painted"];
+    [LWBookRenderer.sharedRenderer paintSpineOfBook:book size:size scale:2 completion:^(__unused id image, CGFloat titleEnd) {
+        end = titleEnd;
+        [painted fulfill];
+    }];
+    [self waitForExpectations:@[painted] timeout:20];
+    return end;
+}
+
+- (void)testOnlyTheTitleLeavesTheReserveFree {
+    const CGSize wide = {134, 887};
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *brief = Book(binding), *endless = Book(binding);
+        brief.titleReserve = endless.titleReserve = 60;
+        brief.title = @"K";
+        endless.title = [@"K" stringByPaddingToLength:300 withString:@"unst der Unvernunft " startingAtIndex:0];
+        const CGFloat bottom = 887 - [endless spineFootForWidth:134];
+        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 60, 887), @"binding %d", binding);
+        XCTAssertLessThanOrEqual([self titleEndOf:endless size:wide], bottom - 60, @"binding %d", binding);
+    }
+}
+
+- (void)testANoteIsWholeOrMissing {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *bare = Book(binding), *noted = Book(binding);
+        noted.note = @"Live seit 1 Std. 12 Min.";
+        const CGFloat titleEnd = [self titleEndOf:bare size:CGSizeMake(134, 900)];
+        XCTAssertEqual([self titleEndOf:noted size:CGSizeMake(134, 900)], titleEnd, @"binding %d", binding);
+        id whole = [self spineOf:noted size:CGSizeMake(134, 900)], none = [self spineOf:bare size:CGSizeMake(134, 900)];
+        BOOL wasWhole = NO, wasMissing = NO;
+        for (CGFloat controls = 0; controls < 700; controls += 20) {
+            noted.controlsHeight = bare.controlsHeight = controls;
+            // The title itself has to fit, or it would differ too.
+            if ([self titleEndOf:bare size:CGSizeMake(134, 900)] != titleEnd) break;
+            NSData *seen = Pixels([self spineOf:noted size:CGSizeMake(134, 900)]);
+            const BOOL isWhole = [seen isEqualToData:Pixels(whole)], isMissing = [seen isEqualToData:Pixels(none)];
+            XCTAssertTrue(isWhole || isMissing, @"binding %d, controls %g", binding, controls);
+            wasWhole |= isWhole;
+            wasMissing |= isMissing;
+        }
+        XCTAssertTrue(wasWhole && wasMissing, @"binding %d", binding);
+    }
+}
+
 - (void)testTheButtonsTakeTheColorsOfWhatTheyStandOn {
     XCTAssertEqual([Book(8) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0xFFFFFF);
     XCTAssertEqual([Book(6) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x2B2118);
@@ -363,7 +409,7 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
 }
 
 /// Books with and without a title differ only as far down as the title reaches.
-- (void)testTheEndOfTheLetteringIsWhereItsInkEnds {
+- (void)testTheEndOfTheTitleIsWhereItsInkEnds {
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) for (NSNumber *live in @[@NO, @YES]) {
         // This one also paints the first letter on its ground.
         if (binding == 13) {
@@ -371,7 +417,6 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
         }
         LWBook *named = Book(binding), *empty = Book(binding);
         named.live = empty.live = live.boolValue;
-        named.note = @"Live seit 34 Min.";
         empty.title = @"";
         __block CGFloat end = -1, none = -1;
         __block id with = nil, without = nil;

@@ -101,6 +101,8 @@ void LWShelfAnnounce(NSString *text, NSView *view) {
 }
 
 - (void)sendEvent:(NSEvent *)event {
+    let isPress = event.type == NSEventTypeLeftMouseDown || event.type == NSEventTypeRightMouseDown || event.type == NSEventTypeOtherMouseDown;
+    if (isPress && self.mouseWasPressed) self.mouseWasPressed();
     if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
     else if (event.type == NSEventTypeKeyDown && [self movesFocus:event]) self.keyboardInUse = YES;
     else if (event.type == NSEventTypeFlagsChanged && self.modifiersDidChange) self.modifiersDidChange(event);

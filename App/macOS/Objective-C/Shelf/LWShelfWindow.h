@@ -47,6 +47,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Told of every change of the modifier keys, and with `nil` of everything that ends holding them.
 @property (nonatomic, copy, nullable) void (^modifiersDidChange)(NSEvent *_Nullable event);
 
+/// Told of every press of a button of the mouse, before anything gets it.
+@property (nonatomic, copy, nullable) dispatch_block_t mouseWasPressed;
+
 @end
 
 /// Lets VoiceOver say something about a view. Outside of a shelf window nothing is said.

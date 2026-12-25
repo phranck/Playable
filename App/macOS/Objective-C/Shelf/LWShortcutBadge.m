@@ -11,12 +11,12 @@
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 
-static const CGFloat kHeight = 22, kPadding = 6, kRadius = 7;
+static const CGFloat kHeight = 22, kPadding = 6, kRadius = 8;
 static const CGSize kUprightSize = {22, 36};
 /// The distance between the middles of two keys that stand one above the other.
-static const CGFloat kKeyStep = 14;
+static const CGFloat kKeyStep = 15;
 static const CGFloat kLongest = 120;
-static const NSTimeInterval kAppearTime = 0.25, kVanishTime = 0.15;
+static const NSTimeInterval kAppearTime = 0.25, kFadeTime = 0.15;
 static const CGFloat kStart = 0.5;
 
 @implementation LWShortcutSpot
@@ -32,9 +32,11 @@ static const CGFloat kStart = 0.5;
 
 @end
 
-@implementation LWShortcutBadge
+@implementation LWShortcutBadge {
+    BOOL _needsContrast;
+}
 
-+ (NSFont *)font { return [NSFont systemFontOfSize:12 weight:LWShelfStrongWeight]; }
++ (NSFont *)font { return [NSFont systemFontOfSize:13.5 weight:LWShelfStrongWeight]; }
 
 + (CGSize)sizeForShortcut:(LWShortcut *)shortcut upright:(BOOL)isUpright {
     if (isUpright) return kUprightSize;
@@ -42,22 +44,30 @@ static const CGFloat kStart = 0.5;
 }
 
 - (void)showSpot:(LWShortcutSpot *)spot scale:(CGFloat)scale contrast:(BOOL)needsContrast {
+    if (self.sublayers.count && scale == self.contentsScale && needsContrast == _needsContrast) {
+        if (!CGRectEqualToRect(self.frame, spot.frame)) LWShelfAtOnce(^{ self.position = CGPointMake(CGRectGetMidX(spot.frame), CGRectGetMidY(spot.frame)); });
+        return;
+    }
+    _needsContrast = needsContrast;
     let text = spot.shortcut.text;
     let keys = spot.isUpright ? @[[text substringToIndex:1], [text substringFromIndex:1]] : @[text];
     LWShelfAtOnce(^{
-        self.opacity = 0;
-        self.frame = spot.frame;
+        self.contentsScale = scale;
+        self.bounds = (CGRect) {CGPointZero, spot.frame.size};
+        self.position = CGPointMake(CGRectGetMidX(spot.frame), CGRectGetMidY(spot.frame));
         self.cornerRadius = kRadius;
         self.backgroundColor = NSColor.whiteColor.CGColor;
         self.borderWidth = needsContrast ? 1 : 0.5;
         self.borderColor = [NSColor colorWithWhite:0 alpha:needsContrast ? 1 : 0.18].CGColor;
         self.shadowOpacity = 0.3F;
-        self.shadowRadius = 3;
-        self.shadowOffset = CGSizeMake(0, 1);
+        // The blur of 10 in the blueprint is the whole soft edge, the radius of a layer half of it.
+        self.shadowRadius = 5;
+        self.shadowOffset = CGSizeMake(0, 3);
         let path = CGPathCreateWithRoundedRect(self.bounds, kRadius, kRadius, NULL);
         self.shadowPath = path;
         CGPathRelease(path);
 
+        for (CALayer *key in [self.sublayers copy]) [key removeFromSuperlayer];
         let size = self.bounds.size;
         for (NSUInteger i = 0; i < keys.count; i++) {
             id picture = [LWShelfPictures lineWithText:keys[i] font:LWShortcutBadge.font tracking:0 color:[NSColor colorWithShelfValue:0x15181c]
@@ -74,7 +84,8 @@ static const CGFloat kStart = 0.5;
 }
 
 - (void)appearGrowing:(BOOL)grows {
-    LWShelfFade(self, 1, kVanishTime, 0);
+    LWShelfAtOnce(^{ self.opacity = 0; });
+    LWShelfFade(self, 1, kFadeTime, 0);
     if (!grows) return;
 
     let grow = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
@@ -83,11 +94,6 @@ static const CGFloat kStart = 0.5;
     // It swings a little beyond its size.
     grow.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.2F :1.4F :0.4F :1];
     [self addAnimation:grow forKey:@"grow"];
-}
-
-- (void)vanish {
-    LWShelfFade(self, 0, kVanishTime, 0);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kVanishTime * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self removeFromSuperlayer]; });
 }
 
 @end

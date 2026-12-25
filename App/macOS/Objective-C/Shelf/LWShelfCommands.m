@@ -35,9 +35,9 @@
     _overlay = [[LWShortcutOverlay alloc] initWithLayer:self.shelf.badges spots:^{ @strongify(self); return self ? [self badgeSpots] : @[]; }];
     window.modifiersDidChange = ^(NSEvent *event) {
         @strongify(self);
-        self.shelf.badges.contentsScale = self.window.backingScaleFactor;
         [self.overlay modifiersDidChange:event];
     };
+    window.mouseWasPressed = ^{ @strongify(self); [self.overlay keyWasPressed]; };
     return self;
 }
 
@@ -75,6 +75,8 @@
 // MARK: - Badges
 
 - (NSArray<LWShortcutSpot *> *)badgeSpots {
+    // The window may have come to another display since the last time.
+    self.shelf.badges.contentsScale = self.window.backingScaleFactor;
     let place = self.place;
     let useful = [NSMutableArray<LWShortcut *> new];
     for (LWShortcut *shortcut in LWShortcutMap.shelfMap.shortcuts) {
@@ -128,7 +130,7 @@
         case LWShortcutCommandNextSection: return sections != nil;
         case LWShortcutCommandTogglePlayer: return self.player.superview != nil;
         case LWShortcutCommandToggleSound: return self.player.canToggleSound;
-        case LWShortcutCommandGoBack: return self.player.isOpen || shelf.state.openPage != LWShelfPageNone || shelf.state.openBook;
+        case LWShortcutCommandGoBack: return shelf.topmostLevel != nil;
     }
 }
 
@@ -155,7 +157,7 @@
         case LWShortcutCommandNextSection: if (sections.openIndex + 1 < sections.spines.count) [sections openSectionAtIndex:sections.openIndex + 1]; break;
         case LWShortcutCommandTogglePlayer: [self.player togglePlayerSize:nil]; break;
         case LWShortcutCommandToggleSound: [self.player togglePlayerSound:nil]; break;
-        case LWShortcutCommandGoBack: if (![self.player closeOneLevel]) [shelf closeOneLevel]; break;
+        case LWShortcutCommandGoBack: [shelf goBack]; break;
     }
 }
 
