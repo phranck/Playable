@@ -653,7 +653,7 @@
     let player = LWQuietPlayer.new;
     player.library = self.library;
     let source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:player library:self.library defaults:self.defaults];
-    [self settle];
+    [self runQueuedWork];
     LWShelfPodcast *podcast = nil;
     for (LWShelfPodcast *known in source.podcasts) if ([known.name isEqualToString:@"Nachtlicht"]) podcast = known;
     let book = [[LWBookEpisodes alloc] initWithPodcast:podcast source:source];
