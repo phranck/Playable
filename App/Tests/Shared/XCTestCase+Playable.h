@@ -29,6 +29,13 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (NSTimeInterval)timeLimit:(NSTimeInterval)seconds;
 
+/**
+ Runs what is queued for the main thread, and what that queues in turn, however slow this Mac is.
+
+ It takes at least 20 milliseconds, so that a test can also tell that something did not happen.
+ */
+- (void)runQueuedWork;
+
 #if TARGET_OS_OSX
 /// Answers for the Reduce Motion setting of this Mac until the test ends.
 - (void)reduceMotion:(BOOL)reduced;
