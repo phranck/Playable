@@ -13,7 +13,6 @@
 static const CGFloat kSpineRadius = 3;
 static const CGFloat kRailWidth = 20;
 static const CGFloat kHoleDistance = 50;
-static const CGFloat kFloorHeight = 7;
 static const CGFloat kFloorShadow = 3;
 static const NSInteger kGrainEdge = 160;
 /// How dark or light the strongest grain is, from 0 to 1.
@@ -154,8 +153,12 @@ static void PaintEnds(CGFloat width, CGFloat height) {
     });
 }
 
++ (CGRect)frameOfFloorBelow:(CGFloat)bottom width:(CGFloat)width {
+    return CGRectMake(0, bottom - kFloorShadow, width, kFloorShadow + LWShelfFloorHeight);
+}
+
 + (id)floorWithScale:(CGFloat)scale {
-    return Painted(CGSizeMake(4, kFloorShadow + kFloorHeight), scale, ^{
+    return Painted(CGSizeMake(4, kFloorShadow + LWShelfFloorHeight), scale, ^{
         Fade(0, 0, 0.27, CGRectMake(0, 0, 4, kFloorShadow), 90);
         Fill(NSColor.shelfFloorColor, CGRectMake(0, kFloorShadow, 4, 5));
         let edge = [[NSGradient alloc] initWithStartingColor:NSColor.shelfFloorColor endingColor:NSColor.shelfFloorEdgeColor];

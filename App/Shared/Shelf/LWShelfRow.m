@@ -19,9 +19,9 @@ static const CGFloat kSeenNeighbor = 34;
 static const double kLeastLean = 0.9, kOwnLean = 0.8;
 
 /// How far a book of this size leans. Only beyond its balance it rests on its neighbor.
-static CGFloat Lean(NSString *identifier, CGFloat width, CGFloat height) {
+static CGFloat Lean(NSString *bookID, CGFloat width, CGFloat height) {
     uint32_t hash = 2166136261U;
-    for (const char *c = identifier.UTF8String; c && *c; c++) hash = (hash ^ (uint8_t)*c) * 16777619U;
+    for (const char *c = bookID.UTF8String; c && *c; c++) hash = (hash ^ (uint8_t)*c) * 16777619U;
     let own = (hash ^ hash >> 15) % 1000 / 1000.0;
     return atan(width / height) + (kLeastLean + kOwnLean * own) * M_PI / 180;
 }
@@ -30,9 +30,10 @@ static CGFloat Lean(NSString *identifier, CGFloat width, CGFloat height) {
     NSArray<NSNumber *> *_widths, *_lefts, *_angles;
 }
 
-+ (CGFloat)widthOfBook:(NSString *)identifier { return book_width(identifier.UTF8String); }
++ (CGFloat)widthOfBook:(NSString *)bookID { return book_width(bookID.UTF8String); }
 
 - (instancetype)initWithBooks:(NSArray<NSString *> *)books
+                      bookIDs:(NSArray<NSString *> *)bookIDs
                       upright:(NSSet<NSString *> *)upright
                         sides:(NSDictionary<NSString *, NSNumber *> *)sides
                          size:(CGSize)size {
@@ -43,8 +44,8 @@ static CGFloat Lean(NSString *identifier, CGFloat width, CGFloat height) {
     let widths = [NSMutableArray<NSNumber *> arrayWithCapacity:books.count];
     let angles = [NSMutableArray<NSNumber *> arrayWithCapacity:books.count];
     var free = size.width;
-    for (NSString *book in books) {
-        let width = [LWShelfRow widthOfBook:book];
+    for (NSString *bookID in bookIDs) {
+        let width = [LWShelfRow widthOfBook:bookID];
         free -= width;
         [widths addObject:@(width)];
         [angles addObject:@0];
@@ -59,7 +60,7 @@ static CGFloat Lean(NSString *identifier, CGFloat width, CGFloat height) {
         let isLeft = side.integerValue == LWShelfSideLeft;
         if ((isLeft ? left : books.count - left) < 2) continue;
         let index = isLeft ? left - 1 : left;
-        let lean = Lean(books[index], widths[index].doubleValue, size.height);
+        let lean = Lean(bookIDs[index], widths[index].doubleValue, size.height);
         let reach = size.height * sin(lean);
         if (reach > room) continue;
         room -= reach;

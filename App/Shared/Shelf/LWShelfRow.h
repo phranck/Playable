@@ -19,7 +19,7 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
 /**
  The places of all books at rest, without any view.
 
- Every book keeps the width that belongs to its ID. Up to three books stand at the left. More of them stand in two
+ A book is found by the ID of its podcast, but its width and its lean follow from the ID its look is computed from. Up to three books stand at the left. More of them stand in two
  groups with all free room between them, and the innermost book of each group leans against its neighbor. Books that
  need more room than there is stand close together and overflow at the right.
 
@@ -31,15 +31,16 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
 /**
  The width of a book, the same in every row and in every state.
 
- @param identifier The permanent ID of the podcast.
+ @param bookID The ID the look of the book is computed from, `bookID` of its podcast.
  @return Whole points.
  */
-+ (CGFloat)widthOfBook:(NSString *)identifier;
++ (CGFloat)widthOfBook:(NSString *)bookID;
 
 /**
  Computes all places.
 
- @param books   The permanent IDs from left to right, each once.
+ @param books   The permanent IDs of the podcasts from left to right, each once.
+ @param bookIDs The IDs their books are computed from, in the same order and as many. Two podcasts may share one.
  @param upright The books that must not lean, such as one on air or one that is about to be pulled out. All places
                 stay as if they leaned.
  @param sides   The groups of an earlier row, each an `LWShelfSide`. Books keep theirs as long as the right group
@@ -48,6 +49,7 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
  @return The row.
  */
 - (instancetype)initWithBooks:(NSArray<NSString *> *)books
+                      bookIDs:(NSArray<NSString *> *)bookIDs
                       upright:(NSSet<NSString *> *)upright
                         sides:(NSDictionary<NSString *, NSNumber *> *)sides
                          size:(CGSize)size NS_DESIGNATED_INITIALIZER;
@@ -55,7 +57,7 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
 /// Not available, because there is no place without room.
 - (instancetype)init NS_UNAVAILABLE;
 
-/// The permanent IDs from left to right.
+/// The permanent IDs of the podcasts from left to right.
 @property (nonatomic, copy, readonly) NSArray<NSString *> *books;
 
 /// The group of every book, each an `LWShelfSide`, for the next row.

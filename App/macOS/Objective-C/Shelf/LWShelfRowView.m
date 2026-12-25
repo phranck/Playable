@@ -15,8 +15,6 @@ static const double kMoments = 120;
 static const CGFloat kEdgeWidth = 30, kEdgeStrength = 0.68, kEdgeWay = 24;
 /// The shadow of the rail on the wall.
 static const CGFloat kRailShadowWidth = 14, kRailShadowStrength = 0.4;
-/// The floor together with the shadow above it, in points.
-static const CGFloat kFloorHeight = 7, kFloorShadow = 3;
 static const NSTimeInterval kShadeFade = 0.3, kAppearanceTime = 0.5;
 /// How far one notch of a mouse wheel scrolls, in points.
 static const CGFloat kWheelStep = 40;
@@ -119,10 +117,13 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
                 books:(CGRect)books
               showing:(NSString *)shown
              animated:(BOOL)isAnimated {
-    let order = [NSMutableArray<NSString *> arrayWithCapacity:spines.count];
-    for (LWBookSpineView *spine in spines) [order addObject:spine.podcast.identifier];
+    let order = [NSMutableArray<NSString *> arrayWithCapacity:spines.count], bookIDs = [NSMutableArray<NSString *> arrayWithCapacity:spines.count];
+    for (LWBookSpineView *spine in spines) {
+        [order addObject:spine.podcast.identifier];
+        [bookIDs addObject:spine.podcast.bookID];
+    }
     let now = self.now;
-    let row = [[LWShelfRow alloc] initWithBooks:order upright:upright sides:_motion.row.sides ?: @{} size:books.size];
+    let row = [[LWShelfRow alloc] initWithBooks:order bookIDs:bookIDs upright:upright sides:_motion.row.sides ?: @{} size:books.size];
     let seen = LWShelfSeenX(_edgeBefore), seenBehind = LWShelfSeenX(_edgeBehind), seenShadow = LWShelfSeenX(_railShadow);
     let isNew = shown && ![shown isEqualToString:_shown];
 
@@ -134,11 +135,8 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     [self forgetWhatWasDropped];
 
     LWShelfAtOnce(^{
-        NSView *before = nil;
-        for (NSUInteger i = 0; i < spines.count; i++) {
-            [self standSpine:spines[i] behind:before atIndex:i animated:isAnimated];
-            before = spines[i];
-        }
+        for (NSUInteger i = 0; i < spines.count; i++) [self standSpine:spines[i] atIndex:i animated:isAnimated];
+        [self orderSpines:spines];
         for (NSString *identifier in self->_stands) {
             if ([order containsObject:identifier]) continue;
             let gone = self->_stands[identifier];
@@ -157,7 +155,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
         [self glide:self->_edgeBehind from:seenBehind animated:isAnimated];
         [self glide:self->_railShadow from:seenShadow animated:isAnimated];
         // As wide as anything the row can be scrolled or glide to.
-        self->_floor.frame = CGRectMake(0, bottom - kFloorShadow, 3 * NSWidth(self.bounds) + row.overflow, kFloorHeight + kFloorShadow);
+        self->_floor.frame = [LWShelfPictures frameOfFloorBelow:bottom width:3 * NSWidth(self.bounds) + row.overflow];
 
         let index = isNew ? [order indexOfObject:shown] : NSNotFound;
         let scroll = MIN(self.scroll, row.overflow);
@@ -184,7 +182,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     }
 }
 
-- (void)standSpine:(LWBookSpineView *)spine behind:(nullable NSView *)before atIndex:(NSUInteger)index animated:(BOOL)isAnimated {
+- (void)standSpine:(LWBookSpineView *)spine atIndex:(NSUInteger)index animated:(BOOL)isAnimated {
     let identifier = spine.podcast.identifier;
     var stand = _stands[identifier];
     if (!stand) {
@@ -207,16 +205,36 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
         spine.raise = ^(BOOL isRaised) { @strongify(self, stand); if (stand) [self raise:stand by:isRaised]; };
         spine.didFocus = ^{ @strongify(self); [self showBook:identifier animated:!self.prefersNoMotion]; };
     }
-    // The order of the views is the order for VoiceOver, for the tabulator key and for clicks.
-    if (spine.superview != _content) [_content addSubview:spine positioned:before ? NSWindowAbove : NSWindowBelow relativeTo:before];
+    if (spine.superview != _content) [_content addSubview:spine];
     spine.leaving = NO;
     stand.arrives &= isAnimated;
     stand.level = stand.arrives ? kLevelArriving : (spine.isForward ? kLevelForward : 0) + (CGFloat)index;
     if (spine.layer.zPosition < kLevelRaised) spine.layer.zPosition = stand.level;
 
-    let size = CGSizeMake([LWShelfRow widthOfBook:identifier], _height);
+    let size = CGSizeMake([_motion.row widthOfBookAtIndex:index], _height);
     stand.shade.bounds = (CGRect) {CGPointZero, size};
     stand.shade.sublayers.firstObject.frame = [LWShelfPictures frameOfShadowOfBook:size];
+}
+
+static NSComparisonResult ComparePlaces(NSView *a, NSView *b, void *places) {
+    let order = (__bridge NSMapTable<NSView *, NSNumber *> *)places;
+    // One that left has no place any more and comes first.
+    return [[order objectForKey:a] ?: @-1 compare:[order objectForKey:b] ?: @-1];
+}
+
+/// The order of the views is the order for VoiceOver, for the tabulator key and for clicks. Sorting takes no view out, so the focus stays.
+- (void)orderSpines:(NSArray<LWBookSpineView *> *)spines {
+    let places = [NSMapTable<NSView *, NSNumber *> strongToStrongObjectsMapTable];
+    for (NSUInteger i = 0; i < spines.count; i++) [places setObject:@(i) forKey:spines[i]];
+    var last = -1;
+    var isOrdered = YES;
+    for (NSView *view in _content.subviews) {
+        let place = [places objectForKey:view];
+        if (!place) continue;
+        isOrdered &= place.intValue > last;
+        last = place.intValue;
+    }
+    if (!isOrdered) [_content sortSubviewsUsingFunction:ComparePlaces context:(__bridge void *)places];
 }
 
 /// A new book lies below all others until the row is at rest, and then above its left neighbor like every other one.
@@ -390,21 +408,28 @@ static CGPoint Corner(LWShelfPose pose, CGFloat height) {
     if (self.didScroll) self.didScroll(isAnimated);
 }
 
-/// A trackpad scrolls sideways, and so does a wheel that only knows up and down.
+/// A trackpad scrolls sideways, and so does a wheel, whichever way it turns. A wheel tells of notches and not of points.
 - (void)scrollWheel:(NSEvent *)event {
-    let isWheel = !event.hasPreciseScrollingDeltas && event.scrollingDeltaX == 0;
-    let way = isWheel ? event.scrollingDeltaY * kWheelStep : event.scrollingDeltaX;
-    let scale = self.window.backingScaleFactor ?: 1;
-    let scroll = round(MAX(0, MIN(self.overflow, self.scroll - way)) * scale) / scale;
     if (self.overflow <= 0) {
         [super scrollWheel:event];
         return;
     }
+    let isWheel = !event.hasPreciseScrollingDeltas;
+    let way = isWheel ? (event.scrollingDeltaX ?: event.scrollingDeltaY) * kWheelStep : event.scrollingDeltaX;
+    // The end of a gesture brings no way, and a glide goes on.
+    if (way == 0) return;
+
+    // A glide ends where it is seen, and the row is scrolled on from there.
+    let wanted = (LWShelfMoves(_content.layer) ? -LWShelfSeenX(_content.layer) : self.scroll) - way;
+    let scale = self.window.backingScaleFactor ?: 1;
+    let scroll = round(MAX(0, MIN(self.overflow, wanted)) * scale) / scale;
     if (scroll == self.scroll) return;
 
-    [self scrollTo:scroll animated:NO];
+    // A row that became shorter may still be seen beyond its end, and from there it has to glide.
+    let glides = LWShelfMoves(_content.layer) && fabs(wanted - scroll) > fabs(way);
+    [self scrollTo:scroll animated:glides];
     [self refreshPointer];
-    if (self.didScroll) self.didScroll(NO);
+    if (self.didScroll) self.didScroll(glides);
 }
 
 /// The books moved below a pointer that may have rested.
