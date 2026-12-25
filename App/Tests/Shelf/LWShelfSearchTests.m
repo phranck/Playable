@@ -64,6 +64,27 @@ static NSArray<NSString *> *Found(NSString *text) {
     XCTAssertEqualObjects(Found(@"Fahrrad"), @[]);
 }
 
+- (void)testAndCanBeWrittenInEveryWay {
+    let search = [[LWShelfSearch alloc] initWithPodcasts:@[By(@"", @"Fest & Flauschig"), By(@"", @"Kaffee und Kuchen"), By(@"", @"Rock and Roll"), By(@"", @"Undine")]];
+    NSArray<NSString *> *(^found)(NSString *) = ^(NSString *text) { return [[search podcastsMatching:text] valueForKey:@"name"]; };
+    for (NSString *text in @[@"fest & flauschig", @"fest und flauschig", @"fest and flauschig", @"fest&flauschig", @"fest un", @"fest an"]) {
+        XCTAssertEqualObjects(found(text), (@[@"Fest & Flauschig"]), @"%@", text);
+    }
+    for (NSString *text in @[@"kaffee & kuchen", @"kaffee and kuchen"]) XCTAssertEqualObjects(found(text), (@[@"Kaffee und Kuchen"]), @"%@", text);
+    for (NSString *text in @[@"rock & roll", @"rock und roll"]) XCTAssertEqualObjects(found(text), (@[@"Rock and Roll"]), @"%@", text);
+    XCTAssertEqualObjects(found(@"undi"), (@[@"Undine"]));
+}
+
+- (void)testOnlyTheBeginningOfALongTextCounts {
+    let pasted = [@"freak " stringByPaddingToLength:LWShelfSearchLimit + 50 withString:@"show " startingAtIndex:0];
+    XCTAssertEqual([LWShelfSearch searchableText:pasted].length, LWShelfSearchLimit);
+    XCTAssertEqualObjects([LWShelfSearch searchableText:@"freak"], @"freak");
+    XCTAssertEqualObjects(Found([pasted stringByAppendingString:@"wrint"]), (@[@"Freak Show"]));
+    // Nothing is cut in the middle of a character.
+    let flags = [@"" stringByPaddingToLength:LWShelfSearchLimit - 1 withString:@"a" startingAtIndex:0];
+    XCTAssertEqualObjects([LWShelfSearch searchableText:[flags stringByAppendingString:@"🇩🇪"]], flags);
+}
+
 - (void)testEqualHitsStartWithTheMostFollowed {
     let small = By(@"", @"Technik A"), big = By(@"", @"Technik B");
     big.followers = 10;
@@ -81,6 +102,14 @@ static NSArray<NSString *> *Found(NSString *text) {
     let start = CFAbsoluteTimeGetCurrent();
     XCTAssertEqual([search podcastsMatching:@"convresation"].count, 3000);
     XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - start, 0.08);
+
+    // Neither a pasted page nor a worst case of different words that nearly fit may hold up the app.
+    for (NSString *part in @[@"convresation ", @"conversation ", @"convresation nubmer eveinng somebdoy converstaion numbre evneing sombeody "]) {
+        let text = [@"" stringByPaddingToLength:100000 withString:part startingAtIndex:0];
+        let begin = CFAbsoluteTimeGetCurrent();
+        XCTAssertEqual([search podcastsMatching:text].count, 3000, @"%@", part);
+        XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - begin, 0.1, @"%@", part);
+    }
 }
 
 @end

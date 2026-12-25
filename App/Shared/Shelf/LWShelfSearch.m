@@ -6,6 +6,8 @@
 #import "LWShelfSearch.h"
 #import "Macros.h"
 
+const NSUInteger LWShelfSearchLimit = 100;
+
 /// How well a word fits. A smaller number is a better hit.
 typedef NS_ENUM(NSInteger, LWSearchRank) {
     LWSearchRankName,
@@ -24,6 +26,9 @@ enum { kLongestTypo = 32 };
 /// Texts are compared in two spellings, "koln" and "koeln".
 static const NSUInteger kSpellings = 2;
 
+/// What "&" is read as, and what else means the same.
+static NSString *const kAnd = @"und", *const kOtherAnd = @"and";
+
 /**
  The words of a text without case, accents and punctuation.
 
@@ -39,9 +44,17 @@ static NSArray<NSString *> *Words(NSString *text, BOOL isWide) {
         [plain replaceOccurrencesOfString:letter withString:letters[letter] options:NSLiteralSearch range:NSMakeRange(0, [plain length])];
     }
     // A fixed locale, so the same letters are found on every Mac.
-    let folded = [plain stringByFoldingWithOptions:NSDiacriticInsensitiveSearch | NSCaseInsensitiveSearch | NSWidthInsensitiveSearch locale:nil];
+    var folded = [plain stringByFoldingWithOptions:NSDiacriticInsensitiveSearch | NSCaseInsensitiveSearch | NSWidthInsensitiveSearch locale:nil];
+    folded = [folded stringByReplacingOccurrencesOfString:@"&" withString:[NSString stringWithFormat:@" %@ ", kAnd]];
     let parts = [folded componentsSeparatedByCharactersInSet:NSCharacterSet.alphanumericCharacterSet.invertedSet];
     return [parts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
+}
+
+/// The letters that occur, one bit each. Rare letters share a bit.
+static uint64_t LettersIn(const unichar *text, NSUInteger length) {
+    uint64_t letters = 0;
+    for (NSUInteger i = 0; i < length; i++) letters |= 1ULL << (text[i] % 64);
+    return letters;
 }
 
 /**
@@ -54,13 +67,18 @@ static NSArray<NSString *> *Words(NSString *text, BOOL isWide) {
  @return `YES` with at most one typo from four letters on, or two from eight on.
  */
 static BOOL IsNearly(NSString *typed, NSString *word) {
-    let length = typed.length, limit = MIN(word.length, (NSUInteger)kLongestTypo);
+    let length = typed.length;
     let allowed = length < 4 ? 0U : length < 8 ? 1U : 2U;
+    // Letters further behind cannot belong to the beginning any more.
+    let limit = MIN(MIN(word.length, length + allowed), (NSUInteger)kLongestTypo);
     if (!allowed || length > kLongestTypo || limit + allowed < length) return NO;
 
     unichar a[kLongestTypo], b[kLongestTypo];
     [typed getCharacters:a range:NSMakeRange(0, length)];
     [word getCharacters:b range:NSMakeRange(0, limit)];
+    // Every letter that is missing in the word is a typo, which sorts out most words at once.
+    if (__builtin_popcountll(LettersIn(a, length) & ~LettersIn(b, limit)) > (int)allowed) return NO;
+
     NSUInteger rows[3][kLongestTypo + 1];
     for (NSUInteger j = 0; j <= limit; j++) rows[0][j] = j;
 
@@ -78,6 +96,12 @@ static BOOL IsNearly(NSString *typed, NSString *word) {
     return YES;
 }
 
+/// Words with both ways to write "and", where one of them occurs.
+static NSArray<NSString *> *WithEveryAnd(NSArray<NSString *> *words) {
+    let hasAnd = [words containsObject:kAnd], hasOther = [words containsObject:kOtherAnd];
+    return hasAnd == hasOther ? words : [words arrayByAddingObject:hasAnd ? kOtherAnd : kAnd];
+}
+
 /// One spelling of what can be found of a podcast.
 @interface LWSearchEntry : NSObject
 @property (nonatomic, copy) NSArray<NSString *> *name, *creator;
@@ -90,12 +114,15 @@ static BOOL IsNearly(NSString *typed, NSString *word) {
 - (instancetype)initWithPodcast:(LWShelfPodcast *)podcast wide:(BOOL)isWide {
     if (!(self = [super init])) return nil;
 
-    _name = Words(podcast.name, isWide);
-    _creator = Words(podcast.creator, isWide);
-    _joinedName = [_name componentsJoinedByString:@""];
-    _joinedCreator = [_creator componentsJoinedByString:@""];
+    let name = Words(podcast.name, isWide), creator = Words(podcast.creator, isWide);
+    _name = WithEveryAnd(name);
+    _creator = WithEveryAnd(creator);
+    _joinedName = [name componentsJoinedByString:@""];
+    _joinedCreator = [creator componentsJoinedByString:@""];
     return self;
 }
+
+- (BOOL)isSpelledLike:(LWSearchEntry *)other { return [self.name isEqualToArray:other.name] && [self.creator isEqualToArray:other.creator]; }
 
 - (LWSearchRank)rankOfWord:(NSString *)word {
     for (NSString *part in self.name) if ([part hasPrefix:word]) return LWSearchRankName;
@@ -138,26 +165,41 @@ static BOOL IsNearly(NSString *typed, NSString *word) {
     let spellings = [NSMutableArray<NSArray<LWSearchEntry *> *> new];
     for (NSUInteger spelling = 0; spelling < kSpellings; spelling++) {
         let entries = [NSMutableArray<LWSearchEntry *> arrayWithCapacity:podcasts.count];
-        for (LWShelfPodcast *podcast in _podcasts) [entries addObject:[[LWSearchEntry alloc] initWithPodcast:podcast wide:spelling == 1]];
+        for (LWShelfPodcast *podcast in _podcasts) {
+            let entry = [[LWSearchEntry alloc] initWithPodcast:podcast wide:spelling == 1];
+            // Most names have no umlaut and need no second look.
+            LWSearchEntry *first = spellings.firstObject[entries.count];
+            [entries addObject:[entry isSpelledLike:first] ? first : entry];
+        }
         [spellings addObject:entries];
     }
     _entries = spellings;
     return self;
 }
 
-- (NSArray<LWShelfPodcast *> *)podcastsMatching:(NSString *)text {
-    let exact = [self podcastsMatching:text forgiving:NO];
-    return exact.count ? exact : [self podcastsMatching:text forgiving:YES];
++ (NSString *)searchableText:(NSString *)text {
+    if (text.length <= LWShelfSearchLimit) return text;
+    return [text substringToIndex:[text rangeOfComposedCharacterSequenceAtIndex:LWShelfSearchLimit].location];
 }
 
-- (NSArray<LWShelfPodcast *> *)podcastsMatching:(NSString *)text forgiving:(BOOL)isForgiving {
-    NSArray<NSArray<NSString *> *> *words = @[Words(text, NO), Words(text, YES)];
+- (NSArray<LWShelfPodcast *> *)podcastsMatching:(NSString *)text {
+    let typed = [LWShelfSearch searchableText:text];
+    let words = [NSMutableArray<NSArray<NSString *> *> new];
+    // A repeated word finds nothing new.
+    for (NSUInteger spelling = 0; spelling < kSpellings; spelling++) [words addObject:[NSOrderedSet orderedSetWithArray:Words(typed, spelling == 1)].array];
     if (!words[0].count) return @[];
 
+    let exact = [self podcastsWithWords:words forgiving:NO];
+    return exact.count ? exact : [self podcastsWithWords:words forgiving:YES];
+}
+
+- (NSArray<LWShelfPodcast *> *)podcastsWithWords:(NSArray<NSArray<NSString *> *> *)words forgiving:(BOOL)isForgiving {
+    let isPlain = [words[0] isEqualToArray:words[1]];
     let ranks = [NSMapTable<LWShelfPodcast *, NSNumber *> strongToStrongObjectsMapTable];
     [_podcasts enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
         var rank = LWSearchRankNone;
         for (NSUInteger spelling = 0; spelling < kSpellings; spelling++) {
+            if (spelling && isPlain && self->_entries[spelling][index] == self->_entries[0][index]) break;
             rank = MIN(rank, [self->_entries[spelling][index] rankOfWords:words[spelling] forgiving:isForgiving]);
         }
         if (rank != LWSearchRankNone) [ranks setObject:@(rank) forKey:podcast];
