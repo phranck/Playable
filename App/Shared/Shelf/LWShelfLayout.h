@@ -1,0 +1,93 @@
+//
+//  LWShelfLayout.h
+//  Every width and place in the shelf window.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <CoreGraphics/CoreGraphics.h>
+#import "LWShelfState.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The width of a closed fixed spine. An open one keeps it in front of its sheet.
+FOUNDATION_EXPORT const CGFloat LWShelfSpineWidth;
+
+/// The width of the closed player.
+FOUNDATION_EXPORT const CGFloat LWShelfPlayerWidth;
+
+/// The narrowest book that still shows what stands behind its name.
+FOUNDATION_EXPORT const CGFloat LWShelfNoteWidth;
+
+/// The narrowest book that shows more than its color.
+FOUNDATION_EXPORT const CGFloat LWShelfLetteringWidth;
+
+/**
+ The places of everything in the window, computed from its size and its state.
+
+ All frames are in points and count from the upper left corner. The layout never changes, a new situation gets
+ a new one.
+ */
+@interface LWShelfLayout : NSObject
+
+/**
+ Computes all places.
+
+ The fixed spines, the open sheet, the rails and the player come first. The books share the rest: a normal one
+ counts once, a wide one 2.3 times. A sheet that would leave the books no color stripe becomes narrower.
+
+ @param size        The size of the window's content.
+ @param page        The open sheet or `LWShelfPageNone`.
+ @param playerWidth The width of the player, `0` as long as nothing was listened to.
+ @param wide        One entry per book, `YES` for a wide one. Without any there are no rails.
+ @param scale       Pixels per point. Books begin and end on whole pixels.
+ @return The layout.
+ */
+- (instancetype)initWithSize:(CGSize)size
+                        page:(LWShelfPage)page
+                 playerWidth:(CGFloat)playerWidth
+                        wide:(NSArray<NSNumber *> *)wide
+                       scale:(CGFloat)scale NS_DESIGNATED_INITIALIZER;
+
+/// Not available, because there is no place without a window.
+- (instancetype)init NS_UNAVAILABLE;
+
+/// The rails before and behind the books. Empty without books, and the right one also without a player.
+@property (nonatomic, readonly) CGRect leftRail, rightRail;
+
+/// The area between the rails, over the whole height.
+@property (nonatomic, readonly) CGRect shelf;
+
+/// The floor below the books.
+@property (nonatomic, readonly) CGRect floor;
+
+/// The player at the right edge.
+@property (nonatomic, readonly) CGRect player;
+
+/**
+ The place of a fixed spine together with its sheet.
+
+ @param page The spine.
+ @return Its frame. Settings and search are `0` wide unless they are open.
+ */
+- (CGRect)frameOfPage:(LWShelfPage)page;
+
+/**
+ The place of a book.
+
+ @param index The position from the left, below the number of books.
+ @return Its frame in front of the floor.
+ */
+- (CGRect)frameOfBookAtIndex:(NSUInteger)index;
+
+/**
+ The place of the front after a book was pulled out: in the middle of its gap, but between the rails.
+
+ @param index The position from the left, below the number of books.
+ @return The frame of the front.
+ */
+- (CGRect)frontOfBookAtIndex:(NSUInteger)index;
+
+@end
+
+NS_ASSUME_NONNULL_END
