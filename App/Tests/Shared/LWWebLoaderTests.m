@@ -67,6 +67,16 @@
     XCTAssertEqualObjects(file.lastingAddress.absoluteString, @"https://example.org/c");
 }
 
+- (void)testAPermanentRedirectNeverGivesUpEncryption {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        BOOL isPlain = [request.URL.scheme isEqualToString:@"http"];
+        return [LWTestAnswer answerWithStatus:isPlain ? 200 : 301 headers:isPlain ? nil : @{@"Location": @"http://example.com/b"} body:@"x"];
+    };
+    LWWebFile *file = [self load:@"https://example.com/a" etag:nil];
+    XCTAssertEqualObjects(file.address.absoluteString, @"http://example.com/b");
+    XCTAssertEqualObjects(file.lastingAddress.absoluteString, @"https://example.com/a");
+}
+
 - (void)testLocalAddressesAreNeverAskedNeitherDirectlyNorByRedirect {
     LWTestServer.handler = ^(NSURLRequest *request) {
         NSString *target = [NSURLComponents componentsWithURL:request.URL resolvingAgainstBaseURL:NO].queryItems.firstObject.value;

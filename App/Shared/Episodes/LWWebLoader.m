@@ -155,7 +155,9 @@ static BOOL LeadsToLocalAddress(NSString *host) {
         }
         // Behind a temporary redirect nothing is permanent any more.
         BOOL isLasting = response.statusCode == 301 || response.statusCode == 308;
-        if (!isLasting) state.hasLeft = YES;
+        // Nor is anything that gives up encryption, because anybody on the way can send that.
+        BOOL isOpen = [response.URL.scheme.lowercaseString isEqualToString:@"https"] && ![request.URL.scheme.lowercaseString isEqualToString:@"https"];
+        if (!isLasting || isOpen) state.hasLeft = YES;
         if (!state.hasLeft) state.lastingAddress = request.URL;
         completionHandler(request);
     }];

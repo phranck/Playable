@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readonly, nullable) NSData *data;
 /// Where the content came from after every redirect.
 @property (nonatomic, copy, readonly) NSURL *address;
-/// The address to ask from now on. It differs from the requested one after a permanent redirect only.
+/// The address to ask from now on. It differs from the requested one after a permanent redirect only, and never gives up encryption.
 @property (nonatomic, copy, readonly) NSURL *lastingAddress;
 /// What the server wants to hear next time to tell whether something has changed, or `nil`.
 @property (nonatomic, copy, readonly, nullable) NSString *etag, *modified;
@@ -29,7 +29,8 @@ typedef void (^LWWebFileHandler)(LWWebFile *_Nullable file, NSError *_Nullable e
  Loads files over the web and from nowhere else.
 
  An address of this device or of its local network is never asked, neither directly nor through a redirect or a name
- that leads there. Cookies and passwords are neither kept nor sent.
+ that leads there. A name that leads somewhere else between that check and the connection is asked once, without any
+ secret, and its answer is thrown away. Cookies and passwords are neither kept nor sent.
  */
 @interface LWWebLoader : NSObject
 
