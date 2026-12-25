@@ -97,9 +97,6 @@
 /* Preferences ViewController Title */
 "Appearance" = "Appearance";
 
-/* Preferences ViewController Title */
-"General" = "General";
-
 /* Parse Push Notifications */
 "channel_state_title_live" = "New Live Stream";
 "channel_state_message_live" = "“%@” is now live.";
