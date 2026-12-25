@@ -16,6 +16,8 @@ const CGFloat LWLevelHeight = 52;
 static const CGFloat kRadius = 16, kPadding = 18, kGap = 12;
 static const CGFloat kEmptyStrength = 0.06;
 static const double kStep = 0.05;
+/// What WCAG asks of lettering.
+static const double kLetteringContrast = 4.5;
 
 @implementation LWLevelControl {
     NSString *_name;
@@ -140,9 +142,13 @@ static const double kStep = 0.05;
     // Where the filling reaches into the lettering, the letters change their color with it.
     let filled = [self backingAlignedRect:NSMakeRect(0, 0, NSWidth(bounds) * self.level, NSHeight(bounds)) options:NSAlignAllEdgesNearest];
     [NSBezierPath clipRect:filled];
-    [self.fillColor setFill];
+    let fill = [self.fillColor shelfColorStandingOutFrom:NSColor.shelfSheetColor];
+    [fill setFill];
     NSRectFillUsingOperation(filled, NSCompositingOperationSourceOver);
-    write(self.letteringColor);
+    // The lettering belongs to the color as it was given. Another shade may need the other one.
+    let paper = NSColor.shelfPaperColor, text = NSColor.shelfTextColor;
+    let other = [paper shelfContrastTo:fill] > [text shelfContrastTo:fill] ? paper : text;
+    write([self.letteringColor shelfContrastTo:fill] >= kLetteringContrast ? self.letteringColor : other);
 }
 
 @end
