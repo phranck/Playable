@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Tells whether the length of the file is only a guess.
 
- An MP3 without a Xing header and a bare AAC stream do not tell their length. AVFoundation derives it from the size and
+ An MP3 without a Xing or VBRI header and a bare AAC stream do not tell their length. AVFoundation derives it from the size and
  the first bit rate, which is wrong as soon as the bit rate changes.
 
  @param completion Receives the guess in seconds on the main thread, or 0 where the length is certain or unknown.
