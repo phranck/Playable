@@ -277,6 +277,20 @@
     XCTAssertEqualObjects(self.state.openBook.identifier, all[5].identifier);
 }
 
+- (void)testABookLeadsBackToItsPageInAnotherLanguage {
+    [self speak:@"en"];
+    [self show];
+    [self.shelf togglePage:LWShelfPageBrowse];
+    [self.shelf openBookFromPage:self.example.podcasts[5].identifier];
+    [self speak:@"de"];
+    XCTAssertEqualObjects(self.state.openBook.identifier, self.example.podcasts[5].identifier);
+    [self wait:0.5];
+    [self.shelf goBack];
+    [self wait:0.5];
+    XCTAssertEqual(self.state.openPage, LWShelfPageBrowse);
+    XCTAssertTrue([self.shelf.openContent isKindOfClass:LWBrowseSheet.class]);
+}
+
 - (void)testWhoeverOpensSomethingElseMeanwhileIsNotInterrupted {
     let all = [self loseThePodcasts:LWShelfSupplyLoading];
     [self.interface openPodcast:all[5].identifier];

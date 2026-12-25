@@ -27,6 +27,10 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 /// Stands inside the content and gets the focus after the sheet opened.
 @property (nonatomic, readonly) NSView *heading;
 
+@optional
+/// Gets the focus in place of the heading after a book led back to the content, or `nil`.
+@property (nonatomic, readonly, nullable) NSView *placeOfReturn;
+
 @end
 
 /**
@@ -79,6 +83,23 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 
 /// Takes a closed sheet away after the neighbors have covered it.
 - (void)removeSheet;
+
+/// Whether a closed sheet waits as it is for `-reopenSheetAnimated:`, outside of the window. Without that nothing of it stays in memory.
+@property (nonatomic) BOOL keepsSheet;
+
+/**
+ Brings a kept sheet back as it was left. In the middle of its way out it goes on from what is seen.
+
+ @param isAnimated Whether the contents fade in.
+ @return `NO` where no sheet is kept.
+ */
+- (BOOL)reopenSheetAnimated:(BOOL)isAnimated;
+
+/// What fills the open sheet, or `nil`.
+@property (nonatomic, readonly, nullable) NSView *content;
+
+/// What gets the focus after `-reopenSheetAnimated:`.
+@property (nonatomic, readonly, nullable) NSView *placeOfReturn;
 
 @end
 

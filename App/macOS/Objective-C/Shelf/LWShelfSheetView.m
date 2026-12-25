@@ -28,6 +28,8 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     LWShelfHeading *_heading;
     LWPillButton *_retry;
     BOOL _isLate;
+    /// The podcast whose cell the book came out of, or `nil` where it came out of a text.
+    NSString *_openedID;
 }
 
 - (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source {
@@ -82,7 +84,11 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     [super viewDidMoveToWindow];
     let center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self name:NSWindowDidChangeOcclusionStateNotification object:nil];
-    if (!self.window) return;
+    if (!self.window) {
+        // No cell hears of the pointer leaving it any more.
+        for (LWPodcastCell *cell in self.cells) [cell.hotspot pointerIsOver:NO down:NO];
+        return;
+    }
 
     [center addObserver:self selector:@selector(refresh) name:NSWindowDidChangeOcclusionStateNotification object:self.window];
     [self refresh];
@@ -96,7 +102,15 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
 - (void)refresh { [self place]; }
 - (void)place {}
 
-- (void)openBook:(NSString *)identifier { [self.shelf toggleBook:identifier]; }
+- (void)openBook:(NSString *)identifier {
+    _openedID = [self.window.firstResponder isKindOfClass:NSText.class] ? nil : [identifier copy];
+    [self.shelf openBookFromPage:identifier];
+}
+
+- (NSView *)placeOfReturn {
+    for (LWPodcastCell *cell in self.cells) if ([cell.podcast.identifier isEqualToString:_openedID]) return cell.hotspot;
+    return nil;
+}
 
 // MARK: - What is missing
 
@@ -150,11 +164,17 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     }
 }
 
+/// Every cell that can be reached.
+- (NSArray<LWPodcastCell *> *)cells {
+    let cells = [NSMutableArray<LWPodcastCell *> new];
+    [self gatherCellsIn:self into:cells];
+    return cells;
+}
+
 /// The nearest cell beside, above or below a view. The nearest row wins, and within it the nearest column.
 - (LWPodcastCell *)cellFrom:(NSView *)start key:(unichar)key {
     let from = [self convertRect:start.bounds fromView:start];
-    let cells = [NSMutableArray<LWPodcastCell *> new];
-    [self gatherCellsIn:self into:cells];
+    let cells = self.cells;
     LWPodcastCell *best = nil;
     var least = HUGE_VAL;
     for (LWPodcastCell *cell in cells) {

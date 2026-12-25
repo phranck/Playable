@@ -113,7 +113,11 @@ static NSString *const kWindowName = @"Shelf";
 /// Opens in a new shelf what is open in another one.
 - (void)open:(LWShelfState *)state in:(LWShelfView *)shelf {
     if (state.suggestions) [shelf suggest:state.suggestions];
-    if (state.openBook) [shelf toggleBook:state.openBook.identifier];
+    if (state.pageBehind) {
+        if (shelf.state.openPage != state.pageBehind) [shelf togglePage:state.pageBehind];
+        [shelf openBookFromPage:state.openBook.identifier];
+    }
+    else if (state.openBook) [shelf toggleBook:state.openBook.identifier];
     else if (shelf.state.openPage != state.openPage) [shelf togglePage:state.openPage ?: shelf.state.openPage];
 }
 
