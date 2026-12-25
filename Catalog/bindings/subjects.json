@@ -1,0 +1,194 @@
+{
+  "broad": [
+    "Apps, Smartphones und Apple",
+    "Neue Technikprodukte im Gespräch",
+    "Nachrichten und aktuelles Geschehen",
+    "Gesellschaft und ruhige Gespräche",
+    "Persönliche Meinung und Plauderei",
+    "Nerds und Popkultur",
+    "Medien und Journalismus",
+    "Bildung und Wissen"
+  ],
+  "bindings": [
+    {
+      "number": 1,
+      "name": "Leinen",
+      "subjects": [
+        "Gesellschaft und ruhige Gespräche",
+        "Interviews mit Menschen und ihren Lebensgeschichten",
+        "Bücher und Literatur"
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Halbleinen",
+      "subjects": [
+        "Bildung und Wissen",
+        "Medien und Journalismus",
+        "Hintergründe und Reportagen"
+      ]
+    },
+    {
+      "number": 3,
+      "name": "Leder mit Bünden",
+      "subjects": [
+        "Geschichte und Altertum",
+        "Philosophie und Weisheit",
+        "Recht und Justiz"
+      ]
+    },
+    {
+      "number": 4,
+      "name": "Titelschild",
+      "subjects": [
+        "Bücher, Lesungen und Vorlesen",
+        "Sprache und Literatur",
+        "Bibliothek, Archiv und Sammlung"
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Farbfelder",
+      "subjects": [
+        "Design und Gestaltung",
+        "Architektur und moderne Kunst",
+        "Apps, Smartphones und Apple"
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Bauchbinde",
+      "subjects": [
+        "Nachrichten und aktuelles Geschehen",
+        "Politik und Debatte",
+        "Neue Technikprodukte im Gespräch"
+      ]
+    },
+    {
+      "number": 7,
+      "name": "Kreise",
+      "subjects": [
+        "Wissenschaft und Forschung",
+        "Weltall und Physik",
+        "Gesundheit, Medizin und Körper"
+      ]
+    },
+    {
+      "number": 8,
+      "name": "Schrägstreifen",
+      "subjects": [
+        "Autos, Eisenbahn und Elektromobilität",
+        "Ingenieure, Maschinen und Roboter",
+        "Handwerk, Bauen und Werkstatt"
+      ]
+    },
+    {
+      "number": 9,
+      "name": "Marmorpapier",
+      "subjects": [
+        "Klassische Musik und Oper",
+        "Religion und Glaube",
+        "Kunstgeschichte und Museum"
+      ]
+    },
+    {
+      "number": 10,
+      "name": "Umschlagbild",
+      "subjects": [
+        "Fotografie und Kameras",
+        "Kino, Filme und Serien",
+        "Reisen und ferne Länder"
+      ]
+    },
+    {
+      "number": 11,
+      "name": "Zierrahmen",
+      "subjects": [
+        "Fantasy, Rollenspiele und Märchen",
+        "Theater und Bühne",
+        "Mythen, Magie und Geheimnisse"
+      ]
+    },
+    {
+      "number": 12,
+      "name": "Notizbuch",
+      "subjects": [
+        "Programmieren und Softwareentwicklung",
+        "Produktivität, Arbeit und Selbstorganisation",
+        "Lernen, Schule und Studium"
+      ]
+    },
+    {
+      "number": 13,
+      "name": "Großer Buchstabe",
+      "subjects": [
+        "Persönliche Meinung und Plauderei",
+        "Zwei Freunde reden über Gott und die Welt",
+        "Nerds und Popkultur"
+      ]
+    },
+    {
+      "number": 14,
+      "name": "Punkte",
+      "subjects": [
+        "Comedy, Humor und Quatsch",
+        "Kinder und Familie",
+        "Videospiele und Brettspiele"
+      ]
+    },
+    {
+      "number": 15,
+      "name": "Stimme",
+      "subjects": [
+        "Podcasts über Podcasting",
+        "Radio, Audio und Mikrofone",
+        "Musik, Bands und Konzerte"
+      ]
+    },
+    {
+      "number": 16,
+      "name": "Lederecken",
+      "subjects": [
+        "Verbrechen und wahre Kriminalfälle",
+        "Wirtschaftsgeschichte und Militär",
+        "Intimität, Beziehungen und Tabus"
+      ]
+    },
+    {
+      "number": 17,
+      "name": "Wellen",
+      "subjects": [
+        "Einschlafen, Entspannung und Meditation",
+        "Psychologie und Gefühle",
+        "Meer, Natur und Umwelt"
+      ]
+    },
+    {
+      "number": 18,
+      "name": "Karo",
+      "subjects": [
+        "Essen, Kochen und Trinken",
+        "Haus, Garten und Alltag",
+        "Fahrradfahren, Wandern und Camping"
+      ]
+    },
+    {
+      "number": 19,
+      "name": "Strahlen",
+      "subjects": [
+        "Sport und Wettkampf",
+        "Festival, Kongress und Veranstaltung live",
+        "Motivation und Erfolg"
+      ]
+    },
+    {
+      "number": 20,
+      "name": "Längsstreifen",
+      "subjects": [
+        "Fußball, Verein und Fans",
+        "Unternehmen, Geld und Börse",
+        "Mode und Stil"
+      ]
+    }
+  ]
+}

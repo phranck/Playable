@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Assigns every podcast a book binding that fits its subject.
+
+A small language model, served locally by llama.cpp, names up to three subjects from subjects.json. The binding
+follows from these subjects and from the fixed ID of the podcast. Assigned bindings never change, so podcasts that
+already stand in the output file are skipped and an interrupted run continues where it stopped.
+"""
+import argparse
+import json
+import pathlib
+import subprocess
+import time
+import urllib.error
+import urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent
+BINDING_COUNT = 20
+#: Characters of the description the model reads.
+DESCRIPTION_LIMIT = 700
+SAVE_INTERVAL = 50
+START_TIMEOUT_S = 300
+INSTRUCTION = (
+    'Du ordnest Podcasts Themen zu. Themenliste:\n{subjects}\n\n'
+    'Nenne wörtlich die ein bis drei Themen, die den Inhalt des Podcasts am genauesten treffen, das treffendste '
+    'zuerst. Nimm das konkrete Fachgebiet vor allgemeinen Themen wie Plauderei. Passt nichts sicher oder sagt der '
+    'Text zu wenig, antworte mit einer leeren Liste.')
+
+
+def fixed_number(text):
+    """Returns the 32-bit number that follows from a fixed ID, the same as `kennzahl` in the book renderer."""
+    h = 2166136261
+    for character in text:
+        h = ((h ^ ord(character)) * 16777619) & 0xFFFFFFFF
+    h ^= h >> 15
+    h = (h * 2246822519) & 0xFFFFFFFF
+    return h ^ (h >> 13)
+
+
+def load_subjects(path=HERE / 'subjects.json'):
+    """Reads the subject list and returns the binding number of every subject and the set of broad subjects."""
+    data = json.loads(path.read_text(encoding='utf-8'))
+    numbers = {subject: b['number'] for b in data['bindings'] for subject in b['subjects']}
+    return numbers, set(data['broad'])
+
+
+def choose_binding(podcast_id, subjects, numbers, broad):
+    """Returns the binding number for a podcast.
+
+    A clear first subject decides alone. A broad one leaves the choice among all named bindings to the fixed ID, so
+    that podcasts on the same broad subject do not all look alike. Without subjects the ID alone decides.
+    """
+    if not subjects:
+        return fixed_number(podcast_id) % BINDING_COUNT + 1
+    if subjects[0] not in broad:
+        return numbers[subjects[0]]
+    named = list(dict.fromkeys(numbers[s] for s in subjects))
+    return named[fixed_number(podcast_id + '-thema') % len(named)]
+
+
+def request_body(podcast, numbers):
+    """Returns the chat request for one podcast. The schema lets the model answer only with listed subjects."""
+    schema = {'type': 'object', 'required': ['themen'], 'properties': {
+        'themen': {'type': 'array', 'maxItems': 3, 'items': {'type': 'string', 'enum': list(numbers)}}}}
+    text = 'Titel: {}\nKategorien: {}\nBeschreibung: {}'.format(
+        podcast['title'], ', '.join(podcast['categories']) or 'keine',
+        podcast['description'][:DESCRIPTION_LIMIT] or 'keine')
+    return {
+        'messages': [
+            {'role': 'system', 'content': INSTRUCTION.format(subjects='\n'.join('- ' + s for s in numbers))},
+            {'role': 'user', 'content': text}],
+        'temperature': 0, 'max_tokens': 120, 'chat_template_kwargs': {'enable_thinking': False},
+        'response_format': {'type': 'json_schema', 'json_schema': {'name': 'themen', 'schema': schema}}}
+
+
+def ask(base, podcast, numbers):
+    """Returns the subjects the model names for a podcast, best first and without repetitions."""
+    request = urllib.request.Request(base + '/v1/chat/completions', json.dumps(request_body(podcast, numbers)).encode(),
+                                     {'Content-Type': 'application/json'})
+    with urllib.request.urlopen(request, timeout=300) as response:
+        answer = json.load(response)
+    return list(dict.fromkeys(json.loads(answer['choices'][0]['message']['content'])['themen']))
+
+
+def wait_until_ready(base, server):
+    """Waits until the model is loaded. Raises RuntimeError when the server ends or needs too long."""
+    end = time.monotonic() + START_TIMEOUT_S
+    while time.monotonic() < end:
+        if server.poll() is not None:
+            raise RuntimeError(f'llama-server ended with code {server.returncode}')
+        try:
+            with urllib.request.urlopen(base + '/health', timeout=2):
+                return
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.5)
+    raise RuntimeError('llama-server did not become ready')
+
+
+def save(path, results):
+    """Writes the results in one step, so that an interrupted run never leaves half a file."""
+    partial = path.with_suffix('.partial')
+    partial.write_text(json.dumps(results, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    partial.replace(path)
+
+
+def main():
+    """Runs the assignment for all podcasts of the input file that have no binding yet."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('podcasts', type=pathlib.Path, help='JSON list with id, title, categories, description')
+    parser.add_argument('output', type=pathlib.Path, help='JSON object from podcast ID to binding and subjects')
+    parser.add_argument('--model', type=pathlib.Path, required=True, help='GGUF file of the language model')
+    parser.add_argument('--server', default='llama-server', help='llama-server program')
+    parser.add_argument('--port', type=int, default=18766)
+    options = parser.parse_args()
+
+    numbers, broad = load_subjects()
+    results = json.loads(options.output.read_text(encoding='utf-8')) if options.output.exists() else {}
+    podcasts = [p for p in json.loads(options.podcasts.read_text(encoding='utf-8')) if p['id'] not in results]
+    if not podcasts:
+        print('Every podcast already has a binding.')
+        return
+
+    base = f'http://127.0.0.1:{options.port}'
+    server = subprocess.Popen(
+        [options.server, '--host', '127.0.0.1', '--port', str(options.port), '-m', str(options.model), '-c', '4096',
+         '-np', '1', '--jinja', '--reasoning-budget', '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        started = time.monotonic()
+        wait_until_ready(base, server)
+        loaded = time.monotonic()
+        for count, podcast in enumerate(podcasts, 1):
+            subjects = ask(base, podcast, numbers)
+            binding = choose_binding(podcast['id'], subjects, numbers, broad)
+            results[podcast['id']] = {'binding': binding, 'subjects': subjects}
+            print(f"{podcast['title']}: {binding}, {subjects}", flush=True)
+            if count % SAVE_INTERVAL == 0:
+                save(options.output, results)
+        print(f'Loading {loaded - started:.1f} s, {(time.monotonic() - loaded) / len(podcasts):.2f} s per podcast')
+    finally:
+        save(options.output, results)
+        server.terminate()
+        server.wait()
+
+
+if __name__ == '__main__':
+    main()
