@@ -13,6 +13,7 @@
 #import "LWCatalogNotifications.h"
 @import LWBooks;
 #import "LWBookSpineView.h"
+#import "LWFeed.h"
 #import "LWImageCache.h"
 #import "LWLiveCard.h"
 #import "LWPodcastID.h"
@@ -27,7 +28,9 @@
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
 #import "LWShelfSound.h"
+#import "LWOPML.h"
 #import "LWSettingsView.h"
+#import "LWSubscriptionTransfer.h"
 #import "LWTestServer.h"
 #import "LWWebLoader.h"
 #import "LWShelfView.h"
@@ -86,6 +89,12 @@
     self.followed = [self isSubscribedToChannel:channel] ? @[] : @[channel.leader.channelId];
     // The real one tells every grid item left over from other tests, and those would ask the server.
     [NSNotificationCenter.defaultCenter postNotificationName:LWUserUpdatedNotification object:nil];
+}
+@end
+
+@implementation LWShelfTestListener (Import)
+- (void)followChannels:(NSArray<LWChannel *> *)channels {
+    self.followed = [self.followed ?: @[] arrayByAddingObjectsFromArray:[channels valueForKeyPath:@"leader.channelId"]];
 }
 @end
 
@@ -667,6 +676,85 @@
     [self waitUntil:^BOOL { return cover != nil; }];
     XCTAssertNotNil([self.source knownCoverOfPodcast:podcast.identifier drawnAt:40]);
     XCTAssertEqualObjects(LWTestServer.requests.firstObject.URL.absoluteString, @"https://example.org/cover.png");
+}
+
+// MARK: - Import and export
+
+- (NSURL *)fileWith:(NSString *)outlines {
+    NSURL *file = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"opml"]];
+    [[NSString stringWithFormat:@"<opml version='2.0'><body>%@</body></opml>", outlines] writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    [self addTeardownBlock:^{ [NSFileManager.defaultManager removeItemAtURL:file error:nil]; }];
+    return file;
+}
+
+/// Answers every feed with a podcast that is named after its path. What is called `none` is no podcast.
+- (void)serveFeeds {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        NSString *name = request.URL.lastPathComponent;
+        BOOL isNone = [name isEqualToString:@"none"];
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:isNone ? @"<html/>" : [NSString stringWithFormat:@"<rss><channel><title>%@</title></channel></rss>", name]];
+    };
+}
+
+- (LWSubscriptionTransfer *)newTransfer { return [[LWSubscriptionTransfer alloc] initWithLibrary:self.library catalog:self.catalog users:self.users]; }
+
+- (void)testAnImportFollowsLivePodcastsThroughTheAccountAndAllOthersByTheirFeeds {
+    [self publish:@"a" state:@"live"];
+    [self serveFeeds];
+    LWSubscriptionTransfer *transfer = [self newTransfer];
+    XCTAssertNil(transfer.exportedFile);
+    NSURL *file = [self fileWith:@"<outline text='Evening Talk' xmlUrl='https://example.org/talk'/><outline text='Eins' xmlUrl='https://example.org/eins'/>"
+                                  "<outline text='Falsch' xmlUrl='https://example.org/none'/><outline text='Lokal' xmlUrl='http://localhost/feed'/>"
+                                  "<outline text='Verschollen' type='link'/>"];
+    [transfer importFile:file];
+    XCTAssertTrue(transfer.isImporting);
+    [self waitUntil:^BOOL { return !transfer.isImporting; }];
+    XCTAssertNil(transfer.result.error);
+    XCTAssertEqual(transfer.result.added, 2U);
+    XCTAssertEqual(transfer.total, 5U);
+    XCTAssertEqual(transfer.done, 5U);
+    NSSet *refused = [NSSet setWithObjects:@"Falsch", @"Lokal", @"Verschollen", nil];
+    XCTAssertEqualObjects([NSSet setWithArray:transfer.result.refused], refused);
+    XCTAssertEqualObjects(self.users.listener.followed, @[@"a"]);
+
+    [transfer importFile:file];
+    [self waitUntil:^BOOL { return !transfer.isImporting; }];
+    XCTAssertEqual(transfer.result.added, 0U);
+    XCTAssertEqual(transfer.result.known, 2U);
+
+    NSArray<LWOPMLEntry *> *entries = LWOPMLEntries(transfer.exportedFile, NULL);
+    XCTAssertEqualObjects([entries valueForKey:@"name"], (@[@"eins", @"Evening Talk"]));
+}
+
+- (void)testAnImportCanBeCalledOff {
+    [self serveFeeds];
+    NSMutableString *outlines = NSMutableString.new;
+    for (NSUInteger i = 0; i < 300; i++) [outlines appendFormat:@"<outline text='%lu' xmlUrl='https://example.org/%lu'/>", (unsigned long)i, (unsigned long)i];
+    LWSubscriptionTransfer *transfer = [self newTransfer];
+    __block NSUInteger steps = 0;
+    id token = [NSNotificationCenter.defaultCenter addObserverForName:LWSubscriptionTransferDidChangeNotification object:transfer queue:nil usingBlock:^(NSNotification *note) {
+        steps++;
+        if (transfer.done >= 20) [transfer cancel];
+    }];
+    [transfer importFile:[self fileWith:outlines]];
+    [self waitUntil:^BOOL { return !transfer.isImporting; }];
+    [NSNotificationCenter.defaultCenter removeObserver:token];
+    XCTAssertTrue(transfer.result.isCancelled);
+    XCTAssertGreaterThan(steps, 3U);
+    XCTAssertGreaterThanOrEqual(transfer.result.added, 20U);
+    XCTAssertLessThan(transfer.result.added, 300U);
+    [transfer forgetResult];
+    XCTAssertNil(transfer.result);
+}
+
+- (void)testAFileThatIsNoListIsSaidSo {
+    LWSubscriptionTransfer *transfer = [self newTransfer];
+    [transfer importFile:[self fileWith:@"<kaputt"]];
+    [self waitUntil:^BOOL { return !transfer.isImporting; }];
+    XCTAssertEqual(transfer.result.error.code, LWFeedErrorNoPodcast);
+    [transfer importFile:[NSURL fileURLWithPath:@"/nowhere.opml"]];
+    [self waitUntil:^BOOL { return !transfer.isImporting; }];
+    XCTAssertEqualObjects(transfer.result.error.domain, NSCocoaErrorDomain);
 }
 
 @end
