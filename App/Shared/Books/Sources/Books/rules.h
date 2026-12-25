@@ -39,14 +39,14 @@ typedef struct {
 } design;
 
 /** Fixed number for an identifier and the name of a property, which starts with a hyphen in most cases. */
-uint32_t number(const char *id, const char *name);
+uint32_t book_number(const char *id, const char *name);
 /** Number of the binding of a book: the assigned one, otherwise the one its identifier leads to. */
-int binding_of(const book_info *book);
+int book_binding_of(const book_info *book);
 /** Collects everything that follows from the identifier. Title and description stay empty. */
-design describe(const book_info *book);
+design book_describe(const book_info *book);
 /** True when the lettering of the spine reads from bottom to top. */
-bool reads_up(const book_info *book);
+bool book_reads_up(const book_info *book);
 /** True when the title is set in italics. */
-bool is_italic(const design *d);
+bool book_is_italic(const design *d);
 
 #endif

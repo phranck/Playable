@@ -58,7 +58,7 @@ static plutovg_surface_t *halved(const plutovg_surface_t *s) {
     return out;
 }
 
-picture *picture_open(plutovg_surface_t *surface) {
+picture *book_picture_open(plutovg_surface_t *surface) {
     picture *p = surface != NULL ? calloc(1U, sizeof *p) : NULL;
     if (p == NULL) {
         plutovg_surface_destroy(surface);
@@ -72,14 +72,14 @@ picture *picture_open(plutovg_surface_t *surface) {
     return p;
 }
 
-void picture_close(picture *p) {
+void book_picture_close(picture *p) {
     for (int i = 0; p != NULL && i < p->levels; i++) {
         plutovg_surface_destroy(p->level[i]);
     }
     free(p);
 }
 
-float picture_ratio(const picture *p) {
+float book_picture_ratio(const picture *p) {
     return p != NULL ? (float)plutovg_surface_get_height(p->level[0]) / (float)plutovg_surface_get_width(p->level[0]) : 1.0F;
 }
 
@@ -181,7 +181,7 @@ static inline premul between(const view *s, float x, float y, float opacity, boo
 /** Address of a pixel of the target. */
 static inline uint32_t *spot(target *t, int x, int y) { return &t->px[(size_t)y * (size_t)t->pw + (size_t)x]; }
 
-void fill_image(target *t, const picture *image, book_rect r, float opacity) {
+void book_fill_image(target *t, const picture *image, book_rect r, float opacity) {
     const int w = (int)ceilf(r.w * t->scale);
     const int h = (int)ceilf(r.h * t->scale);
     plutovg_surface_t *fit = scaled(image, w, h, (cut){0, 0, w, h});
@@ -198,8 +198,8 @@ void fill_image(target *t, const picture *image, book_rect r, float opacity) {
         int y0 = 0;
         int y1 = 0;
         plutovg_matrix_map_rect(&m, &box, &out);
-        pixel_range(out.x - 1.0F, out.w + 2.0F, 1.0F, t->pw, &x0, &x1);
-        pixel_range(out.y - 1.0F, out.h + 2.0F, 1.0F, t->ph, &y0, &y1);
+        book_pixel_range(out.x - 1.0F, out.w + 2.0F, 1.0F, t->pw, &x0, &x1);
+        book_pixel_range(out.y - 1.0F, out.h + 2.0F, 1.0F, t->ph, &y0, &y1);
         const view from = view_of(fit);
         for (int y = y0; y < y1; y++) {
             uint32_t *d = (uint32_t *)(void *)at(layer, 0, y);
@@ -220,15 +220,15 @@ void fill_image(target *t, const picture *image, book_rect r, float opacity) {
     plutovg_surface_destroy(fit);
 }
 
-void place_image(target *t, const picture *image, book_rect r, float opacity, float clear, float full) {
+void book_place_image(target *t, const picture *image, book_rect r, float opacity, float clear, float full) {
     const int left = (int)ceilf(r.x * t->scale - 0.5F);
     const int top = (int)ceilf(r.y * t->scale - 0.5F);
     int x0 = 0;
     int x1 = 0;
     int y0 = 0;
     int y1 = 0;
-    pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
-    pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
+    book_pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
+    book_pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
     plutovg_surface_t *fit = scaled(image, (int)ceilf((r.x + r.w) * t->scale - 0.5F) - left,
                                     (int)ceilf((r.y + r.h) * t->scale - 0.5F) - top, (cut){x0 - left, y0 - top, x1 - x0, y1 - y0});
     for (int y = y0; fit != NULL && y < y1; y++) {
@@ -241,13 +241,13 @@ void place_image(target *t, const picture *image, book_rect r, float opacity, fl
     plutovg_surface_destroy(fit);
 }
 
-void fill_texture(target *t, const picture *image, book_rect r, book_rect tile) {
+void book_fill_texture(target *t, const picture *image, book_rect r, book_rect tile) {
     int x0 = 0;
     int x1 = 0;
     int y0 = 0;
     int y1 = 0;
-    pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
-    pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
+    book_pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
+    book_pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
     const view s = view_of(image->level[0]);
     const float w = (float)s.w;
     const float h = (float)s.h;
@@ -260,11 +260,12 @@ void fill_texture(target *t, const picture *image, book_rect r, book_rect tile) 
     }
 }
 
-void edge_strip(target *t, const picture *image, float offset, float width, float height, bool bottom, bool mask) {
+void book_edge_strip(target *t, const picture *image, float offset, float width, float height, bool bottom, bool mask) {
     const int w = (int)lroundf(width * t->scale);
     const int h = (int)lroundf(height * t->scale);
     plutovg_surface_t *fit = scaled(image, w, h, (cut){0, 0, w, h});
-    const int shift = (int)fmodf(roundf(offset * t->scale), (float)w);
+    const float moved = fmodf(roundf(offset * t->scale), (float)w);
+    const int shift = isfinite(moved) ? (int)moved : 0;
     const int top = bottom ? t->ph - h : 0;
     for (int y = 0; fit != NULL && y < h; y++) {
         for (int x = 0; top + y >= 0 && top + y < t->ph && x < t->pw; x++) {

@@ -26,16 +26,16 @@
 
 /** Collects everything about a book, its words included. */
 static design prepare(const book_info *book) {
-    design d = describe(book);
-    text_clean(asset_font(d.face), book->title, d.title, sizeof d.title);
-    text_clean(asset_font(BOOK_ASSET_TEXT), book->text, d.text, sizeof d.text);
+    design d = book_describe(book);
+    book_text_clean(book_asset_font(d.face), book->title, d.title, sizeof d.title);
+    book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->text, d.text, sizeof d.text);
     return d;
 }
 
 /** Removes what is broken out of the upper and lower edge. */
 static void break_edges(target *t, float wear) {
-    edge_strip(t, asset_picture(BOOK_ASSET_EDGE_TOP), wear, 360.0F, 8.0F, false, true);
-    edge_strip(t, asset_picture(BOOK_ASSET_EDGE_BOTTOM), wear * 1.7F, 360.0F, 8.0F, true, true);
+    book_edge_strip(t, book_asset_picture(BOOK_ASSET_EDGE_TOP), wear, 360.0F, 8.0F, false, true);
+    book_edge_strip(t, book_asset_picture(BOOK_ASSET_EDGE_BOTTOM), wear * 1.7F, 360.0F, 8.0F, true, true);
 }
 
 /**
@@ -54,41 +54,42 @@ static void spine_title(target *t, const design *d, float foot) {
     const float around = d->binding == TITLE_PLATE ? d->q[3] : d->binding == MARBLED ? 10.0F : on_label ? 9.0F : 0.0F;
     const float top = title_top(d, t->h);
     const float room = t->h - t->w - 16.0F - top - foot - d->info->controls - 2.0F * around;
-    const lettering l = {asset_font(d->face), size, d->spacing};
+    const lettering l = {book_asset_font(d->face), size, d->spacing};
     if (room < size || d->title[0] == '\0') {
         return;
     }
-    const float title = text_line_width(&l, d->title, room);
+    const float title = book_text_line_width(&l, d->title, room);
     const float rest = room - title - NOTE_GAP;
     const book_asset note_face = d->binding == LEATHER ? d->face : BOOK_ASSET_TEXT;
-    const lettering small = {asset_font(note_face), fminf(NOTE_SIZE, size), 0.0F};
+    const lettering small = {book_asset_font(note_face), fminf(NOTE_SIZE, size), 0.0F};
     char note[NOTE_BYTES] = "";
     if (d->info->note != NULL && rest >= NOTE_ROOM) {
-        text_clean(small.face, d->info->note, note, sizeof note);
+        book_text_clean(small.face, d->info->note, note, sizeof note);
     }
-    const float w = note[0] != '\0' ? title + NOTE_GAP + text_line_width(&small, note, rest) : title;
+    const float w = note[0] != '\0' ? title + NOTE_GAP + book_text_line_width(&small, note, rest) : title;
     if (on_label) {
         const float wide = d->binding == MARBLED ? size : size + 4.0F;
         const book_rect r = {(t->w - wide) / 2.0F, top, wide, w + 2.0F * around};
         const float radius = d->binding == TITLE_PLATE ? fminf(d->q[5], wide / 2.0F) : 0.0F;
         if (d->binding != MARBLED) {
-            fill_round(t, grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, dark(51));
+            book_fill_round(t, book_grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, book_dark(51));
         }
-        fill_round(t, r, radius, rgb(d->label, 1.0F));
+        book_fill_round(t, r, radius, book_rgb(d->label, 1.0F));
         if (d->binding == TITLE_PLATE) {
-            frame(t, grown(r, -3.0F), fmaxf(0.0F, radius - 3.0F), 1.0F, (line_style)(int)d->q[4], rgb(d->label_ink, 0.55F));
+            book_draw_frame(t, book_grown(r, -3.0F), fmaxf(0.0F, radius - 3.0F), 1.0F, (line_style)(int)d->q[4],
+                            book_rgb(d->label_ink, 0.55F));
         }
     }
     plutovg_canvas_save(t->canvas);
-    turn(t, t->w / 2.0F, top + around + w / 2.0F, reads_up(d->info) ? -90.0F : 90.0F);
+    book_turn(t, t->w / 2.0F, top + around + w / 2.0F, book_reads_up(d->info) ? -90.0F : 90.0F);
     const float x = (t->w - w) / 2.0F;
     const float y = top + around + (w - size) / 2.0F;
-    const color ink = d->binding == TITLE_PLATE || d->binding == THREAD_SEWN ? rgb(d->label_ink, 1.0F) : d->ink;
-    text_line(t, &l, size, d->title, room, x, y);
-    pour(t, ink);
+    const color ink = d->binding == TITLE_PLATE || d->binding == THREAD_SEWN ? book_rgb(d->label_ink, 1.0F) : d->ink;
+    book_text_line(t, &l, size, d->title, room, x, y);
+    book_pour(t, ink);
     if (note[0] != '\0') {
-        text_line(t, &small, size, note, rest, x + title + NOTE_GAP, y);
-        pour(t, faded(ink, 0.82F));
+        book_text_line(t, &small, size, note, rest, x + title + NOTE_GAP, y);
+        book_pour(t, book_faded(ink, 0.82F));
     }
     plutovg_canvas_restore(t->canvas);
 }
@@ -97,8 +98,8 @@ static void spine_title(target *t, const design *d, float foot) {
 static float medal_side(float width) { return fminf(34.0F, 0.72F * width); }
 
 float book_spine_foot(const book_info *book, float width) {
-    const design d = describe(book);
-    return spine_foot(&d) + (d.binding == LEATHER ? medal_side(width) : width);
+    const design d = book_describe(book);
+    return book_foot_height(&d) + (d.binding == LEATHER ? medal_side(width) : width);
 }
 
 /** The picture at the foot of the spine. On leather it is a tooled medallion. */
@@ -106,114 +107,116 @@ static void spine_picture(target *t, const design *d, float foot) {
     const float w = t->w;
     if (d->binding != LEATHER) {
         const float top = t->h - foot - w;
-        place_image(t, cover_picture(), (book_rect){0.0F, top, w, w}, PRINTED, top, top + 0.16F * w);
+        book_place_image(t, book_cover_picture(), (book_rect){0.0F, top, w, w}, PRINTED, top, top + 0.16F * w);
         return;
     }
     const float side = medal_side(w);
     const book_rect r = {(w - side) / 2.0F, t->h - foot - side, side, side};
-    const float radius = medal_radius(d, side);
-    fill_round(t, grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, faded(d->foil, 0.72F * PRINTED));
-    fill_round(t, r, radius, d->ground);
+    const float radius = book_medal_radius(d, side);
+    book_fill_round(t, book_grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, book_faded(d->foil, 0.72F * PRINTED));
+    book_fill_round(t, r, radius, d->ground);
     plutovg_canvas_round_rect(t->canvas, r.x, r.y, r.w, r.h, radius, radius);
-    fill_image(t, cover_picture(), r, PRINTED);
+    book_fill_image(t, book_cover_picture(), r, PRINTED);
 }
 
 /** Light on the slightly curved spine. It lies above lettering and picture, so both look printed. */
 static void spine_light(target *t, const design *d) {
     const float w = t->w;
-    paint_grain(t, d->grain);
-    const stop curve[] = {{0.0F, dark(77)},      {0.06F * w, dark(18)}, {0.13F * w, light(20)}, {0.34F * w, light(33)},
-                          {0.58F * w, light(8)}, {0.74F * w, dark(0)},  {0.94F * w, dark(36)},  {w, dark(77)}};
-    ramp(t, whole(t), 90.0F, curve, COUNT(curve));
-    const stop ends[] = {{0.0F, dark(46)}, {6.0F, dark(0)}, {t->h - 6.0F, dark(0)}, {t->h, dark(46)}};
-    ramp(t, whole(t), 180.0F, ends, COUNT(ends));
+    book_paint_grain(t, d->grain);
+    const stop curve[] = {{0.0F, book_dark(77)},       {0.06F * w, book_dark(18)}, {0.13F * w, book_light(20)},
+                          {0.34F * w, book_light(33)}, {0.58F * w, book_light(8)}, {0.74F * w, book_dark(0)},
+                          {0.94F * w, book_dark(36)},  {w, book_dark(77)}};
+    book_ramp(t, book_whole(t), 90.0F, curve, COUNT(curve));
+    const stop ends[] = {{0.0F, book_dark(46)}, {6.0F, book_dark(0)}, {t->h - 6.0F, book_dark(0)}, {t->h, book_dark(46)}};
+    book_ramp(t, book_whole(t), 180.0F, ends, COUNT(ends));
 }
 
 /** Hinge and light of the front, above its material. */
 static void front_light(target *t, const design *d) {
-    const float slope = linear_length(whole(t), 118.0F);
-    paint_grain(t, d->grain);
-    const stop sheen[] = {{0.0F, light(26)}, {0.4F * slope, light(0)}, {slope, dark(20)}};
-    ramp(t, whole(t), 118.0F, sheen, COUNT(sheen));
-    const stop edges[] = {{0.0F, light(56)}, {3.0F, light(0)}, {t->h - 4.0F, dark(0)}, {t->h, dark(64)}};
-    ramp(t, whole(t), 180.0F, edges, COUNT(edges));
-    const stop far[] = {{0.0F, dark(71)}, {2.0F, light(46)}, {5.0F, light(0)}};
-    ramp(t, whole(t), 270.0F, far, COUNT(far));
-    const stop hinge[] = {{0.0F, dark(77)},  {4.0F, light(43)}, {9.0F, light(13)},  {14.0F, dark(0)}, {17.0F, dark(20)},
-                          {21.0F, dark(82)}, {24.0F, dark(26)}, {27.0F, light(56)}, {34.0F, light(0)}};
-    ramp(t, whole(t), 90.0F, hinge, COUNT(hinge));
+    const float slope = book_linear_length(book_whole(t), 118.0F);
+    book_paint_grain(t, d->grain);
+    const stop sheen[] = {{0.0F, book_light(26)}, {0.4F * slope, book_light(0)}, {slope, book_dark(20)}};
+    book_ramp(t, book_whole(t), 118.0F, sheen, COUNT(sheen));
+    const stop edges[] = {{0.0F, book_light(56)}, {3.0F, book_light(0)}, {t->h - 4.0F, book_dark(0)}, {t->h, book_dark(64)}};
+    book_ramp(t, book_whole(t), 180.0F, edges, COUNT(edges));
+    const stop far[] = {{0.0F, book_dark(71)}, {2.0F, book_light(46)}, {5.0F, book_light(0)}};
+    book_ramp(t, book_whole(t), 270.0F, far, COUNT(far));
+    const stop hinge[] = {{0.0F, book_dark(77)},  {4.0F, book_light(43)}, {9.0F, book_light(13)},
+                          {14.0F, book_dark(0)},  {17.0F, book_dark(20)}, {21.0F, book_dark(82)},
+                          {24.0F, book_dark(26)}, {27.0F, book_light(56)}, {34.0F, book_light(0)}};
+    book_ramp(t, book_whole(t), 90.0F, hinge, COUNT(hinge));
 }
 
 bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels) {
     target t;
-    if (!is_ready(book) || !target_open(&t, width, height, scale, pixels)) {
+    if (!book_is_ready(book) || !book_target_open(&t, width, height, scale, pixels)) {
         return false;
     }
     const design d = prepare(book);
-    const float foot = spine_foot(&d);
-    fill(&t, whole(&t), d.ground);
-    paint_ground(&t, &d, false);
+    const float foot = book_foot_height(&d);
+    book_fill(&t, book_whole(&t), d.ground);
+    book_paint_ground(&t, &d, false);
     spine_title(&t, &d, foot);
     spine_picture(&t, &d, foot);
     spine_light(&t, &d);
-    edge_strip(&t, asset_picture(BOOK_ASSET_WEAR_BOTTOM), book->wear * 1.7F, 360.0F, 20.0F, true, false);
-    edge_strip(&t, asset_picture(BOOK_ASSET_WEAR_TOP), book->wear, 360.0F, 20.0F, false, false);
+    book_edge_strip(&t, book_asset_picture(BOOK_ASSET_WEAR_BOTTOM), book->wear * 1.7F, 360.0F, 20.0F, true, false);
+    book_edge_strip(&t, book_asset_picture(BOOK_ASSET_WEAR_TOP), book->wear, 360.0F, 20.0F, false, false);
     break_edges(&t, book->wear);
-    target_close(&t);
+    book_target_close(&t);
     return true;
 }
 
 bool book_paint_front(const book_info *book, float width, float height, float scale, float actions_height,
                       book_layout *layout, uint8_t *pixels) {
     target t;
-    if (!is_ready(book) || !(actions_height >= 0.0F && actions_height <= height) ||
-        !target_open(&t, width, height, scale, pixels)) {
+    if (!book_is_ready(book) || !(actions_height >= 0.0F && actions_height <= height) ||
+        !book_target_open(&t, width, height, scale, pixels)) {
         return false;
     }
     const design d = prepare(book);
-    const arrangement a = arrange(&d, width, height, actions_height);
-    fill(&t, whole(&t), d.ground);
-    paint_ground(&t, &d, true);
-    paint_words_and_picture(&t, &d, &a);
+    const arrangement a = book_arrange(&d, width, height, actions_height);
+    book_fill(&t, book_whole(&t), d.ground);
+    book_paint_ground(&t, &d, true);
+    book_paint_words_and_picture(&t, &d, &a);
     front_light(&t, &d);
     break_edges(&t, book->wear);
     if (layout != NULL) {
         layout->text = a.text;
         layout->text_height = a.text_full;
         layout->actions = (book_rect){a.area.x, a.actions_y, a.area.w, actions_height};
-        layout->centered = is_centered(&d) ? 1.0F : 0.0F;
-        layout->close = close_area(&d, width, height);
+        layout->centered = book_is_centered(&d) ? 1.0F : 0.0F;
+        layout->close = book_close_area(&d, width, height);
     }
-    target_close(&t);
+    book_target_close(&t);
     return true;
 }
 
 bool book_paint_text(const book_info *book, float width, float height, float scale, uint8_t *pixels) {
     target t;
-    if (!is_ready(book) || !target_open(&t, width, height, scale, pixels)) {
+    if (!book_is_ready(book) || !book_target_open(&t, width, height, scale, pixels)) {
         return false;
     }
     const design d = prepare(book);
-    const lettering l = text_lettering();
-    (void)text_block(&t, &l, TEXT_LINE, d.text, whole(&t), is_centered(&d), TEXT_LINES);
-    pour(&t, d.binding == PAPER_BAND ? rgb(d.label_ink, 1.0F) : d.ink);
-    target_close(&t);
+    const lettering l = book_text_lettering();
+    (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), TEXT_LINES);
+    book_pour(&t, d.binding == PAPER_BAND ? book_rgb(d.label_ink, 1.0F) : d.ink);
+    book_target_close(&t);
     return true;
 }
 
-bool book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons) {
-    const lettering l = {asset_font(BOOK_BUTTON_FONT), BOOK_BUTTON_TEXT, 0.0F};
+book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons) {
+    const lettering l = {book_asset_font(BOOK_BUTTON_FONT), BOOK_BUTTON_TEXT, 0.0F};
     if (l.face == NULL) {
-        return false;
+        return BOOK_ROW_FAILED;
     }
     // Whole points keep every host from rounding in its own way. Rounding down lifts the lettering to its optical middle.
-    const float baseline = floorf((BOOK_BUTTON_HEIGHT + text_capital(&l)) / 2.0F);
+    const float baseline = floorf((BOOK_BUTTON_HEIGHT + book_text_capital(&l)) / 2.0F);
     float x = 0.0F;
     for (int i = 0; i < count; i++) {
         float w[2];
         for (int k = 0; k < 2; k++) {
             const char *name = labels[i * 2 + k];
-            w[k] = text_width(&l, name, strlen(name));
+            w[k] = book_text_width(&l, name, strlen(name));
         }
         const float width = ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING;
         buttons[i].box = (book_rect){x, roundf(layout->actions.y), width, BOOK_BUTTON_HEIGHT};
@@ -223,16 +226,16 @@ bool book_place_buttons(const book_layout *layout, const char *const *labels, in
         }
         x += width + BUTTON_GAP;
     }
-    const float room = layout->centered > 0.0F ? (layout->actions.w - (x - BUTTON_GAP)) / 2.0F : 0.0F;
-    const float start = roundf(layout->actions.x + room);
+    const float rest = layout->actions.w - (x - BUTTON_GAP);
+    const float start = roundf(layout->actions.x + (layout->centered > 0.0F ? fmaxf(0.0F, rest / 2.0F) : 0.0F));
     for (int i = 0; i < count; i++) {
         buttons[i].box.x += start;
     }
-    return true;
+    return rest >= 0.0F && layout->actions.h >= BOOK_BUTTON_HEIGHT ? BOOK_ROW_FITS : BOOK_ROW_TOO_LARGE;
 }
 
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {
-    const design d = describe(book);
+    const design d = book_describe(book);
     const bool on_paper = d.binding == PAPER_BAND;
     *ground = on_paper ? d.label : book->color;
     *ink = on_paper ? d.label_ink : book->ink;

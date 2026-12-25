@@ -157,13 +157,13 @@ static const float INSETS[][4] = {
     [CLOTH] = {9, 16, 11, 16}, [STRIP] = {9, 15, 11, 15},  [TAG] = {16, 14, 12, 14},
 };
 
-lettering text_lettering(void) { return (lettering){asset_font(BOOK_ASSET_TEXT), TEXT_SIZE, 0.0F}; }
+lettering book_text_lettering(void) { return (lettering){book_asset_font(BOOK_ASSET_TEXT), TEXT_SIZE, 0.0F}; }
 
-bool is_centered(const design *d) { return FRONTS[d->binding].centered; }
+bool book_is_centered(const design *d) { return FRONTS[d->binding].centered; }
 
 /** Lettering of the title in a size. */
 static lettering title_lettering(const design *d, float size) {
-    return (lettering){asset_font(d->face), size, d->spacing};
+    return (lettering){book_asset_font(d->face), size, d->spacing};
 }
 
 /** Room inside the margins of a front. */
@@ -212,7 +212,7 @@ static int count_chars(const char *text, int *longest) {
     int word = 0;
     *longest = 1;
     for (size_t at = 0U; at < length; n++) {
-        const int c = next_char(text, length, &at);
+        const int c = book_next_char(text, length, &at);
         word = c == ' ' || c == '-' ? 0 : word + 1;
         *longest = word > *longest ? word : *longest;
     }
@@ -250,7 +250,7 @@ static column measure(const design *d, const arrangement *a, bool small, const f
     c.parts = 1;
     if (f->size != UPRIGHT) {
         const lettering l = title_lettering(d, a->size);
-        const int lines = text_block(NULL, &l, 0.0F, d->title, (book_rect){0.0F, 0.0F, a->title_w, 0.0F}, false, a->title_lines);
+        const int lines = book_text_block(NULL, &l, 0.0F, d->title, (book_rect){0.0F, 0.0F, a->title_w, 0.0F}, false, a->title_lines);
         c.title = (float)lines * TITLE_LINE * a->size + in[0] + in[2] - (f->label == PLATE ? 44.0F : 0.0F);
         c.parts++;
     }
@@ -328,7 +328,7 @@ static void place_apart(const design *d, arrangement *a, float w, float h, float
         a->picture = (book_rect){f->place == CORNER ? w - s : w / 2.0F + 14.0F - s / 2.0F, h - s * ratio, s, s * ratio};
     } else if (f->place == WHOLE) {
         // The whole picture, as large as it fits
-        const float k = picture_ratio(cover_picture());
+        const float k = book_picture_ratio(book_cover_picture());
         const float side = fminf(w - FOLD, h / k);
         a->picture = (book_rect){FOLD, 0.0F, side, side * k};
     } else if (f->place != NO_PICTURE) {
@@ -337,7 +337,7 @@ static void place_apart(const design *d, arrangement *a, float w, float h, float
     }
 }
 
-arrangement arrange(const design *d, float w, float h, float actions) {
+arrangement book_arrange(const design *d, float w, float h, float actions) {
     const front *f = &FRONTS[d->binding];
     const bool small = h <= SMALL_FRONT;
     const float *size = SIZES[f->size][small ? 1 : 0];
@@ -355,8 +355,8 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     a.size = fminf(a.size, fmaxf(most, TITLE_LEAST));
     for (int i = 0; i < 30 && a.size > TITLE_LEAST; i++) {
         const lettering l = title_lettering(d, a.size);
-        if (f->size == UPRIGHT ? text_width(&l, d->title, strlen(d->title)) <= 0.78F * h
-                               : widest_word(&l, d->title) <= a.title_w - 3.0F) {
+        if (f->size == UPRIGHT ? book_text_width(&l, d->title, strlen(d->title)) <= 0.78F * h
+                               : book_widest_word(&l, d->title) <= a.title_w - 3.0F) {
             break;
         }
         a.size *= 0.95F;
@@ -364,7 +364,7 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     if (f->size == UPRIGHT) {
         const float wide = TITLE_LINE * a.size;
         const lettering l = title_lettering(d, a.size);
-        a.title = (book_rect){a.area.x, a.area.y, wide, text_line_width(&l, d->title, 0.78F * h)};
+        a.title = (book_rect){a.area.x, a.area.y, wide, book_text_line_width(&l, d->title, 0.78F * h)};
         a.area.x += wide + (small ? 9.0F : UPRIGHT_GAP);
         a.area.w = fmaxf(a.area.w - wide - (small ? 9.0F : UPRIGHT_GAP), 1.0F);
     }
@@ -377,8 +377,8 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     }
     float shown = 0.0F;
     if (!small) {
-        const lettering l = text_lettering();
-        const int lines = text_block(NULL, &l, 0.0F, d->text, a.area, false, TEXT_LINES);
+        const lettering l = book_text_lettering();
+        const int lines = book_text_block(NULL, &l, 0.0F, d->text, a.area, false, TEXT_LINES);
         a.text_full = TEXT_LINE * (float)lines;
         shown = lines > TEXT_SHOWN ? TEXT_LINE * ((float)TEXT_SHOWN + 0.5F) : a.text_full;
     }
@@ -408,7 +408,7 @@ arrangement arrange(const design *d, float w, float h, float actions) {
     if (f->size != UPRIGHT) {
         const lettering l = title_lettering(d, a.size);
         const bool wraps = f->label == NO_LABEL || f->label == RULED || f->label == MASTHEAD;
-        const float text = wraps ? a.title_w : fminf(text_width(&l, d->title, strlen(d->title)) + 0.5F, a.title_w);
+        const float text = wraps ? a.title_w : fminf(book_text_width(&l, d->title, strlen(d->title)) + 0.5F, a.title_w);
         a.title.w = text + in[1] + in[3];
         a.title.x = f->centered ? a.area.x + (a.area.w - a.title.w) / 2.0F : a.area.x;
         a.title_x = a.title.x + in[3];
@@ -423,13 +423,13 @@ arrangement arrange(const design *d, float w, float h, float actions) {
 /** The picture with its shadow and the lines around it. */
 static void paint_picture(target *t, const design *d, book_rect r) {
     const front *f = &FRONTS[d->binding];
-    const picture *cover = cover_picture();
-    const float radius = d->binding == LEATHER ? medal_radius(d, r.w) : f->radius;
+    const picture *cover = book_cover_picture();
+    const float radius = d->binding == LEATHER ? book_medal_radius(d, r.w) : f->radius;
     if (r.w <= 1.0F || r.h <= 1.0F) {
         return;
     }
     if (d->binding == HALF_LINEN) {
-        fill(t, (book_rect){r.x, r.y + r.h, r.w, 2.0F}, d->foil);
+        book_fill(t, (book_rect){r.x, r.y + r.h, r.w, 2.0F}, d->foil);
     }
     plutovg_canvas_save(t->canvas);
     if (d->binding == HALFTONE) {
@@ -438,40 +438,62 @@ static void paint_picture(target *t, const design *d, book_rect r) {
     }
     if (f->shadow.alpha > 0) {
         const double a = (double)f->turn * PI / 180.0;
-        const book_rect s = grown(r, f->shadow.reach);
-        fill_shadow(t, (book_rect){s.x - f->shadow.y * (float)sine(a), s.y + f->shadow.y * (float)cosine(a), s.w, s.h},
-                    f->shape == OVAL ? s.w / 2.0F : radius, f->turn, f->shadow.blur, dark(f->shadow.alpha));
+        const book_rect s = book_grown(r, f->shadow.reach);
+        book_fill_shadow(t, (book_rect){s.x - f->shadow.y * (float)book_sine(a), s.y + f->shadow.y * (float)book_cosine(a), s.w, s.h},
+                         f->shape == OVAL ? s.w / 2.0F : radius, f->turn, f->shadow.blur, book_dark(f->shadow.alpha));
     }
     if (f->turn < 0.0F || f->turn > 0.0F) {
-        turn(t, r.x + r.w / 2.0F, r.y + r.h / 2.0F, f->turn);
+        book_turn(t, r.x + r.w / 2.0F, r.y + r.h / 2.0F, f->turn);
     }
     for (int i = COUNT(f->rings) - 1; i >= 0; i--) {
         if (f->rings[i].t != NOTHING) {
-            shape_path(t, f->shape, r, radius, f->rings[i].reach);
-            pour(t, tone_color(d, f->rings[i].t));
+            book_shape_path(t, f->shape, r, radius, f->rings[i].reach);
+            book_pour(t, book_tone_color(d, f->rings[i].t));
         }
     }
     if (d->binding == STRIPES) {
-        fill_round(t, r, radius, light(255));
+        book_fill_round(t, r, radius, book_light(255));
         r = (book_rect){r.x + 8.0F, r.y + 8.0F, r.w - 16.0F, r.h - 34.0F};
         plutovg_canvas_rect(t->canvas, r.x, r.y, r.w, r.h);
-        fill_image(t, cover, r, 1.0F);
+        book_fill_image(t, cover, r, 1.0F);
     } else if (f->shape == STAMP) {
-        shape_path(t, STAMP, r, 0.0F, 0.0F);
-        pour(t, rgb(0xFDFCF7U, 1.0F));
-        r = grown(r, -9.0F);
+        book_shape_path(t, STAMP, r, 0.0F, 0.0F);
+        book_pour(t, book_rgb(0xFDFCF7U, 1.0F));
+        r = book_grown(r, -9.0F);
         plutovg_canvas_rect(t->canvas, r.x, r.y, r.w, r.h);
-        fill_image(t, cover, r, 1.0F);
+        book_fill_image(t, cover, r, 1.0F);
     } else if (f->clear > 0.0F || f->full > 0.0F) {
-        place_image(t, cover, r, 1.0F, r.y + f->clear * r.h, r.y + f->full * r.h);
+        book_place_image(t, cover, r, 1.0F, r.y + f->clear * r.h, r.y + f->full * r.h);
     } else {
-        shape_path(t, f->shape, r, radius, 0.0F);
-        fill_image(t, cover, r, 1.0F);
+        book_shape_path(t, f->shape, r, radius, 0.0F);
+        book_fill_image(t, cover, r, 1.0F);
     }
     if (d->binding == CHECKS) {
-        frame(t, grown(r, 5.0F), radius + 5.0F, 2.0F, LINE_DASHED, d->foil);
+        book_draw_frame(t, book_grown(r, 5.0F), radius + 5.0F, 2.0F, LINE_DASHED, d->foil);
     }
     plutovg_canvas_restore(t->canvas);
+}
+
+/** Upper edge of the line of the initial, and the least distance of its accent from the edge of the book. */
+#define INITIAL_TOP 28.0F
+#define INITIAL_EDGE 8.0F
+
+/** How far the initial has to move down so that the accent on it stays below the upper edge. */
+static float accent_fall(target *t, const design *d, float size, float center) {
+    plutovg_matrix_t m;
+    plutovg_rect_t reach = {0.0F, INITIAL_EDGE * t->scale, 0.0F, 0.0F};
+    plutovg_canvas_save(t->canvas);
+    (void)book_initial_path(t, d, size, 0.8F * size, center, INITIAL_TOP);
+    plutovg_canvas_get_matrix(t->canvas, &m);
+    plutovg_path_t *path = plutovg_path_clone(plutovg_canvas_get_path(t->canvas));
+    if (path != NULL) {
+        plutovg_path_transform(path, &m);
+        (void)plutovg_path_extents(path, &reach, true);
+        plutovg_path_destroy(path);
+    }
+    plutovg_canvas_new_path(t->canvas);
+    plutovg_canvas_restore(t->canvas);
+    return fmaxf(0.0F, INITIAL_EDGE - reach.y / t->scale);
 }
 
 /** The large initial shows the picture. It gives way to the title instead of lying under it. */
@@ -479,23 +501,34 @@ static void paint_initial(target *t, const design *d, float title_y) {
     const bool small = t->h <= SMALL_FRONT;
     const double a = fabs((double)d->q[4]) * PI / 180.0;
     float size = small ? fminf(0.96F * t->w, 0.66F * t->h) : fminf(1.18F * t->w, 0.86F * t->h);
-    float width = initial_width(d, size);
+    float width = book_initial_width(d, size);
+    float fall = accent_fall(t, d, size, 42.0F + width / 2.0F);
     for (int i = 0; i < 40; i++) {
         const float line = 0.8F * size;
-        if (line <= 80.0F || 28.0F + line / 2.0F + (line * (float)cosine(a) + width * (float)sine(a)) / 2.0F <= title_y - 10.0F) {
+        const float high = line * (float)book_cosine(a) + width * (float)book_sine(a);
+        if (line <= 80.0F || INITIAL_TOP + fall + (line + high) / 2.0F <= title_y - 10.0F) {
             break;
         }
         size *= 0.95F;
-        width = initial_width(d, size);
+        width = book_initial_width(d, size);
+        fall = accent_fall(t, d, size, 42.0F + width / 2.0F);
     }
     plutovg_canvas_save(t->canvas);
     plutovg_canvas_clip_rect(t->canvas, FOLD, 0.0F, t->w, t->h);
-    const book_rect r = initial_path(t, d, size, 0.8F * size, 42.0F + width / 2.0F, 28.0F);
+    book_rect r = book_initial_path(t, d, size, 0.8F * size, 42.0F + width / 2.0F, INITIAL_TOP + fall);
     plutovg_path_t *path = plutovg_path_clone(plutovg_canvas_get_path(t->canvas));
-    fill_image(t, cover_picture(), r, 1.0F);
+    plutovg_rect_t reach = {r.x, r.y, r.w, r.h};
+    if (path != NULL) {
+        (void)plutovg_path_extents(path, &reach, true);
+    }
+    // The picture reaches up into the accent
+    const float over = fmaxf(0.0F, r.y - reach.y);
+    r.y -= over;
+    r.h += over;
+    book_fill_image(t, book_cover_picture(), r, 1.0F);
     if (path != NULL) {
         plutovg_canvas_add_path(t->canvas, path);
-        trace(t, 2.0F, d->foil);
+        book_trace(t, 2.0F, d->foil);
         plutovg_path_destroy(path);
     }
     plutovg_canvas_restore(t->canvas);
@@ -504,28 +537,29 @@ static void paint_initial(target *t, const design *d, float title_y) {
 /** The label below the title. */
 static void paint_label(target *t, const design *d, book_rect r) {
     const label k = FRONTS[d->binding].label;
-    const color ground = k == MASTHEAD || k == CLOTH ? d->ground : rgb(d->label, 1.0F);
-    const color seam = k == CLOTH ? d->foil : rgb(d->label_ink, 0.5F);
+    const color ground = k == MASTHEAD || k == CLOTH ? d->ground : book_rgb(d->label, 1.0F);
+    const color seam = k == CLOTH ? d->foil : book_rgb(d->label_ink, 0.5F);
     const float radius = k == PLATE ? d->q[5] : k == RULED ? 6.0F : 0.0F;
     if (k == NO_LABEL) {
         return;
     }
     if (k != MASTHEAD) {
-        fill_shadow(t, (book_rect){r.x, r.y + 1.0F, r.w, r.h}, radius, 0.0F, k == PLATE || k == STRIP ? 2.0F : 3.0F,
-                    dark(k == PLATE || k == STRIP ? 68 : 85));
+        book_fill_shadow(t, (book_rect){r.x, r.y + 1.0F, r.w, r.h}, radius, 0.0F, k == PLATE || k == STRIP ? 2.0F : 3.0F,
+                         book_dark(k == PLATE || k == STRIP ? 68 : 85));
     }
-    fill_round(t, r, radius, ground);
+    book_fill_round(t, r, radius, ground);
     if (k == PLATE || k == CLOTH) {
-        frame(t, grown(r, -3.5F), fmaxf(0.0F, radius - 3.5F), 1.5F, k == PLATE ? (line_style)(int)d->q[4] : LINE_DASHED, seam);
+        book_draw_frame(t, book_grown(r, -3.5F), fmaxf(0.0F, radius - 3.5F), 1.5F,
+                        k == PLATE ? (line_style)(int)d->q[4] : LINE_DASHED, seam);
     } else if (k == RULED) {
         for (float y = r.y + 25.0F; y < r.y + r.h; y += 26.0F) {
-            fill(t, (book_rect){r.x, y, r.w, fminf(1.0F, r.y + r.h - y)}, rgb(0x2B6CB0U, 34.0F / 255.0F));
+            book_fill(t, (book_rect){r.x, y, r.w, fminf(1.0F, r.y + r.h - y)}, book_rgb(0x2B6CB0U, 34.0F / 255.0F));
         }
     } else if (k == TAG) {
-        fill(t, (book_rect){r.x, r.y, r.w, 5.0F}, rgb(0xB3261EU, 1.0F));
+        book_fill(t, (book_rect){r.x, r.y, r.w, 5.0F}, book_rgb(0xB3261EU, 1.0F));
     } else if (k == MASTHEAD) {
-        fill(t, (book_rect){r.x, r.y, r.w, 4.0F}, d->foil);
-        rule_line(t, r.x, r.y + r.h - 3.0F, r.w, 3.0F, LINE_DOUBLE, d->foil);
+        book_fill(t, (book_rect){r.x, r.y, r.w, 4.0F}, d->foil);
+        book_rule_line(t, r.x, r.y + r.h - 3.0F, r.w, 3.0F, LINE_DOUBLE, d->foil);
     }
 }
 
@@ -534,14 +568,14 @@ static void paint_card(target *t, const design *d) {
     const bool small = t->h <= SMALL_FRONT;
     const book_rect r = small ? (book_rect){44.0F, 24.0F, t->w - 62.0F, t->h - 48.0F}
                               : (book_rect){56.0F, 38.0F, t->w - 84.0F, t->h - 76.0F};
-    fill_shadow(t, (book_rect){r.x, r.y + 3.0F, r.w, r.h}, 0.0F, 0.0F, 8.0F, dark(85));
-    fill(t, grown(r, 6.0F), d->soft);
-    fill(t, grown(r, 5.0F), d->ground);
-    fill(t, grown(r, 1.0F), d->foil);
-    fill(t, r, d->ground);
+    book_fill_shadow(t, (book_rect){r.x, r.y + 3.0F, r.w, r.h}, 0.0F, 0.0F, 8.0F, book_dark(85));
+    book_fill(t, book_grown(r, 6.0F), d->soft);
+    book_fill(t, book_grown(r, 5.0F), d->ground);
+    book_fill(t, book_grown(r, 1.0F), d->foil);
+    book_fill(t, r, d->ground);
 }
 
-void paint_words_and_picture(target *t, const design *d, const arrangement *a) {
+void book_paint_words_and_picture(target *t, const design *d, const arrangement *a) {
     const front *f = &FRONTS[d->binding];
     if (d->binding == MARBLED) {
         paint_card(t, d);
@@ -553,32 +587,32 @@ void paint_words_and_picture(target *t, const design *d, const arrangement *a) {
     }
     if (a->band > 0.0F) {
         const float y = a->title.y - (t->h <= SMALL_FRONT ? 12.0F : 18.0F);
-        fill_shadow(t, (book_rect){-20.0F, y - 2.0F, t->w + 40.0F, a->band + 4.0F}, 0.0F, 0.0F, 5.0F, dark(85));
-        fill(t, (book_rect){0.0F, y, t->w, a->band}, rgb(d->label, 1.0F));
+        book_fill_shadow(t, (book_rect){-20.0F, y - 2.0F, t->w + 40.0F, a->band + 4.0F}, 0.0F, 0.0F, 5.0F, book_dark(85));
+        book_fill(t, (book_rect){0.0F, y, t->w, a->band}, book_rgb(d->label, 1.0F));
     }
     if (a->text.h > 0.0F && (f->label == MASTHEAD || f->label == CLOTH)) {
         // The ground is as wide as the words
-        const lettering words = text_lettering();
-        const float wide = fminf(text_width(&words, d->text, strlen(d->text)), a->text.w);
-        fill(t, (book_rect){a->text.x + (a->text.w - wide) / 2.0F - 7.0F, a->text.y - 7.0F, wide + 14.0F, a->text.h + 14.0F},
-             d->ground);
+        const lettering words = book_text_lettering();
+        const float wide = fminf(book_text_width(&words, d->text, strlen(d->text)), a->text.w);
+        book_fill(t, (book_rect){a->text.x + (a->text.w - wide) / 2.0F - 7.0F, a->text.y - 7.0F, wide + 14.0F, a->text.h + 14.0F},
+                  d->ground);
     }
     const lettering l = title_lettering(d, a->size);
     const float high = TITLE_LINE * a->size;
     if (f->size == UPRIGHT) {
         plutovg_canvas_save(t->canvas);
-        turn(t, a->title.x, a->title.y + a->title.h, -90.0F);
-        text_line(t, &l, high, d->title, a->title.h + 0.5F, a->title.x, a->title.y + a->title.h);
-        pour(t, d->ink);
+        book_turn(t, a->title.x, a->title.y + a->title.h, -90.0F);
+        book_text_line(t, &l, high, d->title, a->title.h + 0.5F, a->title.x, a->title.y + a->title.h);
+        book_pour(t, d->ink);
         plutovg_canvas_restore(t->canvas);
         return;
     }
     paint_label(t, d, a->title);
-    (void)text_block(t, &l, high, d->title, (book_rect){a->title_x, a->title_y, a->title_w, 0.0F}, f->centered, a->title_lines);
-    pour(t, f->label == CLOTH || f->label == MASTHEAD ? d->ink : rgb(d->label_ink, 1.0F));
+    (void)book_text_block(t, &l, high, d->title, (book_rect){a->title_x, a->title_y, a->title_w, 0.0F}, f->centered, a->title_lines);
+    book_pour(t, f->label == CLOTH || f->label == MASTHEAD ? d->ink : book_rgb(d->label_ink, 1.0F));
 }
 
-book_rect close_area(const design *d, float w, float h) {
+book_rect book_close_area(const design *d, float w, float h) {
     if (h <= SMALL_FRONT) {
         return (book_rect){w - 36.0F, 6.0F, 30.0F, 30.0F};
     }
