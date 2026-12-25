@@ -71,7 +71,8 @@ static const CGFloat kFirstTop = 4;
     let pale = [look mutableCopy];
     pale[NSForegroundColorAttributeName] = [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
         __block NSColor *color;
-        [appearance performAsCurrentDrawingAppearance:^{ color = [[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] colorWithAlphaComponent:0.4]; }];
+        let isStrong = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
+        [appearance performAsCurrentDrawingAppearance:^{ color = [[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] colorWithAlphaComponent:isStrong ? 1 : 0.4]; }];
         return color;
     }];
     _field.placeholderAttributedString = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"Just start typing", @"Empty search") attributes:pale];
@@ -85,7 +86,7 @@ static const CGFloat kFirstTop = 4;
     _rows = NSMutableArray.new;
     _people = @[];
     _yours = _others = @[];
-    _hint = [NSTextField shelfTextWithSize:17 color:NSColor.shelfSideColor];
+    _hint = [NSTextField shelfTextWithSize:17 color:NSColor.shelfSecondaryTextColor];
     [self addSubview:_hint];
     _yoursTitle = [self addTitle:NSLocalizedString(@"Your podcasts", @"Section of the search")];
     _peopleTitle = [self addTitle:NSLocalizedString(@"People", @"Section of the search")];

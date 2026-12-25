@@ -31,6 +31,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSString *note;
 /// Whether the podcast is on air. Its spine is lettered larger.
 @property (nonatomic, getter=isLive) BOOL live;
+/// Whether the note is as strong as the title, for whoever needs more contrast.
+@property (nonatomic, getter=isStrongNote) BOOL strongNote;
 /// Height above the image of the spine that stays free for the controls of the host, in points.
 @property (nonatomic) CGFloat controlsHeight;
 /// Cover of the podcast. Without one its place shows the color of the book.

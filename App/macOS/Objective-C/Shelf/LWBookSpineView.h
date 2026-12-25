@@ -94,6 +94,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)showPreparedWhilstGliding:(BOOL)isGliding;
 
+/// Shows the line between all spines that "Increase contrast" of macOS asks for, or takes it away.
+- (void)markEdge;
+
 /// Fits the last picture into the current size until a new one is painted, for resizing the window.
 - (void)stretch;
 

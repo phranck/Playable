@@ -31,8 +31,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// The frame around what the keyboard would press.
 @property (class, nonatomic, readonly) NSColor *shelfFocusColor;
 
-/// Text beside the main thing, paler than that. As dark as it where macOS is asked for more contrast.
-@property (class, nonatomic, readonly) NSColor *shelfSideColor;
 /// The ground of the word that marks a broadcast.
 @property (class, nonatomic, readonly) NSColor *shelfBadgeColor;
 
@@ -57,6 +55,14 @@ NS_ASSUME_NONNULL_BEGIN
  @param height Its height.
  */
 + (void)fillShelfMarkFrom:(CGFloat)left to:(CGFloat)right top:(CGFloat)top height:(CGFloat)height;
+
+/**
+ Draws the line between all spines that "Increase contrast" of macOS asks for, or takes it away.
+
+ @param layer The ground of the spine.
+ @param color The lettering of the spine, which stands out from its ground.
+ */
++ (void)markShelfEdgeOf:(CALayer *)layer color:(NSColor *)color;
 
 /**
  An opaque sRGB color.

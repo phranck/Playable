@@ -125,6 +125,7 @@ static const float kLit = 0.08F;
 
     _paintedHeight = height;
     _paintedScale = scale;
+    [self markEdge];
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
         LWShelfAtOnce(^{
             self.layer.backgroundColor = (self.section.alwaysDark ? self.section.color : NSColor.shelfSheetColor).CGColor;
@@ -136,6 +137,10 @@ static const float kLit = 0.08F;
             self->_name.frame = CGRectMake(round((LWSettingsSpineWidth - size.width) / 2 * scale) / scale, kNameTop, size.width, size.height);
         });
     }];
+}
+
+- (void)markEdge {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ [NSColor markShelfEdgeOf:self->_spine color:self.section.ink]; }];
 }
 
 - (void)viewDidMoveToWindow {
@@ -196,7 +201,10 @@ static const float kLit = 0.08F;
 
 - (void)dealloc { [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self]; }
 
-- (void)displayOptionsDidChange { self.prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion; }
+- (void)displayOptionsDidChange {
+    self.prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+    for (LWSettingsSpine *spine in _sections) [spine markEdge];
+}
 
 - (BOOL)isFlipped { return YES; }
 - (NSArray<NSView<LWShortcutRoom> *> *)rooms { return _sections; }

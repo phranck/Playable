@@ -192,6 +192,16 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     }
 }
 
+- (void)testAStrongNoteChangesNothingButItsColor {
+    LWBook *plain = Book(8), *strong = Book(8);
+    plain.note = strong.note = @"Live soon";
+    strong.strongNote = YES;
+    const id first = [self spineOf:plain size:CGSizeMake(52, 700)], second = [self spineOf:strong size:CGSizeMake(52, 700)];
+    XCTAssertTrue(Differ(first, second, 0, 700));
+    plain.note = strong.note = nil;
+    XCTAssertEqualObjects(Pixels([self spineOf:plain size:kSpine]), Pixels([self spineOf:strong size:kSpine]));
+}
+
 - (void)testALiveBookIsLetteredLarger {
     const CGSize wide = {134, 560};
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {

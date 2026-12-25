@@ -55,6 +55,9 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 /// The areas that can be operated, from top to bottom. The first one is the spine itself.
 @property (nonatomic, copy, readonly) NSArray<LWShelfHotspot *> *hotspots;
 
+/// Shows the line between all spines that "Increase contrast" of macOS asks for, or takes it away.
+- (void)markEdge;
+
 /// The heading of the open sheet, which is where VoiceOver goes after opening.
 @property (nonatomic, readonly, nullable) NSView *heading;
 

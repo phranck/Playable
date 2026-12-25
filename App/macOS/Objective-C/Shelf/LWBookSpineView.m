@@ -129,6 +129,7 @@ static const NSUInteger kWearRange = 388;
     _book.title = podcast.name;
     _book.text = podcast.text;
     _book.live = isAudible;
+    _book.strongNote = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
     _book.note = isPale || size.width < LWShelfNoteWidth ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
     let controls = isPale ? kPlusGap + kPlusEdge + kButtonGap : !isOnAir || size.width < LWShelfNoteWidth ? 0
         : isAudible && size.width >= kControlsWidth ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
@@ -137,7 +138,7 @@ static const NSUInteger kWearRange = 388;
     _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
     _listen.accessibilityLabel = [self listenLabel];
 
-    let look = [NSString stringWithFormat:@"%@|%@|%d|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.controlsHeight, scale,
+    let look = [NSString stringWithFormat:@"%@|%@|%d|%d|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.isStrongNote, _book.controlsHeight, scale,
                 isPale ? self.effectiveAppearance.name : nil];
     if (CGSizeEqualToSize(size, _askedSize) && [look isEqualToString:_askedLook]) {
         // The same picture may still be on its way for a motion that was replaced by this one.
@@ -204,6 +205,8 @@ static const NSUInteger kWearRange = 388;
                                                        : NSLocalizedString(@"Listen to %@ live", @"Round button on a spine"), self.podcast.name];
 }
 
+- (void)markEdge { [NSColor markShelfEdgeOf:self.layer color:[NSColor colorWithShelfValue:(_painted ?: _book).inkColor]]; }
+
 - (void)showPreparedWhilstGliding:(BOOL)isGliding {
     if (!_next || (isGliding && _nextSize.width < _size.width)) return;
 
@@ -217,6 +220,7 @@ static const NSUInteger kWearRange = 388;
         self->_titleEnd = self->_nextTitleEnd;
         self->_controlsHeight = self->_nextControlsHeight;
         [self place];
+        [self markEdge];
     });
     _next = nil;
     [self showControls];

@@ -39,7 +39,7 @@ static const NSTimeInterval kPulse = 10;
     _section = [NSTextField shelfLabelWithSize:17 weight:NSFontWeightSemibold color:NSColor.shelfTextColor];
     _words = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
     _words.stringValue = NSLocalizedString(@"A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name.", @"First start");
-    _question = [NSTextField shelfLabelWithSize:15 weight:NSFontWeightRegular color:NSColor.shelfSideColor];
+    _question = [NSTextField shelfLabelWithSize:15 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
     _question.stringValue = NSLocalizedString(@"Do you have an account already?", @"First start");
     for (NSView *view in @[_words, _section, _question]) [page addSubview:view];
 

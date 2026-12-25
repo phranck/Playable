@@ -106,7 +106,7 @@ static void spine_title(target *t, const design *d) {
     book_pour(t, ink);
     if (p.text[0] != '\0') {
         book_text_line(t, &p.note, size, p.text, p.rest, x + p.title_length + NOTE_GAP, y);
-        book_pour(t, book_faded(ink, 0.82F));
+        book_pour(t, book_faded(ink, d->info->strong_note ? 1.0F : 0.82F));
     }
     plutovg_canvas_restore(t->canvas);
 }

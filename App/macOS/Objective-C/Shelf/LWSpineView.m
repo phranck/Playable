@@ -218,8 +218,13 @@ static const NSFontWeight kNameWeight = 0.35;
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ LWShelfAtOnce(^{ [self paintWithSize:size scale:scale]; }); }];
 }
 
+- (void)markEdge {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ [NSColor markShelfEdgeOf:self->_ground color:NSColor.shelfTextColor]; }];
+}
+
 - (void)paintWithSize:(CGSize)size scale:(CGFloat)scale {
     _ground.contents = [LWShelfPictures spineWithSize:size scale:scale];
+    [self markEdge];
 
     let top = self.page == LWShelfPageToday ? kNameTopOfToday : kNameTop;
     let foot = _buttons.count ? _buttons.firstObject.bottom + kButtonEdge : kNameTop;

@@ -22,6 +22,8 @@
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWSettingsView.h"
 #import "Macros.h"
+#import "NSColor+Shelf.h"
+#import "XCTestCase+Playable.h"
 
 static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key length:1]; }
 
@@ -302,6 +304,48 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     XCTAssertEqual(self.owner, self.stage.booksOutside.firstObject.heading);
     [self openBook:@"p1"];
     XCTAssertEqual(self.owner, [self.stage spineOf:@"p1"].spine);
+}
+
+// MARK: - Contrast
+
+/// Whether every spine on screen has a line around it.
+- (NSArray<NSNumber *> *)edges {
+    let edges = [NSMutableArray<NSNumber *> new];
+    for (NSView *view in self.stage.shelf.spines) {
+        __block var width = view.superview.layer.borderWidth;
+        for (CALayer *layer in view.superview.layer.sublayers) if (layer != view.layer) width = MAX(width, layer.borderWidth);
+        [edges addObject:@(width)];
+    }
+    return edges;
+}
+
+- (void)testMoreContrastDrawsALineBetweenAllSpinesAndFillsTheText {
+    [self increaseContrast:NO];
+    [self open:LWShelfPageSettings];
+    XCTAssertEqualObjects([NSSet setWithArray:self.edges], [NSSet setWithObject:@0]);
+    XCTAssertLessThan([NSColor.shelfSecondaryTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent, 0.7);
+    let picture = [self.stage spineOf:@"p1"].picture;
+
+    [self increaseContrast:YES];
+    [self.stage wait:0.4];
+    XCTAssertEqualObjects([NSSet setWithArray:self.edges], [NSSet setWithObject:@1]);
+    XCTAssertEqual([NSColor.shelfSecondaryTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent, 1);
+    XCTAssertNotEqual([self.stage spineOf:@"p1"].picture, picture, @"The note on the spine gets stronger");
+    LWSettingsView *settings = [self.stage viewsOfClass:LWSettingsView.class in:self.stage.shelf].firstObject;
+    for (LWShelfHotspot *spine in settings.spines) XCTAssertEqual([[spine.superview.layer.sublayers valueForKeyPath:@"@max.borderWidth"] doubleValue], 1);
+    if (NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"]) [self.stage keep:@"contrast-settings-1480-light"];
+}
+
+/// Here the shelf begins with more contrast instead of getting it later.
+- (void)testMoreContrastInTheDark {
+    [self.stage close];
+    [self increaseContrast:YES];
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:[LWShelfExample exampleWithSubscriptions:6 others:8] dark:YES];
+    self.stage.shelf.prefersNoMotion = YES;
+    [self open:LWShelfPageToday];
+    [self.stage wait:0.4];
+    XCTAssertEqualObjects([NSSet setWithArray:self.edges], [NSSet setWithObject:@1]);
+    if (NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"]) [self.stage keep:@"contrast-today-1480-dark"];
 }
 
 // MARK: - VoiceOver

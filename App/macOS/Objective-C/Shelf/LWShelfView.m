@@ -694,7 +694,6 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             [spine stretch];
         }
         [spine showPreparedWhilstGliding:isAnimated && !spine.isOut];
-        [self markEdgeOf:spine];
     }
 
     var edge = CGRectGetMinX(self.arrangement.shelf);
@@ -734,13 +733,6 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [_tag showName:spine.podcast.name at:NSMidX(spine.frame) within:NSWidth(self.bounds) scale:self.window.backingScaleFactor ?: 1];
     }
     else [_tag hide];
-}
-
-/// "Increase contrast" of macOS asks for a line between all spines.
-- (void)markEdgeOf:(LWBookSpineView *)spine {
-    let isNeeded = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
-    spine.layer.borderWidth = isNeeded ? 0.5 : 0;
-    spine.layer.borderColor = NSColor.blackColor.CGColor;
 }
 
 // MARK: - Books outside
@@ -937,7 +929,10 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)displayOptionsDidChange {
     self.prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
-    for (NSString *identifier in self.order) [self markEdgeOf:self.books[identifier]];
+    for (LWSpineView *page in self.pages) [page markEdge];
+    for (NSString *identifier in self.order) [self.books[identifier] markEdge];
+    // The notes on the books get stronger or weaker.
+    [self paintBooks];
 }
 
 - (BOOL)isWatched { return [self.window isKindOfClass:LWShelfWindow.class] && ((LWShelfWindow *)self.window).isWatched; }
