@@ -98,8 +98,5 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
  */
 - (void)removeSpectrumWatcher:(nonnull id)token;
 
-/// The time between two readings of the spectrum, in seconds. `0` before anything was measured.
-@property (nonatomic, readonly) NSTimeInterval spectrumInterval;
-
 @end
 NS_ASSUME_NONNULL_END

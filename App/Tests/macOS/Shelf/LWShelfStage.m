@@ -12,6 +12,7 @@
 /// Stays where it is put, even where no screen is.
 @interface LWShelfStageWindow : LWShelfWindow
 @property (nonatomic) BOOL pretendsToBeWatched;
+@property (nonatomic) BOOL isInBackground;
 @property (nonatomic) BOOL pretendsToFillTheScreen;
 /// Whether the system treats it as a window that could become key and is not, as in an app behind another one. It never becomes key.
 @property (nonatomic) BOOL pretendsToWaitBehind;
@@ -21,7 +22,7 @@
 
 @implementation LWShelfStageWindow
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
-- (BOOL)isWatched { return self.pretendsToBeWatched; }
+- (BOOL)isWatched { return self.pretendsToBeWatched && !self.isInBackground; }
 - (BOOL)isSeen { return self.pretendsToBeWatched; }
 - (BOOL)canBecomeKeyWindow { return self.pretendsToWaitBehind; }
 - (void)makeKeyWindow { if (!self.pretendsToWaitBehind) [super makeKeyWindow]; }
@@ -65,6 +66,13 @@
 - (void)setWatched:(BOOL)watched {
     ((LWShelfStageWindow *)self.window).pretendsToBeWatched = watched;
     [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:self.window];
+}
+
+- (BOOL)isInBackground { return ((LWShelfStageWindow *)self.window).isInBackground; }
+
+- (void)setIsInBackground:(BOOL)isInBackground {
+    ((LWShelfStageWindow *)self.window).isInBackground = isInBackground;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidResignActiveNotification object:NSApp];
 }
 
 - (LWBookSpineView *)spineOf:(NSString *)identifier {

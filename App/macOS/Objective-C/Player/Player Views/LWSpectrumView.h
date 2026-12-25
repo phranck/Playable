@@ -6,7 +6,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// A row of bars showing how loud each band of what is playing is, from low on the left to high on the right.
-/// The bars stand on the floor of the row. It is decoration, so a click goes to whatever lies under it.
+/// It is decoration, so a click goes to whatever lies under it.
 @interface LWSpectrumView : NSView
 
 /// One figure per bar, each from 0 to 1. Setting it draws; an empty array leaves the row at rest.
@@ -15,6 +15,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// What the bars are drawn in. The player hands this over, so the row belongs to the bar it sits in
 /// rather than deciding a colour of its own. Nil leaves it in the colour text is drawn in.
 @property (nullable, nonatomic, strong) NSColor *tintColor;
+
+/// How the bands are drawn: standing on the floor of the row, or growing from a line through its
+/// middle in both directions.
+@property (nonatomic, assign) LWSpectrumStyle style;
 
 /// How wide a single bar is drawn, in points. Nought lets each bar fill the room it is given; a figure
 /// makes the row a comb of that thickness, spread over the width it has.

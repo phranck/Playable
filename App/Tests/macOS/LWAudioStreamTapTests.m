@@ -7,6 +7,7 @@
 
 #import <XCTest/XCTest.h>
 
+#import "LWAudioStream_Private.h"
 #import "LWPrivateInterfaces.h"
 #import "LWPlaybackSession.h"
 #import "LWStatusMenuPlayerRow.h"
@@ -250,24 +251,6 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
         XCTAssertEqual(graph.installations, 1U);
         XCTAssertEqual(graph.removals, 1U);
         XCTAssertFalse(graph.invalidTap);
-    }
-}
-
-/// Whoever shows the readings has to know how far apart they are in the sound.
-- (void)testTheTimeBetweenReadingsFollowsTheSampleRate {
-    for (NSNumber *rate in @[@22050, @44100, @48000]) {
-        let stream = [self offlineStream];
-        stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {};
-        XCTAssertEqual(stream.spectrumInterval, 0);
-        AudioStreamBasicDescription description = LWTestStreamDescription();
-        description.mSampleRate = rate.doubleValue;
-        [stream adoptStreamDescription:description];
-        XCTAssertEqualWithAccuracy(stream.spectrumInterval, 1024 / rate.doubleValue, 1e-9);
-
-        let session = LWPlaybackSession.new;
-        session.stream = stream;
-        XCTAssertEqual(session.spectrumInterval, stream.spectrumInterval);
-        [stream stop];
     }
 }
 
@@ -576,6 +559,28 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
 }
 
 // MARK: - What the flag is for
+
+/// Bars that fall with every window instead of with the time look restless, the more so the higher the rate.
+- (void)testBandsFallAtTheSamePaceWithEverySampleRate {
+    for (NSNumber *rate in @[@22050, @44100, @48000]) {
+        LWAudioStream *stream = [[LWAudioStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream.mp3"]];
+        [stream prepareSpectrumForSampleRate:rate.doubleValue];
+        let readings = [NSMutableArray<NSNumber *> new];
+        stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) { [readings addObject:[bands valueForKeyPath:@"@max.self"]]; };
+        AVAudioFormat *format = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:rate.doubleValue channels:1];
+        AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:5 * 1024];
+        buffer.frameLength = buffer.frameCapacity;
+        for (NSUInteger frame = 0; frame < buffer.frameLength; frame++) {
+            buffer.floatChannelData[0][frame] = frame < 1024 ? (float)(0.5 * sin(2 * M_PI * 1000 * frame / rate.doubleValue)) : 0;
+        }
+        [stream analyse:buffer];
+        [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+        XCTAssertEqual(readings.count, 5U);
+        // Four windows later, as the time they took allows.
+        let expected = pow(0.6, 4 * 1024 / rate.doubleValue / 0.1);
+        XCTAssertEqualWithAccuracy(readings.lastObject.doubleValue / readings.firstObject.doubleValue, expected, 0.001);
+    }
+}
 
 - (void)testATapStandsWhileAHandlerWantsItAndGoesWhenNobodyDoes {
     let stream = [self readyStream];
