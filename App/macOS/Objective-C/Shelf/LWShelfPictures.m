@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <CoreImage/CoreImage.h>
 #import "LWShelfPictures.h"
 #import "LWShelfLayout.h"
 #import "Macros.h"
@@ -213,6 +214,15 @@ static NSColor *Grain(void) {
                 break;
         }
     });
+}
+
++ (id)paleCover:(id)cover {
+    static CIContext *context;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ context = [CIContext context]; });
+    let image = [CIImage imageWithCGImage:(__bridge CGImageRef)cover];
+    let pale = [image imageByApplyingFilter:@"CIColorControls" withInputParameters:@{kCIInputSaturationKey: @0.5}];
+    return CFBridgingRelease([context createCGImage:pale fromRect:image.extent]) ?: cover;
 }
 
 + (CGSize)sizeOfPicture:(id)picture scale:(CGFloat)scale {

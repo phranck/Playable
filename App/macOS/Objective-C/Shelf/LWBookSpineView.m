@@ -169,6 +169,7 @@ static const NSUInteger kWearRange = 388;
 
 /// Takes most of the color out of a book.
 - (void)bleach:(LWBook *)book {
+    if (book.cover) book.cover = (__bridge CGImageRef)[LWShelfPictures paleCover:(__bridge id)book.cover];
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
         let ground = [[NSColor.shelfSpineColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] blendedColorWithFraction:kPaleGround ofColor:[NSColor colorWithShelfValue:book.groundColor]];
         let ink = [ground blendedColorWithFraction:kPaleInk ofColor:[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace]];

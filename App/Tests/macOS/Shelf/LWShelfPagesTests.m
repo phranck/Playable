@@ -14,8 +14,10 @@
 #import "LWPodcastTile.h"
 #import "LWSearchSheet.h"
 #import "LWShelfLists.h"
+#import "LWShelfPictures.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
+#import "NSTextField+Shelf.h"
 
 @interface LWShelfPagesTests : XCTestCase
 @property (nonatomic, strong) LWShelfStage *stage;
@@ -226,6 +228,14 @@
     XCTAssertTrue([self.texts containsString:@"xqxqxq"], @"%@", self.texts);
 }
 
+- (void)testASearchFromOutsideLeavesTheCaretBehindTheText {
+    [self openWithSubscriptions:3 others:0 page:LWShelfPageSearch];
+    LWSearchSheet *sheet = self.stage.sheet;
+    [sheet focusField];
+    [sheet searchFor:@"miriam"];
+    XCTAssertTrue(NSEqualRanges(sheet.field.currentEditor.selectedRange, NSMakeRange(6, 0)));
+}
+
 - (void)testMoreHitsAreShownOnRequest {
     [self openWithSubscriptions:30 others:30 page:LWShelfPageSearch];
     [self.stage.sheet searchFor:@"podcast"];
@@ -278,6 +288,27 @@
     [self.stage wait:0.4];
     XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageNone);
     XCTAssertEqual(self.stage.shelf.state.books.count, 1);
+}
+
+- (void)testTheTitleOfTheFirstStartFitsInEveryLanguage {
+    for (NSString *language in @[@"de", @"en"]) {
+        let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
+        let title = [NSTextField shelfHeadlineWithText:[bundle localizedStringForKey:@"What do you like to hear?" value:nil table:nil]];
+        XCTAssertLessThanOrEqual(NSMaxX(title.frame), 482 - LWSpineSheetMargin + 4, @"%@", title.stringValue);
+    }
+}
+
+- (void)testTheCoverOfASuggestionLosesHalfItsColor {
+    CGFloat (^saturation)(id) = ^(id image) {
+        return [[[[NSBitmapImageRep alloc] initWithCGImage:(__bridge CGImageRef)image] colorAtX:1 y:1] saturationComponent];
+    };
+    let map = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:4 pixelsHigh:4 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+                                                        isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    for (NSInteger i = 0; i < 16; i++) [map setColor:[NSColor colorWithDeviceRed:0.9 green:0.2 blue:0.2 alpha:1] atX:i % 4 y:i / 4];
+    id cover = (__bridge id)map.CGImage;
+    let before = saturation(cover), after = saturation([LWShelfPictures paleCover:cover]);
+    XCTAssertGreaterThan(after, before * 0.25);
+    XCTAssertLessThan(after, before * 0.75);
 }
 
 - (void)testSuggestionsWaitForTheServer {

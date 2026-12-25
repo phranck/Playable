@@ -101,6 +101,14 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
 + (id)sign:(LWShelfSign)sign color:(NSColor *)color scale:(CGFloat)scale;
 
 /**
+ A cover that has lost half of its color, for a podcast that is only offered.
+
+ @param cover A `CGImageRef`.
+ @return The picture with as many pixels as the cover.
+ */
++ (id)paleCover:(id)cover;
+
+/**
  The size of a picture from this class.
 
  @param picture A `CGImageRef`.

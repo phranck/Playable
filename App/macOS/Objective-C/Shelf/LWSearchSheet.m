@@ -125,7 +125,10 @@ static const CGFloat kFirstTop = 4;
 // MARK: - Searching
 
 - (void)searchFor:(NSString *)text {
-    if (![_field.stringValue isEqualToString:text]) _field.stringValue = text;
+    if (![_field.stringValue isEqualToString:text]) {
+        _field.stringValue = text;
+        _field.currentEditor.selectedRange = NSMakeRange(text.length, 0);
+    }
     _text = [text copy];
     _tileLimit = kTiles;
     _rowLimit = kRows;
