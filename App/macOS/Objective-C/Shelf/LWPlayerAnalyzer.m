@@ -23,26 +23,32 @@ static const NSTimeInterval kReadingTime = 1024.0 / 44100;
 /// How long readings are gathered that arrive together.
 static const NSTimeInterval kGatherTime = 0.004;
 static const NSTimeInterval kSinkTime = 0.25;
-/// A way in points nobody sees.
-static const CGFloat kStill = 0.1;
+/// The width of a hidden mark. Every path needs the same parts, or Core Animation could not lead one into the next.
+static const CGFloat kHidden = 0.01;
 
-/// Leads a value of a layer through others, from what is seen now.
-static void Move(CALayer *layer, NSString *key, NSArray<NSNumber *> *values, NSTimeInterval duration) {
-    NSNumber *seen = [layer.presentationLayer ?: layer valueForKeyPath:key];
-    [layer setValue:values.lastObject forKeyPath:key];
-    var isStill = YES;
-    for (NSNumber *value in values) isStill = isStill && (duration <= 0 || fabs(value.doubleValue - seen.doubleValue) < kStill);
-    if (isStill) return [layer removeAnimationForKey:key];
+/// Leads a shape through others, from what is seen now.
+static void Move(CAShapeLayer *shape, NSArray *paths, NSTimeInterval duration) {
+    let seen = (__bridge id)(shape.presentationLayer ?: shape).path;
+    shape.path = (__bridge CGPathRef)paths.lastObject;
+    [shape removeAnimationForKey:@"path"];
+    if (!seen || duration <= 0) return;
 
-    let move = [CAKeyframeAnimation animationWithKeyPath:key];
-    move.values = [@[seen] arrayByAddingObjectsFromArray:values];
+    let move = [CAKeyframeAnimation animationWithKeyPath:@"path"];
+    move.values = [@[seen] arrayByAddingObjectsFromArray:paths];
     move.duration = duration;
-    [layer addAnimation:move forKey:key];
+    [shape addAnimation:move forKey:@"path"];
+}
+
+/// Adds a rectangle with round ends.
+static void AddPill(CGMutablePathRef path, CGRect rect) {
+    let radius = MIN(rect.size.width, rect.size.height) / 2;
+    CGPathAddRoundedRect(path, NULL, rect, radius, radius);
 }
 
 @implementation LWPlayerAnalyzer {
+    /// All bars are one shape and all marks another. Two motions are far less work than one for each of them.
     CALayer *_row;
-    NSArray<CALayer *> *_bars, *_marks;
+    CAShapeLayer *_bars, *_marks;
     LWSpectrumLevels *_levels;
     /// What the bars show, one for each. Empty at rest.
     NSArray<NSNumber *> *_shown;
@@ -56,11 +62,15 @@ static void Move(CALayer *layer, NSString *key, NSArray<NSNumber *> *values, NST
 
     _ink = NSColor.whiteColor;
     _shown = @[];
-    _bars = _marks = @[];
     _waiting = NSMutableArray.new;
     _levels = LWSpectrumLevels.new;
     _row = CALayer.layer;
     [self.layer addSublayer:_row];
+    _bars = CAShapeLayer.layer;
+    [_row addSublayer:_bars];
+    _marks = CAShapeLayer.layer;
+    [_row addSublayer:_marks];
+    [self color];
     self.layer.cornerRadius = 8;
     self.accessibilityLabel = NSLocalizedString(@"Change Sound Bar Style", @"VoiceOver label of the analyzer in the player");
     [self tellStyle];
@@ -85,8 +95,8 @@ static void Move(CALayer *layer, NSString *key, NSArray<NSNumber *> *values, NST
 }
 
 - (void)color {
-    for (CALayer *bar in _bars) bar.backgroundColor = [self.ink colorWithAlphaComponent:kBarOpacity].CGColor;
-    for (CALayer *mark in _marks) mark.backgroundColor = [self.ink colorWithAlphaComponent:kMarkOpacity].CGColor;
+    _bars.fillColor = [self.ink colorWithAlphaComponent:kBarOpacity].CGColor;
+    _marks.fillColor = [self.ink colorWithAlphaComponent:kMarkOpacity].CGColor;
 }
 
 - (void)setStyle:(LWSpectrumStyle)style {
@@ -111,56 +121,14 @@ static void Move(CALayer *layer, NSString *key, NSArray<NSNumber *> *values, NST
 /// How many bars have enough room.
 - (NSUInteger)room { return MIN(kMostBars, (NSUInteger)(NSWidth(self.bounds) / kLeastSlot)); }
 
-/// Gives every bar its place and the height of its level. Nothing moves here.
+/// Shows the levels in a new size or style at once.
 - (void)arrange {
     if (_shown.count > self.room) _shown = [LWSpectrumLevels bands:_shown groupedInto:self.room];
-    let count = _shown.count ?: self.room;
-    LWShelfAtOnce(^{
-        self->_row.frame = self.bounds;
-        if (count != self->_bars.count) [self divideInto:count];
-        let slot = NSWidth(self.bounds) / MAX(1U, count), scale = self.window.backingScaleFactor ?: 2;
-        let width = MAX(1, round(slot * kBarShare * scale) / scale);
-        for (NSUInteger i = 0; i < count; i++) {
-            let left = round((i * slot + (slot - width) / 2) * scale) / scale;
-            let bar = self->_bars[i], mark = self->_marks[i];
-            bar.anchorPoint = CGPointMake(0, self.isFromTheMiddle ? 0.5 : 1);
-            bar.position = CGPointMake(left, NSHeight(self.bounds) * (self.isFromTheMiddle ? 0.5 : 1));
-            bar.bounds = CGRectMake(0, 0, width, NSHeight(bar.bounds));
-            bar.cornerRadius = width / 2;
-            mark.anchorPoint = CGPointZero;
-            mark.position = CGPointMake(left, mark.position.y);
-            mark.bounds = CGRectMake(0, 0, width, kMark);
-            mark.cornerRadius = kMark / 2;
-        }
-    });
+    LWShelfAtOnce(^{ self->_row.frame = self->_bars.frame = self->_marks.frame = self.bounds; });
     [self play:@[_shown] peaks:@[_levels.peaks] in:0];
 }
 
-- (void)divideInto:(NSUInteger)count {
-    let bars = [NSMutableArray<CALayer *> new], marks = [NSMutableArray<CALayer *> new];
-    for (NSUInteger i = 0; i < count; i++) {
-        [bars addObject:CALayer.layer];
-        [marks addObject:CALayer.layer];
-    }
-    _bars = bars;
-    _marks = marks;
-    _row.sublayers = [bars arrayByAddingObjectsFromArray:marks];
-    [self color];
-}
-
 // MARK: - The sound
-
-- (NSArray<NSNumber *> *)heights {
-    let heights = [NSMutableArray<NSNumber *> new];
-    for (CALayer *bar in _bars) [heights addObject:@(bar.bounds.size.height)];
-    return heights;
-}
-
-- (NSArray<NSNumber *> *)peaks {
-    let peaks = [NSMutableArray<NSNumber *> new];
-    for (CALayer *mark in _marks) [peaks addObject:@(mark.opacity > 0 ? NSHeight(self.bounds) - kMark - mark.position.y : 0)];
-    return peaks;
-}
 
 - (CGFloat)heightOf:(CGFloat)level {
     let most = NSHeight(self.bounds);
@@ -198,29 +166,69 @@ static void Move(CALayer *layer, NSString *key, NSArray<NSNumber *> *values, NST
     }
     [_waiting removeAllObjects];
     _shown = readings.lastObject;
-    if (_shown.count != _bars.count) [self arrange];
     [self play:readings peaks:peaks in:readings.count * kReadingTime];
 }
 
 /// Leads bars and marks through readings with one level for each bar. A missing level is silence.
 - (void)play:(NSArray<NSArray<NSNumber *> *> *)readings peaks:(NSArray<NSArray<NSNumber *> *> *)peaks in:(NSTimeInterval)duration {
-    let most = NSHeight(self.bounds);
+    let count = readings.lastObject.count ?: self.room;
+    let isDivided = count == _heights.count;
+    let bars = NSMutableArray.new, marks = NSMutableArray.new;
+    for (NSUInteger step = 0; step < readings.count; step++) {
+        [self measure:readings[step] peaks:peaks[step] count:count];
+        [bars addObject:self.pathOfBars];
+        [marks addObject:self.pathOfMarks];
+    }
     LWShelfAtOnce(^{
-        for (NSUInteger i = 0; i < self->_bars.count; i++) {
-            let heights = [NSMutableArray<NSNumber *> new], places = [NSMutableArray<NSNumber *> new], opacities = [NSMutableArray<NSNumber *> new];
-            for (NSUInteger step = 0; step < readings.count; step++) {
-                let level = i < readings[step].count ? readings[step][i].doubleValue : 0;
-                let peak = i < peaks[step].count ? peaks[step][i].doubleValue : 0;
-                let height = [self heightOf:level], mark = MIN(peak * most, most - kMark);
-                [heights addObject:@(height)];
-                [places addObject:@(most - kMark - MAX(0, mark))];
-                [opacities addObject:@(!self.isFromTheMiddle && mark >= height + kMarkGap)];
-            }
-            Move(self->_bars[i], @"bounds.size.height", heights, duration);
-            Move(self->_marks[i], @"position.y", places, duration);
-            Move(self->_marks[i], @"opacity", opacities, duration);
-        }
+        Move(self->_bars, bars, isDivided ? duration : 0);
+        Move(self->_marks, marks, isDivided ? duration : 0);
     });
+}
+
+/// Turns levels into heights in points.
+- (void)measure:(NSArray<NSNumber *> *)levels peaks:(NSArray<NSNumber *> *)peaks count:(NSUInteger)count {
+    let heights = [NSMutableArray<NSNumber *> new], places = [NSMutableArray<NSNumber *> new];
+    let most = NSHeight(self.bounds);
+    for (NSUInteger i = 0; i < count; i++) {
+        let height = [self heightOf:i < levels.count ? levels[i].doubleValue : 0];
+        let place = MIN(i < peaks.count ? peaks[i].doubleValue * most : 0, most - kMark);
+        [heights addObject:@(height)];
+        [places addObject:@(!self.isFromTheMiddle && place >= height + kMarkGap ? place : 0)];
+    }
+    _heights = heights;
+    _peaks = places;
+}
+
+/// Where a bar stands from left to right, on whole pixels.
+- (CGRect)columnOf:(NSUInteger)index {
+    let slot = NSWidth(self.bounds) / _heights.count, scale = self.window.backingScaleFactor ?: 2;
+    let width = MAX(1, round(slot * kBarShare * scale) / scale);
+    return CGRectMake(round((index * slot + (slot - width) / 2) * scale) / scale, 0, width, NSHeight(self.bounds));
+}
+
+- (id)pathOfBars {
+    let path = CGPathCreateMutable();
+    for (NSUInteger i = 0; i < _heights.count; i++) {
+        var bar = [self columnOf:i];
+        let free = bar.size.height - _heights[i].doubleValue;
+        bar.origin.y = self.isFromTheMiddle ? free / 2 : free;
+        bar.size.height -= free;
+        AddPill(path, bar);
+    }
+    return (__bridge_transfer id)path;
+}
+
+- (id)pathOfMarks {
+    let path = CGPathCreateMutable();
+    for (NSUInteger i = 0; i < _peaks.count; i++) {
+        var mark = [self columnOf:i];
+        let place = _peaks[i].doubleValue;
+        mark.origin.y = mark.size.height - kMark - (place > 0 ? place : _heights[i].doubleValue);
+        mark.size.height = kMark;
+        if (place <= 0) mark = CGRectMake(CGRectGetMidX(mark), mark.origin.y, kHidden, kMark);
+        AddPill(path, mark);
+    }
+    return (__bridge_transfer id)path;
 }
 
 @end
