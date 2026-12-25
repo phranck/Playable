@@ -498,8 +498,9 @@
     [grid.collectionView scrollPoint:NSMakePoint(0, NSMaxY(grid.collectionView.bounds))];
     XCTAssertTrue([self waitUntil:^BOOL { return ![grid.collectionView itemAtIndexPath:live]; }]);
 
+    // The grid queues its update on the main queue. The scroll goes right before it, so no layout can finish between them.
+    dispatch_async(dispatch_get_main_queue(), ^{ [grid.collectionView scrollPoint:NSZeroPoint]; });
     [grid toggleSection:LWActivitySectionOnAir];
-    [grid.collectionView scrollPoint:NSZeroPoint];
     [self waitForGrid:grid toCount:@[ @0, @200, @0, @0 ]];
 }
 
