@@ -394,14 +394,14 @@
     [self publish:@"a" state:@"offline"];
     XCTAssertEqual([self.source digitOfPodcast:@"a"], 0U);
     [self.source togglePin:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual([self.source digitOfPodcast:@"a"], 4U);
     XCTAssertEqualObjects([self.source podcastAtDigit:4], @"a");
     XCTAssertNil([self.source podcastAtDigit:5]);
 
     NSUInteger before = self.changes;
     [self.source giveDigit:7 toPodcast:@"a"];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertGreaterThan(self.changes, before);
     XCTAssertEqual([self newSource].podcasts.count, 1U);
     XCTAssertEqual([[self newSource] digitOfPodcast:@"a"], 7U, @"It survives a new start");
