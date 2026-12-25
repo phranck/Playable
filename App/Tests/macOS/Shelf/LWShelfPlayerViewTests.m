@@ -272,13 +272,13 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 }
 
 - (void)testThePageAlwaysHasItsWholeWidth {
-    for (NSNumber *width in @[@1200, @1280, @1333, @1334]) {
+    for (NSNumber *width in @[@1200, @1280, @1347, @1348]) {
         [self openWithSize:CGSizeMake(width.doubleValue, 800) dark:NO];
         [self hear];
         [self.view togglePlayerSoundPage:nil];
         [self settle];
         XCTAssertEqual(NSWidth(self.view.soundPage.frame), 540, @"%@", width);
-        XCTAssertEqual(self.view.large.cover.isHidden, width.integerValue < 1334, @"%@", width);
+        XCTAssertEqual(self.view.large.cover.isHidden, width.integerValue < 1348, @"%@", width);
     }
 }
 

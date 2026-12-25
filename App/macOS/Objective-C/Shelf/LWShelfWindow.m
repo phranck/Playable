@@ -16,7 +16,7 @@ static const NSSize kFirstSize = {1480, 900};
 static const NSSize kSmallestSize = {1080, 680};
 static const CGFloat kButtonsTop = 18;
 /// How far the window buttons stay away from the edges of the spine.
-static const CGFloat kButtonsMargin = 5;
+static const CGFloat kButtonsMargin = 12;
 /// How far the pointer may wander before a click becomes a drag, in points.
 static const CGFloat kClickTolerance = 3;
 
@@ -91,7 +91,7 @@ void LWShelfNoteAction(NSView *view) {
     container.frame = NSMakeRect(0, NSHeight(container.superview.bounds) - height, NSWidth(container.superview.bounds), height);
     bar.frame = container.bounds;
 
-    let step = (LWShelfSpineWidth - 2 * kButtonsMargin - size.width) / (buttons.count - 1);
+    let step = (LWShelfSpineWidthOfPage(LWShelfPageToday) - 2 * kButtonsMargin - size.width) / (buttons.count - 1);
     [buttons enumerateObjectsUsingBlock:^(NSButton *button, NSUInteger index, BOOL *stop) {
         [button setFrameOrigin:NSMakePoint(kButtonsMargin + index * step, bar.isFlipped ? kButtonsTop : height - kButtonsTop - size.height)];
     }];

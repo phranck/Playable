@@ -9,6 +9,7 @@
 const CGFloat LWShelfSpineWidth = 58;
 const CGFloat LWShelfPlayerWidth = 104;
 
+static const CGFloat kSpineWidthOfToday = 72;
 static const CGFloat kRailWidth = 20;
 static const CGFloat kFloorHeight = 7;
 /// How much of the wall shows above the books.
@@ -26,6 +27,8 @@ static const CGFloat kEpisodeOverhang = 92;
 static const CGFloat kNarrowWindow = 1200;
 /// Below this width the topics of the browser become narrower.
 static const CGFloat kRoomyWindow = 1360;
+
+CGFloat LWShelfSpineWidthOfPage(LWShelfPage page) { return page == LWShelfPageToday ? kSpineWidthOfToday : LWShelfSpineWidth; }
 
 /// The width of a sheet without its spine.
 static CGFloat SheetWidth(LWShelfPage page, CGFloat windowWidth) {
@@ -74,14 +77,14 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
 
     var room = size.width - railWidth - rightRailWidth - playerWidth - (hasBooks ? kLeastShelf : 0);
     for (LWShelfPage p = LWShelfPageToday; p <= LWShelfPageSearch; p++) {
-        if (p == page || IsAlwaysThere(p, hidesAll)) room -= LWShelfSpineWidth;
+        if (p == page || IsAlwaysThere(p, hidesAll)) room -= LWShelfSpineWidthOfPage(p);
     }
     let sheet = floor(MAX(0, MIN(room, SheetWidth(page, size.width))));
 
     var x = 0.0;
     for (LWShelfPage p = LWShelfPageToday; p <= LWShelfPageSearch; p++) {
         _pages[p - 1] = x;
-        if (p == page || IsAlwaysThere(p, hidesAll)) x += LWShelfSpineWidth;
+        if (p == page || IsAlwaysThere(p, hidesAll)) x += LWShelfSpineWidthOfPage(p);
         if (p == page) x += sheet;
     }
     _pages[LWShelfPageSearch] = x;

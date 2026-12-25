@@ -29,7 +29,7 @@
 
 static const CGFloat kLargeWidth = 520, kPageWidth = 540;
 /// What always stays visible beside the player: three spines, two rails and a stripe for the books.
-static const CGFloat kRoomForShelf = 3 * 58 + 2 * 20 + 60;
+static const CGFloat kRoomForShelf = 72 + 2 * 58 + 2 * 20 + 60;
 /// The player shrinks at once and glides afterwards, so its color has to reach further than itself.
 static const CGFloat kOverhang = 1060;
 static const CGFloat kCoverEdge = 452, kSmallCoverRadius = 12, kLargeCoverRadius = 22;

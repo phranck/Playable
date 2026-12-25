@@ -10,8 +10,16 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The width of a closed fixed spine. An open one keeps it in front of its sheet.
+/// The width of a closed fixed spine except today. An open one keeps it in front of its sheet.
 FOUNDATION_EXPORT const CGFloat LWShelfSpineWidth;
+
+/**
+ The width of a certain fixed spine.
+
+ @param page The page of the spine.
+ @return `LWShelfSpineWidth`, and more for today, because the window buttons stand there.
+ */
+FOUNDATION_EXPORT CGFloat LWShelfSpineWidthOfPage(LWShelfPage page);
 
 /// The width of the closed player.
 FOUNDATION_EXPORT const CGFloat LWShelfPlayerWidth;
