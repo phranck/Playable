@@ -86,9 +86,12 @@ static const NSInteger kScale = 2;
 }
 
 /// The rectangle of everything that is much more opaque than the pale ground, in pixels from the upper left corner.
-- (CGRect)inkIn:(NSBitmapImageRep *)map {
+- (CGRect)inkIn:(NSBitmapImageRep *)map { return [self inkIn:map above:map.pixelsHigh]; }
+
+/// The same without the lines from `bottom` on.
+- (CGRect)inkIn:(NSBitmapImageRep *)map above:(NSInteger)bottom {
     var ink = CGRectNull;
-    for (NSInteger y = 0; y < map.pixelsHigh; y++) for (NSInteger x = 0; x < map.pixelsWide; x++) {
+    for (NSInteger y = 0; y < bottom; y++) for (NSInteger x = 0; x < map.pixelsWide; x++) {
         if ([map colorAtX:x y:y].alphaComponent > 0.4) ink = CGRectUnion(ink, CGRectMake(x, y, 1, 1));
     }
     return ink;
@@ -221,6 +224,34 @@ static const NSInteger kScale = 2;
     XCTAssertTrue([pills[0] accessibilityPerformPress]);
     // The last press hit the word that was chosen already.
     XCTAssertEqualObjects(chosen, (@[@2, @1, @0, @0]));
+}
+
+/// Two signs with a line below the chosen one, as beside the orders in Browse.
+- (void)testAChoiceShowsSignsInsteadOfItsWords {
+    let choice = [[LWChoiceControl alloc] initWithName:@"View" options:@[@"List", @"Grid"]];
+    choice.underlined = YES;
+    let words = choice.intrinsicContentSize;
+    let size = [NSImageSymbolConfiguration configurationWithPointSize:15 weight:NSFontWeightMedium];
+    let icons = [NSMutableArray<NSImage *> new];
+    for (NSString *name in @[@"list.bullet", @"square.grid.2x2"]) {
+        [icons addObject:[[NSImage imageWithSystemSymbolName:name accessibilityDescription:nil] imageWithSymbolConfiguration:size]];
+    }
+    choice.icons = icons;
+    choice.chosenIndex = 1;
+    XCTAssertEqual(choice.intrinsicContentSize.height, words.height, @"It stands in one row with words");
+    XCTAssertEqualObjects([choice.subviews valueForKey:@"accessibilityLabel"], (@[@"List", @"Grid"]));
+    XCTAssertEqualObjects([choice.subviews valueForKey:@"toolTip"], (@[@"List", @"Grid"]));
+
+    for (LWPillButton *pill in choice.subviews) {
+        XCTAssertGreaterThanOrEqual(NSWidth(pill.frame), 28);
+        XCTAssertGreaterThanOrEqual(NSHeight(pill.frame), 28);
+        let map = [self pictureOf:pill dark:NO];
+        let line = pill.isChosen ? 2 * kScale : 0;
+        // Without the line at the lower edge, the sign has as much room above as below.
+        let ink = [self inkIn:map above:map.pixelsHigh - line];
+        XCTAssertEqualWithAccuracy(CGRectGetMidX(ink), map.pixelsWide / 2.0, 1);
+        XCTAssertEqualWithAccuracy(CGRectGetMidY(ink), (map.pixelsHigh - 2 * kScale) / 2.0, 1);
+    }
 }
 
 - (void)testVoiceOverFindsAGroupOfRadioButtons {

@@ -128,24 +128,25 @@ static NSRect LWVisibleRect(NSImage *image, CGFloat scale) {
     [[ink colorWithAlphaComponent:isFilled ? strength - kRest : strength] setFill];
     [shape fill];
 
-    let scale = MAX(1, fabs(CGContextGetUserSpaceToDeviceSpaceTransform(NSGraphicsContext.currentContext.CGContext).d));
-    let seen = LWVisibleRect(self.icon, scale);
-    let icon = NSWidth(seen);
+    let icon = NSWidth(LWVisibleRect(self.icon, self.drawingScale));
     let padding = self.title.length ? self.padding : 0;
     // The advance of a line is a little wider than its ink, which must not cost it a letter.
     let line = [self letteringWithWeight:self.isChosen ? LWShelfStrongWeight : self.weight
                                    limit:NSWidth(bounds) - 2 * padding - icon - self.gap + 4];
     line.markedRange = self.markedRange;
     let left = (NSWidth(bounds) - icon - self.gap - line.width) / 2;
-    if (self.icon) {
-        // On whole pixels it looks exactly as it was measured.
-        let x = round((left - NSMinX(seen)) * scale) / scale, y = round((NSMidY(bounds) - NSMidY(seen)) * scale) / scale;
-        [self drawIconInRect:NSMakeRect(x, y, self.icon.size.width, self.icon.size.height) color:ink];
-    }
+    if (self.icon) [self drawIconAround:NSMakePoint(left + icon / 2, NSMidY(bounds)) color:ink];
     if (self.title.length) [line drawAtLeft:left + icon + self.gap middle:NSMidY(bounds) color:ink];
 }
 
-- (void)drawIconInRect:(NSRect)place color:(NSColor *)color {
+/// The pixels of a point where it is drawn right now.
+- (CGFloat)drawingScale { return MAX(1, fabs(CGContextGetUserSpaceToDeviceSpaceTransform(NSGraphicsContext.currentContext.CGContext).d)); }
+
+- (void)drawIconAround:(NSPoint)middle color:(NSColor *)color {
+    let scale = self.drawingScale;
+    let seen = LWVisibleRect(self.icon, scale);
+    // On whole pixels it looks exactly as it was measured.
+    let place = NSMakeRect(round((middle.x - NSMidX(seen)) * scale) / scale, round((middle.y - NSMidY(seen)) * scale) / scale, self.icon.size.width, self.icon.size.height);
     let context = NSGraphicsContext.currentContext.CGContext;
     CGContextBeginTransparencyLayer(context, NULL);
     [self.icon drawInRect:place fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
