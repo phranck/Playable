@@ -6,6 +6,7 @@ follows from these subjects and from the fixed ID of the podcast. Assigned bindi
 already stand in the output file are skipped and an interrupted run continues where it stopped.
 """
 import argparse
+import concurrent.futures
 import json
 import pathlib
 import subprocess
@@ -18,6 +19,8 @@ BINDING_COUNT = 42
 #: Characters of the description the model reads.
 DESCRIPTION_LIMIT = 700
 SAVE_INTERVAL = 50
+#: Tokens for one question: the subject list, the text of the podcast and the answer.
+CONTEXT_PER_QUESTION = 4096
 START_TIMEOUT_S = 300
 INSTRUCTION = (
     'Du ordnest Podcasts Themen zu. Themenliste:\n{subjects}\n\n'
@@ -113,25 +116,29 @@ def main():
     parser.add_argument('--model', type=pathlib.Path, required=True, help='GGUF file of the language model')
     parser.add_argument('--server', default='llama-server', help='llama-server program')
     parser.add_argument('--port', type=int, default=18766)
+    parser.add_argument('--parallel', type=int, default=1, help='questions the model answers at the same time')
+    parser.add_argument('--limit', type=int, help='at most this many podcasts in one run')
     options = parser.parse_args()
 
     numbers, broad = load_subjects()
     results = json.loads(options.output.read_text(encoding='utf-8')) if options.output.exists() else {}
     podcasts = [p for p in json.loads(options.podcasts.read_text(encoding='utf-8')) if p['id'] not in results]
+    podcasts = podcasts[:options.limit]
     if not podcasts:
         print('Every podcast already has a binding.')
         return
 
     base = f'http://127.0.0.1:{options.port}'
     server = subprocess.Popen(
-        [options.server, '--host', '127.0.0.1', '--port', str(options.port), '-m', str(options.model), '-c', '4096',
-         '-np', '1', '--jinja', '--reasoning-budget', '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        [options.server, '--host', '127.0.0.1', '--port', str(options.port), '-m', str(options.model),
+         '-c', str(CONTEXT_PER_QUESTION * options.parallel), '-np', str(options.parallel), '--jinja', '--reasoning-budget', '0'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pool = concurrent.futures.ThreadPoolExecutor(options.parallel)
     try:
         started = time.monotonic()
         wait_until_ready(base, server)
         loaded = time.monotonic()
-        for count, podcast in enumerate(podcasts, 1):
-            subjects = ask(base, podcast, numbers)
+        answers = pool.map(lambda podcast: ask(base, podcast, numbers), podcasts)
+        for count, (podcast, subjects) in enumerate(zip(podcasts, answers), 1):
             binding = choose_binding(podcast['id'], subjects, numbers, broad)
             results[podcast['id']] = {'binding': binding, 'subjects': subjects}
             print(f"{podcast['title']}: {binding}, {subjects}", flush=True)
@@ -139,6 +146,7 @@ def main():
                 save(options.output, results)
         print(f'Loading {loaded - started:.1f} s, {(time.monotonic() - loaded) / len(podcasts):.2f} s per podcast')
     finally:
+        pool.shutdown(cancel_futures=True)
         save(options.output, results)
         server.terminate()
         server.wait()
