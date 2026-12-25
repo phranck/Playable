@@ -158,11 +158,12 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     for (NSNumber *binding in @[@3, @8, @13]) {
         LWBook *brief = Book(binding.intValue), *endless = Book(binding.intValue);
         brief.live = endless.live = YES;
+        brief.controlsHeight = endless.controlsHeight = 133;
         brief.title = @"K";
         endless.title = [@"K" stringByPaddingToLength:300 withString:@"unst der Unvernunft " startingAtIndex:0];
         endless.note = @"Live seit 1 Std. 12 Min.";
         const CGFloat bottom = 887 - [endless spineFootForWidth:134];
-        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - BOOK_LIVE_ROOM, 887));
+        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 133, 887));
     }
 }
 

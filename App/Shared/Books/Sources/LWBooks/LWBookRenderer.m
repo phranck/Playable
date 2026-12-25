@@ -45,6 +45,7 @@ static const size_t kLargestCover = 1200;
     copy.wear = self.wear;
     copy.note = self.note;
     copy.live = self.live;
+    copy.controlsHeight = self.controlsHeight;
     copy.cover = self.cover;
     return copy;
 }
@@ -166,6 +167,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .english = book.isEnglish,
         .note = book.note.UTF8String,
         .live = book.isLive,
+        .controls = (float)book.controlsHeight,
     };
 }
 

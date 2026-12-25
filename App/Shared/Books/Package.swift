@@ -11,7 +11,7 @@ let strict: [CSetting] = [
 
 let package = Package(
     name: "Books",
-    platforms: [.macOS("26.0"), .iOS("26.0")],
+    platforms: [.macOS("15.0"), .iOS("26.0")],
     products: [.library(name: "LWBooks", targets: ["LWBooks"])],
     targets: [
         .target(

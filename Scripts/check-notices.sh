@@ -29,7 +29,8 @@ readonly RESOLVED_FILE="${REPOSITORY_ROOT}/App/Playable.xcodeproj/project.xcwork
 readonly RELEASE_FILE="${REPOSITORY_ROOT}/Scripts/airplaykit-release.json"
 
 # A local development reference can compare the package's NOTICE directly.
-relative_path="$(sed -n 's/^[[:space:]]*relativePath = "\{0,1\}\([^";]*\)"\{0,1\};$/\1/p' "${PROJECT_FILE}" | head -1)"
+# The project's own local packages, such as Shared/Books, are not AirplayKit.
+relative_path="$(sed -n 's/^[[:space:]]*relativePath = "\{0,1\}\([^";]*AirplayKit\)"\{0,1\};$/\1/p' "${PROJECT_FILE}" | head -1)"
 
 if [ -n "${relative_path}" ]; then
     package_notice="${REPOSITORY_ROOT}/App/${relative_path}/NOTICE"

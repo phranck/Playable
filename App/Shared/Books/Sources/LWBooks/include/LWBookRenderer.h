@@ -29,8 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) CGFloat wear;
 /// Small addition behind the title on the spine, such as "Live since 34 min".
 @property (nonatomic, copy, nullable) NSString *note;
-/// Whether the podcast is on air. Its spine is lettered larger and keeps `BOOK_LIVE_ROOM` free above the image.
+/// Whether the podcast is on air. Its spine is lettered larger.
 @property (nonatomic, getter=isLive) BOOL live;
+/// Height above the image of the spine that stays free for the controls of the host, in points.
+@property (nonatomic) CGFloat controlsHeight;
 /// Cover of the podcast. Without one its place shows the color of the book.
 @property (nonatomic, nullable) CGImageRef cover;
 /// Distance from the lower edge of the spine to the upper edge of its image. Live controls stand above it.

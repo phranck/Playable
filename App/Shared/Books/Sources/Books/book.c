@@ -358,7 +358,7 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
     const design d = describe(book);
     fill(&t, whole(&t), rgb(book->color, 1.0F));
     const float foot = spine_binding(&t, &d);
-    spine_title(&t, &d, height - width - 16.0F - d.title_top - foot - (book->live ? BOOK_LIVE_ROOM : 0.0F));
+    spine_title(&t, &d, height - width - 16.0F - d.title_top - foot - book->controls);
     if (d.binding == LEATHER) {
         const float side = medal_side(width);
         const book_rect r = {(width - side) / 2.0F, height - foot - side, side, side};
