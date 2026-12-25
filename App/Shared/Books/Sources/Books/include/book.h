@@ -31,6 +31,8 @@
 #define BOOK_CROSS 10.0F
 /** Thickness of its lines. */
 #define BOOK_CROSS_LINE 2.0F
+/** Room above the image of a live spine that stays free for the controls of the host, in points. */
+#define BOOK_LIVE_ROOM 133.0F
 /** Number of bindings; fixed forever, because it decides which book gets which. */
 #define BOOK_BINDINGS 42
 
@@ -57,6 +59,8 @@ typedef struct {
     int binding;          /**< Assigned number of the binding, or 0 when the identifier decides. */
     float wear;           /**< Horizontal offset of the worn edges in points. */
     bool english;         /**< English spines always read from top to bottom. */
+    const char *note;     /**< Small addition behind the title on the spine, or NULL. */
+    bool live;            /**< On air: larger lettering, and BOOK_LIVE_ROOM stays free above the image. */
 } book_info;
 
 /** A rectangle in points. */
@@ -125,6 +129,9 @@ int book_binding(const char *id);
  * @return false when an asset is missing, memory runs out or the size is invalid
  */
 bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels);
+
+/** Distance from the lower edge of a spine to the upper edge of its image, in points. */
+float book_spine_foot(const book_info *book, float width);
 
 /**
  * Paints a front without its description, which book_paint_text() delivers so that it can scroll.

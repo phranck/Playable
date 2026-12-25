@@ -28,6 +28,11 @@ static const size_t kLargestCover = 1200;
     CGImageRelease(_cover);
 }
 
+- (CGFloat)spineFootForWidth:(CGFloat)width {
+    const book_info info = {.id = self.identifier.UTF8String ?: "", .binding = self.binding};
+    return book_spine_foot(&info, (float)width);
+}
+
 - (id)copyWithZone:(NSZone *)zone {
     LWBook *copy = [[LWBook allocWithZone:zone] init];
     copy.identifier = self.identifier;
@@ -38,6 +43,8 @@ static const size_t kLargestCover = 1200;
     copy.binding = self.binding;
     copy.english = self.english;
     copy.wear = self.wear;
+    copy.note = self.note;
+    copy.live = self.live;
     copy.cover = self.cover;
     return copy;
 }
@@ -157,6 +164,8 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .binding = book.binding,
         .wear = (float)book.wear,
         .english = book.isEnglish,
+        .note = book.note.UTF8String,
+        .live = book.isLive,
     };
 }
 

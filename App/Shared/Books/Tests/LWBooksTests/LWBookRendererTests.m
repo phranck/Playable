@@ -128,4 +128,48 @@ static NSData *Pixels(id image) {
     [self waitForExpectations:@[painted] timeout:10];
 }
 
+// MARK: - Notes and Broadcasts
+
+/// Whether two spines differ in a band of rows, given in points from the top.
+static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
+    NSData *a = Pixels(first), *b = Pixels(second);
+    const size_t row = CGImageGetBytesPerRow((__bridge CGImageRef)first);
+    const NSRange range = NSMakeRange((NSUInteger)(from * 2) * row, (NSUInteger)((to - from) * 2) * row);
+    return ![[a subdataWithRange:range] isEqualToData:[b subdataWithRange:range]];
+}
+
+- (void)testANoteIsPrintedBesideTheTitle {
+    for (NSNumber *binding in @[@3, @8, @13]) {
+        LWBook *noted = Book(binding.intValue);
+        noted.note = @"Live seit 34 Min.";
+        XCTAssertTrue(Differ([self spineOf:Book(binding.intValue) size:kSpine], [self spineOf:noted size:kSpine], 0, 400));
+    }
+}
+
+- (void)testALiveBookIsLetteredLarger {
+    LWBook *live = Book(8);
+    live.live = YES;
+    const CGSize wide = {134, 560};
+    XCTAssertTrue(Differ([self spineOf:Book(8) size:wide], [self spineOf:live size:wide], 0, 300));
+}
+
+- (void)testNothingIsPrintedOnThePlaceOfTheLiveControls {
+    const CGSize wide = {134, 887};
+    for (NSNumber *binding in @[@3, @8, @13]) {
+        LWBook *brief = Book(binding.intValue), *endless = Book(binding.intValue);
+        brief.live = endless.live = YES;
+        brief.title = @"K";
+        endless.title = [@"K" stringByPaddingToLength:300 withString:@"unst der Unvernunft " startingAtIndex:0];
+        endless.note = @"Live seit 1 Std. 12 Min.";
+        const CGFloat bottom = 887 - [endless spineFootForWidth:134];
+        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - BOOK_LIVE_ROOM, 887));
+    }
+}
+
+- (void)testTheFootEndsAtTheUpperEdgeOfTheImage {
+    XCTAssertEqual([Book(8) spineFootForWidth:134], 134);
+    XCTAssertEqual([Book(3) spineFootForWidth:134], 60);
+    XCTAssertEqualWithAccuracy([Book(3) spineFootForWidth:30], 26 + 21.6, 0.01);
+}
+
 @end

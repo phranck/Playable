@@ -27,8 +27,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, getter=isEnglish) BOOL english;
 /// Offset of the worn edges in points. Neighbors with different offsets do not look alike.
 @property (nonatomic) CGFloat wear;
+/// Small addition behind the title on the spine, such as "Live since 34 min".
+@property (nonatomic, copy, nullable) NSString *note;
+/// Whether the podcast is on air. Its spine is lettered larger and keeps `BOOK_LIVE_ROOM` free above the image.
+@property (nonatomic, getter=isLive) BOOL live;
 /// Cover of the podcast. Without one its place shows the color of the book.
 @property (nonatomic, nullable) CGImageRef cover;
+/// Distance from the lower edge of the spine to the upper edge of its image. Live controls stand above it.
+/// @param width Width of the spine in points.
+/// @return The distance in points.
+- (CGFloat)spineFootForWidth:(CGFloat)width;
 @end
 
 /// A button on a front: its place and the finished lettering for both of its states.

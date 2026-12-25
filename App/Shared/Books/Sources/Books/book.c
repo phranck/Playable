@@ -226,6 +226,9 @@ static book_rect initial_path(target *t, const design *d, float size, float line
     return r;
 }
 
+/** How far the medaillon stands above the foot of a leather spine. */
+#define LEATHER_FOOT 26.0F
+
 /** Decoration of the spine below lettering and image. Returns how far the image stands above the foot. */
 static float spine_binding(target *t, const design *d) {
     if (d->binding == LEATHER) {
@@ -235,7 +238,7 @@ static float spine_binding(target *t, const design *d) {
         band(t, t->h - 21.0F);
         band(t, 9.0F + (float)pick(d, "q2", 2) * 15.0F);
         band(t, 9.0F);
-        return 26.0F;
+        return LEATHER_FOOT;
     }
     if (d->binding == STRIPES) {
         stripes(t, d);
@@ -267,30 +270,65 @@ static void rounded(target *t, book_rect r, float radius, float grow, color c) {
     plutovg_canvas_fill(t->canvas);
 }
 
-/** Lettering along the spine, shortened with an ellipsis when it is too long. */
-static void spine_title(target *t, const design *d, float room) {
-    const char *title = d->info->title;
-    const float size = fminf(d->size, 0.66F * t->w);
-    const bool up = !d->info->english && number(d->info->id, "richtung") % 5U < 2U;
-    size_t n = strlen(title);
-    const char dots[] = "\xE2\x80\xA6";
-    float tail = 0.0F;
-    float w = text_width(d->face, size, d->spacing, title, n);
-    if (w > room) {
-        tail = text_width(d->face, size, d->spacing, dots, 3U);
-        n = text_fit(d->face, size, d->spacing, title, room - tail);
-        w = text_width(d->face, size, d->spacing, title, n) + tail;
+/** Size of the note behind the title, its distance from the title and the least room it needs. */
+#define NOTE_SIZE 14.5F
+#define NOTE_GAP 16.0F
+#define NOTE_ROOM 48.0F
+/** Size of the title of a live book. */
+#define LIVE_SIZE 27.0F
+
+/** One run of lettering, shortened with an ellipsis when it is longer than its room. */
+typedef struct {
+    const font *face;
+    const char *text;
+    float size, spacing;
+    size_t length;        /**< Bytes that fit. */
+    float tail;           /**< Width of the ellipsis, or 0. */
+    float width;          /**< Width including the ellipsis. */
+} lettering;
+
+static const char dots[] = "\xE2\x80\xA6";
+
+/** Fits a text into its room. */
+static lettering letter(const font *face, float size, float spacing, const char *text, float room) {
+    lettering l = {face, text, size, spacing, strlen(text), 0.0F, 0.0F};
+    l.width = text_width(face, size, spacing, text, l.length);
+    if (l.width > room) {
+        l.tail = text_width(face, size, spacing, dots, 3U);
+        l.length = text_fit(face, size, spacing, text, room - l.tail);
+        l.width = text_width(face, size, spacing, text, l.length) + l.tail;
     }
+    return l;
+}
+
+/** Prints a run from x on, in the middle of the turned spine. */
+static void print_letters(target *t, const lettering *l, float x, color c) {
+    text_path(t, l->face, l->size, l->spacing, l->size, l->text, l->length, x, -l->size / 2.0F);
+    if (l->tail > 0.0F) {
+        text_path(t, l->face, l->size, l->spacing, l->size, dots, 3U, x + l->width - l->tail, -l->size / 2.0F);
+    }
+    plutovg_canvas_set_rgba(t->canvas, c.r, c.g, c.b, c.a);
+    plutovg_canvas_fill(t->canvas);
+}
+
+/** Title and note along the spine. */
+static void spine_title(target *t, const design *d, float room) {
+    const book_info *info = d->info;
+    const float size = fminf(info->live ? LIVE_SIZE : d->size, 0.66F * t->w);
+    const bool up = !info->english && number(info->id, "richtung") % 5U < 2U;
+    const lettering title = letter(d->face, size, d->spacing, info->title, room);
+    const float rest = room - title.width - NOTE_GAP;
+    const bool noted = info->note != NULL && info->note[0] != '\0' && rest >= NOTE_ROOM;
+    const lettering note = letter(d->binding == LEATHER ? d->face : fonts[BOOK_ASSET_TEXT], fminf(NOTE_SIZE, size), 0.0F,
+                                  noted ? info->note : "", fmaxf(rest, 0.0F));
+    const float w = title.width + (noted ? NOTE_GAP + note.width : 0.0F);
     plutovg_canvas_save(t->canvas);
     plutovg_canvas_translate(t->canvas, t->w / 2.0F, d->title_top + w / 2.0F);
     plutovg_canvas_rotate(t->canvas, up ? -1.57079633F : 1.57079633F);
-    text_path(t, d->face, size, d->spacing, size, title, n, -w / 2.0F, -size / 2.0F);
-    if (tail > 0.0F) {
-        text_path(t, d->face, size, d->spacing, size, dots, 3U, w / 2.0F - tail, -size / 2.0F);
+    print_letters(t, &title, -w / 2.0F, rgb(info->ink, 1.0F));
+    if (noted) {
+        print_letters(t, &note, w / 2.0F - note.width, rgb(info->ink, 0.82F));
     }
-    const color c = rgb(d->info->ink, 1.0F);
-    plutovg_canvas_set_rgba(t->canvas, c.r, c.g, c.b, c.a);
-    plutovg_canvas_fill(t->canvas);
     plutovg_canvas_restore(t->canvas);
 }
 
@@ -305,6 +343,13 @@ static void spine_light(target *t, const design *d) {
     ramp(t, whole(t), 180.0F, ends, COUNT(ends));
 }
 
+/** Side length of the medaillon on a leather spine. */
+static float medal_side(float width) { return fminf(34.0F, 0.72F * width); }
+
+float book_spine_foot(const book_info *book, float width) {
+    return binding_of(book) == LEATHER ? LEATHER_FOOT + medal_side(width) : width;
+}
+
 bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels) {
     target t;
     if (!ready(book) || !target_open(&t, width, height, scale, pixels)) {
@@ -313,9 +358,9 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
     const design d = describe(book);
     fill(&t, whole(&t), rgb(book->color, 1.0F));
     const float foot = spine_binding(&t, &d);
-    spine_title(&t, &d, height - width - 16.0F - d.title_top - foot);
+    spine_title(&t, &d, height - width - 16.0F - d.title_top - foot - (book->live ? BOOK_LIVE_ROOM : 0.0F));
     if (d.binding == LEATHER) {
-        const float side = fminf(34.0F, 0.72F * width);
+        const float side = medal_side(width);
         const book_rect r = {(width - side) / 2.0F, height - foot - side, side, side};
         const float radius = medal_radius(&d, side);
         rounded(&t, r, radius, 1.0F, rgb(book->ink, 0.72F * 0.94F));
