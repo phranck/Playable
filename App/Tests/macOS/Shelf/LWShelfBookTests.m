@@ -49,7 +49,7 @@
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
     for (LWShelfPodcast *old in self.stage.example.podcasts) {
         let podcast = [[LWShelfPodcast alloc] initWithIdentifier:old.identifier name:old.name];
-        for (NSString *key in @[@"text", @"subscribed", @"pinned", @"broadcast", @"liveSince", @"lastActivity", @"website"]) {
+        for (NSString *key in @[@"text", @"subscribed", @"pinned", @"broadcast", @"liveSince", @"lastActivity", @"website", @"language", @"coverKey"]) {
             [podcast setValue:[old valueForKey:key] forKey:key];
         }
         if ([old.identifier isEqualToString:identifier]) change(podcast);
@@ -121,6 +121,27 @@
     [self press:@"p4"];
     XCTAssertTrue([self waitForStanding]);
     XCTAssertEqual(self.stage.booksOutside.firstObject, book);
+}
+
+- (void)testAnotherBroadcastDoesNotShortenTheWayOut {
+    [self press:@"p4"];
+    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    let start = NSDate.date;
+    [self.stage wait:0.2];
+    [self change:@"p3" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
+    XCTAssertTrue([self waitForStanding]);
+    XCTAssertGreaterThan(-start.timeIntervalSinceNow, BOOK_DURATION_MS / 1000.0 - 0.1);
+}
+
+- (void)testAnotherBroadcastDoesNotShortenTheWayBack {
+    [self press:@"p4"];
+    XCTAssertTrue([self waitForStanding]);
+    let start = NSDate.date;
+    [self press:@"p4"];
+    [self.stage wait:0.2];
+    [self change:@"p6" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertGreaterThan(-start.timeIntervalSinceNow, BOOK_DURATION_MS / 1000.0 - 0.1);
 }
 
 - (void)testAnotherBookSwapsBoth {
@@ -203,6 +224,21 @@
     XCTAssertFalse([self.stage spineOf:@"p4"].listen.isHidden);
 }
 
+- (void)testTheMinutesRunFromTheFirstBroadcastToTheLast {
+    for (NSString *identifier in @[@"p0", @"p1", @"p2"]) {
+        [self change:identifier with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; }];
+    }
+    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage.shelf valueForKey:@"minute"]; }]);
+
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) {
+        podcast.broadcast = LWShelfBroadcastLive;
+        podcast.liveSince = NSDate.date;
+    }];
+    XCTAssertTrue([self waitFor:^BOOL{ return [[self.stage.shelf valueForKey:@"minute"] isValid]; }]);
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage.shelf valueForKey:@"minute"]; }]);
+}
+
 - (void)testTheRoundButtonListensWithoutOpeningAnything {
     [[self.stage spineOf:@"p0"].listen accessibilityPerformPress];
     [self.stage wait:0.3];
@@ -270,6 +306,80 @@
 
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
     XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].picture != nil; }]);
+}
+
+/// Whether every spine shows a picture that was painted for the width it has.
+- (void)assertEveryPictureFits {
+    for (LWShelfPodcast *podcast in self.stage.shelf.state.books) {
+        let spine = [self.stage spineOf:podcast.identifier];
+        let width = CGImageGetWidth((__bridge CGImageRef)spine.picture) / self.stage.window.backingScaleFactor;
+        XCTAssertEqualWithAccuracy(width, NSWidth(spine.frame), 1, @"%@", podcast.name);
+    }
+}
+
+- (void)testACoverThatArrivesBeforeTheShelfMovesKeepsTheNewWidths {
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
+    [self.stage wait:1.5];
+    XCTAssertEqual(self.stage.shelf.state.books.count, 12U);
+    [self assertEveryPictureFits];
+}
+
+- (void)testAWindowThatIsWatchedAgainBeforeTheShelfMovesKeepsTheNewWidths {
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
+    self.stage.watched = NO;
+    self.stage.watched = YES;
+    [self.stage wait:1.5];
+    [self assertEveryPictureFits];
+}
+
+- (void)testABookThatComesBackWhilstItLeavesCanBeUsed {
+    let spine = [self.stage spineOf:@"p0"];
+    [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return spine.spine.isHidden && spine.listen.isHidden; }]);
+    [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
+    [self.stage wait:1.2];
+    XCTAssertEqual([self.stage spineOf:@"p0"], spine);
+    XCTAssertFalse(spine.spine.isHidden);
+    XCTAssertFalse(spine.listen.isHidden);
+}
+
+// MARK: - Covers and languages
+
+- (void)testAMissingCoverIsAskedForAgainWithTheNextChange {
+    self.stage.example.withholdsCovers = YES;
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
+    [self.stage wait:1];
+    XCTAssertTrue([self.stage spineOf:@"p4"].book.cover == NULL);
+
+    self.stage.example.withholdsCovers = NO;
+    [self.stage.example announceChange];
+    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != NULL; }]);
+    let asked = [self.stage.example.coverRequests countForObject:@"p4"];
+    [self.stage.example announceChange];
+    [self.stage wait:0.3];
+    XCTAssertEqual([self.stage.example.coverRequests countForObject:@"p4"], asked, @"A cover that arrived is not loaded again");
+}
+
+- (void)testAChangedCoverIsLoaded {
+    let before = [self.stage spineOf:@"p4"].book.cover;
+    XCTAssertTrue(before != NULL);
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.coverKey = @"another"; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != before; }]);
+}
+
+- (void)testAnEnglishPodcastReadsFromTopToBottomFromTheFirstPictureOn {
+    let podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"p900" name:@"Railway Stories"];
+    podcast.text = @"Every week two friends talk about the history of railways and the people who built them.";
+    podcast.subscribed = YES;
+    self.stage.example.podcasts = [self.stage.example.podcasts arrayByAddingObject:podcast];
+    [self.stage.example announceChange];
+    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p900"].picture != nil; }]);
+    XCTAssertTrue([self.stage spineOf:@"p900"].book.isEnglish);
+    XCTAssertFalse([self.stage spineOf:@"p4"].book.isEnglish);
 }
 
 - (void)testVoiceOverFindsTheBooksFromLeftToRight {

@@ -55,6 +55,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 /// Counts the motions, so the end of a replaced one changes nothing.
 @property (nonatomic) NSUInteger motion;
 @property (nonatomic) BOOL isGliding;
+/// Whether the pictures for the next arrangement are still being painted, so nothing stands where it belongs yet.
+@property (nonatomic) BOOL isPreparing;
 /// Every spine on screen by the ID of its podcast, also those that are about to be covered.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, LWBookSpineView *> *books;
 /// The IDs in the shelf from left to right, as they were arranged last.
@@ -68,6 +70,9 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *minute;
 @end
+
+/// Whether two keys name the same cover, also where nobody knows either.
+static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { return one == other || [one isEqualToString:other]; }
 
 @implementation LWShelfView {
     CALayer *_back, *_leftRail, *_rightRail, *_floor;
@@ -192,6 +197,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 
 - (void)sourceDidChange {
     [self.state updatePodcasts:self.source.podcasts];
+    [self loadMissingCovers];
     [self arrangeAnimated:YES];
 }
 
@@ -293,6 +299,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
         return;
     }
 
+    self.isPreparing = YES;
     __block NSUInteger open = 1;
     @weakify(self);
     dispatch_block_t done = ^{
@@ -310,6 +317,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 }
 
 - (void)showAnimated:(BOOL)isAnimated {
+    self.isPreparing = NO;
     let motion = self.motion;
     let glides = isAnimated && !self.prefersNoMotion;
     self.isGliding = glides;
@@ -324,6 +332,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
         [self arrangeOutsideAnimated:glides];
     });
     [self stirBooks];
+    [self scheduleMinute];
     if (!glides) {
         [self motionDidEnd];
         return;
@@ -493,7 +502,20 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
             return self && spine ? [LWShelfMenu menuForPodcast:spine.podcast source:self.source] : nil;
         };
         spine.raise = ^(BOOL isRaised) { @strongify(self, spine); [self raise:spine by:isRaised]; };
-        [self.source loadCoverOfPodcast:identifier completion:^(id cover) { @strongify(self); [self takeCover:cover ofPodcast:podcast]; }];
+        [self loadCoverOfPodcast:podcast];
+    }
+}
+
+- (void)loadCoverOfPodcast:(LWShelfPodcast *)podcast {
+    @weakify(self);
+    [self.source loadCoverOfPodcast:podcast.identifier completion:^(id cover) { @strongify(self); [self takeCover:cover ofPodcast:podcast]; }];
+}
+
+/// Asks once more for every cover that failed or changed. This happens only when the source has news, so nothing repeats by itself.
+- (void)loadMissingCovers {
+    for (LWShelfPodcast *podcast in self.state.books) {
+        let spine = self.books[podcast.identifier];
+        if (spine && !(spine.book.cover && LWIsSameKey(spine.coverKey, podcast.coverKey))) [self loadCoverOfPodcast:podcast];
     }
 }
 
@@ -503,23 +525,30 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
         let colors = [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:(__bridge CGImageRef)cover];
         dispatch_async(dispatch_get_main_queue(), ^{
             @strongify(self);
-            [self.books[podcast.identifier] setCover:cover ground:colors.ground ink:colors.ink];
+            let spine = self.books[podcast.identifier];
+            // A late answer never replaces a newer cover.
+            if (!spine || (spine.book.cover && !LWIsSameKey(podcast.coverKey, spine.podcast.coverKey))) return;
+
+            [spine setCover:cover ground:colors.ground ink:colors.ink];
+            spine.coverKey = podcast.coverKey;
             [self paintBooks];
         });
     });
 }
 
-/// Paints whatever changed without any motion. During a motion it is shown at its end.
+/// Paints whatever changed without any motion, for the size the arrangement gives it. During a motion it is shown at its end.
 - (void)paintBooks {
     if (self.inLiveResize) return;
 
     let now = NSDate.date;
     @weakify(self);
-    for (NSString *identifier in self.order) {
-        let spine = self.books[identifier];
-        dispatch_block_t show = ^{ @strongify(self); if (!self.isGliding) [spine settle]; };
-        if (![spine prepareSize:spine.frame.size scale:self.window.backingScaleFactor now:now completion:show]) show();
-    }
+    [self.state.books enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
+        @strongify(self);
+        let spine = self.books[podcast.identifier];
+        dispatch_block_t show = ^{ @strongify(self); if (!self.isGliding && !self.isPreparing) [spine settle]; };
+        let size = [self.arrangement frameOfBookAtIndex:index].size;
+        if (![spine prepareSize:size scale:self.window.backingScaleFactor now:now completion:show]) show();
+    }];
     dispatch_block_t show = ^{
         @strongify(self);
         let identifier = self.state.openBook.identifier;
@@ -543,6 +572,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     for (NSUInteger i = 0; i < books.count; i++) {
         let spine = self.books[self.order[i]];
         let place = [self.arrangement frameOfBookAtIndex:i];
+        spine.leaving = NO;
         if (spine.superview) way = LWShelfSeenX(spine.layer) - CGRectGetMinX(place);
         // The order of the views is the order for VoiceOver, for the tabulator key and for clicks.
         else [self addSubview:spine positioned:NSWindowAbove relativeTo:i ? self.books[self.order[i - 1]] : self.pages.lastObject];
@@ -568,7 +598,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
         }
         // It stays as a picture until its right neighbor has covered it.
         let from = LWShelfSeenX(spine.layer);
-        spine.spine.hidden = spine.listen.hidden = YES;
+        spine.leaving = YES;
         [spine setFrameOrigin:NSMakePoint(edge, NSMinY(spine.frame))];
         spine.layer.zPosition = level + 0.5;
         if (isAnimated) LWShelfGlide(spine.layer, from);

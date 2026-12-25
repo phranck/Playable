@@ -189,6 +189,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
             podcast.creator = channel.creator ?: @"";
             podcast.followers = channel.followerCount;
             podcast.website = channel.websiteURL;
+            podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kGridItemWidth];
             podcast.subscribed = [listener isSubscribedToChannel:channel];
             podcast.pinned = [channel isFollowedInChannelIds:pins];
             podcast.lastActivity = channel.lastActivityAt;

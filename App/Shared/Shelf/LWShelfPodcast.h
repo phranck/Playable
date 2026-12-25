@@ -49,6 +49,12 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// How many listeners follow the podcast.
 @property (nonatomic) NSInteger followers;
 
+/// The language the catalog names, such as `en` or `de-AT`, or `nil` where it names none.
+@property (nonatomic, copy, nullable) NSString *language;
+
+/// Tells one cover of the podcast from another, or `nil` where nobody knows. A new cover has a new key.
+@property (nonatomic, copy, nullable) NSString *coverKey;
+
 /// Whether the listener follows the podcast.
 @property (nonatomic, getter=isSubscribed) BOOL subscribed;
 

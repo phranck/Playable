@@ -45,6 +45,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether requests change the podcasts, as they do in the app. `NO` at first.
 @property (nonatomic) BOOL obeys;
 
+/// Whether every cover fails to load, as without a network.
+@property (nonatomic) BOOL withholdsCovers;
+
+/// How often the cover of each podcast was asked for.
+@property (nonatomic, readonly) NSCountedSet<NSString *> *coverRequests;
+
 /// Tells the shelf that something is different.
 - (void)announceChange;
 

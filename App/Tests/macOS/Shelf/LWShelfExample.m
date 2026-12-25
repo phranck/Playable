@@ -63,6 +63,7 @@
     _watchers = NSMutableDictionary.new;
     _podcasts = @[];
     _supply = LWShelfSupplyReady;
+    _coverRequests = NSCountedSet.new;
     return self;
 }
 
@@ -73,8 +74,9 @@
 
 /// A colored square with the first letter. Every fourth podcast has no cover at all.
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
+    [self.coverRequests addObject:identifier];
     let number = [identifier substringFromIndex:1].integerValue;
-    if (number % 4 == 3) return;
+    if (number % 4 == 3 || self.withholdsCovers) return;
 
     let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     let context = CGBitmapContextCreate(NULL, 300, 300, 8, 0, space, (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
