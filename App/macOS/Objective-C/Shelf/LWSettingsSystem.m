@@ -4,6 +4,7 @@
 //
 
 @import ServiceManagement;
+@import UniformTypeIdentifiers;
 @import UserNotifications;
 
 #import "LWSettingsSystem.h"
@@ -43,6 +44,23 @@
     [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         let isBlocked = settings.authorizationStatus == UNAuthorizationStatusDenied;
         dispatch_async(dispatch_get_main_queue(), ^{ answer(isBlocked); });
+    }];
+}
+
+- (void)chooseSubscriptionsIn:(NSWindow *)window completion:(void (^)(NSURL *))completion {
+    let panel = NSOpenPanel.openPanel;
+    panel.allowedContentTypes = @[[UTType typeWithFilenameExtension:@"opml"], UTTypeXML];
+    [panel beginSheetModalForWindow:window completionHandler:^(NSModalResponse answer) { completion(answer == NSModalResponseOK ? panel.URL : nil); }];
+}
+
+- (void)saveSubscriptions:(NSData *)data in:(NSWindow *)window completion:(void (^)(NSError *))completion {
+    let panel = NSSavePanel.savePanel;
+    panel.allowedContentTypes = @[[UTType typeWithFilenameExtension:@"opml"]];
+    panel.nameFieldStringValue = @"Playable.opml";
+    [panel beginSheetModalForWindow:window completionHandler:^(NSModalResponse answer) {
+        NSError *error = nil;
+        if (answer == NSModalResponseOK) [data writeToURL:panel.URL options:NSDataWritingAtomic error:&error];
+        completion(error);
     }];
 }
 

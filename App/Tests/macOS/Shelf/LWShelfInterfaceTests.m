@@ -25,8 +25,25 @@
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
 #import "LWShelfWords.h"
+#import "LWPodcastLibrary.h"
+#import "LWWebLoader.h"
 #import "Macros.h"
 #import "PlayableMac-Swift.h"
+
+/// A library whose database had to be put aside.
+@interface LWDamagedLibrary : LWPodcastLibrary
+@property (nonatomic) NSURL *aside;
+@property (nonatomic) BOOL comesFromTheFuture;
+@end
+@implementation LWDamagedLibrary
+- (BOOL)isNewer { return self.comesFromTheFuture; }
+- (NSURL *)damagedFile { return self.aside; }
+- (void)forgetDamagedFile { self.aside = nil; }
+@end
+
+@interface LWShelfInterface (Library)
+- (void)setLibrary:(LWPodcastLibrary *)library;
+@end
 
 @interface LWShelfInterfaceTests : XCTestCase
 @property (nonatomic) LWShelfExample *example;
@@ -535,6 +552,25 @@
         }
         [self.shelf togglePage:LWShelfPageSettings];
     }
+}
+
+- (void)testADamagedDatabaseIsToldOnceTheWindowIsSeen {
+    let folder = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    LWDamagedLibrary *library = [[LWDamagedLibrary alloc] initWithFolder:folder loader:[[LWWebLoader alloc] initWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration isLocal:nil]];
+    [self addTeardownBlock:^{
+        [library close];
+        [NSFileManager.defaultManager removeItemAtURL:folder error:nil];
+    }];
+    library.aside = folder;
+    [self.interface setLibrary:library];
+    [self show];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidChangeNotification object:library];
+    XCTAssertNil(library.aside);
+    XCTAssertEqualObjects([self notice], NSLocalizedString(@"The list of your episodes was damaged. Playable reads it again.", nil));
+
+    library.comesFromTheFuture = YES;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPodcastLibraryDidChangeNotification object:library];
+    XCTAssertEqualObjects([self notice], NSLocalizedString(@"A newer version of Playable made the list of your episodes. Update Playable to see them again.", nil));
 }
 
 @end

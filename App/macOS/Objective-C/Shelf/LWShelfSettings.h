@@ -7,6 +7,7 @@
 
 #import "LWSettingsSystem.h"
 #import "LWSettingsView.h"
+#import "LWSubscriptionTransfer.h"
 #import "LWUserManager.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -32,8 +33,14 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (LWSettingsView *)makeView;
 
+/// Takes subscriptions along. Without it, as at first, the account does not offer that.
+@property (nonatomic, strong, nullable) LWSubscriptionTransfer *transfer;
+
 /// Lets the next view open with the account.
 - (void)chooseAccount;
+
+/// Lets the next view open with the account and ask for a file with subscriptions right away.
+- (void)chooseImport;
 
 /// Opens the section about Playable, now where the settings are open and otherwise in the next view.
 - (void)chooseAbout;

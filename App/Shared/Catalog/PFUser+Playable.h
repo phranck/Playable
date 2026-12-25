@@ -27,6 +27,12 @@
 - (void)toggleSubscriptionForChannel:(LWChannel *_Nonnull)channel;
 
 /**
+ Follows several podcasts at once and stores them together. Those already followed stay as they are.
+ @param channels Channels from the catalog. The change is stored even without a connection.
+ */
+- (void)followChannels:(NSArray<LWChannel *> *_Nonnull)channels;
+
+/**
  The listener's Gravatar, addressed by the SHA-256 of the lowercased email.
  @param pixels Requested edge of the square image.
  @returns An address that answers 404 without an image, or `nil` without an email address.
