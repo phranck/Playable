@@ -30,6 +30,9 @@ FOUNDATION_EXPORT const NSFontWeight LWShelfStrongWeight;
 - (instancetype)initWithText:(NSString *)text font:(NSFont *)font limit:(CGFloat)limit NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
+/// The letters that lie on a yellow ground because somebody searched for them. An empty range, as at first, marks none.
+@property (nonatomic) NSRange markedRange;
+
 /// The width of the ink in points.
 @property (nonatomic, readonly) CGFloat width;
 

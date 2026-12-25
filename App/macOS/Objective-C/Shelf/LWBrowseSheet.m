@@ -31,6 +31,7 @@ static const CGFloat kOrderTop = 88, kListTop = 128;
         NSLocalizedString(@"Most followed", @"Order of the podcasts")
     ]];
     _choice.chosenIndex = order;
+    _choice.underlined = YES;
     [self addSubview:_choice];
 
     @weakify(self);
@@ -86,7 +87,7 @@ static const CGFloat kOrderTop = 88, kListTop = 128;
 
     let room = size.width - 2 * LWSpineSheetMargin;
     let hasList = !_list.isHidden;
-    _choice.frame = NSMakeRect(LWSpineSheetMargin, kOrderTop, room, [_choice heightForWidth:room]);
+    _choice.frame = NSMakeRect(LWSpineSheetMargin - LWChoiceReach, kOrderTop, room + 2 * LWChoiceReach, [_choice heightForWidth:room + 2 * LWChoiceReach]);
     var top = hasList ? MAX(kListTop, NSMaxY(_choice.frame) + 6) : LWSpineSheetTop;
     let text = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot reach its server right now.", @"Sheet without the server")];
     // A list that is there needs no word about loading.

@@ -4,8 +4,10 @@
 //
 
 #import "LWPodcastRow.h"
+#import "LWMarkedLabel.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
+#import "LWShelfSearch.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -20,7 +22,8 @@ static const CGFloat kGroundRadius = 16;
 static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 
 @implementation LWPodcastRow {
-    NSTextField *_name, *_text, *_facts;
+    LWMarkedLabel *_name;
+    NSTextField *_text, *_facts;
     CALayer *_ground;
     BOOL _isCompact;
 }
@@ -38,7 +41,7 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     _ground.zPosition = -1;
     [self.layer addSublayer:_ground];
 
-    _name = [NSTextField shelfLabelWithSize:isCompact ? 15 : 17 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
+    _name = [LWMarkedLabel shelfLabelWithSize:isCompact ? 15 : 17 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
     _text = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSideColor];
     _facts = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSideColor];
     for (NSTextField *line in @[_name, _text, _facts]) {
@@ -83,7 +86,8 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 - (void)refresh {
     [super refresh];
     let podcast = self.podcast;
-    _name.stringValue = podcast.name;
+    if (![_name.stringValue isEqualToString:podcast.name]) _name.stringValue = podcast.name;
+    _name.markedRange = [LWShelfSearch rangeOfText:self.searchedText ?: @"" inName:podcast.name];
     // A description may have several paragraphs, and only the beginning has room.
     let words = [podcast.text substringToIndex:[podcast.text rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, MIN(podcast.text.length, 200U))].length];
     let text = [[words componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@" "];

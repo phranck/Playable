@@ -182,6 +182,19 @@ static NSArray<NSString *> *WithEveryAnd(NSArray<NSString *> *words) {
     return [text substringToIndex:[text rangeOfComposedCharacterSequenceAtIndex:LWShelfSearchLimit].location];
 }
 
++ (NSRange)rangeOfText:(NSString *)text inName:(NSString *)name {
+    let options = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch;
+    let spaces = NSCharacterSet.whitespaceCharacterSet;
+    let whole = [[self searchableText:text] stringByTrimmingCharactersInSet:spaces];
+    if (!whole.length) return NSMakeRange(0, 0);
+
+    for (NSString *part in [@[whole] arrayByAddingObjectsFromArray:[whole componentsSeparatedByCharactersInSet:spaces]]) {
+        let range = part.length ? [name rangeOfString:part options:options] : NSMakeRange(NSNotFound, 0);
+        if (range.location != NSNotFound) return range;
+    }
+    return NSMakeRange(0, 0);
+}
+
 - (NSArray<LWShelfPodcast *> *)podcastsMatching:(NSString *)text {
     let typed = [LWShelfSearch searchableText:text];
     let words = [NSMutableArray<NSArray<NSString *> *> new];

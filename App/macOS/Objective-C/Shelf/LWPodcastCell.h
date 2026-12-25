@@ -38,6 +38,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// What is shown. Setting it again shows what has changed.
 @property (nonatomic, strong, nullable) LWShelfPodcast *podcast;
 
+/// What somebody searches for. A subclass marks it in the name.
+@property (nonatomic, copy, nullable) NSString *searchedText;
+
 /// Called with the ID of the podcast when the cell is pressed.
 @property (nonatomic, copy, nullable) void (^open)(NSString *identifier);
 

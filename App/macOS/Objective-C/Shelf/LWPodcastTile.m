@@ -4,8 +4,10 @@
 //
 
 #import "LWPodcastTile.h"
+#import "LWMarkedLabel.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
+#import "LWShelfSearch.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 #import "NSTextField+Shelf.h"
@@ -51,7 +53,7 @@ static const NSTimeInterval kFilterTime = 0.3;
 @end
 
 @implementation LWPodcastTile {
-    NSTextField *_name;
+    LWMarkedLabel *_name;
     LWLiveBadge *_badge;
 }
 
@@ -59,7 +61,7 @@ static const NSTimeInterval kFilterTime = 0.3;
     self = [super initWithSize:NSMakeSize(LWPodcastTileWidth, LWPodcastTileHeight) source:source coverEdge:LWPodcastTileWidth radius:kCoverRadius];
     if (!self) return nil;
 
-    _name = [NSTextField shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfTextColor];
+    _name = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfTextColor];
     _name.accessibilityElement = NO;
     [_name placeAtLeft:0 top:kNameTop width:LWPodcastTileWidth];
     [self addSubview:_name positioned:NSWindowBelow relativeTo:self.hotspot];
@@ -69,6 +71,7 @@ static const NSTimeInterval kFilterTime = 0.3;
 - (void)refresh {
     [super refresh];
     if (![_name.stringValue isEqualToString:self.podcast.name]) _name.stringValue = self.podcast.name;
+    _name.markedRange = [LWShelfSearch rangeOfText:self.searchedText ?: @"" inName:self.podcast.name];
 
     let isLive = LWShelfBroadcastIsAudible(self.podcast.broadcast);
     if (isLive && !_badge) {

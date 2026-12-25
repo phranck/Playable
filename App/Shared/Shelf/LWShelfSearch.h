@@ -39,6 +39,16 @@ FOUNDATION_EXPORT const NSUInteger LWShelfSearchLimit;
 + (NSString *)searchableText:(NSString *)text;
 
 /**
+ Tells which letters of a name to mark for a search.
+
+ @param text What the listener typed.
+ @param name The name of a podcast or a person.
+ @return The whole text where the name has it, otherwise its first word that occurs. An empty range where none does, as
+         after a forgiven typo.
+ */
++ (NSRange)rangeOfText:(NSString *)text inName:(NSString *)name;
+
+/**
  Finds podcasts.
 
  Every word of the text has to fit. Small typos are forgiven where nothing fits exactly.

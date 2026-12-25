@@ -29,6 +29,7 @@ static const CGFloat kTopInset = 8;
         NSLocalizedString(@"All", @"Filter above the covers"), NSLocalizedString(@"Live", @"State of a podcast"), NSLocalizedString(@"In Shelf", @"Button on a front")
     ]];
     _choice.chosenIndex = filter;
+    _choice.underlined = YES;
     [self addSubview:_choice];
 
     @weakify(self);
@@ -68,7 +69,7 @@ static const CGFloat kTopInset = 8;
     if (size.width <= 0) return;
 
     let room = size.width - 2 * LWSpineSheetMargin;
-    _choice.frame = NSMakeRect(LWSpineSheetMargin, kFilterTop, room, [_choice heightForWidth:room]);
+    _choice.frame = NSMakeRect(LWSpineSheetMargin - LWChoiceReach, kFilterTop, room + 2 * LWChoiceReach, [_choice heightForWidth:room + 2 * LWChoiceReach]);
     _grid.frame = NSMakeRect(0, kGridTop, size.width, size.height - kGridTop);
 
     NSString *text = nil;

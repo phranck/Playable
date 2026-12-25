@@ -8,12 +8,14 @@
 #import <XCTest/XCTest.h>
 #import "LWChoiceControl.h"
 #import "LWLevelControl.h"
+#import "LWMarkedLabel.h"
 #import "LWPillButton.h"
 #import "LWShelfLettering.h"
 #import "LWShelfWindow.h"
 #import "LWSwitchControl.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSTextField+Shelf.h"
 
 /// Pixels per point of the pictures here.
 static const NSInteger kScale = 2;
@@ -364,6 +366,47 @@ static const NSInteger kScale = 2;
         XCTAssertEqual(view.layer.borderWidth, 3);
         XCTAssertEqual(view.layer.cornerRadius, view == level ? 16 : NSHeight(view.frame) / 2);
         XCTAssertTrue(view.canBecomeKeyView);
+    }
+}
+
+- (void)testUnderlinedWordsStandLikeText {
+    let choice = [self choice];
+    choice.underlined = YES;
+    choice.chosenIndex = 1;
+    choice.frameSize = choice.intrinsicContentSize;
+    let first = choice.subviews[0], chosen = choice.subviews[1];
+    XCTAssertGreaterThanOrEqual(NSHeight(chosen.frame), 28);
+    XCTAssertEqual(NSMinX(chosen.frame) - NSMaxX(first.frame), 20 - 2 * LWChoiceReach);
+    let words = [self pictureOf:choice dark:NO];
+    CGFloat (^strength)(NSView *, CGFloat) = ^(NSView *word, CGFloat y) {
+        return [words colorAtX:(NSInteger)(NSMidX(word.frame) * kScale) y:(NSInteger)(y * kScale)].alphaComponent;
+    };
+    XCTAssertGreaterThan(strength(chosen, NSMaxY(chosen.frame) - 1), 0.9, @"The line");
+    XCTAssertEqual(strength(first, NSMaxY(first.frame) - 1), 0);
+    XCTAssertEqual(strength(chosen, 1), 0, @"No ground");
+}
+
+- (void)testMarkedLettersAreDarkOnYellow {
+    let pill = [[LWPillButton alloc] initWithTitle:@"Miriam Feld" height:LWPillHeightLarge];
+    pill.markedRange = NSMakeRange(0, 3);
+    let label = [LWMarkedLabel shelfLabelWithSize:15 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
+    label.stringValue = @"Miriam Feld";
+    label.markedRange = NSMakeRange(0, 3);
+    [label placeAtLeft:4 top:0 width:200];
+    for (NSView *view in @[pill, label]) {
+        [self.ground addSubview:view];
+        let picture = [self pictureOf:view dark:YES];
+        NSInteger yellow = 0, dark = 0, firstLight = NSIntegerMax, lastYellow = 0;
+        for (NSInteger x = 0; x < picture.pixelsWide; x++) for (NSInteger y = 0; y < picture.pixelsHigh; y++) {
+            let color = [[picture colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            if (color.alphaComponent < 0.95) continue;
+            if (color.redComponent > 0.9 && color.blueComponent < 0.5) { yellow++; lastYellow = x; }
+            else if (color.redComponent < 0.2) dark++;
+            else if (color.blueComponent > 0.85) firstLight = MIN(firstLight, x);
+        }
+        XCTAssertGreaterThan(yellow, 300, @"%@", view);
+        XCTAssertGreaterThan(dark, 40, @"%@", view);
+        XCTAssertGreaterThan(firstLight, lastYellow - 2, @"%@", view);
     }
 }
 

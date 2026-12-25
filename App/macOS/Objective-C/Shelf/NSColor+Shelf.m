@@ -40,6 +40,13 @@ static NSColor *Pair(uint32_t light, uint32_t dark) {
 
 + (NSColor *)shelfBadgeColor { return [self colorWithShelfValue:0xd3231f]; }
 
++ (NSColor *)shelfMarkTextColor { return [self colorWithShelfValue:0x15181c]; }
+
++ (void)fillShelfMarkFrom:(CGFloat)left to:(CGFloat)right top:(CGFloat)top height:(CGFloat)height {
+    [[self colorWithShelfValue:0xffd84d] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(left - 1, top, right - left + 2, height) xRadius:4 yRadius:4] fill];
+}
+
 + (NSColor *)shelfSideColor {
     if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast) return self.shelfTextColor;
     return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {

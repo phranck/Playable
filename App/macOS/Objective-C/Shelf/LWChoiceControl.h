@@ -1,6 +1,6 @@
 //
 //  LWChoiceControl.h
-//  Several pills, one of which is chosen.
+//  Several words, one of which is chosen.
 //
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
@@ -8,6 +8,9 @@
 #import <AppKit/AppKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
+
+/// How far the area of an underlined word reaches over its letters, in points.
+FOUNDATION_EXPORT const CGFloat LWChoiceReach;
 
 /**
  Lets somebody choose exactly one of a few words.
@@ -27,6 +30,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithName:(NSString *)name options:(NSArray<NSString *> *)options NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+
+/**
+ Whether the words stand there like text and the chosen one has a line below it, instead of lying on pills. `NO` by default.
+
+ Every word then reacts `LWChoiceReach` further on both sides, so the control begins that much before the first letter.
+ */
+@property (nonatomic, getter=isUnderlined) BOOL underlined;
 
 /// The index of the chosen word, or `NSNotFound`. Setting it calls nothing.
 @property (nonatomic) NSInteger chosenIndex;

@@ -178,6 +178,7 @@ static const CGFloat kFirstTop = 4;
             [self searchFor:name];
             [self focusField];
         };
+        pill.markedRange = [LWShelfSearch rangeOfText:_text inName:name];
         [_scroll.documentView addSubview:pill];
         [people addObject:pill];
     }
@@ -246,7 +247,9 @@ static const CGFloat kFirstTop = 4;
     }];
     [cells enumerateObjectsUsingBlock:^(LWPodcastCell *cell, NSUInteger index, BOOL *stop) {
         cell.hidden = index >= podcasts.count;
-        if (!cell.isHidden) cell.podcast = podcasts[index];
+        if (cell.isHidden) return;
+        cell.searchedText = self->_text;
+        cell.podcast = podcasts[index];
     }];
 }
 
