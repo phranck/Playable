@@ -27,8 +27,23 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, getter=isEnglish) BOOL english;
 /// Offset of the worn edges in points. Neighbors with different offsets do not look alike.
 @property (nonatomic) CGFloat wear;
+/// Small addition behind the title on the spine, such as "Live since 34 min".
+@property (nonatomic, copy, nullable) NSString *note;
+/// Whether the podcast is on air. Its spine is lettered larger.
+@property (nonatomic, getter=isLive) BOOL live;
+/// Height above the image of the spine that stays free for the controls of the host, in points.
+@property (nonatomic) CGFloat controlsHeight;
 /// Cover of the podcast. Without one its place shows the color of the book.
 @property (nonatomic, nullable) CGImageRef cover;
+/// Distance from the lower edge of the spine to the upper edge of its image. Live controls stand above it.
+/// @param width Width of the spine in points.
+/// @return The distance in points.
+- (CGFloat)spineFootForWidth:(CGFloat)width;
+/// Ground of a button on the front. It suits what the button stands on, which some bindings make of paper.
+/// @param filled YES for the first button, which has the color of the lettering.
+/// @param state What the pointer does to the button.
+/// @return The color as 0xRRGGBB.
+- (uint32_t)buttonColorFilled:(BOOL)filled state:(book_button_state)state;
 @end
 
 /// A button on a front: its place and the finished lettering for both of its states.
@@ -37,6 +52,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) CGRect frame;
 /// Lettering before and after pressing, each as large as the button.
 @property (nonatomic, readonly) NSArray *labels;
+/// The same two titles as text, for VoiceOver.
+@property (nonatomic, copy, readonly) NSArray<NSString *> *titles;
 @end
 
 /// A painted front and the places on it that can be operated.

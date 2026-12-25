@@ -1,0 +1,372 @@
+//
+//  LWBookSpineView.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWBookSpineView.h"
+#import "LWCoverPalette.h"
+#import "LWLiveBars.h"
+#import "LWPodcastLanguage.h"
+#import "LWShelfLayout.h"
+#import "LWShelfMotion.h"
+#import "LWShelfPictures.h"
+#import "LWShelfWords.h"
+#import "Macros.h"
+#import "NSColor+Shelf.h"
+
+static const CGFloat kButtonEdge = 46;
+/// The free room between image, word, bars, button and lettering, from the image upward.
+static const CGFloat kGap = 10, kButtonGap = 12;
+static const CGFloat kWordHeight = 17;
+static const CGFloat kButtonGrowth = 1.1;
+/// The narrowest spine that has room for the button.
+static const CGFloat kControlsWidth = 56;
+static const NSTimeInterval kControlsFade = 0.3;
+static const CGFloat kShadowWidth = 22, kShadowStrength = 0.46;
+/// Where the shadow begins below the top of the spine, in points.
+static const CGFloat kShadowTop = 9;
+/// The width of the pictures of worn edges, in points. Every book begins somewhere else in them.
+static const NSUInteger kWearRange = 388;
+
+@implementation LWBookSpineView {
+    /// Everything that grows under the pointer.
+    CALayer *_body, *_face, *_shadow;
+    CALayer *_button, *_sign, *_word;
+    LWLiveBars *_bars;
+    LWBook *_painted;
+    /// The next picture with its size, until it is shown.
+    id _next;
+    CGSize _size, _nextSize, _askedSize;
+    CGFloat _scale;
+    NSString *_askedLook;
+    /// Counts the pictures that were asked for, and tells which of them was taken last.
+    NSUInteger _asked, _taken;
+    /// Who waits for the picture that is being painted, or `nil` where none is.
+    NSMutableArray<dispatch_block_t> *_waiting;
+    BOOL _hasControls;
+}
+
+- (instancetype)initWithPodcast:(LWShelfPodcast *)podcast {
+    if (!(self = [super initWithFrame:NSZeroRect])) return nil;
+
+    _podcast = podcast;
+    _book = LWBook.new;
+    _book.identifier = podcast.identifier;
+    let colors = [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL];
+    _book.groundColor = colors.ground;
+    _book.inkColor = colors.ink;
+    NSUInteger wear = 0;
+    for (NSUInteger i = 0; i < podcast.identifier.length; i++) wear = wear * 31 + [podcast.identifier characterAtIndex:i];
+    _book.wear = wear % kWearRange;
+
+    self.wantsLayer = YES;
+    _body = CALayer.layer;
+    _face = CALayer.layer;
+    _face.contentsGravity = kCAGravityResize;
+    _shadow = CALayer.layer;
+    _shadow.opacity = 0;
+    _controls = CALayer.layer;
+    [self.layer addSublayer:_body];
+    for (CALayer *layer in @[_face, _shadow, _controls]) [_body addSublayer:layer];
+
+    _button = CALayer.layer;
+    _button.bounds = CGRectMake(0, 0, kButtonEdge, kButtonEdge);
+    _button.cornerRadius = kButtonEdge / 2;
+    _sign = CALayer.layer;
+    _sign.position = CGPointMake(kButtonEdge / 2, kButtonEdge / 2);
+    [_button addSublayer:_sign];
+    _bars = LWLiveBars.layer;
+    _word = CALayer.layer;
+    for (CALayer *layer in @[_button, _bars, _word]) {
+        layer.opacity = 0;
+        [_controls addSublayer:layer];
+    }
+
+    @weakify(self);
+    _spine = LWShelfHotspot.new;
+    _spine.accessibilityExpanded = NO;
+    _spine.look = ^(BOOL over, BOOL down) { @strongify(self); [self growUnderPointer]; };
+    [self addSubview:_spine];
+    _listen = LWShelfHotspot.new;
+    _listen.hidden = YES;
+    _listen.look = ^(BOOL over, BOOL down) {
+        @strongify(self);
+        [self growUnderPointer];
+        [self->_button setValue:@(over ? kButtonGrowth : 1) forKeyPath:@"transform.scale"];
+    };
+    [self addSubview:_listen];
+    return self;
+}
+
+- (BOOL)isFlipped { return YES; }
+
+- (id)picture { return _face.contents; }
+
+- (void)setCover:(id)cover ground:(uint32_t)ground ink:(uint32_t)ink {
+    _book.cover = (__bridge CGImageRef)cover;
+    _book.groundColor = ground;
+    _book.inkColor = ink;
+    _askedLook = nil;
+}
+
+// MARK: - Painting
+
+- (BOOL)prepareSize:(CGSize)size scale:(CGFloat)scale now:(NSDate *)now completion:(dispatch_block_t)done {
+    let podcast = self.podcast;
+    let isAudible = LWShelfBroadcastIsAudible(podcast.broadcast);
+    let isOnAir = podcast.broadcast != LWShelfBroadcastNone;
+    _book.title = podcast.name;
+    _book.text = podcast.text;
+    _book.live = isAudible;
+    _book.note = size.width < LWShelfNoteWidth ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
+    _book.controlsHeight = !isOnAir || size.width < LWShelfNoteWidth ? 0
+        : isAudible && size.width >= kControlsWidth ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
+                                                    : kGap + LWLiveBars.size.height + kButtonGap;
+    _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
+    _listen.accessibilityLabel = [self listenLabel];
+
+    let look = [NSString stringWithFormat:@"%@|%@|%d|%g|%g", _book.title, _book.note, _book.isLive, _book.controlsHeight, scale];
+    if (CGSizeEqualToSize(size, _askedSize) && [look isEqualToString:_askedLook]) {
+        // The same picture may still be on its way for a motion that was replaced by this one.
+        if (_waiting) [_waiting addObject:done];
+        return _waiting != nil;
+    }
+    if (scale <= 0) return NO;
+
+    _askedSize = size;
+    _askedLook = look;
+    _scale = scale;
+    let asked = ++_asked;
+    LWBook *painted = [_book copy];
+    void (^take)(id) = ^(id picture) {
+        // An older picture of the same size fills in until the one with the new cover follows.
+        if (asked < self->_taken || !CGSizeEqualToSize(size, self->_askedSize)) return;
+        self->_taken = asked;
+        self->_next = picture;
+        self->_nextSize = size;
+        self->_painted = painted;
+    };
+    if (size.width < LWShelfLetteringWidth) {
+        // A plain stripe needs no renderer.
+        take([LWShelfPictures stripeWithScale:scale]);
+        _waiting = nil;
+        return NO;
+    }
+    NSMutableArray<dispatch_block_t> *waiting = [NSMutableArray arrayWithObject:done];
+    _waiting = waiting;
+    // The language decides how the spine reads, so it is known before the first picture.
+    [LWPodcastLanguage examinePodcast:podcast completion:^(BOOL isEnglish) {
+        self->_book.english = painted.english = isEnglish;
+        [LWBookRenderer.sharedRenderer paintSpineOfBook:painted size:size scale:scale completion:^(id picture) {
+            take(picture);
+            if (self->_waiting == waiting) self->_waiting = nil;
+            for (dispatch_block_t next in waiting) next();
+        }];
+    }];
+    return YES;
+}
+
+- (NSString *)listenLabel {
+    return [NSString stringWithFormat:self.isListening ? NSLocalizedString(@"Pause %@", @"Round button on a spine")
+                                                       : NSLocalizedString(@"Listen to %@ live", @"Round button on a spine"), self.podcast.name];
+}
+
+- (void)showPreparedWhilstGliding:(BOOL)isGliding {
+    if (!_next || (isGliding && _nextSize.width < _size.width)) return;
+
+    let isChange = _face.contents && _nextSize.width == _size.width;
+    if (isChange && !self.isOut) LWShelfDissolve(_face, LWShelfFadeTime);
+    LWShelfAtOnce(^{
+        self->_face.contents = self->_next;
+        self->_face.backgroundColor = self->_nextSize.width < LWShelfLetteringWidth ? [NSColor colorWithShelfValue:self->_painted.groundColor].CGColor : nil;
+        self->_size = self->_nextSize;
+        [self place];
+    });
+    _next = nil;
+    [self showControls];
+}
+
+- (void)settle { [self showPreparedWhilstGliding:NO]; }
+
+/// Lays out everything for the size of the picture that is seen.
+- (void)place {
+    let size = _size;
+    _body.bounds = (CGRect) {CGPointZero, size};
+    _body.position = CGPointMake(size.width / 2, size.height / 2);
+    _face.frame = _body.bounds;
+    _shadow.frame = CGRectMake(size.width, 0, kShadowWidth, size.height);
+    if (_controls.superlayer == _body) _controls.frame = _body.bounds;
+
+    let foot = size.height - [_painted ?: _book spineFootForWidth:size.width];
+    let isAudible = _painted.isLive && size.width >= kControlsWidth;
+    var y = foot - kGap;
+    if (isAudible) {
+        _word.position = CGPointMake(size.width / 2, y - kWordHeight / 2);
+        y -= kWordHeight + kGap;
+    }
+    _bars.position = CGPointMake(size.width / 2, y - LWLiveBars.size.height / 2);
+    y -= LWLiveBars.size.height + kButtonGap;
+    _button.position = CGPointMake(size.width / 2, y - kButtonEdge / 2);
+    _listen.frame = CGRectMake((size.width - kButtonEdge) / 2, y - kButtonEdge, kButtonEdge, kButtonEdge);
+}
+
+- (void)setFrameSize:(NSSize)size {
+    [super setFrameSize:size];
+    _spine.frame = self.bounds;
+    if (CGSizeEqualToSize(_size, CGSizeZero)) {
+        // Nothing is painted yet, so the color alone stands there.
+        LWShelfAtOnce(^{
+            self->_body.frame = self.bounds;
+            self->_face.frame = self->_body.bounds;
+            self->_face.backgroundColor = [NSColor colorWithShelfValue:self->_book.groundColor].CGColor;
+        });
+    }
+}
+
+/// During a live resize the last picture is stretched, and the new one follows at the end.
+- (void)stretch {
+    if (CGSizeEqualToSize(_size, CGSizeZero) || CGSizeEqualToSize(_size, self.bounds.size)) return;
+
+    _size = self.bounds.size;
+    LWShelfAtOnce(^{ [self place]; });
+}
+
+// MARK: - Broadcast
+
+- (void)showControls {
+    let hasBars = _painted.controlsHeight > 0;
+    let isAudible = hasBars && _painted.isLive && _size.width >= kControlsWidth;
+    if (hasBars) {
+        LWShelfAtOnce(^{
+            let ink = [NSColor colorWithShelfValue:self->_painted.inkColor];
+            self->_bars.color = ink.CGColor;
+            self->_button.backgroundColor = ink.CGColor;
+            id word = [LWShelfPictures lineWithText:NSLocalizedString(@"Live", @"State of a podcast")
+                                               font:[NSFont systemFontOfSize:14 weight:NSFontWeightSemibold]
+                                           tracking:0 color:ink upright:NO limit:kControlsWidth scale:self->_scale];
+            let size = [LWShelfPictures sizeOfPicture:word scale:self->_scale];
+            self->_word.contents = word;
+            self->_word.bounds = CGRectMake(0, 0, size.width, size.height);
+            [self showSign];
+        });
+    }
+    let duration = self.window && !_hasControls && hasBars ? kControlsFade : hasBars ? 0 : kControlsFade;
+    LWShelfFade(_bars, hasBars, duration, 0);
+    LWShelfFade(_word, isAudible, duration, 0);
+    LWShelfFade(_button, isAudible, duration, 0);
+    _hasControls = hasBars;
+    [self showHotspots];
+    [self moveBars];
+}
+
+/// The button can be used whilst it is seen on a spine that stands in the shelf.
+- (void)showHotspots {
+    _spine.hidden = self.isLeaving;
+    _listen.hidden = self.isLeaving || self.isOut || _button.opacity == 0;
+}
+
+- (void)setLeaving:(BOOL)leaving {
+    _leaving = leaving;
+    [self showHotspots];
+}
+
+- (void)showSign {
+    if (!_painted || _scale <= 0) return;
+
+    id sign = [LWShelfPictures sign:self.isListening ? LWShelfSignPause : LWShelfSignPlay
+                              color:[NSColor colorWithShelfValue:_painted.groundColor] scale:_scale];
+    let size = [LWShelfPictures sizeOfPicture:sign scale:_scale];
+    LWShelfAtOnce(^{
+        self->_sign.contents = sign;
+        self->_sign.bounds = CGRectMake(0, 0, size.width, size.height);
+    });
+}
+
+- (void)setListening:(BOOL)listening {
+    if (_listening == listening) return;
+
+    _listening = listening;
+    _listen.accessibilityLabel = [self listenLabel];
+    [self showSign];
+    [self moveBars];
+}
+
+- (void)setAwake:(BOOL)awake {
+    if (_awake == awake) return;
+
+    _awake = awake;
+    [self moveBars];
+}
+
+- (void)moveBars {
+    _bars.swinging = _hasControls && _painted.isLive && self.isAwake && !self.isListening;
+    if (!_bars.isSwinging) [_bars showLevels:nil];
+}
+
+- (void)showLevels:(NSArray<NSNumber *> *)bands {
+    if (self.isListening && self.isAwake && _hasControls) [_bars showLevels:bands];
+}
+
+// MARK: - Pointer
+
+- (CGFloat)seenGrowth {
+    return [[_body.presentationLayer ?: _body valueForKeyPath:@"transform.scale.y"] doubleValue];
+}
+
+- (void)growUnderPointer {
+    let isOver = (_spine.isOver || _listen.isOver) && !self.isOut;
+    let growth = isOver && !self.prefersNoMotion ? (CGFloat)BOOK_HOVER_SCALE : 1;
+    if ([[_body valueForKeyPath:@"transform.scale.y"] doubleValue] == growth && (_shadow.opacity > 0) == isOver) return;
+
+    if (isOver && !_shadow.contents && self.window) {
+        LWShelfAtOnce(^{
+            self->_shadow.contents = [LWShelfPictures shadowWithWidth:kShadowWidth strength:kShadowStrength scale:self.window.backingScaleFactor];
+            self->_shadow.mask = CAShapeLayer.layer;
+        });
+    }
+    if (isOver) {
+        // The light comes from above, so the shadow begins lower the further it reaches.
+        let edge = CGPathCreateMutable();
+        let height = _size.height;
+        const CGPoint corners[] = {{0, kShadowTop}, {kShadowWidth, kShadowTop + kShadowWidth}, {kShadowWidth, height - kShadowTop}, {0, height - kShadowTop}};
+        CGPathAddLines(edge, NULL, corners, 4);
+        LWShelfAtOnce(^{ ((CAShapeLayer *)self->_shadow.mask).path = edge; });
+        CGPathRelease(edge);
+    }
+    let seen = self.seenGrowth;
+    let time = BOOK_HOVER_MS / 1000.0;
+    LWShelfFade(_shadow, isOver, time, 0);
+    LWShelfAtOnce(^{ [self->_body setValue:@(growth) forKeyPath:@"transform.scale.y"]; });
+    let grow = [CABasicAnimation animationWithKeyPath:@"transform.scale.y"];
+    grow.fromValue = @(seen);
+    grow.duration = self.prefersNoMotion ? 0 : time;
+    grow.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.2F :0.7F :0.2F :1];
+    [_body addAnimation:grow forKey:@"grow"];
+    if (self.raise) self.raise(isOver);
+}
+
+- (void)setOut:(BOOL)out {
+    if (_out == out) return;
+
+    _out = out;
+    _spine.accessibilityExpanded = out;
+    [self showHotspots];
+    LWShelfAtOnce(^{ self->_body.hidden = out; });
+}
+
+- (void)returnWithGrowth:(CGFloat)growth {
+    LWShelfAtOnce(^{
+        [self->_body addSublayer:self->_controls];
+        self->_controls.transform = CATransform3DIdentity;
+        self->_controls.frame = self->_body.bounds;
+        [self->_body removeAllAnimations];
+        [self->_body setValue:@(growth) forKeyPath:@"transform.scale.y"];
+        [self->_shadow removeAllAnimations];
+        self->_shadow.opacity = (float)((growth - 1) / (BOOK_HOVER_SCALE - 1));
+    });
+    self.out = NO;
+    [_spine refreshPointer];
+    [_listen refreshPointer];
+}
+
+@end

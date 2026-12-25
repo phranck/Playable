@@ -133,6 +133,10 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
     [self fetchCoverOfChannel:channel keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *image, BOOL wasCached) {}];
 }
 
++ (NSString *_Nonnull)keyOfCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge {
+    return [self coverKeyOfChannel:channel decodedAt:[self pixelEdgeForPointEdge:pointEdge]];
+}
+
 + (CGFloat)pixelEdgeForPointEdge:(CGFloat)pointEdge {
     return ceil(pointEdge * kCoverPixelsPerPoint);
 }
@@ -155,11 +159,34 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
  once a stream is set up (#131). StudioLink's cover follows, for the podcasts whose feed names none, does
  not answer in time, or names a picture that will not load.
 
+ A cover that is already on its way is not requested twice. Everybody who asks for it gets the same answer.
+
  @param pixelEdge  The longest edge the cover is decoded to.
  @param completion Called once, on whatever queue the last request finished on, with nil where no source
                    answered with an image.
  */
-+ (void)fetchCoverOfChannel:(LWChannel *)channel keepingItUnder:(NSString *)imageKey decodedAt:(CGFloat)pixelEdge completion:(LWImageFetchCompletion)completion {
++ (void)fetchCoverOfChannel:(LWChannel *)channel keepingItUnder:(NSString *)imageKey decodedAt:(CGFloat)pixelEdge completion:(LWImageFetchCompletion)answer {
+    static NSMutableDictionary<NSString *, NSMutableArray<LWImageFetchCompletion> *> *waiting = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{ waiting = NSMutableDictionary.new; });
+
+    @synchronized (waiting) {
+        if (waiting[imageKey]) {
+            [waiting[imageKey] addObject:answer];
+            return;
+        }
+        waiting[imageKey] = [NSMutableArray arrayWithObject:answer];
+    }
+
+    LWImageFetchCompletion completion = ^(NSImage *image, BOOL wasCached) {
+        NSArray<LWImageFetchCompletion> *answers = nil;
+        @synchronized (waiting) {
+            answers = waiting[imageKey];
+            waiting[imageKey] = nil;
+        }
+        for (LWImageFetchCompletion next in answers) next(image, wasCached);
+    };
+
     let fetchStudioLinkCover = ^{
         [self fetchStudioLinkCoverOfChannel:channel keepingItUnder:imageKey decodedAt:pixelEdge completion:completion];
     };

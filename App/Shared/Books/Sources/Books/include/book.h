@@ -91,6 +91,9 @@ typedef struct {
     int binding;          /**< Assigned number of the binding, or 0 when the identifier decides. */
     float wear;           /**< Horizontal offset of the worn edges in points. NaN and infinity count as 0. */
     bool english;         /**< English spines always read from top to bottom. */
+    const char *note;     /**< Small addition behind the title on the spine, or NULL. */
+    bool live;            /**< On air: larger lettering. */
+    float controls;       /**< Height above the image of the spine that stays free for the controls of the host. */
 } book_info;
 
 /** A rectangle in points. */
@@ -178,6 +181,9 @@ int book_binding(const char *id);
  * @return false when a string or an asset is missing, memory runs out or the size is out of range
  */
 bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels);
+
+/** Distance from the lower edge of a spine to the upper edge of its image, in points. */
+float book_spine_foot(const book_info *book, float width);
 
 /**
  * Paints a front without its description, which book_paint_text() delivers so that it can scroll.

@@ -140,6 +140,95 @@ static NSData *Pixels(id image) {
     [self waitForExpectations:@[painted] timeout:10];
 }
 
+// MARK: - Notes and Broadcasts
+
+/// Whether two spines differ in a band of rows, given in points from the top.
+static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
+    NSData *a = Pixels(first), *b = Pixels(second);
+    const size_t row = CGImageGetBytesPerRow((__bridge CGImageRef)first);
+    const NSRange range = NSMakeRange((NSUInteger)(from * 2) * row, (NSUInteger)((to - from) * 2) * row);
+    return ![[a subdataWithRange:range] isEqualToData:[b subdataWithRange:range]];
+}
+
+- (void)testANoteIsPrintedBesideTheTitle {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *noted = Book(binding);
+        noted.note = @"Live seit 34 Min.";
+        XCTAssertTrue(Differ([self spineOf:Book(binding) size:kSpine], [self spineOf:noted size:kSpine], 0, 400), @"binding %d", binding);
+    }
+}
+
+- (void)testALiveBookIsLetteredLarger {
+    const CGSize wide = {134, 560};
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *live = Book(binding);
+        live.live = YES;
+        XCTAssertTrue(Differ([self spineOf:Book(binding) size:wide], [self spineOf:live size:wide], 0, 300), @"binding %d", binding);
+    }
+}
+
+- (void)testANoteWithoutRoomOrLettersLeavesTheSpineAsItIs {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *noted = Book(binding);
+        noted.note = @" \n";
+        XCTAssertEqualObjects(Pixels([self spineOf:Book(binding) size:kSpine]), Pixels([self spineOf:noted size:kSpine]), @"binding %d", binding);
+        noted.note = @"Live";
+        const CGSize low = {52, 200};
+        XCTAssertEqualObjects(Pixels([self spineOf:Book(binding) size:low]), Pixels([self spineOf:noted size:low]), @"binding %d", binding);
+    }
+}
+
+- (void)testNothingIsPrintedOnThePlaceOfTheLiveControls {
+    const CGSize wide = {134, 887};
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *brief = Book(binding), *endless = Book(binding);
+        brief.live = endless.live = YES;
+        brief.controlsHeight = endless.controlsHeight = 133;
+        brief.title = @"K";
+        endless.title = [@"K" stringByPaddingToLength:300 withString:@"unst der Unvernunft " startingAtIndex:0];
+        endless.note = @"Live seit 1 Std. 12 Min.";
+        const CGFloat bottom = 887 - [endless spineFootForWidth:134];
+        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 133, 887), @"binding %d", binding);
+    }
+}
+
+- (void)testTheButtonsTakeTheColorsOfWhatTheyStandOn {
+    XCTAssertEqual([Book(8) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0xFFFFFF);
+    XCTAssertEqual([Book(6) buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x2B2118);
+    XCTAssertNotEqual([Book(8) buttonColorFilled:NO state:BOOK_BUTTON_IDLE], [Book(8) buttonColorFilled:NO state:BOOK_BUTTON_OVER]);
+    LWBook *unnamed = [LWBook new];
+    unnamed.inkColor = 0x123456;
+    unnamed.binding = 8;
+    XCTAssertEqual([unnamed buttonColorFilled:YES state:BOOK_BUTTON_IDLE], 0x123456);
+}
+
+- (void)testTheTitleOfATallSpineStandsBelowTheDecoration {
+    // Binding and where its decoration ends on a sheet of 480
+    const int ends[][2] = {{26, 29}, {33, 49}, {39, 34}};
+    for (int height = 680; height <= 1400; height += 240) {
+        const CGSize size = {58, height};
+        for (int i = 0; i < 3; i++) {
+            for (int podcast = 0; podcast < 6; podcast++) {
+                LWBook *named = Book(ends[i][0]);
+                named.identifier = [NSString stringWithFormat:@"podcast %d", podcast];
+                LWBook *unnamed = [named copy];
+                unnamed.title = @"";
+                id with = [self spineOf:named size:size], without = [self spineOf:unnamed size:size];
+                XCTAssertFalse(Differ(with, without, 0, ends[i][1] * height / 480), @"binding %d, podcast %d, height %d", ends[i][0], podcast, height);
+                XCTAssertTrue(Differ(with, without, 0, height), @"binding %d, podcast %d, height %d", ends[i][0], podcast, height);
+            }
+        }
+    }
+}
+
+- (void)testTheFootEndsAtTheUpperEdgeOfTheImage {
+    XCTAssertEqual([Book(8) spineFootForWidth:134], 134);
+    XCTAssertEqual([Book(3) spineFootForWidth:134], 60);
+    XCTAssertEqualWithAccuracy([Book(3) spineFootForWidth:30], 26 + 21.6, 0.01);
+    XCTAssertEqual([Book(11) spineFootForWidth:134], 144);
+}
+
+
 /// Test vectors from the documentation of the Podcasting 2.0 namespace, tag guid.
 - (void)testAPodcastWithoutAPermanentIDGetsTheOneOfItsAddress {
     NSDictionary<NSString *, NSString *> *expected = @{

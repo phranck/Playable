@@ -1,0 +1,236 @@
+//
+//  LWShelfStateTests.m
+//  Who stands in the shelf, in which order, and what is open.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+#import "LWShelfState.h"
+#import "Macros.h"
+
+@interface LWShelfStateTests : XCTestCase
+@property (nonatomic, strong) LWShelfState *state;
+@end
+
+@implementation LWShelfStateTests
+
+- (void)setUp {
+    self.state = LWShelfState.new;
+}
+
+/// A podcast with its name as ID, followed and last active a number of days ago.
+static LWShelfPodcast *Followed(NSString *name, NSInteger days) {
+    let podcast = [[LWShelfPodcast alloc] initWithIdentifier:name name:name];
+    podcast.subscribed = YES;
+    podcast.lastActivity = [NSDate dateWithTimeIntervalSinceReferenceDate:-86400.0 * days];
+    return podcast;
+}
+
+/// A podcast that nobody follows.
+static LWShelfPodcast *Unknown(NSString *name) {
+    return [[LWShelfPodcast alloc] initWithIdentifier:name name:name];
+}
+
+/// Followed podcasts from "Show 100" on, the first being the most recently active.
+static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
+    let podcasts = [NSMutableArray<LWShelfPodcast *> array];
+    for (NSUInteger i = 0; i < count; i++) {
+        [podcasts addObject:Followed([NSString stringWithFormat:@"Show %lu", 100 + i], (NSInteger)i)];
+    }
+    return podcasts;
+}
+
+- (NSArray<NSString *> *)names {
+    return [self.state.books valueForKey:@"name"];
+}
+
+// MARK: - Who stands in the shelf
+
+- (void)testBooksStandInAlphabeticalOrderWhateverTheirCase {
+    [self.state updatePodcasts:@[Followed(@"Wrint", 1), Followed(@"audiodump", 2), Followed(@"Ägypten", 3), Followed(@"Bahn", 0)]];
+
+    XCTAssertEqualObjects(self.names, (@[@"Ägypten", @"audiodump", @"Bahn", @"Wrint"]));
+}
+
+- (void)testPodcastsNobodyFollowsStayOutEvenOnAir {
+    let live = Unknown(@"Live");
+    live.broadcast = LWShelfBroadcastLive;
+    [self.state updatePodcasts:@[live, Followed(@"Mine", 0)]];
+
+    XCTAssertEqualObjects(self.names, @[@"Mine"]);
+}
+
+- (void)testAPinnedPodcastStandsInTheShelfWithoutASubscription {
+    let pinned = Unknown(@"Pinned");
+    pinned.pinned = YES;
+    [self.state updatePodcasts:@[pinned]];
+
+    XCTAssertEqualObjects(self.names, @[@"Pinned"]);
+}
+
+- (void)testTheLatestActivityFillsTheRemainingPlaces {
+    let podcasts = Many(200);
+    podcasts[150].broadcast = LWShelfBroadcastSoon;
+    podcasts[180].pinned = YES;
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertEqual(self.state.books.count, LWShelfCapacity);
+    let names = [NSSet setWithArray:self.names];
+    XCTAssertTrue([names containsObject:@"Show 250"], @"on air");
+    XCTAssertTrue([names containsObject:@"Show 280"], @"pinned");
+    XCTAssertTrue([names containsObject:@"Show 117"], @"the last of 18 by activity");
+    XCTAssertFalse([names containsObject:@"Show 118"]);
+}
+
+- (void)testPodcastsOnAirComeBeforePinnedOnes {
+    let podcasts = Many(40);
+    for (NSUInteger i = 0; i < 20; i++) podcasts[i].pinned = YES;
+    podcasts[30].broadcast = LWShelfBroadcastLive;
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertEqual(self.state.books.count, LWShelfCapacity);
+    XCTAssertTrue([self.names containsObject:@"Show 130"]);
+}
+
+- (void)testAPodcastWithoutKnownActivityComesLast {
+    NSMutableArray<LWShelfPodcast *> *podcasts = [Many(20) mutableCopy];
+    let silent = Followed(@"Aaa", 0);
+    silent.lastActivity = nil;
+    [podcasts insertObject:silent atIndex:0];
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertFalse([self.names containsObject:@"Aaa"]);
+}
+
+// MARK: - The end of a broadcast
+
+- (void)testAnEndedBroadcastKeepsItsPlaceAndWidthUntilTheNextAction {
+    let before = Many(30);
+    before[25].broadcast = LWShelfBroadcastLive;
+    [self.state updatePodcasts:before];
+    [self.state updatePodcasts:Many(30)];
+
+    let index = [self.names indexOfObject:@"Show 125"];
+    XCTAssertNotEqual(index, NSNotFound);
+    XCTAssertTrue([self.state isWide:self.state.books[index]]);
+    XCTAssertEqual(self.state.books[index].broadcast, LWShelfBroadcastNone);
+
+    [self.state togglePage:LWShelfPageToday];
+    XCTAssertFalse([self.names containsObject:@"Show 125"]);
+}
+
+- (void)testAnActionElsewhereInTheWindowReleasesAnEndedBroadcast {
+    let before = Many(30);
+    before[25].broadcast = LWShelfBroadcastEnding;
+    [self.state updatePodcasts:before];
+    [self.state updatePodcasts:Many(30)];
+    [self.state releaseEndedBroadcasts];
+
+    XCTAssertFalse([self.names containsObject:@"Show 125"]);
+}
+
+- (void)testOnlyAudibleBroadcastsAreWide {
+    let podcasts = Many(4);
+    podcasts[0].broadcast = LWShelfBroadcastSoon;
+    podcasts[1].broadcast = LWShelfBroadcastLive;
+    podcasts[2].broadcast = LWShelfBroadcastBreak;
+    podcasts[3].broadcast = LWShelfBroadcastEnding;
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertFalse([self.state isWide:podcasts[0]]);
+    XCTAssertTrue([self.state isWide:podcasts[1]]);
+    XCTAssertFalse([self.state isWide:podcasts[2]]);
+    XCTAssertTrue([self.state isWide:podcasts[3]]);
+}
+
+// MARK: - What is open
+
+- (void)testOnlyOneThingIsOpen {
+    [self.state updatePodcasts:Many(3)];
+    [self.state togglePage:LWShelfPageBrowse];
+    XCTAssertEqual(self.state.openPage, LWShelfPageBrowse);
+
+    [self.state toggleBook:@"Show 101"];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+    XCTAssertEqualObjects(self.state.openBook.name, @"Show 101");
+
+    [self.state togglePage:LWShelfPageToday];
+    XCTAssertNil(self.state.openBook);
+}
+
+- (void)testASecondClickCloses {
+    [self.state updatePodcasts:Many(3)];
+    [self.state togglePage:LWShelfPageToday];
+    [self.state togglePage:LWShelfPageToday];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+
+    [self.state toggleBook:@"Show 101"];
+    [self.state toggleBook:@"Show 101"];
+    XCTAssertNil(self.state.openBook);
+}
+
+- (void)testEscapeClosesWhateverIsOpenAndThenHasNothingLeft {
+    [self.state updatePodcasts:Many(3)];
+    [self.state toggleBook:@"Show 100"];
+
+    XCTAssertTrue([self.state closeOneLevel]);
+    XCTAssertNil(self.state.openBook);
+    XCTAssertFalse([self.state closeOneLevel]);
+}
+
+- (void)testAnUnknownPodcastOpensNothing {
+    [self.state updatePodcasts:Many(3)];
+    [self.state togglePage:LWShelfPageToday];
+    [self.state toggleBook:@"nobody"];
+
+    XCTAssertEqual(self.state.openPage, LWShelfPageToday);
+}
+
+// MARK: - Guests
+
+- (void)testAPodcastFromOutsideStaysAsAGuestUntilSomethingElseOpens {
+    [self.state updatePodcasts:[Many(20) arrayByAddingObject:Unknown(@"Guest")]];
+    [self.state toggleBook:@"Guest"];
+    XCTAssertEqual(self.state.books.count, LWShelfCapacity + 1);
+    XCTAssertEqualObjects(self.names.firstObject, @"Guest");
+
+    [self.state closeOneLevel];
+    XCTAssertTrue([self.names containsObject:@"Guest"]);
+
+    [self.state toggleBook:@"Show 100"];
+    XCTAssertFalse([self.names containsObject:@"Guest"]);
+}
+
+- (void)testAnOpenBookStaysWhenItsPlaceIsNeeded {
+    [self.state updatePodcasts:Many(21)];
+    [self.state toggleBook:@"Show 119"];
+
+    let podcasts = Many(21);
+    podcasts[20].broadcast = LWShelfBroadcastLive;
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertEqualObjects(self.state.openBook.name, @"Show 119");
+    XCTAssertTrue([self.names containsObject:@"Show 119"]);
+    XCTAssertTrue([self.names containsObject:@"Show 120"]);
+}
+
+- (void)testAnOpenBookIsClosedWhenItsPodcastIsGone {
+    [self.state updatePodcasts:Many(3)];
+    [self.state toggleBook:@"Show 102"];
+    [self.state updatePodcasts:Many(2)];
+
+    XCTAssertNil(self.state.openBook);
+}
+
+- (void)testAnOpenBookShowsTheLatestValues {
+    [self.state updatePodcasts:Many(3)];
+    [self.state toggleBook:@"Show 102"];
+    let podcasts = Many(3);
+    podcasts[2].broadcast = LWShelfBroadcastLive;
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertEqual(self.state.openBook.broadcast, LWShelfBroadcastLive);
+}
+
+@end

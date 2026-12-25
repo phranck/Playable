@@ -1,0 +1,39 @@
+//
+//  LWShelfCatalog.h
+//  Connects the shelf with the catalog, the listener and the player.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfSource.h"
+
+@class LWChannelManager, LWPlayer, LWUserManager;
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ Turns the catalog into podcasts of the shelf and passes every request on.
+
+ The identifier of a podcast is the `channelId` the catalog shows it under. Pinned podcasts are kept on this Mac.
+ Main thread only.
+ */
+@interface LWShelfCatalog : NSObject <LWShelfSource>
+
+/**
+ Starts following every change.
+
+ @param catalog  Supplies the podcasts and their broadcasts.
+ @param users    Owner of the listener and the subscriptions.
+ @param player   Plays the live broadcasts.
+ @param defaults Keeps the pinned podcasts.
+ @return The source for a shelf, with everything already known.
+ */
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog
+                          users:(LWUserManager *)users
+                         player:(LWPlayer *)player
+                       defaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -1,0 +1,84 @@
+//
+//  LWShelfPodcast.h
+//  What the shelf knows about one podcast.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Where a podcast stands with its broadcast.
+typedef NS_ENUM(NSInteger, LWShelfBroadcast) {
+    /// Nothing is on.
+    LWShelfBroadcastNone,
+    /// The broadcast is about to start.
+    LWShelfBroadcastSoon,
+    /// The broadcast is running.
+    LWShelfBroadcastLive,
+    /// The broadcast has stopped for a moment.
+    LWShelfBroadcastBreak,
+    /// The broadcast is over but still transmitting.
+    LWShelfBroadcastEnding
+};
+
+/**
+ Tells whether a broadcast can be listened to in full, which gives the book its button and its moving bars.
+
+ @param broadcast Any stage of a broadcast.
+ @return `YES` whilst it is live or fading out.
+ */
+FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
+
+/// One podcast at one moment. The shelf compares these values and never reads the catalog itself.
+@interface LWShelfPodcast : NSObject
+
+/// The permanent ID of the podcast.
+@property (nonatomic, copy, readonly) NSString *identifier;
+
+/// The name of the podcast, never changed for display.
+@property (nonatomic, copy, readonly) NSString *name;
+
+/// The description printed on the front. Empty where the podcast has none.
+@property (nonatomic, copy) NSString *text;
+
+/// The language the catalog names, such as `en` or `de-AT`, or `nil` where it names none.
+@property (nonatomic, copy, nullable) NSString *language;
+
+/// Tells one cover of the podcast from another, or `nil` where nobody knows. A new cover has a new key.
+@property (nonatomic, copy, nullable) NSString *coverKey;
+
+/// Whether the listener follows the podcast.
+@property (nonatomic, getter=isSubscribed) BOOL subscribed;
+
+/// Whether the listener keeps the podcast in the shelf.
+@property (nonatomic, getter=isPinned) BOOL pinned;
+
+/// Where the podcast stands with its broadcast.
+@property (nonatomic) LWShelfBroadcast broadcast;
+
+/// Since when the current broadcast runs, or `nil` where nobody knows.
+@property (nonatomic, copy, nullable) NSDate *liveSince;
+
+/// The last time the podcast was on air, or `nil` where nobody knows.
+@property (nonatomic, copy, nullable) NSDate *lastActivity;
+
+/// The page of the podcast, or `nil` where it has none.
+@property (nonatomic, copy, nullable) NSURL *website;
+
+/**
+ A quiet podcast that nobody follows. Everything else is set afterwards.
+
+ @param identifier The permanent ID of the podcast.
+ @param name       The name of the podcast.
+ @return The podcast.
+ */
+- (instancetype)initWithIdentifier:(NSString *)identifier name:(NSString *)name NS_DESIGNATED_INITIALIZER;
+
+/// Not available, because a podcast without an ID has no book.
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -56,6 +56,16 @@ static const size_t kLargestCover = 1200;
     CGImageRelease(_cover);
 }
 
+- (CGFloat)spineFootForWidth:(CGFloat)width {
+    const book_info info = {.id = self.identifier.UTF8String ?: "", .binding = self.binding};
+    return book_spine_foot(&info, (float)width);
+}
+
+- (uint32_t)buttonColorFilled:(BOOL)filled state:(book_button_state)state {
+    const book_info info = {.id = self.identifier.UTF8String ?: "", .binding = self.binding, .color = self.groundColor, .ink = self.inkColor};
+    return book_button_color(&info, filled, state);
+}
+
 - (id)copyWithZone:(NSZone *)zone {
     LWBook *copy = [[LWBook allocWithZone:zone] init];
     copy.identifier = self.identifier;
@@ -66,6 +76,9 @@ static const size_t kLargestCover = 1200;
     copy.binding = self.binding;
     copy.english = self.english;
     copy.wear = self.wear;
+    copy.note = self.note;
+    copy.live = self.live;
+    copy.controlsHeight = self.controlsHeight;
     copy.cover = self.cover;
     return copy;
 }
@@ -75,6 +88,7 @@ static const size_t kLargestCover = 1200;
 @interface LWBookButton ()
 @property (nonatomic) CGRect frame;
 @property (nonatomic) NSArray *labels;
+@property (nonatomic, copy) NSArray<NSString *> *titles;
 @end
 
 @implementation LWBookButton
@@ -186,6 +200,9 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .binding = book.binding,
         .wear = (float)book.wear,
         .english = book.isEnglish,
+        .note = book.note.UTF8String,
+        .live = book.isLive,
+        .controls = (float)book.controlsHeight,
     };
 }
 
@@ -251,6 +268,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         const uint32_t color = i == 0 ? ground : ink;
         button.labels = @[[self label:titles[i].firstObject at:place[i].text_x[0] on:&place[i] color:color scale:scale],
                           [self label:titles[i].lastObject at:place[i].text_x[1] on:&place[i] color:color scale:scale]];
+        button.titles = @[titles[i].firstObject, titles[i].lastObject];
         [buttons addObject:button];
     }
     front.buttons = buttons;

@@ -1,0 +1,197 @@
+//
+//  LWShelfCatalog.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfCatalog.h"
+#import "LWChannel+Convenience.h"
+#import "LWChannel+PodcastText.h"
+#import "LWChannelGridFlowLayout.h"
+#import "LWChannelManager.h"
+#import "LWImageCache.h"
+#import "LWPlayer.h"
+#import "LWShareLink.h"
+#import "LWUserManager.h"
+#import "PFUser+Playable.h"
+
+/// The identifiers of the podcasts the listener keeps in the shelf.
+static NSString *const kPinsKey = @"LWShelfPins";
+
+/**
+ Translates a state of the backend. A test is not meant for listeners, so nothing is on.
+
+ @param state Any state of a registration.
+ @return What the shelf shows.
+ */
+static LWShelfBroadcast LWShelfBroadcastOfState(LWChannelState state) {
+    switch (state) {
+        case LWChannelStatePreshow:  return LWShelfBroadcastSoon;
+        case LWChannelStateLive:     return LWShelfBroadcastLive;
+        case LWChannelStateBreak:    return LWShelfBroadcastBreak;
+        case LWChannelStatePostShow: return LWShelfBroadcastEnding;
+        default:                     return LWShelfBroadcastNone;
+    }
+}
+
+/// Whether a broadcast has begun and is not over yet.
+static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
+    return broadcast != LWShelfBroadcastNone && broadcast != LWShelfBroadcastSoon;
+}
+
+@interface LWShelfCatalog ()
+@property (nonatomic, copy) NSArray<LWShelfPodcast *> *podcasts;
+@end
+
+@implementation LWShelfCatalog {
+    LWChannelManager *_catalog;
+    LWUserManager *_users;
+    LWPlayer *_player;
+    NSUserDefaults *_defaults;
+    /// When each registration went on air, as far as this app saw it.
+    NSMutableDictionary<NSString *, NSDate *> *_starts;
+    BOOL _isUpdateDue;
+}
+
+@synthesize didChange;
+
+- (instancetype)initWithCatalog:(LWChannelManager *)catalog users:(LWUserManager *)users player:(LWPlayer *)player
+                       defaults:(NSUserDefaults *)defaults {
+    if (!(self = [super init])) return nil;
+
+    _catalog = catalog;
+    _users = users;
+    _player = player;
+    _defaults = defaults;
+    _starts = NSMutableDictionary.new;
+    _podcasts = [self currentPodcasts];
+
+    let center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(broadcastDidChange:) name:LWPushNotificationChannelStateUpdated object:catalog];
+    [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidFinishLoadingNotification object:catalog];
+    [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidRegroupNotification object:catalog];
+    [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
+    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWUserUpdatedNotification,
+                                      LWLogInSuccessNotification, LWLogOutNotification]) {
+        [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
+    }
+    return self;
+}
+
+// MARK: - Changes
+
+/// Several notifications follow each other for one change, so all of one pass are answered together.
+- (void)setNeedsUpdate {
+    if (_isUpdateDue) return;
+
+    _isUpdateDue = YES;
+    @weakify(self);
+    dispatch_async(dispatch_get_main_queue(), ^{ @strongify(self); [self update]; });
+}
+
+- (void)update {
+    _isUpdateDue = NO;
+    self.podcasts = [self currentPodcasts];
+    if (self.didChange) self.didChange();
+}
+
+/// Arrives before the new list, so the catalog still answers with the state before the change.
+- (void)broadcastDidChange:(NSNotification *)note {
+    NSString *identifier = note.userInfo[kUserInfoChannelIdKey];
+    NSString *state = note.userInfo[kUserInfoChannelStateKey];
+    if (!identifier || !state) return;
+
+    let broadcast = LWShelfBroadcastOfState([LWChannel channelStateForStateString:state]);
+    if (!LWShelfHasStarted(broadcast)) {
+        _starts[identifier] = nil;
+        return;
+    }
+    let before = LWShelfBroadcastOfState([[_catalog podcastWithId:identifier] memberWithId:identifier].state);
+    // Only a start that was seen has a date. A repeated report has none and changes nothing.
+    if (!_starts[identifier] && !LWShelfHasStarted(before)) {
+        _starts[identifier] = [LWChannel dateForFieldValue:note.userInfo[kUserInfoChangeDateKey]];
+    }
+}
+
+// MARK: - Podcasts
+
+- (NSArray<LWShelfPodcast *> *)currentPodcasts {
+    let sections = [_catalog channelsMatchingSearchTerm:nil favoriteIDs:nil];
+    let pins = [NSSet setWithArray:[_defaults stringArrayForKey:kPinsKey] ?: @[]];
+    let listener = _users.currentUser;
+    let podcasts = [NSMutableArray<LWShelfPodcast *> new];
+
+    for (NSNumber *section in @[@(LWChannelSectionLive), @(LWChannelSectionOffline)]) {
+        for (LWChannel *channel in sections[section]) {
+            let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
+            podcast.text = channel.podcastSummary ?: @"";
+            podcast.website = channel.websiteURL;
+            podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kGridItemWidth];
+            podcast.subscribed = [listener isSubscribedToChannel:channel];
+            podcast.pinned = [channel isFollowedInChannelIds:pins];
+            podcast.lastActivity = channel.lastActivityAt;
+            podcast.broadcast = LWShelfBroadcastOfState(channel.state);
+            podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
+            [podcasts addObject:podcast];
+        }
+    }
+    return podcasts;
+}
+
+- (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
+    let channel = [_catalog podcastWithId:identifier];
+    if (!channel) return;
+
+    void (^deliver)(NSImage *) = ^(NSImage *image) {
+        id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
+        if (cover) completion(cover);
+    };
+    // The size of the old grid, so both interfaces share the same decoded covers.
+    let placeholder = NSImage.new;
+    [NSImage loadCoverOfChannel:channel drawnAt:kGridItemWidth placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
+        if (known != placeholder) deliver(known);
+    } fetchCompletion:^(NSImage *image, BOOL isCached) { deliver(image); }];
+}
+
+- (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [LWShareLink urlForChannel:[_catalog podcastWithId:identifier]]; }
+
+// MARK: - Requests
+
+- (void)toggleSubscription:(NSString *)identifier {
+    let channel = [_catalog podcastWithId:identifier];
+    if (channel) [_users.currentUser toggleSubscriptionForChannel:channel];
+}
+
+- (void)togglePin:(NSString *)identifier {
+    let channel = [_catalog podcastWithId:identifier];
+    if (!channel) return;
+
+    let pins = [NSMutableOrderedSet<NSString *> orderedSetWithArray:[_defaults stringArrayForKey:kPinsKey] ?: @[]];
+    if ([channel isFollowedInChannelIds:pins.set]) {
+        // Any registration may have been the leading one when the podcast was pinned.
+        for (LWChannel *member in channel.members) [pins removeObject:member.channelId];
+    }
+    else [pins addObject:channel.leader.channelId];
+
+    [_defaults setObject:pins.array forKey:kPinsKey];
+    [self setNeedsUpdate];
+}
+
+// MARK: - Playback
+
+- (NSString *)listeningID {
+    if (_player.status != LWPlayerStatusPlaying && _player.status != LWPlayerStatusWaiting) return nil;
+
+    let connected = _player.currentChannel.channelId;
+    return [_catalog podcastWithId:connected].channelId ?: connected;
+}
+
+- (void)toggleListening:(NSString *)identifier {
+    let channel = [_catalog podcastWithId:identifier];
+    if (channel) [_player setupPlayerWithChannel:channel];
+}
+
+- (id)watchLevels:(void (^)(NSArray<NSNumber *> *))handler { return [_player addSpectrumWatcher:handler]; }
+
+- (void)stopWatchingLevels:(id)token { [_player removeSpectrumWatcher:token]; }
+
+@end
