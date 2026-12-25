@@ -27,6 +27,8 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 @property (nonatomic, assign) LWPlayerStatus status;
 /// Cleared before starting a replacement connection.
 @property (nonatomic, strong, nullable) NSError *lastError;
+/// How much `loudness` takes away, so that a session starts at full loudness.
+@property (nonatomic) float attenuation;
 @end
 
 @implementation LWPlaybackSession
@@ -36,7 +38,6 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     if (!self) return nil;
     _status = LWPlayerStatusUndefined;
     _localVolume = 1;
-    _loudness = 1;
     _spectrumWatchers = NSMutableDictionary.new;
     return self;
 }
@@ -173,13 +174,15 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 - (void)setLocalVolume:(float)localVolume {
     _localVolume = MIN(MAX(localVolume, 0), 1);
-    self.stream.volume = _localVolume * _loudness;
+    self.stream.volume = _localVolume * self.loudness;
     [self publishPlayback];
 }
 
+- (float)loudness { return 1 - _attenuation; }
+
 - (void)setLoudness:(float)loudness {
-    _loudness = MIN(MAX(loudness, 0), 1);
-    self.stream.volume = _localVolume * _loudness;
+    _attenuation = 1 - MIN(MAX(loudness, 0), 1);
+    self.stream.volume = _localVolume * self.loudness;
 }
 
 // MARK: - Watching the spectrum
