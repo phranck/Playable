@@ -89,6 +89,7 @@
 - (void)report { if (self.volumeChangedHandler) self.volumeChangedHandler(self.speakerVolumes, self.groupVolume); }
 
 - (void)openWithCompletionHandler:(void (^)(NSError *))handler {
+    if (self.staysBusy) return;
     if (!self.refusal) {
         _levels = NSMutableDictionary.new;
         for (LWAirPlayReceiver *receiver in self.receivers) _levels[receiver.identifier] = @(_level);
@@ -164,6 +165,7 @@
 - (LWAirPlayOutput *)outputForReceivers:(NSArray<LWAirPlayReceiver *> *)receivers {
     _output = [[LWQuietOutput alloc] initWithReceivers:receivers senderName:@"Tests"];
     _output.refusal = self.refusal;
+    _output.staysBusy = self.connectsForever;
     return _output;
 }
 
@@ -177,6 +179,7 @@
 - (void)start { self.starts++; }
 - (void)stop { self.stops++; }
 - (LWAirPlayBrowserProblem)problem { return self.refusal; }
+- (NSDictionary<NSString *, NSString *> *)productNames { return self.resolvedNames ?: @{}; }
 - (void)report:(NSArray<LWAirPlayReceiver *> *)receivers {
     if (self.receiversChangedHandler) self.receiversChangedHandler(receivers);
 }

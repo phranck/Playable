@@ -3,13 +3,13 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
-#import <AppKit/AppKit.h>
 #import "LWShelfSound.h"
 #import "LWAirPlayReceiver.h"
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWChannel.h"
 #import "LWPlayer.h"
 #import "Macros.h"
+#import "NSImage+Playable.h"
 #import "NSUserDefaults+Playback.h"
 
 NSString *const LWShelfThisMac = @"";
@@ -19,6 +19,8 @@ static const float kRounding = 0.04F;
 
 @interface LWShelfOutput ()
 @property (nonatomic, copy) NSString *identifier, *name;
+@property (nonatomic, copy, nullable) NSString *product;
+@property (nonatomic, strong, nullable) NSImage *image;
 @property (nonatomic, getter=isOn) BOOL on;
 @property (nonatomic, getter=isBusy) BOOL busy;
 @property (nonatomic) float level;
@@ -97,13 +99,22 @@ static const float kRounding = 0.04F;
 }
 
 - (NSArray<LWShelfOutput *> *)outputs {
-    let outputs = [NSMutableArray<LWShelfOutput *> arrayWithObject:
-        [self outputWithIdentifier:LWShelfThisMac name:NSLocalizedString(@"This Mac", @"AirPlay destination")]];
+    let mac = [self outputWithIdentifier:LWShelfThisMac name:NSLocalizedString(@"This Mac", @"AirPlay destination")];
+    let model = NSImage.currentDeviceModel ?: @"";
+    mac.product = [LWAirPlayReceiver productNameForManufacturer:@"" model:model];
+    mac.image = NSImage.currentDeviceImage ?: [self symbolNamed:[LWAirPlayReceiver symbolNameForManufacturer:@"" model:model]];
+
+    let outputs = [NSMutableArray<LWShelfOutput *> arrayWithObject:mac];
     for (LWAirPlayReceiver *speaker in self.speakers) {
-        [outputs addObject:[self outputWithIdentifier:speaker.identifier name:speaker.name]];
+        let output = [self outputWithIdentifier:speaker.identifier name:speaker.name];
+        output.product = [speaker productNameFromResolvedNames:_search.productNames];
+        output.image = [self symbolNamed:speaker.symbolName];
+        [outputs addObject:output];
     }
     return outputs;
 }
+
+- (NSImage *)symbolNamed:(NSString *)name { return [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil]; }
 
 - (LWShelfOutput *)outputWithIdentifier:(NSString *)identifier name:(NSString *)name {
     let output = LWShelfOutput.new;

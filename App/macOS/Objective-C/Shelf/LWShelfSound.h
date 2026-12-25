@@ -3,7 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 
 @class LWAirPlaySpeakerSearch, LWPlayer;
 
@@ -18,6 +18,10 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 @property (nonatomic, copy, readonly) NSString *identifier;
 /// The name its owner gave it.
 @property (nonatomic, copy, readonly) NSString *name;
+/// What kind of device it is, such as "Sonos One". `nil` where nothing says so.
+@property (nonatomic, copy, readonly, nullable) NSString *product;
+/// The system's picture of this Mac, or a symbol of the device as a template.
+@property (nonatomic, strong, readonly, nullable) NSImage *image;
 /// Whether the sound goes there.
 @property (nonatomic, readonly, getter=isOn) BOOL on;
 /// Whether it is being switched right now.

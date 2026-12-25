@@ -467,6 +467,26 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertEqual(self.browser.stops, 2);
 }
 
+- (void)testVoiceOverReadsTheDeviceAndASpeakerBeingConnectedSpins {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche")]];
+    [self settle];
+    NSView *(^kitchen)(void) = ^NSView * {
+        for (NSView *view in self.view.soundPage.contents) if ([view.accessibilityLabel containsString:@"Küche, Sonos One"]) return view;
+        return nil;
+    };
+    XCTAssertNotNil(kitchen());
+    let isSpinner = [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) { return [view isKindOfClass:NSProgressIndicator.class]; }];
+    XCTAssertEqual([kitchen().subviews filteredArrayUsingPredicate:isSpinner].count, 0U);
+    self.transport.connectsForever = YES;
+    [self.sound toggleOutput:@"kitchen"];
+    [self settle];
+    [self.stage keep:@"sound-connecting"];
+    XCTAssertEqual([kitchen().subviews filteredArrayUsingPredicate:isSpinner].count, 1U);
+}
+
 - (void)testAVolumeMovesUnderTheHand {
     [self open];
     [self hear];
