@@ -145,6 +145,14 @@ FOUNDATION_EXPORT NSString *const LWPodcastLibraryEpisodeKey;
 /// @param completion Receives everything about it, or `nil`.
 - (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *_Nullable episode))completion;
 
+/**
+ Finds the chapters of an episode, in the feed itself or in the file it names.
+
+ @param number     The number of the episode.
+ @param completion Receives the chapters in their order. Empty where there is none and where the file cannot be loaded.
+ */
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *chapters))completion;
+
 /// @param limit      The most episodes.
 /// @param completion Receives those that were started and not finished, without their descriptions, the one heard last first.
 - (void)loadStartedEpisodesWithLimit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *episodes))completion;

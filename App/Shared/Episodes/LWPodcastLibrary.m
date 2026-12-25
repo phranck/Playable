@@ -5,6 +5,7 @@
 
 #import <CommonCrypto/CommonDigest.h>
 #import "EXTScope.h"
+#import "LWChaptersFile.h"
 #import "LWEpisodeStore.h"
 #import "LWFeed.h"
 #import "LWPodcastID.h"
@@ -24,6 +25,8 @@ static const NSUInteger kMostAtOnce = 6;
 static const NSTimeInterval kPulse = 300, kFirstPulse = 3;
 /// Many feeds in a row are told together, in seconds.
 static const NSTimeInterval kTellingTogether = 0.3;
+/// How many files with chapters stay in memory.
+static const NSUInteger kMostChapterFiles = 20;
 /// Names the followed feeds beside the database, because nothing else brings them back after damage.
 static NSString *const kSubscriptionsFile = @"Subscriptions.plist", *const kFormerSubscriptionsFile = @"Subscriptions-former.plist";
 
@@ -92,6 +95,8 @@ static NSData *DigestOf(NSData *data) {
     NSDictionary<NSString *, LWLibraryPodcast *> *_byID;
     NSDictionary<NSString *, NSString *> *_otherNames, *_feedOwners;
     NSDictionary<NSString *, NSURL *> *_registrations;
+    /// The chapters out of files by the addresses of those, because sheet and player both ask for them.
+    NSCache<NSURL *, NSArray<LWEpisodeChapter *> *> *_chapters;
 
     // On the queue
     dispatch_queue_t _queue;
@@ -128,6 +133,8 @@ static NSData *DigestOf(NSData *data) {
     _folder = [folder copy];
     _loader = loader;
     _podcasts = _known = @[];
+    _chapters = NSCache.new;
+    _chapters.countLimit = kMostChapterFiles;
     _batches = NSMutableArray.new;
     _due = NSMutableOrderedSet.new;
     _reading = NSMutableSet.new;
@@ -520,6 +527,23 @@ static NSArray<LWLibraryPodcast *> *PodcastsFrom(NSArray *list) {
 
 - (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *))completion {
     [self ask:^(LWEpisodeStore *store) { return [store episodeWithNumber:number]; } then:completion];
+}
+
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *))completion {
+    [self loadEpisode:number completion:^(LWEpisode *episode) {
+        NSURL *address = episode.chaptersFile;
+        if (episode.chapters.count || !address) return completion(episode.chapters ?: @[]);
+        NSArray<LWEpisodeChapter *> *known = [self->_chapters objectForKey:address];
+        if (known) return completion(known);
+
+        [self->_loader loadAddress:address etag:nil modified:nil largest:LWChaptersFileLargestSize completion:^(LWWebFile *file, NSError *error) {
+            NSArray<LWEpisodeChapter *> *chapters = file.data ? LWChaptersFromFile(file.data, file.address) : @[];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (file.data) [self->_chapters setObject:chapters forKey:address];
+                completion(chapters);
+            });
+        }];
+    }];
 }
 
 - (void)loadStartedEpisodesWithLimit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *))completion {
