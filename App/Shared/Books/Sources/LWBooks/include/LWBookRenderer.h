@@ -1,0 +1,80 @@
+//
+//  LWBookRenderer.h
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+@import CoreGraphics;
+@import Foundation;
+#import <book.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// What one podcast contributes to its book. The renderer takes a copy, so a book can be changed afterwards.
+@interface LWBook : NSObject <NSCopying>
+/// Permanent ID of the podcast. Everything that makes this book unique follows from it.
+@property (nonatomic, copy) NSString *identifier;
+/// Title printed on spine and front.
+@property (nonatomic, copy) NSString *title;
+/// Description printed on the front.
+@property (nonatomic, copy) NSString *text;
+/// Color of the book as `0xRRGGBB`.
+@property (nonatomic) uint32_t groundColor;
+/// Color of the lettering as `0xRRGGBB`.
+@property (nonatomic) uint32_t inkColor;
+/// Number of the binding from the directory, 1 to `BOOK_BINDINGS`, or 0 if the permanent ID decides.
+@property (nonatomic) int binding;
+/// Spines of English podcasts always read from top to bottom.
+@property (nonatomic, getter=isEnglish) BOOL english;
+/// Offset of the worn edges in points. Neighbors with different offsets do not look alike.
+@property (nonatomic) CGFloat wear;
+/// Cover of the podcast. Without one its place shows the color of the book.
+@property (nonatomic, nullable) CGImageRef cover;
+@end
+
+/// A button on a front: its place and the finished lettering for both of its states.
+@interface LWBookButton : NSObject
+/// Place on the front in points, measured from the top left corner.
+@property (nonatomic, readonly) CGRect frame;
+/// Lettering before and after pressing, each as large as the button.
+@property (nonatomic, readonly) NSArray *labels;
+@end
+
+/// A painted front and the places on it that can be operated.
+@interface LWBookFront : NSObject
+/// Everything printed on the front except for description and buttons, as `CGImageRef`.
+@property (nonatomic, readonly) id image;
+/// The whole description on a clear ground, as `CGImageRef`. It scrolls in the window `layout.text`.
+@property (nonatomic, readonly, nullable) id textImage;
+/// Places on the front in points.
+@property (nonatomic, readonly) book_layout layout;
+/// The buttons from left to right. The first one is filled with the color of the lettering.
+@property (nonatomic, readonly) NSArray<LWBookButton *> *buttons;
+@end
+
+/// Paints books away from the main thread, one after the other, and delivers finished pictures.
+@interface LWBookRenderer : NSObject
+/// The renderer of this process. It loads the bundled fonts and textures with its first book.
+@property (class, nonatomic, readonly) LWBookRenderer *sharedRenderer;
+- (instancetype)init NS_UNAVAILABLE;
+
+/// Paints a spine.
+/// @param book The book.
+/// @param size Size in points.
+/// @param scale Pixels per point.
+/// @param completion Receives a `CGImageRef` on the main thread, or `nil` for an impossible size.
+- (void)paintSpineOfBook:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale completion:(void (^)(id _Nullable image))completion;
+
+/// Paints a front with its description and buttons.
+/// @param book The book.
+/// @param size Size in points.
+/// @param scale Pixels per point.
+/// @param titles Two titles per button, before and after pressing.
+/// @param completion Receives the front on the main thread, or `nil` for an impossible size.
+- (void)paintFrontOfBook:(LWBook *)book
+                    size:(CGSize)size
+                   scale:(CGFloat)scale
+            buttonTitles:(NSArray<NSArray<NSString *> *> *)titles
+              completion:(void (^)(LWBookFront *_Nullable front))completion;
+@end
+
+NS_ASSUME_NONNULL_END

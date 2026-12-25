@@ -1,0 +1,168 @@
+/**
+ * @file book.h
+ * @brief Draws and moves the podcast books of the shelf, identically in the app and in the browser.
+ *
+ * The library computes finished pixels. A host only decodes covers, shows the images and plays the motion.
+ */
+#ifndef BOOK_H
+#define BOOK_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/** Number of motion frames returned by book_motion(). */
+#define BOOK_FRAMES 49
+/** Duration of the pull-out motion in milliseconds. */
+#define BOOK_DURATION_MS 820
+/** Viewing distance of the perspective in points. */
+#define BOOK_PERSPECTIVE 1900.0F
+/** Vertical growth of a spine under the pointer; its width never changes. */
+#define BOOK_HOVER_SCALE 1.028F
+/** Duration of that growth in milliseconds. */
+#define BOOK_HOVER_MS 160
+/** Height in points over which scrolling text runs out at both ends. */
+#define BOOK_FADE 14.0F
+/** Height of a button in points; its ends are half circles. */
+#define BOOK_BUTTON_HEIGHT 38.0F
+/** Size of the lettering on buttons, set in BOOK_ASSET_SANS. */
+#define BOOK_BUTTON_TEXT 13.0F
+/** Edge length of the drawn close cross, whose lines end in half circles. */
+#define BOOK_CROSS 10.0F
+/** Thickness of its lines. */
+#define BOOK_CROSS_LINE 2.0F
+/** Number of bindings; fixed forever, because it decides which book gets which. */
+#define BOOK_BINDINGS 42
+
+/** Bundled fonts and textures a host has to load once. */
+typedef enum {
+    BOOK_ASSET_SERIF,      /**< Serif title font (TrueType). */
+    BOOK_ASSET_SANS,       /**< Sans-serif title font (TrueType). */
+    BOOK_ASSET_BLACK,      /**< Heavy font for the large initial (TrueType). */
+    BOOK_ASSET_TEXT,       /**< Font of the description (TrueType). */
+    BOOK_ASSET_EDGE_TOP,   /**< Alpha mask of the worn top edge (PNG). */
+    BOOK_ASSET_EDGE_BOTTOM,/**< Alpha mask of the worn bottom edge (PNG). */
+    BOOK_ASSET_WEAR_TOP,   /**< Rubbed color at the top of the spine (PNG). */
+    BOOK_ASSET_WEAR_BOTTOM,/**< Rubbed color at the bottom of the spine (PNG). */
+    BOOK_ASSET_COUNT       /**< Number of assets. */
+} book_asset;
+
+/** What the podcast itself contributes to its book. Strings are UTF-8 and stay owned by the caller. */
+typedef struct {
+    const char *id;       /**< Permanent identifier; the look of the book follows from it. */
+    const char *title;    /**< Title of the podcast. */
+    const char *text;     /**< Description printed on the front. */
+    uint32_t color;       /**< Color of the book as 0xRRGGBB. */
+    uint32_t ink;         /**< Color of the lettering as 0xRRGGBB. */
+    int binding;          /**< Assigned number of the binding, or 0 when the identifier decides. */
+    float wear;           /**< Horizontal offset of the worn edges in points. */
+    bool english;         /**< English spines always read from top to bottom. */
+} book_info;
+
+/** A rectangle in points. */
+typedef struct {
+    float x, y, w, h;
+} book_rect;
+
+/** Places on the front that a host fills with something the user can operate. */
+typedef struct {
+    book_rect text;       /**< Window onto the description, in points. */
+    float text_height;    /**< Full height of the description; it scrolls when this exceeds the window. */
+    book_rect actions;    /**< Room for the buttons. */
+    float centered;       /**< 1 when buttons stand in the middle, otherwise 0. */
+    book_rect close;      /**< Area of the close button; the cross stands in its middle. */
+} book_layout;
+
+/** Place of one button and of the lettering on it. A host adds no measure of its own. */
+typedef struct {
+    book_rect box;        /**< The button on the front, in points. */
+    float text_x[2];      /**< Where the lettering starts, from the left of the button, for either label. */
+    float baseline;       /**< Baseline of the lettering, from the top of the button. */
+} book_button;
+
+/** What the pointer does to a button. */
+typedef enum { BOOK_BUTTON_IDLE, BOOK_BUTTON_OVER, BOOK_BUTTON_DOWN } book_button_state;
+
+/** One frame of the pull-out motion. */
+typedef struct {
+    float x, y, z;        /**< Translation of the book in points. */
+    float scale_y;        /**< Vertical growth left over from hovering. */
+    float angle;          /**< Rotation around the hinge in degrees. */
+    float shade_front;    /**< Darkness of the front, 0 to 1. */
+    float shade_spine;    /**< Darkness of the spine, 0 to 1. */
+    float cast_opacity;   /**< Opacity of the shadow behind the book. */
+    float cast_x;         /**< Translation of that shadow in points. */
+    float cast_scale;     /**< Horizontal scale of that shadow. */
+} book_frame;
+
+/**
+ * Loads one bundled asset. The bytes are copied.
+ * @return false when the asset cannot be read
+ */
+bool book_load(book_asset asset, const uint8_t *data, size_t size);
+
+/**
+ * Decodes the cover used by the following calls.
+ * @return false when the data is no readable image
+ */
+bool book_set_cover(const uint8_t *data, size_t size);
+
+/**
+ * Uses pixels a host has already decoded as the cover of the following calls. The pixels are copied.
+ * @param pixels premultiplied BGRA without padding, or NULL for a podcast without a cover
+ * @param width  width in pixels
+ * @param height height in pixels
+ * @return false when there is no cover afterwards
+ */
+bool book_use_cover(const uint8_t *pixels, int width, int height);
+
+/** Number of the binding, 1 to BOOK_BINDINGS, that belongs to an identifier. */
+int book_binding(const char *id);
+
+/**
+ * Paints a spine.
+ * @param pixels premultiplied BGRA, width * scale by height * scale pixels, without padding
+ * @return false when an asset is missing, memory runs out or the size is invalid
+ */
+bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels);
+
+/**
+ * Paints a front without its description, which book_paint_text() delivers so that it can scroll.
+ * @param actions_height height of the native buttons below the text, in points
+ * @param layout  receives the places for description and buttons, may be NULL
+ * @param pixels  as in book_paint_spine()
+ */
+bool book_paint_front(const book_info *book, float width, float height, float scale, float actions_height,
+                      book_layout *layout, uint8_t *pixels);
+
+/**
+ * Paints the whole description on a clear ground.
+ * @param width  width of the text window from the layout
+ * @param height full text height from the layout
+ * @param pixels as in book_paint_spine()
+ */
+bool book_paint_text(const book_info *book, float width, float height, float scale, uint8_t *pixels);
+
+/**
+ * Places a row of buttons. Both labels of a button count, so that its size stays the same when it is pressed.
+ * @param layout  from book_paint_front()
+ * @param labels  two labels per button, before and after pressing
+ * @param count   number of buttons
+ * @param buttons receives the places
+ * @return false when the font is missing
+ */
+bool book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons);
+
+/** Ground of a button on the front as 0xRRGGBB. A filled button has the color of the lettering, others a hint of it. */
+uint32_t book_button_color(const book_info *book, bool filled, book_button_state state);
+
+/**
+ * Computes the motion from the place in the shelf to the place in front of it.
+ * @param from   spine in the shelf
+ * @param to     front in its final place
+ * @param hover  current vertical scale of the spine
+ * @param frames receives BOOK_FRAMES evenly spaced frames
+ */
+void book_motion(const book_rect *from, const book_rect *to, float hover, book_frame *frames);
+
+#endif

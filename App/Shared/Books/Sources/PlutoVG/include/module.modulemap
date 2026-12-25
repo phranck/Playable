@@ -1,0 +1,7 @@
+// PlutoVG is third-party code, so our warnings do not apply to its headers.
+module PlutoVG [system] {
+    header "plutovg.h"
+    // Carries its implementation, which every including file configures for itself
+    textual header "plutovg-stb-truetype.h"
+    export *
+}
