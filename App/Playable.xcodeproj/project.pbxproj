@@ -798,6 +798,8 @@
 		DC7F8F06F8C3454084E54E65 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
 		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000015 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 203000000000000000000213 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
 		FD888AA830D9EFF1000F2225 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shared; sourceTree = "<group>"; };
+		217000000000000000000001 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
+		217000000000000000000002 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1215,6 +1217,7 @@
 				034000000000000000000010 /* NowPlaying */,
 				FDECAEB630DA0E910070E529 /* Playback */,
 				203000000000000000000001 /* Announcements */,
+				217000000000000000000001 /* Shelf */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -1235,6 +1238,7 @@
 				DC7F8F06F8C3454084E54E65 /* iOS */,
 				AD2749B586E7DFEE66B6E9E8 /* macOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
+				217000000000000000000002 /* Shelf */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -1572,6 +1576,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				FD888AA830D9EFF1000F2225 /* Shared */,
+				217000000000000000000002 /* Shelf */,
 			);
 			name = PlayableMacTests;
 			productName = PlayableMacTests;
@@ -1591,6 +1596,9 @@
 			);
 			dependencies = (
 				203000000000000000000206 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				217000000000000000000001 /* Shelf */,
 			);
 			name = PlayableMac;
 			packageProductDependencies = (

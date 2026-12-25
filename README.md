@@ -106,11 +106,16 @@ Scripts/run-tests.sh
 Scripts/run-tests.sh LWAudioStreamTapTests
 ```
 
-The iPhone tests belong to the `Playable` scheme and need an iOS Simulator.
+The iPhone tests run without server keys as well and need an iOS Simulator. `SIMULATOR` selects another device than the iPhone 17e.
 
 ```bash
-xcodebuild test -project App/Playable.xcodeproj -scheme Playable -destination 'platform=iOS Simulator,name=iPhone 17e' EXCLUDED_SOURCE_FILE_NAMES=Parse.plist CODE_SIGNING_ALLOWED=NO
+Scripts/run-iphone-tests.sh
+SIMULATOR='name=iPhone Air' Scripts/run-iphone-tests.sh LWCatalogViewTests
 ```
+
+Both scripts need the Xcode release named in `.xcode-version` and stop with another one.
+
+GitHub runs the same scripts for every pull request. Code of one app starts only the tests of that app, and shared code starts both. Documents start no Mac runner. The check **Result** sums up the run, so it is the one to require for a merge.
 
 ## Where things are
 
@@ -125,6 +130,8 @@ xcodebuild test -project App/Playable.xcodeproj -scheme Playable -destination 'p
 | `App/macOS` | Playable for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
 | `Scripts` | Build, test and check scripts |
+| `CONTEXT.md` | Glossary with the words for code, issues and documentation |
+| `Documents` | Design of the new Mac app, and in `Documents/adr` the decisions behind it |
 | `Playable-iPhone` | Design mockups of the iPhone app |
 | `Ressources` | Sources of the app icons |
 | `ReleaseNotes` | Release notes of Podlive, the former Mac app |

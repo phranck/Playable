@@ -4,6 +4,7 @@
 # It has its own identifier, so it keeps its data apart from Playable and Podlive. It talks only to the staging server.
 set -euo pipefail
 umask 077
+# shellcheck source=Scripts/staging-build.sh
 source "$(dirname "$0")/staging-build.sh"
 
 if [[ $# -gt 1 ]]; then
