@@ -3,6 +3,12 @@
  * @brief Draws and moves the podcast books of the shelf, identically in the app and in the browser.
  *
  * The library computes finished pixels. A host only decodes covers, shows the images and plays the motion.
+ *
+ * Sizes are points, measured from the top left corner. All functions that paint accept a width and a height from 1 to 4096
+ * points and a scale from 0.5 to 4 pixels per point. They refuse everything else, NaN included, and leave the pixels alone.
+ *
+ * A picture is lroundf(width * scale) pixels wide and lroundf(height * scale) pixels high: rounded to the nearest whole
+ * number, halves upwards. A host has to provide exactly these width * height * 4 bytes. Both products are computed as float.
  */
 #ifndef BOOK_H
 #define BOOK_H
@@ -83,7 +89,7 @@ typedef struct {
     uint32_t color;       /**< Color of the book as 0xRRGGBB. */
     uint32_t ink;         /**< Color of the lettering as 0xRRGGBB. */
     int binding;          /**< Assigned number of the binding, or 0 when the identifier decides. */
-    float wear;           /**< Horizontal offset of the worn edges in points. */
+    float wear;           /**< Horizontal offset of the worn edges in points. NaN and infinity count as 0. */
     bool english;         /**< English spines always read from top to bottom. */
 } book_info;
 
@@ -107,6 +113,13 @@ typedef struct {
     float text_x[2];      /**< Where the lettering starts, from the left of the button, for either label. */
     float baseline;       /**< Baseline of the lettering, from the top of the button. */
 } book_button;
+
+/** Whether book_place_buttons() could place a row. */
+typedef enum {
+    BOOK_ROW_FAILED,      /**< Nothing was placed, because the font is missing. */
+    BOOK_ROW_FITS,        /**< The row lies within its room. */
+    BOOK_ROW_TOO_LARGE    /**< The row was placed and is larger than its room. */
+} book_row;
 
 /** What the pointer does to a button. */
 typedef enum { BOOK_BUTTON_IDLE, BOOK_BUTTON_OVER, BOOK_BUTTON_DOWN } book_button_state;
@@ -158,25 +171,34 @@ int book_binding(const char *id);
 
 /**
  * Paints a spine.
- * @param pixels premultiplied BGRA, width * scale by height * scale pixels, without padding
- * @return false when an asset is missing, memory runs out or the size is invalid
+ * @param width  width in points, 1 to 4096
+ * @param height height in points, 1 to 4096
+ * @param scale  pixels per point, 0.5 to 4
+ * @param pixels premultiplied BGRA without padding, lroundf(width * scale) by lroundf(height * scale) pixels
+ * @return false when a string or an asset is missing, memory runs out or the size is out of range
  */
 bool book_paint_spine(const book_info *book, float width, float height, float scale, uint8_t *pixels);
 
 /**
  * Paints a front without its description, which book_paint_text() delivers so that it can scroll.
- * @param actions_height height of the native buttons below the text, in points
+ * @param width  as in book_paint_spine()
+ * @param height as in book_paint_spine()
+ * @param scale  as in book_paint_spine()
+ * @param actions_height height of the native buttons below the text in points, 0 to height
  * @param layout  receives the places for description and buttons, may be NULL
  * @param pixels  as in book_paint_spine()
+ * @return false as in book_paint_spine(), or when actions_height is out of range
  */
 bool book_paint_front(const book_info *book, float width, float height, float scale, float actions_height,
                       book_layout *layout, uint8_t *pixels);
 
 /**
  * Paints the whole description on a clear ground.
- * @param width  width of the text window from the layout
+ * @param width  width of the text window from the layout; without room for a description it is 0 and there is nothing to paint
  * @param height full text height from the layout
+ * @param scale  as in book_paint_spine()
  * @param pixels as in book_paint_spine()
+ * @return false as in book_paint_spine()
  */
 bool book_paint_text(const book_info *book, float width, float height, float scale, uint8_t *pixels);
 
@@ -186,9 +208,11 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
  * @param labels  two labels per button, before and after pressing
  * @param count   number of buttons
  * @param buttons receives the places
- * @return false when the font is missing
+ * @return BOOK_ROW_TOO_LARGE when the row is wider or higher than layout->actions. The places are valid even then: the row
+ *         starts at the left edge of that room and runs over its right one. A host then shortens the labels, places
+ *         fewer buttons or paints a larger front.
  */
-bool book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons);
+book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons);
 
 /** Colors around the buttons as 0xRRGGBB. They are those of the podcast, except where the text stands on a paper band. */
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink);
@@ -202,7 +226,8 @@ uint32_t book_button_color(const book_info *book, bool filled, book_button_state
  * @param to     front in its final place
  * @param hover  current vertical scale of the spine
  * @param frames receives BOOK_FRAMES evenly spaced frames
+ * @return false when a value is NaN or infinite or a size is not above 0; the frames stay as they are
  */
-void book_motion(const book_rect *from, const book_rect *to, float hover, book_frame *frames);
+bool book_motion(const book_rect *from, const book_rect *to, float hover, book_frame *frames);
 
 #endif

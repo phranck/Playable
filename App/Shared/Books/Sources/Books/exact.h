@@ -12,14 +12,14 @@
 #define PI 3.14159265358979323846
 
 /** Sine of an angle in radians. */
-double sine(double x);
+double book_sine(double x);
 /** Cosine of an angle in radians. */
-double cosine(double x);
+double book_cosine(double x);
 /** Angle of the point x, y in radians, from -pi to pi. */
-double angle_of(double y, double x);
+double book_angle_of(double y, double x);
 /** Exponential function for exponents up to 0. */
-double decay(double x);
+double book_decay(double x);
 /** The fifth root of the fourth power of a share between 0 and 1. */
-double power_0_8(double x);
+double book_power_0_8(double x);
 
 #endif

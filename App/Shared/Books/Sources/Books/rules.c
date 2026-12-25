@@ -91,12 +91,12 @@ static const rule RULES[BOOK_BINDINGS + 1] = {
 static uint32_t hash_on(uint32_t h, const char *s) {
     const size_t length = strlen(s);
     for (size_t at = 0U; at < length;) {
-        h = (h ^ (uint32_t)next_char(s, length, &at)) * 16777619U;
+        h = (h ^ (uint32_t)book_next_char(s, length, &at)) * 16777619U;
     }
     return h;
 }
 
-uint32_t number(const char *id, const char *name) {
+uint32_t book_number(const char *id, const char *name) {
     uint32_t h = hash_on(hash_on(hash_on(2166136261U, "playable-3135-"), id), name);
     h ^= h >> 15U;
     h *= 2246822519U;
@@ -106,12 +106,12 @@ uint32_t number(const char *id, const char *name) {
 /** A value of a range for a property. */
 static float choose(const char *id, const char *name, span s) {
     const uint32_t n = s.step > 0.0F ? (uint32_t)lroundf((s.high - s.low) / s.step) + 1U : 1U;
-    return s.low + (float)(number(id, name) % n) * s.step;
+    return s.low + (float)(book_number(id, name) % n) * s.step;
 }
 
-int book_binding(const char *id) { return id != NULL ? (int)(number(id, "") % BOOK_BINDINGS) + 1 : 0; }
+int book_binding(const char *id) { return id != NULL ? (int)(book_number(id, "") % BOOK_BINDINGS) + 1 : 0; }
 
-int binding_of(const book_info *book) {
+int book_binding_of(const book_info *book) {
     return book->binding >= 1 && book->binding <= BOOK_BINDINGS ? book->binding : book_binding(book->id);
 }
 
@@ -138,36 +138,36 @@ static void choose_label(design *d) {
     }
 }
 
-design describe(const book_info *book) {
+design book_describe(const book_info *book) {
     static const char *const names[] = {"", "-q1", "-q2", "-q3", "-q4", "-q5"};
     design d;
     memset(&d, 0, sizeof d);
     d.info = book;
-    d.binding = binding_of(book);
+    d.binding = book_binding_of(book);
     const rule *r = &RULES[d.binding];
-    d.face = FAMILIES[r->fonts].fonts[number(book->id, "-schrift") % (uint32_t)FAMILIES[r->fonts].count];
+    d.face = FAMILIES[r->fonts].fonts[book_number(book->id, "-schrift") % (uint32_t)FAMILIES[r->fonts].count];
     d.size = choose(book->id, "-groesse", (span){17.0F, 22.0F, 0.5F});
     d.spacing = choose(book->id, "-laufweite", (span){-0.4F, 0.9F, 0.1F});
     d.title_top = choose(book->id, "-titel", (span){18.0F, 40.0F, 2.0F}) + r->lower;
-    d.grain = (material)(number(book->id, "-material") % 5U);
+    d.grain = (material)(book_number(book->id, "-material") % 5U);
     for (int i = 1; i <= 5; i++) {
         d.q[i] = choose(book->id, names[i], r->q[i - 1]);
     }
     if (d.binding == NOTEBOOK) {
         d.spacing = -0.8F;
     }
-    if (is_italic(&d)) {
+    if (book_is_italic(&d)) {
         d.face = BOOK_ASSET_ITALIC;
     }
-    d.ground = rgb(book->color, 1.0F);
-    d.ink = rgb(book->ink, 1.0F);
-    d.faint = rgb(book->ink, 0.09F);
-    d.soft = rgb(book->ink, 0.20F);
-    d.foil = rgb(book->ink, 0.72F);
+    d.ground = book_rgb(book->color, 1.0F);
+    d.ink = book_rgb(book->ink, 1.0F);
+    d.faint = book_rgb(book->ink, 0.09F);
+    d.soft = book_rgb(book->ink, 0.20F);
+    d.foil = book_rgb(book->ink, 0.72F);
     choose_label(&d);
     return d;
 }
 
-bool is_italic(const design *d) { return d->binding == MARBLED && d->q[4] < 0.5F; }
+bool book_is_italic(const design *d) { return d->binding == MARBLED && d->q[4] < 0.5F; }
 
-bool reads_up(const book_info *book) { return !book->english && number(book->id, "-richtung") % 5U < 2U; }
+bool book_reads_up(const book_info *book) { return !book->english && book_number(book->id, "-richtung") % 5U < 2U; }

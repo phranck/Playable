@@ -10,27 +10,27 @@
 /** Columns whose colors are computed together. */
 #define BLOCK 64
 
-color rgb(uint32_t hex, float alpha) {
+color book_rgb(uint32_t hex, float alpha) {
     color c = {(float)((hex >> 16U) & 255U) / 255.0F, (float)((hex >> 8U) & 255U) / 255.0F, (float)(hex & 255U) / 255.0F,
                alpha};
     return c;
 }
 
-color dark(int alpha) { return rgb(0U, (float)alpha / 255.0F); }
+color book_dark(int alpha) { return book_rgb(0U, (float)alpha / 255.0F); }
 
-color light(int alpha) { return rgb(0xFFFFFFU, (float)alpha / 255.0F); }
+color book_light(int alpha) { return book_rgb(0xFFFFFFU, (float)alpha / 255.0F); }
 
-color faded(color c, float alpha) {
+color book_faded(color c, float alpha) {
     c.a = alpha;
     return c;
 }
 
-color mixed(color a, color b, float share) {
+color book_mixed(color a, color b, float share) {
     const float k = 1.0F - share;
     return (color){a.r * share + b.r * k, a.g * share + b.g * k, a.b * share + b.b * k, 1.0F};
 }
 
-void add_stop(gradient *g, float at, color c) {
+void book_add_stop(gradient *g, float at, color c) {
     if (g->count < MAX_STOPS) {
         g->s[g->count].at = g->count > 0 ? fmaxf(at, g->s[g->count - 1].at) : at;
         g->s[g->count].c = c;
@@ -38,17 +38,17 @@ void add_stop(gradient *g, float at, color c) {
     }
 }
 
-void add_stripe(gradient *g, float from, float to, color c) {
-    const color none = faded(c, 0.0F);
+void book_add_stripe(gradient *g, float from, float to, color c) {
+    const color none = book_faded(c, 0.0F);
     if (to > from) {
-        add_stop(g, from - 0.2F, none);
-        add_stop(g, from + 0.2F, c);
-        add_stop(g, to - 0.2F, c);
-        add_stop(g, to + 0.2F, none);
+        book_add_stop(g, from - 0.2F, none);
+        book_add_stop(g, from + 0.2F, c);
+        book_add_stop(g, to - 0.2F, c);
+        book_add_stop(g, to + 0.2F, none);
     }
 }
 
-bool target_open(target *t, float w, float h, float scale, uint8_t *pixels) {
+bool book_target_open(target *t, float w, float h, float scale, uint8_t *pixels) {
     memset(t, 0, sizeof *t);
     if (!(w >= 1.0F && w <= 4096.0F && h >= 1.0F && h <= 4096.0F && scale >= 0.5F && scale <= 4.0F) || pixels == NULL) {
         return false;
@@ -63,14 +63,14 @@ bool target_open(target *t, float w, float h, float scale, uint8_t *pixels) {
     t->surface = plutovg_surface_create_for_data(pixels, t->pw, t->ph, t->pw * 4);
     t->canvas = t->surface != NULL ? plutovg_canvas_create(t->surface) : NULL;
     if (t->canvas == NULL) {
-        target_close(t);
+        book_target_close(t);
         return false;
     }
     plutovg_canvas_scale(t->canvas, scale, scale);
     return true;
 }
 
-void target_close(target *t) {
+void book_target_close(target *t) {
     plutovg_canvas_destroy(t->canvas);
     plutovg_surface_destroy(t->surface);
     t->canvas = NULL;
@@ -119,75 +119,75 @@ static inline premul sample(const blended *g, float at) {
     return g->c[g->count - 1];
 }
 
-void pixel_range(float from, float size, float scale, int limit, int *first, int *last) {
+void book_pixel_range(float from, float size, float scale, int limit, int *first, int *last) {
     const int a = (int)ceilf(from * scale - 0.5F);
     const int b = (int)ceilf((from + size) * scale - 0.5F);
     *first = a < 0 ? 0 : a;
     *last = b > limit ? limit : b;
 }
 
-book_rect whole(const target *t) { return (book_rect){0.0F, 0.0F, t->w, t->h}; }
+book_rect book_whole(const target *t) { return (book_rect){0.0F, 0.0F, t->w, t->h}; }
 
-book_rect grown(book_rect r, float by) { return (book_rect){r.x - by, r.y - by, r.w + 2.0F * by, r.h + 2.0F * by}; }
+book_rect book_grown(book_rect r, float by) { return (book_rect){r.x - by, r.y - by, r.w + 2.0F * by, r.h + 2.0F * by}; }
 
-void turn(target *t, float x, float y, float degrees) {
+void book_turn(target *t, float x, float y, float degrees) {
     const double a = (double)degrees * PI / 180.0;
-    const float co = (float)cosine(a);
-    const float si = (float)sine(a);
+    const float co = (float)book_cosine(a);
+    const float si = (float)book_sine(a);
     const plutovg_matrix_t m = {co, si, -si, co, x - x * co + y * si, y - x * si - y * co};
     plutovg_canvas_transform(t->canvas, &m);
 }
 
-void pour(target *t, color c) {
+void book_pour(target *t, color c) {
     plutovg_canvas_set_rgba(t->canvas, c.r, c.g, c.b, c.a);
     plutovg_canvas_fill(t->canvas);
 }
 
-void trace(target *t, float width, color c) {
+void book_trace(target *t, float width, color c) {
     plutovg_canvas_set_rgba(t->canvas, c.r, c.g, c.b, c.a);
     plutovg_canvas_set_line_width(t->canvas, width);
     plutovg_canvas_stroke(t->canvas);
 }
 
-void fill(target *t, book_rect r, color c) {
+void book_fill(target *t, book_rect r, color c) {
     plutovg_canvas_rect(t->canvas, r.x, r.y, r.w, r.h);
-    pour(t, c);
+    book_pour(t, c);
 }
 
-void fill_round(target *t, book_rect r, float radius, color c) {
+void book_fill_round(target *t, book_rect r, float radius, color c) {
     const float k = fmaxf(0.0F, fminf(radius, fminf(r.w, r.h) / 2.0F));
     plutovg_canvas_round_rect(t->canvas, r.x, r.y, r.w, r.h, k, k);
-    pour(t, c);
+    book_pour(t, c);
 }
 
-void ramp(target *t, book_rect r, float degrees, const stop *s, int n) {
+void book_ramp(target *t, book_rect r, float degrees, const stop *s, int n) {
     gradient g = {.count = 0, .repeats = false};
     for (int i = 0; i < n; i++) {
-        add_stop(&g, s[i].at, s[i].c);
+        book_add_stop(&g, s[i].at, s[i].c);
     }
-    fill_linear(t, r, degrees, &g);
+    book_fill_linear(t, r, degrees, &g);
 }
 
-float linear_length(book_rect r, float degrees) {
+float book_linear_length(book_rect r, float degrees) {
     const double a = (double)degrees * PI / 180.0;
-    return fabsf(r.w * (float)sine(a)) + fabsf(r.h * (float)cosine(a));
+    return fabsf(r.w * (float)book_sine(a)) + fabsf(r.h * (float)book_cosine(a));
 }
 
-void fill_linear(target *t, book_rect r, float degrees, const gradient *g) {
+void book_fill_linear(target *t, book_rect r, float degrees, const gradient *g) {
     int x0 = 0;
     int x1 = 0;
     int y0 = 0;
     int y1 = 0;
-    pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
-    pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
+    book_pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
+    book_pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
     const float quarter = degrees / 90.0F;
     const bool straight = fabsf(quarter - roundf(quarter)) < 1e-4F;
     const double a = (double)degrees * PI / 180.0;
-    const float si = (float)sine(a);
-    const float co = -(float)cosine(a);
+    const float si = (float)book_sine(a);
+    const float co = -(float)book_cosine(a);
     const float dx = straight ? roundf(si) : si;
     const float dy = straight ? roundf(co) : co;
-    const float base = linear_length(r, degrees) / 2.0F - (r.x + r.w / 2.0F) * dx - (r.y + r.h / 2.0F) * dy;
+    const float base = book_linear_length(r, degrees) / 2.0F - (r.x + r.w / 2.0F) * dx - (r.y + r.h / 2.0F) * dy;
     const blended ready = prepared(g);
     if (straight && fabsf(dx) > 0.5F) {
         // Every row is the same, so each column needs its color only once
@@ -214,13 +214,13 @@ void fill_linear(target *t, book_rect r, float degrees, const gradient *g) {
     }
 }
 
-void fill_tiles(target *t, book_rect r, const tile *k, const gradient *g) {
+void book_fill_tiles(target *t, book_rect r, const tile *k, const gradient *g) {
     int x0 = 0;
     int x1 = 0;
     int y0 = 0;
     int y1 = 0;
-    pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
-    pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
+    book_pixel_range(r.x, r.w, t->scale, t->pw, &x0, &x1);
+    book_pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
     const float reach = g->s[g->count - 1].at;
     const blended ready = prepared(g);
     for (int y = y0; y < y1; y++) {
@@ -240,16 +240,17 @@ void fill_tiles(target *t, book_rect r, const tile *k, const gradient *g) {
 /** Share of a blurred edge at a distance in standard deviations; an approximation of the normal distribution. */
 static float soft(float x) {
     const float k = 1.0F / (1.0F + 0.33267F * fabsf(x));
-    const float tail = 0.39894228F * (float)decay((double)(-x * x / 2.0F)) * k * (0.4361836F + k * (-0.1201676F + k * 0.937298F));
+    const float tail = 0.39894228F * (float)book_decay((double)(-x * x / 2.0F)) * k *
+                       (0.4361836F + k * (-0.1201676F + k * 0.937298F));
     return x > 0.0F ? 1.0F - tail : tail;
 }
 
-void fill_shadow(target *t, book_rect r, float radius, float degrees, float blur, color c) {
+void book_fill_shadow(target *t, book_rect r, float radius, float degrees, float blur, color c) {
     const float sigma = fmaxf(blur / 2.0F, 0.01F);
     const float round = fmaxf(0.0F, fminf(radius, fminf(r.w, r.h) / 2.0F));
     const double a = (double)degrees * PI / 180.0;
-    const float co = (float)cosine(a);
-    const float si = (float)sine(a);
+    const float co = (float)book_cosine(a);
+    const float si = (float)book_sine(a);
     const float cx = r.x + r.w / 2.0F;
     const float cy = r.y + r.h / 2.0F;
     const float reach = sqrtf(r.w * r.w + r.h * r.h) / 2.0F + 3.0F * sigma;
@@ -257,8 +258,8 @@ void fill_shadow(target *t, book_rect r, float radius, float degrees, float blur
     int x1 = 0;
     int y0 = 0;
     int y1 = 0;
-    pixel_range(cx - reach, 2.0F * reach, t->scale, t->pw, &x0, &x1);
-    pixel_range(cy - reach, 2.0F * reach, t->scale, t->ph, &y0, &y1);
+    book_pixel_range(cx - reach, 2.0F * reach, t->scale, t->pw, &x0, &x1);
+    book_pixel_range(cy - reach, 2.0F * reach, t->scale, t->ph, &y0, &y1);
     for (int y = y0; y < y1; y++) {
         for (int x = x0; x < x1; x++) {
             const float px = ((float)x + 0.5F) / t->scale - cx;
@@ -270,7 +271,7 @@ void fill_shadow(target *t, book_rect r, float radius, float degrees, float blur
             const float ov = fmaxf(v, 0.0F);
             const float d = (sqrtf(ou * ou + ov * ov) + fminf(fmaxf(u, v), 0.0F) - round) / sigma;
             if (d < 3.0F) {
-                put(t, x, y, weight(faded(c, d < -3.0F ? c.a : c.a * soft(-d))));
+                put(t, x, y, weight(book_faded(c, d < -3.0F ? c.a : c.a * soft(-d))));
             }
         }
     }
@@ -307,15 +308,15 @@ static void dashes(plutovg_canvas_t *c, float x, float y, bool across, float len
     }
 }
 
-void rule_line(target *t, float x, float y, float length, float width, line_style style, color c) {
+void book_rule_line(target *t, float x, float y, float length, float width, line_style style, color c) {
     if (style == LINE_DOTTED || style == LINE_DASHED) {
         dashes(t->canvas, x, y, true, length, width, style == LINE_DOTTED);
-        pour(t, c);
+        book_pour(t, c);
     } else if (style == LINE_DOUBLE && width >= 2.0F) {
-        fill(t, (book_rect){x, y, length, width / 3.0F}, c);
-        fill(t, (book_rect){x, y + width * 2.0F / 3.0F, length, width / 3.0F}, c);
+        book_fill(t, (book_rect){x, y, length, width / 3.0F}, c);
+        book_fill(t, (book_rect){x, y + width * 2.0F / 3.0F, length, width / 3.0F}, c);
     } else {
-        fill(t, (book_rect){x, y, length, width}, c);
+        book_fill(t, (book_rect){x, y, length, width}, c);
     }
 }
 
@@ -329,7 +330,7 @@ static void dashes_around(target *t, book_rect r, float radius, float width, boo
     const float pattern[] = {dash, way / pairs - dash};
     plutovg_canvas_round_rect(t->canvas, r.x + in, r.y + in, r.w - width, r.h - width, bend, bend);
     plutovg_canvas_set_dash(t->canvas, 0.0F, pattern, COUNT(pattern));
-    trace(t, width, c);
+    book_trace(t, width, c);
     plutovg_canvas_set_dash(t->canvas, 0.0F, NULL, 0);
 }
 
@@ -352,7 +353,7 @@ static void ridge(target *t, book_rect r, float width, color c) {
     const color shade = shaded(c, black ? step : -step);
     const color shine = shaded(black ? shade : c, step);
     for (int i = 0; i < 2; i++) {
-        const book_rect o = grown(r, -half * (float)i);
+        const book_rect o = book_grown(r, -half * (float)i);
         plutovg_canvas_t *v = t->canvas;
         for (int far = 0; far < 2; far++) {
             const float x = far == 1 ? o.x + o.w : o.x;
@@ -366,7 +367,7 @@ static void ridge(target *t, book_rect r, float width, color c) {
             plutovg_canvas_line_to(v, x + in, far == 1 ? o.y + half : o.y + o.h - half);
             plutovg_canvas_line_to(v, x, far == 1 ? o.y : o.y + o.h);
             plutovg_canvas_close_path(v);
-            pour(t, i == far ? shine : shade);
+            book_pour(t, i == far ? shine : shade);
         }
     }
 }
@@ -378,7 +379,7 @@ static void ring(plutovg_canvas_t *c, book_rect r, float radius, float width) {
     plutovg_canvas_round_rect(c, r.x + width, r.y + width, r.w - 2.0F * width, r.h - 2.0F * width, in, in);
 }
 
-void frame(target *t, book_rect r, float radius, float width, line_style style, color c) {
+void book_draw_frame(target *t, book_rect r, float radius, float width, line_style style, color c) {
     if (r.w <= 2.0F * width || r.h <= 2.0F * width) {
         return;
     }
@@ -398,17 +399,17 @@ void frame(target *t, book_rect r, float radius, float width, line_style style, 
         dashes(v, r.x, r.y + r.h - width, true, r.w, width, dotted);
         dashes(v, r.x, r.y, false, r.h, width, dotted);
         dashes(v, r.x + r.w - width, r.y, false, r.h, width, dotted);
-        pour(t, c);
+        book_pour(t, c);
         return;
     }
     plutovg_canvas_set_fill_rule(v, PLUTOVG_FILL_RULE_EVEN_ODD);
     if (style == LINE_DOUBLE && width >= 2.0F) {
         const float third = width / 3.0F;
         ring(v, r, k, third);
-        ring(v, grown(r, -2.0F * third), fmaxf(0.0F, k - 2.0F * third), third);
+        ring(v, book_grown(r, -2.0F * third), fmaxf(0.0F, k - 2.0F * third), third);
     } else {
         ring(v, r, k, width);
     }
-    pour(t, c);
+    book_pour(t, c);
     plutovg_canvas_set_fill_rule(v, PLUTOVG_FILL_RULE_NON_ZERO);
 }
