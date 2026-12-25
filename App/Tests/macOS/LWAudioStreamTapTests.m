@@ -368,12 +368,12 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     [stream stop];
 }
 
-/// Podlive could also draw bars from the middle. Whoever chose that before sees the one form of Playable.
-- (void)testTheMenuDrawsItsBarsFromTheFloorWhateverWasChosenBefore {
+/// The choice counts from the first bar on, and a new one at once, also whilst the menu is open.
+- (void)testTheMenuDrawsItsBarsInTheChosenStyle {
     let suite = NSUUID.UUID.UUIDString;
     let defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
     [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
-    [defaults setInteger:1 forKey:@"SpectrumStyle"];
+    defaults.spectrumStyle = LWSpectrumStyleFromTheMiddle;
     let row = LWStatusMenuPlayerRow.new;
     row.session = LWPlaybackSession.new;
     row.defaults = defaults;
@@ -384,10 +384,15 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     row.panelVisible = YES;
     bars.bands = @[@0.4, @0.4, @0.4];
 
-    let picture = [bars bitmapImageRepForCachingDisplayInRect:bars.bounds];
-    [bars cacheDisplayInRect:bars.bounds toBitmapImageRep:picture];
-    let scale = picture.pixelsHigh / 40;
-    CGFloat (^inkAt)(NSInteger) = ^(NSInteger height) { return [picture colorAtX:30 * scale y:(40 - height) * scale].alphaComponent; };
+    CGFloat (^inkAt)(NSInteger) = ^(NSInteger height) {
+        let picture = [bars bitmapImageRepForCachingDisplayInRect:bars.bounds];
+        [bars cacheDisplayInRect:bars.bounds toBitmapImageRep:picture];
+        let scale = picture.pixelsHigh / 40;
+        return [picture colorAtX:30 * scale y:(40 - height) * scale].alphaComponent;
+    };
+    XCTAssertEqual(inkAt(2), 0);
+    XCTAssertGreaterThan(inkAt(22), 0.5);
+    defaults.spectrumStyle = LWSpectrumStyleFromTheFloor;
     XCTAssertGreaterThan(inkAt(2), 0.5);
     XCTAssertGreaterThan(inkAt(12), 0.5);
     XCTAssertEqual(inkAt(22), 0);

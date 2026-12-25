@@ -174,6 +174,13 @@ static const CGFloat kSpectrumInset = 6.0;
         [notificationCenter addObserver:self selector:@selector(updatePlayPauseState) name:theName object:nil];
     }
     [notificationCenter addObserver:self selector:@selector(updateSpectrumWatching) name:LWDidChangeSpectrumSettingNotification object:nil];
+    [notificationCenter addObserver:self selector:@selector(updateSpectrumStyle) name:LWDidChangeSpectrumStyleNotification object:nil];
+    [self updateSpectrumStyle];
+}
+
+/// The bars grow the way the listener chose, here as in the window.
+- (void)updateSpectrumStyle {
+    self.spectrumView.style = self.defaults.spectrumStyle;
 }
 
 - (void)setPanelVisible:(BOOL)panelVisible {
