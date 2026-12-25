@@ -20,6 +20,7 @@
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 #import "NSView+ShelfOrder.h"
+#import "NSView+WindowDrag.h"
 
 /// How much of the shadow of the floor stands above it, in points.
 static const CGFloat kFloorShadow = 3;
@@ -97,6 +98,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     LWShelfTag *_tag;
     CALayer *_badges;
     CGFloat _paintedHeight, _paintedScale;
+    /// Whether the left button went down on the shelf itself and did not move the window since.
+    BOOL _isPressed;
 }
 
 - (instancetype)initWithSource:(id<LWShelfSource>)source {
@@ -384,7 +387,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     return !isFunctionKey && ![NSCharacterSet.controlCharacterSet characterIsMember:letter] && ![NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:letter];
 }
 
-- (void)mouseDown:(NSEvent *)event {
+- (void)mouseDown:(NSEvent *)event { _isPressed = YES; }
+- (void)pressBecameWindowDrag { _isPressed = NO; }
+
+/// The end of a press that began on something else arrives here as well.
+- (void)mouseUp:(NSEvent *)event {
+    if (!_isPressed) return;
+
+    _isPressed = NO;
     [self.state closeOneLevel];
     [self.state releaseEndedBroadcasts];
     [self arrangeAnimated:YES];
