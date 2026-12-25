@@ -17,6 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
  loaded. A coarse picture of the cover is kept with them. The same cover at another size or compression
  therefore keeps its colors, and a new cover gets new ones, whether or not its address changed.
 
+ The colors of up to 2000 podcasts are kept. Beyond that, those unused for longest go first.
+
  All methods may be called on any thread.
  */
 @interface LWCoverPalette : NSObject

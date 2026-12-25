@@ -21,6 +21,9 @@ typedef struct {
     uint32_t ink;
 } LWCoverColors;
 
+/// The bytes of a pixel: red, green, blue and alpha.
+enum { LWCoverColorsBytesPerPixel = 4 };
+
 /// The lowest contrast between lettering and ground, as WCAG 2 asks of text.
 FOUNDATION_EXPORT const double LWCoverColorsMinimumContrast;
 
@@ -33,7 +36,7 @@ FOUNDATION_EXPORT const double LWCoverColorsMinimumContrast;
 
  The function keeps no state. It may run on any thread, and the same pixels always give the same colors.
 
- @param pixels Red, green, blue and alpha, eight bits each in sRGB, multiplied by alpha.
+ @param pixels `LWCoverColorsBytesPerPixel` bytes for each pixel in sRGB, multiplied by alpha.
  @param count  The number of pixels, at least `0`.
  @param colors Receives the colors. Unchanged where the answer is `NO`.
  @return `NO` where no pixel is at least half opaque, so there is nothing to take a color from.

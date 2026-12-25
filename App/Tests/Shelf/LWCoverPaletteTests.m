@@ -15,6 +15,12 @@ static const uint32_t kWhite = 0xFFFFFF;
 /// The edge of the generated covers in pixels, a multiple of the 48 a cover is reduced to.
 static const size_t kEdge = 480;
 
+/// The edge a cover is reduced to. Covers of this size are quick to compute, for tests that need many.
+static const size_t kReducedEdge = 48;
+
+/// The most podcasts whose colors are kept.
+static const NSUInteger kStoreLimit = 2000;
+
 /// How far a channel may be off after a cover was scaled and its pixels gathered.
 static const int kTolerance = 3;
 
@@ -264,8 +270,12 @@ typedef struct {
 
 /// A readable file with wrong contents: values of another type or length, and a pair nobody could read.
 - (void)testDamagedEntriesAreIgnored {
-    [NSFileManager.defaultManager createDirectoryAtURL:self.folder withIntermediateDirectories:YES attributes:nil error:nil];
-    let entries = @{@"text": @"blue", @"short": [NSData dataWithBytes:"abc" length:3], @"unreadable": [NSMutableData dataWithLength:54]};
+    let cover = [self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge];
+    let colors = [[[LWCoverPalette alloc] initWithStoreURL:self.storeURL] colorsForPodcast:@"1" name:@"" cover:cover];
+    [self waitForStoredGround:colors.ground ofPodcast:@"1"];
+    NSData *intact = [NSDictionary dictionaryWithContentsOfURL:self.storeURL error:nil][@"1"];
+    let entries = @{@"text": @"blue", @"short": [NSData dataWithBytes:"abc" length:3],
+                    @"unreadable": [NSMutableData dataWithLength:intact.length]};
     XCTAssertTrue([entries writeToURL:self.storeURL error:nil]);
     let palette = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
     for (NSString *identifier in entries) {
@@ -274,23 +284,35 @@ typedef struct {
     }
 }
 
-/// Browsing the directory shows far more podcasts than anybody keeps, so the file must not grow with each one.
-- (void)testTheStoreStaysSmall {
-    [NSFileManager.defaultManager createDirectoryAtURL:self.folder withIntermediateDirectories:YES attributes:nil error:nil];
-    let entry = [NSMutableData dataWithLength:54];
-    memset(entry.mutableBytes, 0xFF, 3);
-    let entries = NSMutableDictionary.new;
-    for (int index = 0; index < 5000; index++) {
-        entries[[NSString stringWithFormat:@"%d", index]] = entry;
+/// Browsing the directory shows far more podcasts than anybody keeps. The file must not grow with each one, and
+/// the listener's own podcasts must not go before those merely browsed past.
+- (void)testAFullStoreDropsWhatWasUnusedForLongestAlsoAfterARestart {
+    // Few visible pixels keep the 2000 computations short.
+    let cover = [self coverWithBands:&(LWBand){0x22356B, 5} count:1 edge:kReducedEdge];
+    let before = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
+    for (NSUInteger index = 0; index < kStoreLimit - 1; index++) {
+        [before colorsForPodcast:@(index).stringValue name:@"" cover:cover];
     }
-    XCTAssertTrue([entries writeToURL:self.storeURL error:nil]);
+    [before colorsForPodcast:@"0" name:@"" cover:NULL];
+    let ground = [before colorsForPodcast:@"last" name:@"" cover:cover].ground;
+    [self waitForStoredGround:ground ofPodcast:@"last"];
 
-    let palette = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
-    let colors = [palette colorsForPodcast:@"new" name:@"Podcast" cover:[self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge]];
-    [self waitForStoredGround:colors.ground ofPodcast:@"new"];
-    XCTAssertLessThanOrEqual([NSDictionary dictionaryWithContentsOfURL:self.storeURL error:nil].count, 2000u);
+    let after = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
+    [after colorsForPodcast:@"new" name:@"" cover:cover];
+    [after colorsForPodcast:@"newer" name:@"" cover:cover];
+    [self waitForStoredGround:ground ofPodcast:@"newer"];
+
+    let stored = [NSDictionary dictionaryWithContentsOfURL:self.storeURL error:nil];
+    XCTAssertEqual(stored.count, kStoreLimit);
+    for (NSString *identifier in @[@"0", @"3", @"last", @"new", @"newer"]) {
+        XCTAssertNotNil(stored[identifier], @"%@", identifier);
+    }
+    for (NSString *identifier in @[@"1", @"2"]) {
+        XCTAssertNil(stored[identifier], @"%@", identifier);
+    }
 }
 
+/// Meant for the thread sanitizer, which reports every missing lock. Without it this test can pass by luck.
 - (void)testManyThreadsMayAskAtOnce {
     let palette = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
     let cover = [self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge];

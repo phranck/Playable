@@ -13,9 +13,6 @@ const double LWCoverColorsMinimumContrast = 4.5;
 /// How many colors the pixels are gathered into.
 enum { kClusterCount = 5 };
 
-/// The bytes of a pixel: red, green, blue and alpha.
-enum { kBytesPerPixel = 4 };
-
 /// From this alpha on a pixel belongs to the cover rather than to what shows behind it.
 static const uint8_t kVisibleAlpha = 128;
 
@@ -27,9 +24,6 @@ static const double kExtremeShare = 0.70;
 
 /// Near-white and near-black give way only where another color has at least this share.
 static const double kAlternativeShare = 0.12;
-
-/// A color with a smaller share is lettering or an edge and never becomes the ground in place of white or black.
-static const double kSmallestShare = 0.05;
 
 /// What a gray counts for beside a color of this chroma, so that among grays the area decides.
 static const double kGrayChroma = 0.03;
@@ -268,7 +262,7 @@ static LWLab LWChooseGround(const LWCluster *clusters) {
         } else {
             alternative = fmax(alternative, cluster.share);
             let weight = cluster.share * (LWChroma(cluster.color) + kGrayChroma);
-            if (cluster.share >= kSmallestShare && weight > best) {
+            if (weight > best) {
                 best = weight;
                 standout = cluster;
             }
@@ -296,7 +290,7 @@ BOOL LWCoverColorsFromPixels(const uint8_t *pixels, size_t count, LWCoverColors 
 
     size_t found = 0;
     for (size_t index = 0; index < count; index++) {
-        let pixel = pixels + index * kBytesPerPixel;
+        let pixel = pixels + index * LWCoverColorsBytesPerPixel;
         let alpha = pixel[3];
         if (alpha >= kVisibleAlpha) {
             visible[found++] = LWLabFromRGB(fmin(1, (double)pixel[0] / alpha), fmin(1, (double)pixel[1] / alpha),
