@@ -15,6 +15,7 @@
 #import "LWPlayer.h"
 #import "LWPrivateInterfaces.h"
 #import "AirplayKit.h"
+#import "XCTestCase+Playable.h"
 
 /**
  The seam between the player and the speaker.
@@ -397,6 +398,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 }
 
 - (void)testSpeakerVolumeControlsRemainVisibleWhileDisconnectAnimationStarts {
+    [self reduceMotion:NO];
     let receiver = [self receiverWithID:@"first"];
     let popover = LWPlayerAirPlayPopoverController.new;
     popover.receivers = @[receiver];
@@ -424,6 +426,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 }
 
 - (void)testSpeakerAndGroupVolumeControlsAnimateWhenSelectionAppearsAndDisappears {
+    [self reduceMotion:NO];
     let first = [self receiverWithID:@"first"];
     let second = [self receiverWithID:@"second"];
     let popover = LWPlayerAirPlayPopoverController.new;
@@ -459,12 +462,17 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     char model[length];
     XCTAssertEqual(sysctlbyname("hw.model", model, &length, NULL, 0), 0);
     let type = [UTType typeWithTag:@(model) tagClass:@"com.apple.device-model-code" conformingToType:nil];
-    XCTAssertTrue(type.isDeclared);
-    XCTAssertNotNil([NSWorkspace.sharedWorkspace iconForContentType:type]);
-
     let popover = LWPlayerAirPlayPopoverController.new;
     (void)popover.view;
     let pinned = (NSTableView *)[self viewOfClass:NSTableView.class outsideScrollView:popover.view];
+    // macOS has no image of a virtual machine such as GitHub's runners. The row then shows a tinted symbol.
+    if (!type.isDeclared) {
+        let mac = (NSTableCellView *)[popover tableView:pinned viewForTableColumn:nil row:0];
+        XCTAssertNotNil(mac.imageView.image);
+        XCTAssertEqualObjects(mac.imageView.contentTintColor, NSColor.secondaryLabelColor);
+        return;
+    }
+    XCTAssertNotNil([NSWorkspace.sharedWorkspace iconForContentType:type]);
     /// macOS loads the sizes of a system icon over time, so two early requests can differ.
     [self waitUntil:^BOOL {
         let mac = (NSTableCellView *)[popover tableView:pinned viewForTableColumn:nil row:0];

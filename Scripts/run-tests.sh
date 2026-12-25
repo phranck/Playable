@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 #  run-tests.sh
-#  Runs the unit tests.
+#  Runs the unit tests of Playable for the Mac. `run-iphone-tests.sh` runs those of the iPhone app.
 #
 #  XCTest loads the tests into a copy of Playable that runs the AppKit event
 #  loop without the application delegate. Its bundle ID gives it a separate
@@ -11,6 +11,11 @@
 #
 #      Scripts/run-tests.sh LWAudioStreamTapTests
 #      Scripts/run-tests.sh LWAudioStreamTapTests/testTheTapSurvivesTwoThreadsDecidingAtOnce
+#
+#  A Mac without a developer certificate, such as a GitHub runner, signs the
+#  test host ad hoc:
+#
+#      CODE_SIGN_IDENTITY=- Scripts/run-tests.sh
 #
 #  The notices check runs first. It answers a question no test can, because what
 #  it reads is a file in another repository, and this script is the gate every
@@ -25,7 +30,7 @@ set -euo pipefail
 # Return its status even when the filter finds no matching line.
 run_xcodebuild() {
     xcodebuild "$@" 2>&1 |
-        grep -E "error:|warning: .*PlayableMacTests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
+        grep -E "error:|warning: .*Playable(Mac)?Tests|Test Case .*(failed|passed)|Executed [0-9]+ tests|TEST (SUCCEEDED|FAILED)" ||
         return "${PIPESTATUS[0]}"
 }
 
@@ -35,6 +40,7 @@ run_xcodebuild() {
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+Scripts/check-xcode.sh
 Scripts/check-notices.sh
 
 # Its own derived data, so a test run never disturbs the staging build that sits
@@ -61,6 +67,10 @@ build_arguments=(
     GENERATE_INFOPLIST_FILE=YES
     INFOPLIST_KEY_LSUIElement=YES
 )
+# Automatic signing would look for a certificate of the team.
+if [[ -n ${CODE_SIGN_IDENTITY:-} ]]; then
+    build_arguments+=("CODE_SIGN_IDENTITY=$CODE_SIGN_IDENTITY" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+fi
 run_xcodebuild "${build_arguments[@]}"
 
 # Select only the plan for the active SDK, even if older builds are present.
