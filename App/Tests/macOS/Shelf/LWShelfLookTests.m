@@ -1,0 +1,46 @@
+//
+//  LWShelfLookTests.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+#import "LWShelfStage.h"
+#import "Macros.h"
+
+/**
+ Pictures of the shelf for the eye.
+
+ They take a while and prove nothing by themselves, so they run only on request:
+
+     TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWShelfLookTests
+ */
+@interface LWShelfLookTests : XCTestCase
+@end
+
+@implementation LWShelfLookTests
+
+- (void)setUp {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+}
+
+- (void)testEverySizeAndNumberInBothAppearances {
+    let sizes = @[@[@1080, @680], @[@1480, @900], @[@2200, @1300]];
+    for (NSArray<NSNumber *> *size in sizes) for (NSNumber *count in @[@0, @3, @20, @200]) for (NSNumber *isDark in @[@NO, @YES]) {
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(size[0].doubleValue, size[1].doubleValue)
+                                         subscriptions:count.unsignedIntegerValue dark:isDark.boolValue];
+        [stage keep:[NSString stringWithFormat:@"%@-%@-%@", size[0], count, isDark.boolValue ? @"dark" : @"light"]];
+        [stage close];
+    }
+}
+
+- (void)testEverySheet {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) subscriptions:16 dark:NO];
+    for (LWShelfPage page = LWShelfPageToday; page <= LWShelfPageSearch; page++) {
+        [stage.shelf togglePage:page];
+        [stage wait:1];
+        [stage keep:[NSString stringWithFormat:@"sheet-%ld", page]];
+    }
+    [stage close];
+}
+
+@end

@@ -1,0 +1,38 @@
+//
+//  NSColor+Shelf.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "NSColor+Shelf.h"
+#import "Macros.h"
+
+/// A color with one value for each appearance.
+static NSColor *Pair(uint32_t light, uint32_t dark) {
+    return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        let match = [appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+        return [NSColor colorWithShelfValue:[match isEqualToString:NSAppearanceNameDarkAqua] ? dark : light];
+    }];
+}
+
+@implementation NSColor (Shelf)
+
++ (NSColor *)shelfTextColor { return Pair(0x15181c, 0xeef1f2); }
++ (NSColor *)shelfPaperColor { return Pair(0xffffff, 0x15181b); }
++ (NSColor *)shelfSheetColor { return Pair(0xf8f9fa, 0x1b1f23); }
++ (NSColor *)shelfSpineColor { return Pair(0xdfe4e7, 0x2b3136); }
++ (NSColor *)shelfBackColor { return Pair(0x23282c, 0x23282c); }
++ (NSColor *)shelfRailColor { return Pair(0xc9ccce, 0xa1a3a5); }
++ (NSColor *)shelfRailLightColor { return Pair(0xeceeef, 0xbdbebf); }
++ (NSColor *)shelfRailShadowColor { return Pair(0xa3a8ab, 0x828688); }
++ (NSColor *)shelfRailHoleColor { return Pair(0x4a4f53, 0x2b2f32); }
++ (NSColor *)shelfFloorColor { return Pair(0xf1efe9, 0xc1bfba); }
++ (NSColor *)shelfFloorEdgeColor { return Pair(0xc9c6bd, 0xa19e97); }
+
++ (NSColor *)colorWithShelfValue:(uint32_t)value {
+    return [NSColor colorWithSRGBRed:((value >> 16) & 255) / 255.0
+                               green:((value >> 8) & 255) / 255.0
+                                blue:(value & 255) / 255.0
+                               alpha:1];
+}
+
+@end

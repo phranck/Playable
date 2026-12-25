@@ -1,0 +1,77 @@
+//
+//  LWShelfView.h
+//  The whole content of the shelf window.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AppKit/AppKit.h>
+#import "LWShelfSource.h"
+#import "LWShelfState.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ Creates what stands in a sheet. It is called each time the sheet opens, so nothing of a closed page stays in memory.
+
+ The view gets the size of the whole sheet. The heading stands above it at the upper left, `LWSpineSheetMargin` from
+ both edges, and leaves the room from `LWSpineSheetTop` on.
+ */
+typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
+
+/**
+ Distributes the width of the window, moves all spines in one go and keeps at most one thing open.
+
+ `LWShelfState` decides what is open and `LWShelfLayout` where it stands. This view only shows both.
+ */
+@interface LWShelfView : NSView
+
+/**
+ A shelf with everything closed.
+
+ @param source Delivers the podcasts and carries out what the listener asks for. The shelf takes over its `didChange`.
+ @return The shelf without a size.
+ */
+- (instancetype)initWithSource:(id<LWShelfSource>)source NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+
+/// What stands in the shelf and what is open. Only the methods below change it.
+@property (nonatomic, readonly) LWShelfState *state;
+
+/**
+ Decides what stands in a sheet. Without a provider the sheet shows only its heading.
+
+ @param provider Creates the contents, or `nil`.
+ @param page     The sheet.
+ */
+- (void)setContentProvider:(nullable LWShelfContentProvider)provider forPage:(LWShelfPage)page;
+
+/**
+ Puts the player at the right edge, changes its width or takes it away. Everything else makes room for it.
+
+ @param player The player, which gets the whole height, or `nil`.
+ @param width  Its width in points, `LWShelfPlayerWidth` for the closed one.
+ */
+- (void)setPlayer:(nullable NSView *)player width:(CGFloat)width;
+
+/**
+ Opens a sheet, or closes it where it is open already.
+
+ @param page The sheet.
+ */
+- (void)togglePage:(LWShelfPage)page;
+
+/**
+ Pulls a podcast out, or puts it back where it is out already. One from outside the shelf becomes its guest.
+
+ @param identifier The permanent ID of the podcast.
+ */
+- (void)toggleBook:(NSString *)identifier;
+
+/// Closes whatever is open.
+- (void)close;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -799,6 +799,8 @@
 		FD888A6C30D9E662000F2225 /* iOS */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (FD888A8330D9E662000F2225 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, DC7F8F05F8C3454084E54E65 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 172000000000000000000015 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 203000000000000000000213 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = iOS; sourceTree = "<group>"; };
 		FD888AA830D9EFF1000F2225 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shared; sourceTree = "<group>"; };
 		217000000000000000000001 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
+		218000000000000000000004 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
+		218000000000000000000005 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		217000000000000000000002 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -978,6 +980,7 @@
 				0800000000000000000000A1 /* LWPodcastGridTests.m */,
 				FD888AA030D9EE20000F2225 /* LWSpectrumStyleTests.m */,
 				203000000000000000000330 /* LWLiveAnnouncerTests.m */,
+				218000000000000000000005 /* Shelf */,
 			);
 			path = macOS;
 			sourceTree = "<group>";
@@ -1398,6 +1401,7 @@
 				FD6C8A8721D6476400EAF6DD /* Classes */,
 				FDE9F01E1E79E15500D27FF6 /* Player */,
 				FD3385221E6B750F007D0D74 /* Preferences */,
+				218000000000000000000004 /* Shelf */,
 				56479F034E9C012B81E45F9E /* Status Item */,
 			);
 			path = "Objective-C";
@@ -1577,6 +1581,7 @@
 			fileSystemSynchronizedGroups = (
 				FD888AA830D9EFF1000F2225 /* Shared */,
 				217000000000000000000002 /* Shelf */,
+				218000000000000000000005 /* Shelf */,
 			);
 			name = PlayableMacTests;
 			productName = PlayableMacTests;
@@ -1599,6 +1604,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				217000000000000000000001 /* Shelf */,
+				218000000000000000000004 /* Shelf */,
 			);
 			name = PlayableMac;
 			packageProductDependencies = (

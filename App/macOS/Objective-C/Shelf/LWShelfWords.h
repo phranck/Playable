@@ -1,0 +1,43 @@
+//
+//  LWShelfWords.h
+//  What the shelf says about a podcast, in print and to VoiceOver.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfPodcast.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The texts of the shelf in the language of the app.
+@interface LWShelfWords : NSObject
+
+/**
+ The small addition behind the name on a spine.
+
+ @param podcast The podcast.
+ @param now     The time the length of a broadcast is counted to.
+ @return For example "Live for 34 min", or `nil` where nothing is on or nobody knows since when.
+ */
++ (nullable NSString *)noteOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
+
+/**
+ What VoiceOver says for a book.
+
+ @param podcast The podcast.
+ @param now     The time the length of a broadcast is counted to.
+ @return Its name, its broadcast and whether it is pinned, separated by commas.
+ */
++ (NSString *)labelOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
+
+/**
+ The name of a fixed spine.
+
+ @param page `LWShelfPageToday` to `LWShelfPageSearch`, as a number.
+ @return The name, which is also the heading of its sheet.
+ */
++ (NSString *)nameOfPage:(NSInteger)page;
+
+@end
+
+NS_ASSUME_NONNULL_END

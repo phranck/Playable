@@ -596,3 +596,72 @@
 
 /* Sorts the podcasts */
 "Followers" = "Follower";
+
+/* Shelf: length of a broadcast below an hour */
+"%ld min" = "%ld Min.";
+
+/* Shelf: length of a broadcast from an hour on */
+"%ld h %ld min" = "%ld Std. %ld Min.";
+
+/* Shelf: small addition on a spine, followed by the length of the broadcast */
+"Live for %@" = "Live seit %@";
+
+/* Shelf: small addition on a spine */
+"Live soon" = "Gleich live";
+
+/* Shelf: small addition on a spine */
+"Taking a break" = "Macht gerade Pause";
+
+/* Shelf: small addition on a spine */
+"Fading out" = "Klingt gerade aus";
+
+/* Shelf: name of a fixed spine */
+"Today" = "Heute";
+
+/* Shelf: name of a fixed spine */
+"All Podcasts" = "Alle Podcasts";
+
+/* Shelf: name of a fixed spine */
+"Browse" = "Stöbern";
+
+/* Shelf: name of a fixed spine */
+"Search" = "Suchen";
+
+/* Shelf: button on a front */
+"Listen live" = "Live hören";
+
+/* Shelf: button on a front and entry in a menu */
+"Subscribe" = "Abonnieren";
+
+/* Shelf: button on a front after subscribing */
+"Subscribed" = "Abonniert";
+
+/* Shelf: button on a front and entry in a menu, keeps the podcast in the shelf */
+"Put in Shelf" = "Ins Regal";
+
+/* Shelf: button on a front of a podcast that is kept in the shelf */
+"In Shelf" = "Im Regal";
+
+/* Shelf: entry in the menu of a spine */
+"Listen" = "Hören";
+
+/* Shelf: entry in the menu of a spine */
+"Unsubscribe" = "Abbestellen";
+
+/* Shelf: entry in the menu of a spine */
+"Take out of Shelf" = "Aus dem Regal";
+
+/* Shelf: entry in the menu of a spine */
+"Share" = "Teilen";
+
+/* Shelf: entry in the menu of a spine */
+"Website" = "Website";
+
+/* Shelf: VoiceOver label of the round button on a live spine */
+"Listen to %@ live" = "%@ live hören";
+
+/* Shelf: VoiceOver label of the round button whilst the podcast plays */
+"Pause %@" = "%@ anhalten";
+
+/* Shelf: VoiceOver label of the cross on a front */
+"Put back" = "Zurückstellen";

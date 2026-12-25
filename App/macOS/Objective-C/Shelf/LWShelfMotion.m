@@ -1,0 +1,63 @@
+//
+//  LWShelfMotion.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfMotion.h"
+#import "Macros.h"
+
+const NSTimeInterval LWShelfMotionTime = 0.6;
+const NSTimeInterval LWShelfFadeTime = 0.15;
+
+CAMediaTimingFunction *LWShelfCurve(void) {
+    return [CAMediaTimingFunction functionWithControlPoints:0.2F :0.85F :0.2F :1];
+}
+
+void LWShelfAtOnce(NS_NOESCAPE dispatch_block_t change) {
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    change();
+    [CATransaction commit];
+}
+
+CGFloat LWShelfSeenX(CALayer *layer) {
+    return (layer.presentationLayer ?: layer).position.x;
+}
+
+void LWShelfGlide(CALayer *layer, CGFloat from) {
+    [layer removeAnimationForKey:@"glide"];
+    let way = from - layer.position.x;
+    if (fabs(way) < 0.01) return;
+
+    let glide = [CABasicAnimation animationWithKeyPath:@"position.x"];
+    glide.additive = YES;
+    glide.fromValue = @(way);
+    glide.toValue = @0;
+    glide.duration = LWShelfMotionTime;
+    glide.timingFunction = LWShelfCurve();
+    [layer addAnimation:glide forKey:@"glide"];
+}
+
+void LWShelfFade(CALayer *layer, float opacity, NSTimeInterval duration, NSTimeInterval delay) {
+    let seen = (layer.presentationLayer ?: layer).opacity;
+    LWShelfAtOnce(^{
+        layer.opacity = opacity;
+        [layer removeAnimationForKey:@"fade"];
+        if (duration <= 0) return;
+
+        let fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        fade.fromValue = @(seen);
+        fade.duration = duration;
+        fade.beginTime = delay > 0 ? [layer convertTime:CACurrentMediaTime() fromLayer:nil] + delay : 0;
+        fade.fillMode = kCAFillModeBackwards;
+        fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+        [layer addAnimation:fade forKey:@"fade"];
+    });
+}
+
+void LWShelfDissolve(CALayer *layer, NSTimeInterval duration) {
+    let dissolve = CATransition.animation;
+    dissolve.type = kCATransitionFade;
+    dissolve.duration = duration;
+    [layer addAnimation:dissolve forKey:kCATransition];
+}

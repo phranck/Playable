@@ -1,0 +1,45 @@
+//
+//  LWShelfHotspot.h
+//  An invisible area that notices the pointer, a click and VoiceOver.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AppKit/AppKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ Lies above painted layers and draws nothing itself.
+
+ To VoiceOver it is a button with its `accessibilityLabel`. A click counts where the pointer is still inside
+ when the mouse button comes up.
+ */
+@interface LWShelfHotspot : NSView
+
+/// Called for a click and for the press action of VoiceOver.
+@property (nonatomic, copy, nullable) dispatch_block_t action;
+
+/// Called when the look below has to change: whether the pointer is over the area and whether it presses.
+@property (nonatomic, copy, nullable) void (^look)(BOOL over, BOOL down);
+
+/// Whether the pointer is over the area.
+@property (nonatomic, readonly, getter=isOver) BOOL over;
+
+/// Whether a drag moves the window. A click without movement still counts as a click. `NO` by default.
+@property (nonatomic) BOOL movesWindow;
+
+/// Takes over where the pointer is now, for areas that appeared or moved below it.
+- (void)refreshPointer;
+
+/**
+ Sets the state of the pointer. Events call it, and nothing else should outside of tests.
+
+ @param over Whether the pointer is over the area.
+ @param down Whether the mouse button is held since it went down inside.
+ */
+- (void)pointerIsOver:(BOOL)over down:(BOOL)down;
+
+@end
+
+NS_ASSUME_NONNULL_END

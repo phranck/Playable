@@ -1,0 +1,113 @@
+//
+//  LWShelfPictures.h
+//  Paints everything in the shelf window that is not a book.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AppKit/AppKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The signs on the round buttons.
+typedef NS_ENUM(NSInteger, LWShelfSign) {
+    LWShelfSignPlay,
+    LWShelfSignPause,
+    LWShelfSignSearch,
+    LWShelfSignSettings
+};
+
+/**
+ Finished pictures for layers.
+
+ Every method answers with a `CGImageRef` and paints with the colors of the current drawing appearance. A
+ picture is painted once and then only moved or stretched.
+ */
+@interface LWShelfPictures : NSObject
+
+/**
+ The ground of a fixed spine with its grain, its edges, its light and its shadows.
+
+ @param size  The size of the spine in points.
+ @param scale Pixels per point.
+ @return The picture.
+ */
++ (id)spineWithSize:(CGSize)size scale:(CGFloat)scale;
+
+/**
+ A perforated rail of aluminum.
+
+ @param height Its height in points.
+ @param scale  Pixels per point.
+ @return The picture, as wide as a rail.
+ */
++ (id)railWithHeight:(CGFloat)height scale:(CGFloat)scale;
+
+/**
+ The floor below the books together with the shadow it throws upward, 3 points of it.
+
+ @param scale Pixels per point.
+ @return A narrow picture that is stretched to the width of the shelf.
+ */
++ (id)floorWithScale:(CGFloat)scale;
+
+/**
+ A shadow that runs out from left to right.
+
+ @param width    Its width in points.
+ @param strength Its darkness at the left edge, from 0 to 1.
+ @param scale    Pixels per point.
+ @return A low picture that is stretched to the height it is needed in.
+ */
++ (id)shadowWithWidth:(CGFloat)width strength:(CGFloat)strength scale:(CGFloat)scale;
+
+/**
+ The darker edges that keep neighboring color stripes apart.
+
+ @param scale Pixels per point.
+ @return A low picture without a color of its own.
+ */
++ (id)stripeWithScale:(CGFloat)scale;
+
+/**
+ One line of text.
+
+ @param text     The text.
+ @param font     Its font.
+ @param tracking The distance added between the letters, in points.
+ @param color    Its color.
+ @param upright  `YES` for a line that runs from top to bottom.
+ @param limit    The greatest length in points. A longer text ends in three dots.
+ @param scale    Pixels per point.
+ @return The picture, exactly as large as the line.
+ */
++ (id)lineWithText:(NSString *)text
+              font:(NSFont *)font
+          tracking:(CGFloat)tracking
+             color:(NSColor *)color
+           upright:(BOOL)upright
+             limit:(CGFloat)limit
+             scale:(CGFloat)scale;
+
+/**
+ A sign for a round button.
+
+ @param sign  The sign.
+ @param color Its color.
+ @param scale Pixels per point.
+ @return The picture, 22 points wide and high.
+ */
++ (id)sign:(LWShelfSign)sign color:(NSColor *)color scale:(CGFloat)scale;
+
+/**
+ The size of a picture from this class.
+
+ @param picture A `CGImageRef`.
+ @param scale   The scale it was painted with.
+ @return Its size in points.
+ */
++ (CGSize)sizeOfPicture:(id)picture scale:(CGFloat)scale;
+
+@end
+
+NS_ASSUME_NONNULL_END

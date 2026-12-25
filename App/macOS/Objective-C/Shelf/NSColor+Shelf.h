@@ -1,0 +1,40 @@
+//
+//  NSColor+Shelf.h
+//  The colors of the shelf window in the light and the dark appearance.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AppKit/AppKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Every color Playable adds around the books. Each one follows the appearance it is drawn in.
+@interface NSColor (Shelf)
+
+/// Lettering and filled buttons.
+@property (class, nonatomic, readonly) NSColor *shelfTextColor;
+/// Lettering on filled buttons.
+@property (class, nonatomic, readonly) NSColor *shelfPaperColor;
+/// The sheet of an open spine.
+@property (class, nonatomic, readonly) NSColor *shelfSheetColor;
+/// The fixed spines on the left.
+@property (class, nonatomic, readonly) NSColor *shelfSpineColor;
+/// What shows in the gaps between the books and above them.
+@property (class, nonatomic, readonly) NSColor *shelfBackColor;
+/// The aluminum of a rail with its light edges, its shadow edges and its holes.
+@property (class, nonatomic, readonly) NSColor *shelfRailColor, *shelfRailLightColor, *shelfRailShadowColor, *shelfRailHoleColor;
+/// The floor in front of which the books stand, and its lower edge.
+@property (class, nonatomic, readonly) NSColor *shelfFloorColor, *shelfFloorEdgeColor;
+
+/**
+ An opaque sRGB color.
+
+ @param value The color as `0xRRGGBB`.
+ @return The color.
+ */
++ (NSColor *)colorWithShelfValue:(uint32_t)value;
+
+@end
+
+NS_ASSUME_NONNULL_END

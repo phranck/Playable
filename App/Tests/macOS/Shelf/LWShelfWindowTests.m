@@ -1,0 +1,149 @@
+//
+//  LWShelfWindowTests.m
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+#import "LWShelfExample.h"
+#import "LWShelfLayout.h"
+#import "LWShelfView.h"
+#import "LWShelfWindow.h"
+#import "LWSpineView.h"
+#import "Macros.h"
+
+/// The window and its fixed spines, with no window of the app in front and none activated.
+@interface LWShelfWindowTests : XCTestCase
+@property (nonatomic, strong) LWShelfWindow *window;
+@property (nonatomic, strong) LWShelfView *shelf;
+@end
+
+@implementation LWShelfWindowTests
+
+- (void)setUp {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfTest"];
+    self.shelf = [[LWShelfView alloc] initWithSource:[LWShelfExample exampleWithSubscriptions:0]];
+    self.window = [[LWShelfWindow alloc] initWithShelf:self.shelf autosaveName:@"ShelfTest"];
+}
+
+- (void)tearDown {
+    [self.window close];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfTest"];
+}
+
+- (LWSpineView *)spineOf:(LWShelfPage)page {
+    for (NSView *view in self.shelf.subviews) {
+        if ([view isKindOfClass:LWSpineView.class] && ((LWSpineView *)view).page == page) return (LWSpineView *)view;
+    }
+    return nil;
+}
+
+- (void)waitForMotion {
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.75]];
+}
+
+- (void)testTheContentFillsAWindowThatStartsAt1480By900 {
+    let screen = self.window.screen.visibleFrame.size;
+    if (screen.width >= 1480 && screen.height >= 900) {
+        XCTAssertEqualObjects(NSStringFromSize(self.window.frame.size), NSStringFromSize(NSMakeSize(1480, 900)));
+    }
+    XCTAssertEqualObjects(NSStringFromSize(self.shelf.frame.size), NSStringFromSize(self.window.frame.size));
+    XCTAssertEqualObjects(NSStringFromSize(self.window.contentMinSize), NSStringFromSize(NSMakeSize(1080, 680)));
+    XCTAssertTrue(self.window.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary);
+}
+
+- (void)testTheWindowComesBackWhereItWas {
+    [self.window setFrame:NSMakeRect(40, 60, 1200, 700) display:NO];
+    [self.window saveFrameUsingName:@"ShelfTest"];
+    self.window.frameAutosaveName = @"";
+
+    let other = [[LWShelfWindow alloc] initWithShelf:[[LWShelfView alloc] initWithSource:[LWShelfExample exampleWithSubscriptions:0]] autosaveName:@"ShelfTest"];
+
+    XCTAssertEqualObjects(NSStringFromSize(other.frame.size), NSStringFromSize(NSMakeSize(1200, 700)));
+    [other close];
+}
+
+- (void)testTheWindowButtonsStandInTheSpineOfTodayAndCanBeClicked {
+    [self.window setContentSize:NSMakeSize(1100, 700)];
+    for (NSNumber *kind in @[@(NSWindowCloseButton), @(NSWindowMiniaturizeButton), @(NSWindowZoomButton)]) {
+        let button = [self.window standardWindowButton:kind.unsignedIntegerValue];
+        let place = [button convertRect:button.bounds toView:nil];
+        XCTAssertGreaterThanOrEqual(NSMinX(place), 2);
+        XCTAssertLessThanOrEqual(NSMaxX(place), LWShelfSpineWidth - 2);
+        XCTAssertEqualWithAccuracy(NSHeight(self.window.frame) - NSMaxY(place), 18, 0.5);
+        let hit = [self.window.contentView.superview hitTest:NSMakePoint(NSMidX(place), NSMidY(place))];
+        XCTAssertTrue([hit isDescendantOf:button]);
+    }
+}
+
+- (void)testTheTopOfTheWindowBelongsToWhatStandsThere {
+    let point = NSMakePoint(LWShelfSpineWidth * 1.5, NSHeight(self.window.frame) - 4);
+    let hit = [self.window.contentView.superview hitTest:point];
+    XCTAssertEqual(hit, [self spineOf:LWShelfPageAllPodcasts].hotspots.firstObject);
+    XCTAssertFalse(hit.mouseDownCanMoveWindow);
+}
+
+- (void)testOnlyOneSheetIsOpenAtATime {
+    let today = [self spineOf:LWShelfPageToday], browse = [self spineOf:LWShelfPageBrowse];
+    XCTAssertTrue([today.hotspots.firstObject accessibilityPerformPress]);
+    XCTAssertEqual(NSWidth(today.frame), 540);
+    XCTAssertTrue(today.hotspots.firstObject.accessibilityExpanded);
+    XCTAssertNotNil(today.heading);
+
+    [browse.hotspots.firstObject accessibilityPerformPress];
+    XCTAssertEqual(NSWidth(today.frame), LWShelfSpineWidth);
+    XCTAssertFalse(today.hotspots.firstObject.accessibilityExpanded);
+    XCTAssertNil(today.heading);
+    XCTAssertGreaterThan(NSWidth(browse.frame), 600);
+}
+
+- (void)testTheFootOfTodayOpensSearchAndSettings {
+    let today = [self spineOf:LWShelfPageToday], search = [self spineOf:LWShelfPageSearch], settings = [self spineOf:LWShelfPageSettings];
+    [today.hotspots[1] accessibilityPerformPress];
+    XCTAssertEqual(NSWidth(search.frame), 758);
+    XCTAssertFalse(search.isHidden);
+
+    [today.hotspots[2] accessibilityPerformPress];
+    XCTAssertEqual(NSWidth(search.frame), 0);
+    XCTAssertEqual(NSWidth(settings.frame), 862);
+    [self waitForMotion];
+    XCTAssertTrue(search.isHidden);
+}
+
+- (void)testAProviderFillsTheSheetAndIsAskedAgainForEveryOpening {
+    __block NSUInteger asked = 0;
+    __block __weak NSView *last;
+    [self.shelf setContentProvider:^NSView *{ asked++; let view = NSView.new; last = view; return view; } forPage:LWShelfPageAllPodcasts];
+
+    @autoreleasepool {
+        [self.shelf togglePage:LWShelfPageAllPodcasts];
+        XCTAssertEqual(asked, 1U);
+        XCTAssertEqual(NSWidth(last.frame), 768);
+        [self.shelf togglePage:LWShelfPageAllPodcasts];
+        XCTAssertNotNil(last.window);
+        [self waitForMotion];
+        XCTAssertNil(last.window);
+    }
+    [self.shelf togglePage:LWShelfPageAllPodcasts];
+    XCTAssertEqual(asked, 2U);
+}
+
+- (void)testThePlayerTakesItsRoomAtTheRightEdge {
+    let player = NSView.new;
+    [self.shelf setPlayer:player width:LWShelfPlayerWidth];
+    XCTAssertEqual(NSMaxX(player.frame), NSWidth(self.shelf.bounds));
+    XCTAssertEqual(NSWidth(player.frame), LWShelfPlayerWidth);
+
+    [self.shelf setPlayer:nil width:0];
+    XCTAssertNil(player.superview);
+}
+
+- (void)testEscapeClosesTheSheet {
+    [self.shelf togglePage:LWShelfPageToday];
+    [self.window makeFirstResponder:self.shelf];
+    let escape = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:self.window.windowNumber
+                                   context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
+    [self.window sendEvent:escape];
+    XCTAssertEqual(self.shelf.state.openPage, LWShelfPageNone);
+}
+
+@end
