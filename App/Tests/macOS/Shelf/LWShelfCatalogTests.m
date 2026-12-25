@@ -55,7 +55,8 @@
 - (NSArray<NSString *> *)channelIds { return self.followed; }
 - (void)toggleSubscriptionForChannel:(LWChannel *)channel {
     self.followed = [self isSubscribedToChannel:channel] ? @[] : @[channel.leader.channelId];
-    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionUpdatedNotification object:channel];
+    // The real one tells every grid item left over from other tests, and those would ask the server.
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserUpdatedNotification object:nil];
 }
 @end
 
