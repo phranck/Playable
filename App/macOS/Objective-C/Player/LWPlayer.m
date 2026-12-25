@@ -76,7 +76,7 @@ LW_SINGLETON(sharedInstance)
     return [LWChannelManager.sharedManager podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
 }
 
-/// Whether something plays or is about to, which is when the play button offers to pause.
+/// Whether a connection is open.
 - (BOOL)isSounding {
     return (self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting);
 }
@@ -198,20 +198,10 @@ LW_SINGLETON(sharedInstance)
 }
 
 - (void)togglePlayback {
-    switch (self.status) {
-        case LWPlayerStatusPaused:
-        case LWPlayerStatusEnded:
-            [self resume];
-            break;
+    if (self.status == LWPlayerStatusUndefined) return;
 
-        case LWPlayerStatusPlaying:
-        case LWPlayerStatusWaiting:
-            [self pause];
-            break;
-
-        case LWPlayerStatusUndefined:
-            break;
-    }
+    if (self.offersPause) [self pause];
+    else [self resume];
 }
 
 // MARK: - Custom Accessors

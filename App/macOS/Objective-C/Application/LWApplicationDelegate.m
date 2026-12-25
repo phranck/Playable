@@ -668,7 +668,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
         // Handed to the player, the request would pause it.
         let player = LWPlayer.sharedInstance;
         let podcast = [LWChannelManager.sharedManager podcastWithId:channelId] ?: channel;
-        let sounding = (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting);
+        let sounding = player.offersPause;
         if (sounding && [podcast memberWithId:player.currentChannel.channelId]) {
             return;
         }

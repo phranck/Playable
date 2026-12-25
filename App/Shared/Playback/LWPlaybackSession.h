@@ -35,6 +35,16 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 /// How loud everything is compared with the chosen volumes, from 0 to 1. It fades the sound without moving a volume.
 @property (nonatomic) float loudness;
 
+/**
+ Whether somebody opens a lost connection again by itself. `NO` until they say so.
+
+ An ended status then lasts only until the next attempt, so media keys and headphones go on offering to pause.
+ */
+@property (nonatomic) BOOL triesAgain;
+
+/// Whether something plays or is about to, which is when a play button offers to pause.
+@property (nonatomic, readonly) BOOL offersPause;
+
 /// Closes the connection while retaining the channel and its clock reading.
 - (void)pause;
 /// Discards the channel, its time and any failure.

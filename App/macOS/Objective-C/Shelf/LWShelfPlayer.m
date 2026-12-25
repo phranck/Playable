@@ -42,7 +42,10 @@ static const NSTimeInterval kFadeStep = 0.25;
     return self;
 }
 
-- (void)dealloc { [_timer invalidate]; }
+- (void)dealloc {
+    [_timer invalidate];
+    _player.triesAgain = NO;
+}
 
 // MARK: - Following the transport
 
@@ -97,8 +100,12 @@ static const NSTimeInterval kFadeStep = 0.25;
     let now = _clock();
     if ([_state advanceTo:now]) [self connectAgain];
     if ([_state shouldStopAt:now]) {
-        [_player pause];
-        return;
+        // Taken back first, because the pause reports back here. Where nothing sounds, that is all.
+        [_state stopAfter:0 from:now];
+        if (self.offersPause) {
+            [_player pause];
+            return;
+        }
     }
 
     let hasGivenUp = _state.sound == LWShelfPlayerSoundMissing || _state.sound == LWShelfPlayerSoundEnded;
@@ -108,6 +115,7 @@ static const NSTimeInterval kFadeStep = 0.25;
         return;
     }
 
+    _player.triesAgain = _state.sound == LWShelfPlayerSoundReconnecting;
     _player.loudness = [_state loudnessAt:now];
     [self setTimerFrom:now];
     if (self.didChange) self.didChange();

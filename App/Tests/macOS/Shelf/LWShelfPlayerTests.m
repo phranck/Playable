@@ -9,8 +9,31 @@
 
 #import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
+#import "LWNowPlayingOutput.h"
+#import "LWPlayer+NowPlaying.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
+
+/// Stands in for Control Center.
+@interface LWQuietCenter : NSObject <LWNowPlayingOutput>
+@property (nonatomic, copy) LWRemoteHandler commandHandler;
+@property (nonatomic) LWRemoteCommands enabledCommands;
+@property (nonatomic, copy) NSDictionary<NSString *, id> *nowPlayingInfo;
+@property (nonatomic) MPNowPlayingPlaybackState playbackState;
+@end
+
+@implementation LWQuietCenter
+@end
+
+@interface LWNoCovers : NSObject <LWNowPlayingCovers>
+@end
+
+@implementation LWNoCovers
+- (NSArray *)coverSourcesForChannel:(LWChannel *)channel { return @[]; }
+- (MPMediaItemArtwork *)cachedArtworkForSource:(id)source { return nil; }
+- (id<LWNowPlayingCoverRequest>)loadArtworkForSource:(id)source revision:(NSUInteger)revision
+                                          completion:(void (^)(MPMediaItemArtwork *))completion { return nil; }
+@end
 
 @interface LWShelfPlayerTests : XCTestCase
 @property (nonatomic, strong) LWQuietPlayer *transport;
@@ -43,6 +66,12 @@
     let podcast = LWQuietPodcast(identifier);
     [self.transport setupPlayerWithChannel:podcast];
     return podcast;
+}
+
+/// Takes the podcast off the air.
+- (void)end:(LWChannel *)podcast {
+    LWQuietEnd(podcast);
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:nil];
 }
 
 // MARK: - Listeners
@@ -188,6 +217,22 @@
     XCTAssertEqual(self.transport.streams.count, 1U, @"Nothing starts again");
 }
 
+- (void)testAPodcastBackOnAirCanBePlayedAgain {
+    let podcast = [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    [self end:podcast];
+    [self.transport.lastStream breakOff];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundEnded);
+
+    LWQuietBegin(podcast);
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:nil];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    XCTAssertEqual(self.transport.streams.count, 1U, @"Nothing starts by itself");
+    [self.player toggleSound];
+    [self.transport.lastStream arrive];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+}
+
 // MARK: - Stopping by itself
 
 - (void)testItFadesAndPauses {
@@ -205,6 +250,78 @@
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
     XCTAssertEqual(self.player.state.stopDelay, 0);
     XCTAssertEqual(self.transport.loudness, 1, @"The next podcast is as loud as before");
+}
+
+/// Lets the time run out and expects one quiet end.
+- (void)expectTheTimerToStopOnce:(NSString *)state {
+    [self.player stopAfter:900];
+    let sound = self.player.state.sound;
+    let before = self.changes;
+    for (NSUInteger i = 0; i < 4; i++) [self pass:300];
+    XCTAssertEqual(self.player.state.stopDelay, 0, @"%@", state);
+    XCTAssertEqual(self.player.state.sound, sound, @"%@", state);
+    XCTAssertEqual(self.transport.loudness, 1, @"%@", state);
+    XCTAssertLessThan(self.changes - before, 10, @"%@", state);
+}
+
+- (void)testTheTimerRunsOutQuietlyWithoutSound {
+    let podcast = [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    [self.player toggleSound];
+    [self expectTheTimerToStopOnce:@"paused"];
+
+    [self.player toggleSound];
+    for (NSUInteger second = 0; second < 125; second++) [self pass:1];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundMissing);
+    [self expectTheTimerToStopOnce:@"missing"];
+
+    [self end:podcast];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundEnded);
+    [self expectTheTimerToStopOnce:@"ended"];
+}
+
+- (void)testTheTimerEndsTheAttempts {
+    [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    [self.player stopAfter:60];
+    [self.transport.lastStream breakOff];
+    [self pass:60];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    XCTAssertEqual(self.transport.status, LWPlayerStatusPaused);
+}
+
+// MARK: - Media keys between two attempts
+
+- (void)testMediaKeysOfferAndDoWhatTheButtonDoes {
+    [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    let output = LWQuietCenter.new;
+    let center = [[LWNowPlaying alloc] initWithPlayer:self.transport output:output loader:LWNoCovers.new];
+    [self.transport.lastStream breakOff];
+    XCTAssertEqual(self.transport.status, LWPlayerStatusEnded);
+    XCTAssertEqual(output.enabledCommands, LWRemoteStop | LWRemotePause | LWRemoteToggle);
+    XCTAssertEqual(output.playbackState, MPNowPlayingPlaybackStatePlaying, @"A paused app would lose the media keys");
+
+    XCTAssertEqual(output.commandHandler(LWRemoteToggle), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    XCTAssertEqual(output.enabledCommands, LWRemoteStop | LWRemotePlay | LWRemoteToggle);
+    XCTAssertEqual(output.playbackState, MPNowPlayingPlaybackStatePaused);
+    [self pass:60];
+    XCTAssertEqual(self.transport.streams.count, 1U, @"The attempts are over");
+
+    [self.player toggleSound];
+    [self.transport.lastStream breakOff];
+    XCTAssertEqual(output.commandHandler(LWRemoteStop), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormHidden);
+    XCTAssertNotNil(center);
+}
+
+- (void)testTheOldWayToPauseEndsTheAttemptsAsWell {
+    [self listenTo:@"a"];
+    [self.transport.lastStream breakOff];
+    [self.transport togglePlayback];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    XCTAssertEqual(self.transport.streams.count, 1U);
 }
 
 // MARK: - The timer

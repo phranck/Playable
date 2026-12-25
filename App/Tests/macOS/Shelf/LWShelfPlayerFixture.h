@@ -29,6 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWQuietOutput : LWAirPlayOutput
 /// What opening, adding and removing answer, normally `nil`.
 @property (nonatomic, strong, nullable) NSError *refusal;
+/// Whether requests for a volume wait for `-answer:`.
+@property (nonatomic) BOOL holdsVolumes;
+/// Carries out the oldest waiting request, or fails it.
+- (void)answer:(nullable NSError *)error;
 @end
 
 /// The Mac player without a connection, a sound or a speaker.
@@ -58,6 +62,9 @@ FOUNDATION_EXPORT LWChannel *LWQuietPodcast(NSString *identifier);
 
 /// Ends the broadcast of a podcast from `LWQuietPodcast`. Nothing is posted.
 FOUNDATION_EXPORT void LWQuietEnd(LWChannel *podcast);
+
+/// Puts it back on air. Nothing is posted.
+FOUNDATION_EXPORT void LWQuietBegin(LWChannel *podcast);
 
 /// A speaker with an address nobody can reach.
 FOUNDATION_EXPORT LWAirPlayReceiver *LWQuietSpeaker(NSString *identifier, NSString *name);

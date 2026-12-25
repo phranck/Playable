@@ -117,7 +117,8 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 - (void)stop;
 
 /**
- Notes whether the podcast is on air. Without sound, the end of the broadcast shows at once.
+ Notes whether the podcast is on air. Without sound, the end of the broadcast shows at once. A podcast that comes back
+ waits for the listener like a paused one.
 
  @param onAir `NO` once the broadcast is over.
  */
@@ -150,7 +151,7 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 // MARK: - Stopping by itself
 
 /**
- Chooses when the sound stops by itself.
+ Chooses when the sound stops by itself. A pause, the end of the broadcast and giving up take it back.
 
  @param delay The seconds from now on, or `0` for never.
  @param now   The time in seconds.

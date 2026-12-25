@@ -208,7 +208,7 @@ static const CGFloat kSpectrumInset = 6.0;
 
 - (void)updatePlayPauseState {
     let player = self.session;
-    let sounding = (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting);
+    let sounding = player.offersPause;
 
     self.playPauseButton.state = (sounding ? NSControlStateValueOn : NSControlStateValueOff);
 

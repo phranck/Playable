@@ -108,9 +108,16 @@ static const NSTimeInterval kFading = 20;
     }
     else if (!self.isWaiting) return;
 
-    self.sound = self.onAir ? LWShelfPlayerSoundReconnecting : LWShelfPlayerSoundEnded;
+    if (!self.onAir) return [self giveUp:LWShelfPlayerSoundEnded];
+    self.sound = LWShelfPlayerSoundReconnecting;
     self.nextAttempt = now + kDelays[MIN(self.failures, kLastDelay)];
     self.failures++;
+}
+
+/// No sound comes by itself any more, so there is nothing left to stop either.
+- (void)giveUp:(LWShelfPlayerSound)sound {
+    self.sound = sound;
+    [self stopAfter:0 from:0];
 }
 
 - (void)pauseAt:(NSTimeInterval)now {
@@ -131,7 +138,8 @@ static const NSTimeInterval kFading = 20;
 
 - (void)setOnAir:(BOOL)onAir {
     _onAir = onAir;
-    if (!onAir && self.podcastID && self.sound != LWShelfPlayerSoundPlaying) self.sound = LWShelfPlayerSoundEnded;
+    if (onAir && self.sound == LWShelfPlayerSoundEnded) self.sound = LWShelfPlayerSoundPaused;
+    else if (!onAir && self.podcastID && self.sound != LWShelfPlayerSoundPlaying) [self giveUp:LWShelfPlayerSoundEnded];
 }
 
 - (BOOL)advanceTo:(NSTimeInterval)now {
@@ -139,7 +147,7 @@ static const NSTimeInterval kFading = 20;
 
     if (now >= self.waitingSince + kLoadingDelay) self.loadingNoted = YES;
     if (now >= self.waitingSince + kGivingUp) {
-        self.sound = LWShelfPlayerSoundMissing;
+        [self giveUp:LWShelfPlayerSoundMissing];
         return NO;
     }
     if (now < self.nextAttempt) return NO;

@@ -263,7 +263,7 @@
     XCTAssertFalse(self.state.canPlay);
     [self.state setOnAir:YES];
     XCTAssertTrue(self.state.canPlay);
-    XCTAssertEqual(self.state.sound, LWShelfPlayerSoundEnded, @"nothing starts by itself after a live broadcast");
+    XCTAssertEqual(self.state.sound, LWShelfPlayerSoundPaused, @"it waits for the listener and is no longer over");
 }
 
 // MARK: - Stopping by itself
@@ -279,6 +279,27 @@
 
     [self.state pauseAt:1000];
     XCTAssertEqual([self.state loudnessAt:1001], 1);
+    XCTAssertEqual(self.state.stopDelay, 0);
+}
+
+- (void)testTheTimerGoesWithTheLastHopeForSound {
+    [self play];
+    [self.state stopAfter:900 from:100];
+    [self.state setOnAir:NO];
+    [self.state soundWasLostAt:200];
+    XCTAssertEqual(self.state.sound, LWShelfPlayerSoundEnded);
+    XCTAssertEqual(self.state.stopDelay, 0);
+    XCTAssertEqual(self.state.nextMoment, INFINITY);
+
+    [self.state listenTo:@"b" at:300];
+    [self.state stopAfter:900 from:300];
+    [self attemptsUntil:1000];
+    XCTAssertEqual(self.state.sound, LWShelfPlayerSoundMissing);
+    XCTAssertEqual(self.state.stopDelay, 0);
+
+    [self.state listenTo:@"c" at:1000];
+    [self.state stopAfter:900 from:1000];
+    [self.state setOnAir:NO];
     XCTAssertEqual(self.state.stopDelay, 0);
 }
 

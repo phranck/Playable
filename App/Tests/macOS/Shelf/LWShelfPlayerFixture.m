@@ -36,6 +36,7 @@
 
 @implementation LWQuietOutput {
     NSMutableDictionary<NSString *, NSNumber *> *_levels;
+    NSMutableArray<void (^)(NSError *)> *_waiting;
     float _level;
 }
 
@@ -60,9 +61,21 @@
 }
 
 - (void)setVolume:(float)volume forReceiverIdentifier:(NSString *)identifier completionHandler:(void (^)(NSError *))handler {
-    for (NSString *member in identifier ? @[identifier] : _levels.allKeys) _levels[member] = @(volume);
-    [self report];
-    if (handler) handler(nil);
+    void (^answer)(NSError *) = ^(NSError *error) {
+        if (!error) for (NSString *member in identifier ? @[identifier] : self->_levels.allKeys) self->_levels[member] = @(volume);
+        if (!error) [self report];
+        if (handler) handler(error);
+    };
+    if (!self.holdsVolumes) return answer(nil);
+    if (!_waiting) _waiting = NSMutableArray.new;
+    [_waiting addObject:answer];
+}
+
+- (void)answer:(NSError *)error {
+    void (^answer)(NSError *) = _waiting.firstObject;
+    if (!answer) return;
+    [_waiting removeObjectAtIndex:0];
+    answer(error);
 }
 
 - (void)setVolume:(float)volume { _level = volume; }
@@ -123,6 +136,8 @@ LWChannel *LWQuietPodcast(NSString *identifier) {
 }
 
 void LWQuietEnd(LWChannel *podcast) { ((LWQuietChannel *)podcast).isOver = YES; }
+
+void LWQuietBegin(LWChannel *podcast) { ((LWQuietChannel *)podcast).isOver = NO; }
 
 LWAirPlayReceiver *LWQuietSpeaker(NSString *identifier, NSString *name) {
     return [[LWAirPlayReceiver alloc] initWithIdentifier:identifier name:name host:@"speaker.invalid" port:7000

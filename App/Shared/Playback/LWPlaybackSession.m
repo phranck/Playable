@@ -185,6 +185,16 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     self.stream.volume = _localVolume * self.loudness;
 }
 
+- (void)setTriesAgain:(BOOL)triesAgain {
+    if (_triesAgain == triesAgain) return;
+    _triesAgain = triesAgain;
+    [self publishPlayback];
+}
+
+- (BOOL)offersPause {
+    return self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting || (self.status == LWPlayerStatusEnded && self.triesAgain);
+}
+
 // MARK: - Watching the spectrum
 
 - (id)addSpectrumWatcher:(void (^)(NSArray<NSNumber *> *))handler {
