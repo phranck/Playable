@@ -19,6 +19,10 @@
 #define NOTE_BYTES 200
 /** Size of the title of a live book. */
 #define LIVE_SIZE 27.0F
+/** Height the spines were designed for, height of the sheet their drawings are made on, and room between drawing and title. */
+#define DESIGNED_HEIGHT 560.0F
+#define SHEET_HEIGHT 480.0F
+#define TITLE_GAP 4.0F
 
 /** Collects everything about a book, its words included. */
 static design prepare(const book_info *book) {
@@ -34,12 +38,22 @@ static void break_edges(target *t, float wear) {
     edge_strip(t, asset_picture(BOOK_ASSET_EDGE_BOTTOM), wear * 1.7F, 360.0F, 8.0F, true, true);
 }
 
+/**
+ * Upper end of the title. Drawings grow with the height of the spine, so above the height the bindings were
+ * designed for the title moves out of the way of those that would hide it.
+ */
+static float title_top(const design *d, float height) {
+    const float end = d->binding == NEWSPAPER ? 30.0F : d->binding == RACING_STRIPES ? 50.0F : d->binding == FILE_FOLDER ? 35.0F : 0.0F;
+    return height > DESIGNED_HEIGHT ? fmaxf(d->title_top, end * height / SHEET_HEIGHT + TITLE_GAP) : d->title_top;
+}
+
 /** Title and note along the spine with their label. What is too long ends in an ellipsis, a note without room is left out. */
 static void spine_title(target *t, const design *d, float foot) {
     const float size = fminf(d->info->live ? LIVE_SIZE : d->size, 0.66F * t->w);
     const bool on_label = d->binding == TITLE_PLATE || d->binding == MARBLED || d->binding == THREAD_SEWN;
     const float around = d->binding == TITLE_PLATE ? d->q[3] : d->binding == MARBLED ? 10.0F : on_label ? 9.0F : 0.0F;
-    const float room = t->h - t->w - 16.0F - d->title_top - foot - d->info->controls - 2.0F * around;
+    const float top = title_top(d, t->h);
+    const float room = t->h - t->w - 16.0F - top - foot - d->info->controls - 2.0F * around;
     const lettering l = {asset_font(d->face), size, d->spacing};
     if (room < size || d->title[0] == '\0') {
         return;
@@ -55,7 +69,7 @@ static void spine_title(target *t, const design *d, float foot) {
     const float w = note[0] != '\0' ? title + NOTE_GAP + text_line_width(&small, note, rest) : title;
     if (on_label) {
         const float wide = d->binding == MARBLED ? size : size + 4.0F;
-        const book_rect r = {(t->w - wide) / 2.0F, d->title_top, wide, w + 2.0F * around};
+        const book_rect r = {(t->w - wide) / 2.0F, top, wide, w + 2.0F * around};
         const float radius = d->binding == TITLE_PLATE ? fminf(d->q[5], wide / 2.0F) : 0.0F;
         if (d->binding != MARBLED) {
             fill_round(t, grown(r, 1.0F), radius > 0.0F ? radius + 1.0F : 0.0F, dark(51));
@@ -66,9 +80,9 @@ static void spine_title(target *t, const design *d, float foot) {
         }
     }
     plutovg_canvas_save(t->canvas);
-    turn(t, t->w / 2.0F, d->title_top + around + w / 2.0F, reads_up(d->info) ? -90.0F : 90.0F);
+    turn(t, t->w / 2.0F, top + around + w / 2.0F, reads_up(d->info) ? -90.0F : 90.0F);
     const float x = (t->w - w) / 2.0F;
-    const float y = d->title_top + around + (w - size) / 2.0F;
+    const float y = top + around + (w - size) / 2.0F;
     const color ink = d->binding == TITLE_PLATE || d->binding == THREAD_SEWN ? rgb(d->label_ink, 1.0F) : d->ink;
     text_line(t, &l, size, d->title, room, x, y);
     pour(t, ink);
