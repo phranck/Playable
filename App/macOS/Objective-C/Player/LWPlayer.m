@@ -16,6 +16,8 @@
 #import "NSApplication+Tools.h"
 
 const CGFloat kLWPlayerViewHeight = 73.0;
+/// AirplayKit anchors the first frame this many seconds ahead, so speakers are that far behind the stream.
+static const NSTimeInterval kSpeakerLead = 2.0;
 NSNotificationName const LWPlayerDidChangeAirPlayVolumeNotification = @"LWPlayerDidChangeAirPlayVolumeNotification";
 
 @interface LWPlayer ()
@@ -246,6 +248,20 @@ LW_SINGLETON(sharedInstance)
     [output setVolume:volume forReceiverIdentifier:identifier completionHandler:handler];
 }
 
+- (BOOL)soundsHere { return !self.airPlayOutput || self.playsAlongSpeakers; }
+
+- (void)setPlaysAlongSpeakers:(BOOL)playsAlongSpeakers {
+    if (_playsAlongSpeakers == playsAlongSpeakers) return;
+
+    _playsAlongSpeakers = playsAlongSpeakers;
+    if (self.airPlayOutput) [self adoptAirPlayDestination];
+}
+
+/// Creates the group for these speakers without opening it.
+- (LWAirPlayOutput *)outputForReceivers:(NSArray<LWAirPlayReceiver *> *)receivers {
+    return [[LWAirPlayOutput alloc] initWithReceivers:receivers senderName:NSApplication.applicationName];
+}
+
 - (void)setAirPlayReceivers:(NSArray<LWAirPlayReceiver *> *)receivers completionHandler:(void (^)(NSError *))handler {
     if ([receivers isEqualToArray:self.airPlayReceivers]) {
         if (handler) handler(nil);
@@ -296,7 +312,7 @@ LW_SINGLETON(sharedInstance)
         return;
     }
 
-    let newOutput = [[LWAirPlayOutput alloc] initWithReceivers:receivers senderName:NSApplication.applicationName];
+    let newOutput = [self outputForReceivers:receivers];
     newOutput.volumeMemory = self.airPlayVolumeMemory;
     newOutput.volume = self.localVolume;
 
@@ -361,12 +377,12 @@ LW_SINGLETON(sharedInstance)
         self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
             [output writeBuffer:buffer];
         };
-        self.stream.localOutputSilenced = YES;
     }
     else {
         self.stream.audioHandler = nil;
-        self.stream.localOutputSilenced = NO;
     }
+    self.stream.localOutputSilenced = !self.soundsHere;
+    self.stream.localOutputDelay = output && self.soundsHere ? kSpeakerLead : 0;
 
     // Whether there is a stream to route at all is the thing that is easy to miss: the destination
     // is chosen against the player, and the stream is made afresh for each podcast.

@@ -65,6 +65,16 @@ FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolu
 - (void)setAirPlayReceivers:(nonnull NSArray<LWAirPlayReceiver *> *)receivers
          completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
 
+/**
+ Whether this Mac plays along while the audio goes to speakers. `NO` until somebody asks for it.
+
+ The Mac then waits for the speakers, which play what they receive about two seconds later. Without speakers this
+ Mac always plays, whatever stands here.
+ */
+@property (nonatomic) BOOL playsAlongSpeakers;
+/// Whether this Mac is among the places the audio goes to. Its own level is `localVolume`.
+@property (nonatomic, readonly) BOOL soundsHere;
+
 /// Changes one speaker, or the group mean when `identifier` is nil.
 - (void)setAirPlayVolume:(float)volume forReceiverIdentifier:(nullable NSString *)identifier
       completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
