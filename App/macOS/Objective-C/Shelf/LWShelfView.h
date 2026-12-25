@@ -39,6 +39,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Whether nothing moves. Follows "Reduce motion" of macOS and can be set for tests.
 @property (nonatomic) BOOL prefersNoMotion;
 
+/// Called after the listener opened a sheet or a book, before anything moves. The player makes room then.
+@property (nonatomic, copy, nullable) dispatch_block_t didOpen;
+
 /// What stands in the shelf and what is open. Only the methods below change it.
 @property (nonatomic, readonly) LWShelfState *state;
 

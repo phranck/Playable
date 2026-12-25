@@ -63,6 +63,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// The loudest sample in a buffer, as a fraction of full scale.
 + (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer;
 
+/// Makes 16 bit samples quieter in place, by a factor from 0 to 1.
++ (void)scaleBuffer:(AVAudioPCMBuffer *)buffer by:(float)factor;
+
 /// The fraction the group is handed for a volume, which reads the volume as an amplitude.
 + (float)sessionVolumeForVolume:(float)volume;
 

@@ -184,9 +184,7 @@ static NSString *const kQuitSymbolName = @"power";
         return NO;
     }
 
-    return (player.status == LWPlayerStatusPlaying
-            || player.status == LWPlayerStatusWaiting
-            || player.status == LWPlayerStatusPaused);
+    return player.offersPause || player.status == LWPlayerStatusPaused;
 }
 
 - (void)addLiveCard {
@@ -328,7 +326,7 @@ static NSString *const kQuitSymbolName = @"power";
 
 - (void)updatePlayingMarks {
     let player = LWPlayer.sharedInstance;
-    let isSounding = (player.status == LWPlayerStatusPlaying || player.status == LWPlayerStatusWaiting);
+    let isSounding = player.offersPause;
 
     for (LWStatusMenuChannelRow *theRow in self.channelRows) {
         theRow.playing = (isSounding && [theRow.channel memberWithId:player.currentChannel.channelId] != nil);

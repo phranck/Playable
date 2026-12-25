@@ -16,6 +16,8 @@
 #import "NSApplication+Tools.h"
 
 const CGFloat kLWPlayerViewHeight = 73.0;
+/// AirplayKit anchors the first frame this many seconds ahead, so speakers are that far behind the stream.
+static const NSTimeInterval kSpeakerLead = 2.0;
 NSNotificationName const LWPlayerDidChangeAirPlayVolumeNotification = @"LWPlayerDidChangeAirPlayVolumeNotification";
 
 @interface LWPlayer ()
@@ -74,7 +76,7 @@ LW_SINGLETON(sharedInstance)
     return [LWChannelManager.sharedManager podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
 }
 
-/// Whether something plays or is about to, which is when the play button offers to pause.
+/// Whether a connection is open.
 - (BOOL)isSounding {
     return (self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting);
 }
@@ -196,20 +198,10 @@ LW_SINGLETON(sharedInstance)
 }
 
 - (void)togglePlayback {
-    switch (self.status) {
-        case LWPlayerStatusPaused:
-        case LWPlayerStatusEnded:
-            [self resume];
-            break;
+    if (self.status == LWPlayerStatusUndefined) return;
 
-        case LWPlayerStatusPlaying:
-        case LWPlayerStatusWaiting:
-            [self pause];
-            break;
-
-        case LWPlayerStatusUndefined:
-            break;
-    }
+    if (self.offersPause) [self pause];
+    else [self resume];
 }
 
 // MARK: - Custom Accessors
@@ -229,6 +221,11 @@ LW_SINGLETON(sharedInstance)
     }
 }
 
+- (void)setLoudness:(float)loudness {
+    [super setLoudness:loudness];
+    self.airPlayOutput.loudness = self.loudness;
+}
+
 // MARK: - Where the audio goes
 
 - (void)setRemembersAirPlaySpeakerVolume:(BOOL)enabled {
@@ -244,6 +241,20 @@ LW_SINGLETON(sharedInstance)
         return;
     }
     [output setVolume:volume forReceiverIdentifier:identifier completionHandler:handler];
+}
+
+- (BOOL)soundsHere { return !self.airPlayOutput || self.playsAlongSpeakers; }
+
+- (void)setPlaysAlongSpeakers:(BOOL)playsAlongSpeakers {
+    if (_playsAlongSpeakers == playsAlongSpeakers) return;
+
+    _playsAlongSpeakers = playsAlongSpeakers;
+    if (self.airPlayOutput) [self adoptAirPlayDestination];
+}
+
+/// Creates the group for these speakers without opening it.
+- (LWAirPlayOutput *)outputForReceivers:(NSArray<LWAirPlayReceiver *> *)receivers {
+    return [[LWAirPlayOutput alloc] initWithReceivers:receivers senderName:NSApplication.applicationName];
 }
 
 - (void)setAirPlayReceivers:(NSArray<LWAirPlayReceiver *> *)receivers completionHandler:(void (^)(NSError *))handler {
@@ -296,7 +307,7 @@ LW_SINGLETON(sharedInstance)
         return;
     }
 
-    let newOutput = [[LWAirPlayOutput alloc] initWithReceivers:receivers senderName:NSApplication.applicationName];
+    let newOutput = [self outputForReceivers:receivers];
     newOutput.volumeMemory = self.airPlayVolumeMemory;
     newOutput.volume = self.localVolume;
 
@@ -348,6 +359,20 @@ LW_SINGLETON(sharedInstance)
     }];
 }
 
+- (NSString *)messageForAirPlayError:(NSError *)error requestedReceivers:(NSArray<LWAirPlayReceiver *> *)requested {
+    // Going back to this Mac whilst a speaker is still connecting ends the attempt on purpose.
+    if (error.code == LWAirPlayOutputErrorSessionEnded) return nil;
+
+    for (LWAirPlayReceiver *receiver in requested) {
+        if ([self.airPlayReceivers containsObject:receiver]) continue;
+        return error.code == LWAirPlayOutputErrorPairingRefused ? receiver.refusalMessage : receiver.connectionFailureMessage;
+    }
+    for (LWAirPlayReceiver *receiver in self.airPlayReceivers) {
+        if (![requested containsObject:receiver]) return receiver.removalFailureMessage;
+    }
+    return nil;
+}
+
 /**
  Points the stream at whichever destination is in force.
 
@@ -356,17 +381,18 @@ LW_SINGLETON(sharedInstance)
  */
 - (void)routeStreamToDestination {
     let output = self.airPlayOutput;
+    output.loudness = self.loudness;
 
     if (output) {
         self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
             [output writeBuffer:buffer];
         };
-        self.stream.localOutputSilenced = YES;
     }
     else {
         self.stream.audioHandler = nil;
-        self.stream.localOutputSilenced = NO;
     }
+    self.stream.localOutputSilenced = !self.soundsHere;
+    self.stream.localOutputDelay = output && self.soundsHere ? kSpeakerLead : 0;
 
     // Whether there is a stream to route at all is the thing that is easy to miss: the destination
     // is chosen against the player, and the stream is made afresh for each podcast.

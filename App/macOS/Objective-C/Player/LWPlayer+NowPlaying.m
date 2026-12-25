@@ -5,17 +5,8 @@
 
 /// The same choice `-togglePlayback` makes, so a media key never disagrees with the visible button.
 - (LWRemoteCommands)availableRemoteCommands {
-    if (!self.currentChannel) return 0;
-    switch (self.status) {
-        case LWPlayerStatusPlaying:
-        case LWPlayerStatusWaiting:
-            return LWRemoteStop | LWRemotePause | LWRemoteToggle;
-        case LWPlayerStatusPaused:
-        case LWPlayerStatusEnded:
-            return LWRemoteStop | LWRemotePlay | LWRemoteToggle;
-        case LWPlayerStatusUndefined:
-            return 0;
-    }
+    if (!self.currentChannel || self.status == LWPlayerStatusUndefined) return 0;
+    return LWRemoteStop | LWRemoteToggle | (self.offersPause ? LWRemotePause : LWRemotePlay);
 }
 
 /// Pause is already offered while connecting, so no late event needs an exception.

@@ -36,6 +36,28 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
 + (id)spineWithSize:(CGSize)size scale:(CGFloat)scale;
 
 /**
+ The light, the shadows and the edges of a fixed spine without its color, for a spine that changes its width.
+
+ @param height Its height in points.
+ @param side   `NSRectEdgeMinX` for the left end, 13 points wide, or `NSRectEdgeMaxX` for the right one, 12 points wide.
+ @param scale  Pixels per point.
+ @return The picture.
+ */
++ (id)spineEdgeWithHeight:(CGFloat)height side:(NSRectEdge)side scale:(CGFloat)scale;
+
+/**
+ The shadows at the upper and the lower end of a spine without its color.
+
+ @param height Its height in points.
+ @param scale  Pixels per point.
+ @return A narrow picture that is stretched to the width of the spine.
+ */
++ (id)spineEndsWithHeight:(CGFloat)height scale:(CGFloat)scale;
+
+/// The fine gray grain of the fixed spines, repeated by itself as the color of a layer.
+@property (class, nonatomic, readonly) NSColor *grain;
+
+/**
  The ground of a spine in a color of its own.
 
  @param size  The size of the spine in points.

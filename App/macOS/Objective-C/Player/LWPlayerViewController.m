@@ -145,22 +145,7 @@
  @param requested The speakers that were asked for. The one that differs from those now playing failed.
  */
 - (void)showAirPlayError:(NSError *)error requestedReceivers:(NSArray<LWAirPlayReceiver *> *)requested {
-    // Going back to this Mac whilst a speaker is still connecting ends the attempt on purpose.
-    if (error.code == LWAirPlayOutputErrorSessionEnded || !self.view.window) return;
-
-    NSString *message = nil;
-    for (LWAirPlayReceiver *receiver in requested) {
-        if ([self.player.airPlayReceivers containsObject:receiver]) continue;
-        message = error.code == LWAirPlayOutputErrorPairingRefused ? receiver.refusalMessage : receiver.connectionFailureMessage;
-        break;
-    }
-    if (!message) {
-        for (LWAirPlayReceiver *receiver in self.player.airPlayReceivers) {
-            if ([requested containsObject:receiver]) continue;
-            message = receiver.removalFailureMessage;
-            break;
-        }
-    }
+    let message = self.view.window ? [self.player messageForAirPlayError:error requestedReceivers:requested] : nil;
     if (!message) return;
 
     let alert = NSAlert.new;

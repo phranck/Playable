@@ -27,6 +27,8 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 @property (nonatomic, assign) LWPlayerStatus status;
 /// Cleared before starting a replacement connection.
 @property (nonatomic, strong, nullable) NSError *lastError;
+/// How much `loudness` takes away, so that a session starts at full loudness.
+@property (nonatomic) float attenuation;
 @end
 
 @implementation LWPlaybackSession
@@ -80,7 +82,7 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
     let stream = [self streamForURL:url];
     self.stream = stream;
     _localVolume = MIN(MAX([self initialLocalVolumeForChannel:channel], 0), 1);
-    stream.volume = self.localVolume;
+    stream.volume = self.localVolume * self.loudness;
     @weakify(self);
     @weakify(stream);
     stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
@@ -126,7 +128,12 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 - (void)streamDidReportStatus:(LWAudioStreamStatus)status error:(NSError *)error {
     switch (status) {
         case LWAudioStreamStatusIdle:
+            return;
         case LWAudioStreamStatusBuffering:
+            // The sound ran dry on an open connection. The first gathering is waited for already.
+            if (self.status != LWPlayerStatusPlaying) return;
+            self.status = LWPlayerStatusWaiting;
+            [self publishPlayback];
             return;
         case LWAudioStreamStatusPlaying:
             if (self.status != LWPlayerStatusWaiting) return;
@@ -167,8 +174,25 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 - (void)setLocalVolume:(float)localVolume {
     _localVolume = MIN(MAX(localVolume, 0), 1);
-    self.stream.volume = _localVolume;
+    self.stream.volume = _localVolume * self.loudness;
     [self publishPlayback];
+}
+
+- (float)loudness { return 1 - _attenuation; }
+
+- (void)setLoudness:(float)loudness {
+    _attenuation = 1 - MIN(MAX(loudness, 0), 1);
+    self.stream.volume = _localVolume * self.loudness;
+}
+
+- (void)setTriesAgain:(BOOL)triesAgain {
+    if (_triesAgain == triesAgain) return;
+    _triesAgain = triesAgain;
+    [self publishPlayback];
+}
+
+- (BOOL)offersPause {
+    return self.status == LWPlayerStatusPlaying || self.status == LWPlayerStatusWaiting || (self.status == LWPlayerStatusEnded && self.triesAgain);
 }
 
 // MARK: - Watching the spectrum

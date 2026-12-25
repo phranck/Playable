@@ -13,6 +13,8 @@ NSString *const LWDidChangeApplicationPresenceNotification = @"LWDidChangeApplic
 NSString *const LWDidChangeDesaturationSettingNotification = @"LWDidChangeDesaturationSettingNotification";
 NSString *const LWDidChangePlayerTintSettingNotification = @"LWDidChangePlayerTintSettingNotification";
 
+NSString *const LWLocalNetworkSettingsAddress =
+    @"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork";
 
 @implementation LWConstants
 

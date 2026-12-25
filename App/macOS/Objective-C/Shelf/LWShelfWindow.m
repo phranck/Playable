@@ -73,12 +73,19 @@ static const CGFloat kButtonsMargin = 5;
     }];
 }
 
-- (BOOL)isWatched { return NSApp.isActive && (self.occlusionState & NSWindowOcclusionStateVisible); }
+- (BOOL)isSeen { return (self.occlusionState & NSWindowOcclusionStateVisible) != 0; }
+- (BOOL)isWatched { return NSApp.isActive && self.isSeen; }
 
 - (void)sendEvent:(NSEvent *)event {
     if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
     else if (event.type == NSEventTypeKeyDown && event.keyCode == kVK_Tab) self.keyboardInUse = YES;
+    if (event.type == NSEventTypeKeyDown && self.keyFilter && self.keyFilter(event)) return;
     [super sendEvent:event];
+}
+
+/// The window is always asked, whatever holds the focus, so the menu bar reaches the shelf from everywhere.
+- (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
+    return [self.contentView supplementalTargetForAction:action sender:sender] ?: [super supplementalTargetForAction:action sender:sender];
 }
 
 - (void)layoutIfNeeded {

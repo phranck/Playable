@@ -8,6 +8,7 @@
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
 #import "LWAirPlaySpeakerSearch.h"
+#import "LWConstants.h"
 
 // A filled circle symbol, like the buttons beside it.
 //
@@ -19,10 +20,6 @@ static NSString *const kLWPlayerAirPlaySymbolName = @"airplay.audio.circle.fill"
 
 /// Seconds without an answer before the popover opens with whatever is known.
 static const NSTimeInterval kSearchPatience = 2.0;
-
-/// The page in System Settings that holds the switch for Playable.
-static NSString *const kLocalNetworkSettingsAddress =
-    @"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork";
 
 @interface LWPlayerAirPlayControl () <NSPopoverDelegate>
 /// Runs from a click until the popover closes.
@@ -208,7 +205,7 @@ static NSString *const kLocalNetworkSettingsAddress =
             @strongify(self);
             // The next click searches again and finds out whether access is allowed now.
             [self.popover close];
-            [self openURL:[NSURL URLWithString:kLocalNetworkSettingsAddress]];
+            [self openURL:[NSURL URLWithString:LWLocalNetworkSettingsAddress]];
         };
 
         _popover = NSPopover.new;

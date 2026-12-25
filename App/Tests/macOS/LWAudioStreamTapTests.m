@@ -74,6 +74,10 @@
 @property (nonatomic) NSUInteger removals;
 @property (nonatomic) AVAudioFrameCount requestedFrames;
 @property (nonatomic) AVAudioFrameCount scheduledFrames;
+/// What the node calls after each buffer, in the order they were scheduled.
+@property (nonatomic, strong) NSMutableArray<dispatch_block_t> *completions;
+@property (nonatomic) NSUInteger plays;
+@property (nonatomic) NSUInteger pauses;
 @property (nonatomic, copy) AVAudioNodeTapBlock tap;
 @property (nonatomic) float outputVolume;
 @property (nonatomic) float initialVolume;
@@ -109,7 +113,10 @@
 }
 - (void)scheduleBuffer:(AVAudioPCMBuffer *)buffer completionHandler:(AVAudioNodeCompletionHandler)completion {
     self.scheduledFrames += buffer.frameLength;
+    if (completion) [self.completions addObject:[completion copy]];
 }
+- (void)play { self.plays++; }
+- (void)pause { self.pauses++; }
 - (BOOL)isPlaying { return NO; }
 - (void)stop { self.connected = NO; }
 @end
@@ -124,9 +131,23 @@
 - (void)buildPlaybackGraph {
     [self startEngine:(id)self.graph playerNode:(id)self.graph];
 }
+- (AVAudioUnitDelay *)newDelayUnit { return nil; }
 - (void)analyseWindow:(const float *)samples handler:(void (^)(NSArray<NSNumber *> *))handler {
     self.transforms++;
     [super analyseWindow:samples handler:handler];
+}
+@end
+
+/// Renders the real graph into memory. No device is opened, so nothing can be heard.
+@interface LWRenderedStream : LWAudioStream
+@property (nonatomic, strong) AVAudioEngine *rendering;
+@end
+@implementation LWRenderedStream
+- (void)buildPlaybackGraph {
+    self.rendering = AVAudioEngine.new;
+    [self.rendering enableManualRenderingMode:AVAudioEngineManualRenderingModeOffline format:self.playbackFormat
+                            maximumFrameCount:4096 error:NULL];
+    [self startEngine:self.rendering playerNode:AVAudioPlayerNode.new];
 }
 @end
 
@@ -178,6 +199,7 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     let stream = [[LWGraphStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream"]];
     stream.graph = LWOfflineGraph.new;
     stream.graph.graphLock = LWObservedLock.new;
+    stream.graph.completions = NSMutableArray.new;
     stream.tapLock = stream.graph.graphLock;
     return stream;
 }
@@ -266,6 +288,83 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     XCTAssertEqual(stream.transforms, 5U);
     XCTAssertEqual(forwarded, 5120U);
     [self waitForExpectations:@[readings] timeout:5];
+}
+
+/// Everything played whilst the connection stands is a gap, and the sound comes back once enough is there.
+- (void)testAnEmptyBufferGathersPacketsAgain {
+    let stream = [self readyStream];
+    let converter = LWPacketConverter.new;
+    converter.outcome = AVAudioConverterOutputStatus_HaveData;
+    converter.frames = 1152;
+    stream.converter = (id)converter;
+    AudioStreamBasicDescription compressed = {.mSampleRate = 44100, .mFormatID = kAudioFormatMPEGLayer3, .mChannelsPerFrame = 2, .mFramesPerPacket = 1152};
+    stream.streamFormat = [[AVAudioFormat alloc] initWithStreamDescription:&compressed];
+    [stream setValue:@(LWAudioStreamStatusBuffering) forKey:@"status"];
+    let reports = NSMutableArray.new;
+    stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) { [reports addObject:@(status)]; };
+    static const float data[2] = {0};
+    void (^settle)(void) = ^{ [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; };
+    void (^arrive)(void) = ^{
+        for (NSUInteger index = 0; index < 48; index++) [stream playPackets:data count:1 bytes:sizeof(data) descriptions:NULL];
+        settle();
+    };
+    void (^finish)(NSUInteger) = ^(NSUInteger left) {
+        while (stream.graph.completions.count > left) {
+            stream.graph.completions.firstObject();
+            [stream.graph.completions removeObjectAtIndex:0];
+        }
+        settle();
+    };
+
+    arrive();
+    finish(1);
+    XCTAssertEqualObjects(reports, @[@(LWAudioStreamStatusPlaying)]);
+    finish(0);
+    XCTAssertEqualObjects(reports.lastObject, @(LWAudioStreamStatusBuffering));
+    XCTAssertEqual(stream.graph.pauses, 1U);
+    arrive();
+    XCTAssertEqualObjects(reports.lastObject, @(LWAudioStreamStatusPlaying));
+    XCTAssertEqual(stream.graph.plays, 2U);
+
+    [stream stop];
+    settle();
+    let count = reports.count;
+    finish(0);
+    XCTAssertEqual(reports.count, count, @"a closed stream reports nothing more");
+}
+
+/// The speakers get the samples at once, and this Mac plays them later by the delay.
+- (void)testThisMacWaitsForTheSpeakers {
+    let stream = [[LWRenderedStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream"]];
+    stream.localOutputDelay = 0.5;
+    [stream adoptStreamDescription:LWTestStreamDescription()];
+    XCTAssertNil(stream.decoderError);
+    if (stream.decoderError) return;
+    let click = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:100];
+    click.frameLength = 100;
+    for (AVAudioFrameCount frame = 0; frame < 100; frame++) {
+        click.floatChannelData[0][frame] = click.floatChannelData[1][frame] = 0.5f;
+    }
+
+    // The first frame that is heard, or -1 within the first second.
+    NSInteger (^heard)(void) = ^NSInteger {
+        [stream.playerNode stop];
+        [stream.playerNode scheduleBuffer:click completionHandler:nil];
+        [stream.playerNode play];
+        let output = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:4096];
+        NSInteger first = -1;
+        for (NSInteger start = 0; start < 44100; start += output.frameLength) {
+            if ([stream.rendering renderOffline:4096 toBuffer:output error:NULL] != AVAudioEngineManualRenderingStatusSuccess) return -1;
+            for (AVAudioFrameCount frame = 0; frame < output.frameLength && first < 0; frame++) {
+                if (fabsf(output.floatChannelData[0][frame]) > 0.1f) first = start + frame;
+            }
+        }
+        return first;
+    };
+    XCTAssertEqualWithAccuracy(heard(), 22050, 200);
+    stream.localOutputDelay = 0;
+    XCTAssertEqualWithAccuracy(heard(), 0, 200);
+    [stream stop];
 }
 
 /// A retained menu row must release FFT demand while the output keeps its single tap.
