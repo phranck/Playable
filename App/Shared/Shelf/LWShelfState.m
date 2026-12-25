@@ -36,7 +36,19 @@ const NSUInteger LWShelfCapacity = 20;
 }
 
 - (BOOL)isWide:(LWShelfPodcast *)podcast {
+    if (self.suggestions) return NO;
     return LWShelfBroadcastIsAudible(podcast.broadcast) || self.ended[podcast.identifier].boolValue;
+}
+
+// MARK: - Suggestions
+
+- (void)setSuggestions:(NSArray<NSString *> *)suggestions {
+    _suggestions = [suggestions copy];
+    [self fill];
+}
+
+- (BOOL)isSuggestion:(LWShelfPodcast *)podcast {
+    return !podcast.subscribed && [self.suggestions containsObject:podcast.identifier];
 }
 
 // MARK: - Filling the shelf
@@ -63,7 +75,7 @@ const NSUInteger LWShelfCapacity = 20;
 - (NSInteger)rankOf:(LWShelfPodcast *)podcast {
     if (podcast.subscribed && podcast.broadcast != LWShelfBroadcastNone) return 0;
     if (self.ended[podcast.identifier]) return 0;
-    if (podcast.pinned) return 1;
+    if (podcast.pinned || [self isSuggestion:podcast]) return 1;
     return podcast.subscribed ? 2 : NSNotFound;
 }
 
@@ -90,9 +102,12 @@ const NSUInteger LWShelfCapacity = 20;
 
 // MARK: - Opening and closing
 
+/// What is open after everything was closed.
+- (LWShelfPage)lowestPage { return self.suggestions ? LWShelfPageToday : LWShelfPageNone; }
+
 - (void)togglePage:(LWShelfPage)page {
     let opens = page != LWShelfPageNone && page != self.openPage;
-    self.openPage = opens ? page : LWShelfPageNone;
+    self.openPage = opens ? page : self.lowestPage;
     self.openID = nil;
     if (opens) self.guestID = nil;
     [self releaseEndedBroadcasts];
@@ -102,14 +117,14 @@ const NSUInteger LWShelfCapacity = 20;
     if (!self.podcasts[identifier]) return;
 
     let opens = ![identifier isEqualToString:self.openID];
-    self.openPage = LWShelfPageNone;
+    self.openPage = opens ? LWShelfPageNone : self.lowestPage;
     self.openID = opens ? identifier : nil;
     if (opens) self.guestID = identifier;
     [self releaseEndedBroadcasts];
 }
 
 - (BOOL)closeOneLevel {
-    if (self.openPage == LWShelfPageNone && !self.openID) return NO;
+    if (self.openPage == self.lowestPage && !self.openID) return NO;
 
     [self togglePage:LWShelfPageNone];
     return YES;

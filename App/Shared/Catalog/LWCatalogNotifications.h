@@ -8,6 +8,8 @@ FOUNDATION_EXPORT NSNotificationName const LWCatalogDidRegroupNotification;
 FOUNDATION_EXPORT NSNotificationName const LWUserUpdatedNotification;
 FOUNDATION_EXPORT NSNotificationName const LWPushNotificationChannelStateUpdated;
 FOUNDATION_EXPORT NSNotificationName const LWChannelSubscriptionUpdatedNotification;
+/// Posted on the main thread after the server refused a subscription, or its end, for good. The change is taken back already.
+FOUNDATION_EXPORT NSNotificationName const LWChannelSubscriptionRefusedNotification;
 FOUNDATION_EXPORT NSNotificationName const LWChannelFollowerCountUpdatedNotification;
 FOUNDATION_EXPORT NSNotificationName const LWPushNotificationChannelListenerCountUpdated;
 FOUNDATION_EXPORT NSNotificationName const LWLogInSuccessNotification;

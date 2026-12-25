@@ -22,6 +22,15 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSString *)noteOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
 /**
+ What is known about a podcast besides its name and its text.
+
+ @param podcast The podcast.
+ @param now     The time everything is counted to.
+ @return Its broadcast or its last one, and how many follow it. Empty where nothing is known.
+ */
++ (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
+
+/**
  What VoiceOver says for a book.
 
  @param podcast The podcast.

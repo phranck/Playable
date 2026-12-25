@@ -17,6 +17,7 @@ BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast) {
     _identifier = [identifier copy];
     _name = [name copy];
     _text = @"";
+    _creator = @"";
 
     return self;
 }

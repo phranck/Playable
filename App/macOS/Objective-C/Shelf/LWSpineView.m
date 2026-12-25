@@ -11,6 +11,7 @@
 #import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSTextField+Shelf.h"
 
 const CGFloat LWSpineSheetTop = 101;
 const CGFloat LWSpineSheetMargin = 34;
@@ -23,8 +24,8 @@ static const NSTimeInterval kContentFadeIn = 0.45;
 static const NSTimeInterval kContentDelay = 0.12;
 static const NSTimeInterval kContentFadeOut = 0.3;
 static const NSTimeInterval kAppearanceTime = 0.5;
-/// The weights 650 and 750 of San Francisco.
-static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
+/// The weight 650 of San Francisco.
+static const NSFontWeight kNameWeight = 0.35;
 
 /// A flipped view that only gathers other views.
 @interface LWSpineSheet : NSView
@@ -52,7 +53,7 @@ static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
     NSArray<LWSpineButton *> *_buttons;
     LWSpineSheet *_sheet, *_content;
     NSTextField *_headline;
-    LWShelfHeading *_heading;
+    NSView *_heading;
     CGSize _paintedSize;
     CGFloat _paintedScale;
     BOOL _isOpen;
@@ -131,20 +132,14 @@ static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
     _content = [[LWSpineSheet alloc] initWithFrame:_sheet.bounds];
     _content.wantsLayer = YES;
 
-    let name = [[NSAttributedString alloc] initWithString:[LWShelfWords nameOfPage:self.page] attributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:44 weight:kHeadingWeight],
-        NSKernAttributeName: @(-1.5),
-        NSForegroundColorAttributeName: NSColor.shelfTextColor
-    }];
-    _headline = [NSTextField labelWithAttributedString:name];
-    _headline.accessibilityElement = NO;
-    [_headline sizeToFit];
-    // The label keeps 2 points beside its text, and its line is taller than the 45 of the design.
-    [_headline setFrameOrigin:NSMakePoint(LWSpineSheetMargin - 2, LWSpineSheetMargin - (NSHeight(_headline.frame) - 45) / 2)];
-    [_content addSubview:_headline];
-    _heading = [[LWShelfHeading alloc] initWithText:_headline.stringValue];
-    _heading.frame = _headline.frame;
-    [_content addSubview:_heading];
+    if ([content conformsToProtocol:@protocol(LWSpineSheetContent)]) _heading = ((id<LWSpineSheetContent>)content).heading;
+    else {
+        _headline = [NSTextField shelfHeadlineWithText:[LWShelfWords nameOfPage:self.page]];
+        [_content addSubview:_headline];
+        _heading = [[LWShelfHeading alloc] initWithText:_headline.stringValue];
+        _heading.frame = _headline.frame;
+        [_content addSubview:_heading];
+    }
     if (content) {
         content.frame = _content.bounds;
         [_content addSubview:content];

@@ -38,8 +38,8 @@ static CGFloat SheetWidth(LWShelfPage page, CGFloat windowWidth) {
 }
 
 /// Whether a spine stands there even whilst its sheet is closed.
-static BOOL IsAlwaysThere(LWShelfPage page) {
-    return page == LWShelfPageToday || page == LWShelfPageAllPodcasts || page == LWShelfPageBrowse;
+static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
+    return page == LWShelfPageToday || (page == LWShelfPageAllPodcasts && !hidesAll) || page == LWShelfPageBrowse;
 }
 
 @implementation LWShelfLayout {
@@ -55,6 +55,15 @@ static BOOL IsAlwaysThere(LWShelfPage page) {
                  playerWidth:(CGFloat)playerWidth
                         wide:(NSArray<NSNumber *> *)wide
                        scale:(CGFloat)scale {
+    return [self initWithSize:size page:page playerWidth:playerWidth wide:wide scale:scale hidesAllPodcasts:NO];
+}
+
+- (instancetype)initWithSize:(CGSize)size
+                        page:(LWShelfPage)page
+                 playerWidth:(CGFloat)playerWidth
+                        wide:(NSArray<NSNumber *> *)wide
+                       scale:(CGFloat)scale
+            hidesAllPodcasts:(BOOL)hidesAll {
     if (!(self = [super init])) return nil;
 
     _height = size.height;
@@ -66,14 +75,14 @@ static BOOL IsAlwaysThere(LWShelfPage page) {
 
     var room = size.width - railWidth - rightRailWidth - playerWidth - shares * kSmallestShare;
     for (LWShelfPage p = LWShelfPageToday; p <= LWShelfPageSearch; p++) {
-        if (p == page || IsAlwaysThere(p)) room -= LWShelfSpineWidth;
+        if (p == page || IsAlwaysThere(p, hidesAll)) room -= LWShelfSpineWidth;
     }
     let sheet = floor(MAX(0, MIN(room, SheetWidth(page, size.width))));
 
     var x = 0.0;
     for (LWShelfPage p = LWShelfPageToday; p <= LWShelfPageSearch; p++) {
         _pages[p - 1] = x;
-        if (p == page || IsAlwaysThere(p)) x += LWShelfSpineWidth;
+        if (p == page || IsAlwaysThere(p, hidesAll)) x += LWShelfSpineWidth;
         if (p == page) x += sheet;
     }
     _pages[LWShelfPageSearch] = x;

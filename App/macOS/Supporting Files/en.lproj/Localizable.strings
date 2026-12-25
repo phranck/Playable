@@ -699,6 +699,108 @@
 /* Shelf: VoiceOver label of the cross on a front */
 "Put back" = "Put back";
 
+/* Shelf: VoiceOver label of the round plus on the spine of a suggestion */
+"Subscribe to %@" = "Subscribe to %@";
+
+/* Shelf: fact about a podcast, followed by a distance such as "3 days ago" */
+"Last active %@" = "Last active %@";
+
+/* Shelf: fact about a podcast */
+"1 subscriber" = "1 subscriber";
+
+/* Shelf: fact about a podcast */
+"%@ subscribers" = "%@ subscribers";
+
+/* Shelf: a page whilst podcasts load */
+"One moment." = "One moment.";
+
+/* Shelf: a page without a connection */
+"You are offline. Loaded episodes still play." = "You are offline. Loaded episodes still play.";
+
+/* Shelf: notice after the server refused it, name of a podcast */
+"“%@” could not be subscribed to." = "“%@” could not be subscribed to.";
+
+/* Shelf: notice after the server refused it, name of a podcast */
+"“%@” could not be unsubscribed from." = "“%@” could not be unsubscribed from.";
+
+/* Shelf: button after a failure */
+"Try again" = "Try again";
+
+/* Shelf: today without the server */
+"Playable cannot tell right now whether anybody is live." = "Playable cannot tell right now whether anybody is live.";
+
+/* Shelf: a page without the server */
+"Playable cannot reach its server right now." = "Playable cannot reach its server right now.";
+
+/* Shelf: today without a broadcast */
+"Nobody is live right now." = "Nobody is live right now.";
+
+/* Shelf: section of today */
+"Live now" = "Live now";
+
+/* Shelf: title at the first start */
+"What do you enjoy?" = "What do you enjoy?";
+
+/* Shelf: first start */
+"A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name." = "A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name.";
+
+/* Shelf: button at the first start */
+"Done, %ld in the shelf" = "Done, %ld in the shelf";
+
+/* Shelf: section at the first start */
+"Or listen right away, this is live now" = "Or listen right away, this is live now";
+
+/* Shelf: first start */
+"Do you have an account already?" = "Do you have an account already?";
+
+/* Shelf: button at the first start */
+"Sign In" = "Sign In";
+
+/* Shelf: what the filters above the covers do, for VoiceOver */
+"Show" = "Show";
+
+/* Shelf: filter above the covers */
+"All" = "All";
+
+/* Shelf: title above the covers */
+"1 Podcast" = "1 Podcast";
+
+/* Shelf: title above the covers */
+"%@ Podcasts" = "%@ Podcasts";
+
+/* Shelf: all podcasts without any */
+"You have not subscribed to anything yet." = "You have not subscribed to anything yet.";
+
+/* Shelf: order of the podcasts */
+"Last active" = "Last active";
+
+/* Shelf: order of the podcasts */
+"By name" = "By name";
+
+/* Shelf: order of the podcasts */
+"Most followed" = "Most followed";
+
+/* Shelf: empty search */
+"Just start typing" = "Just start typing";
+
+/* Shelf: what the search finds */
+"Podcasts or people" = "Podcasts or people";
+
+/* Shelf: section of the search */
+"Your podcasts" = "Your podcasts";
+
+/* Shelf: section of the search */
+"People" = "People";
+
+/* Shelf: section of the search */
+"Not subscribed yet" = "Not subscribed yet";
+
+/* Shelf: button below the hits of a search */
+"Show more" = "Show more";
+
+/* Shelf: search without a hit */
+"Nothing found." = "Nothing found.";
+
 /* Shelf: VoiceOver label of the cover */
 "Open player" = "Open player";
 

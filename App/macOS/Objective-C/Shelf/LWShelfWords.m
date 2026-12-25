@@ -40,6 +40,31 @@
     return [self noteOfPodcast:podcast now:now style:NSDateComponentsFormatterUnitsStyleShort];
 }
 
++ (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
+    static NSRelativeDateTimeFormatter *distance;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        distance = NSRelativeDateTimeFormatter.new;
+        distance.dateTimeStyle = NSRelativeDateTimeFormatterStyleNamed;
+    });
+
+    let facts = [NSMutableArray<NSString *> new];
+    if (podcast.broadcast != LWShelfBroadcastNone) {
+        [facts addObject:[self noteOfPodcast:podcast now:now] ?: NSLocalizedString(@"Live", @"State of a podcast")];
+    }
+    else if (podcast.lastActivity) {
+        // A clock that is a little late must not put the last broadcast into the future.
+        let last = [podcast.lastActivity earlierDate:now];
+        [facts addObject:[NSString stringWithFormat:NSLocalizedString(@"Last active %@", @"Fact about a podcast"), [distance localizedStringForDate:last relativeToDate:now]]];
+    }
+    if (podcast.followers == 1) [facts addObject:NSLocalizedString(@"1 subscriber", @"Fact about a podcast")];
+    else if (podcast.followers > 1) {
+        let count = [NSNumberFormatter localizedStringFromNumber:@(podcast.followers) numberStyle:NSNumberFormatterDecimalStyle];
+        [facts addObject:[NSString stringWithFormat:NSLocalizedString(@"%@ subscribers", @"Fact about a podcast"), count]];
+    }
+    return [facts componentsJoinedByString:@", "];
+}
+
 + (NSString *)labelOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
     let parts = [NSMutableArray<NSString *> arrayWithObject:podcast.name];
     var note = [self noteOfPodcast:podcast now:now style:NSDateComponentsFormatterUnitsStyleFull];

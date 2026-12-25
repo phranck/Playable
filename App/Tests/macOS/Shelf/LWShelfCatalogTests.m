@@ -7,12 +7,18 @@
 
 #import <XCTest/XCTest.h>
 #import "LWPrivateInterfaces.h"
+#import "LWAccountPage.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
+#import "LWLiveCard.h"
 #import "LWPlayer.h"
 #import "LWPodcastCard.h"
 #import "LWShareLink.h"
 #import "LWShelfCatalog.h"
+#import "LWShelfHotspot.h"
+#import "LWShelfPages.h"
+#import "LWShelfPlayerFixture.h"
+#import "LWShelfPlayerView.h"
 #import "LWSettingsView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
@@ -33,9 +39,13 @@
 @interface LWShelfTestCatalog : LWChannelManager
 @property (nonatomic, copy) NSArray<LWChannel *> *live;
 @property (nonatomic, copy) NSArray<LWChannel *> *offline;
+@property (nonatomic, strong) NSError *failure;
+@property (nonatomic) NSUInteger refreshes;
 @end
 @implementation LWShelfTestCatalog
 - (NSArray<LWChannel *> *)liveChannels { return self.live; }
+- (NSError *)lastError { return self.failure; }
+- (void)refreshWithCompletion:(LWCatalogResultHandler)completion { self.refreshes++; }
 - (NSDictionary *)channelsMatchingSearchTerm:(NSString *)term favoriteIDs:(NSSet *)favoriteIDs {
     return @{@(LWChannelSectionLive): self.live ?: @[], @(LWChannelSectionOffline): self.offline ?: @[]};
 }
@@ -124,7 +134,8 @@
 - (LWChannel *)registration:(NSString *)identifier state:(NSString *)state {
     PFObject *object = [PFObject objectWithClassName:kLWChannelClassName dictionary:@{
         LWChannelFieldName: @"Evening Talk", LWChannelFieldState: state, LWChannelFieldIsEnabled: @YES,
-        LWChannelFieldDescription: @"About the evening", LWChannelFieldWebsiteUrl: @"https://example.com/talk"
+        LWChannelFieldDescription: @"About the evening", LWChannelFieldCreator: @"Nina Berg", LWChannelFieldFollowerCount: @12,
+        LWChannelFieldWebsiteUrl: @"https://example.com/talk"
     }];
     object.objectId = identifier;
     return [LWChannel channelWithObject:object];
@@ -150,6 +161,39 @@
 
 // MARK: - Podcasts
 
+- (void)testWithoutAServerNothingClaimsToBeLive {
+    [self publish:@"a" state:@"live"];
+    [self.source connectionDidChange:NO];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
+
+    self.player.currentChannel = self.catalog.live.firstObject;
+    self.player.status = LWPlayerStatusPlaying;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlaybackDidChangeNotification object:self.player];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive, @"It is heard");
+
+    self.player.status = LWPlayerStatusPaused;
+    [self failWithCode:NSURLErrorCannotConnectToHost];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastNone);
+    self.catalog.failure = nil;
+    [self.source connectionDidChange:YES];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.firstObject.broadcast, LWShelfBroadcastLive);
+}
+
+- (void)testARefusedSubscriptionIsNamed {
+    [self publish:@"a" state:@"offline"];
+    let texts = [NSMutableArray<NSString *> new];
+    self.source.didRefuse = ^(NSString *text) { [texts addObject:text]; };
+    LWChannel *channel = self.catalog.offline.firstObject;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionRefusedNotification object:channel];
+    self.users.listener.followed = @[@"a"];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelSubscriptionRefusedNotification object:channel];
+    XCTAssertEqualObjects(texts, (@[[NSString stringWithFormat:NSLocalizedString(@"“%@” could not be subscribed to.", nil), @"Evening Talk"],
+                                    [NSString stringWithFormat:NSLocalizedString(@"“%@” could not be unsubscribed from.", nil), @"Evening Talk"]]));
+}
+
 - (void)testAPodcastBringsItsTextsAndItsSubscription {
     self.users.listener.followed = @[@"a"];
     [self publish:@"a" state:@"offline"];
@@ -157,6 +201,8 @@
     XCTAssertEqualObjects(podcast.identifier, @"a");
     XCTAssertEqualObjects(podcast.name, @"Evening Talk");
     XCTAssertEqualObjects(podcast.text, @"About the evening");
+    XCTAssertEqualObjects(podcast.creator, @"Nina Berg");
+    XCTAssertEqual(podcast.followers, 12);
     XCTAssertEqualObjects(podcast.website.absoluteString, @"https://example.com/talk");
     XCTAssertTrue(podcast.isSubscribed);
     XCTAssertEqual(podcast.broadcast, LWShelfBroadcastNone);
@@ -191,6 +237,69 @@
     }
     [self settle];
     XCTAssertEqual(self.changes, 1);
+}
+
+- (void)testANewNumberOfFollowersIsTold {
+    [self publish:@"a" state:@"offline"];
+    self.changes = 0;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWChannelFollowerCountUpdatedNotification object:self.catalog.offline.firstObject];
+    [self settle];
+    XCTAssertEqual(self.changes, 1);
+}
+
+// MARK: - What is missing
+
+/// Ends a load that failed, as Parse reports it.
+- (void)failWithCode:(NSInteger)code {
+    NSError *cause = [NSError errorWithDomain:NSURLErrorDomain code:code userInfo:nil];
+    self.catalog.failure = [NSError errorWithDomain:PFParseErrorDomain code:kPFErrorConnectionFailed userInfo:@{NSUnderlyingErrorKey: cause}];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+}
+
+- (void)testTheFirstLoadIsUnderWayUntilItAnswers {
+    XCTAssertEqual(self.source.supply, LWShelfSupplyLoading);
+    [self publish:@"a" state:@"offline"];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
+}
+
+- (void)testAFailureSaysWhetherThisMacOrTheServerIsToBlame {
+    [self failWithCode:NSURLErrorNotConnectedToInternet];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyOffline);
+    [self failWithCode:NSURLErrorCannotConnectToHost];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyUnreachable);
+    self.catalog.failure = nil;
+    [self publish:@"a" state:@"offline"];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
+}
+
+- (void)testAFailedLoadIsTriedAgainByItself {
+    [self failWithCode:NSURLErrorCannotConnectToHost];
+    NSTimer *retry = [self.source valueForKey:@"retry"];
+    XCTAssertEqualWithAccuracy(retry.fireDate.timeIntervalSinceNow, 60, 2);
+    [retry fire];
+    XCTAssertEqual(self.catalog.refreshes, 1);
+
+    self.catalog.failure = nil;
+    [self publish:@"a" state:@"offline"];
+    XCTAssertNil([self.source valueForKey:@"retry"]);
+}
+
+- (void)testALostConnectionIsToldAndItsReturnLoadsAgain {
+    [self publish:@"a" state:@"offline"];
+    self.changes = 0;
+    [self.source connectionDidChange:YES];
+    [self settle];
+    XCTAssertEqual(self.changes + self.catalog.refreshes, 0, @"Nothing was missing");
+
+    [self.source connectionDidChange:NO];
+    [self settle];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyOffline);
+    XCTAssertEqual(self.changes, 1);
+    [self.source connectionDidChange:YES];
+    [self settle];
+    XCTAssertEqual(self.source.supply, LWShelfSupplyReady);
+    XCTAssertEqual(self.catalog.refreshes, 1);
 }
 
 // MARK: - Covers
@@ -324,6 +433,55 @@
     XCTAssertNil(self.source.listeningID);
 }
 
+/// The first visible view of a class below another one.
+- (__kindof NSView *)viewOfClass:(Class)type in:(NSView *)root {
+    for (NSView *view in root.subviews) {
+        if (view.isHidden) continue;
+        NSView *found = [view isKindOfClass:type] ? view : [self viewOfClass:type in:view];
+        if (found) return found;
+    }
+    return nil;
+}
+
+- (void)testACardOfTodayPlaysThroughThePlayerOfTheShelf {
+    LWQuietPlayer *transport = LWQuietPlayer.new;
+    self.player = (LWShelfTestPlayer *)transport;
+    self.source = [self newSource];
+    LWShelfView *shelf = [[LWShelfView alloc] initWithSource:self.source];
+    shelf.prefersNoMotion = YES;
+    [LWShelfPages fillShelf:shelf source:self.source];
+    LWShelfWindow *window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:NSUUID.UUID.UUIDString];
+    NSMenu *menu = NSApp.mainMenu;
+    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
+    [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
+    NSApp.mainMenu = menu;
+    [self.source watchConnection];
+    [self publish:@"a" state:@"live"];
+    self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
+    if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
+    [self settle];
+    XCTAssertNil([self viewOfClass:LWShelfPlayerView.class in:shelf]);
+
+    LWLiveCard *card = [self viewOfClass:LWLiveCard.class in:shelf];
+    [card.hotspot accessibilityPerformPress];
+    [self settle];
+    XCTAssertEqual(transport.streams.count, 1U);
+    LWShelfPlayerView *player = [self viewOfClass:LWShelfPlayerView.class in:shelf];
+    XCTAssertEqual(NSWidth(player.frame), 104);
+    XCTAssertTrue(card.isListening);
+
+    [transport.lastStream arrive];
+    [card.hotspot accessibilityPerformPress];
+    [self settle];
+    XCTAssertEqual(transport.status, LWPlayerStatusPaused);
+    XCTAssertFalse(card.isListening);
+    XCTAssertEqual(NSWidth(player.frame), 104, @"A pause keeps the player");
+    [player togglePlayerSound:nil];
+    [self settle];
+    XCTAssertTrue(card.isListening, @"The card follows the player");
+    [window close];
+}
+
 - (void)testAPodcastIsSharedWithItsLink {
     [self publish:@"a" state:@"offline"];
     XCTAssertEqualObjects([self.source shareLinkOfPodcast:@"a"], [LWShareLink urlForChannel:self.catalog.offline.firstObject]);
@@ -353,6 +511,20 @@
     LWShelfView *shelf = (LWShelfView *)window.contentView;
     [shelf togglePage:LWShelfPageSettings];
     XCTAssertTrue([self view:shelf contains:LWSettingsView.class]);
+}
+
+- (void)testSigningInOpensTheAccount {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
+    NSMutableDictionary *changed = [NSMutableDictionary dictionaryWithDictionary:arguments];
+    changed[@"LWShelfInterface"] = @"YES";
+    [defaults setVolatileDomain:changed forName:NSArgumentDomain];
+    [self addTeardownBlock:^{ [defaults setVolatileDomain:arguments forName:NSArgumentDomain]; }];
+
+    LWShelfView *shelf = (LWShelfView *)[LWApplicationDelegate.new newMainWindow].contentView;
+    shelf.willSignIn();
+    [shelf togglePage:LWShelfPageSettings];
+    XCTAssertTrue([self view:shelf contains:LWAccountPage.class]);
 }
 
 @end

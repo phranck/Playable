@@ -8,6 +8,8 @@
 #import "LWShelfExample.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
+#import "LWShelfPages.h"
+#import "LWShelfSheetView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 
@@ -24,7 +26,17 @@ NS_ASSUME_NONNULL_BEGIN
  @param isDark Whether the appearance is dark.
  @return The stage with everything painted.
  */
-- (instancetype)initWithSize:(CGSize)size subscriptions:(NSUInteger)count dark:(BOOL)isDark NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithSize:(CGSize)size subscriptions:(NSUInteger)count dark:(BOOL)isDark;
+
+/**
+ Opens the window with podcasts of one's own choice and with all pages.
+
+ @param size    The size of the window in points.
+ @param example The podcasts.
+ @param isDark  Whether the appearance is dark.
+ @return The stage with everything painted.
+ */
+- (instancetype)initWithSize:(CGSize)size example:(LWShelfExample *)example dark:(BOOL)isDark NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 @property (nonatomic, readonly) LWShelfExample *example;
@@ -33,6 +45,20 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Whether the window pretends that somebody looks at it, which lets its bars move. `YES` at first.
 @property (nonatomic, getter=isWatched) BOOL watched;
+
+/// What stands in the open sheet, or `nil`.
+@property (nonatomic, readonly, nullable) __kindof LWShelfSheetView *sheet;
+
+/**
+ Every visible view of a class below another one, from top to bottom and from left to right.
+
+ @param viewClass The class.
+ @param view      Where to look.
+ */
+- (NSArray<__kindof NSView *> *)viewsOfClass:(Class)viewClass in:(NSView *)view;
+
+/// Presses a key as the keyboard does. The window answers it although it is not key.
+- (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers;
 
 /// The spine of a podcast, or `nil` where none is on screen.
 - (nullable LWBookSpineView *)spineOf:(NSString *)identifier;

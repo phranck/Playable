@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (LWSettingsView *)makeView;
 
+/// Lets the next view open with the account.
+- (void)chooseAccount;
+
 @end
 
 NS_ASSUME_NONNULL_END

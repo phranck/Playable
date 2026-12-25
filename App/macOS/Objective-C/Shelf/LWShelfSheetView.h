@@ -1,0 +1,92 @@
+//
+//  LWShelfSheetView.h
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import "LWShelfScrollView.h"
+#import "LWShelfView.h"
+#import "LWSpineView.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// How far below the title of a section its contents begin, and how far above it the previous ones end, in points.
+FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
+
+/**
+ What stands in an open sheet that shows podcasts.
+
+ It has a title, a sentence for whatever is missing, and it follows the source. A subclass fills in the rest by
+ `-refresh` and `-place`.
+ */
+@interface LWShelfSheetView : NSView <LWSpineSheetContent>
+
+/**
+ An empty sheet. A subclass calls `-refresh` at the end of its own initializer.
+
+ @param shelf  Opens books and other pages. The sheet does not keep it.
+ @param source Delivers the podcasts and carries out what the listener asks for.
+ @return The sheet without a size.
+ */
+- (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+
+@property (nonatomic, weak, readonly, nullable) LWShelfView *shelf;
+@property (nonatomic, readonly) id<LWShelfSource> source;
+
+/// The large text at the top, which VoiceOver reads first.
+@property (nonatomic, copy) NSString *title;
+
+/// Whether nothing may move by itself or grow.
+@property (nonatomic, readonly) BOOL prefersNoMotion;
+
+/// Whether somebody looks at the window and works with the app. Otherwise nothing has to be kept up to date.
+@property (nonatomic, readonly, getter=isWatched) BOOL watched;
+
+/// Whether somebody looks at the window and motion is welcome.
+@property (nonatomic, readonly, getter=isAwake) BOOL awake;
+
+/// Shows what the source knows now. Called after every change of the source and of the window.
+- (void)refresh;
+
+/// Gives everything its place. Called for every new size, and by a subclass after its contents changed.
+- (void)place;
+
+/// Whether the server cannot be asked right now.
+@property (nonatomic, readonly, getter=isCutOff) BOOL cutOff;
+
+/**
+ What the listener has to know about the source.
+
+ @param unreachable The sentence for a server that does not answer.
+ @return One sentence, or `nil` where everything is there and during the first moments of loading.
+ */
+- (nullable NSString *)supplyTextWhenUnreachable:(NSString *)unreachable;
+
+/**
+ Shows one sentence, with a button for another try where the source has failed.
+
+ @param text The sentence, or `nil` to take it away.
+ @param top  Where it begins.
+ @param view Where it stands: the sheet or the document of a scroll view.
+ @return The lower edge, or `top` without a sentence.
+ */
+- (CGFloat)showNotice:(nullable NSString *)text top:(CGFloat)top in:(NSView *)view;
+
+/**
+ Moves the keyboard focus to the next podcast in the direction of an arrow key.
+
+ @param event The key press.
+ @return `NO` for another key and where no podcast follows.
+ */
+- (BOOL)moveFocusWithEvent:(NSEvent *)event;
+
+/// Opens the book of a podcast.
+- (void)openBook:(NSString *)identifier;
+
+@end
+
+/// The sheet a view stands in, or `nil`.
+FOUNDATION_EXPORT LWShelfSheetView *_Nullable LWShelfSheetOf(NSView *view);
+
+NS_ASSUME_NONNULL_END
