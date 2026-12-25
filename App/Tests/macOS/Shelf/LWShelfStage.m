@@ -25,7 +25,8 @@
 - (BOOL)isSeen { return self.pretendsToBeWatched; }
 - (BOOL)canBecomeKeyWindow { return self.pretendsToWaitBehind; }
 - (void)makeKeyWindow { if (!self.pretendsToWaitBehind) [super makeKeyWindow]; }
-- (void)makeKeyAndOrderFront:(id)sender { if (!self.pretendsToWaitBehind) [super makeKeyAndOrderFront:sender]; }
+/// Shown behind all others, because a window that comes to the front ends any drag at this Mac.
+- (void)makeKeyAndOrderFront:(id)sender { if (!self.pretendsToWaitBehind) [self orderBack:sender]; }
 - (NSWindowStyleMask)styleMask { return super.styleMask | (self.pretendsToFillTheScreen ? NSWindowStyleMaskFullScreen : 0); }
 
 - (void)announce:(NSString *)text {
