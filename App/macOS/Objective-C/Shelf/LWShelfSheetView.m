@@ -181,6 +181,10 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     let isArrow = key == NSUpArrowFunctionKey || key == NSDownArrowFunctionKey || key == NSLeftArrowFunctionKey || key == NSRightArrowFunctionKey;
     if (!isArrow || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl)) return NO;
 
+    return [self moveFocusWithArrow:key];
+}
+
+- (BOOL)moveFocusWithArrow:(unichar)key {
     let owner = self.window.firstResponder;
     NSView *start = [owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:self] ? (NSView *)owner : self.heading;
     var next = [self cellFrom:start key:key];

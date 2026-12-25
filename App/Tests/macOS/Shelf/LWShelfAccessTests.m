@@ -266,6 +266,17 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, tile.podcast.identifier);
 }
 
+/// The editor of the field asks with the command, whatever event the app is at.
+- (void)testTheArrowDownLeadsFromTheSearchToTheFirstHit {
+    [self open:LWShelfPageSearch];
+    [self.stage press:@"a" modifiers:0];
+    [self.stage wait:0.2];
+    LWSearchSheet *sheet = (LWSearchSheet *)self.stage.sheet;
+    XCTAssertEqual(self.owner, sheet.field);
+    [self.stage.window.firstResponder doCommandBySelector:@selector(moveDown:)];
+    XCTAssertEqual(self.owner, [self.stage viewsOfClass:LWShelfHotspot.class in:sheet].firstObject);
+}
+
 - (void)testTheArrowUpLeadsBackIntoTheSearch {
     [self open:LWShelfPageSearch];
     [self.stage press:@"a" modifiers:0];

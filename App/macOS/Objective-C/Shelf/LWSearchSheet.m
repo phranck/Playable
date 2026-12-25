@@ -338,9 +338,9 @@ static const CGFloat kFirstTop = 4;
 // MARK: - Keyboard
 
 /// Above the first hit lies the field.
-- (BOOL)moveFocusWithEvent:(NSEvent *)event {
-    if ([super moveFocusWithEvent:event]) return YES;
-    if (![event.charactersIgnoringModifiers isEqualToString:[NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey]]) return NO;
+- (BOOL)moveFocusWithArrow:(unichar)key {
+    if ([super moveFocusWithArrow:key]) return YES;
+    if (key != NSUpArrowFunctionKey) return NO;
 
     [self focusField];
     return YES;
@@ -357,7 +357,7 @@ static const CGFloat kFirstTop = 4;
         [self.shelf close];
         return YES;
     }
-    if (command == @selector(moveDown:)) return [self moveFocusWithEvent:NSApp.currentEvent];
+    if (command == @selector(moveDown:)) return [self moveFocusWithArrow:NSDownArrowFunctionKey];
     return NO;
 }
 
