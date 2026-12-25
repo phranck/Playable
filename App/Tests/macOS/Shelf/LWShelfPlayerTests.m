@@ -350,4 +350,128 @@
     XCTAssertNil(player);
 }
 
+// MARK: - Episodes
+
+- (LWEpisode *)hear:(int64_t)number {
+    let library = LWQuietLibrary.new;
+    library.podcast = LWLibraryPodcast.new;
+    library.podcast.name = @"The Podcast";
+    library.chapters = LWQuietChapters(@[@0, @100, @500]);
+    self.transport.library = library;
+    let episode = LWQuietEpisode(number);
+    [self.transport playEpisode:episode];
+    return episode;
+}
+
+- (void)testAnEpisodeShowsItsPlaceItsChapterAndItsPodcast {
+    let episode = [self hear:1];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
+    XCTAssertEqual(self.player.episode, episode);
+    XCTAssertEqualObjects(self.player.name, @"The Podcast");
+    [self.transport.lastEpisodeStream arrive];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+    [self pass:60];
+    XCTAssertEqual(self.player.heardTime, 0, @"the stream knows the place, not the clock");
+    XCTAssertEqual(self.player.chapterIndex, 0);
+    self.transport.lastEpisodeStream.place = 499.8;
+    XCTAssertEqual(self.player.heardTime, 499.8);
+    XCTAssertEqual(self.player.chapterIndex, 2);
+    XCTAssertEqual(self.player.length, 1000);
+    XCTAssertEqual(self.player.listenerCount, 0);
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:nil];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+}
+
+- (void)testAnEpisodeSkipsAndABroadcastDoesNot {
+    [self hear:1];
+    [self.transport.lastEpisodeStream arrive];
+    [self.player jumpTo:300];
+    [self.player skipBack];
+    XCTAssertEqual(self.player.heardTime, 285);
+    [self.player skipAhead];
+    XCTAssertEqual(self.player.heardTime, 315);
+
+    [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    [self.player skipAhead];
+    XCTAssertEqual(self.player.heardTime, 0);
+    XCTAssertNil(self.player.episode);
+    XCTAssertEqual(self.player.chapters.count, 0);
+}
+
+- (void)testAPausedEpisodeGoesOnWithTheButton {
+    [self hear:1];
+    [self.transport.lastEpisodeStream arrive];
+    self.transport.lastEpisodeStream.place = 40;
+    [self.player toggleSound];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    [self.player toggleSound];
+    [self.transport.lastEpisodeStream arrive];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+    XCTAssertEqual(self.transport.episodeStreams, 1);
+}
+
+- (void)testABrokenEpisodeTriesAgainAndGivesUp {
+    [self hear:1];
+    [self.transport.lastEpisodeStream arrive];
+    self.transport.lastEpisodeStream.place = 40;
+    [self.transport.lastEpisodeStream breakOff];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundReconnecting);
+    XCTAssertTrue(self.transport.triesAgain);
+    [self pass:1];
+    XCTAssertEqual(self.transport.episodeStreams, 2);
+    XCTAssertEqual(self.player.heardTime, 40);
+    // An attempt that hangs is replaced by a new one.
+    [self pass:15];
+    XCTAssertEqual(self.transport.episodeStreams, 3);
+    [self pass:120];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundMissing);
+    XCTAssertEqual(self.transport.status, LWPlayerStatusPaused);
+    XCTAssertEqual(self.player.heardTime, 40);
+    [self.player toggleSound];
+    [self.transport.lastEpisodeStream arrive];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+}
+
+- (void)testAnEpisodeThatRunsDryAfterAJumpIsNotLost {
+    [self hear:1];
+    [self.transport.lastEpisodeStream arrive];
+    self.transport.lastEpisodeStream.statusHandler(LWAudioStreamStatusBuffering, nil);
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundConnecting);
+    [self.transport.lastEpisodeStream arrive];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+}
+
+- (void)testTheChosenTimePausesAnEpisode {
+    let episode = [self hear:1];
+    [self.transport.lastEpisodeStream arrive];
+    self.transport.lastEpisodeStream.place = 200;
+    [self.player stopAfter:900];
+    [self pass:890];
+    XCTAssertLessThan(self.transport.loudness, 1);
+    [self pass:10];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    XCTAssertEqual(episode.position, 200);
+    XCTAssertEqual(self.transport.loudness, 1);
+}
+
+- (void)testThePageWithTheChaptersNeedsSomeAndClosesWithTheirEpisode {
+    [self listenTo:@"a"];
+    [self.player togglePage:LWShelfPlayerPageChapters];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
+
+    [self hear:1];
+    [self.player togglePage:LWShelfPlayerPageChapters];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormPage);
+    [self.player togglePage:LWShelfPlayerPageSound];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormPage);
+    XCTAssertEqual(self.player.state.page, LWShelfPlayerPageSound);
+    [self.player togglePage:LWShelfPlayerPageChapters];
+    [self hear:2];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+    [self.player togglePage:LWShelfPlayerPageChapters];
+    [self.player togglePage:LWShelfPlayerPageChapters];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+}
+
 @end

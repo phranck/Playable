@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfPlayerState.h"
+#import "Macros.h"
 
 static const CGFloat kWidths[] = {0, 104, 520, 1060};
 
@@ -19,7 +20,9 @@ static const NSTimeInterval kFading = 20;
 
 @interface LWShelfPlayerState ()
 @property (nonatomic, copy, nullable) NSString *podcastID;
+@property (nonatomic) int64_t episode;
 @property (nonatomic) LWShelfPlayerForm form;
+@property (nonatomic) LWShelfPlayerPage page;
 @property (nonatomic) LWShelfPlayerSound sound;
 @property (nonatomic) NSTimeInterval stopDelay;
 @property (nonatomic) BOOL onAir;
@@ -66,9 +69,11 @@ static const NSTimeInterval kFading = 20;
     self.form = self.form == LWShelfPlayerFormSmall ? LWShelfPlayerFormLarge : LWShelfPlayerFormSmall;
 }
 
-- (void)toggleSoundPage {
+- (void)togglePage:(LWShelfPlayerPage)page {
     if (self.form == LWShelfPlayerFormHidden) return;
-    self.form = self.form == LWShelfPlayerFormSoundPage ? LWShelfPlayerFormLarge : LWShelfPlayerFormSoundPage;
+    let isOpen = self.form == LWShelfPlayerFormPage && self.page == page;
+    self.form = isOpen ? LWShelfPlayerFormLarge : LWShelfPlayerFormPage;
+    self.page = page;
 }
 
 - (BOOL)closeOneLevel {
@@ -79,11 +84,15 @@ static const NSTimeInterval kFading = 20;
 
 // MARK: - The sound
 
-- (void)listenTo:(NSString *)podcastID at:(NSTimeInterval)now {
-    if ([podcastID isEqualToString:self.podcastID]) self.heard = [self heardTimeAt:now];
-    else self.heard = 0;
+- (void)listenTo:(NSString *)podcastID at:(NSTimeInterval)now { [self listenTo:podcastID episode:0 at:now]; }
+
+- (void)listenTo:(NSString *)podcastID episode:(int64_t)episode at:(NSTimeInterval)now {
+    let isSame = [podcastID isEqualToString:self.podcastID] && episode == self.episode;
+    self.heard = isSame ? [self heardTimeAt:now] : 0;
+    if (!isSame && self.form == LWShelfPlayerFormPage && self.page == LWShelfPlayerPageChapters) self.form = LWShelfPlayerFormLarge;
 
     self.podcastID = podcastID;
+    self.episode = episode;
     self.onAir = YES;
     self.sound = LWShelfPlayerSoundConnecting;
     self.waitingSince = now;
@@ -130,6 +139,7 @@ static const NSTimeInterval kFading = 20;
 
 - (void)stop {
     self.podcastID = nil;
+    self.episode = 0;
     self.sound = LWShelfPlayerSoundNone;
     self.form = LWShelfPlayerFormHidden;
     self.heard = 0;

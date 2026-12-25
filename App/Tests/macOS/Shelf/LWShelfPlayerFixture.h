@@ -11,6 +11,7 @@
 #import "LWAirPlayReceiver.h"
 #import "LWChannel.h"
 #import "LWEpisode.h"
+#import "LWLibraryPodcast.h"
 #import "LWPodcastLibrary.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWPlayer.h"
@@ -47,6 +48,10 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWQuietLibrary : LWPodcastLibrary
 /// Every position that was noted, the latest last.
 @property (nonatomic, readonly) NSMutableArray<NSNumber *> *noted;
+/// The only podcast it knows, whatever is asked for, or `nil`.
+@property (nonatomic, strong, nullable) LWLibraryPodcast *podcast;
+/// The chapters of every episode, delivered at once.
+@property (nonatomic, copy, nullable) NSArray<LWEpisodeChapter *> *chapters;
 - (instancetype)init;
 @end
 
@@ -88,6 +93,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// A live podcast without a backend object.
 FOUNDATION_EXPORT LWChannel *LWQuietPodcast(NSString *identifier);
+
+/// Chapters that begin at these seconds and are named "Chapter 1" and so on.
+FOUNDATION_EXPORT NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts);
 
 /// An episode of 1,000 seconds.
 FOUNDATION_EXPORT LWEpisode *LWQuietEpisode(int64_t number);

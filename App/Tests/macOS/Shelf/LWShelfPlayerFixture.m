@@ -71,6 +71,8 @@
     _noted = NSMutableArray.new;
     return self;
 }
+- (LWLibraryPodcast *)podcastWithID:(NSString *)identifier { return self.podcast; }
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *))completion { completion(self.chapters ?: @[]); }
 - (void)notePosition:(NSTimeInterval)position length:(NSTimeInterval)length ofEpisode:(LWEpisode *)episode {
     [self.noted addObject:@(position)];
     [episode takePosition:position length:length];
@@ -183,6 +185,15 @@ LWChannel *LWQuietPodcast(NSString *identifier) {
     let channel = LWQuietChannel.new;
     channel.identifier = identifier;
     return channel;
+}
+
+NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts) {
+    let chapters = [NSMutableArray<LWEpisodeChapter *> new];
+    for (NSNumber *start in starts) {
+        let title = [NSString stringWithFormat:@"Chapter %lu", chapters.count + 1];
+        [chapters addObject:[[LWEpisodeChapter alloc] initWithStart:start.doubleValue title:title address:nil]];
+    }
+    return chapters;
 }
 
 LWEpisode *LWQuietEpisode(int64_t number) {

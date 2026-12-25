@@ -203,7 +203,7 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
     @weakify(self);
     _soundButton = [[LWPillButton alloc] initWithTitle:LWShelfPlayerWords.soundPage height:LWPillHeightLarge];
-    _soundButton.action = ^{ @strongify(self); [self.player toggleSoundPage]; };
+    _soundButton.action = ^{ @strongify(self); [self.player togglePage:LWShelfPlayerPageSound]; };
     [self addSubview:_soundButton];
     _stopButton = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Stop", @"") height:LWPillHeightLarge];
     _stopButton.action = ^{ @strongify(self); [self.player stop]; };
@@ -220,7 +220,7 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
 /// The open page is filled, all others are pale.
 - (void)colorPages {
-    let isOpen = self.player.state.form == LWShelfPlayerFormSoundPage;
+    let isOpen = self.player.state.form == LWShelfPlayerFormPage;
     let pale = [self.ink colorWithAlphaComponent:kFaint];
     _soundButton.fillColor = isOpen ? self.ink : pale;
     _soundButton.letteringColor = isOpen ? self.ground : self.ink;

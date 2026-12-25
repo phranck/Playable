@@ -8,12 +8,19 @@
 #import "LWChannel+PodcastText.h"
 #import "LWCatalogNotifications.h"
 #import "LWChannelManager.h"
+#import "LWEpisode.h"
 #import "LWImageCache.h"
+#import "LWLibraryPodcast.h"
 #import "LWPlayer.h"
+#import "LWPodcastLibrary.h"
 #import "Macros.h"
 
 /// The time between two steps of a fade, in which something is due all the time.
 static const NSTimeInterval kFadeStep = 0.25;
+
+@interface LWShelfPlayer ()
+@property (nonatomic, copy, readwrite) NSArray<LWEpisodeChapter *> *chapters;
+@end
 
 @implementation LWShelfPlayer {
     LWPlayer *_player;
@@ -21,6 +28,8 @@ static const NSTimeInterval kFadeStep = 0.25;
     NSTimer *_timer;
     /// Tells a new failure from another message about the same one.
     LWPlayerStatus _seen;
+    /// The episode `chapters` belongs to.
+    int64_t _chapteredEpisode;
 }
 
 - (instancetype)initWithPlayer:(LWPlayer *)player clock:(NSTimeInterval (^)(void))clock {
@@ -29,6 +38,7 @@ static const NSTimeInterval kFadeStep = 0.25;
     _player = player;
     _clock = [clock copy];
     _state = LWShelfPlayerState.new;
+    _chapters = @[];
     _seen = LWPlayerStatusUndefined;
 
     let center = NSNotificationCenter.defaultCenter;
@@ -57,28 +67,49 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)follow {
     let podcast = _player.currentPodcast;
+    let episode = _player.currentEpisode;
     if (podcast) {
-        [self followStatus:_player.status of:podcast];
+        // The leading registration may change whilst the podcast stays the same.
+        let isNew = _state.episode || !_state.podcastID || ![podcast memberWithId:_state.podcastID];
+        [self followStatus:_player.status of:podcast.channelId episode:0 isNew:isNew];
         [_state setOnAir:podcast.isLive];
     }
+    else if (episode) [self followStatus:_player.status of:episode.podcastID episode:episode.number isNew:episode.number != _state.episode];
     else if (_state.podcastID) [_state stop];
 
+    if (_state.episode != _chapteredEpisode) [self loadChapters];
     _seen = _player.status;
     [self carryOut];
 }
 
-- (void)followStatus:(LWPlayerStatus)status of:(LWChannel *)podcast {
+- (void)loadChapters {
+    let number = _state.episode;
+    _chapteredEpisode = number;
+    _chapters = @[];
+    if (!number) return;
+
+    @weakify(self);
+    [_player.library loadChaptersOfEpisode:number completion:^(NSArray<LWEpisodeChapter *> *chapters) {
+        @strongify(self);
+        if (!self || self->_chapteredEpisode != number || !chapters.count) return;
+        self->_chapters = [chapters copy];
+        if (self.didChange) self.didChange();
+    }];
+}
+
+- (void)followStatus:(LWPlayerStatus)status of:(NSString *)podcastID episode:(int64_t)episode isNew:(BOOL)isNew {
     let now = _clock();
-    // The leading registration may change whilst the podcast stays the same.
-    let isNew = !_state.podcastID || ![podcast memberWithId:_state.podcastID];
-    if (isNew) [_state listenTo:podcast.channelId at:now];
+    if (isNew) [_state listenTo:podcastID episode:episode at:now];
 
     let sound = _state.sound;
     let hasGivenUp = sound == LWShelfPlayerSoundMissing || sound == LWShelfPlayerSoundEnded;
     switch (status) {
         case LWPlayerStatusWaiting:
-            if (sound == LWShelfPlayerSoundPlaying) [_state soundWasLostAt:now];
-            else if ((hasGivenUp || sound == LWShelfPlayerSoundPaused) && _seen != status) [_state listenTo:podcast.channelId at:now];
+            // An episode runs dry for a moment after every jump, which is no lost connection.
+            if (sound == LWShelfPlayerSoundPlaying && !episode) [_state soundWasLostAt:now];
+            else if ((sound == LWShelfPlayerSoundPlaying || hasGivenUp || sound == LWShelfPlayerSoundPaused) && _seen != status) {
+                [_state listenTo:podcastID episode:episode at:now];
+            }
             break;
         case LWPlayerStatusPlaying:
             [_state soundArrivedAt:now];
@@ -109,7 +140,7 @@ static const NSTimeInterval kFadeStep = 0.25;
     }
 
     let hasGivenUp = _state.sound == LWShelfPlayerSoundMissing || _state.sound == LWShelfPlayerSoundEnded;
-    if (hasGivenUp && _player.currentChannel && _player.status != LWPlayerStatusPaused) {
+    if (hasGivenUp && (_player.currentChannel || _player.currentEpisode) && _player.status != LWPlayerStatusPaused) {
         // Nobody waits for this connection any more.
         [_player pause];
         return;
@@ -137,13 +168,26 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)connectAgain {
     // A request for the podcast would pause an attempt that still waits.
-    if (_player.status == LWPlayerStatusWaiting) [_player play];
+    if (_player.currentEpisode) [_player resumeEpisode];
+    else if (_player.status == LWPlayerStatusWaiting) [_player play];
     else if (_player.currentPodcast) [_player setupPlayerWithChannel:_player.currentPodcast];
 }
 
 // MARK: - What it shows
 
-- (NSString *)name { return _state.podcastID ? _player.currentPodcast.podcastTitle : nil; }
+- (NSString *)name { return self.episode ? _player.currentEpisodePodcast.name : _state.podcastID ? _player.currentPodcast.podcastTitle : nil; }
+
+- (LWEpisode *)episode { return _state.episode ? _player.currentEpisode : nil; }
+
+- (NSTimeInterval)length { return _player.length; }
+
+- (NSUInteger)chapterIndex {
+    let position = self.heardTime;
+    var index = (NSUInteger)NSNotFound;
+    // A jump to the start of a chapter may land just before it.
+    for (NSUInteger i = 0; i < self.chapters.count && self.chapters[i].start <= position + 0.5; i++) index = i;
+    return index;
+}
 
 - (BOOL)offersPause {
     switch (_state.sound) {
@@ -154,20 +198,25 @@ static const NSTimeInterval kFadeStep = 0.25;
     }
 }
 
-- (NSTimeInterval)heardTime { return [_state heardTimeAt:_clock()]; }
+- (NSTimeInterval)heardTime { return _state.episode ? _player.position : [_state heardTimeAt:_clock()]; }
 
 - (BOOL)showsLoading { return [_state showsLoadingAt:_clock()]; }
 
 - (NSInteger)listenerCount { return _state.podcastID ? _player.currentChannel.listenerCount : 0; }
 
 - (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
-    let podcast = _player.currentPodcast;
-    if (!podcast) return;
-
     void (^deliver)(NSImage *) = ^(NSImage *image) {
         id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
         if (cover) completion(cover);
     };
+    if (_player.currentEpisode) {
+        let address = _player.currentEpisodePodcast.cover;
+        if (address) [LWImageCache.sharedInstance loadFeedCover:address drawnAt:edge completion:deliver];
+        return;
+    }
+    let podcast = _player.currentPodcast;
+    if (!podcast) return;
+
     let placeholder = NSImage.new;
     [NSImage loadCoverOfChannel:podcast drawnAt:edge placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
         if (known != placeholder) deliver(known);
@@ -182,10 +231,17 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)toggleSound {
     if (self.offersPause) [_player pause];
+    else if (_player.currentEpisode) [_player resumeEpisode];
     else if (_state.canPlay && _player.currentPodcast) [_player setupPlayerWithChannel:_player.currentPodcast];
 }
 
 - (void)stop { [_player stop]; }
+
+- (void)jumpTo:(NSTimeInterval)position { [_player jumpTo:position]; }
+
+- (void)skipBack { [self jumpTo:self.heardTime - LWSkipBackTime]; }
+
+- (void)skipAhead { [self jumpTo:self.heardTime + LWSkipAheadTime]; }
 
 - (void)stopAfter:(NSTimeInterval)delay {
     [_state stopAfter:delay from:_clock()];
@@ -197,8 +253,9 @@ static const NSTimeInterval kFadeStep = 0.25;
     [self carryOut];
 }
 
-- (void)toggleSoundPage {
-    [_state toggleSoundPage];
+- (void)togglePage:(LWShelfPlayerPage)page {
+    if (page == LWShelfPlayerPageChapters && !self.chapters.count) return;
+    [_state togglePage:page];
     [self carryOut];
 }
 

@@ -155,7 +155,7 @@ static uint32_t ValueOf(NSColor *color) {
 - (NSView *)hitTest:(NSPoint)point {
     let hit = [super hitTest:point];
     let isSmall = self.shownForm == LWShelfPlayerFormSmall;
-    let isGone = [hit isDescendantOf:isSmall ? self.large : self.small] || (self.shownForm != LWShelfPlayerFormSoundPage && [hit isDescendantOf:self.page]);
+    let isGone = [hit isDescendantOf:isSmall ? self.large : self.small] || (self.shownForm != LWShelfPlayerFormPage && [hit isDescendantOf:self.page]);
     return isGone ? self : hit;
 }
 
@@ -169,7 +169,7 @@ static uint32_t ValueOf(NSColor *color) {
         case LWShelfPlayerFormHidden: return 0;
         case LWShelfPlayerFormSmall: return LWShelfPlayerWidth;
         case LWShelfPlayerFormLarge: return kLargeWidth;
-        case LWShelfPlayerFormSoundPage:
+        case LWShelfPlayerFormPage:
             return self.isNarrow ? kPageWidth : kLargeWidth + kPageWidth;
     }
 }
@@ -203,7 +203,7 @@ static uint32_t ValueOf(NSColor *color) {
     }
     [self.small refresh];
     [self.large refresh];
-    if (state.form == LWShelfPlayerFormSoundPage) [self.page refresh];
+    if (state.form == LWShelfPlayerFormPage) [self.page refresh];
     if ([self widthOfForm:state.form] != self.askedWidth) [self askForWidth];
     [self watchedDidChange];
 }
@@ -313,14 +313,14 @@ static uint32_t ValueOf(NSColor *color) {
     let form = self.shownForm;
     if (size.height <= 0 || form == LWShelfPlayerFormHidden) return;
 
-    let isBeside = form != LWShelfPlayerFormSoundPage || !self.isNarrow;
+    let isBeside = form != LWShelfPlayerFormPage || !self.isNarrow;
     let large = isBeside ? kLargeWidth : kPageWidth;
     if (form != LWShelfPlayerFormSmall) {
         self.large.givesCoverPlaceAway = !isBeside;
         self.large.frame = NSMakeRect(0, 0, large, size.height);
     }
     self.small.frame = NSMakeRect(0, 0, LWShelfPlayerWidth, size.height);
-    if (form == LWShelfPlayerFormSoundPage) {
+    if (form == LWShelfPlayerFormPage) {
         self.page.frame = isBeside ? NSMakeRect(kLargeWidth, 0, size.width - kLargeWidth, size.height)
                                    : NSMakeRect(0, 0, kPageWidth, self.large.controlsTop);
     }
@@ -368,7 +368,7 @@ static uint32_t ValueOf(NSColor *color) {
     let radius = seen.cornerRadius;
     let edge = _coverEdge;
 
-    let isSmall = form == LWShelfPlayerFormSmall, hasPage = form == LWShelfPlayerFormSoundPage;
+    let isSmall = form == LWShelfPlayerFormSmall, hasPage = form == LWShelfPlayerFormPage;
     let covers = hasPage && self.isNarrow;
     self.small.hidden = self.large.hidden = NO;
     if (hasPage) {
@@ -422,7 +422,7 @@ static uint32_t ValueOf(NSColor *color) {
 
     let owner = [self.window.firstResponder isKindOfClass:NSView.class] ? (NSView *)self.window.firstResponder : nil;
     NSView *next = nil;
-    if (form == LWShelfPlayerFormSoundPage) next = self.page.heading;
+    if (form == LWShelfPlayerFormPage) next = self.page.heading;
     else if ([owner isDescendantOf:self.page]) next = form == LWShelfPlayerFormSmall ? self.small.cover : self.large.soundButton;
     else if (form == LWShelfPlayerFormSmall && [owner isDescendantOf:self.large]) next = self.small.cover;
     else if (form == LWShelfPlayerFormLarge && [owner isDescendantOf:self.small]) next = self.large.cover;
@@ -506,7 +506,7 @@ static uint32_t ValueOf(NSColor *color) {
         self.clock = nil;
     }
 
-    let searches = window.isSeen && self.shownForm == LWShelfPlayerFormSoundPage;
+    let searches = window.isSeen && self.shownForm == LWShelfPlayerFormPage;
     if (searches == self.searches) return;
     self.searches = searches;
     if (!searches) {
@@ -544,9 +544,9 @@ static uint32_t ValueOf(NSColor *color) {
 
 - (void)togglePlayerSoundPage:(id)sender {
     LWShelfNoteAction(self);
-    [self.player toggleSoundPage];
+    [self.player togglePage:LWShelfPlayerPageSound];
     let shelf = self.shelf;
-    if (self.player.state.form == LWShelfPlayerFormSoundPage && (shelf.state.openPage != LWShelfPageNone || shelf.state.openBook)) [shelf close];
+    if (self.player.state.form == LWShelfPlayerFormPage && (shelf.state.openPage != LWShelfPageNone || shelf.state.openBook)) [shelf close];
 }
 
 - (void)togglePlayerSound:(id)sender { [self.player toggleSound]; }
@@ -564,7 +564,7 @@ static uint32_t ValueOf(NSColor *color) {
         return state.canPlay && !(isKey && (self.shelf.isWriting || self.shelf.pressesFocus));
     }
     if (item.action == @selector(togglePlayerSize:)) item.state = state.form > LWShelfPlayerFormSmall ? NSControlStateValueOn : NSControlStateValueOff;
-    if (item.action == @selector(togglePlayerSoundPage:)) item.state = state.form == LWShelfPlayerFormSoundPage ? NSControlStateValueOn : NSControlStateValueOff;
+    if (item.action == @selector(togglePlayerSoundPage:)) item.state = state.form == LWShelfPlayerFormPage ? NSControlStateValueOn : NSControlStateValueOff;
     return state.form != LWShelfPlayerFormHidden;
 }
 

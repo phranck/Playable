@@ -434,7 +434,7 @@
     @autoreleasepool {
         [self show];
         [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
-        [self.player toggleSoundPage];
+        [self.player togglePage:LWShelfPlayerPageSound];
         [self wait:0.3];
     }
     for (NSUInteger round = 0; round < 6; round++) @autoreleasepool {
