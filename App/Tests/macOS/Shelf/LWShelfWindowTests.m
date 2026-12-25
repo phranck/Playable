@@ -22,6 +22,8 @@
 - (void)setUp {
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfTest"];
     self.shelf = [[LWShelfView alloc] initWithSource:[LWShelfExample exampleWithSubscriptions:0]];
+    // Whatever the Mac that runs the tests prefers.
+    self.shelf.prefersNoMotion = NO;
     self.window = [[LWShelfWindow alloc] initWithShelf:self.shelf autosaveName:@"ShelfTest"];
 }
 
@@ -125,6 +127,17 @@
     }
     [self.shelf togglePage:LWShelfPageAllPodcasts];
     XCTAssertEqual(asked, 2U);
+}
+
+- (void)testReducedMotionRemovesTheSheetAtOnce {
+    self.shelf.prefersNoMotion = YES;
+    let content = NSView.new;
+    [self.shelf setContentProvider:^NSView *{ return content; } forPage:LWShelfPageAllPodcasts];
+    [self.shelf togglePage:LWShelfPageAllPodcasts];
+    XCTAssertEqual(content.window, self.window);
+
+    [self.shelf togglePage:LWShelfPageAllPodcasts];
+    XCTAssertNil(content.window);
 }
 
 - (void)testThePlayerTakesItsRoomAtTheRightEdge {
