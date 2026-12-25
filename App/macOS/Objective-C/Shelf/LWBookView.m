@@ -384,6 +384,7 @@ static CATransform3D CastTransform(book_frame frame) {
         [self placePane];
     });
     if (isAnimated) LWShelfGlide(self.layer, seen - self.seenHinge);
+    else [self.layer removeAnimationForKey:@"glide"];
 }
 
 - (void)showFront:(LWBookFront *)front place:(CGRect)place {

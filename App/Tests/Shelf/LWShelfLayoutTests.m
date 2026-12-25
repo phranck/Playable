@@ -23,7 +23,7 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
     let layout = Layout(1480, 900, LWShelfPageNone, LWShelfPlayerWidth, YES);
 
     XCTAssertTrue(CGRectEqualToRect(layout.books, CGRectMake(208, 6, 1148, 887)));
-    XCTAssertEqual(CGRectGetMaxY(layout.books), CGRectGetMinY(layout.floor));
+    XCTAssertEqual(CGRectGetMaxY(layout.books), 900 - LWShelfFloorHeight);
 }
 
 - (void)testAnOpenSheetLeavesRoomForABook {
@@ -90,13 +90,6 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
     XCTAssertEqual(layout.leftRail.size.width, 20);
     XCTAssertTrue(CGRectIsEmpty(layout.rightRail));
     XCTAssertEqual(CGRectGetMaxX(layout.shelf), 1480);
-}
-
-- (void)testTheFloorEndsWithTheWindow {
-    let layout = Layout(1480, 900, LWShelfPageNone, 0, YES);
-
-    XCTAssertEqual(layout.floor.size.height, 7);
-    XCTAssertEqual(CGRectGetMaxY(layout.floor), 900);
 }
 
 - (void)testAFrontStandsInTheMiddleOfItsGapButBetweenTheRails {

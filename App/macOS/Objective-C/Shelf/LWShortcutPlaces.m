@@ -49,7 +49,7 @@ static const CGFloat kPlayerMargin = 34;
 
 - (NSArray<LWShortcutSpot *> *)spotsForShortcuts:(NSArray<LWShortcut *> *)shortcuts {
     [_spots removeAllObjects];
-    // A spine that gets narrower takes its new picture only once the motion is over, a moment after its glide.
+    // Whilst the shelf glides nothing is where its keys would be shown, so they wait until it is at rest.
     _moves = _shelf.isGliding;
     for (LWShortcut *shortcut in shortcuts) [self place:shortcut];
     return _moves ? @[] : [_spots copy];

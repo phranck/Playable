@@ -525,7 +525,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     done();
 }
 
-- (CGSize)sizeOfBook:(LWShelfPodcast *)podcast { return CGSizeMake([LWShelfRow widthOfBook:podcast.identifier], CGRectGetHeight(self.arrangement.books)); }
+- (CGSize)sizeOfBook:(LWShelfPodcast *)podcast { return CGSizeMake([LWShelfRow widthOfBook:podcast.bookID], CGRectGetHeight(self.arrangement.books)); }
 
 - (void)showAnimated:(BOOL)isAnimated {
     self.isPreparing = NO;

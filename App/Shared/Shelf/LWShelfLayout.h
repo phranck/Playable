@@ -24,6 +24,9 @@ FOUNDATION_EXPORT CGFloat LWShelfSpineWidthOfPage(LWShelfPage page);
 /// The width of the closed player.
 FOUNDATION_EXPORT const CGFloat LWShelfPlayerWidth;
 
+/// The height of the floor below the books, in points.
+FOUNDATION_EXPORT const CGFloat LWShelfFloorHeight;
+
 /// Where the second sheet of a podcast has room.
 typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
     /// It comes out from behind the front, at its right.
@@ -85,9 +88,6 @@ typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
 
 /// Where the books stand: between the rails, below the open top and on the floor.
 @property (nonatomic, readonly) CGRect books;
-
-/// The floor below the books.
-@property (nonatomic, readonly) CGRect floor;
 
 /// The player at the right edge.
 @property (nonatomic, readonly) CGRect player;
