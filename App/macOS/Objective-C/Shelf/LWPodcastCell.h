@@ -1,0 +1,55 @@
+//
+//  LWPodcastCell.h
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AppKit/AppKit.h>
+#import "LWPodcastCoverView.h"
+#import "LWShelfHotspot.h"
+#import "LWShelfSource.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/**
+ Shows one podcast inside a sheet and can be given another one at any time, so long lists need only a few of them.
+
+ This class brings the cover, the area that reacts and the menu. A subclass adds the rest.
+ */
+@interface LWPodcastCell : NSView
+
+/**
+ A cell without a podcast.
+
+ @param size   Its size in points.
+ @param source Delivers covers and carries out what the listener asks for.
+ @param edge   The edge of the cover in points.
+ @param radius The radius of the cover's corners in points.
+ @return The cell.
+ */
+- (instancetype)initWithSize:(NSSize)size source:(id<LWShelfSource>)source coverEdge:(CGFloat)edge radius:(CGFloat)radius NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+
+@property (nonatomic, readonly) id<LWShelfSource> source;
+@property (nonatomic, readonly) LWPodcastCoverView *cover;
+/// Covers the whole cell. Buttons of a subclass lie above it.
+@property (nonatomic, readonly) LWShelfHotspot *hotspot;
+
+/// What is shown. Setting it again shows what has changed.
+@property (nonatomic, strong, nullable) LWShelfPodcast *podcast;
+
+/// Called with the ID of the podcast when the cell is pressed.
+@property (nonatomic, copy, nullable) void (^open)(NSString *identifier);
+
+/// Whether nothing may move by itself or grow.
+@property (nonatomic, readonly) BOOL prefersNoMotion;
+
+/// Shows the podcast. A subclass calls the inherited one first.
+- (void)refresh;
+
+/// Shows the pointer. A subclass decides how.
+- (void)pointerIsOver:(BOOL)isOver down:(BOOL)isDown;
+
+@end
+
+NS_ASSUME_NONNULL_END

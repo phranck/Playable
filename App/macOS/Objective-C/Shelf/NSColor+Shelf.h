@@ -29,6 +29,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// The frame around what the keyboard would press.
 @property (class, nonatomic, readonly) NSColor *shelfFocusColor;
 
+/// Text beside the main thing, paler than that. As dark as it where macOS is asked for more contrast.
+@property (class, nonatomic, readonly) NSColor *shelfSideColor;
+/// The ground of the word that marks a broadcast.
+@property (class, nonatomic, readonly) NSColor *shelfBadgeColor;
+
 /**
  An opaque sRGB color.
 

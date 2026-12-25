@@ -29,6 +29,19 @@ static NSColor *Pair(uint32_t light, uint32_t dark) {
 + (NSColor *)shelfFloorEdgeColor { return Pair(0xc9c6bd, 0xa19e97); }
 + (NSColor *)shelfFocusColor { return [self colorWithShelfValue:0x2b7cff]; }
 
++ (NSColor *)shelfBadgeColor { return [self colorWithShelfValue:0xd3231f]; }
+
++ (NSColor *)shelfSideColor {
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast) return self.shelfTextColor;
+    return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        __block NSColor *color;
+        [appearance performAsCurrentDrawingAppearance:^{
+            color = [[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] colorWithAlphaComponent:0.69];
+        }];
+        return color;
+    }];
+}
+
 + (NSColor *)colorWithShelfValue:(uint32_t)value {
     return [NSColor colorWithSRGBRed:((value >> 16) & 255) / 255.0
                                green:((value >> 8) & 255) / 255.0
