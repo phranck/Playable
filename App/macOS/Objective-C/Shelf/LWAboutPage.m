@@ -15,9 +15,9 @@
 #import "PlayableMac-Swift.h"
 
 static const CGFloat kIconEdge = 104, kIconGap = 21;
-/// Middles of the lines in points below the upper edge.
-/// Its first letter would otherwise stand to the left of the text below.
+/// What moves the slogan in line with the text below, in points.
 static const CGFloat kSloganInset = 1;
+/// Middles of the lines in points below the upper edge.
 static const CGFloat kNameMiddle = 75, kVersionMiddle = 112, kSloganMiddle = 172, kTabsMiddle = 220;
 static const CGFloat kTabHeight = 30, kTabGap = 20, kTabLine = 2;
 static const CGFloat kTextTop = 246, kFadeTop = 18, kFadeBottom = 60, kCopyrightMiddle = 24, kTextBottom = 44;
