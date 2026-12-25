@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, nonatomic, readonly) NSColor *shelfRailColor, *shelfRailLightColor, *shelfRailShadowColor, *shelfRailHoleColor;
 /// The floor in front of which the books stand, and its lower edge.
 @property (class, nonatomic, readonly) NSColor *shelfFloorColor, *shelfFloorEdgeColor;
+/// The frame around what the keyboard would press.
+@property (class, nonatomic, readonly) NSColor *shelfFocusColor;
 
 /**
  An opaque sRGB color.

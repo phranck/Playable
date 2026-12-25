@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import <Carbon/Carbon.h>
 #import "LWShelfWindow.h"
 #import "LWShelfLayout.h"
 #import "Macros.h"
@@ -12,6 +13,10 @@ static const NSSize kSmallestSize = {1080, 680};
 static const CGFloat kButtonsTop = 18;
 /// How far the window buttons stay away from the edges of the spine.
 static const CGFloat kButtonsMargin = 5;
+
+@interface LWShelfWindow ()
+@property (nonatomic, getter=isKeyboardInUse) BOOL keyboardInUse;
+@end
 
 @implementation LWShelfWindow
 
@@ -31,6 +36,7 @@ static const CGFloat kButtonsMargin = 5;
     self.releasedWhenClosed = NO;
     self.contentView = shelf;
     self.initialFirstResponder = shelf;
+    self.autorecalculatesKeyViewLoop = YES;
     self.contentMinSize = kSmallestSize;
 
     if (![self setFrameUsingName:autosave]) [self center];
@@ -65,6 +71,14 @@ static const CGFloat kButtonsMargin = 5;
     [buttons enumerateObjectsUsingBlock:^(NSButton *button, NSUInteger index, BOOL *stop) {
         [button setFrameOrigin:NSMakePoint(kButtonsMargin + index * step, bar.isFlipped ? kButtonsTop : height - kButtonsTop - size.height)];
     }];
+}
+
+- (BOOL)isWatched { return NSApp.isActive && (self.occlusionState & NSWindowOcclusionStateVisible); }
+
+- (void)sendEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeLeftMouseDown) self.keyboardInUse = NO;
+    else if (event.type == NSEventTypeKeyDown && event.keyCode == kVK_Tab) self.keyboardInUse = YES;
+    [super sendEvent:event];
 }
 
 - (void)layoutIfNeeded {

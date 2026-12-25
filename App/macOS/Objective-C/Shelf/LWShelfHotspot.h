@@ -13,7 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
  Lies above painted layers and draws nothing itself.
 
  To VoiceOver it is a button with its `accessibilityLabel`. A click counts where the pointer is still inside
- when the mouse button comes up.
+ when the mouse button comes up. The tabulator key reaches it, and space and return press it. It shows its blue
+ frame only in a window that says the keyboard is in use, see `LWShelfWindow`.
  */
 @interface LWShelfHotspot : NSView
 
@@ -28,6 +29,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Whether a drag moves the window. A click without movement still counts as a click. `NO` by default.
 @property (nonatomic) BOOL movesWindow;
+
+/// Creates the menu for a right click and for the matching action of VoiceOver.
+@property (nonatomic, copy, nullable) NSMenu *_Nullable (^contextMenu)(void);
 
 /// Takes over where the pointer is now, for areas that appeared or moved below it.
 - (void)refreshPointer;

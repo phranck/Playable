@@ -47,6 +47,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) CGRect frame;
 /// Lettering before and after pressing, each as large as the button.
 @property (nonatomic, readonly) NSArray *labels;
+/// The same two titles as text, for VoiceOver.
+@property (nonatomic, copy, readonly) NSArray<NSString *> *titles;
 @end
 
 /// A painted front and the places on it that can be operated.

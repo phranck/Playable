@@ -4,6 +4,7 @@
 //
 
 #import "LWSpineView.h"
+#import "LWShelfHeading.h"
 #import "LWShelfLayout.h"
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
@@ -50,7 +51,8 @@ static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
     LWShelfHotspot *_spine;
     NSArray<LWSpineButton *> *_buttons;
     LWSpineSheet *_sheet, *_content;
-    NSTextField *_heading;
+    NSTextField *_headline;
+    LWShelfHeading *_heading;
     CGSize _paintedSize;
     CGFloat _paintedScale;
     BOOL _isOpen;
@@ -134,11 +136,14 @@ static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
         NSKernAttributeName: @(-1.5),
         NSForegroundColorAttributeName: NSColor.shelfTextColor
     }];
-    _heading = [NSTextField labelWithAttributedString:name];
-    _heading.accessibilityRole = @"AXHeading";
-    [_heading sizeToFit];
+    _headline = [NSTextField labelWithAttributedString:name];
+    _headline.accessibilityElement = NO;
+    [_headline sizeToFit];
     // The label keeps 2 points beside its text, and its line is taller than the 45 of the design.
-    [_heading setFrameOrigin:NSMakePoint(LWSpineSheetMargin - 2, LWSpineSheetMargin - (NSHeight(_heading.frame) - 45) / 2)];
+    [_headline setFrameOrigin:NSMakePoint(LWSpineSheetMargin - 2, LWSpineSheetMargin - (NSHeight(_headline.frame) - 45) / 2)];
+    [_content addSubview:_headline];
+    _heading = [[LWShelfHeading alloc] initWithText:_headline.stringValue];
+    _heading.frame = _headline.frame;
     [_content addSubview:_heading];
     if (content) {
         content.frame = _content.bounds;
@@ -165,6 +170,7 @@ static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
 
     [_sheet removeFromSuperview];
     _sheet = _content = nil;
+    _headline = nil;
     _heading = nil;
 }
 
@@ -191,7 +197,7 @@ static const NSFontWeight kNameWeight = 0.35, kHeadingWeight = 0.48;
     _spine.frame = NSMakeRect(0, 0, MIN(LWShelfSpineWidth, size.width), size.height);
     if (_isOpen) {
         _sheet.frame = NSMakeRect(LWShelfSpineWidth, 0, size.width - LWShelfSpineWidth, size.height);
-        for (NSView *view in _content.subviews) if (view != _heading) view.frame = _sheet.bounds;
+        for (NSView *view in _content.subviews) if (view != _heading && view != _headline) view.frame = _sheet.bounds;
         _content.frame = _sheet.bounds;
     }
     [self paintIfNeeded];

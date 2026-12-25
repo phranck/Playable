@@ -6,6 +6,8 @@
 //
 
 #import "LWShelfExample.h"
+#import "LWBookSpineView.h"
+#import "LWBookView.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 
@@ -28,6 +30,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) LWShelfExample *example;
 @property (nonatomic, readonly) LWShelfView *shelf;
 @property (nonatomic, readonly) LWShelfWindow *window;
+
+/// Whether the window pretends that somebody looks at it, which lets its bars move. `YES` at first.
+@property (nonatomic, getter=isWatched) BOOL watched;
+
+/// The spine of a podcast, or `nil` where none is on screen.
+- (nullable LWBookSpineView *)spineOf:(NSString *)identifier;
+
+/// The books outside of the shelf, the latest one last.
+- (NSArray<LWBookView *> *)booksOutside;
 
 /// Lets the run loop work for a while.
 - (void)wait:(NSTimeInterval)duration;

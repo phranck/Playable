@@ -27,6 +27,7 @@ static NSColor *Pair(uint32_t light, uint32_t dark) {
 + (NSColor *)shelfRailHoleColor { return Pair(0x4a4f53, 0x2b2f32); }
 + (NSColor *)shelfFloorColor { return Pair(0xf1efe9, 0xc1bfba); }
 + (NSColor *)shelfFloorEdgeColor { return Pair(0xc9c6bd, 0xa19e97); }
++ (NSColor *)shelfFocusColor { return [self colorWithShelfValue:0x2b7cff]; }
 
 + (NSColor *)colorWithShelfValue:(uint32_t)value {
     return [NSColor colorWithSRGBRed:((value >> 16) & 255) / 255.0

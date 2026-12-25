@@ -43,4 +43,31 @@
     [stage close];
 }
 
+- (void)testABookOnItsWay {
+    for (NSNumber *isDark in @[@NO, @YES]) {
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) subscriptions:16 dark:isDark.boolValue];
+        [stage.shelf toggleBook:@"p1"];
+        for (NSUInteger i = 0; i < 6; i++) {
+            [stage wait:i == 5 ? 0.6 : 0.13];
+            [stage keep:[NSString stringWithFormat:@"book-%@-%lu", isDark.boolValue ? @"dark" : @"light", i]];
+        }
+        [stage close];
+    }
+}
+
+- (void)testAStripeShowsItsName {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:20 dark:NO];
+    [stage.shelf togglePage:LWShelfPageAllPodcasts];
+    [stage wait:1];
+    [[stage spineOf:@"p7"].spine pointerIsOver:YES down:NO];
+    [stage wait:0.4];
+    [stage keep:@"stripe"];
+    [stage.shelf togglePage:LWShelfPageAllPodcasts];
+    [stage wait:1];
+    [[stage spineOf:@"p7"].spine pointerIsOver:YES down:NO];
+    [stage wait:0.4];
+    [stage keep:@"hover"];
+    [stage close];
+}
+
 @end

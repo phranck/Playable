@@ -55,6 +55,7 @@ static const size_t kLargestCover = 1200;
 @interface LWBookButton ()
 @property (nonatomic) CGRect frame;
 @property (nonatomic) NSArray *labels;
+@property (nonatomic, copy) NSArray<NSString *> *titles;
 @end
 
 @implementation LWBookButton
@@ -225,6 +226,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         const uint32_t color = i == 0 ? book.groundColor : book.inkColor;
         button.labels = @[[self label:titles[i].firstObject at:place[i].text_x[0] on:&place[i] color:color scale:scale],
                           [self label:titles[i].lastObject at:place[i].text_x[1] on:&place[i] color:color scale:scale]];
+        button.titles = @[titles[i].firstObject, titles[i].lastObject];
         [buttons addObject:button];
     }
     return buttons;

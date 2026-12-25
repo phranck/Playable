@@ -36,6 +36,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
+/// Whether nothing moves. Follows "Reduce motion" of macOS and can be set for tests.
+@property (nonatomic) BOOL prefersNoMotion;
+
 /// What stands in the shelf and what is open. Only the methods below change it.
 @property (nonatomic, readonly) LWShelfState *state;
 

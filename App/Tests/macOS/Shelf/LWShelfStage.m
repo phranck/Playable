@@ -9,15 +9,37 @@
 
 /// Stays where it is put, even where no screen is.
 @interface LWShelfStageWindow : LWShelfWindow
+@property (nonatomic) BOOL pretendsToBeWatched;
 @end
 
 @implementation LWShelfStageWindow
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
+- (BOOL)isWatched { return self.pretendsToBeWatched; }
 - (BOOL)canBecomeKeyWindow { return NO; }
 - (BOOL)canBecomeMainWindow { return NO; }
 @end
 
 @implementation LWShelfStage
+
+- (BOOL)isWatched { return self.window.isWatched; }
+
+- (void)setWatched:(BOOL)watched {
+    ((LWShelfStageWindow *)self.window).pretendsToBeWatched = watched;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:self.window];
+}
+
+- (LWBookSpineView *)spineOf:(NSString *)identifier {
+    for (LWBookSpineView *view in self.shelf.subviews) {
+        if ([view isKindOfClass:LWBookSpineView.class] && [view.podcast.identifier isEqualToString:identifier]) return view;
+    }
+    return nil;
+}
+
+- (NSArray<LWBookView *> *)booksOutside {
+    return [self.shelf.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+        return [view isKindOfClass:LWBookView.class];
+    }]];
+}
 
 - (instancetype)initWithSize:(CGSize)size subscriptions:(NSUInteger)count dark:(BOOL)isDark {
     if (!(self = [super init])) return nil;
@@ -32,6 +54,7 @@
     _window.appearance = [NSAppearance appearanceNamed:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
     [_window setFrame:NSMakeRect(-9000, 0, size.width, size.height) display:YES];
     [_window orderBack:nil];
+    self.watched = YES;
     [self wait:1.2];
     return self;
 }

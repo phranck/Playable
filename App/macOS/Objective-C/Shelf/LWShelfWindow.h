@@ -25,6 +25,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (instancetype)initWithShelf:(NSView *)shelf autosaveName:(NSString *)autosave;
 
+/// Whether the tabulator key was used since the last click. Only then the focus is visible.
+@property (nonatomic, readonly, getter=isKeyboardInUse) BOOL keyboardInUse;
+
+/// Whether somebody can see the window and works with the app. Otherwise everything in it stands still.
+@property (nonatomic, readonly, getter=isWatched) BOOL watched;
+
 @end
 
 NS_ASSUME_NONNULL_END
