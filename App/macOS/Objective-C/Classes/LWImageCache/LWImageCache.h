@@ -4,7 +4,7 @@
 //
 
 
-@class LWChannel;
+@class LWChannel, LWWebLoader;
 
 typedef void (^LWImageAsyncPrefetchHandler)(__weak NSImage *_Nullable cachedImage);
 typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL isCached);
@@ -77,5 +77,30 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
  @return The image, or nil where it is not in memory.
  */
 - (NSImage *_Nullable)cachedImageInMemoryForKey:(NSString *_Nonnull)imageKey;
+
+// MARK: - Covers named by a feed
+
+/**
+ Loads the cover of a podcast that is known by its feed only.
+
+ The address was written by a stranger, so it is held to the same rules as the feed itself.
+
+ @param address    The address the feed names.
+ @param pointEdge  The edge the cover is drawn at, in points.
+ @param completion Called on the main queue, never before this returns, with nil where there is no usable picture.
+ */
+- (void)loadFeedCover:(NSURL *_Nonnull)address drawnAt:(CGFloat)pointEdge completion:(void (^_Nonnull)(NSImage *_Nullable cover))completion;
+
+/**
+ Names the cover of a feed in memory.
+
+ @param address   The address the feed names.
+ @param pointEdge The edge the cover is drawn at, in points.
+ @return The key for `cachedImageInMemoryForKey:`.
+ */
+- (NSString *_Nonnull)keyOfFeedCover:(NSURL *_Nonnull)address drawnAt:(CGFloat)pointEdge;
+
+/// What loads the covers of feeds. Without one the app's own is made. Tests hand in another.
+@property (nonatomic, strong, null_resettable) LWWebLoader *feedCoverLoader;
 
 @end

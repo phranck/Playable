@@ -9,6 +9,7 @@
 #import "LWAppLanguage.h"
 #import "LWChannelManager.h"
 #import "LWPlayer.h"
+#import "LWPodcastLibrary.h"
 #import "LWShelfCatalog.h"
 #import "LWShelfCommands.h"
 #import "LWShelfPages.h"
@@ -70,7 +71,9 @@ static NSString *const kWindowName = @"Shelf";
     let defaults = NSUserDefaults.standardUserDefaults;
     let transport = LWPlayer.sharedInstance;
     let users = LWUserManager.sharedManager;
-    let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:users player:transport defaults:defaults];
+    let library = LWPodcastLibrary.sharedLibrary;
+    let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:users player:transport library:library defaults:defaults];
+    [library start];
     [source watchConnection];
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
     return [[self alloc] initWithWindow:[[LWShelfWindow alloc] initWithShelf:NSView.new autosaveName:kWindowName]

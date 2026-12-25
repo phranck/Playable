@@ -197,7 +197,8 @@ static NSString *PrefixOf(NSString *space) {
     else if (_item && [name isEqualToString:@"podcast:transcript"]) [self takeTranscript:attributes];
     else if ([name isEqualToString:@"podcast:chapters"]) [self keep:attributes[@"url"] as:name];
     else if ([name isEqualToString:@"itunes:image"]) [self keep:attributes[@"href"] as:name];
-    else if (![name isEqualToString:@"?"]) {
+    // The picture of RSS itself keeps its address one level further down.
+    else if (![name isEqualToString:@"?"] && ![name isEqualToString:@"image"]) {
         _text = NSMutableString.new;
         _textDepth = _path.count;
     }

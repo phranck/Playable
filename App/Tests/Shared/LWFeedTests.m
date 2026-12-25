@@ -44,6 +44,12 @@
     XCTAssertEqual(feed.episodes.count, 0u);
 }
 
+- (void)testTheCoverOfPlainRSSIsReadWhereNoOtherIsNamed {
+    LWFeed *feed = [self read:[self feed:@"<title>Pod</title><image><url>old.png</url><title>Nicht der Titel</title></image>"]];
+    XCTAssertEqualObjects(feed.cover.absoluteString, @"https://example.com/pod/old.png");
+    XCTAssertEqualObjects(feed.title, @"Pod");
+}
+
 - (void)testEveryFieldOfAnEpisodeIsRead {
     LWFeed *feed = [self read:[self feed:@"<title>P</title><item><title>Eins</title><guid isPermaLink='false'>e1</guid><pubDate>Tue, 02 Jun 2026 08:30:00 +0200</pubDate>"
         "<itunes:duration>1:02:03</itunes:duration><enclosure url='https://cdn.example.com/1.mp3?x=1' length='1234' type='audio/mpeg'/><link>/1</link><itunes:image href='1.jpg'/>"

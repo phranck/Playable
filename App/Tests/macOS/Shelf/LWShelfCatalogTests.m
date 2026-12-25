@@ -11,7 +11,12 @@
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
+@import LWBooks;
+#import "LWBookSpineView.h"
+#import "LWImageCache.h"
 #import "LWLiveCard.h"
+#import "LWPodcastID.h"
+#import "LWPodcastLibrary.h"
 #import "LWPlayer.h"
 #import "LWPodcastCard.h"
 #import "LWShareLink.h"
@@ -23,6 +28,8 @@
 #import "LWShelfPlayerView.h"
 #import "LWShelfSound.h"
 #import "LWSettingsView.h"
+#import "LWTestServer.h"
+#import "LWWebLoader.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 #import "LWUserManager.h"
@@ -105,6 +112,7 @@
 @property (nonatomic, strong) LWShelfTestUsers *users;
 @property (nonatomic, strong) LWShelfTestPlayer *player;
 @property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWPodcastLibrary *library;
 @property (nonatomic, strong) LWShelfCatalog *source;
 @property (nonatomic) NSUInteger changes;
 @end
@@ -122,16 +130,36 @@
     self.users.listener = [[LWShelfTestListener alloc] initWithClassName:PFUser.parseClassName];
     self.player = LWShelfTestPlayer.new;
     self.player.status = LWPlayerStatusUndefined;
+    NSURL *folder = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:suite];
+    self.library = [[LWPodcastLibrary alloc] initWithFolder:folder loader:[self newLoader]];
+    LWPodcastLibrary *library = self.library;
+    [self addTeardownBlock:^{
+        [library close];
+        LWTestServer.handler = nil;
+        [NSFileManager.defaultManager removeItemAtURL:folder error:nil];
+    }];
+    [self waitUntil:^{ return library.isLoaded; }];
     self.source = [self newSource];
 }
 
 // MARK: - Helpers
 
 - (LWShelfCatalog *)newSource {
-    LWShelfCatalog *source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:(LWPlayer *)self.player defaults:self.defaults];
+    LWShelfCatalog *source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:(LWPlayer *)self.player library:self.library
+                                                           defaults:self.defaults];
     __weak typeof(self) me = self;
     source.didChange = ^{ me.changes++; };
     return source;
+}
+
+- (LWWebLoader *)newLoader {
+    return [[LWWebLoader alloc] initWithConfiguration:LWTestServer.configuration isLocal:^BOOL(NSString *host) { return NO; }];
+}
+
+- (void)waitUntil:(BOOL (^)(void))condition {
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (!condition() && end.timeIntervalSinceNow > 0) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    XCTAssertTrue(condition());
 }
 
 - (LWChannel *)registration:(NSString *)identifier state:(NSString *)state {
@@ -503,6 +531,142 @@
     [self publish:@"a" state:@"offline"];
     XCTAssertEqualObjects([self.source shareLinkOfPodcast:@"a"], [LWShareLink urlForChannel:self.catalog.offline.firstObject]);
     XCTAssertNil([self.source shareLinkOfPodcast:@"unknown"]);
+}
+
+// MARK: - Podcasts without a live registration
+
+/// Follows a podcast by its feed, as an import does.
+- (void)follow:(NSString *)address name:(NSString *)name head:(NSString *)head {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        NSString *feed = [NSString stringWithFormat:@"<rss xmlns:podcast='https://podcastindex.org/namespace/1.0'><channel><title>%@</title><description>Ein &lt;b&gt;ruhiger&lt;/b&gt; Abend</description>%@"
+                          "<item><guid>1</guid><title>Eins</title><pubDate>Fri, 18 Dec 2026 10:00:00 +0000</pubDate><enclosure url='https://cdn.example.com/1.mp3'/></item></channel></rss>", name, head];
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:feed];
+    };
+    __block BOOL isDone = NO;
+    LWFeedReference *reference = [[LWFeedReference alloc] initWithAddress:[NSURL URLWithString:address] name:nil];
+    [self.library subscribeToFeeds:@[reference] progress:nil completion:^(LWSubscribeResult *result) { isDone = YES; }];
+    [self waitUntil:^{ return isDone; }];
+    [self settle];
+}
+
+- (LWShelfPodcast *)podcastNamed:(NSString *)name {
+    for (LWShelfPodcast *podcast in self.source.podcasts) if ([podcast.name isEqualToString:name]) return podcast;
+    return nil;
+}
+
+- (void)testAPodcastFollowedByItsFeedStandsNextToTheLiveOnes {
+    [self publish:@"a" state:@"offline"];
+    [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@"<link>https://example.org/</link><language>de</language>"];
+    XCTAssertEqual(self.source.podcasts.count, 2U);
+    LWShelfPodcast *podcast = [self podcastNamed:@"Nachtlicht"];
+    XCTAssertEqualObjects(podcast.identifier, LWPodcastID(nil, @"https://example.org/feed"));
+    XCTAssertEqualObjects(podcast.bookID, podcast.identifier);
+    XCTAssertEqualObjects(podcast.text, @"Ein ruhiger Abend");
+    XCTAssertEqualObjects(podcast.website.absoluteString, @"https://example.org/");
+    XCTAssertEqualObjects(podcast.language, @"de");
+    XCTAssertTrue(podcast.isSubscribed);
+    XCTAssertEqual(podcast.broadcast, LWShelfBroadcastNone);
+    XCTAssertNotNil(podcast.lastActivity);
+    XCTAssertEqualObjects([self.source shareLinkOfPodcast:podcast.identifier].absoluteString, @"https://example.org/");
+    [self.source toggleListening:podcast.identifier];
+    XCTAssertNil(self.player.requested);
+}
+
+- (void)testAPodcastThatIsLiveAsWellIsThereOnlyOnce {
+    [self follow:@"https://example.org/feed" name:@"Evening Talk" head:@""];
+    NSString *feedOnly = self.source.podcasts.firstObject.identifier;
+    [self.source togglePin:feedOnly];
+    [self settle];
+    XCTAssertEqual([self.source digitOfPodcast:feedOnly], 4U);
+
+    [self publish:@"a" state:@"live"];
+    XCTAssertEqual(self.source.podcasts.count, 1U);
+    LWShelfPodcast *podcast = self.source.podcasts.firstObject;
+    XCTAssertEqualObjects(podcast.identifier, @"a");
+    XCTAssertEqualObjects(podcast.bookID, feedOnly, @"It keeps its book");
+    XCTAssertTrue(podcast.isSubscribed);
+    XCTAssertTrue(podcast.isPinned);
+    XCTAssertEqual([self.source digitOfPodcast:@"a"], 4U);
+    XCTAssertEqualObjects([self.source podcastAtDigit:4], @"a");
+    XCTAssertEqualObjects([self.source podcastOfRegistration:feedOnly], @"a");
+
+    [self.source togglePin:@"a"];
+    [self.source toggleSubscription:@"a"];
+    [self waitUntil:^BOOL { return !self.source.podcasts.firstObject.isSubscribed; }];
+    XCTAssertFalse(self.source.podcasts.firstObject.isPinned);
+    XCTAssertEqual(self.users.listener.followed.count, 0U, @"The account never knew it");
+}
+
+- (void)testAPodcastWithoutALiveRegistrationCanBeLeftAndFollowedAgain {
+    [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@""];
+    NSString *identifier = self.source.podcasts.firstObject.identifier;
+    [self.source togglePin:identifier];
+    [self.source toggleSubscription:identifier];
+    [self waitUntil:^BOOL { return !self.source.podcasts.firstObject.isSubscribed; }];
+    XCTAssertEqual(self.source.podcasts.count, 1U, @"It can be followed again");
+    XCTAssertFalse(self.source.podcasts.firstObject.isPinned);
+    XCTAssertTrue([self.source.toggledIDs containsObject:identifier]);
+    XCTAssertEqual([self newSource].podcasts.count, 0U);
+
+    [self.source toggleSubscription:identifier];
+    [self settle];
+    XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed, @"Nobody waits for the server");
+    [self waitUntil:^BOOL { return self.library.podcasts.firstObject.isSubscribed; }];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.count, 1U);
+    XCTAssertTrue(self.source.podcasts.firstObject.isSubscribed);
+}
+
+- (void)testTheFeedOfALivePodcastDecidesItsBookAndIsReadOnceItIsFollowed {
+    LWChannel *channel = [self registration:@"a" state:@"offline"];
+    channel.parseObject[LWChannelFieldRssFeedUrl] = @"http://example.org/feed/";
+    self.catalog.live = @[];
+    self.catalog.offline = @[channel];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+    [self settle];
+    XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, LWPodcastID(nil, @"https://example.org/feed"));
+    XCTAssertEqual(self.library.podcasts.count, 0U);
+
+    [self.source toggleSubscription:@"a"];
+    [self waitUntil:^BOOL { return [self.library podcastWithID:@"a"] != nil; }];
+    [self settle];
+    XCTAssertEqual(self.source.podcasts.count, 1U);
+    [self.source toggleSubscription:@"a"];
+    [self waitUntil:^BOOL { return self.library.podcasts.count == 0; }];
+}
+
+- (void)testABookChangesWithItsPermanentID {
+    LWShelfPodcast *podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"a" name:@"Evening Talk"];
+    XCTAssertEqualObjects(podcast.bookID, @"a");
+    LWBookSpineView *spine = [[LWBookSpineView alloc] initWithPodcast:podcast];
+    XCTAssertEqualObjects(spine.book.identifier, @"a");
+    podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"a" name:@"Evening Talk"];
+    podcast.bookID = @"917393e3-1b1e-5cef-ace4-edaa54e1f810";
+    spine.podcast = podcast;
+    XCTAssertEqualObjects(spine.book.identifier, podcast.bookID);
+}
+
+- (void)testTheCoverOfAFeedIsLoadedWithTheRulesForForeignAddresses {
+    [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@"<image><url>https://example.org/cover.png</url></image>"];
+    LWImageCache.sharedInstance.feedCoverLoader = [self newLoader];
+    [self addTeardownBlock:^{ LWImageCache.sharedInstance.feedCoverLoader = nil; }];
+    NSBitmapImageRep *picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:16 pixelsHigh:16 bitsPerSample:8 samplesPerPixel:4
+                                                                          hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    NSData *data = [picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        LWTestAnswer *answer = [LWTestAnswer answerWithStatus:200 headers:nil body:nil];
+        answer.body = data;
+        return answer;
+    };
+    LWShelfPodcast *podcast = self.source.podcasts.firstObject;
+    XCTAssertNotNil(podcast.coverKey);
+    XCTAssertNil([self.source knownCoverOfPodcast:podcast.identifier drawnAt:40]);
+    __block id cover = nil;
+    [self.source loadCoverOfPodcast:podcast.identifier drawnAt:40 completion:^(id answer) { cover = answer; }];
+    XCTAssertNil(cover);
+    [self waitUntil:^BOOL { return cover != nil; }];
+    XCTAssertNotNil([self.source knownCoverOfPodcast:podcast.identifier drawnAt:40]);
+    XCTAssertEqualObjects(LWTestServer.requests.firstObject.URL.absoluteString, @"https://example.org/cover.png");
 }
 
 @end

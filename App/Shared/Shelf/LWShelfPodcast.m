@@ -15,6 +15,7 @@ BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast) {
     if (!(self = [super init])) return nil;
 
     _identifier = [identifier copy];
+    _bookID = _identifier;
     _name = [name copy];
     _text = @"";
     _creator = @"";
