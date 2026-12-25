@@ -317,9 +317,12 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)sourceDidChange {
     [self announceBroadcasts];
+    let page = self.state.openPage;
     [self.state updatePodcasts:self.source.podcasts];
     [self loadMissingCovers];
-    [self arrangeAnimated:YES];
+    // An open podcast that is gone leads back to its page.
+    if (self.state.openPage != page) [self showWhatIsOpen];
+    else [self arrangeAnimated:YES];
 }
 
 - (void)tell:(NSString *)text {

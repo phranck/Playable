@@ -92,6 +92,9 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
 /// Opens the book of a podcast.
 - (void)openBook:(NSString *)identifier;
 
+/// Has the heading get the focus on the way back, and not the podcast whose book was opened last.
+- (void)forgetOpenedBook;
+
 @end
 
 /// The sheet a view stands in, or `nil`.

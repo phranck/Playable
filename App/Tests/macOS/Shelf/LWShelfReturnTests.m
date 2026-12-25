@@ -8,6 +8,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <XCTest/XCTest.h>
 #import "LWChoiceControl.h"
+#import "LWLiveBars.h"
 #import "LWLiveCard.h"
 #import "LWPillButton.h"
 #import "LWPodcastGrid.h"
@@ -15,6 +16,20 @@
 #import "LWSearchSheet.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
+
+/// Delivers its covers only on demand, once it was told to.
+@interface LWSlowExample : LWShelfExample
+@property (nonatomic, strong, nullable) NSMutableDictionary<NSString *, dispatch_block_t> *held;
+@end
+
+@implementation LWSlowExample
+
+- (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
+    if (self.held) self.held[identifier] = ^{ [super loadCoverOfPodcast:identifier drawnAt:edge completion:completion]; };
+    else [super loadCoverOfPodcast:identifier drawnAt:edge completion:completion];
+}
+
+@end
 
 @interface LWShelfReturnTests : XCTestCase
 @property (nonatomic, strong) LWShelfStage *stage;
@@ -32,7 +47,7 @@
 - (void)openPage:(LWShelfPage)page { [self openPage:page subscriptions:60 height:900]; }
 
 - (void)openPage:(LWShelfPage)page subscriptions:(NSUInteger)count height:(CGFloat)height {
-    let example = [LWShelfExample exampleWithSubscriptions:count others:300];
+    let example = [LWSlowExample exampleWithSubscriptions:count others:300];
     example.obeys = YES;
     self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, height) example:example dark:NO];
     self.shelf.prefersNoMotion = YES;
@@ -190,6 +205,100 @@
     XCTAssertEqual(NSHeight(self.stage.sheet.frame), NSHeight(self.shelf.bounds));
 }
 
+- (void)testACoverThatArrivesBehindABookIsThereOnTheWayBack {
+    [self openPage:LWShelfPageBrowse];
+    LWSlowExample *example = (LWSlowExample *)self.stage.example;
+    example.held = NSMutableDictionary.new;
+    [self scrollTo:3000];
+    [self.stage wait:0.3];
+    LWPodcastCell *cell = nil;
+    // Every fourth podcast has no cover at all.
+    for (LWPodcastCell *each in [self.stage viewsOfClass:LWPodcastCell.class in:self.stage.sheet]) {
+        if (example.held[each.podcast.identifier] && [each.podcast.identifier substringFromIndex:1].integerValue % 4 != 3) cell = each;
+    }
+    XCTAssertNotNil(cell);
+    XCTAssertNil(cell.cover.picture);
+    [self openBookOf:self.cellInSight];
+    example.held[cell.podcast.identifier]();
+    [self.stage wait:0.1];
+    [self.shelf goBack];
+    [self.stage wait:0.5];
+    XCTAssertEqual(cell.window, self.stage.window);
+    XCTAssertNotNil(cell.cover.picture);
+}
+
+- (void)testSigningOutBehindABookLeavesThePageReachable {
+    for (NSNumber *page in @[@(LWShelfPageBrowse), @(LWShelfPageAllPodcasts)]) {
+        [self openPage:page.integerValue];
+        [self openBookOf:self.cellInSight];
+        for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.subscribed = NO;
+        [self.stage.example announceChange];
+        [self.stage wait:0.3];
+        XCTAssertNotNil(self.shelf.state.suggestions);
+        [self.shelf goBack];
+        [self.stage wait:0.5];
+        XCTAssertNil(self.shelf.state.openBook);
+        XCTAssertEqual(self.shelf.state.openPage, page.integerValue);
+        XCTAssertGreaterThan(NSWidth(self.stage.sheet.frame), 400);
+        [self.shelf goBack];
+        [self.stage wait:0.5];
+        XCTAssertEqual(self.shelf.state.openPage, LWShelfPageToday, @"The first start again");
+        [self.stage close];
+    }
+}
+
+- (void)testTheBarsOfTodaySwingAgainOnTheWayBack {
+    [self openPage:LWShelfPageToday];
+    self.shelf.prefersNoMotion = NO;
+    self.stage.example.podcasts[5].broadcast = LWShelfBroadcastSoon;
+    [self.stage.example announceChange];
+    [self.stage wait:0.8];
+    let moving = [self movingBars];
+    XCTAssertGreaterThan(moving, 0U);
+    LWLiveCard *soon = nil;
+    for (LWLiveCard *card in [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet]) if (!LWShelfBroadcastIsAudible(card.podcast.broadcast)) soon = card;
+    [self.stage.window makeFirstResponder:soon.hotspot];
+    [self.stage press:@" " modifiers:0];
+    [self.stage wait:1.5];
+    XCTAssertNil(self.stage.sheet);
+    [self.shelf goBack];
+    [self.stage wait:1.5];
+    XCTAssertEqual([self movingBars], moving);
+}
+
+/// How many cards show bars that really move.
+- (NSUInteger)movingBars {
+    NSUInteger count = 0;
+    for (LWLiveCard *card in [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet]) {
+        for (CALayer *layer in card.layer.sublayers) {
+            if ([layer isKindOfClass:LWLiveBars.class] && [layer.sublayers.firstObject animationForKey:@"swing"]) count++;
+        }
+    }
+    return count;
+}
+
+- (void)testLettersTypedRightAfterClosingReachTheSearch {
+    for (NSNumber *duration in @[@0, @0.6]) {
+        [self openPage:LWShelfPageSearch];
+        [(LWSearchSheet *)self.stage.sheet searchFor:@"p"];
+        self.shelf.prefersNoMotion = !duration.doubleValue;
+        LWShelfSheetView *sheet = self.stage.sheet;
+        [self.stage.window makeFirstResponder:self.cellInSight.hotspot];
+        [self.stage press:@" " modifiers:0];
+        // The first time the page waits already, the second time it still fades out.
+        [self.stage wait:duration.doubleValue ? 0.1 : 0.6];
+        XCTAssertNotNil(self.shelf.state.openBook);
+        [self.stage press:@"\x1b" modifiers:0];
+        [self.stage press:@"o" modifiers:0];
+        [self.stage press:@"d" modifiers:0];
+        [self.stage wait:1.5];
+        XCTAssertEqual(self.stage.sheet, sheet);
+        XCTAssertEqualObjects(((LWSearchSheet *)self.stage.sheet).field.stringValue, @"pod");
+        XCTAssertTrue(self.shelf.isWriting, @"The next letter goes on");
+        [self.stage close];
+    }
+}
+
 // MARK: - Going elsewhere
 
 - (void)testGoingElsewhereForgetsThePlace {
@@ -297,6 +406,22 @@
     XCTAssertEqual(self.stage.sheet, sheet);
     XCTAssertEqual([self seenOpacityOf:sheet], 1);
     XCTAssertEqualObjects(self.stage.example.coverRequests, requests, @"No cover loads again");
+}
+
+- (void)testWithReducedMotionNothingMovesOnTheWayBack {
+    [self openPage:LWShelfPageBrowse];
+    [self scrollTo:1234];
+    LWShelfSheetView *sheet = self.stage.sheet;
+    [self openBookOf:self.cellInSight];
+    [self.shelf goBack];
+    let limit = [NSDate dateWithTimeIntervalSinceNow:3];
+    while (!sheet.window && limit.timeIntervalSinceNow > 0) [self.stage wait:0.005];
+    XCTAssertEqual(self.top, 1234);
+    for (NSView *view = sheet; view != self.shelf; view = view.superview) {
+        XCTAssertEqual(view.layer.opacity, 1);
+        for (NSString *key in @[@"fade", @"glide"]) XCTAssertNil([view.layer animationForKey:key]);
+    }
+    XCTAssertNotNil([self.shelf.layer animationForKey:kCATransition], @"The whole picture dissolves");
 }
 
 @end

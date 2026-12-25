@@ -139,6 +139,8 @@ static const CGFloat kFirstTop = 4;
         _field.currentEditor.selectedRange = NSMakeRange(text.length, 0);
     }
     _text = [text copy];
+    // Whoever types goes on in the field.
+    [self forgetOpenedBook];
     _tileLimit = kTiles;
     _rowLimit = kRows;
     [self find];

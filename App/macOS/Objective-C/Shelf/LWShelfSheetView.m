@@ -107,6 +107,8 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     [self.shelf openBookFromPage:identifier];
 }
 
+- (void)forgetOpenedBook { _openedID = nil; }
+
 - (NSView *)placeOfReturn {
     for (LWPodcastCell *cell in self.cells) if ([cell.podcast.identifier isEqualToString:_openedID]) return cell.hotspot;
     return nil;

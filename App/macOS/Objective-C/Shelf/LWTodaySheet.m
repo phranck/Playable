@@ -198,6 +198,8 @@ static const NSTimeInterval kPulse = 10;
     if (self.window) return;
     [self watchTime];
     [self watchLevels:NO];
+    // Outside of a window the bars lose their motion. The refresh on the way back wakes them again.
+    for (LWLiveCard *card in _cards.allValues) card.awake = NO;
 }
 
 @end

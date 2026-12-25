@@ -334,6 +334,22 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertEqual(self.width, 104, @"Browse needs the whole width");
 }
 
+- (void)testAPodcastThatIsGoneMakesThePlayerSmallOverItsPage {
+    [self open];
+    [self hear];
+    [self.stage.shelf togglePage:LWShelfPageBrowse];
+    [self.stage.shelf openBookFromPage:@"p1"];
+    [self.stage wait:1];
+    [self press:self.view.small.cover];
+    XCTAssertEqual(self.width, 520);
+    let example = self.stage.example;
+    example.podcasts = [example.podcasts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"identifier != 'p1'"]];
+    [example announceChange];
+    [self settle];
+    XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageBrowse);
+    XCTAssertEqual(self.width, 104, @"Browse needs the whole width");
+}
+
 - (void)testTheSoundPageAlsoClosesThePageBehindABook {
     [self open];
     [self hear];
