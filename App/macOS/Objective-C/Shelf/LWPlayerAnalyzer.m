@@ -15,11 +15,10 @@ static const CGFloat kLeastSlot = 6;
 static const CGFloat kBarShare = 0.75;
 /// The height of a silent bar and of a mark, and how far a mark stays away from its bar.
 static const CGFloat kRest = 2, kMark = 2, kMarkGap = 1.5;
-static const CGFloat kBarOpacity = 0.7, kMarkOpacity = 0.95;
+/// Lettering has a contrast of 4.5 to 1 on its ground. At this opacity a bar keeps 3 to 1 on every one of these grounds.
+static const CGFloat kBarOpacity = 0.8, kMarkOpacity = 0.95;
 /// How much further than its room a bar from the middle would reach. Quiet passages stay visible that way.
 static const CGFloat kMiddleReach = 1.3;
-/// The time between two readings: 1,024 samples at 44,100 a second.
-static const NSTimeInterval kReadingTime = 1024.0 / 44100;
 /// How long readings are gathered that arrive together.
 static const NSTimeInterval kGatherTime = 0.004;
 static const NSTimeInterval kSinkTime = 0.25;
@@ -61,6 +60,7 @@ static void AddPill(CGMutablePathRef path, CGRect rect) {
     if (!(self = [super initWithFrame:frame])) return nil;
 
     _ink = NSColor.whiteColor;
+    _readingTime = 1024.0 / 44100;
     _shown = @[];
     _waiting = NSMutableArray.new;
     _levels = LWSpectrumLevels.new;
@@ -97,6 +97,10 @@ static void AddPill(CGMutablePathRef path, CGRect rect) {
 - (void)color {
     _bars.fillColor = [self.ink colorWithAlphaComponent:kBarOpacity].CGColor;
     _marks.fillColor = [self.ink colorWithAlphaComponent:kMarkOpacity].CGColor;
+}
+
+- (void)setReadingTime:(NSTimeInterval)time {
+    if (time > 0) _readingTime = time;
 }
 
 - (void)setStyle:(LWSpectrumStyle)style {
@@ -154,19 +158,21 @@ static void AddPill(CGMutablePathRef path, CGRect rect) {
 }
 
 - (void)playWaiting {
-    if (!_waiting.count || !self.room) return;
+    // Without room nobody sees them. Kept, they would hold up every later reading.
+    if (!self.room) [_waiting removeAllObjects];
+    if (!_waiting.count) return;
 
     let readings = [NSMutableArray<NSArray<NSNumber *> *> new], peaks = [NSMutableArray<NSArray<NSNumber *> *> new];
     for (NSArray<NSNumber *> *bands in _waiting) {
         let reading = [LWSpectrumLevels bands:bands groupedInto:self.room];
-        _heard += kReadingTime;
+        _heard += self.readingTime;
         [_levels updateWithBands:reading atTime:_heard];
         [readings addObject:reading];
         [peaks addObject:_levels.peaks.copy];
     }
     [_waiting removeAllObjects];
     _shown = readings.lastObject;
-    [self play:readings peaks:peaks in:readings.count * kReadingTime];
+    [self play:readings peaks:peaks in:readings.count * self.readingTime];
 }
 
 /// Leads bars and marks through readings with one level for each bar. A missing level is silence.

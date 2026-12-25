@@ -102,6 +102,66 @@ static NSArray<NSNumber *> *Bands(double level) {
     XCTAssertEqual(self.analyzer.heights[5].doubleValue, 65);
 }
 
+- (void)testAReadingBeforeItHasAWidthDoesNotStopTheNextOnes {
+    self.analyzer.frame = NSZeroRect;
+    [self.analyzer showLevels:Bands(0.5)];
+    [self wait];
+    self.analyzer.frame = NSMakeRect(0, 0, 452, 50);
+    [self.analyzer showLevels:Bands(0.8)];
+    [self wait];
+    XCTAssertEqualWithAccuracy(self.analyzer.heights[5].doubleValue, 40, 0.01);
+}
+
+/// How far the marks fall between two readings that arrive together.
+- (double)fallWithReadingTime:(NSTimeInterval)time {
+    self.analyzer.readingTime = time;
+    [self.analyzer showLevels:nil];
+    [self.analyzer showLevels:Bands(0.8)];
+    [self.analyzer showLevels:Bands(0.2)];
+    [self wait];
+    return 40 - self.analyzer.peaks[5].doubleValue;
+}
+
+- (void)testItsTimeFollowsTheSampleRate {
+    let usual = [self fallWithReadingTime:1024.0 / 44100];
+    XCTAssertGreaterThan(usual, 0);
+    XCTAssertEqualWithAccuracy([self fallWithReadingTime:1024.0 / 22050], usual * 2, 0.001);
+    XCTAssertEqualWithAccuracy([self fallWithReadingTime:1024.0 / 48000], usual * 44100 / 48000, 0.001);
+    XCTAssertEqualWithAccuracy([self fallWithReadingTime:0], usual * 44100 / 48000, 0.001, @"An unknown time changes nothing");
+}
+
+/// The relative luminance of WCAG 2.
+static double Luminance(NSColor *color) {
+    double (^linear)(double) = ^(double part) { return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4); };
+    return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722 * linear(color.blueComponent);
+}
+
+/// The grounds on which lettering of a contrast of 4.5 to 1 loses most by letting them through.
+- (void)testItsBarsStandOutFromTheLeastFavorableGrounds {
+    NSArray<NSArray<NSColor *> *> *pairs = @[@[NSColor.whiteColor, [NSColor colorWithSRGBRed:0.917 green:0 blue:0.375 alpha:1]],
+                                             @[[NSColor colorWithSRGBRed:0 green:0 blue:0 alpha:1], [NSColor colorWithSRGBRed:0.333 green:0.458 blue:0.667 alpha:1]]];
+    [self.analyzer showLevels:Bands(0.8)];
+    [self wait];
+    for (NSArray<NSColor *> *pair in pairs) {
+        self.analyzer.ink = pair[0];
+        let picture = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:452 pixelsHigh:50 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+                                                                isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        let bitmap = [picture bitmapImageRepByRetaggingWithColorSpace:NSColorSpace.sRGBColorSpace];
+        let context = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap].CGContext;
+        CGContextSetFillColorWithColor(context, pair[1].CGColor);
+        CGContextFillRect(context, CGRectMake(0, 0, 452, 50));
+        [self.analyzer.layer renderInContext:context];
+        var most = 1.0;
+        let ground = Luminance(pair[1]);
+        for (NSInteger x = 0; x < 20; x++) {
+            let bar = Luminance([bitmap colorAtX:x y:25]);
+            most = MAX(most, (MAX(bar, ground) + 0.05) / (MIN(bar, ground) + 0.05));
+        }
+        XCTAssertGreaterThanOrEqual(most, 3);
+        XCTAssertLessThan(most, 4.4, @"The marks still stand out from the bars");
+    }
+}
+
 - (void)testVoiceOverKnowsItsStyle {
     XCTAssertEqualObjects(self.analyzer.accessibilityRole, NSAccessibilityButtonRole);
     XCTAssertGreaterThan(self.analyzer.accessibilityLabel.length, 0U);

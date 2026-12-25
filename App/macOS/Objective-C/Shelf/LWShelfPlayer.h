@@ -127,6 +127,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)stopWatchingLevels:(id)token;
 
+/// The time between two reports of the loudness, in seconds. `0` before the first one.
+@property (nonatomic, readonly) NSTimeInterval levelInterval;
+
 @end
 
 NS_ASSUME_NONNULL_END

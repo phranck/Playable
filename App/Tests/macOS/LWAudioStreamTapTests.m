@@ -253,6 +253,24 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     }
 }
 
+/// Whoever shows the readings has to know how far apart they are in the sound.
+- (void)testTheTimeBetweenReadingsFollowsTheSampleRate {
+    for (NSNumber *rate in @[@22050, @44100, @48000]) {
+        let stream = [self offlineStream];
+        stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {};
+        XCTAssertEqual(stream.spectrumInterval, 0);
+        AudioStreamBasicDescription description = LWTestStreamDescription();
+        description.mSampleRate = rate.doubleValue;
+        [stream adoptStreamDescription:description];
+        XCTAssertEqualWithAccuracy(stream.spectrumInterval, 1024 / rate.doubleValue, 1e-9);
+
+        let session = LWPlaybackSession.new;
+        session.stream = stream;
+        XCTAssertEqual(session.spectrumInterval, stream.spectrumInterval);
+        [stream stop];
+    }
+}
+
 /// Four complete windows and the remaining 314 samples must all reach the analyzer.
 - (void)testTapProcessesEveryWindowAndCarriesRemainder {
     let stream = [self readyStream];

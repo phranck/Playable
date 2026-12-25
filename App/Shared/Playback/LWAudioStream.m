@@ -89,6 +89,7 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 @property (atomic, copy) void (^renderAudio)(AVAudioPCMBuffer *buffer);
 /// A nil snapshot prevents FFT work even while another output needs the tap.
 @property (atomic, copy) void (^renderSpectrum)(NSArray<NSNumber *> *bands);
+@property (atomic, readwrite) NSTimeInterval spectrumInterval;
 /// Parser callbacks cannot close the parser until AudioFileStreamParseBytes returns.
 @property (nonatomic, strong) NSError *decoderError;
 
@@ -809,6 +810,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         self.fftSetup = vDSP_create_fftsetup((vDSP_Length)log2(kSpectrumWindowSize), kFFTRadix2);
     }
     [self prepareBandEdgesForSampleRate:sampleRate];
+    self.spectrumInterval = kSpectrumWindowSize / sampleRate;
 }
 
 // The bars widen towards the top, because hearing does: the octave from 40 to 80 hertz is as much of a

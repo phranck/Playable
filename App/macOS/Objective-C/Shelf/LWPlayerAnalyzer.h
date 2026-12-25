@@ -24,6 +24,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the bars stand on the floor or grow from the middle. From the middle they have no marks. From the floor at first.
 @property (nonatomic) LWSpectrumStyle style;
 
+/// The time between two readings, in seconds. Ignored unless above `0`. That of 1,024 samples at 44,100 a second at first.
+@property (nonatomic) NSTimeInterval readingTime;
+
 /// How high each bar is as soon as its motion ends, in points.
 @property (nonatomic, readonly) NSArray<NSNumber *> *heights;
 

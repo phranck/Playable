@@ -92,6 +92,9 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
  */
 @property (nonatomic, copy, nullable) void (^spectrumHandler)(NSArray<NSNumber *> *bands);
 
+/// The time between two calls of `spectrumHandler` in the sound itself, in seconds. It follows the sample rate and is `0` before anything was measured.
+@property (atomic, readonly) NSTimeInterval spectrumInterval;
+
 /**
  Called with the samples as they are played, on the engine's own thread.
 
