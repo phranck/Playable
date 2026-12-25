@@ -8,6 +8,7 @@
 #import <XCTest/XCTest.h>
 #import "LWShelfSearch.h"
 #import "Macros.h"
+#import "XCTestCase+Playable.h"
 
 @interface LWShelfSearchTests : XCTestCase
 @end
@@ -101,14 +102,14 @@ static NSArray<NSString *> *Found(NSString *text) {
     let search = [[LWShelfSearch alloc] initWithPodcasts:podcasts];
     let start = CFAbsoluteTimeGetCurrent();
     XCTAssertEqual([search podcastsMatching:@"convresation"].count, 3000);
-    XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - start, 0.08);
+    XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - start, [self timeLimit:0.08]);
 
     // Neither a pasted page nor a worst case of different words that nearly fit may hold up the app.
     for (NSString *part in @[@"convresation ", @"conversation ", @"convresation nubmer eveinng somebdoy converstaion numbre evneing sombeody "]) {
         let text = [@"" stringByPaddingToLength:100000 withString:part startingAtIndex:0];
         let begin = CFAbsoluteTimeGetCurrent();
         XCTAssertEqual([search podcastsMatching:text].count, 3000, @"%@", part);
-        XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - begin, 0.1, @"%@", part);
+        XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - begin, [self timeLimit:0.1], @"%@", part);
     }
 }
 
