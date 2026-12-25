@@ -2,6 +2,7 @@
 # Build a signed staging preview without changing the app installed on a phone.
 set -euo pipefail
 umask 077
+# shellcheck source=Scripts/staging-build.sh
 source "$(dirname "$0")/staging-build.sh"
 
 # Build settings affect optimization only. The app identity and server are fixed.
@@ -36,7 +37,7 @@ codesign --verify --strict -R="identifier \"$identifier\"" "$app"
 # Without this entitlement the app receives no pushes.
 codesign --verify --strict -R='entitlement["aps-environment"] exists' "$app"
 # Without this container the app crashes at launch.
-codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q '<string>iCloud.work.layered.playable</string>'
+grep -q '<string>iCloud.work.layered.playable</string>' < <(codesign -d --entitlements - --xml "$app" 2>/dev/null)
 # Each extension carries its own identifier below the app's, and iOS installs it only with the same build number.
 for name in LiveActivity NotificationService; do
     extension="$app/PlugIns/Playable$name.appex"
