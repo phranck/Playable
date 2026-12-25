@@ -84,7 +84,14 @@ const int64_t LWShelfWholeText = -1;
     if (podcast.subscribed && podcast.broadcast != LWShelfBroadcastNone) return 0;
     if (self.ended[podcast.identifier]) return 0;
     if (podcast.pinned || [self isSuggestion:podcast]) return 1;
-    return podcast.subscribed ? 2 : NSNotFound;
+    if (!podcast.subscribed) return NSNotFound;
+    return podcast.newEpisodes ? 2 : 3;
+}
+
+/// The last time something happened in a podcast. Among those with new episodes only these count.
+- (NSDate *)momentOf:(LWShelfPodcast *)podcast {
+    let episode = podcast.latestEpisode ?: NSDate.distantPast;
+    return [self rankOf:podcast] == 2 ? episode : [episode laterDate:podcast.lastActivity ?: NSDate.distantPast];
 }
 
 - (void)fill {
@@ -95,7 +102,7 @@ const int64_t LWShelfWholeText = -1;
     [candidates sortUsingComparator:^NSComparisonResult(LWShelfPodcast *a, LWShelfPodcast *b) {
         let first = [self rankOf:a], second = [self rankOf:b];
         if (first != second) return first < second ? NSOrderedAscending : NSOrderedDescending;
-        let latest = [(b.lastActivity ?: NSDate.distantPast) compare:(a.lastActivity ?: NSDate.distantPast)];
+        let latest = [[self momentOf:b] compare:[self momentOf:a]];
         return latest ?: [a.identifier compare:b.identifier];
     }];
 

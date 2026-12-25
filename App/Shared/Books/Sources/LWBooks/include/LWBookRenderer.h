@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) CGFloat wear;
 /// Small addition behind the title on the spine, such as "Live since 34 min".
 @property (nonatomic, copy, nullable) NSString *note;
+/// Whether the note may end in an ellipsis, such as the title of an episode. Else it is left out where it has no room.
+@property (nonatomic, getter=isShortNote) BOOL shortNote;
 /// Whether the podcast is on air. Its spine is lettered larger.
 @property (nonatomic, getter=isLive) BOOL live;
 /// Whether the note is as strong as the title, for whoever needs more contrast.

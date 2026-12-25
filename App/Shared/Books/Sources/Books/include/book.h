@@ -92,6 +92,7 @@ typedef struct {
     float wear;           /**< Horizontal offset of the worn edges in points. NaN and infinity count as 0. */
     bool english;         /**< English spines always read from top to bottom. */
     const char *note;     /**< Small addition behind the title on the spine, or NULL. */
+    bool short_note;      /**< The note may end in an ellipsis, such as the title of an episode. Else it is left out where it has no room. */
     bool live;            /**< On air: larger lettering. */
     bool strong_note;     /**< The note is as strong as the title, for readers who need more contrast. */
     float controls;       /**< Height above the image of the spine that stays free for the controls of the host. */

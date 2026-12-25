@@ -77,6 +77,11 @@
     var note = [self noteOfPodcast:podcast now:now style:NSDateComponentsFormatterUnitsStyleFull];
     if (podcast.broadcast == LWShelfBroadcastLive && !note) note = NSLocalizedString(@"Live", @"State of a podcast");
     if (note) [parts addObject:note];
+    if (podcast.newEpisodes && podcast.broadcast == LWShelfBroadcastNone) {
+        [parts addObject:podcast.newEpisodes == 1 ? NSLocalizedString(@"1 new episode", @"VoiceOver, state of a podcast")
+                       : [NSString stringWithFormat:NSLocalizedString(@"%lu new episodes", @"VoiceOver, state of a podcast"), podcast.newEpisodes]];
+        if (podcast.latestTitle) [parts addObject:podcast.latestTitle];
+    }
     if (podcast.pinned) [parts addObject:NSLocalizedString(@"In Shelf", @"Button on a front")];
 
     return [parts componentsJoinedByString:@", "];

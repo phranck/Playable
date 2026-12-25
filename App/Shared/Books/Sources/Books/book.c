@@ -15,6 +15,8 @@
 /** Size of the note behind the title and its distance from the title. */
 #define NOTE_SIZE 14.5F
 #define NOTE_GAP 16.0F
+/** The least that has to be left for a note that may be shortened, as a multiple of its size. */
+#define NOTE_LEAST 5.0F
 /** Longest note in bytes. */
 #define NOTE_BYTES 200
 /** Size of the title of a live book. */
@@ -76,9 +78,12 @@ static bool plan_title(title_plan *p, const design *d, float width, float height
     if (p->text[0] != '\0') {
         // Half a note could say something wrong, such as a time without its minutes.
         p->note_length = book_text_line_width(&p->note, p->text, FLT_MAX);
-        const float whole = p->title_length + NOTE_GAP + p->note_length;
-        if (whole <= p->room + d->info->reserve) {
-            p->length = whole;
+        const float left = p->room + d->info->reserve - p->title_length - NOTE_GAP;
+        if (d->info->short_note && p->note_length > left && left >= NOTE_LEAST * p->note.size) {
+            p->note_length = book_text_line_width(&p->note, p->text, left);
+        }
+        if (p->note_length <= left) {
+            p->length = p->title_length + NOTE_GAP + p->note_length;
         } else {
             p->text[0] = '\0';
         }
@@ -86,7 +91,8 @@ static bool plan_title(title_plan *p, const design *d, float width, float height
     return true;
 }
 
-/** Title and note along the spine with their label. A title that is too long ends in an ellipsis, a note without room is left out. */
+/** Title and note along the spine with their label. A title that is too long ends in an ellipsis, a note without room is left out or
+ * shortened. */
 static void spine_title(target *t, const design *d) {
     title_plan p;
     if (!plan_title(&p, d, t->w, t->h)) {

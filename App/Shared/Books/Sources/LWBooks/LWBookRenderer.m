@@ -78,6 +78,7 @@ static const size_t kLargestCover = 1200;
     copy.english = self.english;
     copy.wear = self.wear;
     copy.note = self.note;
+    copy.shortNote = self.shortNote;
     copy.live = self.live;
     copy.strongNote = self.strongNote;
     copy.controlsHeight = self.controlsHeight;
@@ -228,6 +229,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .wear = (float)book.wear,
         .english = book.isEnglish,
         .note = book.note.UTF8String,
+        .short_note = book.isShortNote,
         .live = book.isLive,
         .strong_note = book.isStrongNote,
         .controls = (float)book.controlsHeight,

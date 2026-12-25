@@ -41,7 +41,11 @@ static const CGFloat kLineAlpha = 0.75, kHeardAlpha = 0.64, kPaleAlpha = 0.5, kB
 }
 
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityRowRole; }
-- (NSString *)accessibilityLabel { return self.episode ? [LWEpisodeWords labelOfEpisode:self.episode] : nil; }
+- (NSString *)accessibilityLabel { 
+    if (!self.episode) return nil;
+    let label = [LWEpisodeWords labelOfEpisode:self.episode];
+    return self.line.length ? [NSString stringWithFormat:@"%@, %@", label, self.line] : label;
+}
 - (NSString *)accessibilityValueDescription { return self.isPlaying ? NSLocalizedString(@"Playing Now", @"VoiceOver value of a chapter") : nil; }
 - (BOOL)isAccessibilitySelected { return self.isChosen; }
 

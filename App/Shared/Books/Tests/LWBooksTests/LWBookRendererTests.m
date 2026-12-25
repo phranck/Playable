@@ -260,6 +260,20 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     }
 }
 
+- (void)testALongTitleOfAnEpisodeIsShortened {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *bare = Book(binding), *noted = Book(binding);
+        const CGSize size = {60, 800};
+        noted.note = [@"" stringByPaddingToLength:300 withString:@"Zuhause laden, auch zur Miete " startingAtIndex:0];
+        bare.controlsHeight = noted.controlsHeight = 42;
+        XCTAssertEqualObjects(Pixels([self spineOf:bare size:size]), Pixels([self spineOf:noted size:size]), @"binding %d", binding);
+        noted.shortNote = YES;
+        const CGFloat bottom = 800 - [noted spineFootForWidth:60] - 42;
+        XCTAssertTrue(Differ([self spineOf:bare size:size], [self spineOf:noted size:size], 0, bottom), @"binding %d", binding);
+        XCTAssertFalse(Differ([self spineOf:bare size:size], [self spineOf:noted size:size], bottom, 800), @"binding %d", binding);
+    }
+}
+
 - (void)testANoteIsWholeOrMissing {
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
         LWBook *bare = Book(binding), *noted = Book(binding);

@@ -311,6 +311,16 @@
 /* Shelf: section of today */
 "Live now" = "Live now";
 
+/* Shelf: section of today, episodes that were started */
+"Continue Listening" = "Continue Listening";
+
+/* Shelf: section of today, episodes nobody has heard yet */
+"New" = "New";
+
+/* Shelf: VoiceOver, state of a podcast */
+"1 new episode" = "1 new episode";
+"%lu new episodes" = "%lu new episodes";
+
 /* Shelf: title at the first start */
 "What do you enjoy?" = "What do you enjoy?";
 

@@ -93,6 +93,34 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     XCTAssertTrue([self.names containsObject:@"Show 130"]);
 }
 
+- (void)testNewEpisodesComeBeforeQuietPodcastsTheLatestFirst {
+    let podcasts = Many(60);
+    podcasts[59].broadcast = LWShelfBroadcastLive;
+    podcasts[58].pinned = YES;
+    for (NSUInteger i = 30; i < 55; i++) {
+        podcasts[i].newEpisodes = 1;
+        podcasts[i].latestEpisode = [NSDate dateWithTimeIntervalSinceReferenceDate:3600.0 * i];
+    }
+    [self.state updatePodcasts:podcasts];
+
+    let expected = [NSMutableArray<NSString *> new];
+    for (NSUInteger i = 37; i < 55; i++) [expected addObject:[NSString stringWithFormat:@"Show %lu", 100 + i]];
+    [expected addObjectsFromArray:@[@"Show 158", @"Show 159"]];
+    XCTAssertEqualObjects(self.names, expected);
+}
+
+- (void)testAnEpisodeCountsAsActivity {
+    NSMutableArray<LWShelfPodcast *> *podcasts = [Many(20) mutableCopy];
+    let heard = Followed(@"Aaa", 0);
+    heard.lastActivity = nil;
+    heard.latestEpisode = NSDate.date;
+    [podcasts addObject:heard];
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertTrue([self.names containsObject:@"Aaa"]);
+    XCTAssertFalse([self.names containsObject:@"Show 119"]);
+}
+
 - (void)testAPodcastWithoutKnownActivityComesLast {
     NSMutableArray<LWShelfPodcast *> *podcasts = [Many(20) mutableCopy];
     let silent = Followed(@"Aaa", 0);
