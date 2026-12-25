@@ -14,7 +14,7 @@ FOUNDATION_EXPORT NSNotificationName const LWAppLanguageDidChangeNotification;
  */
 + (void)useLanguages:(NSArray<NSString *> *)languages inBundle:(NSBundle *)bundle;
 
-/// Locale for plural forms, lists and distances in time. It follows the chosen language and keeps the device's region.
+/// Locale for everything a formatter writes. It follows the chosen language and keeps the device's region.
 @property (class, nonatomic, readonly) NSLocale *locale;
 
 /**
@@ -23,6 +23,19 @@ FOUNDATION_EXPORT NSNotificationName const LWAppLanguageDidChangeNotification;
  @returns One phrase, empty for an empty array.
  */
 + (NSString *)listOfNames:(NSArray<NSString *> *)names;
+
+/**
+ Writes a number the way the chosen language does.
+ @param number The number, for a percentage from 0 to 1.
+ @param style How it is written, such as with separators or as a percentage.
+ */
++ (NSString *)textOfNumber:(NSNumber *)number style:(NSNumberFormatterStyle)style;
+
+/**
+ Writes out hours and minutes in full words of the chosen language, as VoiceOver needs them.
+ @param duration Length in seconds.
+ */
++ (NSString *)textOfDuration:(NSTimeInterval)duration;
 @end
 
 NS_ASSUME_NONNULL_END

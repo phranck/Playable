@@ -17,6 +17,7 @@
 #import "LWShelfSoundPage.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
+#import "LWShelfWords.h"
 #import "LWShortcutMap.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -280,8 +281,7 @@ static uint32_t ValueOf(NSColor *color) {
 
 /// Without a cover the podcast has at least its initial letter.
 - (void)paintLetterOn:(NSColor *)ground ink:(NSColor *)ink {
-    let name = self.player.name ?: @"";
-    let letter = name.length ? [name substringWithRange:[name rangeOfComposedCharacterSequenceAtIndex:0]].localizedUppercaseString : @"";
+    let letter = [LWShelfWords initialOfPodcast:self.player.name ?: @""];
     let scale = self.window.backingScaleFactor ?: 2;
     let image = [NSImage imageWithSize:NSMakeSize(kCoverEdge, kCoverEdge) flipped:YES drawingHandler:^BOOL(NSRect rect) {
         let text = [[NSAttributedString alloc] initWithString:letter attributes:@{

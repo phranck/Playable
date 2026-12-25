@@ -61,4 +61,22 @@ static NSLocale *LWChosenLocale = nil;
     return [formatter stringFromItems:names] ?: @"";
 }
 
++ (NSString *)textOfNumber:(NSNumber *)number style:(NSNumberFormatterStyle)style {
+    NSNumberFormatter *formatter = NSNumberFormatter.new;
+    formatter.locale = self.locale;
+    formatter.numberStyle = style;
+    return [formatter stringFromNumber:number] ?: @"";
+}
+
++ (NSString *)textOfDuration:(NSTimeInterval)duration {
+    /// This formatter takes its language from the calendar alone.
+    NSCalendar *calendar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    calendar.locale = self.locale;
+    NSDateComponentsFormatter *formatter = NSDateComponentsFormatter.new;
+    formatter.calendar = calendar;
+    formatter.unitsStyle = NSDateComponentsFormatterUnitsStyleFull;
+    formatter.allowedUnits = NSCalendarUnitHour | NSCalendarUnitMinute;
+    return [formatter stringFromTimeInterval:duration] ?: @"";
+}
+
 @end

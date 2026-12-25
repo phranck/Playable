@@ -6,9 +6,11 @@
 //
 
 #import <XCTest/XCTest.h>
+#import <objc/runtime.h>
 
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWAppLanguage.h"
+#import "LWLevelControl.h"
 #import "LWPillButton.h"
 #import "LWSettingsView.h"
 #import "LWShelfInterface.h"
@@ -355,6 +357,35 @@
     XCTAssertTrue([[LWShelfWords factsOfPodcast:podcast now:now] containsString:@"3 days ago"]);
     [self speak:@"de"];
     XCTAssertTrue([[LWShelfWords factsOfPodcast:podcast now:now] containsString:@"vor 3 Tagen"]);
+}
+
+- (void)testTheSpokenLengthFollowsTheLanguage {
+    let podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"a" name:@"A"];
+    let now = NSDate.date;
+    podcast.broadcast = LWShelfBroadcastLive;
+    podcast.liveSince = [now dateByAddingTimeInterval:-125 * 60];
+    [self speak:@"en"];
+    XCTAssertEqualObjects([LWShelfWords labelOfPodcast:podcast now:now], @"A, Live for 2 hours, 5 minutes");
+    [self speak:@"de"];
+    let german = [LWShelfWords labelOfPodcast:podcast now:now];
+    XCTAssertTrue([german containsString:@"2 Stunden"] && [german containsString:@"5 Minuten"], @"%@", german);
+}
+
+/// Some regions write numbers alike in both languages, so the device pretends to be in the United States.
+- (void)testNumbersFollowTheLanguage {
+    let podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"a" name:@"A"];
+    podcast.followers = 12345;
+    let current = class_getClassMethod(NSLocale.class, @selector(currentLocale));
+    let american = [NSLocale localeWithLocaleIdentifier:@"en_US"];
+    let before = method_setImplementation(current, imp_implementationWithBlock(^(Class owner) { return american; }));
+    [self addTeardownBlock:^{ method_setImplementation(current, before); }];
+    let level = [[LWLevelControl alloc] initWithName:@"A"];
+    level.level = 0.5;
+    for (NSArray<NSString *> *expected in @[@[@"en", @"12,345", @"50%"], @[@"de", @"12,345", @"50\u00a0%"]]) {
+        [self speak:expected[0]];
+        XCTAssertTrue([[LWShelfWords factsOfPodcast:podcast now:NSDate.date] containsString:expected[1]], @"%@", expected);
+        XCTAssertEqualObjects(level.accessibilityValueDescription, expected[2]);
+    }
 }
 
 // MARK: - For the eye

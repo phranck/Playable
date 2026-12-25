@@ -7,6 +7,7 @@
 #import "LWCoverPalette.h"
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
+#import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 
@@ -118,7 +119,7 @@ static const NSTimeInterval kStay = 0.12;
     let colors = [LWCoverPalette.sharedPalette colorsForPodcast:_identifier name:_name cover:NULL];
     let edge = NSWidth(self.frame);
     let scale = self.window.backingScaleFactor ?: 2;
-    let first = _name.length ? [_name substringWithRange:[_name rangeOfComposedCharacterSequenceAtIndex:0]].localizedUppercaseString : @"";
+    let first = [LWShelfWords initialOfPodcast:_name];
     id letter = [LWShelfPictures lineWithText:first font:[NSFont systemFontOfSize:edge * 0.5 weight:NSFontWeightBold] tracking:0
                                         color:[NSColor colorWithShelfValue:colors.ink] upright:NO limit:edge scale:scale];
     let size = [LWShelfPictures sizeOfPicture:letter scale:scale];

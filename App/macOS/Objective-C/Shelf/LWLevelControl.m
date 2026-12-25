@@ -4,6 +4,7 @@
 //
 
 #import "LWLevelControl.h"
+#import "LWAppLanguage.h"
 #import "LWShelfLettering.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -101,7 +102,7 @@ static const double kStep = 0.05;
 - (BOOL)accessibilityPerformDecrement { return [self step:-1]; }
 - (id)accessibilityValue { return @(self.percent); }
 - (NSString *)accessibilityValueDescription {
-    return [NSNumberFormatter localizedStringFromNumber:@(self.percent / 100.0) numberStyle:NSNumberFormatterPercentStyle];
+    return [LWAppLanguage textOfNumber:@(self.percent / 100.0) style:NSNumberFormatterPercentStyle];
 }
 
 - (void)setAccessibilityValue:(id)value { if ([value isKindOfClass:NSNumber.class]) [self take:[value doubleValue] / 100]; }
