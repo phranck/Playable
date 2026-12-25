@@ -227,6 +227,125 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
     }
 }
 
+- (void)testWornEdgesAcceptAnyOffset {
+    const float offsets[] = {NAN, INFINITY, -INFINITY, FLT_MAX, -FLT_MAX};
+    book_info even = Info(1);
+    even.wear = 0;
+    for (size_t i = 0; i < sizeof offsets / sizeof *offsets; i++) {
+        book_info book = Info(1);
+        book.wear = offsets[i];
+        NSData *spine = [self spineOf:book width:58 height:560 scale:2];
+        NSData *front = [self frontOf:book width:403 height:560 scale:2 layout:NULL];
+        XCTAssertNotNil(spine);
+        XCTAssertNotNil(front);
+        if (!isfinite(offsets[i])) {
+            XCTAssertEqualObjects(spine, [self spineOf:even width:58 height:560 scale:2], @"%g counts as 0", offsets[i]);
+            XCTAssertEqualObjects(front, [self frontOf:even width:403 height:560 scale:2 layout:NULL], @"%g counts as 0", offsets[i]);
+        }
+    }
+}
+
+- (void)testSizesThatAreNoNumbersAreRefused {
+    const float strange[] = {NAN, INFINITY, -INFINITY};
+    const book_info book = Info(1);
+    uint8_t pixels[4] = {1, 2, 3, 4};
+    for (int i = 0; i < 3; i++) {
+        const float s = strange[i];
+        for (int place = 0; place < 3; place++) {
+            const float w = place == 0 ? s : 10, h = place == 1 ? s : 60, scale = place == 2 ? s : 1;
+            XCTAssertFalse(book_paint_spine(&book, w, h, scale, pixels));
+            XCTAssertFalse(book_paint_front(&book, w, h, scale, 38, NULL, pixels));
+            XCTAssertFalse(book_paint_text(&book, w, h, scale, pixels));
+        }
+        XCTAssertFalse(book_paint_front(&book, 10, 60, 1, s, NULL, pixels));
+    }
+    XCTAssertEqual(pixels[0], 1);
+}
+
+- (void)testAMotionBetweenImpossiblePlacesIsRefused {
+    const book_rect shelf = {40, 20, 58, 560}, open = {300, 60, 403, 560};
+    book_frame frames[BOOK_FRAMES] = {{.x = 7}};
+    const float strange[] = {NAN, INFINITY, 0, -5};
+    for (int i = 0; i < 4; i++) {
+        book_rect flat = open, low = shelf;
+        flat.w = strange[i];
+        low.h = strange[i];
+        XCTAssertFalse(book_motion(&shelf, &flat, 1, frames));
+        XCTAssertFalse(book_motion(&low, &open, 1, frames));
+    }
+    XCTAssertFalse(book_motion(&shelf, &open, NAN, frames));
+    XCTAssertFalse(book_motion(&(book_rect){INFINITY, 0, 58, 560}, &open, 1, frames));
+    XCTAssertEqual(frames[0].x, 7, @"a refused motion leaves the frames alone");
+    XCTAssertTrue(book_motion(&shelf, &open, 1, frames));
+}
+
+- (void)testTheAccentOfAnInitialIsNotCutOff {
+    const char *titles[] = {"Übermedien", "Äquator", "Ölfilm", "École", "Ångström", "Ёлка"};
+    const char *ids[] = {"917393e3-1b1e-5cef-ace4-edaa54e1f810", "9b024349-ccf0-5f69-a609-6b82873eab3c", "155", "7", "abc"};
+    const float sizes[][2] = {{403, 560}, {180, 250}, {642, 892}};
+    for (size_t i = 0; i < sizeof titles / sizeof *titles; i++) {
+        for (size_t k = 0; k < sizeof ids / sizeof *ids; k++) {
+            for (size_t n = 0; n < sizeof sizes / sizeof *sizes; n++) {
+                const float w = sizes[n][0], h = sizes[n][1];
+                book_info book = Info(13);
+                book.id = ids[k];
+                book.title = titles[i];
+                NSData *lettered = [self frontOf:book width:w height:h scale:1 layout:NULL];
+                book.title = "";
+                NSData *plain = [self frontOf:book width:w height:h scale:1 layout:NULL];
+                // Nothing of the letter may touch the upper edge
+                const NSRange margin = NSMakeRange(0, (NSUInteger)w * 4 * 4);
+                XCTAssertEqualObjects([lettered subdataWithRange:margin], [plain subdataWithRange:margin], @"%s, %s, %g", titles[i], ids[k], h);
+                XCTAssertNotEqualObjects(lettered, plain);
+            }
+        }
+    }
+}
+
+/// First row in which two pictures of the same width differ.
+static NSUInteger FirstDifference(NSData *a, NSData *b, NSUInteger width) {
+    NSUInteger at = 0;
+    while (at < a.length && ((const uint8_t *)a.bytes)[at] == ((const uint8_t *)b.bytes)[at]) {
+        at++;
+    }
+    return at / (width * 4);
+}
+
+- (void)testThePictureAlsoFillsTheAccentOfAnInitial {
+    const char *titles[] = {"Übermedien", "Äquator", "Ölfilm", "École", "Ångström"};
+    for (size_t i = 0; i < sizeof titles / sizeof *titles; i++) {
+        book_info book = Info(13);
+        book.title = titles[i];
+        UseCover(300, 300);
+        NSData *covered = [self frontOf:book width:403 height:560 scale:1 layout:NULL];
+        book_use_cover(NULL, 0, 0);
+        NSData *bare = [self frontOf:book width:403 height:560 scale:1 layout:NULL];
+        book.title = "";
+        NSData *plain = [self frontOf:book width:403 height:560 scale:1 layout:NULL];
+        XCTAssertLessThan(FirstDifference(covered, bare, 403), FirstDifference(covered, plain, 403) + 6, @"%s", titles[i]);
+    }
+}
+
+- (void)testARowOfButtonsWithoutEnoughRoomIsReported {
+    const char *labels[] = {"Anhören", "Pause", "Abonnieren", "Abonniert"};
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        for (int small = 0; small < 2; small++) {
+            const float w = small ? 180 : 403;
+            book_layout layout = {0};
+            book_button buttons[2];
+            XCTAssertNotNil([self frontOf:Info(binding) width:w height:small ? 250 : 560 scale:1 layout:&layout]);
+            const book_row row = book_place_buttons(&layout, labels, 2, buttons);
+            const float end = buttons[1].box.x + buttons[1].box.w;
+            XCTAssertEqual(row, small ? BOOK_ROW_TOO_LARGE : BOOK_ROW_FITS, @"binding %d, width %g", binding, w);
+            XCTAssertEqual(end > layout.actions.x + layout.actions.w + 0.5F, small, @"binding %d, width %g", binding, w);
+            XCTAssertGreaterThanOrEqual(buttons[0].box.x, 34, @"binding %d: a row never covers the fold", binding);
+        }
+    }
+    const book_layout low = {.actions = {40, 200, 300, BOOK_BUTTON_HEIGHT - 1}};
+    book_button button;
+    XCTAssertEqual(book_place_buttons(&low, labels, 1, &button), BOOK_ROW_TOO_LARGE);
+}
+
 - (void)testAnyCoverIsAccepted {
     const int sizes[][2] = {{1, 1}, {3000, 1}, {1, 3000}, {5000, 5000}, {17, 400}};
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) {

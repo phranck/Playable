@@ -3,6 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+@import CoreText;
 @import LWBooks;
 @import XCTest;
 
@@ -56,9 +57,13 @@ static LWBook *Book(int binding) {
 }
 
 - (LWBookFront *)frontOf:(LWBook *)book {
+    return [self frontOf:book size:kFront];
+}
+
+- (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size {
     XCTestExpectation *painted = [self expectationWithDescription:@"front"];
     __block LWBookFront *result = nil;
-    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:kFront scale:2 buttonTitles:@[@[@"Listen", @"Pause"], @[@"Subscribe", @"Subscribed"]]
+    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:2 buttonTitles:@[@[@"Listen", @"Pause"], @[@"Subscribe", @"Subscribed"]]
                                          completion:^(LWBookFront *front) { result = front; [painted fulfill]; }];
     [self waitForExpectations:@[painted] timeout:10];
     return result;
@@ -114,6 +119,13 @@ static NSData *Pixels(id image) {
         XCTAssertEqual(CGImageGetWidth((__bridge CGImageRef)button.labels[0]), (size_t)(button.frame.size.width * 2));
     }
     XCTAssertGreaterThanOrEqual(front.layout.text.x, 34);
+}
+
+- (void)testAFrontTellsWhetherItsButtonsFit {
+    XCTAssertTrue([self frontOf:Book(8)].buttonsFit);
+    LWBookFront *small = [self frontOf:Book(8) size:CGSizeMake(180, 250)];
+    XCTAssertFalse(small.buttonsFit);
+    XCTAssertEqual(small.buttons.count, 2);
 }
 
 - (void)testTheRendererKeepsItsOwnCopyOfABook {
@@ -272,6 +284,38 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
             XCTAssertNotEqualObjects(first, second, @"binding %d knows neither %@", binding, pair);
         }
     }
+}
+
+/// The licences ask for their full text beside the work, together with the copyright lines of all fonts.
+- (void)testTheFullLicensesShipWithTheBooks {
+    NSURL *resources = nil;
+    for (NSBundle *bundle in [NSBundle.allBundles arrayByAddingObjectsFromArray:NSBundle.allFrameworks]) {
+        NSURL *url = [bundle.resourceURL URLByAppendingPathComponent:@"Books_LWBooks.bundle"];
+        resources = resources ?: [[NSBundle bundleWithURL:url].resourceURL URLByAppendingPathComponent:@"Resources"];
+    }
+    NSString * (^license)(NSString *) = ^(NSString *name) {
+        NSURL *url = [[resources URLByAppendingPathComponent:@"Licenses"] URLByAppendingPathComponent:name];
+        return [NSString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:NULL];
+    };
+    XCTAssertTrue([license(@"PlutoVG.txt") containsString:@"Samuel Ugochukwu"]);
+    XCTAssertTrue([license(@"FreeType.txt") containsString:@"The FreeType Project LICENSE"]);
+    XCTAssertTrue([license(@"stb.txt") containsString:@"Sean Barrett"]);
+    NSString *fonts = license(@"OFL.txt");
+    XCTAssertTrue([fonts containsString:@"SIL OPEN FONT LICENSE Version 1.1"]);
+    int count = 0;
+    for (NSURL *file in [NSFileManager.defaultManager contentsOfDirectoryAtURL:resources includingPropertiesForKeys:nil options:0 error:NULL]) {
+        if (![file.pathExtension isEqualToString:@"ttf"]) {
+            continue;
+        }
+        count++;
+        CTFontDescriptorRef descriptor = CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)[NSData dataWithContentsOfURL:file]);
+        CTFontRef font = CTFontCreateWithFontDescriptor(descriptor, 12, NULL);
+        NSString *copyright = CFBridgingRelease(CTFontCopyName(font, kCTFontCopyrightNameKey));
+        XCTAssertTrue(copyright && [fonts containsString:copyright], @"%@: %@", file.lastPathComponent, copyright);
+        CFRelease(font);
+        CFRelease(descriptor);
+    }
+    XCTAssertEqual(count, 25);
 }
 
 @end

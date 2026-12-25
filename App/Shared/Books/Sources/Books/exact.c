@@ -26,11 +26,11 @@ static double turned_sine(double x, int turns) {
     return side < 2 ? v : -v;
 }
 
-double sine(double x) { return turned_sine(x, 0); }
+double book_sine(double x) { return turned_sine(x, 0); }
 
-double cosine(double x) { return turned_sine(x, 1); }
+double book_cosine(double x) { return turned_sine(x, 1); }
 
-double angle_of(double y, double x) {
+double book_angle_of(double y, double x) {
     const double ax = fabs(x);
     const double ay = fabs(y);
     if (ax + ay <= 0.0) {
@@ -51,7 +51,7 @@ double angle_of(double y, double x) {
     return y < 0.0 ? -a : a;
 }
 
-double decay(double x) {
+double book_decay(double x) {
     if (!(x > -40.0)) {
         return 0.0;
     }
@@ -66,7 +66,7 @@ double decay(double x) {
     return e;
 }
 
-double power_0_8(double x) {
+double book_power_0_8(double x) {
     if (!(x > 0.0)) {
         return 0.0;
     }
