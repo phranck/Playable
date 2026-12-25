@@ -137,11 +137,8 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     [self forgetWhatWasDropped];
 
     LWShelfAtOnce(^{
-        NSView *before = nil;
-        for (NSUInteger i = 0; i < spines.count; i++) {
-            [self standSpine:spines[i] behind:before atIndex:i animated:isAnimated];
-            before = spines[i];
-        }
+        for (NSUInteger i = 0; i < spines.count; i++) [self standSpine:spines[i] atIndex:i animated:isAnimated];
+        [self orderSpines:spines];
         for (NSString *identifier in self->_stands) {
             if ([order containsObject:identifier]) continue;
             let gone = self->_stands[identifier];
@@ -187,7 +184,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     }
 }
 
-- (void)standSpine:(LWBookSpineView *)spine behind:(nullable NSView *)before atIndex:(NSUInteger)index animated:(BOOL)isAnimated {
+- (void)standSpine:(LWBookSpineView *)spine atIndex:(NSUInteger)index animated:(BOOL)isAnimated {
     let identifier = spine.podcast.identifier;
     var stand = _stands[identifier];
     if (!stand) {
@@ -210,8 +207,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
         spine.raise = ^(BOOL isRaised) { @strongify(self, stand); if (stand) [self raise:stand by:isRaised]; };
         spine.didFocus = ^{ @strongify(self); [self showBook:identifier animated:!self.prefersNoMotion]; };
     }
-    // The order of the views is the order for VoiceOver, for the tabulator key and for clicks.
-    if (spine.superview != _content) [_content addSubview:spine positioned:before ? NSWindowAbove : NSWindowBelow relativeTo:before];
+    if (spine.superview != _content) [_content addSubview:spine];
     spine.leaving = NO;
     stand.arrives &= isAnimated;
     stand.level = stand.arrives ? kLevelArriving : (spine.isForward ? kLevelForward : 0) + (CGFloat)index;
@@ -220,6 +216,27 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     let size = CGSizeMake([_motion.row widthOfBookAtIndex:index], _height);
     stand.shade.bounds = (CGRect) {CGPointZero, size};
     stand.shade.sublayers.firstObject.frame = [LWShelfPictures frameOfShadowOfBook:size];
+}
+
+static NSComparisonResult ComparePlaces(NSView *a, NSView *b, void *places) {
+    let order = (__bridge NSMapTable<NSView *, NSNumber *> *)places;
+    // One that left has no place any more and comes first.
+    return [[order objectForKey:a] ?: @-1 compare:[order objectForKey:b] ?: @-1];
+}
+
+/// The order of the views is the order for VoiceOver, for the tabulator key and for clicks. Sorting takes no view out, so the focus stays.
+- (void)orderSpines:(NSArray<LWBookSpineView *> *)spines {
+    let places = [NSMapTable<NSView *, NSNumber *> strongToStrongObjectsMapTable];
+    for (NSUInteger i = 0; i < spines.count; i++) [places setObject:@(i) forKey:spines[i]];
+    var last = -1;
+    var isOrdered = YES;
+    for (NSView *view in _content.subviews) {
+        let place = [places objectForKey:view];
+        if (!place) continue;
+        isOrdered &= place.intValue > last;
+        last = place.intValue;
+    }
+    if (!isOrdered) [_content sortSubviewsUsingFunction:ComparePlaces context:(__bridge void *)places];
 }
 
 /// A new book lies below all others until the row is at rest, and then above its left neighbor like every other one.

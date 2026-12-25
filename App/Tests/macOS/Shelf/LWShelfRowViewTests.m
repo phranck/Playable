@@ -306,18 +306,42 @@
     XCTAssertGreaterThanOrEqual(NSMinX(first.place), CGRectGetMinX(row.room) - 0.5);
 }
 
-- (void)testVoiceOverAndTheTabulatorMeetTheBooksFromLeftToRight {
-    [self openWith:20 size:CGSizeMake(1080, 680)];
-    let expected = [self.stage.shelf.state.books valueForKey:@"identifier"];
-    let views = self.stage.shelf.shelfViewsInOrder;
+/// The IDs of the books as VoiceOver and the tabulator key meet them.
+- (NSArray<NSString *> *)booksInOrderOfTheFocus {
     let met = [NSMutableArray<NSString *> new];
-    for (NSView *view in views) {
+    for (NSView *view in self.stage.shelf.shelfViewsInOrder) {
         if (![view.superview isKindOfClass:LWBookSpineView.class]) continue;
         let identifier = ((LWBookSpineView *)view.superview).podcast.identifier;
         if (![met.lastObject isEqualToString:identifier]) [met addObject:identifier];
     }
-    XCTAssertEqualObjects(met, expected);
+    return met;
+}
+
+- (void)testVoiceOverAndTheTabulatorMeetTheBooksFromLeftToRight {
+    [self openWith:20 size:CGSizeMake(1080, 680)];
+    let views = self.stage.shelf.shelfViewsInOrder;
+    XCTAssertEqualObjects(self.booksInOrderOfTheFocus, [self.stage.shelf.state.books valueForKey:@"identifier"]);
     XCTAssertLessThan([views indexOfObject:self.stage.shelf.spines.firstObject], [views indexOfObject:self.stage.bookSpines.firstObject.spine], @"The pages come first");
+}
+
+- (void)testARenamedPodcastTakesItsNewPlaceInEveryOrderAndKeepsTheFocus {
+    [self openWith:20 size:CGSizeMake(1080, 680)];
+    let spine = [self.stage spineOf:@"p4"];
+    [self.stage.window makeFirstResponder:spine.spine];
+    let podcasts = [self.stage.example.podcasts mutableCopy];
+    let renamed = [[LWShelfPodcast alloc] initWithIdentifier:@"p4" name:@"Zeitgeist"];
+    renamed.subscribed = YES;
+    podcasts[4] = renamed;
+    self.stage.example.podcasts = podcasts;
+    [self.stage.example announceChange];
+    [self.stage wait:1.5];
+
+    NSArray<NSString *> *expected = [self.stage.shelf.state.books valueForKey:@"identifier"];
+    XCTAssertEqualObjects(expected.lastObject, @"p4");
+    XCTAssertEqualObjects([self.stage.bookSpines valueForKeyPath:@"podcast.identifier"], expected);
+    XCTAssertEqualObjects(self.booksInOrderOfTheFocus, expected);
+    XCTAssertEqual(self.stage.window.firstResponder, spine.spine);
+    XCTAssertEqual([self.stage spineOf:@"p4"], spine);
 }
 
 /// A row that is scrolled on whilst a front stands takes the front along.
