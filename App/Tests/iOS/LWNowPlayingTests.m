@@ -619,6 +619,8 @@ static NSString *const LWTestDeactivate = @"deactivate";
 @property (nonatomic, copy) NSString *failingCall;
 /// Tests verify that the exact underlying error reaches the caller.
 @property (nonatomic, strong) NSError *failure;
+/// Optional event injected on the worker between the first configuration call and activation.
+@property (nonatomic, copy) dispatch_block_t duringConfiguration;
 /// Optional event injected on the worker before the device reports success or failure.
 @property (nonatomic, copy) void (^duringActivation)(LWTestAudioDevice *device);
 /// Optional suspension point on the notification thread before it sees the current output.
@@ -666,6 +668,7 @@ static NSString *const LWTestDeactivate = @"deactivate";
  routeSharingPolicy:(AVAudioSessionRouteSharingPolicy)policy options:(AVAudioSessionCategoryOptions)options error:(NSError **)error {
     self.configured = [category isEqual:AVAudioSessionCategoryPlayback] && [mode isEqual:AVAudioSessionModeDefault] &&
         policy == AVAudioSessionRouteSharingPolicyLongFormAudio && options == 0 && !NSThread.isMainThread;
+    if (self.duringConfiguration) self.duringConfiguration();
     return [self record:NSStringFromSelector(_cmd) error:error];
 }
 
@@ -1012,14 +1015,24 @@ static NSString *const LWFixturePlaylist = @"https://example.invalid/next.m3u";
     XCTAssertEqualObjects(self.player.latest.url, self.second.address);
     XCTAssertEqualObjects(self.output.nowPlayingInfo[MPMediaItemPropertyTitle], self.second.titleText);
     [self.player stop];
+    /// The worker waits inside its first system call until the main thread has withdrawn the podcast.
+    __weak LWLiveAudioTests *weakTest = self;
+    self.device.duringConfiguration = ^{
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            weakTest.catalog.channels = @[weakTest.second];
+            [weakTest.catalog publish];
+        });
+    };
     [self.player requestIdentifier:self.first.channelId];
-    self.catalog.channels = @[self.second];
-    [self.catalog publish];
     [self drainActivationCallbacks];
     XCTAssertNil(self.player.currentChannel);
     XCTAssertNil(self.output.nowPlayingInfo);
     XCTAssertEqual(self.player.attempts, 1U);
-    XCTAssertEqualObjects(self.device.calls.lastObject, LWTestDeactivate);
+    /// The withdrawn start ends after its configuration, so it has nothing to release.
+    XCTAssertEqualObjects(self.device.calls.lastObject, NSStringFromSelector(@selector(setCategory:mode:routeSharingPolicy:options:error:)));
+    /// No session stays active: the last change of the activation is a release.
+    NSPredicate *isActivation = [NSPredicate predicateWithFormat:@"SELF IN %@", @[LWTestActivate, LWTestDeactivate]];
+    XCTAssertEqualObjects([self.device.calls filteredArrayUsingPredicate:isActivation].lastObject, LWTestDeactivate);
 }
 
 /// A catalog refresh on return preserves the connection. Pause and a stream failure each relinquish it.

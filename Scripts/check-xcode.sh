@@ -4,7 +4,7 @@
 #  Fails unless the selected Xcode is the release in `.xcode-version`.
 #
 #  The file holds the version and the build, because a beta has the same version as its release. The test
-#  scripts call this check, and the workflow selects its Xcode from the same file.
+#  scripts call this check, and `run-tests-on.sh` selects the Xcode of the other Mac from the same file.
 #
 #  Copyright © 2026 LAYERED. All rights reserved.
 #
