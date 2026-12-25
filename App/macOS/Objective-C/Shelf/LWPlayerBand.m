@@ -9,6 +9,7 @@
 #import "LWShelfMotion.h"
 #import "LWShelfPlayerWords.h"
 #import "Macros.h"
+#import "NSView+WindowDrag.h"
 
 const CGFloat LWPlayerBandThickness = 12;
 
