@@ -6,6 +6,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
 #import "LWShelfRow.h"
 #import "LWShelfStage.h"
@@ -202,10 +203,63 @@
 // MARK: - Scrolling
 
 - (void)scrollBy:(int32_t)way at:(NSPoint)point {
-    let made = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 2, 0, way);
+    [self scroll:kCGScrollEventUnitPixel down:0 sideways:way at:point];
+}
+
+- (void)scroll:(CGScrollEventUnit)unit down:(int32_t)down sideways:(int32_t)sideways at:(NSPoint)point {
+    let made = CGEventCreateScrollWheelEvent(NULL, unit, 2, down, sideways);
     let event = [NSEvent eventWithCGEvent:made];
     CFRelease(made);
     [[self.stage.shelf.superview hitTest:point] scrollWheel:event];
+}
+
+/// How far the row is seen to be scrolled, also whilst it glides.
+- (CGFloat)seenScroll { return -LWShelfSeenX(self.stage.row.subviews.firstObject.layer); }
+
+- (void)testScrollingDuringAGlideGoesOnFromWhatIsSeen {
+    [self openWith:20 size:CGSizeMake(1080, 680)];
+    let row = self.stage.row;
+    let middle = NSMakePoint(CGRectGetMidX(row.room), 300);
+    [row showBook:self.stage.bookSpines.lastObject.podcast.identifier animated:YES];
+    XCTAssertEqual(row.scroll, row.overflow);
+    XCTAssertTrue([self waitFor:^BOOL{ return self.seenScroll > 20; }]);
+    XCTAssertLessThan(self.seenScroll, row.overflow - 40);
+
+    // The end of a gesture brings no way and does not stop the glide.
+    [self scrollBy:0 at:middle];
+    XCTAssertEqual(row.scroll, row.overflow);
+
+    let seen = self.seenScroll;
+    [self scrollBy:-10 at:middle];
+    XCTAssertEqualWithAccuracy(row.scroll, seen + 10, 5);
+    // Two events of one frame add up, although nothing of the first one is seen yet.
+    let first = row.scroll;
+    [self scrollBy:-10 at:middle];
+    XCTAssertEqualWithAccuracy(row.scroll, first + 10, 0.5);
+    [self.stage wait:0.05];
+    XCTAssertEqualWithAccuracy(self.seenScroll, row.scroll, 0.01);
+}
+
+/// A row that became shorter glides back from beyond its new end, and scrolling must not cut that short.
+- (void)testScrollingWhilstTheRowGlidesBackFromBeyondItsEndDoesNotJump {
+    [self openWith:20 size:CGSizeMake(1080, 680)];
+    let row = self.stage.row;
+    let middle = NSMakePoint(CGRectGetMidX(row.room), 300);
+    [self scrollBy:-5000 at:middle];
+    [self.stage wait:0.1];
+    let before = row.overflow;
+    [self change:@"p11" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
+    XCTAssertTrue([self waitFor:^BOOL{ return row.overflow < before; }]);
+    XCTAssertGreaterThan(row.overflow, 10);
+
+    let seen = self.seenScroll;
+    XCTAssertGreaterThan(seen, row.overflow + 10);
+    [self scrollBy:2 at:middle];
+    XCTAssertEqualWithAccuracy(row.scroll, row.overflow, 0.5);
+    let glide = (CABasicAnimation *)[row.subviews.firstObject.layer animationForKey:@"glide"];
+    XCTAssertEqualWithAccuracy(row.scroll - [glide.fromValue doubleValue], seen, 3, @"It goes on from where it is seen");
+    [self.stage wait:0.8];
+    XCTAssertEqualWithAccuracy(self.seenScroll, row.scroll, 0.01);
 }
 
 - (void)testARowThatDoesNotFitScrollsSideways {

@@ -395,19 +395,26 @@ static CGPoint Corner(LWShelfPose pose, CGFloat height) {
 
 /// A trackpad scrolls sideways, and so does a wheel that only knows up and down.
 - (void)scrollWheel:(NSEvent *)event {
-    let isWheel = !event.hasPreciseScrollingDeltas && event.scrollingDeltaX == 0;
-    let way = isWheel ? event.scrollingDeltaY * kWheelStep : event.scrollingDeltaX;
-    let scale = self.window.backingScaleFactor ?: 1;
-    let scroll = round(MAX(0, MIN(self.overflow, self.scroll - way)) * scale) / scale;
     if (self.overflow <= 0) {
         [super scrollWheel:event];
         return;
     }
+    let isWheel = !event.hasPreciseScrollingDeltas && event.scrollingDeltaX == 0;
+    let way = isWheel ? event.scrollingDeltaY * kWheelStep : event.scrollingDeltaX;
+    // The end of a gesture brings no way, and a glide goes on.
+    if (way == 0) return;
+
+    // A glide ends where it is seen, and the row is scrolled on from there.
+    let wanted = (LWShelfMoves(_content.layer) ? -LWShelfSeenX(_content.layer) : self.scroll) - way;
+    let scale = self.window.backingScaleFactor ?: 1;
+    let scroll = round(MAX(0, MIN(self.overflow, wanted)) * scale) / scale;
     if (scroll == self.scroll) return;
 
-    [self scrollTo:scroll animated:NO];
+    // A row that became shorter may still be seen beyond its end, and from there it has to glide.
+    let glides = LWShelfMoves(_content.layer) && fabs(wanted - scroll) > fabs(way);
+    [self scrollTo:scroll animated:glides];
     [self refreshPointer];
-    if (self.didScroll) self.didScroll(NO);
+    if (self.didScroll) self.didScroll(glides);
 }
 
 /// The books moved below a pointer that may have rested.
