@@ -232,12 +232,19 @@ static CATransform3D CastTransform(book_frame frame) {
     [layer addAnimation:motion forKey:key];
 }
 
+/**
+ Plays all layers from `_began` on. Whatever they played before ends with it, so only the last call arrives.
+ */
 - (void)playAll {
+    let run = ++_run;
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{ if (run == self->_run) [self arrive]; }];
     [self play:_body key:@"transform" value:^id(book_frame frame) { return [NSValue valueWithCATransform3D:BodyTransform(frame)]; }];
     [self play:_cast key:@"transform" value:^id(book_frame frame) { return [NSValue valueWithCATransform3D:CastTransform(frame)]; }];
     [self play:_cast key:@"opacity" value:^id(book_frame frame) { return @(frame.cast_opacity); }];
     [self play:_shadeFront key:@"opacity" value:^id(book_frame frame) { return @(frame.shade_front); }];
     [self play:_shadeSpine key:@"opacity" value:^id(book_frame frame) { return @(frame.shade_spine); }];
+    [CATransaction commit];
 }
 
 /// The part of the way from the shelf that lies behind the book, from 0 to 1.
@@ -262,21 +269,19 @@ static CATransform3D CastTransform(book_frame frame) {
     let left = self.isMoving ? MAX(0, kMotionTime - (now - _began)) : 0;
     _out = out;
     _began = isAnimated ? now - left : 0;
-    let run = ++_run;
     [self removePane];
 
     if (!isAnimated) {
+        _run++;
         for (CALayer *layer in @[_body, _cast, _shadeFront, _shadeSpine]) [layer removeAllAnimations];
         LWShelfAtOnce(^{ [self apply:self->_frames[out ? BOOK_FRAMES - 1 : 0]]; });
         [self arrive];
         return;
     }
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    [CATransaction setCompletionBlock:^{ if (run == self->_run) [self arrive]; }];
-    [self apply:_frames[out ? BOOK_FRAMES - 1 : 0]];
-    [self playAll];
-    [CATransaction commit];
+    LWShelfAtOnce(^{
+        [self apply:self->_frames[out ? BOOK_FRAMES - 1 : 0]];
+        [self playAll];
+    });
 }
 
 - (void)arrive {
