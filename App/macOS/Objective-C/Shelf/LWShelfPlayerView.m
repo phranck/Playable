@@ -21,10 +21,9 @@
 #import "LWShelfWindow.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSUserDefaults+Playback.h"
 
 static const CGFloat kLargeWidth = 520, kPageWidth = 540;
-/// Below this width of the window the page takes the place of the cover.
-static const CGFloat kNarrowWindow = 1200;
 /// What always stays visible beside the player: three spines, two rails and a stripe for the books.
 static const CGFloat kRoomForShelf = 3 * 58 + 2 * 20 + 60;
 /// The player shrinks at once and glides afterwards, so its color has to reach further than itself.
@@ -39,6 +38,7 @@ static const NSTimeInterval kAppearanceTime = 0.5;
 @property (nonatomic, weak) LWShelfView *shelf;
 @property (nonatomic, strong) LWShelfPlayer *player;
 @property (nonatomic, strong) LWShelfSound *sound;
+@property (nonatomic, strong) NSUserDefaults *defaults;
 /// The form on screen, which follows the state as soon as the shelf gives the view its new width.
 @property (nonatomic) LWShelfPlayerForm shownForm;
 /// The width asked for last.
@@ -61,12 +61,14 @@ static const NSTimeInterval kSearchPatience = 2;
     CGFloat _coverEdge;
 }
 
-- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound {
+- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound
+                     defaults:(NSUserDefaults *)defaults {
     if (!(self = [super initWithFrame:NSZeroRect])) return nil;
 
     _shelf = shelf;
     _player = player;
     _sound = sound;
+    _defaults = defaults;
     self.wantsLayer = YES;
     self.accessibilityElement = YES;
     self.accessibilityRole = NSAccessibilityGroupRole;
@@ -111,6 +113,7 @@ static const NSTimeInterval kSearchPatience = 2;
     for (NSNotificationName name in @[NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification]) {
         [center addObserver:self selector:@selector(watchedDidChange) name:name object:nil];
     }
+    [center addObserver:self selector:@selector(watchedDidChange) name:LWDidChangeSpectrumSettingNotification object:nil];
     // The shelf hears of it first and already knows the answer.
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(watchedDidChange)
                                                            name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
@@ -122,7 +125,7 @@ static const NSTimeInterval kSearchPatience = 2;
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
     let player = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
     let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
-    let view = [[self alloc] initWithShelf:(LWShelfView *)window.contentView player:player sound:sound];
+    let view = [[self alloc] initWithShelf:(LWShelfView *)window.contentView player:player sound:sound defaults:defaults];
     window.keyFilter = ^(NSEvent *event) { return [view useKey:event]; };
 
     let menu = NSApp.mainMenu;
@@ -157,7 +160,8 @@ static const NSTimeInterval kSearchPatience = 2;
 
 // MARK: - Its width
 
-- (BOOL)isNarrow { return NSWidth(self.shelf.bounds) < kNarrowWindow; }
+/// Whether the page takes the place of the cover, because both beside each other would leave the shelf no room.
+- (BOOL)isNarrow { return NSWidth(self.shelf.bounds) < kLargeWidth + kPageWidth + kRoomForShelf; }
 
 - (CGFloat)widthOfForm:(LWShelfPlayerForm)form {
     switch (form) {
@@ -165,9 +169,7 @@ static const NSTimeInterval kSearchPatience = 2;
         case LWShelfPlayerFormSmall: return LWShelfPlayerWidth;
         case LWShelfPlayerFormLarge: return kLargeWidth;
         case LWShelfPlayerFormSoundPage:
-            if (self.isNarrow) return kPageWidth;
-            // The page gives up some of its width before the shelf loses all of its own.
-            return floor(MIN(kLargeWidth + kPageWidth, NSWidth(self.shelf.bounds) - kRoomForShelf));
+            return self.isNarrow ? kPageWidth : kLargeWidth + kPageWidth;
     }
 }
 
@@ -452,7 +454,9 @@ static const NSTimeInterval kSearchPatience = 2;
     let isPlaying = self.player.state.sound == LWShelfPlayerSoundPlaying;
     let isLarge = self.shownForm > LWShelfPlayerFormSmall;
 
-    let moves = window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
+    let hasBars = self.defaults.showsSpectrumAnalyzer;
+    self.large.showsBars = hasBars;
+    let moves = hasBars && window.isWatched && isPlaying && isLarge && !self.shelf.prefersNoMotion;
     if (moves && !self.levels) {
         @weakify(self);
         self.levels = [self.player watchLevels:^(NSArray<NSNumber *> *bands) { @strongify(self); [self.large showLevels:bands]; }];

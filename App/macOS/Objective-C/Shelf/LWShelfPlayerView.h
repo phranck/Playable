@@ -21,12 +21,14 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Puts the player into a shelf, visible as soon as something plays.
 
- @param shelf  The shelf. The player takes over its `didOpen` and gives way there.
- @param player What is heard. The view takes over its `didChange`.
- @param sound  Where it is heard. The view takes over its `didChange`.
+ @param shelf    The shelf. The player takes over its `didOpen` and gives way there.
+ @param player   What is heard. The view takes over its `didChange`.
+ @param sound    Where it is heard. The view takes over its `didChange`.
+ @param defaults Knows whether the listener wants to see the bars.
  @return The view, which the shelf keeps.
  */
-- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayer *)player sound:(LWShelfSound *)sound
+                     defaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
@@ -35,7 +37,7 @@ NS_ASSUME_NONNULL_BEGIN
 
  @param window   The window with the shelf. It keeps the player.
  @param player   The transport of the app.
- @param defaults Keeps the volume of this Mac.
+ @param defaults Keeps the volume of this Mac and whether the bars show.
  */
 + (void)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)player defaults:(NSUserDefaults *)defaults;
 

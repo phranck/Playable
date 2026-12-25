@@ -11,12 +11,15 @@
 #import "LWCatalogNotifications.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
+#import "LWSettingsText.h"
 #import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
+#import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfSoundPage.h"
 #import "LWShelfStage.h"
+#import "LWSwitchControl.h"
 #import "NSUserDefaults+Playback.h"
 #import <sys/resource.h>
 
@@ -51,6 +54,20 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
 
 - (void)stopWatchingLevels:(id)token { self.watchers--; }
 
+@end
+
+@interface LWUserManager (PlayerFixture)
+- (instancetype)initSingleton;
+@end
+
+/// Nobody is signed in, and no server is asked.
+@interface LWNobody : LWUserManager
+@end
+
+@implementation LWNobody
+- (BOOL)userIsAuthenticated { return NO; }
+- (NSString *)userEmail { return nil; }
+- (PFUser *)currentUser { return nil; }
 @end
 
 @interface LWShelfPlayerViewTests : XCTestCase
@@ -89,7 +106,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     self.player = [[LWStagePlayer alloc] initWithPlayer:self.transport clock:^{ @strongify(self); return self.now; }];
     self.stage = [[LWShelfStage alloc] initWithSize:size subscriptions:16 dark:isDark];
     self.stage.shelf.prefersNoMotion = YES;
-    self.view = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:self.player sound:self.sound];
+    self.view = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:self.player sound:self.sound defaults:self.defaults];
 }
 
 - (void)open { [self openWithSize:CGSizeMake(1480, 900) dark:NO]; }
@@ -156,7 +173,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self.player toggleLarge];
     [self settle];
     let shelf = self.stage.shelf;
-    let view = [[LWShelfPlayerView alloc] initWithShelf:shelf player:self.player sound:self.sound];
+    let view = [[LWShelfPlayerView alloc] initWithShelf:shelf player:self.player sound:self.sound defaults:self.defaults];
     [self settle];
     XCTAssertEqual(NSWidth(view.frame), 520);
     XCTAssertFalse(view.large.isHidden);
@@ -211,6 +228,17 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self settle];
     XCTAssertEqual(self.width, 1060, @"A wider window gives the cover its place back");
     XCTAssertFalse(self.view.large.cover.isHidden);
+}
+
+- (void)testThePageAlwaysHasItsWholeWidth {
+    for (NSNumber *width in @[@1200, @1280, @1333, @1334]) {
+        [self openWithSize:CGSizeMake(width.doubleValue, 800) dark:NO];
+        [self hear];
+        [self.view togglePlayerSoundPage:nil];
+        [self settle];
+        XCTAssertEqual(NSWidth(self.view.page.frame), 540, @"%@", width);
+        XCTAssertEqual(self.view.large.cover.isHidden, width.integerValue < 1334, @"%@", width);
+    }
 }
 
 - (void)testTheCoverLeavesRoomForTheControlsInALowWindow {
@@ -291,6 +319,38 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertGreaterThan(self.transport.streams.count, before);
 }
 
+/// The lines of a label the way it breaks them.
+- (NSArray<NSString *> *)linesOf:(NSTextField *)label {
+    let text = [[NSTextStorage alloc] initWithString:label.stringValue attributes:@{NSFontAttributeName: label.font}];
+    let manager = NSLayoutManager.new;
+    let container = [[NSTextContainer alloc] initWithSize:NSMakeSize(NSWidth(label.frame), CGFLOAT_MAX)];
+    container.lineFragmentPadding = 2;
+    [manager addTextContainer:container];
+    [text addLayoutManager:manager];
+    let lines = [NSMutableArray<NSString *> new];
+    [manager enumerateLineFragmentsForGlyphRange:[manager glyphRangeForTextContainer:container]
+                                      usingBlock:^(NSRect rect, NSRect used, NSTextContainer *in, NSRange glyphs, BOOL *stop) {
+        [lines addObject:[[text.string substringWithRange:[manager characterRangeForGlyphRange:glyphs actualGlyphRange:NULL]]
+                          stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]];
+    }];
+    return lines;
+}
+
+- (void)testNoWordIsLeftAloneInTheSmallPlayer {
+    [self open];
+    [self hear];
+    let small = self.view.small;
+    for (NSString *text in @[@"Gerade kommt nichts an.", @"Die Sendung ist vorbei.", @"Nothing is coming in right now.", @"The broadcast is over."]) {
+        small.status.stringValue = text;
+        small.needsLayout = YES;
+        [small layoutSubtreeIfNeeded];
+        let lines = [self linesOf:small.status];
+        XCTAssertTrue([lines.lastObject containsString:@" "], @"%@", lines);
+        XCTAssertLessThanOrEqual(lines.count, 3U);
+        XCTAssertEqualWithAccuracy(NSMidX(small.status.frame), 52, 0.5);
+    }
+}
+
 - (void)testAfterTheEndItStaysWithADeadButton {
     [self open];
     [self hear];
@@ -338,7 +398,83 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertTrue([self.view.page.contents containsObject:bar]);
 }
 
+/// A soft edge shows that the page goes on there.
+- (void)testAPageThatGoesOnShowsIt {
+    [self open];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    XCTAssertFalse(self.view.page.goesOnBelow);
+
+    [self openWithSize:CGSizeMake(1080, 680) dark:NO];
+    [self hear];
+    [self.view togglePlayerSoundPage:nil];
+    [self settle];
+    [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche"), LWQuietSpeaker(@"study", @"Büro"), LWQuietSpeaker(@"bath", @"Bad")]];
+    [self settle];
+    let page = self.view.page;
+    XCTAssertTrue(page.goesOnBelow);
+    XCTAssertFalse(page.goesOnAbove);
+    [page.contents.lastObject scrollRectToVisible:NSInsetRect(page.contents.lastObject.bounds, 0, -34)];
+    [self settle];
+    XCTAssertFalse(page.goesOnBelow);
+    XCTAssertTrue(page.goesOnAbove);
+}
+
 // MARK: - What moves by itself
+
+/// Presses the switch on the real page of the settings.
+- (void)turnTheBars {
+    let settings = [[LWShelfSettings alloc] initWithDefaults:self.defaults system:LWSettingsSystem.new users:[[LWNobody alloc] initSingleton]];
+    let open = [NSMutableArray<NSView *> arrayWithObject:[settings makeView]];
+    while (open.count) {
+        let view = open.lastObject;
+        [open removeLastObject];
+        [open addObjectsFromArray:view.subviews];
+        if (![view isKindOfClass:LWSwitchControl.class] || ![view.accessibilityLabel isEqualToString:LWSettingsText(@"Show sound bars")]) continue;
+        [view accessibilityPerformPress];
+        return;
+    }
+    XCTFail(@"The switch is missing");
+}
+
+- (void)testTheSettingsTurnTheBarsOffAndOnWhilstItPlays {
+    [self open];
+    self.stage.shelf.prefersNoMotion = NO;
+    [self listenTo:@"Ein Podcast mit einem Namen, der nicht in eine Zeile passt"];
+    [self.transport.lastStream arrive];
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+    let large = self.view.large;
+    XCTAssertTrue(self.view.barsMove);
+    XCTAssertTrue(large.showsBars);
+    let narrow = NSWidth(large.status.frame);
+
+    [self turnTheBars];
+    XCTAssertFalse(self.view.barsMove);
+    XCTAssertEqual(self.player.watchers, 0, @"Nothing is measured");
+    XCTAssertFalse(large.showsBars);
+    [large layoutSubtreeIfNeeded];
+    XCTAssertGreaterThan(NSWidth(large.status.frame), narrow, @"The name takes their place");
+    XCTAssertEqualWithAccuracy(NSMaxX(large.status.frame), 520 - 34 + 2, 0.5);
+
+    [self turnTheBars];
+    XCTAssertTrue(self.view.barsMove);
+    XCTAssertTrue(large.showsBars);
+    [large layoutSubtreeIfNeeded];
+    XCTAssertEqual(NSWidth(large.status.frame), narrow);
+}
+
+- (void)testTheBarsStayOffFromTheStart {
+    [self open];
+    self.defaults.showsSpectrumAnalyzer = NO;
+    self.stage.shelf.prefersNoMotion = NO;
+    [self hear];
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+    XCTAssertFalse(self.view.barsMove);
+    XCTAssertFalse(self.view.large.showsBars);
+}
 
 - (void)testBarsAndTimeRestWhilstNobodyLooksOrNothingIsHeard {
     [self open];
@@ -509,6 +645,9 @@ static double usedSeconds(void) {
         [self.stage wait:0.8];
         self.player.levels(@[@0.3, @0.8, @0.6, @0.9, @0.5]);
         keep(@"large");
+        self.defaults.showsSpectrumAnalyzer = NO;
+        keep(@"nobars-large");
+        self.defaults.showsSpectrumAnalyzer = YES;
         [self.view togglePlayerSoundPage:nil];
         [self.stage wait:0.8];
         [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Küche"), LWQuietSpeaker(@"study", @"Büro")]];

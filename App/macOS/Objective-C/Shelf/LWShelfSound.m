@@ -12,8 +12,6 @@
 #import "Macros.h"
 #import "NSUserDefaults+Playback.h"
 
-NSString *const LWLocalNetworkSettingsAddress =
-    @"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_LocalNetwork";
 NSString *const LWShelfThisMac = @"";
 
 /// A speaker rounds its volume and is silent below 0.03. A report this close to what was asked for is no change.

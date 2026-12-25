@@ -5,10 +5,12 @@
 
 #import "LWShelfSoundPage.h"
 #import "LWChoiceControl.h"
+#import "LWConstants.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
 #import "LWShelfHeading.h"
 #import "LWShelfLettering.h"
+#import "LWShelfMotion.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerWords.h"
 #import "LWShelfSound.h"
@@ -20,6 +22,8 @@ static const CGFloat kFirstBar = 18, kGap = 8, kOffGap = 10, kNoteGap = 14;
 static const CGFloat kPartTop = 26, kPartBottom = 8;
 /// The weights 750 and 700 of San Francisco.
 static const NSFontWeight kHeadingWeight = 0.48, kPartWeight = 0.4;
+/// How far an edge fades beyond which the page goes on.
+static const CGFloat kFade = 48;
 static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 
 /// Counts from the top.
@@ -92,6 +96,9 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     LWShelfSound *_sound;
     NSColor *_ground, *_ink;
     NSScrollView *_scroller;
+    /// Holds the scroller and carries the soft edges.
+    LWShelfSoundSheet *_window;
+    CAGradientLayer *_edges;
     LWShelfSoundSheet *_sheet;
     NSTextField *_headline, *_outputsTitle, *_endTitle, *_note;
     LWLevelControl *_level;
@@ -140,7 +147,14 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     _scroller.scrollerStyle = NSScrollerStyleOverlay;
     _scroller.automaticallyAdjustsContentInsets = NO;
     _scroller.documentView = _sheet;
-    [self addSubview:_scroller];
+    _window = LWShelfSoundSheet.new;
+    _window.wantsLayer = YES;
+    [_window addSubview:_scroller];
+    [self addSubview:_window];
+    _edges = CAGradientLayer.layer;
+    _window.layer.mask = _edges;
+    _scroller.contentView.postsBoundsChangedNotifications = YES;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(softenEdges) name:NSViewBoundsDidChangeNotification object:_scroller.contentView];
 
     _headline = [self.class labelWithText:LWShelfPlayerWords.soundPage size:44 weight:kHeadingWeight tracking:-1.5];
     _headline.accessibilityElement = NO;
@@ -266,7 +280,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 
 - (void)layout {
     [super layout];
-    _scroller.frame = self.bounds;
+    _window.frame = _scroller.frame = self.bounds;
     let width = NSWidth(self.bounds) - 2 * kMargin;
 
     // A label keeps 2 points beside its text, and its line is taller than the 45 of the design.
@@ -298,6 +312,25 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     y = NSMaxY(_endTitle.frame) + kPartBottom;
     _end.frame = NSMakeRect(kMargin, y, width, [_end heightForWidth:width]);
     _sheet.frame = NSMakeRect(0, 0, NSWidth(self.bounds), MAX(NSHeight(self.bounds), NSMaxY(_end.frame) + kMargin));
+    [self softenEdges];
+}
+
+- (CGFloat)roomAbove { return MAX(0, NSMinY(_scroller.contentView.bounds)); }
+- (CGFloat)roomBelow { return MAX(0, NSHeight(_sheet.frame) - NSMaxY(_scroller.contentView.bounds)); }
+- (BOOL)goesOnAbove { return self.roomAbove >= 1; }
+- (BOOL)goesOnBelow { return self.roomBelow >= 1; }
+
+/// An edge gets the softer the more lies beyond it, up to a limit.
+- (void)softenEdges {
+    let height = NSHeight(self.bounds);
+    if (height <= 2 * kFade) return;
+
+    id (^alpha)(CGFloat) = ^(CGFloat room) { return (id)[NSColor colorWithWhite:0 alpha:1 - MIN(1, room / kFade)].CGColor; };
+    LWShelfAtOnce(^{
+        self->_edges.frame = self->_window.bounds;
+        self->_edges.locations = @[@0, @(kFade / height), @(1 - kFade / height), @1];
+        self->_edges.colors = @[alpha(self.roomAbove), alpha(0), alpha(0), alpha(self.roomBelow)];
+    });
 }
 
 @end

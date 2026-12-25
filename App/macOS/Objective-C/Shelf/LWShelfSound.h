@@ -9,9 +9,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The page in System Settings that holds the switch for Playable.
-FOUNDATION_EXPORT NSString *const LWLocalNetworkSettingsAddress;
-
 /// The identifier of the Mac among the outputs.
 FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 

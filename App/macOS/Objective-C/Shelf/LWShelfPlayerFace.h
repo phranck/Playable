@@ -89,6 +89,9 @@ FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
 /// Whether a page lies where the cover would be. The controls then stand at the lower edge.
 @property (nonatomic) BOOL givesCoverPlaceAway;
 
+/// Whether there are bars for the loudness at all. Without them the name takes their place. `YES` until told otherwise.
+@property (nonatomic) BOOL showsBars;
+
 /**
  Shows the loudness.
 

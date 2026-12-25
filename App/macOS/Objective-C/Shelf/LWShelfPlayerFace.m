@@ -40,6 +40,19 @@ static CGFloat HeightOf(NSTextField *label, CGFloat width) {
     return label.stringValue.length ? ceil([label sizeThatFits:NSMakeSize(width, CGFLOAT_MAX)].height) : 0;
 }
 
+/// The narrowest width in which a label needs no more lines than in the given one. The lines then come out about
+/// equally long, and no word is left alone in the last one.
+static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
+    let height = HeightOf(label, width);
+    var word = 0.0;
+    for (NSString *part in [label.stringValue componentsSeparatedByString:@" "]) {
+        word = MAX(word, ceil([part sizeWithAttributes:@{NSFontAttributeName: label.font}].width) + 4);
+    }
+    var best = width;
+    while (best - 1 >= word && HeightOf(label, best - 1) <= height) best--;
+    return best;
+}
+
 @implementation LWShelfPlayerFace {
     @protected
     CALayer *_band;
@@ -154,7 +167,8 @@ static CGFloat HeightOf(NSTextField *label, CGFloat width) {
     let status = HeightOf(self.status, text), live = _live.isHidden ? 0 : HeightOf(_live, text);
     let top = NSMinY(self.button.frame) - kSmallMargin - status - live;
     _live.frame = NSMakeRect(kSmallTextMargin, top, text, live);
-    self.status.frame = NSMakeRect(kSmallTextMargin, top + live, text, status);
+    let balanced = BalancedWidthOf(self.status, text);
+    self.status.frame = NSMakeRect((width - balanced) / 2, top + live, balanced, status);
     let band = kSmallMargin + LWSmallCoverEdge + kSmallBandGap;
     LWShelfAtOnce(^{ self->_band.frame = CGRectMake((width - kBand) / 2, band, kBand, MAX(0, top - kSmallBandGap - band)); });
 }
@@ -177,6 +191,7 @@ static CGFloat HeightOf(NSTextField *label, CGFloat width) {
     if (!(self = [super initWithPlayer:player])) return nil;
 
     self.cover.accessibilityLabel = NSLocalizedString(@"Close player", @"VoiceOver label of the cover in the player");
+    _showsBars = YES;
     _bars = LWLiveBars.layer;
     [self.layer addSublayer:_bars];
     _title = Label([NSFont systemFontOfSize:27 weight:kTitleWeight], 2);
@@ -224,8 +239,17 @@ static CGFloat HeightOf(NSTextField *label, CGFloat width) {
     }];
     _live.hidden = self.player.state.sound == LWShelfPlayerSoundEnded;
     _listeners.stringValue = _live.isHidden ? @"" : [LWShelfPlayerWords textOfListeners:self.player.listenerCount];
-    LWShelfAtOnce(^{ self->_bars.hidden = !self.retry.isHidden || !self.player.state.canPlay; });
+    [self hideBars];
     [self colorPages];
+}
+
+- (void)hideBars { LWShelfAtOnce(^{ self->_bars.hidden = !self.showsBars || !self.retry.isHidden || !self.player.state.canPlay; }); }
+
+- (void)setShowsBars:(BOOL)showsBars {
+    if (showsBars == _showsBars) return;
+    _showsBars = showsBars;
+    [self hideBars];
+    self.needsLayout = YES;
 }
 
 - (void)setGivesCoverPlaceAway:(BOOL)givesAway {
@@ -253,8 +277,9 @@ static CGFloat HeightOf(NSTextField *label, CGFloat width) {
     let bars = LWLiveBars.size;
     let retry = self.retry.intrinsicContentSize.width;
     let left = kLargeMargin + kButtonEdge + kRowGap;
+    let beside = !self.retry.isHidden ? retry : self.showsBars ? bars.width : 0;
     // A label begins 2 points before its text.
-    let room = right - left - kRowGap - (self.retry.isHidden ? bars.width : retry) + 4;
+    let room = right - left - (beside > 0 ? beside + kRowGap : 0) + 4;
     let title = HeightOf(_title, room), status = HeightOf(self.status, room);
     let row = MAX(kButtonEdge, title + 2 + status);
     let below = row + kBandTop + kBand + kBandBottom + HeightOf(_live, width) + kPagesTop + LWPillHeightLarge;

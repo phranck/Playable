@@ -33,6 +33,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Everything on the page from top to bottom, for tests.
 @property (nonatomic, readonly) NSArray<NSView *> *contents;
 
+/// Whether more of the page lies beyond its upper and its lower edge. Such an edge is soft.
+@property (nonatomic, readonly) BOOL goesOnAbove, goesOnBelow;
+
 /**
  Fills the bars with the colors of the podcast.
 

@@ -8,7 +8,7 @@
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
 #import "LWAirPlaySpeakerSearch.h"
-#import "LWShelfSound.h"
+#import "LWConstants.h"
 
 // A filled circle symbol, like the buttons beside it.
 //
