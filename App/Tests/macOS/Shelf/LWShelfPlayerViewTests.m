@@ -558,6 +558,10 @@ static uint32_t LWValueOf(NSColor *color) {
     [self.sound toggleOutput:@"kitchen"];
     [self settle];
     XCTAssertNotNil(button());
+    for (NSView *view in self.view.soundPage.contents) {
+        if (view == button() || view.isHidden) continue;
+        XCTAssertFalse(NSIntersectsRect(NSInsetRect(button().frame, 0, -7), view.frame), @"%@ is too near", view);
+    }
     [self press:button()];
     XCTAssertNil(button());
     XCTAssertEqual(self.transport.airPlayReceivers.count, 0U);

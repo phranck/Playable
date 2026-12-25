@@ -233,7 +233,8 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     [_outputsTitle setFrameOrigin:NSMakePoint(LWPlayerPageMargin - 2, y)];
     let onlyHere = _onlyHere.intrinsicContentSize.width;
     _onlyHere.frame = NSMakeRect(LWPlayerPageMargin + width - onlyHere, NSMidY(_outputsTitle.frame) - LWPillHeight / 2, onlyHere, LWPillHeight);
-    y = NSMaxY(_outputsTitle.frame) + kPartBottom;
+    // The room for the button is always there, so nothing moves when it comes.
+    y = NSMaxY(_onlyHere.frame) + kPartBottom;
 
     for (LWShelfOutputRow *row in _rows) {
         let off = row.off ? row.off.intrinsicContentSize.width : 0;
