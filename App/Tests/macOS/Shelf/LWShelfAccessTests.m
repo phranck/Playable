@@ -12,6 +12,7 @@
 #import "LWPodcastTile.h"
 #import "LWSearchSheet.h"
 #import "LWShelfHeading.h"
+#import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerView.h"
 #import "LWShelfScrollView.h"
@@ -315,6 +316,33 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     XCTAssertEqual(self.owner, self.stage.booksOutside.firstObject.heading);
     [self openBook:@"p1"];
     XCTAssertEqual(self.owner, [self.stage spineOf:@"p1"].spine);
+}
+
+- (void)testStoppingThePlayerHandsItsFocusToTheShelf {
+    let shelf = self.stage.shelf;
+    NSDictionary<NSString *, dispatch_block_t> *scenes = @{
+        @"nothing": ^{}, @"today": ^{ [self open:LWShelfPageToday]; }, @"book": ^{ [self openBook:@"p1"]; }
+    };
+    for (NSString *scene in scenes) for (NSNumber *isLarge in @[@NO, @YES]) {
+        [self listen];
+        scenes[scene]();
+        if (isLarge.boolValue) [self.playerView togglePlayerSize:nil];
+        [self.stage wait:0.3];
+        LWShelfPlayerFace *face = isLarge.boolValue ? self.playerView.large : self.playerView.small;
+        [self.stage.window makeFirstResponder:face.button];
+        XCTAssertEqual(self.owner, face.button);
+        [self.playerView stopPlayer:nil];
+        [self.stage wait:0.3];
+
+        XCTAssertNil(self.playerView.superview);
+        let open = shelf.openSpineIndex;
+        NSView *expected = shelf.spines[open == NSNotFound ? 0 : open];
+        if ([scene isEqualToString:@"today"]) XCTAssertEqualObjects(self.owner.accessibilityRole, @"AXHeading");
+        else XCTAssertEqual(self.owner, expected, @"%@ %@", scene, isLarge);
+        XCTAssertFalse(self.owner.isHiddenOrHasHiddenAncestor);
+        [shelf close];
+        [self.stage wait:0.3];
+    }
 }
 
 // MARK: - Contrast

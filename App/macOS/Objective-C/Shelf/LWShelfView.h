@@ -11,6 +11,17 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// What a player adopts whose levels lie above those of the shelf.
+@protocol LWShelfLevels <NSObject>
+
+/// Whether anything can be closed.
+@property (nonatomic, readonly) BOOL isOpen;
+
+/// Closes exactly one level and tells whether there was one.
+- (BOOL)closeOneLevel;
+
+@end
+
 /**
  Creates what stands in a sheet. It is called each time the sheet opens, so nothing of a closed page stays in memory.
 
@@ -94,8 +105,19 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Closes whatever is open.
 - (void)close;
 
-/// Closes exactly one level and tells whether there was one.
-- (BOOL)closeOneLevel;
+/// Moves the focus from the player to the heading of whatever is open, or else to a spine. Called before the player goes.
+- (void)takeFocusOfPlayer;
+
+/**
+ What Escape closes next: the player where it is open, else the open spine, else `nil`.
+ Before an open spine has its place, it is the shelf itself.
+
+ Keys and badges both ask here, so a badge never stands at anything else.
+ */
+@property (nonatomic, readonly, nullable) NSView *topmostLevel;
+
+/// Closes exactly one level of whatever is topmost, and tells whether there was one.
+- (BOOL)goBack;
 
 /// Lies above everything and takes the badges of the shortcuts. It has no size of its own.
 @property (nonatomic, readonly) CALayer *badges;

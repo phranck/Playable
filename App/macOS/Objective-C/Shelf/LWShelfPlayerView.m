@@ -196,7 +196,11 @@ static const NSTimeInterval kSearchPatience = 2;
     if (state.sound != self.shownSound && state.sound >= LWShelfPlayerSoundReconnecting) LWShelfAnnounce([LWShelfPlayerWords messageOfPlayer:self.player], self);
     self.shownSound = state.sound;
 
-    if (state.form == LWShelfPlayerFormHidden) self.shownForm = LWShelfPlayerFormHidden;
+    if (state.form == LWShelfPlayerFormHidden) {
+        // Before a button hides, or AppKit chooses where its focus goes.
+        [self.shelf takeFocusOfPlayer];
+        self.shownForm = LWShelfPlayerFormHidden;
+    }
     [self.small refresh];
     [self.large refresh];
     if (state.form == LWShelfPlayerFormSoundPage) [self.page refresh];

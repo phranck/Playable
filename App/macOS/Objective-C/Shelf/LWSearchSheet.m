@@ -354,7 +354,7 @@ static const CGFloat kFirstTop = 4;
         return YES;
     }
     if (command == @selector(cancelOperation:)) {
-        [self.shelf close];
+        [self.shelf goBack];
         return YES;
     }
     if (command == @selector(moveDown:)) return [self moveFocusWithArrow:NSDownArrowFunctionKey];

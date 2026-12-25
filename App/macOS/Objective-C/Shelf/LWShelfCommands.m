@@ -128,7 +128,7 @@
         case LWShortcutCommandNextSection: return sections != nil;
         case LWShortcutCommandTogglePlayer: return self.player.superview != nil;
         case LWShortcutCommandToggleSound: return self.player.canToggleSound;
-        case LWShortcutCommandGoBack: return self.player.isOpen || shelf.state.openPage != LWShelfPageNone || shelf.state.openBook;
+        case LWShortcutCommandGoBack: return shelf.topmostLevel != nil;
     }
 }
 
@@ -155,7 +155,7 @@
         case LWShortcutCommandNextSection: if (sections.openIndex + 1 < sections.spines.count) [sections openSectionAtIndex:sections.openIndex + 1]; break;
         case LWShortcutCommandTogglePlayer: [self.player togglePlayerSize:nil]; break;
         case LWShortcutCommandToggleSound: [self.player togglePlayerSound:nil]; break;
-        case LWShortcutCommandGoBack: if (![self.player closeOneLevel]) [shelf closeOneLevel]; break;
+        case LWShortcutCommandGoBack: [shelf goBack]; break;
     }
 }
 

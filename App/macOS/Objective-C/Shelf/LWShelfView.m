@@ -198,6 +198,20 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self arrangeAnimated:YES];
 }
 
+- (void)takeFocusOfPlayer {
+    let owner = self.window.firstResponder;
+    if (![owner isKindOfClass:NSView.class] || !self.player || ![(NSView *)owner isDescendantOf:self.player]) return;
+    [self giveFocusTo:self.mainElement];
+}
+
+/// The heading of whatever is open, or else its spine, or else the first one.
+- (NSView *)mainElement {
+    let page = self.state.openPage;
+    let heading = page == LWShelfPageNone ? nil : self.pages[page - 1].heading;
+    let open = self.openSpineIndex;
+    return heading ?: (open == NSNotFound ? self.spines.firstObject : self.spines[open]);
+}
+
 /// The menu bar reaches the player from everywhere in the window.
 - (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
     return [self.player respondsToSelector:action] ? self.player : [super supplementalTargetForAction:action sender:sender];
@@ -233,6 +247,20 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     [self arrangeAnimated:YES];
     return YES;
+}
+
+- (NSView *)topmostLevel {
+    let isPlayer = [self.player conformsToProtocol:@protocol(LWShelfLevels)] && ((NSView<LWShelfLevels> *)self.player).isOpen;
+    if (isPlayer) return self.player;
+    let open = self.openSpineIndex;
+    if (open != NSNotFound) return self.spines[open];
+    // What was opened a moment ago may not have its place yet.
+    return self.state.openPage != LWShelfPageNone || self.state.openBook ? self : nil;
+}
+
+- (BOOL)goBack {
+    let level = self.topmostLevel;
+    return level && level == self.player ? [(NSView<LWShelfLevels> *)level closeOneLevel] : [self closeOneLevel];
 }
 
 - (BOOL)offersPage:(LWShelfPage)page { return self.providers[@(page)] != nil; }
@@ -923,6 +951,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     let owner = self.window.firstResponder;
     if ([owner isKindOfClass:NSView.class] && (![(NSView *)owner isDescendantOf:self] || (self.player && [(NSView *)owner isDescendantOf:self.player]))) return;
+    [self giveFocusTo:view];
+}
+
+- (void)giveFocusTo:(NSView *)view {
+    if (!view) return;
     [self.window makeFirstResponder:view];
     NSAccessibilityPostNotificationWithUserInfo(view, NSAccessibilityFocusedUIElementChangedNotification, nil);
     NSAccessibilityPostNotificationWithUserInfo(self.window, NSAccessibilityLayoutChangedNotification, @{NSAccessibilityUIElementsKey: @[view]});

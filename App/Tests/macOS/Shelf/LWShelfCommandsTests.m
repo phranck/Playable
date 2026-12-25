@@ -17,6 +17,7 @@
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
+#import "LWShortcutOverlay.h"
 #import "LWShortcutMap.h"
 #import "NSApplication+MainMenu.h"
 
@@ -218,11 +219,42 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 
 - (void)testEscapeInTheSearchClosesOnlyTheSearch {
     [self command:@"f"];
+    [self escape];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+}
+
+/// Presses the real key, which a field with the focus gets first.
+- (void)escape {
     let escape = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:self.stage.window.windowNumber
                                    context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
     [self.stage.window sendEvent:escape];
     [self.stage wait:0.25];
-    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+}
+
+/// Whatever is open together, the key closes the level its badge stands at.
+- (void)testEscapeClosesTheLevelThatHasItsBadge {
+    let overlay = self.stage.commands.overlay;
+    overlay.isUndisturbed = ^BOOL(__unused NSTimeInterval duration) { return YES; };
+    [self listen];
+    for (NSString *key in @[@"f", @"1", @"2", @"4"]) {
+        [self command:key];
+        [self command:@"p"];
+        XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge, @"%@", key);
+        for (NSUInteger level = 0; level < 2; level++) {
+            [self.stage hold:NSEventModifierFlagCommand];
+            [self.stage wait:0.7];
+            var badge = CGRectNull;
+            for (LWShortcutSpot *spot in overlay.shown) if (spot.shortcut.command == LWShortcutCommandGoBack) badge = spot.frame;
+            [self.stage hold:0];
+            XCTAssertFalse(CGRectIsNull(badge), @"%@ %lu", key, level);
+            let isAtPlayer = CGRectContainsRect(self.playerView.frame, badge);
+            let form = self.player.state.form;
+            [self escape];
+            XCTAssertEqual(self.player.state.form != form, isAtPlayer, @"%@ %lu", key, level);
+            let isShelfOpen = self.state.openPage != LWShelfPageNone || self.state.openBook;
+            XCTAssertEqual(isShelfOpen, level == 0, @"%@ %lu", key, level);
+        }
+    }
 }
 
 // MARK: - The player

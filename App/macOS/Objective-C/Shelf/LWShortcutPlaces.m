@@ -82,7 +82,7 @@ static const CGFloat kPlayerMargin = 34;
         case LWShortcutCommandTogglePlayer:
         case LWShortcutCommandToggleSound: [self placeAtPlayer:shortcut]; break;
         case LWShortcutCommandGoBack:
-            if (_player.isOpen) [self placeAtPlayer:shortcut];
+            if (_shelf.topmostLevel == _player) [self placeAtPlayer:shortcut];
             else if (open != NSNotFound) [self place:shortcut toClose:spines[open]];
             break;
         // These move something that has no place of its own.

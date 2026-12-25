@@ -5,8 +5,9 @@
 
 #import <AppKit/AppKit.h>
 #import "LWShelfPlayer.h"
+#import "LWShelfView.h"
 
-@class LWLargePlayer, LWPlayer, LWShelfSound, LWShelfSoundPage, LWShelfView, LWShelfWindow, LWSmallPlayer;
+@class LWLargePlayer, LWPlayer, LWShelfSound, LWShelfSoundPage, LWShelfWindow, LWSmallPlayer;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -16,7 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
  It enters the shelf with the first podcast and leaves it when the listener stops. The shelf keeps it in between,
  so it lives as long as the shelf. The sound does not depend on it.
  */
-@interface LWShelfPlayerView : NSView
+@interface LWShelfPlayerView : NSView <LWShelfLevels>
 
 /**
  Puts the player into a shelf, visible as soon as something plays.
@@ -49,12 +50,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Whether the bars follow the sound and whether the time counts right now.
 @property (nonatomic, readonly) BOOL barsMove, clockRuns;
-
-/// Closes the page for the sound or makes the large player small. Tells whether there was anything to close.
-- (BOOL)closeOneLevel;
-
-/// Whether the large player or its page is open.
-@property (nonatomic, readonly) BOOL isOpen;
 
 /// Whether there is anything to pause or to play.
 @property (nonatomic, readonly) BOOL canToggleSound;
