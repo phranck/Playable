@@ -427,13 +427,13 @@ static NSString *LWSearchText(NSString *text) {
     if (!fragment && !favoriteIDs) {
         return @{@(LWChannelSectionLive): self.liveChannels ?: @[], @(LWChannelSectionOffline): self.offlineChannels ?: @[]};
     }
-    /// Match the two fields a podcast can identify itself by. Parse can return null for either.
+    /// Match the two fields a podcast can identify itself by. Either can be missing.
     NSPredicate *matches = [NSPredicate predicateWithBlock:^BOOL(LWChannel *channel, NSDictionary *bindings) {
         if (favoriteIDs && ![channel isFollowedInChannelIds:favoriteIDs]) return NO;
         if (!fragment) return YES;
         for (LWChannel *member in channel.members) {
-            for (id field in @[member.name ?: NSNull.null, member.creator ?: NSNull.null]) {
-                if ([field isKindOfClass:NSString.class] && [LWSearchText(field) rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
+            for (NSString *field in @[member.name ?: @"", member.creator ?: @""]) {
+                if ([LWSearchText(field) rangeOfString:fragment options:kSearchCompareOptions].location != NSNotFound) return YES;
             }
         }
         return NO;

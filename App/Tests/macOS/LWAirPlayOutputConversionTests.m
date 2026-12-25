@@ -465,7 +465,7 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
     let popover = LWPlayerAirPlayPopoverController.new;
     (void)popover.view;
     let pinned = (NSTableView *)[self viewOfClass:NSTableView.class outsideScrollView:popover.view];
-    // macOS has no image of a virtual machine such as GitHub's runners. The row then shows a tinted symbol.
+    // macOS has no image of a virtual machine. The row then shows a tinted symbol.
     if (!type.isDeclared) {
         let mac = (NSTableCellView *)[popover tableView:pinned viewForTableColumn:nil row:0];
         XCTAssertNotNil(mac.imageView.image);
