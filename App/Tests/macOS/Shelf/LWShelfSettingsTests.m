@@ -696,6 +696,12 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         [self.view openSectionAtIndex:LWTestSectionAnnouncements];
         keep(@"announcements-blocked");
 
+        self.system.isBlocked = NO;
+        [self.view openSectionAtIndex:LWTestSectionGeneral];
+        [self openAnnouncementsFollowed:LWLiveAnnouncementWithSound other:LWLiveAnnouncementWithSound];
+        keep(@"announcements-two-sounds");
+        self.system.sounds = nil;
+
         [self.view openSectionAtIndex:LWTestSectionAccount];
         [self type:@"frank" into:LWInputKindUsername];
         [self type:@"secret" into:LWInputKindPassword];
