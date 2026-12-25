@@ -1,7 +1,7 @@
 name: Book bindings
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     paths: ['Catalog/bindings/**', '.github/workflows/bindings.yml']
 permissions:
   contents: read
