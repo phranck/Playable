@@ -139,31 +139,44 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
 }
 
 - (void)testANoteIsPrintedBesideTheTitle {
-    for (NSNumber *binding in @[@3, @8, @13]) {
-        LWBook *noted = Book(binding.intValue);
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *noted = Book(binding);
         noted.note = @"Live seit 34 Min.";
-        XCTAssertTrue(Differ([self spineOf:Book(binding.intValue) size:kSpine], [self spineOf:noted size:kSpine], 0, 400));
+        XCTAssertTrue(Differ([self spineOf:Book(binding) size:kSpine], [self spineOf:noted size:kSpine], 0, 400), @"binding %d", binding);
     }
 }
 
 - (void)testALiveBookIsLetteredLarger {
-    LWBook *live = Book(8);
-    live.live = YES;
     const CGSize wide = {134, 560};
-    XCTAssertTrue(Differ([self spineOf:Book(8) size:wide], [self spineOf:live size:wide], 0, 300));
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *live = Book(binding);
+        live.live = YES;
+        XCTAssertTrue(Differ([self spineOf:Book(binding) size:wide], [self spineOf:live size:wide], 0, 300), @"binding %d", binding);
+    }
+}
+
+- (void)testANoteWithoutRoomOrLettersLeavesTheSpineAsItIs {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *noted = Book(binding);
+        noted.note = @" \n";
+        XCTAssertEqualObjects(Pixels([self spineOf:Book(binding) size:kSpine]), Pixels([self spineOf:noted size:kSpine]), @"binding %d", binding);
+        noted.note = @"Live";
+        const CGSize low = {52, 200};
+        XCTAssertEqualObjects(Pixels([self spineOf:Book(binding) size:low]), Pixels([self spineOf:noted size:low]), @"binding %d", binding);
+    }
 }
 
 - (void)testNothingIsPrintedOnThePlaceOfTheLiveControls {
     const CGSize wide = {134, 887};
-    for (NSNumber *binding in @[@3, @8, @13]) {
-        LWBook *brief = Book(binding.intValue), *endless = Book(binding.intValue);
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *brief = Book(binding), *endless = Book(binding);
         brief.live = endless.live = YES;
         brief.controlsHeight = endless.controlsHeight = 133;
         brief.title = @"K";
         endless.title = [@"K" stringByPaddingToLength:300 withString:@"unst der Unvernunft " startingAtIndex:0];
         endless.note = @"Live seit 1 Std. 12 Min.";
         const CGFloat bottom = 887 - [endless spineFootForWidth:134];
-        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 133, 887));
+        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 133, 887), @"binding %d", binding);
     }
 }
 
@@ -171,6 +184,65 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
     XCTAssertEqual([Book(8) spineFootForWidth:134], 134);
     XCTAssertEqual([Book(3) spineFootForWidth:134], 60);
     XCTAssertEqualWithAccuracy([Book(3) spineFootForWidth:30], 26 + 21.6, 0.01);
+    XCTAssertEqual([Book(11) spineFootForWidth:134], 144);
+}
+
+
+/// Test vectors from the documentation of the Podcasting 2.0 namespace, tag guid.
+- (void)testAPodcastWithoutAPermanentIDGetsTheOneOfItsAddress {
+    NSDictionary<NSString *, NSString *> *expected = @{
+        @"podnews.net/rss": @"9b024349-ccf0-5f69-a609-6b82873eab3c",
+        @"https://podnews.net/rss/": @"9b024349-ccf0-5f69-a609-6b82873eab3c",
+        @"https://mp3s.nashownotes.com/pc20rss.xml": @"917393e3-1b1e-5cef-ace4-edaa54e1f810",
+    };
+    [expected enumerateKeysAndObjectsUsingBlock:^(NSString *address, NSString *identifier, __unused BOOL *stop) {
+        char result[BOOK_ID_BYTES];
+        XCTAssertTrue(book_permanent_id(address.UTF8String, result));
+        XCTAssertEqualObjects(@(result), identifier);
+    }];
+}
+
+- (void)testAnAddressWithoutContentHasNoPermanentID {
+    char result[BOOK_ID_BYTES];
+    XCTAssertFalse(book_permanent_id(NULL, result));
+    XCTAssertFalse(book_permanent_id("", result));
+    XCTAssertFalse(book_permanent_id("https://///", result));
+}
+
+- (void)testAnAddressMayHaveAnyLength {
+    // 16 bytes of the namespace and the address fill the last block of the hash in every possible way
+    NSMutableSet *seen = [NSMutableSet set];
+    for (NSUInteger length = 1; length <= 130; length++) {
+        char result[BOOK_ID_BYTES];
+        XCTAssertTrue(book_permanent_id([@"" stringByPaddingToLength:length withString:@"a" startingAtIndex:0].UTF8String, result));
+        XCTAssertNotNil([[NSUUID alloc] initWithUUIDString:@(result)]);
+        [seen addObject:@(result)];
+    }
+    XCTAssertEqual(seen.count, 130);
+}
+
+/// Two missing characters would look the same: like the box of the font or like nothing.
+- (void)testEveryScriptHasLetteringOfItsOwn {
+    NSArray<NSArray<NSString *> *> *pairs = @[
+        @[@"ÄÖÜ", @"äöü"], @[@"ß", @"ẞ"], @[@"œ", @"æ"], @[@"ç", @"ş"], @[@"ğ", @"ı"], @[@"İ", @"Ş"], @[@"ñ", @"ń"], @[@"¿", @"¡"],
+        @[@"ł", @"ø"], @[@"ř", @"ž"], @[@"ő", @"ű"], @[@"ơ", @"ế"], @[@"Ω", @"λ"], @[@"Ж", @"д"], @[@"中", @"国"], @[@"播", @"客"],
+        @[@"あ", @"ア"], @[@"한", @"글"], @[@"„", @"“"], @[@"’", @"…"], @[@"€", @"£"],
+    ];
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *book = Book(binding);
+        book.cover = nil;
+        book.title = @"";
+        NSData *blank = Pixels([self spineOf:book size:kSpine]);
+        for (NSArray<NSString *> *pair in pairs) {
+            book.title = pair[0];
+            NSData *first = Pixels([self spineOf:book size:kSpine]);
+            book.title = pair[1];
+            NSData *second = Pixels([self spineOf:book size:kSpine]);
+            XCTAssertNotEqualObjects(first, blank, @"binding %d leaves out %@", binding, pair[0]);
+            XCTAssertNotEqualObjects(second, blank, @"binding %d leaves out %@", binding, pair[1]);
+            XCTAssertNotEqualObjects(first, second, @"binding %d knows neither %@", binding, pair);
+        }
+    }
 }
 
 @end

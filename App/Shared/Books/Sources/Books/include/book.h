@@ -25,7 +25,7 @@
 #define BOOK_FADE 14.0F
 /** Height of a button in points; its ends are half circles. */
 #define BOOK_BUTTON_HEIGHT 38.0F
-/** Size of the lettering on buttons, set in BOOK_ASSET_SANS. */
+/** Size of the lettering on buttons, set in BOOK_BUTTON_FONT. */
 #define BOOK_BUTTON_TEXT 13.0F
 /** Edge length of the drawn close cross, whose lines end in half circles. */
 #define BOOK_CROSS 10.0F
@@ -34,18 +34,46 @@
 /** Number of bindings; fixed forever, because it decides which book gets which. */
 #define BOOK_BINDINGS 42
 
-/** Bundled fonts and textures a host has to load once. */
+/** Length of a permanent ID with its closing zero. */
+#define BOOK_ID_BYTES 37
+
+/** Bundled fonts and textures a host has to load once. All fonts are TrueType, all textures PNG. */
 typedef enum {
-    BOOK_ASSET_SERIF,      /**< Serif title font (TrueType). */
-    BOOK_ASSET_SANS,       /**< Sans-serif title font (TrueType). */
-    BOOK_ASSET_BLACK,      /**< Heavy font for the large initial (TrueType). */
-    BOOK_ASSET_TEXT,       /**< Font of the description (TrueType). */
-    BOOK_ASSET_EDGE_TOP,   /**< Alpha mask of the worn top edge (PNG). */
-    BOOK_ASSET_EDGE_BOTTOM,/**< Alpha mask of the worn bottom edge (PNG). */
-    BOOK_ASSET_WEAR_TOP,   /**< Rubbed color at the top of the spine (PNG). */
-    BOOK_ASSET_WEAR_BOTTOM,/**< Rubbed color at the bottom of the spine (PNG). */
-    BOOK_ASSET_COUNT       /**< Number of assets. */
+    BOOK_ASSET_SOURCE_SERIF, /**< Title font; also holds Greek and Cyrillic for all serif titles. */
+    BOOK_ASSET_GELASIO,
+    BOOK_ASSET_BASKERVVILLE,
+    BOOK_ASSET_VOLLKORN,
+    BOOK_ASSET_GARAMOND,
+    BOOK_ASSET_LORA,
+    BOOK_ASSET_PLAYFAIR,
+    BOOK_ASSET_INTER,        /**< Title font; also holds Greek and Cyrillic for all other titles. */
+    BOOK_ASSET_FIGTREE,
+    BOOK_ASSET_JOST,
+    BOOK_ASSET_CABIN,
+    BOOK_ASSET_YSABEAU,
+    BOOK_ASSET_ARIMO,
+    BOOK_ASSET_NUNITO,
+    BOOK_ASSET_ROUNDED,
+    BOOK_ASSET_JETBRAINS_MONO,
+    BOOK_ASSET_BITTER,
+    BOOK_ASSET_COURIER_PRIME,
+    BOOK_ASSET_ITALIC,       /**< Title font of some marbled books. */
+    BOOK_ASSET_INITIAL_SERIF,/**< Heavy capitals for the large initial. */
+    BOOK_ASSET_INITIAL_SANS, /**< The same without serifs. */
+    BOOK_ASSET_TEXT,         /**< Font of the description. */
+    BOOK_ASSET_TEXT_MORE,    /**< Greek and Cyrillic for the description. */
+    BOOK_ASSET_HAN,          /**< Chinese and Japanese for everything. */
+    BOOK_ASSET_HANGUL,       /**< Korean for everything. */
+    BOOK_ASSET_EDGE_TOP,     /**< Alpha mask of the worn top edge. */
+    BOOK_ASSET_EDGE_BOTTOM,  /**< Alpha mask of the worn bottom edge. */
+    BOOK_ASSET_WEAR_TOP,     /**< Rubbed color at the top of the spine. */
+    BOOK_ASSET_WEAR_BOTTOM,  /**< Rubbed color at the bottom of the spine. */
+    BOOK_ASSET_MARBLE,       /**< Marbled paper. */
+    BOOK_ASSET_COUNT         /**< Number of assets. */
 } book_asset;
+
+/** Font of the lettering on buttons. */
+#define BOOK_BUTTON_FONT BOOK_ASSET_FIGTREE
 
 /** What the podcast itself contributes to its book. Strings are UTF-8 and stay owned by the caller. */
 typedef struct {
@@ -119,6 +147,15 @@ bool book_set_cover(const uint8_t *data, size_t size);
  */
 bool book_use_cover(const uint8_t *pixels, int width, int height);
 
+/**
+ * Permanent ID of a podcast that names none itself: the UUIDv5 the Podcasting 2.0 namespace derives from its feed address.
+ * Scheme and closing slashes do not count.
+ * @param address address of the feed
+ * @param id      receives 36 characters and a closing zero
+ * @return false when the address is missing or has no content
+ */
+bool book_permanent_id(const char *address, char id[BOOK_ID_BYTES]);
+
 /** Number of the binding, 1 to BOOK_BINDINGS, that belongs to an identifier. */
 int book_binding(const char *id);
 
@@ -158,6 +195,9 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
  * @return false when the font is missing
  */
 bool book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons);
+
+/** Colors around the buttons as 0xRRGGBB. They are those of the podcast, except where the text stands on a paper band. */
+void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink);
 
 /** Ground of a button on the front as 0xRRGGBB. A filled button has the color of the lettering, others a hint of it. */
 uint32_t book_button_color(const book_info *book, bool filled, book_button_state state);

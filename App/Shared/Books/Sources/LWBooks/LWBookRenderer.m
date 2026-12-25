@@ -7,10 +7,38 @@
 
 #import "LWBookRenderer.h"
 
-/// Bundled files in the order of `book_asset`.
+/// Bundled files.
 static NSString *const kAssets[BOOK_ASSET_COUNT] = {
-    @"title-serif.ttf", @"title-sans.ttf", @"initial.ttf",  @"text.ttf",
-    @"edge-top.png",    @"edge-bottom.png", @"wear-top.png", @"wear-bottom.png",
+    [BOOK_ASSET_SOURCE_SERIF] = @"source-serif.ttf",
+    [BOOK_ASSET_GELASIO] = @"gelasio.ttf",
+    [BOOK_ASSET_BASKERVVILLE] = @"baskervville.ttf",
+    [BOOK_ASSET_VOLLKORN] = @"vollkorn.ttf",
+    [BOOK_ASSET_GARAMOND] = @"garamond.ttf",
+    [BOOK_ASSET_LORA] = @"lora.ttf",
+    [BOOK_ASSET_PLAYFAIR] = @"playfair.ttf",
+    [BOOK_ASSET_INTER] = @"inter.ttf",
+    [BOOK_ASSET_FIGTREE] = @"figtree.ttf",
+    [BOOK_ASSET_JOST] = @"jost.ttf",
+    [BOOK_ASSET_CABIN] = @"cabin.ttf",
+    [BOOK_ASSET_YSABEAU] = @"ysabeau.ttf",
+    [BOOK_ASSET_ARIMO] = @"arimo.ttf",
+    [BOOK_ASSET_NUNITO] = @"nunito.ttf",
+    [BOOK_ASSET_ROUNDED] = @"rounded.ttf",
+    [BOOK_ASSET_JETBRAINS_MONO] = @"jetbrains-mono.ttf",
+    [BOOK_ASSET_BITTER] = @"bitter.ttf",
+    [BOOK_ASSET_COURIER_PRIME] = @"courier-prime.ttf",
+    [BOOK_ASSET_ITALIC] = @"italic.ttf",
+    [BOOK_ASSET_INITIAL_SERIF] = @"initial-serif.ttf",
+    [BOOK_ASSET_INITIAL_SANS] = @"initial-sans.ttf",
+    [BOOK_ASSET_TEXT] = @"text.ttf",
+    [BOOK_ASSET_TEXT_MORE] = @"text-more.ttf",
+    [BOOK_ASSET_HAN] = @"han.ttf",
+    [BOOK_ASSET_HANGUL] = @"hangul.ttf",
+    [BOOK_ASSET_EDGE_TOP] = @"edge-top.png",
+    [BOOK_ASSET_EDGE_BOTTOM] = @"edge-bottom.png",
+    [BOOK_ASSET_WEAR_TOP] = @"wear-top.png",
+    [BOOK_ASSET_WEAR_BOTTOM] = @"wear-bottom.png",
+    [BOOK_ASSET_MARBLE] = @"marble.png",
 };
 
 /// No book shows its cover larger than this, so larger ones are reduced before they are copied.
@@ -150,7 +178,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
             }
         }
         CTFontDescriptorRef descriptor =
-            CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)[self assetNamed:kAssets[BOOK_ASSET_SANS]]);
+            CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)[self assetNamed:kAssets[BOOK_BUTTON_FONT]]);
         if (descriptor) {
             _buttonFont = CTFontCreateWithFontDescriptor(descriptor, BOOK_BUTTON_TEXT, NULL);
             CFRelease(descriptor);
@@ -219,11 +247,14 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         return @[];
     }
     const book_button *place = places.bytes;
+    const book_info info = [self prepare:book];
+    uint32_t ground = 0, ink = 0;
+    book_text_colors(&info, &ground, &ink);
     NSMutableArray<LWBookButton *> *buttons = [NSMutableArray array];
     for (size_t i = 0; i < count; i++) {
         LWBookButton *button = [LWBookButton new];
         button.frame = CGRectMake(place[i].box.x, place[i].box.y, place[i].box.w, place[i].box.h);
-        const uint32_t color = i == 0 ? book.groundColor : book.inkColor;
+        const uint32_t color = i == 0 ? ground : ink;
         button.labels = @[[self label:titles[i].firstObject at:place[i].text_x[0] on:&place[i] color:color scale:scale],
                           [self label:titles[i].lastObject at:place[i].text_x[1] on:&place[i] color:color scale:scale]];
         button.titles = @[titles[i].firstObject, titles[i].lastObject];
