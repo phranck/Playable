@@ -377,6 +377,7 @@
     });
     CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
     [self.stage wait:1.5];
+    XCTAssertTrue([self.stage waitFor:^BOOL { return [self.texts containsObject:@"⌘4"]; }]);
     CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
     CFRelease(observer);
     XCTAssertGreaterThan(frames, 30);
@@ -384,7 +385,6 @@
     XCTAssertGreaterThan(fabs(NSMinX([self.stage spineOf:digits[@4]].frame) - start), 20, @"The change has to move the shelf");
     XCTAssertLessThanOrEqual(worst, 0.5);
     XCTAssertTrue(wasAway);
-    XCTAssertTrue([self.texts containsObject:@"⌘4"]);
     [self checkPlacesOf:@"moved"];
     [self checkDigitsOf:@"moved"];
 }

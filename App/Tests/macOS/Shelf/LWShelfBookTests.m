@@ -30,13 +30,7 @@
                                charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53]];
 }
 
-/// Waits until something is so, at most three seconds.
-- (BOOL)waitFor:(BOOL (^)(void))condition {
-    for (NSUInteger i = 0; i < 300 && !condition(); i++) [self.stage wait:0.01];
-    return condition();
-}
-
-- (BOOL)waitForStanding { return [self waitFor:^BOOL{ return self.stage.booksOutside.lastObject.isStanding; }]; }
+- (BOOL)waitForStanding { return [self.stage waitFor:^BOOL{ return self.stage.booksOutside.lastObject.isStanding; }]; }
 
 - (NSArray<LWLiveBars *> *)barsOf:(NSString *)identifier {
     return [[self.stage spineOf:identifier].controls.sublayers filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(CALayer *layer, NSDictionary *bindings) {
@@ -73,7 +67,7 @@
 
     [self pressEscape];
     XCTAssertFalse(book.isOut);
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
     let spine = [self.stage spineOf:@"p4"];
     XCTAssertFalse(spine.isOut);
     XCTAssertEqual(self.stage.window.firstResponder, spine.spine);
@@ -86,7 +80,7 @@
         [self press:@"p4"];
         XCTAssertTrue([self waitForStanding]);
         way();
-        XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+        XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
     }
 }
 
@@ -104,16 +98,16 @@
 
 - (void)testItTurnsAroundInTheMiddle {
     [self press:@"p4"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     [self.stage wait:0.3];
     let start = NSDate.date;
     [self press:@"p4"];
     XCTAssertEqual(self.stage.booksOutside.count, 1U);
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
     XCTAssertLessThan(-start.timeIntervalSinceNow, 0.6);
 
     [self press:@"p4"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     [self.stage wait:0.3];
     let book = self.stage.booksOutside.firstObject;
     [self press:@"p4"];
@@ -125,7 +119,7 @@
 
 - (void)testAnotherBroadcastDoesNotShortenTheWayOut {
     [self press:@"p4"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     let start = NSDate.date;
     [self.stage wait:0.2];
     [self change:@"p3" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
@@ -140,7 +134,7 @@
     [self press:@"p4"];
     [self.stage wait:0.2];
     [self change:@"p6" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
     XCTAssertGreaterThan(-start.timeIntervalSinceNow, BOOK_DURATION_MS / 1000.0 - 0.1);
 }
 
@@ -148,9 +142,9 @@
     [self press:@"p4"];
     XCTAssertTrue([self waitForStanding]);
     [self press:@"p7"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 2; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 2; }]);
     XCTAssertFalse(self.stage.booksOutside.firstObject.isOut);
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     XCTAssertTrue([self waitForStanding]);
     XCTAssertEqualObjects(self.stage.booksOutside.firstObject.spine.podcast.identifier, @"p7");
 }
@@ -162,7 +156,7 @@
         XCTAssertTrue([self waitForStanding]);
         book = self.stage.booksOutside.firstObject;
         [self press:@"p4"];
-        XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+        XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
         [self.stage wait:0.3];
     }
     XCTAssertNil(book);
@@ -178,7 +172,7 @@
     XCTAssertTrue(self.stage.booksOutside.firstObject.isOut);
 
     [self press:@"p4"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1 && self.stage.booksOutside.firstObject.isStanding
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1 && self.stage.booksOutside.firstObject.isStanding
         && [self.stage.booksOutside.firstObject.spine.podcast.identifier isEqualToString:@"p4"]; }]);
     let quiet = self.stage.booksOutside.firstObject.hotspots;
     XCTAssertEqual(quiet.count, 3U);
@@ -191,7 +185,7 @@
     [self press:@"p4"];
     XCTAssertTrue([self waitForStanding]);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.firstObject.hotspots.count == 4; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.firstObject.hotspots.count == 4; }]);
     XCTAssertEqual(self.stage.window.firstResponder, self.stage.booksOutside.firstObject.heading);
 }
 
@@ -202,7 +196,7 @@
     return book.isStanding ? [[book.hotspots valueForKey:@"accessibilityLabel"] subarrayWithRange:NSMakeRange(0, book.hotspots.count - 1)] : @[];
 }
 
-- (BOOL)waitForButtons:(NSArray<NSString *> *)titles { return [self waitFor:^BOOL{ return [self.buttons isEqualToArray:titles]; }]; }
+- (BOOL)waitForButtons:(NSArray<NSString *> *)titles { return [self.stage waitFor:^BOOL{ return [self.buttons isEqualToArray:titles]; }]; }
 
 /// Opens a podcast without a broadcast that is kept in the shelf.
 - (NSArray<NSString *> *)openPinnedWithDigit:(NSUInteger)digit {
@@ -249,7 +243,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     [self pressEscape];
     XCTAssertTrue([self waitForButtons:titles]);
     [self pressEscape];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
 }
 
 - (void)testTheChoiceEndsWithItsBook {
@@ -258,7 +252,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     [self.stage.booksOutside.lastObject.hotspots[2] accessibilityPerformPress];
     XCTAssertTrue([self waitForButtons:AllDigits()]);
     [self.stage.booksOutside.lastObject.hotspots.lastObject accessibilityPerformPress];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
     [self press:@"p4"];
     XCTAssertTrue([self waitForButtons:titles]);
 
@@ -296,7 +290,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     [self press:@"p4"];
     XCTAssertTrue([self waitForStanding]);
     [self.stage.shelf togglePage:LWShelfPageToday];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
     XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageToday);
 }
 
@@ -307,7 +301,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     let width = NSWidth([self.stage spineOf:@"p4"].frame);
     let silent = [self.stage spineOf:@"p4"].picture;
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastLive; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].picture != silent; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p4"].picture != silent; }]);
 
     let pictures = [NSMutableArray new];
     for (NSString *identifier in ids) [pictures addObject:[self.stage spineOf:identifier].picture];
@@ -328,15 +322,15 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     for (NSString *identifier in @[@"p0", @"p1", @"p2"]) {
         [self change:identifier with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; }];
     }
-    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage.shelf valueForKey:@"minute"]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![self.stage.shelf valueForKey:@"minute"]; }]);
 
     [self change:@"p4" with:^(LWShelfPodcast *podcast) {
         podcast.broadcast = LWShelfBroadcastLive;
         podcast.liveSince = NSDate.date;
     }];
-    XCTAssertTrue([self waitFor:^BOOL{ return [[self.stage.shelf valueForKey:@"minute"] isValid]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [[self.stage.shelf valueForKey:@"minute"] isValid]; }]);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.broadcast = LWShelfBroadcastNone; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage.shelf valueForKey:@"minute"]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![self.stage.shelf valueForKey:@"minute"]; }]);
 }
 
 - (void)testTheRoundButtonListensWithoutOpeningAnything {
@@ -400,12 +394,12 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 
 - (void)testAPodcastFadesBeforeItLeaves {
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.shelf.state.books.count == 11 && [self.stage spineOf:@"p4"].spine.isHidden; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.shelf.state.books.count == 11 && [self.stage spineOf:@"p4"].spine.isHidden; }]);
     XCTAssertNotNil([self.stage spineOf:@"p4"].picture);
-    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
 
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].picture != nil; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p4"].picture != nil; }]);
 }
 
 /// Whether every spine shows a picture that was painted for the width it has.
@@ -419,7 +413,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 
 - (void)testACoverThatArrivesBeforeTheShelfMovesShowsPicturesThatFit {
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
     [self.stage wait:1.5];
     XCTAssertEqual(self.stage.shelf.state.books.count, 12U);
@@ -437,7 +431,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 - (void)testABookThatComesBackWhilstItLeavesCanBeUsed {
     let spine = [self.stage spineOf:@"p0"];
     [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return spine.spine.isHidden && spine.listen.isHidden; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.spine.isHidden && spine.listen.isHidden; }]);
     [self change:@"p0" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
     [self.stage wait:1.2];
     XCTAssertEqual([self.stage spineOf:@"p0"], spine);
@@ -450,14 +444,14 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 - (void)testAMissingCoverIsAskedForAgainWithTheNextChange {
     self.stage.example.withholdsCovers = YES;
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = NO; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![self.stage spineOf:@"p4"]; }]);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.subscribed = YES; }];
     [self.stage wait:1];
     XCTAssertTrue([self.stage spineOf:@"p4"].book.cover == NULL);
 
     self.stage.example.withholdsCovers = NO;
     [self.stage.example announceChange];
-    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != NULL; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != NULL; }]);
     let asked = [self.stage.example.coverRequests countForObject:@"p4"];
     [self.stage.example announceChange];
     [self.stage wait:0.3];
@@ -468,7 +462,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     let before = [self.stage spineOf:@"p4"].book.cover;
     XCTAssertTrue(before != NULL);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.coverKey = @"another"; }];
-    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != before; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != before; }]);
 }
 
 - (void)testAnEnglishPodcastReadsFromTopToBottomFromTheFirstPictureOn {
@@ -477,7 +471,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     podcast.subscribed = YES;
     self.stage.example.podcasts = [self.stage.example.podcasts arrayByAddingObject:podcast];
     [self.stage.example announceChange];
-    XCTAssertTrue([self waitFor:^BOOL{ return [self.stage spineOf:@"p900"].picture != nil; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p900"].picture != nil; }]);
     XCTAssertTrue([self.stage spineOf:@"p900"].book.isEnglish);
     XCTAssertFalse([self.stage spineOf:@"p4"].book.isEnglish);
 }
@@ -498,7 +492,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 - (void)testReducedMotionPutsTheBookThereAtOnce {
     self.stage.shelf.prefersNoMotion = YES;
     [self press:@"p4"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1; }]);
     XCTAssertTrue(self.stage.booksOutside.firstObject.isStanding);
     [self press:@"p4"];
     XCTAssertEqual(self.stage.booksOutside.count, 0U);

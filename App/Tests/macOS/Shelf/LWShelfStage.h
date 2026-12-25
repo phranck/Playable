@@ -117,6 +117,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Lets the run loop work for a while.
 - (void)wait:(NSTimeInterval)duration;
 
+/// Waits until something is so, at most ten seconds, and says whether it is.
+- (BOOL)waitFor:(BOOL (^)(void))condition;
+
 /// What the window server shows right now, also in the middle of a motion.
 - (NSBitmapImageRep *)picture;
 
