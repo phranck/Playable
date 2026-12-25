@@ -31,7 +31,7 @@ static NSArray<NSString *> *Books(NSUInteger count) {
 
 /// Moves to a new row at a moment and remembers its sides.
 - (LWShelfRow *)move:(NSArray<NSString *> *)books upright:(NSArray<NSString *> *)upright room:(CGFloat)room at:(NSTimeInterval)time {
-    let row = [[LWShelfRow alloc] initWithBooks:books upright:[NSSet setWithArray:upright] sides:self.sides size:CGSizeMake(room, kHeight)];
+    let row = [[LWShelfRow alloc] initWithBooks:books bookIDs:books upright:[NSSet setWithArray:upright] sides:self.sides size:CGSizeMake(room, kHeight)];
     self.sides = row.sides;
     [self.motion moveToRow:row left:0 at:time animated:YES];
     return row;
@@ -128,7 +128,7 @@ static void Extent(LWShelfPose pose, CGFloat *left, CGFloat *right) {
 
 - (void)testAGroupAtTheRightRestsWhilstASheetOpensAtTheLeft {
     [self move:Books(9) upright:@[] room:1162 at:0];
-    let row = [[LWShelfRow alloc] initWithBooks:Books(9) upright:NSSet.set sides:self.sides size:CGSizeMake(762, kHeight)];
+    let row = [[LWShelfRow alloc] initWithBooks:Books(9) bookIDs:Books(9) upright:NSSet.set sides:self.sides size:CGSizeMake(762, kHeight)];
     [self.motion moveToRow:row left:400 at:1 animated:YES];
     let right = [self.motion poseOfBook:@"p08" at:1].middle.x, left = [self.motion poseOfBook:@"p00" at:1].middle.x;
     for (NSTimeInterval time = 1; time < 2; time += 0.01) XCTAssertEqualWithAccuracy([self.motion poseOfBook:@"p08" at:time].middle.x, right, 1e-6);
@@ -179,7 +179,7 @@ static void Extent(LWShelfPose pose, CGFloat *left, CGFloat *right) {
 
 - (void)testWithoutMotionEverythingIsThereAtOnce {
     [self move:Books(9) upright:@[] room:1162 at:0];
-    let row = [[LWShelfRow alloc] initWithBooks:Books(5) upright:NSSet.set sides:self.sides size:CGSizeMake(700, kHeight)];
+    let row = [[LWShelfRow alloc] initWithBooks:Books(5) bookIDs:Books(5) upright:NSSet.set sides:self.sides size:CGSizeMake(700, kHeight)];
     [self.motion moveToRow:row left:0 at:1 animated:NO];
     XCTAssertEqual([self.motion timeLeftAt:1], 0);
     XCTAssertEqual([self.motion poseOfBook:@"p03" at:1].angle, [row angleOfBookAtIndex:3]);

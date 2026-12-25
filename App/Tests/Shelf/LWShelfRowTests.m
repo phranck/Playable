@@ -23,7 +23,7 @@ static NSArray<NSString *> *Books(NSUInteger count) {
 }
 
 static LWShelfRow *Row(NSArray<NSString *> *books, CGFloat room, NSSet<NSString *> *upright, NSDictionary<NSString *, NSNumber *> *sides) {
-    return [[LWShelfRow alloc] initWithBooks:books upright:upright ?: NSSet.set sides:sides ?: @{} size:CGSizeMake(room, kHeight)];
+    return [[LWShelfRow alloc] initWithBooks:books bookIDs:books upright:upright ?: NSSet.set sides:sides ?: @{} size:CGSizeMake(room, kHeight)];
 }
 
 static NSUInteger RightCount(LWShelfRow *row) {
@@ -140,6 +140,21 @@ static CGFloat Reach(LWShelfRow *row, NSUInteger index) { return kHeight * sin(f
     XCTAssertEqual(RightCount(Row(left, 1162, nil, before.sides)), 2U, @"Nobody is left at the right");
     let right = [Books(10) subarrayWithRange:NSMakeRange(4, 6)];
     XCTAssertEqual(RightCount(Row(right, 1162, nil, before.sides)), 3U, @"At most a half");
+}
+
+/// Two rows of the same podcasts differ where their books do, and the same books stand alike whatever they are found by.
+- (void)testWidthAndLeanFollowTheBookAndNotThePodcast {
+    let podcasts = @[@"a", @"b", @"c", @"d", @"e", @"f"], books = @[@"1", @"2", @"917393e3-1b1e-5cef-ace4-edaa54e1f810", @"p03", @"p04", @"p05"];
+    let size = CGSizeMake(1162, kHeight);
+    let row = [[LWShelfRow alloc] initWithBooks:podcasts bookIDs:books upright:NSSet.set sides:@{} size:size];
+    let same = [[LWShelfRow alloc] initWithBooks:books bookIDs:books upright:NSSet.set sides:@{} size:size];
+    XCTAssertEqualObjects(row.books, podcasts);
+    XCTAssertEqualObjects([NSSet setWithArray:row.sides.allKeys], [NSSet setWithArray:podcasts]);
+    for (NSUInteger i = 0; i < books.count; i++) {
+        XCTAssertEqual([row widthOfBookAtIndex:i], [LWShelfRow widthOfBook:books[i]]);
+        XCTAssertEqual([row leftOfBookAtIndex:i], [same leftOfBookAtIndex:i]);
+        XCTAssertEqual([row angleOfBookAtIndex:i], [same angleOfBookAtIndex:i]);
+    }
 }
 
 @end

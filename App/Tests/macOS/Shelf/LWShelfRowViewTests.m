@@ -6,6 +6,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWShelfPictures.h"
 #import "LWShelfRow.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
@@ -59,6 +60,20 @@
             widths[identifier] = @(NSWidth(spine.bounds));
         }
     }
+}
+
+/// A podcast is found by its registration, but its book follows from its feed, and the width belongs to the book.
+- (void)testTheWidthFollowsTheBookAndNotTheRegistration {
+    [self openWith:9];
+    NSString *book = @"917393e3-1b1e-5cef-ace4-edaa54e1f810";
+    XCTAssertNotEqual([LWShelfRow widthOfBook:book], [LWShelfRow widthOfBook:@"p5"]);
+    [self change:@"p5" with:^(LWShelfPodcast *podcast) { podcast.bookID = book; }];
+    [self.stage wait:1.5];
+
+    let spine = [self.stage spineOf:@"p5"];
+    XCTAssertEqual(NSWidth(spine.bounds), [LWShelfRow widthOfBook:book]);
+    XCTAssertEqual(CGRectGetWidth(spine.shade.superlayer.bounds), [LWShelfRow widthOfBook:book]);
+    XCTAssertEqual([LWShelfPictures sizeOfPicture:spine.picture scale:self.stage.window.backingScaleFactor].width, [LWShelfRow widthOfBook:book]);
 }
 
 - (void)testTheInnermostBookOfEachGroupLeansAndIsMetWhereItIsSeen {

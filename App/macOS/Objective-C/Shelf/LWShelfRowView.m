@@ -119,10 +119,13 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
                 books:(CGRect)books
               showing:(NSString *)shown
              animated:(BOOL)isAnimated {
-    let order = [NSMutableArray<NSString *> arrayWithCapacity:spines.count];
-    for (LWBookSpineView *spine in spines) [order addObject:spine.podcast.identifier];
+    let order = [NSMutableArray<NSString *> arrayWithCapacity:spines.count], bookIDs = [NSMutableArray<NSString *> arrayWithCapacity:spines.count];
+    for (LWBookSpineView *spine in spines) {
+        [order addObject:spine.podcast.identifier];
+        [bookIDs addObject:spine.podcast.bookID];
+    }
     let now = self.now;
-    let row = [[LWShelfRow alloc] initWithBooks:order upright:upright sides:_motion.row.sides ?: @{} size:books.size];
+    let row = [[LWShelfRow alloc] initWithBooks:order bookIDs:bookIDs upright:upright sides:_motion.row.sides ?: @{} size:books.size];
     let seen = LWShelfSeenX(_edgeBefore), seenBehind = LWShelfSeenX(_edgeBehind), seenShadow = LWShelfSeenX(_railShadow);
     let isNew = shown && ![shown isEqualToString:_shown];
 
@@ -214,7 +217,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     stand.level = stand.arrives ? kLevelArriving : (spine.isForward ? kLevelForward : 0) + (CGFloat)index;
     if (spine.layer.zPosition < kLevelRaised) spine.layer.zPosition = stand.level;
 
-    let size = CGSizeMake([LWShelfRow widthOfBook:identifier], _height);
+    let size = CGSizeMake([_motion.row widthOfBookAtIndex:index], _height);
     stand.shade.bounds = (CGRect) {CGPointZero, size};
     stand.shade.sublayers.firstObject.frame = [LWShelfPictures frameOfShadowOfBook:size];
 }
