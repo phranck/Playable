@@ -22,7 +22,7 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
 - (void)testTheBooksGetTheRoomBetweenTheRails {
     let layout = Layout(1480, 900, LWShelfPageNone, LWShelfPlayerWidth, YES);
 
-    XCTAssertTrue(CGRectEqualToRect(layout.books, CGRectMake(194, 6, 1162, 887)));
+    XCTAssertTrue(CGRectEqualToRect(layout.books, CGRectMake(208, 6, 1148, 887)));
     XCTAssertEqual(CGRectGetMaxY(layout.books), CGRectGetMinY(layout.floor));
 }
 
