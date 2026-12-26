@@ -54,6 +54,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the first connection takes long enough to show it.
 @property (nonatomic, readonly) BOOL showsLoading;
 
+/// Whether nothing is heard although it plays on. The next podcast and the next episode are heard again.
+@property (nonatomic, readonly, getter=isMuted) BOOL muted;
+
 /// How many people listen to this broadcast, or `0` where nobody knows.
 @property (nonatomic, readonly) NSInteger listenerCount;
 
@@ -62,6 +65,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Pauses, or plays and tries again. Does nothing once the broadcast is over.
 - (void)toggleSound;
+
+/// Silences every output or lets it be heard again. No volume changes, and those who watch the levels go on receiving them.
+- (void)toggleMute;
 
 /// Discards what is played. The player disappears.
 - (void)stop;

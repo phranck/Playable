@@ -75,6 +75,49 @@
     [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidRegroupNotification object:nil];
 }
 
+// MARK: - Mute
+
+- (void)testMuteSilencesEveryOutputAndLeavesTheVolumes {
+    [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    self.transport.localVolume = 0.6F;
+    [self.transport setAirPlayReceivers:@[LWQuietSpeaker(@"one", @"One")] completionHandler:nil];
+    let volumes = self.transport.output.speakerVolumes;
+    let before = self.changes;
+
+    [self.player toggleMute];
+
+    XCTAssertTrue(self.player.isMuted);
+    XCTAssertGreaterThan(self.changes, before);
+    XCTAssertEqual(self.transport.lastStream.volume, 0);
+    XCTAssertEqual(self.transport.output.loudness, 0);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.6F, 0.001);
+    XCTAssertEqualObjects(self.transport.output.speakerVolumes, volumes);
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying, @"It plays on");
+
+    [self.player toggleMute];
+    XCTAssertFalse(self.player.isMuted);
+    XCTAssertEqual(self.transport.output.loudness, 1);
+}
+
+- (void)testMuteSurvivesALostConnectionAndEndsWithThePodcast {
+    [self listenTo:@"a"];
+    [self.transport.lastStream arrive];
+    [self.player toggleMute];
+    [self.transport.lastStream runDry];
+    [self.transport.lastStream arrive];
+    XCTAssertTrue(self.player.isMuted);
+
+    [self listenTo:@"b"];
+    XCTAssertFalse(self.player.isMuted, @"What somebody starts is heard");
+
+    [self.player toggleMute];
+    [self.transport stop];
+    XCTAssertFalse(self.player.isMuted);
+    [self.player toggleMute];
+    XCTAssertFalse(self.player.isMuted, @"Nothing plays");
+}
+
 // MARK: - Listeners
 
 - (void)testItTellsHowManyListen {

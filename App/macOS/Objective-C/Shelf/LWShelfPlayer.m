@@ -75,7 +75,10 @@ static const NSTimeInterval kShortestWait = 0.25;
         [_state setOnAir:podcast.isLive];
     }
     else if (episode) [self followStatus:_player.status of:episode.podcastID episode:episode.number isNew:episode.number != _state.episode];
-    else if (_state.podcastID) [_state stop];
+    else if (_state.podcastID) {
+        [_state stop];
+        _player.loudness = 1;
+    }
 
     if (_state.episode != _chapteredEpisode) [self loadChapters];
     _seen = _player.status;
@@ -99,7 +102,10 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (void)followStatus:(LWPlayerStatus)status of:(NSString *)podcastID episode:(int64_t)episode isNew:(BOOL)isNew {
     let now = _clock();
-    if (isNew) [_state listenTo:podcastID episode:episode at:now];
+    if (isNew) {
+        [_state listenTo:podcastID episode:episode at:now];
+        _player.loudness = 1;
+    }
 
     let sound = _state.sound;
     let hasGivenUp = sound == LWShelfPlayerSoundMissing || sound == LWShelfPlayerSoundEnded;
@@ -193,6 +199,8 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (BOOL)showsLoading { return [_state showsLoadingAt:_clock()]; }
 
+- (BOOL)isMuted { return _player.loudness == 0; }
+
 - (NSInteger)listenerCount { return _state.podcastID ? _player.currentChannel.listenerCount : 0; }
 
 - (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
@@ -218,13 +226,18 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (void)stopWatchingLevels:(id)token { [_player removeSpectrumWatcher:token]; }
 
-
 // MARK: - Requests
 
 - (void)toggleSound {
     if (self.offersPause) [_player pause];
     else if (_player.currentEpisode) [_player resumeEpisode];
     else if (_state.canPlay && _player.currentPodcast) [_player setupPlayerWithChannel:_player.currentPodcast];
+}
+
+- (void)toggleMute {
+    if (!_state.podcastID) return;
+    _player.loudness = self.isMuted ? 1 : 0;
+    if (self.didChange) self.didChange();
 }
 
 - (void)stop { [_player stop]; }
