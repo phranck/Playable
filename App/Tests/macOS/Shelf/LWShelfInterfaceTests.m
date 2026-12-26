@@ -93,6 +93,16 @@
 - (void)speak:(NSString *)language { [LWAppLanguage useLanguages:@[language] inBundle:NSBundle.mainBundle]; }
 - (void)wait:(NSTimeInterval)duration { [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:duration]]; }
 
+/// Waits until something is so, at most ten seconds. A busy Mac needs longer than any fixed time.
+- (BOOL)waitFor:(BOOL (^)(void))condition {
+    let end = CACurrentMediaTime() + 10;
+    while (!condition()) {
+        if (CACurrentMediaTime() > end) return NO;
+        [self wait:0.01];
+    }
+    return YES;
+}
+
 - (void)show {
     [self.interface show:nil];
     self.shelf.prefersNoMotion = YES;
@@ -425,11 +435,11 @@
     [self speak:@"en"];
     [self show];
     [self.shelf togglePage:LWShelfPageBrowse];
-    [self wait:0.3];
-    XCTAssertTrue([self press:@"Grid" in:self.shelf]);
+    // The sheet comes only once everything is painted.
+    XCTAssertTrue([self waitFor:^BOOL{ return [self press:@"Grid" in:self.shelf]; }]);
     XCTAssertTrue([self.everyText containsString:@" ago"]);
     [self speak:@"de"];
-    [self wait:0.3];
+    XCTAssertTrue([self waitFor:^BOOL{ return self.shelf.openContent.window && [self.everyText containsString:@"vor "]; }]);
     XCTAssertTrue(((LWBrowseSheet *)self.shelf.openContent).showsGrid);
     let texts = [self.everyText componentsSeparatedByString:@"\n"];
     XCTAssertTrue([texts containsObject:@"Liste"] && [texts containsObject:@"Raster"]);
