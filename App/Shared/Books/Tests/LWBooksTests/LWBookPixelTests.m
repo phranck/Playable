@@ -11,6 +11,11 @@ typedef struct {
     uint64_t large, small;
 } LWChecksums;
 
+/// Checksums of one book on a medium and on a pale ground.
+typedef struct {
+    uint64_t medium, pale;
+} LWPrintChecksums;
+
 /// Recorded after all bindings had been compared with their design. A failing test prints the line that belongs here.
 static const LWChecksums kChecksums[BOOK_BINDINGS] = {
     {0x98458D406531FA8A, 0x6277A50C51A7C401}, // 1
@@ -55,6 +60,14 @@ static const LWChecksums kChecksums[BOOK_BINDINGS] = {
     {0xCD95C167BE7CEF14, 0xB730D7F7B9AEDFBE}, // 40
     {0x955431A68C9DB43C, 0xF2E457651F430558}, // 41
     {0xE3509E7BA98A5C90, 0x1D586CBEF08E01B5}, // 42
+};
+
+/// Recorded for one book of every `book_print`. A failing test prints the line that belongs here.
+static const LWPrintChecksums kPrintChecksums[] = {
+    {0xE9E0CF7C5E53DBC5, 0xF67FCE92E0537C0C}, // none
+    {0x13BAC2A879EF3F42, 0xDF8E3199F8E61BFE}, // fading
+    {0x3D2567C326B70EAC, 0x625AC84CDC51CFEF}, // toned
+    {0x161D85A388F5F57D, 0x058E271F83F4FA24}, // banded
 };
 
 /// Bytes behind a picture that nobody may touch.
@@ -163,6 +176,24 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
         const uint64_t small = [self checksumOf:Info(binding) spine:24 front:180 height:250];
         const LWChecksums expected = kChecksums[binding - 1];
         XCTAssertTrue(large == expected.large && small == expected.small, @"binding %d: {0x%016llX, 0x%016llX},", binding, large, small);
+    }
+}
+
+- (void)testEveryPrintConsistsOfTheRecordedPixels {
+    for (int print = BOOK_PRINT_NONE; print <= BOOK_PRINT_BANDED; print++) {
+        char identifier[BOOK_ID_BYTES];
+        book_info book = Info(0);
+        book.id = identifier;
+        int number = 0;
+        do {
+            book_permanent_id([NSString stringWithFormat:@"podcast.example/%d/feed", number++].UTF8String, identifier);
+        } while ((int)book_print_of(&book) != print);
+        const uint64_t medium = [self checksumOf:book spine:58 front:403 height:560];
+        book.color = 0xF3ECDA;
+        book.ink = 0x1A1712;
+        const uint64_t pale = [self checksumOf:book spine:58 front:403 height:560];
+        const LWPrintChecksums expected = kPrintChecksums[print];
+        XCTAssertTrue(medium == expected.medium && pale == expected.pale, @"print %d: {0x%016llX, 0x%016llX},", print, medium, pale);
     }
 }
 
