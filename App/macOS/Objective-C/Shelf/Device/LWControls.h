@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The colors of the panel, 0xRRGGBB.
-static const uint32_t LWWhiteLight = 0xF1F4FF, LWRedLight = 0xFF3B2B, LWYellowShade = 0xEFB051;
+static const uint32_t LWWhiteLight = 0xF1F4FF, LWRedLight = 0xFF3B2B, LWAmberLight = 0xFFB03A, LWBlueLight = 0x6FD0FF, LWYellowShade = 0xEFB051;
 /// The light of a yellow and of a green LED. The yellow stays clear of the orange of the play key.
 static const uint32_t LWYellowLight = 0xEFDD58, LWGreenLight = 0x7FD164;
 
@@ -22,7 +22,7 @@ static const CGFloat LWCaptionBase = LWScaled(12);
 /// Puts a caption's middle and baseline to a place.
 void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline);
 
-/// The radius of every lamp, and how far its middle lies above the slot or the round button it belongs to.
+/// The radius of every lamp, and how far its middle lies above the slot it belongs to.
 static const CGFloat LWLampRadius = LWScaled(4), LWLampRise = LWScaled(12);
 
 /// A light in a panel.
@@ -101,7 +101,7 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 + (instancetype)keyAt:(CGRect)area finish:(LWKeyFinish)finish name:(NSString *)name;
 @end
 
-/// How wide the dark slot shows around a key and the round button.
+/// How wide the dark slot shows around a key.
 static const CGFloat LWSlotWall = 2;
 /// The slot a part lies in, drawn `LWSlotWall` larger than the part on every side. `corner` is that of the part.
 void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);
@@ -109,18 +109,5 @@ void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);
 static const CGFloat LWBankStep = 2 * LWScaled(23) + LWSlotWall;
 /// The slot for a number of keys side by side. Its layer begins `LWSlotWall` before the first key, where the metal ends.
 CALayer *LWKeyBank(NSInteger count);
-
-/// The size of the area in which the round button takes the pointer.
-static const CGFloat LWPushSize = 2 * LWScaled(26);
-
-/// The round rocker switch of the panel. It lies in the same slot as a key, never goes down, and rests tipped to one side or the other.
-@interface LWRockerButton : LWControl
-/// Whether it rests tipped to its other side. It follows the state it switches, not the pointer.
-@property (nonatomic) BOOL tipped;
-/// What pressing it does.
-@property (nonatomic, copy, nullable) void (^action)(void);
-/// A button whose area begins at a point of the device. VoiceOver reads its name.
-+ (instancetype)buttonAt:(CGPoint)origin name:(NSString *)name;
-@end
 
 NS_ASSUME_NONNULL_END

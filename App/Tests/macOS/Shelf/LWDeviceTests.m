@@ -679,18 +679,24 @@ static NSUInteger LWFading(CALayer *layer) {
     }
 }
 
-/// The round button rests in one of two positions. A press alone tips nothing, only the change of place does.
-- (void)testTheRoundButtonTipsWithThePlace {
-    LWRockerButton *button = [self.device valueForKey:@"shelfButton"];
-    XCTAssertFalse(button.tipped);
-    CGPoint middle = {CGRectGetMidX(button.area), CGRectGetMidY(button.area)};
-    [button pressAt:middle];
-    XCTAssertFalse(button.tipped);
-    [button releaseAt:middle];
+/// The key that separates the player stays down and lit as long as it stands outside the shelf.
+- (void)testTheShelfKeyStaysDownOutside {
+    LWKey *key = self.device.shelfButton;
+    XCTAssertTrue(CGSizeEqualToSize(key.area.size, LWKey.deckSize));
+    XCTAssertFalse(key.latched);
     self.device.released = YES;
-    XCTAssertTrue(button.tipped);
+    XCTAssertTrue(key.latched);
+    XCTAssertTrue(key.lamp.lit);
     self.device.released = NO;
-    XCTAssertFalse(button.tipped);
+    XCTAssertFalse(key.latched);
+    XCTAssertFalse(key.lamp.lit);
+}
+
+/// The lamps of the three color keys shine in the color their key gives the displays.
+- (void)testTheColorLampsShineInTheirColors {
+    [self broadcast:nil];
+    NSArray<LWKey *> *keys = [self.device valueForKey:@"colorKeys"];
+    XCTAssertEqualObjects([keys valueForKeyPath:@"lamp.color"], (@[@(LWAmberLight), @(LWBlueLight), @(LWWhiteLight)]));
 }
 
 /// The lamp LIVE tells a broadcast from an episode, in the small player and in the large one.
