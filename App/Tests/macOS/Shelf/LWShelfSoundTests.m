@@ -238,68 +238,28 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualObjects(self.on, @[@"kitchen"]);
 }
 
-- (void)testTheMacComesBackAsLoudAsTheTotal {
+- (void)testTheMacComesBackAsLoudAsItWasLeft {
     [self playInTheKitchen];
-    self.sound.level = 0.05F;
+    // As dragging does it, down to silence and up again.
+    for (NSNumber *level in @[@0.08, @0, @0.01, @0.04, @0.9, @0.05]) [self.sound setLevel:level.floatValue ofOutput:@"kitchen"];
+    self.sound.level = 0.1F;
+    [self.transport setAirPlayVolume:0.3F forReceiverIdentifier:@"kitchen" completionHandler:nil];
+    [self.sound toggleOutput:@"study"];
     [self.sound toggleOutput:LWShelfThisMac];
-    XCTAssertEqualWithAccuracy([self levelOf:LWShelfThisMac], 0.05, 0.001);
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.05, 0.001);
-    XCTAssertEqualWithAccuracy(self.sound.level, 0.05, 0.001);
-}
-
-- (void)testTheMacComesBackAsLoudAsTheOnlySpeaker {
-    [self playInTheKitchen];
-    [self.sound setLevel:0.1F ofOutput:@"kitchen"];
-    [self.sound toggleOutput:LWShelfThisMac];
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.1, 0.001);
-
-    [self.sound toggleOutput:LWShelfThisMac];
-    [self.transport setAirPlayVolume:0.05F forReceiverIdentifier:@"kitchen" completionHandler:nil];
-    [self.sound toggleOutput:LWShelfThisMac];
-    XCTAssertLessThanOrEqual(self.transport.localVolume, 0.1F, @"Turned down on the speaker itself");
-}
-
-/// The same number is loud on one device and hardly heard on another.
-- (void)testTheMacKeepsItsVolumeBesideASpeakerThatPlaysAtALowOne {
-    [self findBoth];
-    [self.sound toggleOutput:@"kitchen"];
-    [self.sound setLevel:0.08F ofOutput:@"kitchen"];
-    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualWithAccuracy([self levelOf:LWShelfThisMac], 0.8, 0.001);
     XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
-    [self.sound toggleOutput:LWShelfThisMac];
-    [self.sound toggleOutput:@"kitchen"];
-    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    [self.sound playOnlyHere];
     XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
     XCTAssertEqualWithAccuracy(self.defaults.playerVolume, 0.8, 0.001);
 }
 
-- (void)testAMacThatIsOffFollowsTheOthersInTheSameRatio {
-    [self findBoth];
-    [self.sound toggleOutput:@"kitchen"];
-    [self.sound setLevel:0.2F ofOutput:@"kitchen"];
-    [self.sound toggleOutput:LWShelfThisMac];
-    self.sound.level = 0.1F;
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.4, 0.001);
-    self.sound.level = 0.9F;
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 1, 0.001);
-}
-
-- (void)testAnotherSpeakerDoesNotTurnAMacThatIsOff {
+- (void)testTheMacComesBackAsItWasBesideASilentSpeaker {
     [self playInTheKitchen];
-    [self.sound setLevel:0.2F ofOutput:@"kitchen"];
-    let left = self.transport.localVolume;
-    [self.sound toggleOutput:@"study"];
-    [self.sound toggleOutput:@"kitchen"];
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, left, 0.001);
-}
-
-- (void)testTheMacKeepsItsVolumeBesideASilentSpeaker {
-    [self findBoth];
-    [self.sound toggleOutput:@"kitchen"];
-    [self.sound setLevel:0 ofOutput:@"kitchen"];
+    self.sound.level = 0;
     [self.sound toggleOutput:LWShelfThisMac];
-    [self.sound setLevel:0.1F ofOutput:@"kitchen"];
     XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
+    self.sound.level = 0.4F;
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.4, 0.001);
 }
 
 - (void)testALostSpeakerLeavesTheMacAsLoudAsItWas {
@@ -307,13 +267,13 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     self.sound.level = 0.05F;
     self.transport.output.receiverLostHandler(@"kitchen");
     XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.05, 0.001);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
 
     [self playInTheKitchen];
     self.sound.level = 0.02F;
     self.transport.output.endedHandler();
     XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.02, 0.001);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
 }
 
 - (void)testAnotherPodcastDoesNotRaiseAMacThatIsOff {
@@ -323,7 +283,7 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     self.sound.level = 0.05F;
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"b")];
     [self.sound toggleOutput:LWShelfThisMac];
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.05, 0.001);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
 }
 
 - (void)testTheNewestVolumeWinsAfterAFailedRequest {
