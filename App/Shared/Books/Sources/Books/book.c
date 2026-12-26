@@ -269,6 +269,20 @@ static void place_row(const book_layout *layout, book_button *buttons, int count
     }
 }
 
+/** Whether a button has no lettering in either state and shows a sign instead. */
+static bool is_round(const char *const *labels, int button) {
+    return labels[button * 2][0] == '\0' && labels[button * 2 + 1][0] == '\0';
+}
+
+/** Width of what has to share a row from this button on: all round buttons in a row of them, otherwise the button alone. */
+static float width_together(const char *const *labels, const book_button *buttons, int count, int button) {
+    float width = buttons[button].box.w;
+    for (int i = button + 1; i < count && is_round(labels, i - 1) && is_round(labels, i); i++) {
+        width += BUTTON_GAP + buttons[i].box.w;
+    }
+    return width;
+}
+
 book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons) {
     const lettering l = {book_asset_font(BOOK_BUTTON_FONT), BOOK_BUTTON_TEXT, 0.0F};
     if (l.face == NULL) {
@@ -276,10 +290,6 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
     }
     // Whole points keep every host from rounding in its own way. Rounding down lifts the lettering to its optical middle.
     const float baseline = floorf((BOOK_BUTTON_HEIGHT + book_text_capital(&l)) / 2.0F);
-    float x = 0.0F;
-    float y = 0.0F;
-    float widest = 0.0F;
-    int first = 0;
     for (int i = 0; i < count; i++) {
         float w[2];
         for (int k = 0; k < 2; k++) {
@@ -287,19 +297,28 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
             w[k] = book_text_width(&l, name, strlen(name));
         }
         const float width = fmaxf(BOOK_BUTTON_HEIGHT, ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING);
-        if (i > first && x + width > layout->actions.w) {
+        buttons[i].box = (book_rect){0.0F, 0.0F, width, BOOK_BUTTON_HEIGHT};
+        buttons[i].baseline = baseline;
+        for (int k = 0; k < 2; k++) {
+            buttons[i].text_x[k] = roundf(width - w[k]) / 2.0F;
+        }
+    }
+    float x = 0.0F;
+    float y = 0.0F;
+    float widest = 0.0F;
+    int first = 0;
+    for (int i = 0; i < count; i++) {
+        const bool follows_round = i > 0 && is_round(labels, i - 1) && is_round(labels, i);
+        if (i > first && !follows_round && x + width_together(labels, buttons, count, i) > layout->actions.w) {
             place_row(layout, &buttons[first], i - first, x - BUTTON_GAP);
             first = i;
             x = 0.0F;
             y += BOOK_BUTTON_HEIGHT + BUTTON_GAP;
         }
-        buttons[i].box = (book_rect){x, roundf(layout->actions.y) + y, width, BOOK_BUTTON_HEIGHT};
-        buttons[i].baseline = baseline;
-        for (int k = 0; k < 2; k++) {
-            buttons[i].text_x[k] = roundf(width - w[k]) / 2.0F;
-        }
-        widest = fmaxf(widest, x + width);
-        x += width + BUTTON_GAP;
+        buttons[i].box.x = x;
+        buttons[i].box.y = roundf(layout->actions.y) + y;
+        widest = fmaxf(widest, x + buttons[i].box.w);
+        x += buttons[i].box.w + BUTTON_GAP;
     }
     place_row(layout, &buttons[first], count - first, x - BUTTON_GAP);
     return widest <= layout->actions.w && y + BOOK_BUTTON_HEIGHT <= layout->actions.h ? BOOK_ROW_FITS : BOOK_ROW_TOO_LARGE;

@@ -236,7 +236,8 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
 
 /**
  * Places buttons in a row, and in further rows below it where the room is too narrow. Both labels of a button count, so
- * that its size stays the same when it is pressed. One with empty labels is round and has room for a sign.
+ * that its size stays the same when it is pressed. One with empty labels is round and has room for a sign. Round buttons
+ * that follow each other stay together: where they do not all fit behind the others, all of them go into the next row.
  * @param layout  from book_paint_front()
  * @param labels  two labels per button, before and after pressing
  * @param count   number of buttons
