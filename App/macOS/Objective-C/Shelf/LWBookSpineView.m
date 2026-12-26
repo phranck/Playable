@@ -69,10 +69,7 @@ static const NSUInteger kWearRange = 388;
 
     _podcast = podcast;
     _book = LWBook.new;
-    let colors = [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL];
-    _book.groundColor = colors.ground;
-    _book.inkColor = colors.ink;
-    [self takeBook:podcast.bookID];
+    [self takeBook];
 
     self.wantsLayer = YES;
     _body = CALayer.layer;
@@ -121,18 +118,24 @@ static const NSUInteger kWearRange = 388;
     return self;
 }
 
-/// Gives the book the look that follows from an ID.
-- (void)takeBook:(NSString *)identifier {
+/// Gives the book the look that follows from its ID. With a cover its colors stay until they are read from it again, which takes too long for the main thread.
+- (void)takeBook {
+    let identifier = self.podcast.bookID;
     NSUInteger wear = 0;
     for (NSUInteger i = 0; i < identifier.length; i++) wear = wear * 31 + [identifier characterAtIndex:i];
     _book.identifier = identifier;
     _book.wear = wear % kWearRange;
     _askedLook = nil;
+    if (_book.cover) return;
+
+    let colors = [LWCoverPalette.sharedPalette colorsForPodcast:self.podcast.identifier name:self.podcast.name cover:NULL];
+    _book.groundColor = colors.ground;
+    _book.inkColor = colors.ink;
 }
 
 - (void)setPodcast:(LWShelfPodcast *)podcast {
     _podcast = podcast;
-    if (![_book.identifier isEqualToString:podcast.bookID]) [self takeBook:podcast.bookID];
+    if (![_book.identifier isEqualToString:podcast.bookID]) [self takeBook];
 }
 
 - (BOOL)isFlipped { return YES; }

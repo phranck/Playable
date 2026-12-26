@@ -12,6 +12,7 @@
 #import "NSFont+Playable.h"
 #import "LWChoiceControl.h"
 #import "LWEpisodeRow.h"
+#import "LWCoverPalette.h"
 #import "LWLiveCard.h"
 #import "LWMarkedLabel.h"
 #import "LWPillButton.h"
@@ -101,6 +102,25 @@
     self.stage.example.podcasts[0].broadcast = LWShelfBroadcastNone;
     [self.stage.example announceChange];
     XCTAssertTrue([self.texts containsString:[self headingWithNumber:4]], @"%@", self.texts);
+}
+
+- (void)testACardTakesTheColorsOfItsNewBook {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageToday];
+    LWLiveCard *card = [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet].firstObject;
+    NSString *identifier = card.podcast.identifier;
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return card.cover.picture != nil; }]);
+    [self.stage wait:0.3];
+    let before = [NSColor colorWithCGColor:card.layer.backgroundColor];
+    NSString *book;
+    for (NSUInteger i = 0; !book; i++) {
+        let other = [NSString stringWithFormat:@"book-%lu", i];
+        if (book_prefers_light(other.UTF8String) != book_prefers_light(identifier.UTF8String)) book = other;
+    }
+    [LWCoverPalette.sharedPalette useBook:book forPodcast:identifier];
+    [self addTeardownBlock:^{ [LWCoverPalette.sharedPalette useBook:identifier forPodcast:identifier]; }];
+    card.podcast.bookID = book;
+    [self.stage.example announceChange];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return ![[NSColor colorWithCGColor:card.layer.backgroundColor] isEqual:before]; }]);
 }
 
 - (void)testCardsOfTodayPopOutAndInAndTheOthersGlide {
