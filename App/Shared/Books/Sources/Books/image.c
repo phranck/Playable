@@ -259,8 +259,10 @@ void book_place_image(target *t, const picture *image, book_rect r, float opacit
 /** Share of the pixels at either end of the brightness that become fully dark or fully pale. */
 #define TONE_ENDS 0.02F
 
-/** Brightness of a pixel, 0 to 255. */
-static inline int brightness(premul c) { return (int)(0.0722F * c.x + 0.7152F * c.y + 0.2126F * c.z + 0.5F); }
+/** Brightness of a pixel, 0 to 255. A color above its alpha counts as white. */
+static inline int brightness(premul c) {
+    return (int)fmaxf(0.0F, fminf(255.0F, 0.0722F * c.x + 0.7152F * c.y + 0.2126F * c.z + 0.5F));
+}
 
 /** Turns an image into tones between two colors. Clear places become pale, like bare paper. */
 static void tone_surface(plutovg_surface_t *s, color dark, color pale) {

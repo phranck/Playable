@@ -228,7 +228,6 @@ static double Contrast(NSData *front, book_rect area, uint32_t ink) {
                     book.color = kColors[c][0];
                     book.ink = kColors[c][1];
                     book_layout layout;
-                    // Without a title its place shows the bare ground
                     NSData *lettered = Front(book, kWidth, kHeight, &layout);
                     uint32_t ground, ink;
                     book_text_colors(&book, &ground, &ink);
@@ -281,17 +280,49 @@ static double Contrast(NSData *front, book_rect area, uint32_t ink) {
     }];
 }
 
-- (void)testABookWithoutACoverIsStillPainted {
+- (void)testABookWithoutACoverLooksLikeOneThatPrintsNothing {
     book_use_cover(NULL, 0, 0);
-    NSString *identifier = IdentifierWithPrint(7, BOOK_PRINT_FADING), *usual = IdentifierWithPrint(7, BOOK_PRINT_NONE);
-    XCTAssertNotNil(Front(Info(identifier.UTF8String, 7), kWidth, kHeight, NULL));
-    XCTAssertNotNil(Front(Info(usual.UTF8String, 7), kWidth, kHeight, NULL));
+    // Without lettering these bindings come in few variants, so each one also occurs among the books that print nothing
+    for (NSNumber *binding in @[@10, @14]) {
+        NSMutableSet<NSData *> *usual = [NSMutableSet new], *printed = [NSMutableSet new];
+        for (int number = 0; number < 60; number++) {
+            NSString *identifier = Identifier(number);
+            book_info book = Info(identifier.UTF8String, binding.intValue);
+            book.title = book.text = "";
+            book.creator = NULL;
+            NSData *front = Front(book, kWidth, kHeight, NULL);
+            XCTAssertNotNil(front);
+            [book_print_of(&book) == BOOK_PRINT_NONE ? usual : printed addObject:front];
+        }
+        XCTAssertGreaterThan(printed.count, 0U, @"binding %@", binding);
+        XCTAssertTrue([printed isSubsetOfSet:usual], @"binding %@", binding);
+    }
+}
+
+/// Pixels are premultiplied, but another host may hand over a color above its alpha. It counts as white, like bare paper.
+- (void)testAColorAboveItsAlphaCountsAsWhite {
+    enum { EDGE = 64 };
+    static uint32_t pixels[EDGE * EDGE];
+    int binding = 1;
+    while (!IdentifierWithPrint(binding, BOOK_PRINT_TONED)) binding++;
+    NSString *identifier = IdentifierWithPrint(binding, BOOK_PRINT_TONED);
+    NSData *fronts[2];
+    for (int k = 0; k < 2; k++) {
+        for (int i = 0; i < EDGE * EDGE; i++) pixels[i] = k ? 0x00FFFFFF : 0xFFFFFFFF;
+        XCTAssertTrue(book_use_cover((const uint8_t *)pixels, EDGE, EDGE));
+        fronts[k] = Front(Info(identifier.UTF8String, binding), kWidth, kHeight, NULL);
+    }
+    XCTAssertNotNil(fronts[0]);
+    XCTAssertEqualObjects(fronts[0], fronts[1]);
 }
 
 - (void)testAPrintedCoverIsPaintedInTime {
 #if __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer)
     XCTSkip(@"A sanitizer checks every access, so its time says nothing.");
 #endif
+    // The limit holds for the development Mac. A slower one names its factor.
+    const char *factor = getenv("TIME_FACTOR");
+    const double slower = factor ? atof(factor) : 1;
     NSMutableData *pixels = [NSMutableData dataWithLength:806 * 1120 * 4];
     [self forEveryPrint:^(book_info book, book_print print) {
         double best = INFINITY;
@@ -300,7 +331,7 @@ static double Contrast(NSData *front, book_rect area, uint32_t ink) {
             book_paint_front(&book, 403, 560, 2, BOOK_BUTTON_HEIGHT, NULL, pixels.mutableBytes);
             best = fmin(best, (double)(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e6);
         }
-        XCTAssertLessThan(best, 40, @"binding %d, print %d", book.binding, print);
+        XCTAssertLessThan(best, 40 * slower, @"binding %d, print %d", book.binding, print);
     }];
 }
 
