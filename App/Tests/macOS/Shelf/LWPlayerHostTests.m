@@ -150,6 +150,7 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 - (void)hear:(NSString *)name {
     let podcast = LWQuietPodcast(name);
     LWQuietChat(podcast, self.chat);
+    podcast.listenerCount = 214;
     [self.transport setupPlayerWithChannel:podcast];
     [self.transport.lastStream arrive];
     self.now += 2490;

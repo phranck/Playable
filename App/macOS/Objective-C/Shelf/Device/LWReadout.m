@@ -174,7 +174,6 @@ static NSArray<NSColor *> *LWWallColors(void) {
 void LWDrawRecess(CGContextRef context, CGRect display, CGFloat corner) {
     CGRect rect = CGRectInset(display, -LWRecessWall, -LWRecessWall);
     CGPathRef edge = LWRounded(rect, corner + LWRecessWall);
-    LWFill(context, LWRounded(CGRectOffset(rect, 0.75, 1), corner + LWRecessWall), LWWhite(LWGlint));
     LWGradient(context, edge, LWWallColors(), @[@0.1, @0.4, @0.62, @0.95], rect.origin, CGPointMake(CGRectGetMaxX(rect), CGRectGetMaxY(rect)));
     LWInnerShadow(context, edge, LWBlack(0.45), 0.5, 0.5, 0.85);
 }
