@@ -41,11 +41,10 @@
 
 - (void)testNothingIsThereBeforeTheFirstPodcast {
     XCTAssertEqual(self.state.form, LWShelfPlayerFormHidden);
-    XCTAssertEqual(self.state.width, 0);
     XCTAssertEqual(self.state.nextMoment, INFINITY);
 
     [self.state toggleLarge];
-    [self.state togglePage:LWShelfPlayerPageSound];
+    [self.state toggleSpeakers];
     XCTAssertEqual(self.state.form, LWShelfPlayerFormHidden);
     XCTAssertFalse([self.state closeOneLevel]);
 }
@@ -54,31 +53,20 @@
     [self.state listenTo:@"a" at:100];
 
     XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
-    XCTAssertEqual(self.state.width, 104);
     XCTAssertEqual(self.state.sound, LWShelfPlayerSoundConnecting);
 }
 
-- (void)testTheFormsHaveTheirWidths {
+- (void)testTheSpeakersOpenStraightFromTheSmallForm {
     [self play];
-    [self.state toggleLarge];
-    XCTAssertEqual(self.state.width, 520);
-    [self.state togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.state.width, 1060);
-    [self.state togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.state.width, 520);
-}
-
-- (void)testTheSoundPageOpensStraightFromTheSmallForm {
-    [self play];
-    [self.state togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.state.form, LWShelfPlayerFormPage);
+    [self.state toggleSpeakers];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
     [self.state toggleLarge];
     XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
 }
 
 - (void)testEscapeClosesOneLevelAfterTheOther {
     [self play];
-    [self.state togglePage:LWShelfPlayerPageSound];
+    [self.state toggleSpeakers];
 
     XCTAssertTrue([self.state closeOneLevel]);
     XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);

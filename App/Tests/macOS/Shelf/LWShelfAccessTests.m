@@ -12,9 +12,8 @@
 #import "LWPodcastTile.h"
 #import "LWSearchSheet.h"
 #import "LWShelfHeading.h"
-#import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfScrollView.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
@@ -31,7 +30,7 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
 @interface LWShelfAccessTests : XCTestCase
 @property (nonatomic) LWShelfStage *stage;
 @property (nonatomic) LWShelfPlayer *player;
-@property (nonatomic) LWShelfPlayerView *playerView;
+@property (nonatomic) LWPlayerHost *host;
 @property (nonatomic) LWQuietPlayer *transport;
 @property (nonatomic) NSTimeInterval now;
 @property (nonatomic, readonly) NSView *owner;
@@ -50,7 +49,7 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
 
 - (void)tearDown {
     [self.stage close];
-    self.playerView = nil;
+    self.host = nil;
     self.stage = nil;
     [NSUserDefaults.standardUserDefaults removePersistentDomainForName:self.className];
 }
@@ -63,7 +62,8 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
     let sound = [[LWShelfSound alloc] initWithPlayer:self.transport search:search defaults:defaults];
-    self.playerView = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:self.player sound:sound defaults:defaults];
+    self.host = [[LWPlayerHost alloc] initWithPlayer:self.player sound:sound defaults:defaults];
+    [self.host enterShelf:self.stage.shelf];
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
     [self.stage wait:0.25];
 }
@@ -96,8 +96,8 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
         [self press:@"\t"];
         let owner = self.owner;
         if (!owner || owner == way.firstObject) break;
-        // The story takes the key once for each of its links.
-        let isNextLink = owner == way.lastObject && [owner isKindOfClass:NSTextView.class];
+        // The story takes the key once for each of its links, and the device once for each of its controls.
+        let isNextLink = owner == way.lastObject && ([owner isKindOfClass:NSTextView.class] || [owner isKindOfClass:LWDevice.class]);
         if (!isNextLink) [way addObject:owner];
     }
     return way;
@@ -170,7 +170,7 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     XCTAssertNotEqual(front, NSNotFound);
     XCTAssertLessThan(before, front);
     XCTAssertLessThan(front, after);
-    XCTAssertGreaterThan([elements indexOfObject:(id)self.playerView], after);
+    XCTAssertGreaterThan([elements indexOfObject:(id)self.host.slot], after);
 }
 
 - (void)testInASheetTheOrderGoesFromTopToBottom {
@@ -326,15 +326,15 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     for (NSString *scene in scenes) for (NSNumber *isLarge in @[@NO, @YES]) {
         [self listen];
         scenes[scene]();
-        if (isLarge.boolValue) [self.playerView togglePlayerSize:nil];
+        if (isLarge.boolValue) [self.host togglePlayerSize:nil];
         [self.stage wait:0.3];
-        LWShelfPlayerFace *face = isLarge.boolValue ? self.playerView.large : self.playerView.small;
-        [self.stage.window makeFirstResponder:face.button];
-        XCTAssertEqual(self.owner, face.button);
-        [self.playerView stopPlayer:nil];
+        [self.stage.window makeFirstResponder:self.host.device];
+        XCTAssertEqual(self.owner, self.host.device);
+        [self.host stopPlayer:nil];
         [self.stage wait:0.3];
 
-        XCTAssertNil(self.playerView.superview);
+        XCTAssertFalse(self.host.isShown);
+        XCTAssertTrue(self.host.device.isHidden);
         let open = shelf.openSpineIndex;
         NSView *expected = shelf.spines[open == NSNotFound ? 0 : open];
         if ([scene isEqualToString:@"today"]) XCTAssertEqualObjects(self.owner.accessibilityRole, @"AXHeading");

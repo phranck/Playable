@@ -26,9 +26,8 @@
 #import "NSView+WindowDrag.h"
 
 static const NSTimeInterval kAppearanceTime = 0.5;
-/// The shadows an open sheet throws to both sides and the player throws on the shelf: how wide and how dark.
+/// The shadows an open sheet throws to both sides: how wide and how dark.
 static const CGFloat kSheetShadowWidth = 24, kSheetShadowStrength = 0.28;
-static const CGFloat kPlayerShadowWidth = 34, kPlayerShadowStrength = 0.33;
 
 /// How much of the color of a book is in the sheet with its episodes, and the paper it is added to.
 static const double kPaperShare = 0.13;
@@ -43,7 +42,6 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     LWShelfLevelLeftRail = 10,
     LWShelfLevelSheetShadow = 90,
     LWShelfLevelRightRail = 100,
-    LWShelfLevelPlayerShadow,
     /// Each book that is pulled out lies above the one before.
     LWShelfLevelOut,
     LWShelfLevelPlayer = 100000,
@@ -97,7 +95,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 @implementation LWShelfView {
     CALayer *_wall, *_leftRail, *_rightRail;
     LWShelfRowView *_row;
-    CALayer *_shadowBefore, *_shadowBehind, *_playerShadow;
+    CALayer *_shadowBefore, *_shadowBehind;
     CALayer *_badges;
     CGFloat _paintedHeight, _paintedScale;
     /// Whether the left button went down on the shelf itself and did not move the window since.
@@ -120,7 +118,6 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     _shadowBefore = [self addLayerAtLevel:LWShelfLevelSheetShadow];
     _shadowBehind = [self addLayerAtLevel:LWShelfLevelSheetShadow];
     _shadowBefore.opacity = _shadowBehind.opacity = 0;
-    _playerShadow = [self addLayerAtLevel:LWShelfLevelPlayerShadow];
     _books = NSMutableDictionary.new;
     _outside = NSMutableDictionary.new;
     _episodes = NSMutableDictionary.new;
@@ -221,10 +218,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     return heading ?: (open == NSNotFound ? self.spines.firstObject : self.spines[open]);
 }
 
-/// The menu bar reaches the player from everywhere in the window.
-- (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
-    return [self.player respondsToSelector:action] ? self.player : [super supplementalTargetForAction:action sender:sender];
-}
+/// The player, where it has levels of its own.
+- (NSView<LWShelfLevels> *)playerLevels { return [self.player conformsToProtocol:@protocol(LWShelfLevels)] ? (NSView<LWShelfLevels> *)self.player : nil; }
 
 - (void)togglePage:(LWShelfPage)page {
     LWShelfNoteAction(self);
@@ -301,8 +296,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (NSView *)topmostLevel {
-    let isPlayer = [self.player conformsToProtocol:@protocol(LWShelfLevels)] && ((NSView<LWShelfLevels> *)self.player).isOpen;
-    if (isPlayer) return self.player;
+    if (self.playerLevels.isOpen) return self.player;
     let open = self.openSpineIndex;
     if (open != NSNotFound) return self.spines[open];
     // What was opened a moment ago may not have its place yet.
@@ -312,7 +306,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (BOOL)goBack {
     LWShelfNoteAction(self);
     let level = self.topmostLevel;
-    return level && level == self.player ? [(NSView<LWShelfLevels> *)level closeOneLevel] : [self closeOneLevel];
+    return level && level == self.player ? [self.playerLevels closeOneLevel] : [self closeOneLevel];
 }
 
 - (BOOL)offersPage:(LWShelfPage)page { return self.providers[@(page)] != nil; }
@@ -418,6 +412,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (BOOL)pressesFocus {
     let window = self.window;
+    if (self.playerLevels.pressesFocus) return YES;
     return [window.firstResponder isKindOfClass:LWShelfHotspot.class] && [window isKindOfClass:LWShelfWindow.class] && ((LWShelfWindow *)window).isKeyboardInUse;
 }
 
@@ -662,11 +657,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     _wall.frame = self.bounds;
     [self move:_leftRail to:self.arrangement.leftRail animated:isAnimated];
-    [self move:_rightRail to:self.arrangement.rightRail animated:isAnimated];
+    var rail = self.arrangement.rightRail;
+    // Without a player it stands right outside, so that it can glide in and out.
+    if (rail.size.width <= 0) rail.size.width = self.arrangement.leftRail.size.width;
+    [self move:_rightRail to:rail animated:isAnimated];
     let player = self.arrangement.player;
-    if (self.player) [self moveView:self.player to:player animated:isAnimated];
-    _playerShadow.hidden = !self.player;
-    [self move:_playerShadow to:CGRectMake(CGRectGetMinX(player) - kPlayerShadowWidth, 0, kPlayerShadowWidth, height) animated:isAnimated && self.player];
+    if ([self.playerLevels respondsToSelector:@selector(takeRoom:animated:)]) [self.playerLevels takeRoom:player animated:isAnimated];
+    else if (self.player) [self moveView:self.player to:player animated:isAnimated];
 
     if (scale > 0 && (height != _paintedHeight || scale != _paintedScale)) {
         _paintedHeight = height;
@@ -683,8 +680,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [self->_row paintWithScale:self->_paintedScale];
         id sheet = [LWShelfPictures shadowWithWidth:kSheetShadowWidth strength:kSheetShadowStrength scale:self->_paintedScale];
         self->_shadowBefore.contents = self->_shadowBehind.contents = sheet;
-        self->_playerShadow.contents = [LWShelfPictures shadowWithWidth:kPlayerShadowWidth strength:kPlayerShadowStrength scale:self->_paintedScale];
-        self->_shadowBefore.transform = self->_playerShadow.transform = CATransform3DMakeScale(-1, 1, 1);
+        self->_shadowBefore.transform = CATransform3DMakeScale(-1, 1, 1);
     }];
 }
 

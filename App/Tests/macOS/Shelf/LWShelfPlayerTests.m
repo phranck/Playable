@@ -444,23 +444,17 @@
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
 }
 
-- (void)testThePageWithTheChaptersNeedsSomeAndClosesWithTheirEpisode {
+- (void)testTheChaptersNeedSomeAndCloseWithTheirEpisode {
     [self listenTo:@"a"];
-    [self.player togglePage:LWShelfPlayerPageChapters];
+    [self.player toggleChapters];
     XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
 
     [self hear:1];
-    [self.player togglePage:LWShelfPlayerPageChapters];
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormPage);
-    [self.player togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormPage);
-    XCTAssertEqual(self.player.state.page, LWShelfPlayerPageSound);
-    [self.player togglePage:LWShelfPlayerPageChapters];
+    [self.player toggleChapters];
+    XCTAssertTrue(self.player.state.showsChapters);
     [self hear:2];
     XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
-    [self.player togglePage:LWShelfPlayerPageChapters];
-    [self.player togglePage:LWShelfPlayerPageChapters];
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+    XCTAssertFalse(self.player.state.showsChapters);
 }
 
 @end

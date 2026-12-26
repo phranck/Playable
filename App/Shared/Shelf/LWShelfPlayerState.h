@@ -10,23 +10,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The forms of the player, each wider than the one before.
+/// The forms of the player.
 typedef NS_ENUM(NSInteger, LWShelfPlayerForm) {
     /// Nothing was played yet, or the listener stopped.
     LWShelfPlayerFormHidden,
     /// A spine at the right edge.
     LWShelfPlayerFormSmall,
-    LWShelfPlayerFormLarge,
-    /// The large form with a page beside it.
-    LWShelfPlayerFormPage
-};
-
-/// What the page beside the large form shows.
-typedef NS_ENUM(NSInteger, LWShelfPlayerPage) {
-    /// Speakers and volume.
-    LWShelfPlayerPageSound,
-    /// The chapters of the episode.
-    LWShelfPlayerPageChapters
+    LWShelfPlayerFormLarge
 };
 
 /// What is heard.
@@ -61,14 +51,8 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// The form it has now.
 @property (nonatomic, readonly) LWShelfPlayerForm form;
 
-/// The page that is open, or was the last time.
-@property (nonatomic, readonly) LWShelfPlayerPage page;
-
 /// What is heard now.
 @property (nonatomic, readonly) LWShelfPlayerSound sound;
-
-/// The width of the form in points, `0` for a hidden player.
-@property (nonatomic, readonly) CGFloat width;
 
 /// Whether pressing play can bring sound. `NO` once the broadcast is over.
 @property (nonatomic, readonly) BOOL canPlay;
@@ -92,13 +76,6 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 
 /// Changes between the small and the large form. A hidden player stays hidden.
 - (void)toggleLarge;
-
-/**
- Opens a page, from the small form as well, or closes it where it is open. A hidden player stays hidden.
-
- @param page Takes the place of another one that is open.
- */
-- (void)togglePage:(LWShelfPlayerPage)page;
 
 /**
  Closes exactly one level, as Escape does.

@@ -35,10 +35,12 @@ David Turner, Robert Wilhelm, Werner Lemberg · FreeType License
 [stb](https://github.com/nothings/stb)
 Sean Barrett · MIT
 
-## Typefaces
+## Typeface
 
 [Proxima Nova Soft](https://www.marksimonson.com)
 Mark Simonson · Commercial font licence
+
+## Fonts of the player
 
 The player is lettered in these two. Both licence texts lie beside the fonts in `App/macOS/Supporting Files/Fonts` and ship inside the app.
 

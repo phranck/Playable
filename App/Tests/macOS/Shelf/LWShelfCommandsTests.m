@@ -8,12 +8,11 @@
 #import <XCTest/XCTest.h>
 
 #import "LWAirPlaySpeakerSearch.h"
-#import "LWLevelControl.h"
 #import "LWSettingsText.h"
 #import "LWShelfCommands.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfInterface.h"
@@ -27,6 +26,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 /// Stands in for the interface around the commands of a stage.
 @interface LWShelfMenuOwner : NSObject
 @property (nonatomic) LWShelfCommands *commands;
+@property (nonatomic) LWPlayerHost *host;
 @end
 
 @implementation LWShelfMenuOwner
@@ -37,7 +37,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 @property (nonatomic, readonly) LWShelfView *shelf;
 @property (nonatomic, readonly) LWShelfState *state;
 @property (nonatomic) LWShelfPlayer *player;
-@property (nonatomic) LWShelfPlayerView *playerView;
+@property (nonatomic) LWPlayerHost *host;
 @property (nonatomic) LWQuietPlayer *transport;
 @property (nonatomic) NSMenu *oldMenu;
 @end
@@ -59,7 +59,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 - (void)tearDown {
     NSApp.mainMenu = self.oldMenu;
     [self.stage close];
-    self.playerView = nil;
+    self.host = nil;
     self.stage = nil;
     [NSUserDefaults.standardUserDefaults removePersistentDomainForName:self.className];
 }
@@ -80,8 +80,9 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
     let sound = [[LWShelfSound alloc] initWithPlayer:self.transport search:search defaults:defaults];
-    self.playerView = [[LWShelfPlayerView alloc] initWithShelf:self.shelf player:self.player sound:sound defaults:defaults];
-    self.stage.commands.player = self.playerView;
+    self.host = [[LWPlayerHost alloc] initWithPlayer:self.player sound:sound defaults:defaults];
+    [self.host enterShelf:self.shelf];
+    self.stage.commands.player = self.host;
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
     [self.stage wait:0.25];
 }
@@ -128,8 +129,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
     [self command:@","];
     [self command:@"2"];
     LWSettingsView *settings = (LWSettingsView *)self.shelf.openContent;
-    LWLevelControl *level = [self.stage viewsOfClass:LWLevelControl.class in:settings].firstObject;
-    let control = level ?: [self.stage viewsOfClass:NSClassFromString(@"LWChoicePill") in:settings].firstObject;
+    let control = [self.stage viewsOfClass:NSClassFromString(@"LWChoicePill") in:settings].firstObject;
     [self.stage.window makeFirstResponder:control];
     [self press:Arrow(NSRightArrowFunctionKey) with:0];
     XCTAssertEqual(settings.openIndex, 1U);
@@ -204,7 +204,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
     [self command:@"4"];
     [self listen];
     [self command:@"p"];
-    [self.playerView togglePlayerSoundPage:nil];
+    [self.host togglePlayerSpeakers:nil];
     [self.stage wait:0.25];
     [self command:@"4"];
     [self press:@"\x1b" with:0];
@@ -218,7 +218,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 - (void)testEscapeInThePlayer {
     [self listen];
     [self command:@"p"];
-    [self.playerView togglePlayerSoundPage:nil];
+    [self.host togglePlayerSpeakers:nil];
     [self.stage wait:0.25];
     for (NSNumber *form in @[@(LWShelfPlayerFormLarge), @(LWShelfPlayerFormSmall), @(LWShelfPlayerFormSmall)]) {
         [self press:@"\x1b" with:0];
@@ -256,7 +256,7 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
             for (LWShortcutSpot *spot in overlay.shown) if (spot.shortcut.command == LWShortcutCommandGoBack) badge = spot.frame;
             [self.stage hold:0];
             XCTAssertFalse(CGRectIsNull(badge), @"%@ %lu", key, level);
-            let isAtPlayer = CGRectContainsRect(self.playerView.frame, badge);
+            let isAtPlayer = CGRectContainsRect([self.host.slot placeForWidth:[self.host.device widthForLarge:YES]], badge);
             let form = self.player.state.form;
             [self escape];
             XCTAssertEqual(self.player.state.form != form, isAtPlayer, @"%@ %lu", key, level);
@@ -306,8 +306,11 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
 
 - (NSMenu *)takeMenu {
     // Only the commands matter here. LWShelfInterfaceTests looks at the whole app.
-    LWShelfInterface *shelf = (LWShelfInterface *)[LWShelfMenuOwner new];
-    [(id)shelf setValue:self.stage.commands forKey:@"commands"];
+    if (!self.host) [self listen];
+    let owner = [LWShelfMenuOwner new];
+    owner.commands = self.stage.commands;
+    owner.host = self.host;
+    LWShelfInterface *shelf = (LWShelfInterface *)owner;
     [NSApp populateMainMenuForShelf:shelf];
     return NSApp.mainMenu;
 }

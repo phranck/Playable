@@ -45,6 +45,8 @@ void LWMove(CFTimeInterval duration, void (^changes)(void)) {
     [CATransaction begin];
     CATransaction.animationDuration = duration;
     CATransaction.animationTimingFunction = [CAMediaTimingFunction functionWithControlPoints:LWMoveCurve[0] :LWMoveCurve[1] :LWMoveCurve[2] :LWMoveCurve[3]];
+    // The shelf arranges itself without animations.
+    CATransaction.disableActions = NO;
     changes();
     [CATransaction commit];
 }
@@ -1211,6 +1213,9 @@ enum { LWBoardRows = 34 };
     return [self controlAt:place] != nil || (_large && CGRectContainsPoint(_text.area, place));
 }
 
+/// The shelf moves its window with this press, so it opens nothing any more, wherever it ends.
+- (void)pressBecameWindowDrag { _moved = YES; }
+
 - (void)mouseDown:(NSEvent *)event {
     CGPoint place = [self placeOf:event];
     [self focus:nil];
@@ -1264,6 +1269,13 @@ enum { LWBoardRows = 34 };
     return YES;
 }
 
+- (BOOL)pressesFocus { return _focused != nil && self.window.firstResponder == self; }
+
+- (CGRect)areaOfPart:(LWDevicePart)part {
+    LWControl *control = part == LWDevicePartCover ? _cover : part == LWDevicePartPlay ? _playKey : part == LWDevicePartBack ? _back : _ahead;
+    return [self.controls containsObject:control] ? CGRectOffset(control.area, _plate.origin.x, _plate.origin.y) : CGRectNull;
+}
+
 /// Where the tabulator stops.
 - (NSArray<LWControl *> *)stops {
     return [self.controls filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(LWControl *control, id unused) {
@@ -1311,8 +1323,8 @@ enum { LWBoardRows = 34 };
         case NSTabCharacter: [self tabBy:1]; return;
         case NSBackTabCharacter: [self tabBy:-1]; return;
         case ' ': if (_focused) [_focused accessibilityPerformPress]; else [_player toggleSound]; return;
-        case NSLeftArrowFunctionKey: if (_player.episode) [_player skipBack]; return;
-        case NSRightArrowFunctionKey: if (_player.episode) [_player skipAhead]; return;
+        case NSLeftArrowFunctionKey: if (_player.episode) [_player skipBack]; else if (!_released) [super keyDown:event]; return;
+        case NSRightArrowFunctionKey: if (_player.episode) [_player skipAhead]; else if (!_released) [super keyDown:event]; return;
         case 0x1B: if (!self.escapeAction || !self.escapeAction()) [self focus:nil]; return;
         default: [super keyDown:event];
     }

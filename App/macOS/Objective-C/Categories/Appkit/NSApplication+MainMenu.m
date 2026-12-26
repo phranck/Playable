@@ -7,7 +7,7 @@
 #import "NSApplication+Tools.h"
 #import "LWShelfCommands.h"
 #import "LWShelfInterface.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 
 @implementation NSApplication (MainMenu)
 
@@ -19,7 +19,7 @@
     [mainMenu addItem:[self _podcastsSubmenuForShelf:shelf]];
     [mainMenu addItem:[self _editSubmenuForShelf:shelf]];
     [mainMenu addItem:[self _viewSubmenu]];
-    [mainMenu addItem:LWShelfPlayerView.newMenuItem];
+    [mainMenu addItem:shelf.host.newMenuItem];
     [mainMenu addItem:[self _windowSubmenuForShelf:shelf]];
     [mainMenu addItem:[self _helpSubmenu]];
 

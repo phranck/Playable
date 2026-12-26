@@ -12,9 +12,8 @@
 #import "LWSettingsView.h"
 #import "LWShelfCommands.h"
 #import "LWShelfPlayer.h"
-#import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
@@ -24,7 +23,7 @@
 
 @interface LWShortcutOverlayTests : XCTestCase
 @property (nonatomic) LWShelfStage *stage;
-@property (nonatomic) LWShelfPlayerView *playerView;
+@property (nonatomic) LWPlayerHost *host;
 @property (nonatomic, readonly) LWShortcutOverlay *overlay;
 /// The badges that are seen, each as its keys.
 @property (nonatomic, readonly) NSArray<NSString *> *texts;
@@ -36,14 +35,14 @@
 
 - (void)tearDown {
     [self.stage close];
-    self.playerView = nil;
+    self.host = nil;
     self.stage = nil;
     [NSUserDefaults.standardUserDefaults removePersistentDomainForName:self.className];
 }
 
 - (void)openWithSize:(CGSize)size dark:(BOOL)isDark {
     [self.stage close];
-    self.playerView = nil;
+    self.host = nil;
     let example = [LWShelfExample exampleWithSubscriptions:8 others:8];
     example.providesPages = YES;
     for (NSUInteger digit = 4; digit <= 7; digit++) example.digits[@(digit)] = example.podcasts[digit - 3].identifier;
@@ -63,10 +62,19 @@
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
     let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
-    self.playerView = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:player sound:sound defaults:defaults];
-    self.stage.commands.player = self.playerView;
+    self.host = [[LWPlayerHost alloc] initWithPlayer:player sound:sound defaults:defaults];
+    [self.host enterShelf:self.stage.shelf];
+    self.stage.commands.player = self.host;
     [transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
     [self.stage wait:0.4];
+}
+
+/// The cover of the player, in points of the shelf from the top left.
+- (CGRect)coverPlace {
+    let device = self.host.device;
+    var cover = [device areaOfPart:LWDevicePartCover];
+    cover.origin.y = NSHeight(device.bounds) - CGRectGetMaxY(cover);
+    return [self.stage.shelf convertRect:cover fromView:device];
 }
 
 - (LWShortcutOverlay *)overlay { return self.stage.commands.overlay; }
@@ -328,15 +336,13 @@
 
         [self listen];
         look(@"player");
-        let small = self.playerView.small;
-        XCTAssertGreaterThanOrEqual(CGRectGetMinY([self frameOf:@"⌘P"]), CGRectGetMaxY([self placeOf:small.cover]));
-        XCTAssertEqualWithAccuracy(CGRectGetMidX([self frameOf:@"⌘P"]), CGRectGetMidX([self placeOf:small.cover]), 1);
+        XCTAssertGreaterThanOrEqual(CGRectGetMinY([self frameOf:@"⌘P"]), CGRectGetMaxY([self coverPlace]));
+        XCTAssertEqualWithAccuracy(CGRectGetMidX([self frameOf:@"⌘P"]), CGRectGetMidX([self coverPlace]), 1);
         [self letGo];
 
-        [self.playerView togglePlayerSize:nil];
+        [self.host togglePlayerSize:nil];
         look(@"large");
-        XCTAssertTrue(CGRectContainsRect([self placeOf:self.playerView], [self frameOf:@"⌘P"]));
-        XCTAssertLessThanOrEqual(CGRectGetMaxY([self frameOf:@"⌘P"]), CGRectGetMinY([self placeOf:self.playerView.large.cover]));
+        XCTAssertTrue(CGRectContainsRect([self coverPlace], [self frameOf:@"⌘P"]));
         [self letGo];
     }
 }

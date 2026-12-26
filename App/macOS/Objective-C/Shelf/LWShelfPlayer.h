@@ -99,13 +99,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)toggleLarge;
 
 /**
- Opens a page or closes it.
-
- @param page The one with the chapters opens only where there are some.
- */
-- (void)togglePage:(LWShelfPlayerPage)page;
-
-/**
  Closes exactly one level.
 
  @return `NO` where the player is small or hidden.

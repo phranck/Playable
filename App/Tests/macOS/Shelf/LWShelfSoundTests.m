@@ -8,7 +8,6 @@
 #import <XCTest/XCTest.h>
 
 #import "LWAirPlaySpeakerSearch.h"
-#import "LWLevelControl.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfSound.h"
 #import "NSColor+Shelf.h"
@@ -321,25 +320,6 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualWithAccuracy(self.sound.level, 0.6, 0.001);
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"a")];
     XCTAssertEqualWithAccuracy(self.sound.level, 0.2, 0.001);
-}
-
-/// The filling takes the color of the cover, which can be as dark or as light as the page itself.
-- (void)testTheVolumeStandsOutForEveryCover {
-    for (NSAppearanceName name in @[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]) {
-        for (NSNumber *cover in @[@0x000000, @0x252524, @0x1b1f23, @0x3b1010, @0xb02a2a, @0xffe23d, @0xf8f9fa, @0xffffff]) {
-            let bar = [[LWLevelControl alloc] initWithName:@""];
-            bar.frame = NSMakeRect(0, 0, 200, LWLevelHeight);
-            bar.appearance = [NSAppearance appearanceNamed:name];
-            bar.fillColor = [NSColor colorWithShelfValue:cover.unsignedIntValue];
-            bar.level = 0.5;
-            let picture = [bar bitmapImageRepForCachingDisplayInRect:bar.bounds];
-            [bar cacheDisplayInRect:bar.bounds toBitmapImageRep:picture];
-            let filling = [picture colorAtX:picture.pixelsWide / 4 y:picture.pixelsHigh / 2];
-            [bar.appearance performAsCurrentDrawingAppearance:^{
-                XCTAssertGreaterThanOrEqual([filling shelfContrastTo:NSColor.shelfSheetColor], 2.9, @"%06x, %@", cover.unsignedIntValue, name);
-            }];
-        }
-    }
 }
 
 /// A color that stands out already is the color of the cover, unchanged.

@@ -274,12 +274,6 @@ static const NSTimeInterval kShortestWait = 0.25;
     [self carryOut];
 }
 
-- (void)togglePage:(LWShelfPlayerPage)page {
-    if (page == LWShelfPlayerPageChapters && !self.chapters.count) return;
-    [_state togglePage:page];
-    [self carryOut];
-}
-
 - (BOOL)closeOneLevel {
     if (![_state closeOneLevel]) return NO;
     [self carryOut];

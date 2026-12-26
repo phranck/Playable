@@ -20,6 +20,20 @@ NS_ASSUME_NONNULL_BEGIN
 /// Closes exactly one level and tells whether there was one.
 - (BOOL)closeOneLevel;
 
+/// Whether the space key presses something in the player that was reached with the keyboard.
+@property (nonatomic, readonly) BOOL pressesFocus;
+
+@optional
+
+/**
+ Takes the room for the player, which has changed or has only been arranged anew. A player with this method covers the whole
+ shelf and moves its parts itself, together with the right rail and in the same time. Any other player gets the room as its frame.
+
+ @param room       The room at the right edge, in points of the shelf. It has no width where nothing is to be seen.
+ @param isAnimated Whether the shelf glides.
+ */
+- (void)takeRoom:(CGRect)room animated:(BOOL)isAnimated;
+
 @end
 
 /**
@@ -69,7 +83,7 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  Puts the player at the right edge, changes its width or takes it away. Everything else makes room for it.
 
  @param player The player, which gets the whole height, or `nil`.
- @param width  Its width in points, `LWShelfPlayerWidth` for the closed one.
+ @param width  Its width in points, `LWShelfPlayerWidth` for the closed one, or `0` whilst it stands somewhere else.
  */
 - (void)setPlayer:(nullable NSView *)player width:(CGFloat)width;
 

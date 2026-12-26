@@ -22,6 +22,9 @@ static const float LWMoveCurve[4] = {0.2f, 0.85f, 0.2f, 1};
 /// Runs changes to layers with the device's course, or at once for a length of 0.
 void LWMove(CFTimeInterval duration, void (^changes)(void));
 
+/// What a shortcut acts on.
+typedef NS_ENUM(NSInteger, LWDevicePart) { LWDevicePartCover, LWDevicePartPlay, LWDevicePartBack, LWDevicePartAhead };
+
 /// Shows the state of a player and its outputs and hands on what is pressed. Whoever holds it calls `-refresh:` after every change.
 @interface LWDevice : NSView
 /// What is heard.
@@ -65,6 +68,10 @@ void LWMove(CFTimeInterval duration, void (^changes)(void));
 - (void)showSound;
 /// Whether a press lies on something that takes it, so that it does not move the window.
 - (BOOL)keepsDragOfPress:(NSEvent *)press;
+/// Whether the space key presses a control, because the keyboard has reached one.
+@property (nonatomic, readonly) BOOL pressesFocus;
+/// The place of a control in the view, from the top left, or `CGRectNull` where the present form has none.
+- (CGRect)areaOfPart:(LWDevicePart)part;
 /// Moves the levels on to a time and shows them.
 - (void)tickAt:(CFTimeInterval)time;
 /// How many pictures of the bars the clock has made.

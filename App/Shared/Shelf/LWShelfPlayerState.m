@@ -6,8 +6,6 @@
 #import "LWShelfPlayerState.h"
 #import "Macros.h"
 
-static const CGFloat kWidths[] = {0, 104, 520, 1060};
-
 // The seconds before each new attempt. The last one repeats.
 static const NSTimeInterval kDelays[] = {1, 2, 4, 8, 15};
 static const NSUInteger kLastDelay = sizeof(kDelays) / sizeof(*kDelays) - 1;
@@ -21,7 +19,6 @@ static const NSTimeInterval kLoadingDelay = 0.4;
 @property (nonatomic, copy, nullable) NSString *podcastID;
 @property (nonatomic) int64_t episode;
 @property (nonatomic) LWShelfPlayerForm form;
-@property (nonatomic) LWShelfPlayerPage page;
 @property (nonatomic) BOOL showsSpeakers, showsChapters;
 @property (nonatomic) LWShelfPlayerSound sound;
 @property (nonatomic) BOOL onAir;
@@ -39,10 +36,6 @@ static const NSTimeInterval kLoadingDelay = 0.4;
 
 @implementation LWShelfPlayerState
 
-- (CGFloat)width {
-    return kWidths[self.form];
-}
-
 - (BOOL)canPlay {
     return self.podcastID && self.onAir;
 }
@@ -57,13 +50,6 @@ static const NSTimeInterval kLoadingDelay = 0.4;
 - (void)toggleLarge {
     if (self.form == LWShelfPlayerFormHidden) return;
     self.form = self.form == LWShelfPlayerFormSmall ? LWShelfPlayerFormLarge : LWShelfPlayerFormSmall;
-}
-
-- (void)togglePage:(LWShelfPlayerPage)page {
-    if (self.form == LWShelfPlayerFormHidden) return;
-    let isOpen = self.form == LWShelfPlayerFormPage && self.page == page;
-    self.form = isOpen ? LWShelfPlayerFormLarge : LWShelfPlayerFormPage;
-    self.page = page;
 }
 
 - (void)toggleSpeakers {
@@ -99,8 +85,6 @@ static const NSTimeInterval kLoadingDelay = 0.4;
 - (void)listenTo:(NSString *)podcastID episode:(int64_t)episode at:(NSTimeInterval)now {
     let isSame = [podcastID isEqualToString:self.podcastID] && episode == self.episode;
     self.heard = isSame ? [self heardTimeAt:now] : 0;
-    if (!isSame && self.form == LWShelfPlayerFormPage && self.page == LWShelfPlayerPageChapters) self.form = LWShelfPlayerFormLarge;
-
     if (!isSame) self.showsChapters = NO;
 
     self.podcastID = podcastID;

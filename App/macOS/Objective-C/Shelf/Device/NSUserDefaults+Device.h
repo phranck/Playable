@@ -19,6 +19,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the player stood outside of the shelf the last time. `NO` at first.
 @property (nonatomic) BOOL playerIsReleased;
 
+/// The upper left corner of the released player on the screen as an `NSPoint`, or `nil` before the listener moved it for the first time.
+@property (nonatomic, copy, nullable) NSValue *playerPlace;
+
 @end
 
 NS_ASSUME_NONNULL_END

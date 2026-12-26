@@ -5,7 +5,7 @@
 
 #import "NSUserDefaults+Device.h"
 
-static NSString *const kDisplayColor = @"PlayerDisplayColor", *const kStaysInFront = @"PlayerStaysInFront", *const kIsReleased = @"PlayerIsReleased";
+static NSString *const kDisplayColor = @"PlayerDisplayColor", *const kStaysInFront = @"PlayerStaysInFront", *const kIsReleased = @"PlayerIsReleased", *const kPlace = @"PlayerPlace";
 
 @implementation NSUserDefaults (Device)
 
@@ -22,5 +22,11 @@ static NSString *const kDisplayColor = @"PlayerDisplayColor", *const kStaysInFro
 
 - (BOOL)playerIsReleased { return [self boolForKey:kIsReleased]; }
 - (void)setPlayerIsReleased:(BOOL)isReleased { [self setBool:isReleased forKey:kIsReleased]; }
+
+- (NSValue *)playerPlace {
+    NSString *place = [self stringForKey:kPlace];
+    return place ? [NSValue valueWithPoint:NSPointFromString(place)] : nil;
+}
+- (void)setPlayerPlace:(NSValue *)place { [self setObject:place ? NSStringFromPoint(place.pointValue) : nil forKey:kPlace]; }
 
 @end

@@ -480,6 +480,12 @@
 /* Shelf: entry in the menu Playback */
 "Large Player" = "Großer Player";
 
+/* Shelf: entry in the menu Playback */
+"Player Outside of the Shelf" = "Player außerhalb des Regals";
+
+/* Shelf: entry in the menu Playback */
+"Player Always in Front" = "Player immer im Vordergrund";
+
 /* Shelf: entry in the menu Podcasts */
 "One Spine to the Left" = "Ein Rücken nach links";
 

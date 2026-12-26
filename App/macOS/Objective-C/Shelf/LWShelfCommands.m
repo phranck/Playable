@@ -5,7 +5,7 @@
 
 #import "LWShelfCommands.h"
 #import "LWSettingsView.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
 #import "LWShelfWords.h"
@@ -129,7 +129,7 @@
         case LWShortcutCommandFocusNext: return shelf.spines.count > 0;
         case LWShortcutCommandPreviousSection:
         case LWShortcutCommandNextSection: return sections != nil;
-        case LWShortcutCommandTogglePlayer: return self.player.superview != nil;
+        case LWShortcutCommandTogglePlayer: return self.player.isShown;
         case LWShortcutCommandToggleSound: return self.player.canToggleSound;
         case LWShortcutCommandSkipBack:
         case LWShortcutCommandSkipAhead: return self.player.canSkip;
