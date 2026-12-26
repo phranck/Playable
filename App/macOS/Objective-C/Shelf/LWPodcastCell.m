@@ -13,6 +13,9 @@
 /// The dark ground that carries a white sign on any cover.
 static const CGFloat kGroundStrength = 0.65;
 
+/// From this opacity on a button on a cover counts as seen.
+static const float kSeen = 0.5F;
+
 /// A round button with a white edge, which stays visible on a dark cover.
 @interface LWCoverButton : LWPillButton
 
@@ -32,6 +35,16 @@ static const CGFloat kGroundStrength = 0.65;
     self.letteringColor = NSColor.whiteColor;
     self.layer.opacity = 0;
     return self;
+}
+
+/**
+ A click goes to what is seen, so a button that is faded out leaves it to the cover below.
+
+ What is on screen counts rather than what the button fades to. The cover loses the pointer to its button a moment before the button has it,
+ and the button would otherwise vanish from below the pointer. The keyboard and VoiceOver do not ask here and reach it at any time.
+ */
+- (NSView *)hitTest:(NSPoint)point {
+    return (self.layer.presentationLayer ?: self.layer).opacity < kSeen ? nil : [super hitTest:point];
 }
 
 - (void)showSign:(NSString *)name {

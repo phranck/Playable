@@ -507,6 +507,39 @@
     }
 }
 
+/// Clicks into the middle of a view, without the pointer having been over it before.
+- (void)clickOn:(NSView *)view {
+    [self.stage clickAt:[view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil]];
+}
+
+/// The click that brings the window to the front comes without any motion of the pointer before it.
+- (void)testAButtonNobodySeesLeavesTheClickToItsCover {
+    for (NSString *name in @[@"subscribe", @"play"]) {
+        [self openWithSubscriptions:5 others:0 page:LWShelfPageAllPodcasts];
+        LWPodcastTile *tile = nil;
+        for (LWPodcastTile *each in [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet]) if (!each.play.isHidden) tile = each;
+        XCTAssertNotNil(tile);
+        let identifier = tile.podcast.identifier;
+        LWPillButton *button = [tile valueForKey:name];
+        XCTAssertEqual(button.layer.opacity, 0, @"%@", name);
+        [self clickOn:button];
+        XCTAssertEqualObjects(self.stage.example.requests, @[], @"%@", name);
+        XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, identifier, @"%@", name);
+        [self.stage close];
+    }
+}
+
+- (void)testAButtonThatIsSeenTakesTheClick {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastTile *tile = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet][1];
+    let identifier = tile.podcast.identifier;
+    [tile.hotspot pointerIsOver:YES down:NO];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return tile.subscribe.layer.presentationLayer.opacity == 1; }]);
+    [self clickOn:tile.subscribe];
+    XCTAssertEqualObjects(self.stage.example.requests, @[[@"subscribe " stringByAppendingString:identifier]]);
+    XCTAssertNil(self.stage.shelf.state.openBook);
+}
+
 - (void)testTheKeyboardReachesTheButtonsOnACoverAndShowsThem {
     [self openWithSubscriptions:5 others:0 page:LWShelfPageAllPodcasts];
     LWPodcastTile *tile = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet][1];
