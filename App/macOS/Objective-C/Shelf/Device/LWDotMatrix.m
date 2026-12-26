@@ -441,6 +441,16 @@ static const uint32_t LWGapShade = 0x06090B;
     return CGSizeMake(columns * LWDotPitch - gap, rows * LWDotPitch - gap);
 }
 
++ (CGSize)displaySizeWithColumns:(NSInteger)columns rows:(NSInteger)rows {
+    return CGSizeMake(columns * LWDotPitch + 2 * LWDotPad, rows * LWDotPitch + 2 * LWDotPad);
+}
+
+/// The last gap of a field lies outside of it.
++ (CGRect)areaInDisplay:(CGRect)display {
+    CGFloat around = 2 * LWDotPad + LWDotPitch - LWDotSize;
+    return CGRectMake(display.origin.x + LWDotPad, display.origin.y + LWDotPad, display.size.width - around, display.size.height - around);
+}
+
 + (NSColor *)restColor:(LWPhosphor)phosphor {
     // A dot covers 1.5 of 2 points each way.
     return [LWHex(LWGapShade, 1) blendedColorWithFraction:0.5625 ofColor:LWHex(LWShade(phosphor, LWToneGhost), 1)];

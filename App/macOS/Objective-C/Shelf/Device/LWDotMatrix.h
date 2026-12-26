@@ -3,7 +3,8 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
-/// The dot matrix: dots of 1.5 pt with gaps of 0.5 pt, characters of 5 x 7 dots.
+/// The dot matrix: dots of 1.5 pt with gaps of 0.5 pt, characters of 5 x 7 dots. Its step is a whole number of pixels on every screen, so it
+/// does not follow `LWDeviceScale`. A smaller display has fewer dots instead.
 ///
 /// Other scripts and marks come from the fonts of the system, as wide as they need to be. Their dots differ in brightness,
 /// which keeps even the many strokes of a Japanese character apart in nine rows.
@@ -15,10 +16,12 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The corners of every display, the cover's included.
-static const CGFloat LWDisplayCorner = 10;
+static const CGFloat LWDisplayCorner = LWScaled(10);
 
 /// The distance from one dot to the next, and the size of a dot, in points.
 static const CGFloat LWDotPitch = 2, LWDotSize = 1.5;
+/// The glass between the edge of a display and its dots.
+static const CGFloat LWDotPad = 5;
 /// The columns from one character to the next, the rows of a character, and the rows of a line whose letters may reach below it.
 enum { LWCellColumns = 6, LWGlyphRows = 7, LWLineRows = 9 };
 
@@ -67,6 +70,9 @@ BOOL LWRunsFromTheRight(NSString *text);
 + (instancetype)fieldWithColumns:(NSInteger)columns rows:(NSInteger)rows;
 /// The size in points of a field.
 + (CGSize)sizeWithColumns:(NSInteger)columns rows:(NSInteger)rows;
+/// The size of a display with a field of dots, and the place of the field in a display.
++ (CGSize)displaySizeWithColumns:(NSInteger)columns rows:(NSInteger)rows;
++ (CGRect)areaInDisplay:(CGRect)display;
 /// A layer at a place in the field, measured in dots, that shows dot pictures without smoothing them.
 + (CALayer *)pictureLayerAtColumn:(NSInteger)column row:(NSInteger)row columns:(NSInteger)columns rows:(NSInteger)rows;
 @end

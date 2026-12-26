@@ -52,17 +52,20 @@ void LWDrawGrain(CGContextRef context, CGPathRef path) {
     CGContextRestoreGState(context);
 }
 
+/// The size of the captions, and their letter spacing.
+static const CGFloat LWCaptionSize = LWScaled(11), LWCaptionTracking = 0.06 * LWCaptionSize;
+
 CALayer *LWCaption(NSString *text, NSColor *ink) {
-    NSDictionary<NSAttributedStringKey, id> *style = @{NSFontAttributeName: LWCaptionFont(11), NSKernAttributeName: @0.66};
-    CGFloat width = 2 * ceil(([text sizeWithAttributes:style].width - 0.66) / 2);
-    CALayer *layer = LWLayer(CGRectMake(0, 0, width, 16));
-    LWDrawLayer(layer, ^(CGContextRef context) { LWText(context, text, LWCaptionFont(11), 0.66, ink, CGPointMake(width / 2, 12), LWTextCenter, 0); });
+    NSDictionary<NSAttributedStringKey, id> *style = @{NSFontAttributeName: LWCaptionFont(LWCaptionSize), NSKernAttributeName: @(LWCaptionTracking)};
+    CGFloat width = 2 * ceil(([text sizeWithAttributes:style].width - LWCaptionTracking) / 2);
+    CALayer *layer = LWLayer(CGRectMake(0, 0, width, LWCaptionBase + LWScaled(4)));
+    LWDrawLayer(layer, ^(CGContextRef context) { LWText(context, text, LWCaptionFont(LWCaptionSize), LWCaptionTracking, ink, CGPointMake(width / 2, LWCaptionBase), LWTextCenter, 0); });
     return layer;
 }
 
 void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline) {
     CGSize size = caption.bounds.size;
-    caption.frame = CGRectMake(round((center - size.width / 2) * 2) / 2, baseline - 12, size.width, size.height);
+    caption.frame = CGRectMake(round((center - size.width / 2) * 2) / 2, baseline - LWCaptionBase, size.width, size.height);
 }
 
 #pragma mark - Lamp
@@ -74,7 +77,7 @@ void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline) {
 + (instancetype)lampAt:(CGPoint)center color:(uint32_t)color {
     LWLamp *lamp = [self layer];
     lamp.frame = CGRectMake(center.x - 20, center.y - 20, 40, 40);
-    CGPathRef bulb = LWCircle(CGPointMake(20, 20), 4);
+    CGPathRef bulb = LWCircle(CGPointMake(20, 20), LWLampRadius);
     LWDrawLayer(lamp, ^(CGContextRef context) {
         LWFill(context, bulb, LWHex(0x262626, 1));
         LWInnerShadow(context, bulb, LWBlack(0.7), 0, 1, 0.5);
@@ -100,12 +103,12 @@ void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline) {
 - (void)drawGlow {
     CGPoint middle = {20, 20};
     LWDrawLayer(_glow, ^(CGContextRef context) {
-        CGPathRef bulb = LWCircle(middle, 4);
+        CGPathRef bulb = LWCircle(middle, LWLampRadius);
         LWDropShadow(context, bulb, LWHex(self->_color, 0.2), 0, 0, 6);
         LWDropShadow(context, bulb, LWHex(self->_color, 0.5), 0, 0, 2);
         LWFill(context, bulb, LWHex(0x262626, 1));
-        LWFill(context, LWCircle(middle, 3), LWHex(self->_color, 1));
-        if (self->_brightCore) LWRadial(context, LWCircle(middle, 3), @[LWWhite(0.8), LWWhite(0.55), LWWhite(0)], @[@0, @0.4, @1], middle, 3);
+        LWFill(context, LWCircle(middle, LWLampRadius - 1), LWHex(self->_color, 1));
+        if (self->_brightCore) LWRadial(context, LWCircle(middle, LWLampRadius - 1), @[LWWhite(0.8), LWWhite(0.55), LWWhite(0)], @[@0, @0.4, @1], middle, LWLampRadius - 1);
     });
 }
 
@@ -197,7 +200,7 @@ static NSColor *LWKeyShade(LWKeyFinish finish, uint32_t gray) {
 }
 
 /// The corners of a deck key.
-static const CGFloat LWKeyCorner = 5.32;
+static const CGFloat LWKeyCorner = 5.32 * LWDeviceScale;
 
 /// Draws the face of a deck key with its round dish.
 static void LWDrawDeckKey(CGContextRef context, CGRect rect, LWKeyFinish finish) {
@@ -210,7 +213,7 @@ static void LWDrawDeckKey(CGContextRef context, CGRect rect, LWKeyFinish finish)
     static const uint32_t shades[] = {0x828282, 0x868686, 0x8B8B8B, 0x8F8F8F, 0x959595, 0x9B9B9B, 0xA3A3A3, 0xAAAAAA, 0xB0B0B0, 0xB5B5B5, 0xBABABA};
     NSMutableArray *colors = [NSMutableArray array];
     for (size_t index = 0; index < sizeof shades / sizeof *shades; index++) [colors addObject:LWKeyShade(finish, shades[index])];
-    CGFloat diameter = 34.8, angle = 200 * M_PI / 180, reach = (fabs(sin(angle)) + fabs(cos(angle))) / 2 * diameter;
+    CGFloat diameter = 34.8 * LWDeviceScale, angle = 200 * M_PI / 180, reach = (fabs(sin(angle)) + fabs(cos(angle))) / 2 * diameter;
     CGPoint center = {CGRectGetMidX(rect), CGRectGetMidY(rect)};
     CGPathRef dish = LWCircle(center, diameter / 2);
     LWGradient(context, dish, colors, nil, CGPointMake(center.x - sin(angle) * reach, center.y + cos(angle) * reach),
@@ -251,7 +254,7 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
     BOOL _pressed;
 }
 
-+ (CGSize)deckSize { return CGSizeMake(46, 40.5); }
++ (CGSize)deckSize { return CGSizeMake(LWBankStep - LWSlotWall, 2 * LWScaled(20.25)); }
 
 + (instancetype)keyAt:(CGRect)area finish:(LWKeyFinish)finish name:(NSString *)name {
     LWKey *key = [self new];
@@ -309,8 +312,8 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
 
 #pragma mark - Push button
 
-/// The size of the area that takes the pointer, and of the cap.
-static const CGFloat LWPushSize = 52, LWPushCap = 44;
+/// The size of the cap.
+static const CGFloat LWPushCap = 2 * LWScaled(22);
 
 @implementation LWPushButton {
     CALayer *_shade;

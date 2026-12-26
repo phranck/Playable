@@ -550,9 +550,6 @@
 /* Player: printed below a key, at most 8 letters */
 "ALLOW" = "ERLAUBEN";
 
-/* Player: how many are out of sight, at most 21 letters */
-"%ld more speakers" = "%ld weitere Lautsprecher";
-
 /* Player: how many speakers are out of sight, shorter */
 "%ld more" = "%ld weitere";
 
@@ -622,22 +619,22 @@
 /* Player: on its display */
 "Paused" = "Pausiert";
 
-/* Player: beside the speakers, at most 19 letters */
+/* Player: beside the speakers, at most 17 letters */
 "Access denied" = "Kein Zugriff";
 
-/* Player: beside the speakers, at most 19 letters */
+/* Player: beside the speakers, at most 17 letters */
 "Still connected" = "Noch verbunden";
 
-/* Player: beside the speakers, at most 19 letters */
+/* Player: beside the speakers, at most 17 letters */
 "No network access" = "Netzwerk gesperrt";
 
-/* Player: beside the speakers, at most 19 letters */
+/* Player: beside the speakers, at most 17 letters */
 "Search failed" = "Suche gescheitert";
 
-/* Player: beside the speakers, at most 19 letters */
+/* Player: beside the speakers, at most 17 letters */
 "No speakers found" = "Keine Lautsprecher";
 
-/* Player: of a speaker that does not say how loud it is, at most 19 letters */
+/* Player: of a speaker that does not say how loud it is, at most 17 letters */
 "Volume unknown" = "Pegel unbekannt";
 
 /* Player: on its display */

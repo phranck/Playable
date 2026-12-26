@@ -182,8 +182,8 @@ static const float kRounding = 0.04F;
     if (error) {
         _failure = [_player messageForAirPlayError:error requestedReceivers:wanted];
         let joins = [[wanted valueForKey:@"identifier"] containsObject:_failedOutput];
-        _briefFailure = !joins ? NSLocalizedString(@"Still connected", @"Player, below a speaker that could not be switched off, at most 19 letters")
-                      : error.code == LWAirPlayOutputErrorPairingRefused ? NSLocalizedString(@"Access denied", @"Player, below a speaker that refused, at most 19 letters")
+        _briefFailure = !joins ? NSLocalizedString(@"Still connected", @"Player, below a speaker that could not be switched off, at most 17 letters")
+                      : error.code == LWAirPlayOutputErrorPairingRefused ? NSLocalizedString(@"Access denied", @"Player, below a speaker that refused, at most 17 letters")
                       : NSLocalizedString(@"No connection", @"Player, on its display");
     }
     [self follow];
@@ -209,9 +209,9 @@ static const float kRounding = 0.04F;
     if (!self.note) return nil;
     if (_failure) return _briefFailure;
     switch (_search.state) {
-        case LWAirPlaySearchDenied: return NSLocalizedString(@"No network access", @"Player, beside the speakers, at most 19 letters");
-        case LWAirPlaySearchFailed: return NSLocalizedString(@"Search failed", @"Player, beside the speakers, at most 19 letters");
-        default: return NSLocalizedString(@"No speakers found", @"Player, beside the speakers, at most 19 letters");
+        case LWAirPlaySearchDenied: return NSLocalizedString(@"No network access", @"Player, beside the speakers, at most 17 letters");
+        case LWAirPlaySearchFailed: return NSLocalizedString(@"Search failed", @"Player, beside the speakers, at most 17 letters");
+        default: return NSLocalizedString(@"No speakers found", @"Player, beside the speakers, at most 17 letters");
     }
 }
 

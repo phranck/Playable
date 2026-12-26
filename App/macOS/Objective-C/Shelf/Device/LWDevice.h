@@ -13,7 +13,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The width of the plate in its two forms, and its heights when it stands free.
-static const CGFloat LWLargeWidth = 508, LWSmallWidth = 92, LWLargeHeight = 690, LWSmallHeight = 560;
+static const CGFloat LWLargeWidth = LWScaled(508), LWSmallWidth = LWScaled(92), LWLargeHeight = LWScaled(690), LWSmallHeight = LWScaled(560);
 /// The clear rim of the free window. It keeps the round corners the system cuts out of every window away from the device.
 static const CGFloat LWFreeRim = 6;
 /// The length of every move of the device, and its course.

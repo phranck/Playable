@@ -783,4 +783,31 @@ static double usedInstructions(void) {
     [clock invalidate];
 }
 
+/// The smallest window of the shelf, with the speakers closed and open. `TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWPlayerHostTests/testPicturesOfTheSmallestShelf`
+- (void)testPicturesOfTheSmallestShelf {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+
+    [self open];
+    [self.stage.window setContentSize:NSMakeSize(1080, 680)];
+    self.stage.shelf.prefersNoMotion = NO;
+    self.chat = @"https://chat.example.com/room";
+    let clock = [self clockWithoutDisplay];
+    [self hear:@"Logbuch:Netzpolitik"];
+    void (^keep)(NSString *) = ^(NSString *name) {
+        [self speak];
+        [LWShelfStage keepPicture:[LWShelfStage pictureOfWindow:self.stage.window] named:[@"smallest-shelf-" stringByAppendingString:name]];
+    };
+    keep(@"small");
+    [self toggleSize];
+    keep(@"large");
+    [self.host togglePlayerSpeakers:nil];
+    let speakers = [NSMutableArray<LWAirPlayReceiver *> new];
+    for (NSString *name in @[@"Küche", @"Büro", @"Wohnzimmer", @"Schlafzimmer", @"Bad", @"Flur", @"Werkstatt"]) [speakers addObject:LWQuietSpeaker(name, name)];
+    [self.browser report:speakers];
+    [self settle];
+    [self.sound toggleOutput:@"Küche"];
+    keep(@"speakers");
+    [clock invalidate];
+}
+
 @end

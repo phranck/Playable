@@ -13,32 +13,36 @@
 #import "NSUserDefaults+Playback.h"
 
 /// The margin around the glass of the displays and the cover on the large plate, and around the keys.
-static const CGFloat LWMargin = 28;
+static const CGFloat LWMargin = LWScaled(28);
 /// Where the metal at the edge of the plate ends: the recesses of the displays and the slots of the keys begin on this line.
 static const CGFloat LWMetalEdge = LWMargin - LWRecessWall;
-/// The dots of the displays: the large ones are 221 wide, the podcast one 86 tall, the narrow one 31 wide.
-enum { LWWideColumns = 221, LWInfoRows = 86, LWNarrowColumns = 31, LWWideBars = 54, LWNarrowBars = 6 };
-/// The dark dots around the lettering and around the bars.
-enum { LWInset = 5, LWTextColumns = LWWideColumns - 2 * LWInset, LWBarInset = 3, LWNarrowInset = 4 };
-/// The space between a display's edge and its dots.
-static const CGFloat LWWidePad = 5.25, LWNarrowPad = 5.25;
+/// The size of the cover in both forms.
+static const CGFloat LWLargeCover = 2 * LWScaled(60), LWSmallCover = 2 * LWScaled(36);
+/// The dots of the displays: the large ones reach from margin to margin, and the narrow one is as wide as the cover above it.
+enum { LWWideColumns = 197, LWInfoRows = 77, LWNarrowColumns = 27, LWWideBars = LWBandCount, LWNarrowBars = 6 };
+/// The dark dots around the lettering and around the bars. On the narrow display these are the ones above, below and between its parts, and those beside its bars.
+enum { LWInset = 5, LWTextColumns = LWWideColumns - 2 * LWInset, LWBarInset = 3, LWNarrowInset = 3, LWNarrowSide = 2 };
+/// The columns of the longest time, which has six digits.
+enum { LWLongTime = 73 };
+/// The left end of the texts at the right: the state, the time that is left or the number of listeners.
+enum { LWStateColumn = 91, LWRestColumn = 98 };
 /// The room around the plate for its shadow, and the plate's corners.
-static const CGFloat LWShadowRoom = 56, LWCorner = 10;
+static const CGFloat LWShadowRoom = 56, LWCorner = LWScaled(10);
 /// How far a press may wander before it drags the device.
 static const CGFloat LWDragThreshold = 3;
 /// From the middle of one single key to the next.
-static const CGFloat LWKeyStep = 80;
+static const CGFloat LWKeyStep = LWScaled(80);
 /// From one row of keys to the next.
-static const CGFloat LWRowStep = 100;
+static const CGFloat LWRowStep = LWScaled(100);
 /// How long the keys take to change between broadcast and episode.
 static const CFTimeInterval LWModeDuration = 0.5;
 /// Where the letters under the LIVE lamp stand in their layer.
-static const CGFloat LWLiveBaseline = 24;
+static const CGFloat LWLiveBaseline = LWScaled(24);
 /// The rows of the podcast display's bottom part, which take the pointer for the place in an episode.
-static const NSInteger LWSeekRow = 54;
+static const NSInteger LWSeekRow = 49;
 
 /// The columns a title in the list of chapters may take together with its time.
-static const NSUInteger LWListColumns = 32;
+static const NSUInteger LWListColumns = 28;
 
 void LWMove(CFTimeInterval duration, void (^changes)(void)) {
     if (duration <= 0) { LWWithoutAnimation(changes); return; }
@@ -101,7 +105,9 @@ static const float LWPicturesPerSecond = 60;
 static const float LWMutedLight = 0.38f;
 
 /// The rows of the analyzer's display.
-enum { LWBoardRows = 34 };
+enum { LWBoardRows = 30 };
+/// How far the middle of the LIVE lamp lies above the feet of its letters on the small plate.
+static const CGFloat LWLiveRise = LWScaled(19);
 
 @implementation LWDevice {
     NSUserDefaults *_defaults;
@@ -325,9 +331,9 @@ enum { LWBoardRows = 34 };
 
     // The lamp stands above its caption. How far depends on the form.
     CALayer *word = LWCaption(@"LIVE", [self ink]);
-    _live = LWLayer(CGRectMake(0, 0, word.bounds.size.width, LWLiveBaseline + 4));
-    word.frame = CGRectOffset(word.bounds, 0, LWLiveBaseline - 12);
-    _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - 19) color:LWAccentShade];
+    _live = LWLayer(CGRectMake(0, 0, word.bounds.size.width, LWLiveBaseline - LWCaptionBase + word.bounds.size.height));
+    word.frame = CGRectOffset(word.bounds, 0, LWLiveBaseline - LWCaptionBase);
+    _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - LWLiveRise) color:LWAccentShade];
     [_live addSublayer:_liveLamp];
     [_live addSublayer:word];
     [_body addSublayer:_live];
@@ -358,15 +364,15 @@ enum { LWBoardRows = 34 };
         [self->_info.dots addSublayer:made];
         return made;
     };
-    _kind = line(LWInset, 5, 96, LWFaceSmall);
-    _state = line(102, 5, 114, LWFaceSmall);
-    _name = line(LWInset, 14, LWTextColumns, LWFaceName);
-    _episode = line(LWInset, 35, LWTextColumns, LWFaceSmall);
-    _chapterLine = line(LWInset, 45, LWTextColumns, LWFaceSmall);
-    _elapsed = line(LWInset, 57, 104, LWFaceNumber);
-    _rest = line(109, 57, 107, LWFaceNumber);
-    _word = line(109, 64, 107, LWFaceSmall);
-    _seekPicture = [LWDotField pictureLayerAtColumn:LWInset row:75 columns:LWTextColumns rows:6];
+    _kind = line(LWInset, 4, LWStateColumn - 2 - LWInset, LWFaceSmall);
+    _state = line(LWStateColumn, 4, LWWideColumns - LWInset - LWStateColumn, LWFaceSmall);
+    _name = line(LWInset, 11, LWTextColumns, LWFaceName);
+    _episode = line(LWInset, 31, LWTextColumns, LWFaceSmall);
+    _chapterLine = line(LWInset, 41, LWTextColumns, LWFaceSmall);
+    _elapsed = line(LWInset, 51, LWRestColumn - 1 - LWInset, LWFaceNumber);
+    _rest = line(LWRestColumn, 51, LWWideColumns - LWInset - LWRestColumn, LWFaceNumber);
+    _word = line(LWRestColumn, 58, LWWideColumns - LWInset - LWRestColumn, LWFaceSmall);
+    _seekPicture = [LWDotField pictureLayerAtColumn:LWInset row:67 columns:LWTextColumns rows:6];
     [_info.dots addSublayer:_seekPicture];
     _boardRows = _stripRows = 0;
     _board = _strip = nil;
@@ -538,38 +544,39 @@ enum { LWBoardRows = 34 };
     CGSize key = LWKey.deckSize;
     BOOL large = _large;
     // Cover and displays have one size in the shelf and outside. A taller plate only has more free metal above the keys.
-    CGFloat cover = large ? 120 : 72;
+    CGFloat cover = large ? LWLargeCover : LWSmallCover;
     CGPoint corner = large ? CGPointMake(LWMargin, LWMargin) : CGPointMake((width - cover) / 2, (width - cover) / 2);
     CGRect coverRect = {corner, {cover, cover}}, main;
     CGFloat middle = width / 2, keyTop, keyLabel;
     CGPoint shelf, play, shelfLabel, live;
-    // The lowest window of the shelf leaves less than the free device has. The room between the parts gives way then, their sizes never do.
-    CGFloat tight = large ? MIN(MAX(LWLargeHeight - height, 0), 24) / 24 : 0;
-    CGFloat displays = CGRectGetMaxY(coverRect) + LWMargin - round(8 * tight), boardTop = 0, rowStep = LWRowStep - round(8 * tight);
+    CGFloat boardTop = 0;
+    CGSize display;
     NSInteger boardRows = _boardRows, stripRows = _stripRows;
     if (large) {
-        main = CGRectMake(LWMargin, displays, width - 2 * LWMargin, 2 * LWInfoRows - 0.5 + 2 * LWWidePad);
-        boardTop = CGRectGetMaxY(main) + LWMargin - round(8 * tight);
+        display = [LWDotField displaySizeWithColumns:LWWideColumns rows:LWInfoRows];
+        main = (CGRect){{LWMargin, CGRectGetMaxY(coverRect) + LWMargin}, display};
+        boardTop = CGRectGetMaxY(main) + LWMargin;
         keyLabel = height - LWMargin;
-        keyTop = keyLabel - 8 - 10 - 2 - key.height;
+        keyTop = keyLabel - LWScaled(8) - LWScaled(10) - LWSlotWall - key.height;
         boardRows = LWBoardRows;
         play = CGPointMake(LWMetalEdge + LWSlotWall + (_broadcast ? 0 : LWBankStep), keyTop);
         // The lamp's upper edge lies on the line where the recess of the cover begins, and the lamp as far above the button as those of the keys.
-        shelf = CGPointMake(width - LWMetalEdge - LWSlotWall - key.width / 2 - 26, LWMetalEdge + 4 + 12);
-        shelfLabel = CGPointMake(shelf.x + 26, shelf.y + 52 + 10 + 8);
+        shelf = CGPointMake(width - LWMetalEdge - LWSlotWall - key.width / 2 - LWPushSize / 2, LWMetalEdge + LWLampRadius + LWLampRise);
+        shelfLabel = CGPointMake(shelf.x + LWPushSize / 2, shelf.y + LWPushSize + LWScaled(10) + LWScaled(8));
         // LIVE stands left of the button at the right, above the chapters key: its lamp level with that lamp, its caption level with that caption.
         live = CGPointMake(shelfLabel.x - LWKeyStep, shelfLabel.y);
     } else {
-        CGFloat bottom = height - 15;
+        CGFloat bottom = height - LWScaled(15);
         shelfLabel = CGPointMake(middle, bottom);
-        shelf = CGPointMake(middle - 26, bottom - 8 - 8 - 52);
-        keyLabel = shelf.y - 12 - 4 - 14;
-        keyTop = keyLabel - 8 - 9 - 2 - key.height;
+        shelf = CGPointMake(middle - LWPushSize / 2, bottom - 2 * LWScaled(8) - LWPushSize);
+        keyLabel = shelf.y - LWLampRise - LWLampRadius - LWScaled(14);
+        keyTop = keyLabel - LWScaled(8) - LWScaled(9) - LWSlotWall - key.height;
         play = CGPointMake(middle - key.width / 2, keyTop);
-        live = CGPointMake(middle, CGRectGetMaxY(coverRect) + 36);
-        CGFloat top = live.y + 13;
-        stripRows = (NSInteger)floor((keyTop - 2 - 14 - top - 2 * LWNarrowPad + 0.5) / 2);
-        main = CGRectMake(corner.x, top, cover, 2 * stripRows - 0.5 + 2 * LWNarrowPad);
+        live = CGPointMake(middle, CGRectGetMaxY(coverRect) + LWScaled(36));
+        CGFloat top = live.y + LWScaled(13);
+        stripRows = (NSInteger)floor((keyTop - LWSlotWall - LWScaled(14) - top - 2 * LWDotPad) / LWDotPitch);
+        display = [LWDotField displaySizeWithColumns:LWNarrowColumns rows:stripRows];
+        main = (CGRect){{corner.x, top}, display};
     }
     [self fitRows:boardRows strip:stripRows duration:turning ? 0 : duration];
     CGPoint buttonWas = _shelfButton.layer.position, labelWas = _shelfLabel.position, lampWas = _shelfLamp.position;
@@ -585,16 +592,16 @@ enum { LWBoardRows = 34 };
         self->_coverPicture.frame = CGRectInset(coverRect, 4, 4);
         self->_coverGlass.frame = CGRectInset(coverRect, 3, 3);
         self->_mainFrame.frame = CGRectInset(main, -LWFrameRoom, -LWFrameRoom);
-        self->_mainClip.frame = CGRectInset(main, large ? LWWidePad : LWNarrowPad, large ? LWWidePad : LWNarrowPad);
+        self->_mainClip.frame = [LWDotField areaInDisplay:main];
         self->_live.frame = (CGRect){{live.x - self->_live.bounds.size.width / 2, live.y - LWLiveBaseline}, self->_live.bounds.size};
-        self->_liveLamp.position = CGPointMake(self->_live.bounds.size.width / 2, LWLiveBaseline - (large ? shelfLabel.y - (shelf.y - 12) : 19));
+        self->_liveLamp.position = CGPointMake(self->_live.bounds.size.width / 2, LWLiveBaseline - (large ? shelfLabel.y - (shelf.y - LWLampRise) : LWLiveRise));
         self->_coverShade.frame = coverRect;
         self->_mainShade.frame = main;
         self->_playKey.area = (CGRect){play, key};
         self->_shelfButton.area = (CGRect){shelf, self->_shelfButton.area.size};
         LWPlaceCaption(self->_playLabel, play.x + key.width / 2, keyLabel);
         LWPlaceCaption(self->_shelfLabel, shelfLabel.x, shelfLabel.y);
-        self->_shelfLamp.position = CGPointMake(shelf.x + 26, shelf.y - 12);
+        self->_shelfLamp.position = CGPointMake(shelf.x + LWPushSize / 2, shelf.y - LWLampRise);
     });
     if (turning) {
         LWHop(_shelfButton.layer, buttonWas, duration);
@@ -604,18 +611,18 @@ enum { LWBoardRows = 34 };
     // The parts of one form keep their places when the other form takes over, and only fade.
     LWMove(turning ? 0 : duration, ^{
         if (large) {
-            CGRect board = CGRectMake(LWMargin, boardTop, width - 2 * LWMargin, 2 * boardRows - 0.5 + 2 * LWWidePad);
+            CGRect board = {{LWMargin, boardTop}, [LWDotField displaySizeWithColumns:LWWideColumns rows:boardRows]};
             self->_boardFrame.frame = CGRectInset(board, -LWFrameRoom, -LWFrameRoom);
-            self->_boardClip.frame = CGRectInset(board, LWWidePad, LWWidePad);
+            self->_boardClip.frame = [LWDotField areaInDisplay:board];
             self->_boardShade.frame = board;
-            CGFloat right = width - LWMetalEdge - LWSlotWall - key.width, left = LWMetalEdge + LWSlotWall, step = LWBankStep, upper = keyTop - rowStep;
+            CGFloat right = width - LWMetalEdge - LWSlotWall - key.width, left = LWMetalEdge + LWSlotWall, step = LWBankStep, upper = keyTop - LWRowStep;
             self->_liveBank.frame = (CGRect){{LWMetalEdge, keyTop - LWSlotWall}, self->_liveBank.bounds.size};
             self->_episodeBank.frame = (CGRect){{LWMetalEdge, keyTop - LWSlotWall}, self->_episodeBank.bounds.size};
             void (^stand)(LWKey *, CGFloat, CGFloat) = ^(LWKey *made, CGFloat x, CGFloat top) {
                 CALayer *slot = [self->_slotOf objectForKey:made];
                 made.area = (CGRect){{x, top}, key};
-                slot.frame = (CGRect){{x - 2, top - 2}, slot.bounds.size};
-                made.lamp.position = CGPointMake(x + key.width / 2, top - 2 - 12);
+                slot.frame = (CGRect){{x - LWSlotWall, top - LWSlotWall}, slot.bounds.size};
+                made.lamp.position = CGPointMake(x + key.width / 2, top - LWSlotWall - LWLampRise);
                 LWPlaceCaption(made.caption, x + key.width / 2, top + keyLabel - keyTop);
             };
             stand(self->_back, left, keyTop);
@@ -630,10 +637,10 @@ enum { LWBoardRows = 34 };
             self->_colors.area = CGRectUnion(self->_colorKeys.firstObject.area, self->_colorKeys.lastObject.area);
             self->_cover.area = coverRect;
             self->_text.area = main;
-            self->_seek.area = CGRectMake(main.origin.x + LWWidePad + 2 * LWInset, main.origin.y + LWWidePad + 2 * LWSeekRow, 2 * LWTextColumns, 2 * (LWInfoRows - LWSeekRow));
+            self->_seek.area = CGRectMake(main.origin.x + LWDotPad + 2 * LWInset, main.origin.y + LWDotPad + 2 * LWSeekRow, 2 * LWTextColumns, 2 * (LWInfoRows - LWSeekRow));
             self->_analyzer.area = board;
         } else {
-            self->_playSlot.frame = (CGRect){{play.x - 2, keyTop - 2}, self->_playSlot.bounds.size};
+            self->_playSlot.frame = (CGRect){{play.x - LWSlotWall, keyTop - LWSlotWall}, self->_playSlot.bounds.size};
             self->_text.area = main;
             self->_cover.area = coverRect;
         }
@@ -708,18 +715,18 @@ enum { LWBoardRows = 34 };
         _strip.opacity = shown;
         NSInteger length = stripRows - self.stripBars - 3 * LWNarrowInset;
         // Turned lettering has its feet to the left, so the name stands at the right and the time at the left.
-        _stripName = [LWLine lineAtColumn:LWNarrowColumns - 3 - LWLineRows row:LWNarrowInset length:length face:LWFaceSmall down:YES];
-        _stripTime = [LWLine lineAtColumn:3 row:LWNarrowInset length:length face:LWFaceNumber down:YES];
+        _stripName = [LWLine lineAtColumn:LWNarrowColumns - LWNarrowSide - LWLineRows row:LWNarrowInset length:length face:LWFaceSmall down:YES];
+        _stripTime = [LWLine lineAtColumn:LWNarrowSide - 1 row:LWNarrowInset length:length face:LWFaceNumber down:YES];
         // A state has the whole length, because the bars rest then.
-        _stripWord = [LWLine lineAtColumn:4 row:LWNarrowInset length:stripRows - 2 * LWNarrowInset face:LWFaceSmall down:YES];
-        _stripPicture = [LWDotField pictureLayerAtColumn:LWNarrowInset row:stripRows - LWNarrowInset - self.stripBars columns:4 * LWNarrowBars - 1 rows:self.stripBars];
+        _stripWord = [LWLine lineAtColumn:LWNarrowSide + 1 row:LWNarrowInset length:stripRows - 2 * LWNarrowInset face:LWFaceSmall down:YES];
+        _stripPicture = [LWDotField pictureLayerAtColumn:LWNarrowSide row:stripRows - LWNarrowInset - self.stripBars columns:4 * LWNarrowBars - 1 rows:self.stripBars];
         for (CALayer *part in @[_stripTime, _stripWord, _stripName, _stripPicture]) [_strip.dots addSublayer:part];
         LWWithoutAnimation(^{ [self->_mainClip addSublayer:self->_strip]; });
     }
 }
 
-/// The rows of the narrow display's analyzer: a quarter of the display.
-- (NSInteger)stripBars { return MAX(_stripRows / 4, 24); }
+/// The rows of the narrow display's analyzer: a quarter of the display, or less where the longest time needs the room.
+- (NSInteger)stripBars { return MIN(_stripRows / 4, _stripRows - 3 * LWNarrowInset - LWLongTime); }
 
 // MARK: - State
 
@@ -863,12 +870,12 @@ enum { LWBoardRows = 34 };
         self->_word.hidden = listeners <= 0;
         self->_seekPicture.hidden = live;
         // A broadcast has neither chapters nor a line for its place, so its lines stand further apart.
-        CGFloat row = live ? 67 : 57;
-        self->_name.position = CGPointMake(LWInset, live ? 20 : 14);
-        self->_episode.position = CGPointMake(LWInset, live ? 47 : 35);
+        CGFloat row = live ? 59 : 51;
+        self->_name.position = CGPointMake(LWInset, live ? 17 : 11);
+        self->_episode.position = CGPointMake(LWInset, live ? 41 : 31);
         self->_elapsed.position = CGPointMake(LWInset, row);
-        self->_rest.position = CGPointMake(live ? 109 - 60 : 109, row);
-        self->_word.position = CGPointMake(109, row + 7);
+        self->_rest.position = CGPointMake(live ? LWRestColumn - 60 : LWRestColumn, row);
+        self->_word.position = CGPointMake(LWRestColumn, row + 7);
         self->_coverPicture.contents = self->_picture ?: [self emptyCover];
     });
     if (live) {
@@ -956,7 +963,7 @@ enum { LWBoardRows = 34 };
     [_lines enumerateObjectsUsingBlock:^(LWRegion *line, NSUInteger index, BOOL *stop) {
         (void)stop;
         NSInteger row = MIN(MAX((NSInteger)index - first, 0), rows - 1);
-        line.area = CGRectMake(board.origin.x + LWWidePad, board.origin.y + LWWidePad + 2 * (LWInset - 1 + row * pitch), board.size.width - 2 * LWWidePad, 2 * pitch);
+        line.area = CGRectMake(board.origin.x + LWDotPad, board.origin.y + LWDotPad + 2 * (LWInset - 1 + row * pitch), board.size.width - 2 * LWDotPad, 2 * pitch);
     }];
 }
 
@@ -1044,13 +1051,13 @@ enum { LWBoardRows = 34 };
 /// Writes a message in the middle, with a lit key below it where a press tries again.
 - (void)draw:(NSString *)message into:(LWDotPicture *)board {
     BOOL retry = self.offersRetry, quiet = [LWShelfPlayerWords messageOfPlayer:_player] == nil;
-    NSInteger row = _boardRows / 2 - (retry ? 14 : 4), columns = [LWDotPicture columnsOfText:message size:1];
+    NSInteger row = _boardRows / 2 - (retry ? 13 : 4), columns = [LWDotPicture columnsOfText:message size:1];
     [board write:message column:(LWWideColumns - columns) / 2 row:row size:1 tone:quiet ? LWToneDim : LWToneBright];
     if (!retry) return;
     NSString *word = LWShelfPlayerWords.tryAgain;
     NSInteger wide = [LWDotPicture columnsOfText:word size:1], left = (LWWideColumns - wide) / 2;
-    [board lightColumn:left - 6 row:row + 15 width:wide + 12 height:15 tone:LWToneBright strength:1];
-    [board write:word column:left row:row + 18 size:1 tone:LWToneGhost];
+    [board lightColumn:left - 6 row:row + 13 width:wide + 12 height:13 tone:LWToneBright strength:1];
+    [board write:word column:left row:row + 16 size:1 tone:LWToneGhost];
 }
 
 /// How many lines the open list has.
@@ -1169,7 +1176,7 @@ enum { LWBoardRows = 34 };
         return;
     }
     if (point.x < 0) { [self playLine:_chosenLine]; return; }
-    NSInteger index = self.firstLine + (NSInteger)floor(((point.y - LWWidePad) / 2 - LWInset + 1) / self.linePitch);
+    NSInteger index = self.firstLine + (NSInteger)floor(((point.y - LWDotPad) / 2 - LWInset + 1) / self.linePitch);
     [self playLine:index];
 }
 
@@ -1238,7 +1245,7 @@ enum { LWBoardRows = 34 };
     for (LWControl *control in self.controls) {
         // On the small device only the keys act for themselves. Everything else opens it.
         if (control == _text || (control == _cover && !_large) || !CGRectContainsPoint(control.area, place)) continue;
-        if (control == _shelfButton && hypot(place.x - CGRectGetMidX(control.area), place.y - CGRectGetMidY(control.area)) > 26) continue;
+        if (control == _shelfButton && hypot(place.x - CGRectGetMidX(control.area), place.y - CGRectGetMidY(control.area)) > LWPushSize / 2) continue;
         return control;
     }
     return nil;
@@ -1348,7 +1355,7 @@ enum { LWBoardRows = 34 };
         if (!control) return;
         BOOL round = control == self->_shelfButton;
         self->_focusRing.frame = CGRectInset(control.area, round ? -3 : -6, round ? -3 : -6);
-        self->_focusRing.cornerRadius = round ? 29 : 11;
+        self->_focusRing.cornerRadius = round ? LWPushSize / 2 + 3 : 11;
     });
 }
 
@@ -1429,19 +1436,21 @@ enum { LWBoardRows = 34 };
 
 /// What the small display shows without a cover: the first letter of the podcast in dots.
 - (id)emptyCover {
-    enum { side = 56, size = 5 };
+    // The dots have the size of all others, so the small cover has fewer of them.
+    NSInteger side = (NSInteger)(((_large ? LWLargeCover : LWSmallCover) - 8) / LWDotPitch), size = lround(side * 5 / 56.0);
+    CGFloat length = side * LWDotPitch, gap = LWDotPitch - LWDotSize;
     LWDotPicture *picture = [[LWDotPicture alloc] initWithColumns:side rows:side phosphor:_phosphor];
     [picture lightColumn:0 row:0 width:side height:side tone:LWToneGhost strength:1];
     NSString *initial = [LWShelfWords initialOfPodcast:_player.name ?: @""];
     [picture write:initial column:(side - [LWDotPicture columnsOfText:initial size:size]) / 2 row:(side - 7 * size) / 2 size:size tone:LWToneNormal];
     id dots = picture.image;
-    return LWImage(CGSizeMake(4 * side, 4 * side), ^(CGContextRef context) {
+    return LWImage(CGSizeMake(length, length), ^(CGContextRef context) {
         CGContextSetInterpolationQuality(context, kCGInterpolationNone);
-        LWDrawImage(context, (__bridge CGImageRef)dots, CGRectMake(0, 0, 4 * side, 4 * side));
+        LWDrawImage(context, (__bridge CGImageRef)dots, CGRectMake(0, 0, length, length));
         CGContextSetFillColorWithColor(context, LWHex(0x06090B, 1).CGColor);
-        for (int line = 0; line < side; line++) {
-            CGContextFillRect(context, CGRectMake(line * 4 + 3, 0, 1, 4 * side));
-            CGContextFillRect(context, CGRectMake(0, line * 4 + 3, 4 * side, 1));
+        for (NSInteger line = 0; line < side; line++) {
+            CGContextFillRect(context, CGRectMake(line * LWDotPitch + LWDotSize, 0, gap, length));
+            CGContextFillRect(context, CGRectMake(0, line * LWDotPitch + LWDotSize, length, gap));
         }
     });
 }

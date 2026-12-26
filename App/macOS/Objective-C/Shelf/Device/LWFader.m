@@ -6,7 +6,7 @@
 #import "LWFader.h"
 
 /// The cap, and the slot it rides in.
-static const CGFloat LWCapWidth = 17, LWCapHeight = 10, LWSlotHeight = 4;
+static const CGFloat LWCapWidth = LWScaled(17), LWCapHeight = LWScaled(10), LWSlotHeight = 3;
 /// The room around the cap for its shadow.
 static const CGFloat LWCapRoom = 4;
 /// How far beside its middle a hand still takes hold of the cap.
@@ -28,7 +28,7 @@ void LWDrawFaderSlot(CGContextRef context, CGRect area, CGFloat inset, NSColor *
     CGFloat middle = CGRectGetMidY(area), travel = LWCapTravel(area.size.width, inset), left = CGRectGetMidX(area) - travel / 2;
     for (NSInteger tick = 0; tick <= LWScaleParts; tick++) {
         CGFloat x = left + tick * travel / LWScaleParts - 0.5;
-        LWFill(context, LWRounded(CGRectMake(x, middle - 8.5, 0.5, 3), 0), [ink colorWithAlphaComponent:0.9]);
+        LWFill(context, LWRounded(CGRectMake(x, middle - LWCapHeight / 2 - 4, 0.5, 3), 0), [ink colorWithAlphaComponent:0.9]);
     }
     CGRect slot = CGRectMake(area.origin.x + inset, middle - LWSlotHeight / 2, area.size.width - 2 * inset, LWSlotHeight);
     LWFill(context, LWCapsule(CGRectOffset(slot, 0, 0.5)), LWWhite(LWGlint));
@@ -143,7 +143,7 @@ static void LWDrawCap(CGContextRef context) {
 - (BOOL)accessibilityPerformDecrement { return [self step:-1]; }
 - (id)accessibilityValue { return @(lround(_level * 100)); }
 - (NSString *)accessibilityValueDescription {
-    if (self.unknown) return NSLocalizedString(@"Volume unknown", @"Player, of a speaker that does not say how loud it is, at most 19 letters");
+    if (self.unknown) return NSLocalizedString(@"Volume unknown", @"Player, of a speaker that does not say how loud it is, at most 17 letters");
     return [NSString stringWithFormat:@"%ld %%", lround(_level * 100)];
 }
 

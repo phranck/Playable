@@ -9,19 +9,15 @@
 #import "Macros.h"
 
 /// The metal around the modules, as wide as around the displays and keys of the device, and the least and the most space between two of them.
-static const CGFloat LWEdge = 26, LWLeastGap = 8, LWMostGap = 18;
+static const CGFloat LWEdge = LWScaled(28) - LWRecessWall, LWLeastGap = LWScaled(8), LWMostGap = LWScaled(18);
 /// From the lower edge of the plate to the lamps of the keys, with some air over them.
-static const CGFloat LWKeysRoom = 120;
-/// The metal between the display beside the keys and their slot, as in a module.
-static const CGFloat LWPagerGap = 14;
+static const CGFloat LWKeysRoom = LWScaled(120);
 static const CFTimeInterval LWPageTime = 0.35;
 /// The least distance of what opens from the edge of the plate.
 static const CGFloat LWDrawerWall = 8;
 
-/// The dots of the display beside the keys, its inset, and the place of its scroll bar and its arrows.
-enum { LWPagerColumns = 106, LWPagerRows = 23, LWPagerInset = 4, LWPagerTop = 3, LWBarColumn = LWPagerColumns - LWPagerInset - 3, LWBarRows = LWPagerRows - 2 * LWPagerTop, LWArrowColumn = LWBarColumn - 5 - 12 };
-/// From the glass of that display to its dots.
-static const CGFloat LWPagerPad = 5.25;
+/// The dots of the display beside the keys, which leaves as much metal before their slot as in a module, its inset, and the place of its scroll bar and its arrows.
+enum { LWPagerColumns = 93, LWPagerRows = 20, LWPagerInset = 3, LWPagerTop = 1, LWBarColumn = LWPagerColumns - LWPagerInset - 3, LWBarRows = LWPagerRows - 2 * LWPagerTop, LWArrowColumn = LWBarColumn - 5 - 12 };
 /// After an opening the column runs on by half a module, once most of the plate is out, and settles.
 static const CFTimeInterval LWHintDelay = 0.35, LWHintTime = 0.55;
 
@@ -273,14 +269,13 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
             (void)stop;
             key.area = (CGRect){{bank.origin.x + LWSlotWall + place * LWBankStep, self->_keyTop}, LWKey.deckSize};
             LWPlaceCaption(key.caption, CGRectGetMidX(key.area), self->_captionLine);
-            key.lamp.position = CGPointMake(CGRectGetMidX(key.area), self->_keyTop - 14);
+            key.lamp.position = CGPointMake(CGRectGetMidX(key.area), self->_keyTop - LWSlotWall - LWLampRise);
         }];
         // Its recess begins with the modules and ends on the line where the slot of the keys ends.
-        CGSize dots = [LWDotField sizeWithColumns:LWPagerColumns rows:LWPagerRows];
-        CGFloat start = self->_left + LWRecessWall, high = dots.height + 2 * LWPagerPad;
-        CGRect display = {{start, CGRectGetMaxY(self->_before.area) + LWSlotWall - LWRecessWall - high}, {bank.origin.x - LWPagerGap - LWRecessWall - start, high}};
+        CGSize size = [LWDotField displaySizeWithColumns:LWPagerColumns rows:LWPagerRows];
+        CGRect display = {{self->_left + LWRecessWall, CGRectGetMaxY(self->_before.area) + LWSlotWall - LWRecessWall - size.height}, size};
         self->_pagerFrame.frame = CGRectInset(display, -LWFrameRoom, -LWFrameRoom);
-        self->_pagerField.position = CGPointMake(display.origin.x + LWPagerPad, display.origin.y + LWPagerPad);
+        self->_pagerField.position = [LWDotField areaInDisplay:display].origin;
         self->_pagerShade.frame = display;
         self->_pagerText.area = display;
         self->_pager.hidden = !pages;
@@ -307,12 +302,11 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     NSInteger count = (NSInteger)outputs.count, first = _row + 1, last = MIN(_row + _column.seen - 1, count), more = count - (last - first + 1), playing = 0;
     for (NSInteger place = 1; place <= count; place++) playing += (place < first || place > last) && outputs[(NSUInteger)place - 1].on;
     LWDotPicture *picture = [[LWDotPicture alloc] initWithColumns:LWPagerColumns rows:LWPagerRows phosphor:_look.phosphor];
-    NSString *full = [NSString stringWithFormat:NSLocalizedString(@"%ld more speakers", @"Player, how many are out of sight, at most 21 letters"), (long)more], *brief = [NSString stringWithFormat:NSLocalizedString(@"%ld more", @"Player, how many speakers are out of sight, shorter"), (long)more];
-    BOOL fits = [LWDotPicture columnsOfText:full face:LWFaceSmall] <= LWBarColumn - LWPagerInset - 4;
-    [picture write:fits ? full : brief column:LWPagerInset row:LWPagerTop face:LWFaceSmall tone:LWToneBright];
+    NSString *others = [NSString stringWithFormat:NSLocalizedString(@"%ld more", @"Player, how many speakers are out of sight, at most 13 letters"), (long)more];
+    [picture write:others column:LWPagerInset row:LWPagerTop face:LWFaceSmall tone:LWToneBright];
     NSString *range = [NSString stringWithFormat:NSLocalizedString(@"%ld-%ld of %ld", @"Player, which speakers are in sight"), (long)first, (long)last, (long)count];
-    NSString *others = [NSString stringWithFormat:playing == 1 ? NSLocalizedString(@"%ld plays", @"Player, one speaker out of sight") : NSLocalizedString(@"%ld play", @"Player, several speakers out of sight"), (long)playing];
-    [picture write:playing ? others : range column:LWPagerInset row:LWPagerTop + 10 face:LWFaceSmall tone:playing ? LWToneBright : LWToneNormal];
+    NSString *heard = [NSString stringWithFormat:playing == 1 ? NSLocalizedString(@"%ld plays", @"Player, one speaker out of sight") : NSLocalizedString(@"%ld play", @"Player, several speakers out of sight"), (long)playing];
+    [picture write:playing ? heard : range column:LWPagerInset row:LWPagerTop + 10 face:LWFaceSmall tone:playing ? LWToneBright : LWToneNormal];
     static const uint8_t up[] = {0x04, 0x0E, 0x1F, 0x04, 0x04, 0x04, 0x04}, down[] = {0x04, 0x04, 0x04, 0x04, 0x1F, 0x0E, 0x04};
     // Each arrow has its own place, so that none jumps when the other comes.
     if (first > 1) [picture writeRows:up column:LWArrowColumn row:LWPagerTop + 10 size:1 tone:LWToneBright];
@@ -322,7 +316,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     [picture lightColumn:LWBarColumn row:LWPagerTop + start width:3 height:length tone:LWToneBright strength:1];
     LWWithoutAnimation(^{ self->_pagerPicture.contents = picture.image; });
     NSString *spoken = [NSString stringWithFormat:NSLocalizedString(@"%ld more speakers, showing %ld to %ld of %ld", @"Player, VoiceOver"), (long)more, (long)first, (long)last, (long)count];
-    _pagerText.accessibilityLabel = playing ? [NSString stringWithFormat:@"%@, %@", spoken, others] : spoken;
+    _pagerText.accessibilityLabel = playing ? [NSString stringWithFormat:@"%@, %@", spoken, heard] : spoken;
 }
 
 - (NSArray<LWModule *> *)shown {

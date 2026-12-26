@@ -9,6 +9,8 @@
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWConstants.h"
 #import "LWDevice.h"
+#import "LWPlayerSlot.h"
+#import "LWShelfLayout.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfPlayerWords.h"
 #import "LWSpeakers.h"
@@ -263,6 +265,53 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual([self newDevice].phosphor, LWPhosphorAmber);
 }
 
+// MARK: - Size
+
+- (void)testBesideTheOpenSpeakersTheSmallestShelfStillShowsBooks {
+    let player = LWLargeWidth + LWSpeakers.width + 2 * LWSlotGap;
+    let layout = [[LWShelfLayout alloc] initWithSize:CGSizeMake(1080, 680) page:LWShelfPageNone playerWidth:player books:YES scale:2];
+    XCTAssertGreaterThanOrEqual(layout.books.size.width, 60);
+    XCTAssertGreaterThan(layout.leftRail.size.width, 0);
+    XCTAssertGreaterThan(layout.rightRail.size.width, 0);
+    XCTAssertLessThanOrEqual(LWLargeHeight, 680 - 2 * LWSlotGap, @"Everything fits below each other");
+}
+
+/// Every picture of a device that is in sight begins on a whole point, which is a whole pixel on every screen. The caps of the faders stand wherever their level is.
+- (void)checkPlacesOf:(CALayer *)layer in:(CGRect)sight without:(NSSet<CALayer *> *)moving {
+    if (layer.hidden || layer.opacity == 0 || [moving containsObject:layer]) return;
+    let place = [layer convertRect:layer.bounds toLayer:self.device.stage];
+    if (layer.masksToBounds) sight = CGRectIntersection(sight, place);
+    if (layer.contents && !CGRectIsEmpty(CGRectIntersection(sight, place))) {
+        XCTAssertEqualWithAccuracy(place.origin.x, round(place.origin.x), 0.001, @"%@ %@", layer, NSStringFromRect(layer.frame));
+        XCTAssertEqualWithAccuracy(place.origin.y, round(place.origin.y), 0.001, @"%@ %@", layer, NSStringFromRect(layer.frame));
+    }
+    for (CALayer *part in layer.sublayers) [self checkPlacesOf:part in:sight without:moving];
+}
+
+- (void)checkSizes {
+    let moving = [NSMutableSet<CALayer *> new];
+    for (LWModule *module in self.device.modules) if (module.fader) [moving addObject:module.fader.layer];
+    [self checkPlacesOf:self.device.stage in:CGRectInfinite without:moving];
+    for (LWControl *control in self.device.controls) {
+        XCTAssertGreaterThanOrEqual(MIN(control.area.size.width, control.area.size.height), 24, @"%@", control.accessibilityLabel);
+    }
+}
+
+- (void)testEverythingIsSharpAndEasyToHitInEveryForm {
+    self.device.awake = YES;
+    [self broadcast:@"https://chat.example.com/room"];
+    [self checkSizes];
+    [self openSpeakers:12];
+    [self checkSizes];
+    [self openSpeakers:4];
+    [self checkSizes];
+    self.player.staged = LWQuietChapters(@[@0, @60, @150]);
+    [self playEpisode:1];
+    [self checkSizes];
+    [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWSmallHeight) large:NO duration:0];
+    [self checkSizes];
+}
+
 // MARK: - Pointer
 
 /// A left click on a point of the plate.
@@ -280,8 +329,8 @@ static NSUInteger LWEndless(CALayer *layer) {
     self.device.sizeAction = ^{ sizes++; };
     self.device.shelfAction = ^{ shelves++; };
     [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWSmallHeight) large:NO duration:0];
-    [self clickAt:CGPointMake(46, 46)];
-    [self clickAt:CGPointMake(46, 200)];
+    [self clickAt:CGPointMake(41, 41)];
+    [self clickAt:CGPointMake(41, 200)];
     [self clickAt:CGPointMake(4, 4)];
     XCTAssertEqual(sizes, 3u);
     let play = self.device.playKey.area, button = self.device.shelfButton.area;
@@ -621,7 +670,14 @@ static NSUInteger LWFading(CALayer *layer) {
         for (NSString *key in @[@"Access denied", @"No connection", @"Still connected", @"No network access", @"Search failed", @"No speakers found", @"Volume unknown"]) {
             let text = [texts localizedStringForKey:key value:@"?" table:nil];
             XCTAssertNotEqualObjects(text, @"?", @"%@", key);
-            XCTAssertLessThanOrEqual([LWDotPicture columnsOfText:text face:LWFaceSmall], 114, @"%@ would run", text);
+            XCTAssertLessThanOrEqual([LWDotPicture columnsOfText:text face:LWFaceSmall], [key isEqual:@"No speakers found"] ? 129 : 101, @"%@ would run", text);
+        }
+        // The first line of the large display holds what it is and how it is doing.
+        let kinds = @[@"Live broadcast", @"Episode"];
+        for (NSString *key in [kinds arrayByAddingObjectsFromArray:@[@"Muted", @"Playing", @"Paused", @"Connecting…", @"Reconnecting", @"No connection", @"Ended"]]) {
+            let text = [texts localizedStringForKey:key value:@"?" table:nil];
+            XCTAssertNotEqualObjects(text, @"?", @"%@", key);
+            XCTAssertLessThanOrEqual([LWDotPicture columnsOfText:text face:LWFaceSmall], [kinds containsObject:key] ? 84 : 101, @"%@ would run", text);
         }
     }
 }

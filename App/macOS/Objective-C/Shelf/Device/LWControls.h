@@ -15,10 +15,15 @@ static const uint32_t LWYellowLight = 0xF4DC3C, LWGreenLight = 0x66D455;
 
 /// Lays the fine grain of painted metal over a path.
 void LWDrawGrain(CGContextRef context, CGPathRef path);
-/// A printed caption. Its color never changes, because the lamps say what is on and what can be used. Its layer is as wide as the text and 16 pt tall with the baseline at 12.
+/// A printed caption. Its color never changes, because the lamps say what is on and what can be used. Its layer is as wide as the text, and its baseline lies `LWCaptionBase` below its upper edge.
 CALayer *LWCaption(NSString *text, NSColor *ink);
+/// Where a caption stands in its layer.
+static const CGFloat LWCaptionBase = LWScaled(12);
 /// Puts a caption's middle and baseline to a place.
 void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline);
+
+/// The radius of every lamp, and how far its middle lies above the slot or the round button it belongs to.
+static const CGFloat LWLampRadius = LWScaled(4), LWLampRise = LWScaled(12);
 
 /// A light in a panel.
 @interface LWLamp : CALayer
@@ -30,7 +35,7 @@ void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline);
 @property (nonatomic) uint32_t color;
 /// Whether the light is nearly white in its middle, so that a lamp beside a key of its own color is clearly lit.
 @property (nonatomic) BOOL brightCore;
-/// A lamp of 8 pt around a center.
+/// A lamp around a center.
 + (instancetype)lampAt:(CGPoint)center color:(uint32_t)color;
 @end
 
@@ -98,16 +103,19 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 static const CGFloat LWSlotWall = 2;
 /// The slot a part lies in, drawn `LWSlotWall` larger than the part on every side. `corner` is that of the part.
 void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);
-/// From one key of a bank to the next.
-static const CGFloat LWBankStep = 48;
+/// From one key of a bank to the next. A slot parts them that is as wide as the one around them.
+static const CGFloat LWBankStep = 2 * LWScaled(23) + LWSlotWall;
 /// The slot for a number of keys side by side. Its layer begins `LWSlotWall` before the first key, where the metal ends.
 CALayer *LWKeyBank(NSInteger count);
 
-/// The round push button of the panel. It takes the pointer in 52 pt and lies in the same slot as a key.
+/// The size of the area in which the round button takes the pointer.
+static const CGFloat LWPushSize = 2 * LWScaled(26);
+
+/// The round push button of the panel. It lies in the same slot as a key.
 @interface LWPushButton : LWControl
 /// What pressing it does.
 @property (nonatomic, copy, nullable) void (^action)(void);
-/// A button whose area of 52 pt begins at a point of the device. VoiceOver reads its name.
+/// A button whose area begins at a point of the device. VoiceOver reads its name.
 + (instancetype)buttonAt:(CGPoint)origin name:(NSString *)name;
 @end
 

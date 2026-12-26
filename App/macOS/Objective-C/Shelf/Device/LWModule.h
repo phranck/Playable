@@ -10,9 +10,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The size of every module.
-static const CGSize LWModuleSize = {338, 95};
+static const CGSize LWModuleSize = {LWScaled(338), LWScaled(95)};
 /// The corners of the glass of a small display.
-static const CGFloat LWGlassCorner = 4;
+static const CGFloat LWGlassCorner = LWScaled(4);
 
 /// The colors every module of a device shares, and the picture of their plate.
 @interface LWModuleLook : NSObject

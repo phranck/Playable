@@ -9,6 +9,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// How large the device is, in the shelf and outside, compared with the measures it was designed with. It is the largest size that leaves
+/// books in sight beside the open speakers in the smallest window of the shelf.
+#define LWDeviceScale 0.894
+/// A designed measure in the size of the device, in whole points, so that every edge lies on a whole pixel of every screen. What has a
+/// middle takes twice its scaled half.
+#define LWScaled(points) ((CGFloat)(NSInteger)((points) * LWDeviceScale + 0.5))
+
 /// The pixels per point every image of the device is drawn with.
 static const CGFloat LWImageScale = 2;
 

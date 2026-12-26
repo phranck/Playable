@@ -6,15 +6,13 @@
 #import "LWModule.h"
 
 /// The metal that shows between the slot around the module and its display, and its key.
-static const CGFloat LWMetal = 6;
+static const CGFloat LWMetal = LWScaled(6);
 /// All corners around the glass lie around the same center and follow from its corners and the distances.
 static const CGFloat LWFaceCorner = LWGlassCorner + LWRecessWall + LWMetal;
-/// From the module's edge to the glass, and from the glass to its dots.
-static const CGFloat LWPad = LWSlotWall + LWMetal + LWRecessWall, LWGlassPad = 5.25;
-/// The dots of the display beside a key, and of the one that fills a module without a key.
-enum { LWGlassRows = 23, LWGlassColumns = 122, LWGlassHigh = 32, LWGlassWide = 154, LWTextColumn = 4 };
-/// The upper edge of the fader's area.
-static const CGFloat LWFaderTop = 71;
+/// From the module's edge to the glass.
+static const CGFloat LWPad = LWSlotWall + LWMetal + LWRecessWall;
+/// The dots of the display beside a key, and of the one that fills a module without a key. The text begins at a column and ends as far from the edge.
+enum { LWGlassRows = 20, LWGlassColumns = 108, LWGlassHigh = 28, LWGlassWide = 137, LWTextColumn = 3 };
 
 @implementation LWModuleLook
 
@@ -56,21 +54,23 @@ static const CGFloat LWFaderTop = 71;
     NSInteger columns = keyName ? LWGlassColumns : LWGlassWide, rows = keyName ? LWGlassRows : LWGlassHigh;
     CGSize dots = [LWDotField sizeWithColumns:columns rows:rows];
     // Without a key the glass fills the module, as far from its edge on all four sides.
-    CGRect glass = keyName ? CGRectMake(LWPad, LWPad, dots.width + 2 * LWGlassPad, dots.height + 2 * LWGlassPad) : CGRectInset(_layer.bounds, LWPad, LWPad);
+    CGRect glass = keyName ? (CGRect){{LWPad, LWPad}, [LWDotField displaySizeWithColumns:columns rows:rows]} : CGRectInset(_layer.bounds, LWPad, LWPad);
     CALayer *frame = LWDisplayFrame(LWGlassCorner), *shade = LWDisplayShade(LWGlassCorner);
     _field = [LWDotField fieldWithColumns:columns rows:rows];
     _field.phosphor = look.phosphor;
     LWWithoutAnimation(^{
         frame.frame = CGRectInset(glass, -LWFrameRoom, -LWFrameRoom);
         shade.frame = glass;
-        self->_field.position = CGPointMake(CGRectGetMidX(glass) - dots.width / 2, CGRectGetMidY(glass) - dots.height / 2);
+        self->_field.position = CGPointMake(floor(CGRectGetMidX(glass) - dots.width / 2), floor(CGRectGetMidY(glass) - dots.height / 2));
     });
     for (CALayer *part in @[frame, _field, shade]) [_layer addSublayer:part];
-    NSInteger first = 3 + (rows - LWGlassRows) / 2;
-    _first = [LWLine lineAtColumn:LWTextColumn row:first length:columns - LWTextColumn - 4 face:LWFaceSmall down:NO];
-    _second = [LWLine lineAtColumn:LWTextColumn row:first + 10 length:columns - LWTextColumn - 4 face:LWFaceSmall down:NO];
+    NSInteger first = 1 + (rows - LWGlassRows) / 2;
+    _first = [LWLine lineAtColumn:LWTextColumn row:first length:columns - 2 * LWTextColumn face:LWFaceSmall down:NO];
+    _second = [LWLine lineAtColumn:LWTextColumn row:first + 10 length:columns - 2 * LWTextColumn face:LWFaceSmall down:NO];
     for (CALayer *part in @[_first, _second]) [_field.dots addSublayer:part];
 
+    // The area of the fader begins where the recess of the display ends.
+    CGFloat faderTop = CGRectGetMaxY(glass) + LWRecessWall;
     _text = [LWRegion new];
     _text.accessibilityRole = NSAccessibilityStaticTextRole;
     _text.area = glass;
@@ -83,15 +83,15 @@ static const CGFloat LWFaderTop = 71;
         slot.frame = CGRectOffset(slot.bounds, area.origin.x - LWSlotWall, area.origin.y - LWSlotWall);
         _key = [LWKey keyAt:area finish:finish name:keyName];
         // The lamp's upper edge lies on the line where the recess of the display begins.
-        _key.lamp = [LWLamp lampAt:CGPointMake(CGRectGetMidX(area), LWPad - LWRecessWall + 4) color:lamp];
+        _key.lamp = [LWLamp lampAt:CGPointMake(CGRectGetMidX(area), LWPad - LWRecessWall + LWLampRadius) color:lamp];
         _key.lamp.brightCore = YES;
         _key.caption = LWCaption(caption, look.ink);
-        LWPlaceCaption(_key.caption, CGRectGetMidX(area), LWFaderTop + LWFaderHeight / 2 + 4);
+        LWPlaceCaption(_key.caption, CGRectGetMidX(area), floor(faderTop + LWFaderHeight / 2) + 4);
         for (CALayer *part in @[slot, _key.layer, _key.lamp, _key.caption]) [_layer addSublayer:part];
         [controls addObject:_key];
     }
     if (fader) {
-        CGRect area = CGRectMake(LWPad, LWFaderTop, glass.size.width, LWFaderHeight);
+        CGRect area = CGRectMake(LWPad, faderTop, glass.size.width, LWFaderHeight);
         // The slot is as long as the straight part of the recess above. The recess lies its wall outside of the glass, and its corners are larger by that wall.
         const CGFloat inset = (LWGlassCorner + LWRecessWall) - LWRecessWall;
         CALayer *slot = LWLayer(area);

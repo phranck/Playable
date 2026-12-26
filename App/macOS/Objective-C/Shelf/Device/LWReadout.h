@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The number of bars of the wide display, and with it of the levels a device keeps.
-enum { LWBandCount = 54 };
+enum { LWBandCount = 48 };
 
 /// How loud each band is, with its peak mark, each from 0 to 1.
 @interface LWLevels : NSObject {
@@ -47,9 +47,9 @@ void LWGlowOver(CALayer *display);
 
 /// A frame for a display that keeps its corners at every size. The layer reaches `LWFrameRoom` beyond the display.
 CALayer *LWDisplayFrame(CGFloat corner);
-static const CGFloat LWFrameRoom = 3.5;
+static const CGFloat LWFrameRoom = LWScaled(3.5);
 /// How wide the wall shows around a recess, and around the raised plate of the device.
-static const CGFloat LWRecessWall = 2, LWPlateWall = 3.5;
+static const CGFloat LWRecessWall = 2, LWPlateWall = LWScaled(3.5);
 /// The wall of the recess around a display with these corners, drawn into the metal. It is in the shade at the upper left and catches the light at the lower right.
 void LWDrawRecess(CGContextRef context, CGRect display, CGFloat corner);
 /// The wall around a raised front plate: the same as around a recess, with light and shade the other way round.
