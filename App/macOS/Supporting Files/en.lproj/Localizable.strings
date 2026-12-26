@@ -399,12 +399,6 @@
 /* Shelf: search without a hit */
 "Nothing found." = "Nothing found.";
 
-/* Shelf: VoiceOver label of the cover */
-"Open player" = "Open player";
-
-/* Shelf: VoiceOver label of the cover */
-"Close player" = "Close player";
-
 /* Shelf: VoiceOver label of the whole player */
 "Player" = "Player";
 
@@ -453,25 +447,16 @@
 /* Shelf: page of the player for speakers and volume */
 "Player Sound" = "Sound";
 
-/* Shelf: part of the sound page */
-"Where It Plays" = "Where It Plays";
-
 /* Shelf: takes the sound back from all speakers */
 "Only This Mac" = "Only This Mac";
 
-/* Shelf: button beside a speaker on the sound page */
+/* Shelf: key of a speaker */
 "Off" = "Off";
 
-/* Shelf: VoiceOver label of a speaker */
-"Turn on %@" = "Turn on %@";
-
-/* Shelf: VoiceOver label of a speaker */
-"Turn off %@" = "Turn off %@";
-
-/* Shelf: note on the sound page */
+/* Shelf: note beside the speakers */
 "Playable can't look for AirPlay speakers right now." = "Playable can’t look for AirPlay speakers right now.";
 
-/* Shelf: note on the sound page */
+/* Shelf: note beside the speakers */
 "There is no AirPlay speaker around." = "There is no AirPlay speaker around.";
 
 /* Shelf: menu in the menu bar */

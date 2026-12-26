@@ -35,22 +35,6 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSString *)labelOfButton:(LWShelfPlayer *)player;
 
 /**
- The line below the name of what is played.
-
- @param player The player.
- @return Why nothing is heard, or else the time for a broadcast and the name of the podcast for an episode.
- */
-+ (NSString *)lineOfPlayer:(LWShelfPlayer *)player;
-
-/**
- How much of the episode is left.
-
- @param player The player.
- @return For example "54 min left", or an empty text for a broadcast and where nobody knows.
- */
-+ (NSString *)restOfPlayer:(LWShelfPlayer *)player;
-
-/**
  What VoiceOver says for the band.
 
  @param player The player with an episode.

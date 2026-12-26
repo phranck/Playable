@@ -30,7 +30,8 @@ Playable for the Mac is a shelf in a single window:
 - An open book lists its episodes, with filters and a jump to every year. Click one to read its description, links and chapters on a second sheet and to play it. It continues where you stopped, also after a restart. A spine shows the newest episode and how many are new, and Today lists what you started and what is new.
 - You can import your subscriptions from another podcast app as an OPML file, at the first start or in the settings of the account, and export all of them there. A podcast in the file is taken for one with live broadcasts only if both have the same feed.
 - The pages Today, My Podcasts, Browse, Search and Settings open in the shelf itself.
-- The player stands at the right end of the shelf and takes its color from the cover. A click on the cover makes it large. The page for the sound beside it holds this Mac, the AirPlay speakers and their volumes.
+- The player is a device with displays and real keys at the right end of the shelf. Click it to make it large, and choose amber, blue or white for its displays. AIRPLAY extends it with this Mac, your speakers and their volumes. CHAPTERS shows the chapters of an episode, and CHAT opens the chat of a live podcast.
+- SEPARATE takes the player out of the shelf into a window of its own. It keeps playing there when you close the shelf, remembers its place and can stay in front of other windows.
 - You can do everything with the keyboard. Hold ⌘ to see every shortcut at the place it belongs to.
 - The menu bar item shows which live podcast plays and which of your podcasts are live. Closing the window does not stop the sound.
 - The interface is available in English and German. A new language appears at once.

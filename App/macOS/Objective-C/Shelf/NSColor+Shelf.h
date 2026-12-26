@@ -72,20 +72,6 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (NSColor *)colorWithShelfValue:(uint32_t)value;
 
-/// How far two opaque colors stand apart, from 1 for the same to 21 for black and white, as WCAG defines it.
-- (double)shelfContrastTo:(NSColor *)other;
-
-/**
- This color, moved towards the lettering of the shelf until it stands out as a surface.
-
- Covers can be as dark as the dark sheet or as light as the light one. Call it whilst drawing, because the
- lettering follows the appearance.
-
- @param ground The opaque color around the surface.
- @return This color itself where it stands out already.
- */
-- (NSColor *)shelfColorStandingOutFrom:(NSColor *)ground;
-
 @end
 
 NS_ASSUME_NONNULL_END

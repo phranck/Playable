@@ -86,6 +86,10 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 
 @end
 
+@interface LWDevice ()
+- (void)tickAt:(CFTimeInterval)time;
+@end
+
 @interface LWPlayerHostTests : XCTestCase
 @property (nonatomic, strong) LWShelfStage *stage;
 @property (nonatomic, strong) LWQuietPlayer *transport;
@@ -96,6 +100,8 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 @property (nonatomic, strong) LWPlayerHost *host;
 @property (nonatomic, readonly) LWQuietPlayerWindow *free;
 @property (nonatomic) NSTimeInterval now;
+/// The address of the chat of every broadcast, at first `nil`.
+@property (nonatomic, copy, nullable) NSString *chat;
 @end
 
 @implementation LWPlayerHostTests
@@ -138,8 +144,13 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 
 - (LWQuietPlayerWindow *)free { return (LWQuietPlayerWindow *)self.host.window; }
 
-- (void)hear {
-    [self.transport setupPlayerWithChannel:LWQuietPodcast(NSUUID.UUID.UUIDString)];
+- (void)hear { [self hear:NSUUID.UUID.UUIDString]; }
+
+/// Plays a broadcast. The same one again would pause.
+- (void)hear:(NSString *)name {
+    let podcast = LWQuietPodcast(name);
+    LWQuietChat(podcast, self.chat);
+    [self.transport setupPlayerWithChannel:podcast];
     [self.transport.lastStream arrive];
     self.now += 2490;
     [self.player carryOut];
@@ -537,6 +548,16 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 
 // MARK: - Load
 
+/// Beats like a display where the only one is asleep and gives no beat. The device decides as usual whether it needs any.
+- (NSTimer *)clockWithoutDisplay {
+    if (!CGDisplayIsAsleep(CGMainDisplayID())) return nil;
+    let timer = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) {
+        if ([self.host.device valueForKey:@"clock"]) [self.host.device tickAt:CACurrentMediaTime()];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+    return timer;
+}
+
 /// Processor seconds this process has used so far, on all threads.
 static double usedSeconds(void) {
     struct rusage usage;
@@ -577,6 +598,7 @@ static double usedInstructions(void) {
         self.now += 4.0 / 43;
         for (NSUInteger i = 0; i < 4 && self.player.watchers; i++) self.player.levels(speech(self.now + i / 43.0));
     }];
+    let clock = [self clockWithoutDisplay];
     let notes = NSMutableString.new;
     for (NSString *state in @[@"small", @"large", @"large, no bars", @"large, covered", @"large, paused", @"episode, large", @"episode, large, no bars", @"episode, large, paused", @"episode, small", @"free, large", @"free, large, covered"]) {
         if ([state isEqual:@"episode, large"]) [self hearEpisode];
@@ -605,9 +627,93 @@ static double usedInstructions(void) {
         XCTAssertLessThan(percent, 3);
     }
     [timer invalidate];
+    [clock invalidate];
     let file = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Shelf/player-load.txt"];
     [NSFileManager.defaultManager createDirectoryAtPath:file.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
     [notes writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+// MARK: - For the eye
+
+/// Lets the bars stand in the middle of a sound.
+- (void)speak {
+    [self.stage wait:0.8];
+    for (NSUInteger i = 0; i < 10 && self.player.watchers; i++) {
+        for (NSUInteger reading = 0; reading < 4; reading++) self.player.levels(speech(2 + (4 * i + reading) / 43.0));
+        [self.stage wait:4.0 / 43];
+    }
+}
+
+- (void)color:(LWPhosphor)color {
+    let name = color == LWPhosphorAmber ? @"Amber" : NSLocalizedString(@"Blue", @"");
+    for (LWControl *control in self.host.device.controls) if ([control.accessibilityLabel isEqual:name]) [control accessibilityPerformPress];
+}
+
+/// `TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWPlayerHostTests/testPictures`
+- (void)testPictures {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+
+    let names = @[@"Küche", @"Büro", @"Wohnzimmer", @"Schlafzimmer", @"Bad", @"Flur", @"Werkstatt", @"Terrasse", @"Gästezimmer", @"Keller", @"Dachboden", @"Garage"];
+    [self open];
+    self.stage.shelf.prefersNoMotion = NO;
+    self.chat = @"https://chat.example.com/room";
+    let library = [LWQuietLibrary new];
+    library.chapters = LWQuietChapters(@[@0, @60, @150, @240, @330, @420, @510, @600, @700, @800]);
+    library.podcast = LWLibraryPodcast.new;
+    library.podcast.name = @"CRE: Technik, Kultur";
+    self.transport.library = library;
+    let clock = [self clockWithoutDisplay];
+    for (NSString *place in @[@"shelf", @"free"]) {
+        let isFree = [place isEqual:@"free"];
+        void (^keep)(NSString *) = ^(NSString *name) {
+            [self speak];
+            [LWShelfStage keepPicture:[LWShelfStage pictureOfWindow:isFree ? self.free : self.stage.window] named:[NSString stringWithFormat:@"device-%@-%@", place, name]];
+        };
+        for (NSString *mode in @[@"broadcast", @"episode"]) {
+            if ([mode isEqual:@"broadcast"]) [self hear:isFree ? @"Freak Show" : @"Logbuch:Netzpolitik"];
+            else [self hearEpisode];
+            if (isFree && !self.host.isReleased) {
+                [self takeOut];
+                // Nobody sees it so far away from every screen.
+                XCTAssertLessThan(NSMaxX(self.free.frame), -4000);
+                self.free.alphaValue = 1;
+            }
+            keep([mode stringByAppendingString:@"-small"]);
+            [self toggleSize];
+            keep([mode stringByAppendingString:@"-large"]);
+            if ([mode isEqual:@"episode"]) {
+                [self.host togglePlayerChapters:nil];
+                keep(@"episode-chapters");
+                [self.host togglePlayerChapters:nil];
+                self.defaults.spectrumStyle = LWSpectrumStyleFromTheMiddle;
+                [self color:LWPhosphorAmber];
+                keep(@"episode-middle-amber");
+                self.defaults.spectrumStyle = LWSpectrumStyleFromTheFloor;
+                [self color:LWPhosphorBlue];
+            }
+            [self.host togglePlayerSpeakers:nil];
+            for (NSNumber *count in @[@1, @4, @12]) {
+                let speakers = [NSMutableArray<LWAirPlayReceiver *> new];
+                for (NSUInteger i = 0; i < count.unsignedIntegerValue; i++) [speakers addObject:LWQuietSpeaker(names[i], names[i])];
+                [self.browser report:speakers];
+                [self settle];
+                if (!self.sound.reachesSpeakers) [self.sound toggleOutput:names[0]];
+                keep([NSString stringWithFormat:@"%@-speakers-%@", mode, count]);
+            }
+            [self.host togglePlayerSpeakers:nil];
+            if ([mode isEqual:@"broadcast"]) {
+                [self.player toggleMute];
+                keep(@"broadcast-muted");
+                [self.player toggleMute];
+                [self.transport.lastStream breakOff];
+                keep(@"broadcast-reconnecting");
+            }
+            [self toggleSize];
+        }
+        [self.host stopPlayer:nil];
+        [self settle];
+    }
+    [clock invalidate];
 }
 
 @end

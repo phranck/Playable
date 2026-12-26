@@ -41,14 +41,6 @@
     return [NSString stringWithFormat:format, player.episode.title ?: player.name ?: @""];
 }
 
-+ (NSString *)lineOfPlayer:(LWShelfPlayer *)player {
-    return [self messageOfPlayer:player] ?: (player.episode ? player.name ?: @"" : [self textOfTime:player.heardTime]);
-}
-
-+ (NSString *)restOfPlayer:(LWShelfPlayer *)player {
-    return player.episode && player.length > 0 ? [LWShelfWords restOfLength:player.length - player.heardTime] : @"";
-}
-
 + (NSString *)progressOfPlayer:(LWShelfPlayer *)player {
     let heard = [LWAppLanguage textOfDuration:player.heardTime], length = [LWAppLanguage textOfDuration:player.length];
     let index = player.chapterIndex;

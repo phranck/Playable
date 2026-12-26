@@ -6,11 +6,6 @@
 #import "NSColor+Shelf.h"
 #import "Macros.h"
 
-/// What WCAG asks of a surface that means something, against what lies around it.
-static const double kSurfaceContrast = 3;
-/// One step on the way of a color towards the lettering.
-static const double kLift = 0.02;
-
 /// A color with one value for each appearance.
 static NSColor *Pair(uint32_t light, uint32_t dark) {
     return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
@@ -64,30 +59,6 @@ static NSColor *Pair(uint32_t light, uint32_t dark) {
                                green:((value >> 8) & 255) / 255.0
                                 blue:(value & 255) / 255.0
                                alpha:1];
-}
-
-/// The brightness as WCAG defines it, from 0 to 1.
-- (double)shelfLuminance {
-    let color = [self colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    double (^linear)(double) = ^(double part) { return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4); };
-    return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722 * linear(color.blueComponent);
-}
-
-- (double)shelfContrastTo:(NSColor *)other {
-    let one = self.shelfLuminance, two = other.shelfLuminance;
-    return (MAX(one, two) + 0.05) / (MIN(one, two) + 0.05);
-}
-
-- (NSColor *)shelfColorStandingOutFrom:(NSColor *)ground {
-    if ([self shelfContrastTo:ground] >= kSurfaceContrast) return self;
-
-    let color = [self colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    let text = [NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    for (double part = kLift; part < 1; part += kLift) {
-        let lifted = [color blendedColorWithFraction:part ofColor:text];
-        if ([lifted shelfContrastTo:ground] >= kSurfaceContrast) return lifted;
-    }
-    return text;
 }
 
 @end

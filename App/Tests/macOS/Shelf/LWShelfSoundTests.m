@@ -1,6 +1,6 @@
 //
 //  LWShelfSoundTests.m
-//  The outputs of the sound page, their volumes and what does not work.
+//  The outputs of the player, their volumes and what does not work.
 //
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
@@ -320,12 +320,6 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualWithAccuracy(self.sound.level, 0.6, 0.001);
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"a")];
     XCTAssertEqualWithAccuracy(self.sound.level, 0.2, 0.001);
-}
-
-/// A color that stands out already is the color of the cover, unchanged.
-- (void)testAClearCoverKeepsItsColor {
-    let red = [NSColor colorWithShelfValue:0xb02a2a];
-    XCTAssertEqualObjects([red shelfColorStandingOutFrom:NSColor.whiteColor], red);
 }
 
 @end
