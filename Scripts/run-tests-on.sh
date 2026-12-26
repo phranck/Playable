@@ -47,7 +47,7 @@ finish() {
     exit "$status"
 }
 trap finish EXIT
-trap 'exit 75' HUP INT TERM
+trap interrupt HUP INT TERM
 
 # A crash can have left a folder.
 stop_job "$folder"
@@ -68,8 +68,8 @@ Scripts/check-xcode.sh
 ready=1
 run_job screen_problem nice -n 10 Scripts/run-tests.sh
 REMOTE
-program="$(declare -f postpone screen_problem require_space run_job stop_job)
-job=''
+program="$(declare -f postpone interrupt screen_problem require_space run_job stop_job)
+job='' ending=''
 $program"
 
 mkdir -p .build
@@ -90,7 +90,7 @@ finish() {
     exit "$status"
 }
 trap finish EXIT
-trap 'exit 75' HUP INT TERM
+trap interrupt HUP INT TERM
 
 status=0
 size=$(($(wc -c < "$archive")))

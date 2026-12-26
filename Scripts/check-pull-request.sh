@@ -42,7 +42,7 @@ finish() {
     exit "$status"
 }
 trap finish EXIT
-trap 'exit 75' HUP INT TERM
+trap interrupt HUP INT TERM
 
 refuse() {
     echo "$1" >&2
