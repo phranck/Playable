@@ -793,6 +793,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
         @weakify(self, spine);
         spine.spine.action = ^{ @strongify(self); [self toggleBook:identifier]; };
+        spine.spine.accessibilityCustomActions = [self actionsOfBook:identifier];
         spine.spine.hold = ^(NSEvent *press) { @strongify(self); [self liftBook:identifier press:press]; };
         spine.listen.action = ^{
             @strongify(self, spine);
@@ -880,7 +881,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     }
     self.order = [self.state.books valueForKey:@"identifier"];
     _row.frame = self.bounds;
-    [_row arrangeSpines:spines upright:upright sides:[self.sorting sidesOfBooks:self.order] room:self.arrangement.shelf books:self.arrangement.books showing:open animated:isAnimated];
+    [_row arrangeSpines:spines upright:upright sides:[self.sorting sidesOfBooks:self.state.books] room:self.arrangement.shelf books:self.arrangement.books showing:open animated:isAnimated];
     for (LWBookSpineView *spine in spines) {
         if (!isAnimated) [spine stretch];
         [spine settle];
@@ -965,8 +966,23 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (!isRearranged && !_isRearranged) return;
 
     _isRearranged = isRearranged;
-    if (isRearranged) [self.sorting arrangeLeft:groups.firstObject right:groups.lastObject moved:identifier];
-    else [self.sorting revert];
+    if (isRearranged) [self arrangeGroups:groups moved:identifier];
+    else {
+        [self.sorting revert];
+        [self.state sortBooks];
+        [self glideBooks];
+    }
+}
+
+/// Shows both groups in another order, which nobody keeps yet.
+- (void)arrangeGroups:(NSArray<NSArray<NSString *> *> *)groups moved:(NSString *)identifier {
+    let books = [NSMutableArray<NSArray<NSString *> *> new];
+    for (NSArray<NSString *> *group in groups) {
+        let ids = [NSMutableArray<NSString *> new];
+        for (NSString *book in group) [ids addObject:self.books[book].podcast.bookID];
+        [books addObject:ids];
+    }
+    [self.sorting arrangeLeft:books.firstObject right:books.lastObject moved:self.books[identifier].podcast.bookID];
     [self.state sortBooks];
     [self glideBooks];
 }
@@ -1045,6 +1061,58 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [book giveBack];
         [self.landing removeObject:book];
     }
+}
+
+// MARK: - Arranging without a hand
+
+- (NSString *)focusedBook {
+    let index = self.focusedSpineIndex;
+    let view = index == NSNotFound ? nil : self.spineViews[index];
+    return [view isKindOfClass:LWBookSpineView.class] ? ((LWBookSpineView *)view).podcast.identifier : nil;
+}
+
+/// Every place of a book that can be moved right now, or `nil`.
+- (LWShelfPlaces *)placesOfBook:(NSString *)identifier {
+    let isThere = identifier && !self.carried && !self.outside[identifier] && !self.state.suggestions && [_row.row.books containsObject:identifier];
+    return isThere ? [[LWShelfPlaces alloc] initWithRow:_row.row book:identifier] : nil;
+}
+
+- (BOOL)canMoveBook:(NSString *)identifier by:(NSInteger)step {
+    let places = [self placesOfBook:identifier];
+    return places && [places placeBeside:step] != NSNotFound;
+}
+
+- (BOOL)moveBook:(NSString *)identifier by:(NSInteger)step {
+    if (![self canMoveBook:identifier by:step]) return NO;
+
+    LWShelfNoteAction(self);
+    let places = [self placesOfBook:identifier];
+    let groups = [places groupsAtPlace:[places placeBeside:step]];
+    _row.remembersSides = NO;
+    [self arrangeGroups:groups moved:identifier];
+    [self.sorting commit];
+    [_row showBook:identifier animated:!self.prefersNoMotion];
+
+    let isLeft = [groups.firstObject containsObject:identifier];
+    let group = isLeft ? groups.firstObject : groups.lastObject;
+    let index = [group indexOfObject:identifier];
+    let first = isLeft ? NSLocalizedString(@"First book of the left group", @"VoiceOver, after a book was moved")
+                       : NSLocalizedString(@"First book of the right group", @"VoiceOver, after a book was moved");
+    let behind = isLeft ? NSLocalizedString(@"Behind %@, left group", @"VoiceOver, after a book was moved, name of the podcast before it")
+                        : NSLocalizedString(@"Behind %@, right group", @"VoiceOver, after a book was moved, name of the podcast before it");
+    LWShelfAnnounce(index == 0 ? first : [NSString stringWithFormat:behind, self.books[group[index - 1]].podcast.name], self);
+    return YES;
+}
+
+/// What VoiceOver offers for a book besides opening it.
+- (NSArray<NSAccessibilityCustomAction *> *)actionsOfBook:(NSString *)identifier {
+    @weakify(self);
+    return @[
+        [[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Move Book to the Left", @"Main Menu Item Title and VoiceOver")
+                                                  handler:^{ @strongify(self); return [self moveBook:identifier by:-1]; }],
+        [[NSAccessibilityCustomAction alloc] initWithName:NSLocalizedString(@"Move Book to the Right", @"Main Menu Item Title and VoiceOver")
+                                                  handler:^{ @strongify(self); return [self moveBook:identifier by:1]; }]
+    ];
 }
 
 // MARK: - Books outside

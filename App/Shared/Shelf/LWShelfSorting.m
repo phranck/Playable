@@ -60,25 +60,25 @@ static NSComparisonResult CompareNames(LWShelfPodcast *a, LWShelfPodcast *b) {
     let colors = [NSMutableDictionary<NSString *, NSNumber *> new];
     let places = [NSMutableDictionary<NSString *, NSNumber *> new];
     if (self.kind == LWShelfOrderKindColor && self.colorOfBook) {
-        for (LWShelfPodcast *podcast in podcasts) colors[podcast.identifier] = @(self.colorOfBook(podcast));
+        for (LWShelfPodcast *podcast in podcasts) colors[podcast.bookID] = @(self.colorOfBook(podcast));
     }
     if (self.kind == LWShelfOrderKindOwn) {
         for (NSString *book in [self.ownOrder[kLeft] arrayByAddingObjectsFromArray:self.ownOrder[kRight]]) places[book] = @(places.count);
     }
     return [podcasts sortedArrayUsingComparator:^NSComparisonResult(LWShelfPodcast *a, LWShelfPodcast *b) {
-        let place = [places[a.identifier] ?: @(NSIntegerMax) compare:places[b.identifier] ?: @(NSIntegerMax)];
-        let color = LWCoverColorsCompare(colors[a.identifier].unsignedIntValue, colors[b.identifier].unsignedIntValue);
+        let place = [places[a.bookID] ?: @(NSIntegerMax) compare:places[b.bookID] ?: @(NSIntegerMax)];
+        let color = LWCoverColorsCompare(colors[a.bookID].unsignedIntValue, colors[b.bookID].unsignedIntValue);
         return place ?: color ?: CompareNames(a, b);
     }];
 }
 
-- (NSDictionary<NSString *, NSNumber *> *)sidesOfBooks:(NSArray<NSString *> *)books {
+- (NSDictionary<NSString *, NSNumber *> *)sidesOfBooks:(NSArray<LWShelfPodcast *> *)podcasts {
     if (self.kind != LWShelfOrderKindOwn) return nil;
 
     let sides = [NSMutableDictionary<NSString *, NSNumber *> new];
-    for (NSString *book in books) {
-        let isLeft = !self.ownOrder[kRight].count || [self.ownOrder[kLeft] containsObject:book];
-        sides[book] = @(isLeft ? LWShelfSideLeft : LWShelfSideRight);
+    for (LWShelfPodcast *podcast in podcasts) {
+        let isLeft = !self.ownOrder[kRight].count || [self.ownOrder[kLeft] containsObject:podcast.bookID];
+        sides[podcast.identifier] = @(isLeft ? LWShelfSideLeft : LWShelfSideRight);
     }
     return sides;
 }

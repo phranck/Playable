@@ -23,6 +23,9 @@ typedef NS_ENUM(NSInteger, LWShortcutCommand) {
     /// Moves the focus to the spine beside.
     LWShortcutCommandFocusPrevious,
     LWShortcutCommandFocusNext,
+    /// Moves the focused book one place further.
+    LWShortcutCommandMoveBookLeft,
+    LWShortcutCommandMoveBookRight,
     /// Opens the section beside the open one.
     LWShortcutCommandPreviousSection,
     LWShortcutCommandNextSection,

@@ -44,7 +44,7 @@ static NSArray<NSString *> *Letters(NSString *letters) {
 /// The letters from left to right, with a bar between the groups of the own order.
 static NSString *Shown(LWShelfSorting *sorting, NSString *letters) {
     let books = (NSArray<NSString *> *)[[sorting sort:Podcasts(letters)] valueForKey:@"identifier"];
-    let sides = [sorting sidesOfBooks:books];
+    let sides = [sorting sidesOfBooks:Podcasts(letters)];
     let shown = NSMutableString.new;
     var last = LWShelfSideLeft;
     for (NSString *book in books) {
@@ -63,7 +63,7 @@ static NSString *Shown(LWShelfSorting *sorting, NSString *letters) {
 - (void)testTheAlphabetIsTheFirstOrder {
     XCTAssertEqual(self.sorting.kind, LWShelfOrderKindAlphabet);
     XCTAssertEqualObjects(Shown(self.sorting, @"cab"), @"abc");
-    XCTAssertNil([self.sorting sidesOfBooks:@[@"a"]], @"The row divides the books");
+    XCTAssertNil([self.sorting sidesOfBooks:Podcasts(@"a")], @"The row divides the books");
 }
 
 - (void)testColorsStandLikeARainbowWithTheGraysBehind {
@@ -113,6 +113,16 @@ static NSString *Shown(LWShelfSorting *sorting, NSString *letters) {
     [self.sorting commit];
     XCTAssertEqualObjects(Shown(self.sorting, @"bcd"), @"dc|b");
     XCTAssertEqualObjects(Shown(self.sorting, @"bcdxy"), @"dxc|yb");
+}
+
+/// The server gives a podcast another ID than its feed does, and is not there at every start.
+- (void)testAPodcastKeepsItsPlaceOnceTheServerKnowsIt {
+    [self arrange:@"cb" right:@"a" moved:@"c"];
+    let live = [[LWShelfPodcast alloc] initWithIdentifier:@"channel" name:@"Z"];
+    live.bookID = @"c";
+    let podcasts = [Podcasts(@"ab") arrayByAddingObject:live];
+    XCTAssertEqualObjects([[self.sorting sort:podcasts] valueForKey:@"identifier"], (@[@"channel", @"b", @"a"]));
+    XCTAssertEqualObjects([self.sorting sidesOfBooks:podcasts], (@{@"channel": @(LWShelfSideLeft), @"b": @(LWShelfSideLeft), @"a": @(LWShelfSideRight)}));
 }
 
 - (void)testAPodcastOutsideTheShelfKeepsItsPlaceWhilstOthersMove {

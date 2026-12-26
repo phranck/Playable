@@ -466,6 +466,24 @@
 /* Shelf: entry in the menu Podcasts */
 "One Spine to the Right" = "Ein Rücken nach rechts";
 
+/* Shelf: entry in the menu Podcasts and action of VoiceOver on a book */
+"Move Book to the Left" = "Buch nach links stellen";
+
+/* Shelf: entry in the menu Podcasts and action of VoiceOver on a book */
+"Move Book to the Right" = "Buch nach rechts stellen";
+
+/* Shelf: VoiceOver, after a book was moved */
+"First book of the left group" = "Erstes Buch der linken Gruppe";
+
+/* Shelf: VoiceOver, after a book was moved */
+"First book of the right group" = "Erstes Buch der rechten Gruppe";
+
+/* Shelf: VoiceOver, after a book was moved, with the podcast before it */
+"Behind %@, left group" = "Hinter %@, linke Gruppe";
+
+/* Shelf: VoiceOver, after a book was moved, with the podcast before it */
+"Behind %@, right group" = "Hinter %@, rechte Gruppe";
+
 /* Shelf: the space bar on the badge of a shortcut */
 "Space" = "Leertaste";
 

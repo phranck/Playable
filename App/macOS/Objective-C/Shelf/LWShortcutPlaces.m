@@ -90,6 +90,8 @@ static const CGFloat kBelowCover = 6;
         // These move something that has no place of its own.
         case LWShortcutCommandFocusPrevious:
         case LWShortcutCommandFocusNext:
+        case LWShortcutCommandMoveBookLeft:
+        case LWShortcutCommandMoveBookRight:
         case LWShortcutCommandPreviousSection:
         case LWShortcutCommandNextSection: break;
     }

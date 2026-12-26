@@ -168,6 +168,21 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  */
 @property (nonatomic, readonly, nullable) NSView *topmostLevel;
 
+/// The book in the row that holds the focus, by the permanent ID of its podcast, or `nil`.
+@property (nonatomic, copy, readonly, nullable) NSString *focusedBook;
+
+/// Whether a book has another place at this side. A `step` of `-1` is the left, `1` the right.
+- (BOOL)canMoveBook:(nullable NSString *)identifier by:(NSInteger)step;
+
+/**
+ Moves a book one place further, tells VoiceOver where it stands and keeps the order as the own one.
+
+ @param identifier The permanent ID of the podcast.
+ @param step       `-1` for the left, `1` for the right. The first place of the other group comes after the last one of a group.
+ @return `NO` at the end of the row, and for a book that is out.
+ */
+- (BOOL)moveBook:(NSString *)identifier by:(NSInteger)step;
+
 /// Closes exactly one level of whatever is topmost, and tells whether there was one.
 - (BOOL)goBack;
 

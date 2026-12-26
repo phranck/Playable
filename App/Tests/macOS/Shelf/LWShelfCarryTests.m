@@ -159,7 +159,7 @@
     let last = [self bookAt:self.order.count - 1];
     [self letGoAt:[self carryFrom:[self lift:spine] by:CGRectGetMidX(last.place) - CGRectGetMidX(spine.place)]];
     XCTAssertEqualObjects(self.order.lastObject, book);
-    XCTAssertEqualObjects([self.stage.shelf.sorting sidesOfBooks:self.order][book], @(LWShelfSideRight));
+    XCTAssertEqualObjects([self.stage.shelf.sorting sidesOfBooks:self.stage.shelf.state.books][book], @(LWShelfSideRight));
 }
 
 - (void)testTheLastBookOfAGroupLeansAfterwards {
@@ -240,6 +240,68 @@
     XCTAssertTrue([self.stage waitFor:^{ return (BOOL)(row.scroll == row.overflow); }]);
     [self letGoAt:point];
     XCTAssertGreaterThanOrEqual([self.order indexOfObject:book], self.order.count - 2);
+}
+
+// MARK: - Keyboard and VoiceOver
+
+static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key length:1]; }
+
+- (void)pressArrow:(unichar)key { [self press:Arrow(key) modifiers:NSEventModifierFlagOption | NSEventModifierFlagCommand]; }
+
+- (void)testKeysMoveTheFocusedBook {
+    let spine = [self bookAt:3];
+    let book = spine.podcast.identifier;
+    let order = self.order;
+    [self pressArrow:NSRightArrowFunctionKey];
+    XCTAssertEqualObjects(self.order, order, @"Without a focused book nothing moves");
+
+    [self.stage.window makeFirstResponder:spine.spine];
+    let wanted = [self orderWith:book at:4];
+    let seen = LWShelfSeenX(spine.layer);
+    [self pressArrow:NSRightArrowFunctionKey];
+    XCTAssertEqualObjects(self.order, wanted);
+    XCTAssertEqual(self.stage.window.firstResponder, spine.spine);
+    XCTAssertEqualWithAccuracy(LWShelfSeenX(spine.layer), seen, 15, @"It glides");
+    XCTAssertEqualObjects([[LWShelfSorting alloc] initWithDefaults:self.defaults].ownOrder[@"left"], self.stage.shelf.sorting.ownOrder[@"left"]);
+    XCTAssertTrue([self.stage.shelf.sorting.ownOrder[@"left"] containsObject:book]);
+
+    [self.stage wait:0.8];
+    [self pressArrow:NSLeftArrowFunctionKey];
+    XCTAssertEqualObjects(self.order, order);
+}
+
+- (void)testKeysMoveABookThroughBothGroupsUpToTheEnd {
+    self.stage.shelf.prefersNoMotion = YES;
+    let spine = [self bookAt:0];
+    [self.stage.window makeFirstResponder:spine.spine];
+    let sides = [NSMutableOrderedSet<NSNumber *> new];
+    for (NSUInteger press = 0; press < self.order.count + 5; press++) {
+        [self pressArrow:NSRightArrowFunctionKey];
+        [self.stage waitFor:^{ return (BOOL)!self.stage.shelf.isGliding; }];
+        [self.stage wait:0.1];
+        [sides addObject:[self.stage.shelf.sorting sidesOfBooks:self.stage.shelf.state.books][spine.podcast.identifier]];
+    }
+    XCTAssertEqualObjects(self.order.lastObject, spine.podcast.identifier);
+    XCTAssertEqualObjects(sides.array, (@[@(LWShelfSideLeft), @(LWShelfSideRight)]));
+    XCTAssertFalse([self.stage.shelf canMoveBook:spine.podcast.identifier by:1]);
+}
+
+- (void)testVoiceOverMovesABookAndTellsWhereItStands {
+    let spine = [self bookAt:3];
+    let before = [self bookAt:1].podcast.name, first = NSLocalizedString(@"First book of the left group", nil);
+    let actions = spine.spine.accessibilityCustomActions;
+    XCTAssertEqualObjects([actions valueForKey:@"name"], (@[NSLocalizedString(@"Move Book to the Left", nil), NSLocalizedString(@"Move Book to the Right", nil)]));
+    XCTAssertTrue(actions.firstObject.handler());
+    XCTAssertEqualObjects(self.stage.announcements.lastObject, ([NSString stringWithFormat:NSLocalizedString(@"Behind %@, left group", nil), before]));
+    for (NSUInteger step = 0; step < 2; step++) {
+        [self.stage wait:0.8];
+        XCTAssertTrue(actions.firstObject.handler());
+    }
+    XCTAssertEqualObjects(self.stage.announcements.lastObject, first);
+    [self.stage wait:0.8];
+    XCTAssertFalse(actions.firstObject.handler(), @"There is no place left of the first one");
+    let german = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:@"de" ofType:@"lproj"]];
+    XCTAssertEqualObjects([german localizedStringForKey:@"Behind %@, left group" value:nil table:nil], @"Hinter %@, linke Gruppe");
 }
 
 // MARK: - Motion
