@@ -26,6 +26,10 @@
 #import "NSUserDefaults+Playable.h"
 #import "NSUserDefaults+Playback.h"
 #import "NSView+WindowDrag.h"
+#import "LWPlayerAnalyzer.h"
+#import "LWPlayerKey.h"
+#import "LWSpectrumView.h"
+#import <libproc.h>
 #import <sys/resource.h>
 
 static NSString *const kSuite = @"LWShelfPlayerViewTests";
@@ -260,7 +264,7 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self press:self.view.large.soundButton];
     XCTAssertEqual(self.width, 540);
     XCTAssertTrue(self.view.large.cover.isHidden);
-    XCTAssertLessThan(NSMaxY(self.view.soundPage.frame), NSMinY(self.view.large.button.frame));
+    XCTAssertLessThan(NSMaxY(self.view.soundPage.frame), self.view.large.controlsTop + 24);
     [self.stage.window setContentSize:NSMakeSize(1480, 900)];
     [self settle];
     XCTAssertEqual(self.width, 1060, @"A wider window gives the cover its place back");
@@ -485,21 +489,24 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     let large = self.view.large;
     XCTAssertTrue(self.view.barsMove);
     XCTAssertTrue(large.showsBars);
-    let narrow = NSWidth(large.status.frame);
+    XCTAssertFalse(large.analyzer.isHidden);
+    let controls = large.controlsTop;
+    let gap = NSMinY(large.band.frame) - NSMaxY(large.status.frame);
 
     [self turnTheBars];
     XCTAssertFalse(self.view.barsMove);
     XCTAssertEqual(self.player.watchers, 0, @"Nothing is measured");
     XCTAssertFalse(large.showsBars);
-    [large layoutSubtreeIfNeeded];
-    XCTAssertGreaterThan(NSWidth(large.status.frame), narrow, @"The name takes their place");
-    XCTAssertEqualWithAccuracy(NSMaxX(large.status.frame), 520 - 34 + 2, 0.5);
+    XCTAssertTrue(large.analyzer.isHidden);
+    XCTAssertEqual(large.controlsTop, controls);
+    XCTAssertLessThanOrEqual(NSMinY(large.band.frame) - NSMaxY(large.status.frame), gap - NSHeight(large.analyzer.frame), @"They leave no gap");
 
     [self turnTheBars];
     XCTAssertTrue(self.view.barsMove);
     XCTAssertTrue(large.showsBars);
-    [large layoutSubtreeIfNeeded];
-    XCTAssertEqual(NSWidth(large.status.frame), narrow);
+    XCTAssertFalse(large.analyzer.isHidden);
+    XCTAssertEqual(large.controlsTop, controls);
+    XCTAssertEqual(NSMinY(large.band.frame) - NSMaxY(large.status.frame), gap);
 }
 
 - (void)testTheBarsStayOffFromTheStart {
@@ -546,7 +553,134 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertTrue(self.view.clockRuns);
 }
 
-// MARK: - Keys and commands
+// MARK: - The analyzer
+
+/// Opens the large player of a broadcast or an episode with moving bars.
+- (void)openLargeWithSize:(CGSize)size episode:(BOOL)isEpisode {
+    [self openWithSize:size dark:NO];
+    self.stage.shelf.prefersNoMotion = NO;
+    if (isEpisode) [self hearEpisode];
+    else [self hear];
+    [self.view togglePlayerSize:nil];
+    [self.stage wait:0.9];
+}
+
+- (void)testTheAnalyzerStandsOnTheBandAndEverythingFits {
+    for (NSNumber *isEpisode in @[@NO, @YES]) for (NSValue *size in @[@(NSMakeSize(1080, 680)), @(NSMakeSize(1480, 900))]) {
+        [self openLargeWithSize:size.sizeValue episode:isEpisode.boolValue];
+        let large = self.view.large;
+        let frame = large.analyzer.frame;
+        XCTAssertEqual(NSMinX(frame), 34);
+        XCTAssertEqual(NSWidth(frame), 452);
+        XCTAssertEqual(NSMaxY(frame), NSMidY(large.band.frame) - LWPlayerBandThickness / 2 - 4);
+        XCTAssertGreaterThan(NSMinY(frame), NSMaxY(large.status.frame));
+        XCTAssertGreaterThanOrEqual(large.controlsTop, CGRectGetMaxY(large.coverPlace));
+        XCTAssertLessThanOrEqual(NSMaxY(large.stopButton.frame), size.sizeValue.height - 34);
+        XCTAssertGreaterThanOrEqual(NSWidth(large.coverPlace), 260);
+        XCTAssertEqualObjects(large.analyzer.ink, large.ink);
+        XCTAssertEqual(NSWidth([[self.view valueForKey:@"_cover"] frame]), NSWidth(large.coverPlace));
+    }
+}
+
+/// All buttons look the same and stand side by side below the band.
+- (void)testAllButtonsStandInOneRow {
+    for (NSNumber *isEpisode in @[@NO, @YES]) {
+        [self openLargeWithSize:CGSizeMake(1080, 680) episode:isEpisode.boolValue];
+        let large = self.view.large;
+        let keys = isEpisode.boolValue ? @[large.backButton, large.button, large.aheadButton, large.stopButton, large.chaptersButton, large.soundButton]
+                                       : @[large.button, large.stopButton, large.soundButton];
+        var left = 34.0;
+        for (LWPillButton *key in keys) {
+            XCTAssertFalse(key.isHidden);
+            XCTAssertTrue([key isKindOfClass:LWPlayerKey.class]);
+            XCTAssertEqual(key.title.length, 0U);
+            XCTAssertNotNil(key.icon);
+            XCTAssertGreaterThan(key.accessibilityLabel.length, 0U);
+            XCTAssertEqualObjects(key.toolTip, key.accessibilityLabel);
+            XCTAssertEqualObjects(key.fillColor, large.stopButton.fillColor);
+            XCTAssertEqualObjects(key.letteringColor, large.ink);
+            XCTAssertEqualWithAccuracy(NSMinX(key.frame), left, 0.01);
+            XCTAssertEqual(NSMinY(key.frame), NSMinY(large.stopButton.frame));
+            XCTAssertEqualWithAccuracy(NSWidth(key.frame), NSWidth(large.stopButton.frame), 0.01);
+            left = NSMaxX(key.frame) + 6;
+        }
+        XCTAssertEqualWithAccuracy(left - 6, 34 + 452, 0.01);
+        XCTAssertGreaterThan(NSMinY(large.button.frame), NSMaxY(large.leftNote.frame));
+    }
+}
+
+/// Another app in front changes nothing as long as the window is seen.
+- (void)testTheBarsMoveBehindAnotherApp {
+    [self openLargeWithSize:CGSizeMake(1480, 900) episode:NO];
+    self.stage.isInBackground = YES;
+    XCTAssertFalse(self.stage.isWatched);
+    XCTAssertTrue(self.view.barsMove);
+    self.stage.watched = NO;
+    XCTAssertFalse(self.view.barsMove);
+}
+
+- (void)testTheCoverGrowsAtOnceWhereTheBarsGo {
+    [self openLargeWithSize:CGSizeMake(1080, 680) episode:NO];
+    CALayer *cover = [self.view valueForKey:@"_cover"];
+    let before = NSWidth(cover.frame);
+    self.defaults.showsSpectrumAnalyzer = NO;
+    XCTAssertGreaterThan(NSWidth(cover.frame), before);
+    XCTAssertEqual(NSWidth(cover.frame), NSWidth(self.view.large.coverPlace));
+    self.defaults.showsSpectrumAnalyzer = YES;
+    XCTAssertEqual(NSWidth(cover.frame), before);
+}
+
+- (void)testBroadcastsAndEpisodesMoveTheAnalyzerUntilTheyPause {
+    for (NSNumber *isEpisode in @[@NO, @YES]) {
+        [self openLargeWithSize:CGSizeMake(1480, 900) episode:isEpisode.boolValue];
+        let analyzer = self.view.large.analyzer;
+        XCTAssertEqual(self.player.watchers, 1);
+        self.player.levels(@[@0.5, @0.5, @0.5]);
+        XCTAssertEqualObjects(analyzer.row.bands, (@[@0.5, @0.5, @0.5]));
+        [self.player toggleSound];
+        [self settle];
+        XCTAssertEqual(self.player.watchers, 0);
+        XCTAssertFalse(analyzer.isHidden, @"It rests where it is");
+        XCTAssertEqualObjects([NSSet setWithArray:analyzer.row.bands], [NSSet setWithObject:@0]);
+    }
+}
+
+- (NSPoint)middleOfAnalyzer {
+    let analyzer = self.view.large.analyzer;
+    return [analyzer convertPoint:NSMakePoint(NSMidX(analyzer.bounds), NSMidY(analyzer.bounds)) toView:nil];
+}
+
+- (void)testAClickOnTheAnalyzerChangesItsStyleAndADragMovesTheWindow {
+    [self openLargeWithSize:CGSizeMake(1480, 900) episode:NO];
+    let analyzer = self.view.large.analyzer;
+    [self.stage clickAt:self.middleOfAnalyzer];
+    XCTAssertEqual(self.defaults.spectrumStyle, LWSpectrumStyleFromTheMiddle);
+    XCTAssertEqual(analyzer.style, LWSpectrumStyleFromTheMiddle);
+
+    [self.stage dragFrom:self.middleOfAnalyzer];
+    XCTAssertEqual(self.stage.drags.count, 1U);
+    XCTAssertEqual(analyzer.style, LWSpectrumStyleFromTheMiddle);
+
+    [self.stage clickAt:self.middleOfAnalyzer];
+    XCTAssertEqual(analyzer.style, LWSpectrumStyleFromTheFloor);
+}
+
+- (void)testTheKeyboardAndVoiceOverChangeTheStyleOfTheAnalyzer {
+    [self openLargeWithSize:CGSizeMake(1480, 900) episode:YES];
+    let analyzer = self.view.large.analyzer;
+    XCTAssertTrue([self.stage.window makeFirstResponder:analyzer]);
+    [self.stage press:@" " modifiers:0];
+    XCTAssertEqual(analyzer.style, LWSpectrumStyleFromTheMiddle);
+    XCTAssertTrue([analyzer accessibilityPerformPress]);
+    XCTAssertEqual(analyzer.style, LWSpectrumStyleFromTheFloor);
+}
+
+- (void)testTheAnalyzerBeginsInTheStyleOfLastTime {
+    [self open];
+    self.defaults.spectrumStyle = LWSpectrumStyleFromTheMiddle;
+    let view = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:self.player sound:self.sound defaults:self.defaults];
+    XCTAssertEqual(view.large.analyzer.style, LWSpectrumStyleFromTheMiddle);
+}
 
 // MARK: - Episodes
 
@@ -661,12 +795,11 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     XCTAssertEqual(self.width, 520);
 }
 
-- (void)testAnEpisodeHasItsStepsWhereTheBarsWouldBe {
+- (void)testAnEpisodeHasItsStepsBesideItsTitle {
     [self open];
     [self hearEpisode];
     [self.view togglePlayerSize:nil];
     [self settle];
-    XCTAssertFalse(self.view.large.needsLevels);
     [self press:self.view.large.aheadButton];
     XCTAssertEqual(self.player.heardTime, 280);
     [self press:self.view.large.backButton];
@@ -711,29 +844,53 @@ static double usedSeconds(void) {
     return usage.ru_utime.tv_sec + usage.ru_stime.tv_sec + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
 }
 
-/// Levels arrive 43 times a second, as from a stream of 44100 samples analyzed 1024 at a time.
+/// Something like speech: loud below, quiet above and never still. 64 bands, as from the stream.
+static NSArray<NSNumber *> *speech(double time) {
+    let bands = [NSMutableArray<NSNumber *> new];
+    for (NSUInteger i = 0; i < 64; i++) {
+        let shape = 0.85 - 0.009 * i + 0.12 * sin(i * 0.55 + time * 3);
+        [bands addObject:@(MAX(0, MIN(1, shape * (0.7 + 0.3 * sin(time * 9 + i * 0.2)) + 0.14 * (drand48() - 0.5))))];
+    }
+    return bands;
+}
+
+/// 43 readings a second arrive four at a time, as from a stream of 44,100 samples analyzed 1,024 at a time.
+/// Instructions carried out so far, in millions. Unlike time, they hardly depend on the core or on other programs.
+static double usedInstructions(void) {
+    struct rusage_info_v4 usage = {0};
+    proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&usage);
+    return usage.ri_instructions / 1e6;
+}
+
 - (void)testAPlayingPlayerNeedsNextToNothing {
     XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_MEASURES"], @"Only on request");
 
     [self open];
     self.stage.shelf.prefersNoMotion = NO;
     [self hear];
-    let timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 43 repeats:YES block:^(NSTimer *timer) {
-        self.now += 1.0 / 43;
-        if (self.player.watchers) self.player.levels(@[@(drand48()), @(drand48()), @(drand48()), @(drand48()), @(drand48())]);
+    let timer = [NSTimer scheduledTimerWithTimeInterval:4.0 / 43 repeats:YES block:^(NSTimer *timer) {
+        self.now += 4.0 / 43;
+        for (NSUInteger i = 0; i < 4 && self.player.watchers; i++) self.player.levels(speech(self.now + i / 43.0));
     }];
     let notes = NSMutableString.new;
-    for (NSString *state in @[@"small", @"large", @"large, covered", @"episode, large", @"episode, small"]) {
+    for (NSString *state in @[@"small", @"large", @"large, no bars", @"large, covered", @"large, paused", @"episode, large", @"episode, large, no bars", @"episode, large, paused", @"episode, small"]) {
         if ([state isEqual:@"episode, large"]) [self hearEpisode];
         if ([state isEqual:@"episode, small"]) [self.view togglePlayerSize:nil];
         if ([state isEqual:@"large"]) [self.view togglePlayerSize:nil];
         self.stage.watched = ![state hasSuffix:@"covered"];
+        self.defaults.showsSpectrumAnalyzer = ![state hasSuffix:@"no bars"];
+        if ([state hasSuffix:@"paused"]) [self.player toggleSound];
         [self.stage wait:2];
-        let used = usedSeconds();
-        let start = CACurrentMediaTime();
-        [self.stage wait:20];
-        let percent = 100 * (usedSeconds() - used) / (CACurrentMediaTime() - start);
-        [notes appendFormat:@"player %@: %.2f %%\n", state, percent];
+        // Processor time, and the best of several runs: other programs only ever make a run look worse.
+        var percent = DBL_MAX, instructions = DBL_MAX;
+        for (NSUInteger run = 0; run < 4; run++) {
+            let used = usedSeconds(), done = usedInstructions();
+            let start = CACurrentMediaTime();
+            [self.stage wait:6];
+            percent = MIN(percent, 100 * (usedSeconds() - used) / (CACurrentMediaTime() - start));
+            instructions = MIN(instructions, (usedInstructions() - done) / (CACurrentMediaTime() - start));
+        }
+        [notes appendFormat:@"player %@: %.2f %%, %.0f million instructions a second\n", state, percent, instructions];
         XCTAssertLessThan(percent, 3);
     }
     [timer invalidate];
@@ -743,6 +900,19 @@ static double usedSeconds(void) {
 }
 
 // MARK: - For the eye
+
+/// Keeps the large player from the floor and from the middle, each in the middle of a sound.
+- (void)keepBothStylesAs:(NSString *)name end:(NSString *)end {
+    for (NSString *style in @[@"", @"-middle"]) {
+        [self.stage wait:0.8];
+        for (NSUInteger i = 0; i < 10; i++) {
+            for (NSUInteger reading = 0; reading < 4; reading++) self.player.levels(speech(2 + (4 * i + reading) / 43.0));
+            [self.stage wait:4.0 / 43];
+        }
+        [self.stage keep:[NSString stringWithFormat:@"player-%@%@-%@", name, style, end]];
+        [self.view.large.analyzer accessibilityPerformPress];
+    }
+}
 
 - (void)testPictures {
     XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
@@ -763,8 +933,7 @@ static double usedSeconds(void) {
             [self.stage keep:[NSString stringWithFormat:@"player-motion%lu-%@", i, end]];
         }
         [self.stage wait:0.8];
-        self.player.levels(@[@0.3, @0.8, @0.6, @0.9, @0.5]);
-        keep(@"large");
+        [self keepBothStylesAs:@"large" end:end];
         self.defaults.showsSpectrumAnalyzer = NO;
         keep(@"nobars-large");
         self.defaults.showsSpectrumAnalyzer = YES;
@@ -814,7 +983,7 @@ static double usedSeconds(void) {
         keep(@"episode-small");
         [self.view togglePlayerSize:nil];
         [self.stage wait:0.8];
-        keep(@"episode-large");
+        [self keepBothStylesAs:@"episode-large" end:end];
         [self.view togglePlayerChaptersPage:nil];
         [self.stage wait:0.8];
         keep(@"chapters");

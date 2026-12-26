@@ -44,9 +44,10 @@ static const double kSpectrumHighestFrequency = 16000.0;
 /// `AVAudioNode` accepts tap requests from 100 to 400 ms. FFT windows are independent.
 static const NSTimeInterval kMinimumTapDuration = 0.1;
 
-// How far a band falls back per reading when nothing is holding it up, as a share of what it had. A
-// bar that follows the sound exactly flickers; this is what makes it drop rather than blink out.
-static const float kSpectrumDecay = 0.6;
+// What a band keeps of its height after a tenth of a second when nothing is holding it up. A bar that
+// follows the sound exactly flickers; this is what makes it drop rather than blink out. It counts by
+// time, because the number of readings in a second depends on the sample rate.
+static const double kSpectrumDecay = 0.6, kSpectrumDecayTime = 0.1;
 
 // Speech spreads its energy across several bands. Give quieter consonants room on
 // the display and keep headroom above typical voiced peaks. This never scales PCM.
@@ -112,6 +113,9 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     // Which bins each bar reads, as kSpectrumBandCount + 1 edges. Worked out once the sample rate is
     // known, because every one of them depends on it.
     NSUInteger _bandEdges[kSpectrumBandCount + 1];
+
+    /// What a band keeps from one reading to the next.
+    float _bandDecay;
     /// Only the render callback accumulates samples. A partial window spans consecutive buffers.
     float _spectrumSamples[kSpectrumWindowSize];
     /// Starts at zero and resets after each transform or a break in analysis.
@@ -809,6 +813,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         self.fftSetup = vDSP_create_fftsetup((vDSP_Length)log2(kSpectrumWindowSize), kFFTRadix2);
     }
     [self prepareBandEdgesForSampleRate:sampleRate];
+    _bandDecay = (float)pow(kSpectrumDecay, kSpectrumWindowSize / sampleRate / kSpectrumDecayTime);
 }
 
 // The bars widen towards the top, because hearing does: the octave from 40 to 80 hertz is as much of a
@@ -905,7 +910,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         let decibels = 20.0 * log10f(MAX(loudness, 1e-7));
         let level = MIN(MAX((decibels - kSpectrumFloorInDecibels) / (kSpectrumCeilingInDecibels - kSpectrumFloorInDecibels), 0.0), 1.0);
 
-        let previous = self.bands[band].floatValue * kSpectrumDecay;
+        let previous = self.bands[band].floatValue * _bandDecay;
         self.bands[band] = @(MAX(level, previous));
         [bands addObject:self.bands[band]];
     }

@@ -536,3 +536,12 @@
 
 /* Shelf: click on the description on a front, for VoiceOver */
 "Show the Whole Description" = "Show the Whole Description";
+
+/* Shelf: VoiceOver label of the analyzer in the player */
+"Change Sound Bar Style" = "Change Sound Bar Style";
+
+/* Shelf: VoiceOver value of the analyzer in the player */
+"From the Bottom" = "From the Bottom";
+
+/* Shelf: VoiceOver value of the analyzer in the player */
+"From the Middle" = "From the Middle";

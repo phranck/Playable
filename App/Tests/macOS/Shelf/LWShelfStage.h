@@ -52,6 +52,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the window pretends that somebody looks at it, which lets its bars move. `YES` at first.
 @property (nonatomic, getter=isWatched) BOOL watched;
 
+/// Whether another app is active. The window is still seen then, but not watched.
+@property (nonatomic) BOOL isInBackground;
+
 /// What stands in the open sheet, or `nil`.
 @property (nonatomic, readonly, nullable) __kindof LWShelfSheetView *sheet;
 

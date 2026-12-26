@@ -6,15 +6,12 @@
 #import "LWShelfHotspot.h"
 #import "LWShelfPlayer.h"
 
-@class LWPillButton, LWPlayerBand;
+@class LWPillButton, LWPlayerAnalyzer, LWPlayerBand;
 
 NS_ASSUME_NONNULL_BEGIN
 
 /// The edge of the cover in the small player, in points.
 FOUNDATION_EXPORT const CGFloat LWSmallCoverEdge;
-
-/// The height of the controls below the cover of the large player together with their margins, in points.
-FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
 
 /**
  What the small and the large player have in common: a cover to press, a round button, a band and the time.
@@ -98,19 +95,20 @@ FOUNDATION_EXPORT const CGFloat LWLargeControlsHeight;
 /// Whether a page lies where the cover would be. The controls then stand at the lower edge.
 @property (nonatomic) BOOL givesCoverPlaceAway;
 
-/// Whether there are bars for the loudness at all. Without them the name takes their place. `YES` until told otherwise.
-/// An episode has its two steps there instead.
+/// The bars for the loudness. They stand on the band. Whoever owns the player feeds them and gives them an action.
+@property (nonatomic, readonly) LWPlayerAnalyzer *analyzer;
+
+/// Whether there are bars for the loudness at all. Without them the cover and the controls take their place. `YES` until
+/// told otherwise.
 @property (nonatomic) BOOL showsBars;
 
-/// Whether the loudness is shown right now, so that somebody has to deliver it.
-@property (nonatomic, readonly) BOOL needsLevels;
-
 /**
- Shows the loudness.
+ Tells how large the cover can be above the controls.
 
- @param bands From low to high, each from 0 to 1, or `nil` for bars that stand still.
+ @param height The height of the player in points.
+ @return The edge of the cover in points.
  */
-- (void)showLevels:(nullable NSArray<NSNumber *> *)bands;
+- (CGFloat)coverEdgeInHeight:(CGFloat)height;
 
 @end
 

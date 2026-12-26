@@ -337,6 +337,7 @@ static const double kGuessTolerance = 0.05;
     [self updateStreamSpectrumHandler];
 }
 
+
 // The stream measures whilst it has a handler and not otherwise, so what decides whether anything is
 // measured at all is whether anybody has asked to watch.
 - (void)updateStreamSpectrumHandler {
