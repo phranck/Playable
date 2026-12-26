@@ -168,6 +168,7 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 - (void)hear:(NSString *)name {
     let podcast = LWQuietPodcast(name);
     LWQuietChat(podcast, self.chat);
+    podcast.listenerCount = 214;
     [self.transport setupPlayerWithChannel:podcast];
     [self.transport.lastStream arrive];
     self.now += 2490;
@@ -775,7 +776,7 @@ static double usedInstructions(void) {
 }
 
 - (void)color:(LWPhosphor)color {
-    let name = color == LWPhosphorAmber ? @"Amber" : NSLocalizedString(@"Blue", @"");
+    let name = color == LWPhosphorAmber ? @"Amber" : color == LWPhosphorWhite ? NSLocalizedString(@"White", @"") : NSLocalizedString(@"Blue", @"");
     for (LWControl *control in self.host.device.controls) if ([control.accessibilityLabel isEqual:name]) [control accessibilityPerformPress];
 }
 
@@ -822,6 +823,8 @@ static double usedInstructions(void) {
                 [self color:LWPhosphorAmber];
                 keep(@"episode-middle-amber");
                 self.defaults.spectrumStyle = LWSpectrumStyleFromTheFloor;
+                [self color:LWPhosphorWhite];
+                keep(@"episode-white");
                 [self color:LWPhosphorBlue];
             }
             [self.host togglePlayerSpeakers:nil];

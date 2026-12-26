@@ -679,6 +679,49 @@ static NSUInteger LWFading(CALayer *layer) {
     }
 }
 
+/// The key that separates the player stays down and lit as long as it stands outside the shelf.
+- (void)testTheShelfKeyStaysDownOutside {
+    LWKey *key = self.device.shelfButton;
+    XCTAssertTrue(CGSizeEqualToSize(key.area.size, LWKey.deckSize));
+    XCTAssertFalse(key.latched);
+    self.device.released = YES;
+    XCTAssertTrue(key.latched);
+    XCTAssertTrue(key.lamp.lit);
+    self.device.released = NO;
+    XCTAssertFalse(key.latched);
+    XCTAssertFalse(key.lamp.lit);
+}
+
+/// The lamps of the three color keys shine in the color their key gives the displays.
+- (void)testTheColorLampsShineInTheirColors {
+    [self broadcast:nil];
+    NSArray<LWKey *> *keys = [self.device valueForKey:@"colorKeys"];
+    XCTAssertEqualObjects([keys valueForKeyPath:@"lamp.color"], (@[@(LWAmberLight), @(LWBlueLight), @(LWWhiteLight)]));
+}
+
+/// The lamp LIVE tells a broadcast from an episode, in the small player and in the large one.
+- (void)testTheLiveLampIsLitForABroadcastOnly {
+    for (NSUInteger large = 0; large < 2; large++) {
+        CALayer *(^glow)(void) = ^{ return (CALayer *)[[self.device valueForKey:@"liveLamp"] valueForKey:@"glow"]; };
+        let podcast = LWQuietPodcast(NSUUID.UUID.UUIDString);
+        [self.transport setupPlayerWithChannel:podcast];
+        XCTAssertEqual(glow().opacity, 0, @"while it connects");
+        [self.transport.lastStream arrive];
+        XCTAssertEqual(glow().opacity, 1, @"while it plays");
+        XCTAssertEqual([glow() animationForKey:@"blink"] != nil, !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion, @"it blinks while it plays");
+        [self.transport pause];
+        XCTAssertEqual(glow().opacity, 1, @"while it is paused");
+        XCTAssertNil([glow() animationForKey:@"blink"], @"it is steady while it is paused");
+        [self.transport resume];
+        [self.transport.lastStream arrive];
+        XCTAssertEqual([glow() animationForKey:@"blink"] != nil, !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion, @"it blinks again");
+        [self playEpisode:7 + large];
+        XCTAssertEqual(glow().opacity, 0, @"for an episode");
+        [self.player.state toggleLarge];
+        [self.device refresh:NO];
+    }
+}
+
 - (void)testManySpeakersHavePages {
     [self openSpeakers:12];
     let seen = self.device.modules.count;

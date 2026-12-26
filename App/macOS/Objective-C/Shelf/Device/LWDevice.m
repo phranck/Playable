@@ -53,6 +53,8 @@ void LWMove(CFTimeInterval duration, void (^changes)(void)) {
 
 /// The colors of the three keys from the left.
 static const LWPhosphor LWKeyPhosphors[] = {LWPhosphorAmber, LWPhosphorBlue, LWPhosphorWhite};
+/// The lamps above them, each in the color its key gives the displays.
+static const uint32_t LWKeyLights[] = {LWAmberLight, LWBlueLight, LWWhiteLight};
 
 /// Lets a layer appear or go within a part of a move.
 static void LWFade(CALayer *layer, BOOL shown, CFTimeInterval duration) {
@@ -113,8 +115,8 @@ static const CGFloat LWLiveRise = LWScaled(19);
     NSMapTable<LWKey *, CALayer *> *_optional;
     /// Those of them that are there now.
     NSMutableSet<LWKey *> *_offered;
-    CALayer *_live, *_playLabel, *_shelfLabel, *_focusRing, *_coverShade, *_mainShade, *_boardShade;
-    LWLamp *_liveLamp, *_shelfLamp;
+    CALayer *_live, *_playLabel, *_focusRing, *_coverShade, *_mainShade, *_boardShade;
+    LWLamp *_liveLamp;
     /// Slots of the large plate, by the leftmost key that lies in them.
     NSMapTable<LWKey *, CALayer *> *_slotOf;
     CALayer *_liveBank, *_episodeBank, *_colorBank;
@@ -220,9 +222,9 @@ static const CGFloat LWLiveRise = LWScaled(19);
     [self showPlace];
 }
 
-/// The lamp above the push button is lit as long as the device stands outside the shelf.
+/// The key stays down and the lamp above it is lit as long as the device stands outside the shelf.
 - (void)showPlace {
-    _shelfLamp.lit = _released;
+    _shelfButton.latched = _released;
     [self keepFocus];
     _shelfButton.accessibilityLabel = _released ? NSLocalizedString(@"Put the player back into the shelf", @"Player, key") : NSLocalizedString(@"Separate the player from the shelf", @"Player, key");
     [self renewToolTips];
@@ -330,7 +332,8 @@ static const CGFloat LWLiveRise = LWScaled(19);
     CALayer *word = LWCaption(@"LIVE", [self ink]);
     _live = LWLayer(CGRectMake(0, 0, word.bounds.size.width, LWLiveBaseline - LWCaptionBase + word.bounds.size.height));
     word.frame = CGRectOffset(word.bounds, 0, LWLiveBaseline - LWCaptionBase);
-    _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - LWLiveRise) color:LWAccentShade];
+    _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - LWLiveRise) color:LWRedLight];
+    _liveLamp.brightCore = _liveLamp.calm = YES;
     [_live addSublayer:_liveLamp];
     [_live addSublayer:word];
     [_body addSublayer:_live];
@@ -393,8 +396,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
     _chapters = key(LWKeyGray, LWShelfPlayerWords.chaptersPage, ^{ [weak.player toggleChapters]; });
     _chat = key(LWKeyGray, NSLocalizedString(@"Open the chat of the broadcast", @"Player, key"), ^{ [weak openChat]; });
     _airPlay = key(LWKeyGray, @"AirPlay", ^{ [weak.player toggleSpeakers]; });
-    _shelfButton = [LWPushButton buttonAt:CGPointZero name:@""];
-    _shelfButton.action = ^{ if (weak.shelfAction) weak.shelfAction(); };
+    _shelfButton = key(LWKeyGray, @"", ^{ if (weak.shelfAction) weak.shelfAction(); });
 
     // What only a broadcast or only an episode needs lies in a layer of its own, below the keys both have.
     _liveKeys = [CALayer layer];
@@ -440,14 +442,10 @@ static const CGFloat LWLiveRise = LWScaled(19);
     _mute.lamp.blinks = YES;
     place(_airPlay, _wide, @"AIRPLAY", YES, YES);
     [_body addSublayer:_playKey.layer];
-    [_body addSublayer:_shelfButton.layer];
+    place(_shelfButton, _body, NSLocalizedString(@"SEPARATE", @"Printed on the player, at most 8 letters"), YES, YES);
     _playLabel = LWCaption(@"PLAY", [self ink]);
     _playKey.caption = _playLabel;
-    _shelfLabel = LWCaption(NSLocalizedString(@"SEPARATE", @"Printed on the player, at most 8 letters"), [self ink]);
     [_body addSublayer:_playLabel];
-    [_body addSublayer:_shelfLabel];
-    _shelfLamp = [LWLamp lampAt:CGPointZero color:LWWhiteLight];
-    [_body addSublayer:_shelfLamp];
 
     // Each key takes up its color as soon as it goes down, and the one that was down springs up.
     _colorBank = LWKeyBank(3);
@@ -460,6 +458,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
         made.actsAtOnce = YES;
         made.accessibilityRole = NSAccessibilityRadioButtonRole;
         place(made, _wide, colors[index], YES, NO);
+        made.lamp.color = LWKeyLights[index];
         [colorKeys addObject:made];
     }
     _colorKeys = colorKeys;
@@ -545,7 +544,9 @@ static const CGFloat LWLiveRise = LWScaled(19);
     CGPoint corner = large ? CGPointMake(LWMargin, LWMargin) : CGPointMake((width - cover) / 2, (width - cover) / 2);
     CGRect coverRect = {corner, {cover, cover}}, main;
     CGFloat middle = width / 2, keyTop, keyLabel;
-    CGPoint shelf, play, shelfLabel, live;
+    // How far a caption stands below the upper edge of its key.
+    const CGFloat fall = key.height + LWSlotWall + LWScaled(large ? 10 : 9) + LWScaled(8);
+    CGPoint shelf, play, live;
     CGFloat boardTop = 0;
     CGSize display;
     NSInteger boardRows = _boardRows, stripRows = _stripRows;
@@ -554,20 +555,17 @@ static const CGFloat LWLiveRise = LWScaled(19);
         main = (CGRect){{LWMargin, CGRectGetMaxY(coverRect) + LWMargin}, display};
         boardTop = CGRectGetMaxY(main) + LWMargin;
         keyLabel = height - LWMargin;
-        keyTop = keyLabel - LWScaled(8) - LWScaled(10) - LWSlotWall - key.height;
+        keyTop = keyLabel - fall;
         boardRows = LWBoardRows;
         play = CGPointMake(LWMetalEdge + LWSlotWall + (_broadcast ? 0 : LWBankStep), keyTop);
-        // The lamp's upper edge lies on the line where the recess of the cover begins, and the lamp as far above the button as those of the keys.
-        shelf = CGPointMake(width - LWMetalEdge - LWSlotWall - key.width / 2 - LWPushSize / 2, LWMetalEdge + LWLampRadius + LWLampRise);
-        shelfLabel = CGPointMake(shelf.x + LWPushSize / 2, shelf.y + LWPushSize + LWScaled(10) + LWScaled(8));
-        // LIVE stands left of the button at the right, above the chapters key: its lamp level with that lamp, its caption level with that caption.
-        live = CGPointMake(shelfLabel.x - LWKeyStep, shelfLabel.y);
+        // The lamp's upper edge lies on the line where the recess of the cover begins, and the key at the right in line with the one below it.
+        shelf = CGPointMake(width - LWMetalEdge - LWSlotWall - key.width, LWMetalEdge + LWLampRadius + LWLampRise + LWSlotWall);
+        // LIVE stands left of that key, above the chapters key: its lamp level with that lamp, its caption level with that caption.
+        live = CGPointMake(shelf.x + key.width / 2 - LWKeyStep, shelf.y + fall);
     } else {
-        CGFloat bottom = height - LWScaled(12);
-        shelfLabel = CGPointMake(middle, bottom);
-        shelf = CGPointMake(middle - LWPushSize / 2, bottom - 2 * LWScaled(8) - LWPushSize);
-        keyLabel = shelf.y - LWLampRise - LWLampRadius - LWScaled(11);
-        keyTop = keyLabel - LWScaled(8) - LWScaled(9) - LWSlotWall - key.height;
+        shelf = CGPointMake(middle - key.width / 2, height - LWScaled(12) - fall);
+        keyLabel = shelf.y - LWSlotWall - LWLampRise - LWLampRadius - LWScaled(11);
+        keyTop = keyLabel - fall;
         play = CGPointMake(middle - key.width / 2, keyTop);
         live = CGPointMake(middle, CGRectGetMaxY(coverRect) + LWScaled(31));
         CGFloat top = live.y + LWScaled(10);
@@ -576,7 +574,16 @@ static const CGFloat LWLiveRise = LWScaled(19);
         main = (CGRect){{corner.x, top}, display};
     }
     [self fitRows:boardRows strip:stripRows duration:turning ? 0 : duration];
-    CGPoint buttonWas = _shelfButton.layer.position, labelWas = _shelfLabel.position, lampWas = _shelfLamp.position;
+    CGPoint buttonWas = _shelfButton.layer.position, labelWas = _shelfButton.caption.position, lampWas = _shelfButton.lamp.position;
+    CALayer *shelfSlot = [_slotOf objectForKey:_shelfButton];
+    CGPoint slotWas = shelfSlot.position;
+    void (^stand)(LWKey *, CGFloat, CGFloat) = ^(LWKey *made, CGFloat x, CGFloat top) {
+        CALayer *slot = [self->_slotOf objectForKey:made];
+        made.area = (CGRect){{x, top}, key};
+        slot.frame = (CGRect){{x - LWSlotWall, top - LWSlotWall}, slot.bounds.size};
+        made.lamp.position = CGPointMake(x + key.width / 2, top - LWSlotWall - LWLampRise);
+        LWPlaceCaption(made.caption, x + key.width / 2, top + fall);
+    };
     CGPoint playWas = _playKey.layer.position, playLabelWas = _playLabel.position, stopWas = _stop.layer.position, stopLabelWas = _stop.caption.position;
     CGPoint muteWas = _mute.layer.position, muteLabelWas = _mute.caption.position, muteLampWas = _mute.lamp.position;
     LWMove(duration, ^{
@@ -591,19 +598,18 @@ static const CGFloat LWLiveRise = LWScaled(19);
         self->_mainFrame.frame = CGRectInset(main, -LWFrameRoom, -LWFrameRoom);
         self->_mainClip.frame = [LWDotField areaInDisplay:main];
         self->_live.frame = (CGRect){{live.x - self->_live.bounds.size.width / 2, live.y - LWLiveBaseline}, self->_live.bounds.size};
-        self->_liveLamp.position = CGPointMake(self->_live.bounds.size.width / 2, LWLiveBaseline - (large ? shelfLabel.y - (shelf.y - LWLampRise) : LWLiveRise));
+        self->_liveLamp.position = CGPointMake(self->_live.bounds.size.width / 2, LWLiveBaseline - (large ? fall + LWSlotWall + LWLampRise : LWLiveRise));
         self->_coverShade.frame = coverRect;
         self->_mainShade.frame = main;
         self->_playKey.area = (CGRect){play, key};
-        self->_shelfButton.area = (CGRect){shelf, self->_shelfButton.area.size};
+        stand(self->_shelfButton, shelf.x, shelf.y);
         LWPlaceCaption(self->_playLabel, play.x + key.width / 2, keyLabel);
-        LWPlaceCaption(self->_shelfLabel, shelfLabel.x, shelfLabel.y);
-        self->_shelfLamp.position = CGPointMake(shelf.x + LWPushSize / 2, shelf.y - LWLampRise);
     });
     if (turning) {
         LWHop(_shelfButton.layer, buttonWas, duration);
-        LWHop(_shelfLabel, labelWas, duration);
-        LWHop(_shelfLamp, lampWas, duration);
+        LWHop(shelfSlot, slotWas, duration);
+        LWHop(_shelfButton.caption, labelWas, duration);
+        LWHop(_shelfButton.lamp, lampWas, duration);
     }
     // The parts of one form keep their places when the other form takes over, and only fade.
     LWMove(turning ? 0 : duration, ^{
@@ -615,13 +621,6 @@ static const CGFloat LWLiveRise = LWScaled(19);
             CGFloat right = width - LWMetalEdge - LWSlotWall - key.width, left = LWMetalEdge + LWSlotWall, step = LWBankStep, upper = keyTop - LWRowStep;
             self->_liveBank.frame = (CGRect){{LWMetalEdge, keyTop - LWSlotWall}, self->_liveBank.bounds.size};
             self->_episodeBank.frame = (CGRect){{LWMetalEdge, keyTop - LWSlotWall}, self->_episodeBank.bounds.size};
-            void (^stand)(LWKey *, CGFloat, CGFloat) = ^(LWKey *made, CGFloat x, CGFloat top) {
-                CALayer *slot = [self->_slotOf objectForKey:made];
-                made.area = (CGRect){{x, top}, key};
-                slot.frame = (CGRect){{x - LWSlotWall, top - LWSlotWall}, slot.bounds.size};
-                made.lamp.position = CGPointMake(x + key.width / 2, top - LWSlotWall - LWLampRise);
-                LWPlaceCaption(made.caption, x + key.width / 2, top + keyLabel - keyTop);
-            };
             stand(self->_back, left, keyTop);
             stand(self->_ahead, play.x + step, keyTop);
             stand(self->_stop, play.x + (self->_broadcast ? 1 : 2) * step, keyTop);
@@ -880,6 +879,8 @@ static const CGFloat LWLiveRise = LWScaled(19);
         [_word show:word tone:quiet phosphor:phosphor alignment:LWTextRight still:YES];
         [_rest show:listeners > 0 ? @(listeners).stringValue : @"" tone:LWToneNormal phosphor:phosphor alignment:LWTextRight still:YES];
     }
+    // On air it blinks calmly. A paused player is quiet to the eye.
+    _liveLamp.blinks = playing;
     _liveLamp.lit = live && (playing || paused);
     _playKey.latched = _player.offersPause;
     _playKey.accessibilityLabel = [LWShelfPlayerWords labelOfButton:_player];
@@ -1248,7 +1249,6 @@ static const CGFloat LWLiveRise = LWScaled(19);
     for (LWControl *control in self.controls) {
         // On the small device only the keys act for themselves. Everything else opens it.
         if (control == _text || (control == _cover && !_large) || !CGRectContainsPoint(control.area, place)) continue;
-        if (control == _shelfButton && hypot(place.x - CGRectGetMidX(control.area), place.y - CGRectGetMidY(control.area)) > LWPushSize / 2) continue;
         return control;
     }
     return nil;
@@ -1357,9 +1357,8 @@ static const CGFloat LWLiveRise = LWScaled(19);
     LWWithoutAnimation(^{
         self->_focusRing.hidden = control == nil;
         if (!control) return;
-        BOOL round = control == self->_shelfButton;
-        self->_focusRing.frame = CGRectInset(control.area, round ? -3 : -6, round ? -3 : -6);
-        self->_focusRing.cornerRadius = round ? LWPushSize / 2 + 3 : 11;
+        self->_focusRing.frame = CGRectInset(control.area, -6, -6);
+        self->_focusRing.cornerRadius = 11;
     });
 }
 
@@ -1420,7 +1419,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
 - (void)renewToolTips {
     [self removeAllToolTips];
     for (LWControl *control in self.controls) {
-        BOOL isKey = [control isKindOfClass:LWKey.class] || [control isKindOfClass:LWPushButton.class];
+        BOOL isKey = [control isKindOfClass:LWKey.class];
         if (!isKey && ![[_speakers.shown valueForKey:@"text"] containsObject:control]) continue;
         CGRect place = CGRectOffset(control.area, _plate.origin.x, _plate.origin.y);
         place.origin.y = self.bounds.size.height - CGRectGetMaxY(place);

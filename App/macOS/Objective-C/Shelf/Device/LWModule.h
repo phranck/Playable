@@ -11,8 +11,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// The size of every module, from the recess of its display to the slot of its key and down to the baseline of the caption. The area of the fader reaches a little into the gap below.
 static const CGSize LWModuleSize = {LWScaled(322), LWScaled(79)};
-/// The corners of the glass of a small display.
-static const CGFloat LWGlassCorner = LWScaled(4);
 
 /// The colors every module of a device shares.
 @interface LWModuleLook : NSObject

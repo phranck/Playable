@@ -116,12 +116,26 @@ void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline) {
     if (_lit == lit) return;
     _lit = lit;
     LWAnimateState(^{ self->_glow.opacity = lit; });
-    if (!lit) [_glow removeAnimationForKey:@"blink"];
-    if (!lit || !_blinks || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+    [self showBlinking];
+}
+
+- (void)setBlinks:(BOOL)blinks {
+    if (_blinks == blinks) return;
+    _blinks = blinks;
+    [self showBlinking];
+}
+
+- (void)showBlinking {
+    [_glow removeAnimationForKey:@"blink"];
+    if (!_lit || !_blinks || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
     CAKeyframeAnimation *blink = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
     blink.values = @[@1, @1, @0, @0, @1];
-    blink.keyTimes = @[@0, @0.5, @0.56, @0.94, @1];
-    blink.duration = 1;
+    blink.keyTimes = _calm ? @[@0, @0.5, @0.68, @0.8, @1] : @[@0, @0.5, @0.56, @0.94, @1];
+    if (_calm) {
+        CAMediaTimingFunction *soft = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        blink.timingFunctions = @[soft, soft, soft, soft];
+    }
+    blink.duration = _calm ? 3 : 1;
     blink.repeatCount = HUGE_VALF;
     blink.removedOnCompletion = NO;
     [_glow addAnimation:blink forKey:@"blink"];
@@ -238,12 +252,12 @@ CALayer *LWKeyBank(NSInteger count) {
     return bank;
 }
 
-/// Lays the shade of its slot over a key that is down.
+/// Darkens a key that is down. The light comes from the upper left, so the plate or the key beside it casts its shadow from above and from the left.
 static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
     CALayer *shade = LWLayer(bounds);
     LWDrawLayer(shade, ^(CGContextRef context) {
-        LWFill(context, face, LWBlack(0.1));
-        LWInnerShadow(context, face, LWBlack(0.5), 0, 3, 3);
+        LWFill(context, face, LWBlack(0.18));
+        LWInnerShadow(context, face, LWBlack(0.55), 2.5, 3, 3);
     });
     shade.opacity = 0;
     return shade;
@@ -312,60 +326,6 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
     if (!self.enabled || !self.action) return NO;
     self.action();
     return YES;
-}
-
-@end
-
-#pragma mark - Push button
-
-/// The size of the cap.
-static const CGFloat LWPushCap = 2 * LWScaled(22);
-
-@implementation LWPushButton {
-    CALayer *_shade;
-    BOOL _pressed;
-}
-
-+ (instancetype)buttonAt:(CGPoint)origin name:(NSString *)name {
-    LWPushButton *button = [self new];
-    button.area = (CGRect){origin, {LWPushSize, LWPushSize}};
-    button.accessibilityRole = NSAccessibilityButtonRole;
-    button.accessibilityLabel = name;
-    CGRect bounds = CGRectMake(0, 0, LWPushSize, LWPushSize);
-    CGPoint middle = {LWPushSize / 2, LWPushSize / 2};
-    CGPathRef cap = LWCircle(middle, LWPushCap / 2);
-    CALayer *face = LWLayer(bounds);
-    LWDrawLayer(face, ^(CGContextRef context) {
-        LWDrawSlot(context, CGRectInset(bounds, (LWPushSize - LWPushCap) / 2, (LWPushSize - LWPushCap) / 2), LWPushCap / 2);
-        LWGradientDown(context, cap, @[LWHex(0x666666, 1), LWHex(0xE6E6E6, 1)], nil);
-        LWInnerShadow(context, cap, LWHex(0xEBEBEB, 1), 0, 2, 0);
-        LWInnerShadow(context, cap, LWHex(0x747474, 1), 0, -2, 0);
-    });
-    button->_shade = LWPressedShade(bounds, cap);
-    for (CALayer *part in @[face, button->_shade]) [button.layer addSublayer:part];
-    return button;
-}
-
-/// Shows whether the button is down.
-- (void)showPressed:(BOOL)pressed {
-    if (_pressed == pressed) return;
-    _pressed = pressed;
-    LWAnimateState(^{ self->_shade.opacity = pressed; });
-}
-
-- (void)pressAt:(CGPoint)point { [self showPressed:CGRectContainsPoint(self.area, point)]; }
-- (void)dragTo:(CGPoint)point { [self showPressed:CGRectContainsPoint(self.area, point)]; }
-
-- (void)releaseAt:(CGPoint)point {
-    (void)point;
-    BOOL hit = _pressed;
-    [self showPressed:NO];
-    if (hit && self.action) self.action();
-}
-
-- (BOOL)accessibilityPerformPress {
-    if (self.action) self.action();
-    return self.action != nil;
 }
 
 @end
