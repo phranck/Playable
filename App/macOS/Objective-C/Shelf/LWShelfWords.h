@@ -22,6 +22,15 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSString *)noteOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
 
 /**
+ The broadcast of a podcast, or when the last one was.
+
+ @param podcast The podcast.
+ @param now     The time everything is counted to.
+ @return For example "Live for 34 min" or "Last active 3 days ago", or `nil` where nothing is known.
+ */
++ (nullable NSString *)stateOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now;
+
+/**
  What is known about a podcast besides its name and its text.
 
  @param podcast The podcast.

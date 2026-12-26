@@ -10,6 +10,8 @@
 #import <mach/mach.h>
 #import <sys/resource.h>
 #import "LWAirPlaySpeakerSearch.h"
+#import "LWChoiceControl.h"
+#import "LWPodcastGrid.h"
 #import "LWShelfInterface.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
@@ -107,6 +109,44 @@ static double usedMegabytes(void) {
         let percent = 100 * (usedSeconds() - used) / (CACurrentMediaTime() - start);
         [self note:[NSString stringWithFormat:@"idle, watched %@: %.3f %%", isWatched, percent]];
         XCTAssertLessThan(percent, 1);
+    }
+    [stage close];
+}
+
+/// Scrolls through 500 podcasts, first when every cell is new and then when all of them exist.
+- (void)testBrowseScrollsWithinAFrame {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:[LWShelfExample exampleWithSubscriptions:20 others:480] dark:NO];
+    [stage.shelf togglePage:LWShelfPageBrowse];
+    [stage wait:2];
+    for (NSString *view in @[@"list", @"grid"]) {
+        LWChoiceControl *views = [stage viewsOfClass:LWChoiceControl.class in:stage.sheet].lastObject;
+        let start = CACurrentMediaTime();
+        views.choose([view isEqualToString:@"grid"]);
+        [stage.window displayIfNeeded];
+        [CATransaction flush];
+        let duration = CACurrentMediaTime() - start;
+        [stage wait:1];
+
+        LWPodcastGrid *grid = [stage viewsOfClass:LWPodcastGrid.class in:stage.sheet].firstObject;
+        let end = NSHeight(grid.documentView.frame) - NSHeight(grid.contentView.bounds);
+        for (NSString *pass in @[@"first", @"second"]) {
+            let steps = [NSMutableArray<NSNumber *> new];
+            // 60 points per frame are 3600 or more per second, a fast throw.
+            for (CGFloat top = 0; top < end; top += 60) {
+                let step = CACurrentMediaTime();
+                [grid.contentView scrollToPoint:NSMakePoint(0, top)];
+                [grid reflectScrolledClipView:grid.contentView];
+                [stage.window displayIfNeeded];
+                [CATransaction flush];
+                [steps addObject:@(1000 * (CACurrentMediaTime() - step))];
+                [stage wait:0.004];
+            }
+            [steps sortUsingSelector:@selector(compare:)];
+            let late = [steps filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"self > %f", 1000.0 / 120]].count;
+            [self note:[NSString stringWithFormat:@"browse %@, %@ pass: switch %.1f ms, %lu frames, median %.2f ms, 99 %% below %.2f ms, longest %.2f ms, over 8.3 ms %lu",
+                  view, pass, duration * 1000, steps.count, steps[steps.count / 2].doubleValue, steps[steps.count * 99 / 100].doubleValue, steps.lastObject.doubleValue, late]];
+            XCTAssertLessThan(steps[steps.count * 99 / 100].doubleValue, 1000.0 / 60);
+        }
     }
     [stage close];
 }

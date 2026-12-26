@@ -38,6 +38,9 @@ FOUNDATION_EXPORT const CGFloat LWChoiceReach;
  */
 @property (nonatomic, getter=isUnderlined) BOOL underlined;
 
+/// A sign for each word, which an underlined choice shows instead. The words remain for VoiceOver and below the resting pointer.
+@property (nonatomic, copy, nullable) NSArray<NSImage *> *icons;
+
 /// The index of the chosen word, or `NSNotFound`. Setting it calls nothing.
 @property (nonatomic) NSInteger chosenIndex;
 

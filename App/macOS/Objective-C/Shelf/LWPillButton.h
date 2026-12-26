@@ -50,6 +50,14 @@ FOUNDATION_EXPORT const CGFloat LWPillHeight, LWPillHeightLarge;
 /// The weight of the title whilst the button is not chosen, `LWShelfStrongWeight` by default. The button always has room for the strong one.
 @property (nonatomic) NSFontWeight weight;
 
+/**
+ Draws the sign, for a subclass that draws itself.
+
+ @param middle Where the middle of what is seen of it stands, moved to whole pixels.
+ @param color  Its color.
+ */
+- (void)drawIconAround:(NSPoint)middle color:(NSColor *)color;
+
 @end
 
 NS_ASSUME_NONNULL_END

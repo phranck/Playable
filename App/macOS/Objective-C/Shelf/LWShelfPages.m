@@ -11,6 +11,7 @@
 #import "LWShelfSearch.h"
 #import "LWTodaySheet.h"
 #import "Macros.h"
+#import "NSUserDefaults+Playable.h"
 
 /// How many podcasts are offered at the first start.
 static const NSUInteger kSuggestions = 14;
@@ -18,6 +19,7 @@ static const NSUInteger kSuggestions = 14;
 @interface LWShelfPages ()
 @property (nonatomic, weak) LWShelfView *shelf;
 @property (nonatomic, strong) id<LWShelfSource> source;
+@property (nonatomic, strong) NSUserDefaults *defaults;
 @property (nonatomic, weak) LWSearchSheet *searchSheet;
 @property (nonatomic) LWShelfFilter filter;
 @property (nonatomic) LWShelfOrder order;
@@ -26,8 +28,8 @@ static const NSUInteger kSuggestions = 14;
 
 @implementation LWShelfPages
 
-+ (instancetype)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source after:(LWShelfPages *)last {
-    let pages = [[self alloc] initWithShelf:shelf source:source];
++ (instancetype)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source defaults:(NSUserDefaults *)defaults after:(LWShelfPages *)last {
+    let pages = [[self alloc] initWithShelf:shelf source:source defaults:defaults];
     if (last) {
         pages.filter = last.filter;
         pages.order = last.order;
@@ -43,11 +45,12 @@ static const NSUInteger kSuggestions = 14;
     return pages;
 }
 
-- (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source {
+- (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source defaults:(NSUserDefaults *)defaults {
     if (!(self = [super init])) return nil;
 
     _shelf = shelf;
     _source = source;
+    _defaults = defaults;
     _text = @"";
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sourceDidChange) name:LWShelfSourceDidChangeNotification object:source];
     return self;
@@ -60,8 +63,9 @@ static const NSUInteger kSuggestions = 14;
 }
 
 - (NSView *)list {
-    let sheet = [[LWBrowseSheet alloc] initWithShelf:self.shelf source:self.source order:self.order];
+    let sheet = [[LWBrowseSheet alloc] initWithShelf:self.shelf source:self.source order:self.order grid:self.defaults.browsesInGrid];
     sheet.didOrder = ^(LWShelfOrder order) { self.order = order; };
+    sheet.didSwitch = ^(BOOL showsGrid) { self.defaults.browsesInGrid = showsGrid; };
     return sheet;
 }
 

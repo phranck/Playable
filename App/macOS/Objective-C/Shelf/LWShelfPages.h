@@ -17,12 +17,13 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Gives a shelf its pages.
 
- @param shelf  The shelf.
- @param source The source of the shelf.
- @param last   The pages of the shelf before this one, whose filter, order and search go on, or `nil`.
+ @param shelf    The shelf.
+ @param source   The source of the shelf.
+ @param defaults Keeps whether Browse shows a list or a grid.
+ @param last     The pages of the shelf before this one, whose filter, order and search go on, or `nil`.
  @return The pages.
  */
-+ (instancetype)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source after:(nullable LWShelfPages *)last;
++ (instancetype)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source defaults:(NSUserDefaults *)defaults after:(nullable LWShelfPages *)last;
 
 - (instancetype)init NS_UNAVAILABLE;
 

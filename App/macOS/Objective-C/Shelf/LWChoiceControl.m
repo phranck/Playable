@@ -14,6 +14,8 @@ const CGFloat LWChoiceReach = 4;
 static const CGFloat kGap = 6;
 /// Underlined words: the room between their letters, the height of a row and that of the line at its lower edge.
 static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
+/// The line below a sign, which is wider than each of them.
+static const CGFloat kIconWidth = 20;
 
 /// One word of a choice.
 @interface LWChoicePill : LWPillButton
@@ -35,6 +37,7 @@ static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
 /// As wide as the chosen word, which is stronger, so choosing moves nothing.
 - (NSSize)intrinsicContentSize {
     if (!self.isUnderlined) return super.intrinsicContentSize;
+    if (self.icon) return NSMakeSize(kIconWidth + 2 * LWChoiceReach, kWordHeight);
     return NSMakeSize(ceil([self wordWithWeight:LWShelfStrongWeight].width) + 2 * LWChoiceReach, kWordHeight);
 }
 
@@ -48,9 +51,10 @@ static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
         [super drawRect:dirtyRect];
         return;
     }
-    let word = [self wordWithWeight:self.isChosen ? LWShelfStrongWeight : NSFontWeightRegular];
-    let isStrong = self.isChosen || self.isLit;
-    [word drawAtLeft:LWChoiceReach middle:(NSHeight(self.bounds) - kLineHeight) / 2 color:isStrong ? NSColor.shelfTextColor : NSColor.shelfSecondaryTextColor];
+    let color = self.isChosen || self.isLit ? NSColor.shelfTextColor : NSColor.shelfSecondaryTextColor;
+    let middle = (NSHeight(self.bounds) - kLineHeight) / 2;
+    if (self.icon) [self drawIconAround:NSMakePoint(NSMidX(self.bounds), middle) color:color];
+    else [[self wordWithWeight:self.isChosen ? LWShelfStrongWeight : NSFontWeightRegular] drawAtLeft:LWChoiceReach middle:middle color:color];
     if (!self.isChosen) return;
 
     [NSColor.shelfTextColor setFill];
@@ -115,6 +119,15 @@ static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
 - (void)setUnderlined:(BOOL)underlined {
     _underlined = underlined;
     for (LWChoicePill *pill in _pills) pill.underlined = underlined;
+    [self setFrameSize:self.intrinsicContentSize];
+}
+
+- (void)setIcons:(NSArray<NSImage *> *)icons {
+    _icons = [icons copy];
+    [_pills enumerateObjectsUsingBlock:^(LWChoicePill *pill, NSUInteger index, BOOL *stop) {
+        pill.icon = index < icons.count ? icons[index] : nil;
+        pill.toolTip = pill.icon ? pill.title : nil;
+    }];
     [self setFrameSize:self.intrinsicContentSize];
 }
 

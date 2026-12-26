@@ -27,6 +27,16 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
 @interface LWShelfPictures : NSObject
 
 /**
+ Whatever a block paints.
+
+ @param size  The size of the picture in points.
+ @param scale Pixels per point.
+ @param paint Paints into the current graphics context, which counts from the upper left corner in points.
+ @return The picture.
+ */
++ (id)pictureWithSize:(CGSize)size scale:(CGFloat)scale paint:(NS_NOESCAPE dispatch_block_t)paint;
+
+/**
  The ground of a fixed spine with its grain, its edges, its light and its shadows.
 
  @param size  The size of the spine in points.

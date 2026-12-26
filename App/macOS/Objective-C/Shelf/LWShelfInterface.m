@@ -120,7 +120,7 @@ static NSString *const kWindowName = @"Shelf";
     let last = self.shelf;
     let shelf = [[LWShelfView alloc] initWithSource:self.source];
     shelf.frame = self.window.contentView.bounds;
-    let pages = [LWShelfPages fillShelf:shelf source:self.source after:self.pages];
+    let pages = [LWShelfPages fillShelf:shelf source:self.source defaults:self.defaults after:self.pages];
     let settings = self.settings;
     [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
     shelf.willSignIn = ^{ [settings chooseAccount]; };

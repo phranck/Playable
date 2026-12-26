@@ -362,6 +362,12 @@
 /* Shelf: order of the podcasts */
 "Most followed" = "Most followed";
 
+/* Shelf: view of the podcasts */
+"List" = "List";
+
+/* Shelf: view of the podcasts */
+"Grid" = "Grid";
+
 /* Shelf: empty search */
 "Just start typing" = "Just start typing";
 
