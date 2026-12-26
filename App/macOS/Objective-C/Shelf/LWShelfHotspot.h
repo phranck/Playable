@@ -21,6 +21,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called for a click and for the press action of VoiceOver.
 @property (nonatomic, copy, nullable) dispatch_block_t action;
 
+/// Called for the return key where it does something else than a click. `nil` lets it press like space.
+@property (nonatomic, copy, nullable) dispatch_block_t returnAction;
+
 /// Called when the look below has to change: whether the pointer is over the area and whether it presses.
 @property (nonatomic, copy, nullable) void (^look)(BOOL over, BOOL down);
 
@@ -32,6 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Creates the menu for a right click and for the matching action of VoiceOver.
 @property (nonatomic, copy, nullable) NSMenu *_Nullable (^contextMenu)(void);
+
+/// Shows the frame of the focus if the keyboard is in use, and takes it away otherwise.
+- (void)showFocus;
 
 /// Takes over where the pointer is now, for areas that appeared or moved below it.
 - (void)refreshPointer;

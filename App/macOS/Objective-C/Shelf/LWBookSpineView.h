@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 #import "LWShelfHotspot.h"
 #import "LWShelfPodcast.h"
+#import "LWShortcutRoom.h"
 @import LWBooks;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -18,7 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
  A picture is painted before the shelf moves and never during a motion. A spine that becomes narrower keeps its old
  picture until its right neighbor has covered it.
  */
-@interface LWBookSpineView : NSView
+@interface LWBookSpineView : NSView <LWShortcutRoom>
 
 /**
  A spine that shows only its color until its first picture is painted.
@@ -50,6 +51,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Whether the podcast is only offered. The spine is pale then, and its button subscribes. Shown with the next picture.
 @property (nonatomic, getter=isSuggestion) BOOL suggestion;
+
+/// Whether the podcast has a digit of its own. Its lettering then keeps away from where the badge appears. Shown with the next picture.
+@property (nonatomic) BOOL hasDigit;
 
 /// Whether the bars may move.
 @property (nonatomic, getter=isAwake) BOOL awake;
@@ -89,6 +93,9 @@ NS_ASSUME_NONNULL_BEGIN
  @param isGliding Whether a motion starts now. Then a narrower picture waits for `-settle`.
  */
 - (void)showPreparedWhilstGliding:(BOOL)isGliding;
+
+/// Shows the line between all spines that "Increase contrast" of macOS asks for, or takes it away.
+- (void)markEdge;
 
 /// Fits the last picture into the current size until a new one is painted, for resizing the window.
 - (void)stretch;

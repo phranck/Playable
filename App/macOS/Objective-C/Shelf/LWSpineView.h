@@ -8,8 +8,12 @@
 #import <AppKit/AppKit.h>
 #import "LWShelfHotspot.h"
 #import "LWShelfState.h"
+#import "LWShortcutRoom.h"
 
 NS_ASSUME_NONNULL_BEGIN
+
+/// The distance of the row of badges on the fixed spines from the lower edge of the window, in points.
+FOUNDATION_EXPORT const CGFloat LWSpineBadgeFoot;
 
 /// The distance from the upper edge of a sheet to the room below its heading, in points.
 FOUNDATION_EXPORT const CGFloat LWSpineSheetTop;
@@ -30,7 +34,7 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 
  The sheet gets its whole width at once. The neighbors lie above it and uncover it by gliding aside.
  */
-@interface LWSpineView : NSView
+@interface LWSpineView : NSView <LWShortcutRoom>
 
 /**
  A closed spine.
@@ -50,6 +54,9 @@ FOUNDATION_EXPORT const CGFloat LWSpineSheetMargin;
 
 /// The areas that can be operated, from top to bottom. The first one is the spine itself.
 @property (nonatomic, copy, readonly) NSArray<LWShelfHotspot *> *hotspots;
+
+/// Shows the line between all spines that "Increase contrast" of macOS asks for, or takes it away.
+- (void)markEdge;
 
 /// The heading of the open sheet, which is where VoiceOver goes after opening.
 @property (nonatomic, readonly, nullable) NSView *heading;

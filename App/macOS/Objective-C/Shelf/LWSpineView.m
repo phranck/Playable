@@ -20,6 +20,9 @@ static const CGFloat kNameTop = 26;
 /// The name of today stands below the window buttons.
 static const CGFloat kNameTopOfToday = 54;
 static const CGFloat kButtonEdge = 40;
+/// The badges of all fixed spines stand in one row, above the buttons of today.
+const CGFloat LWSpineBadgeFoot = 118;
+static const CGFloat kBadgeGap = 6;
 static const NSTimeInterval kContentFadeIn = 0.45;
 static const NSTimeInterval kContentDelay = 0.12;
 static const NSTimeInterval kContentFadeOut = 0.3;
@@ -118,6 +121,11 @@ static const NSFontWeight kNameWeight = 0.35;
     return [@[_spine] arrayByAddingObjectsFromArray:[_buttons valueForKey:@"hotspot"]];
 }
 
+- (CGRect)freeRoom {
+    let top = CGRectGetMaxY(_name.frame) + kBadgeGap;
+    return CGRectMake(0, top, LWShelfSpineWidth, MAX(0, NSHeight(self.bounds) - LWSpineBadgeFoot - top));
+}
+
 - (NSView *)heading { return _isOpen ? _heading : nil; }
 
 // MARK: - Sheet
@@ -135,6 +143,8 @@ static const NSFontWeight kNameWeight = 0.35;
     if ([content conformsToProtocol:@protocol(LWSpineSheetContent)]) _heading = ((id<LWSpineSheetContent>)content).heading;
     else {
         _headline = [NSTextField shelfHeadlineWithText:[LWShelfWords nameOfPage:self.page]];
+        // The heading already says it.
+        _headline.cell.accessibilityElement = NO;
         [_content addSubview:_headline];
         _heading = [[LWShelfHeading alloc] initWithText:_headline.stringValue];
         _heading.frame = _headline.frame;
@@ -208,8 +218,13 @@ static const NSFontWeight kNameWeight = 0.35;
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ LWShelfAtOnce(^{ [self paintWithSize:size scale:scale]; }); }];
 }
 
+- (void)markEdge {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ [NSColor markShelfEdgeOf:self->_ground color:NSColor.shelfTextColor]; }];
+}
+
 - (void)paintWithSize:(CGSize)size scale:(CGFloat)scale {
     _ground.contents = [LWShelfPictures spineWithSize:size scale:scale];
+    [self markEdge];
 
     let top = self.page == LWShelfPageToday ? kNameTopOfToday : kNameTop;
     let foot = _buttons.count ? _buttons.firstObject.bottom + kButtonEdge : kNameTop;

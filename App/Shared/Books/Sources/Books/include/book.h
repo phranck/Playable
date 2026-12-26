@@ -93,7 +93,9 @@ typedef struct {
     bool english;         /**< English spines always read from top to bottom. */
     const char *note;     /**< Small addition behind the title on the spine, or NULL. */
     bool live;            /**< On air: larger lettering. */
+    bool strong_note;     /**< The note is as strong as the title, for readers who need more contrast. */
     float controls;       /**< Height above the image of the spine that stays free for the controls of the host. */
+    float reserve;        /**< Height above the controls that the title leaves free as well, whilst the note may stand there. */
 } book_info;
 
 /** A rectangle in points. */
@@ -120,8 +122,8 @@ typedef struct {
 /** Whether book_place_buttons() could place a row. */
 typedef enum {
     BOOK_ROW_FAILED,      /**< Nothing was placed, because the font is missing. */
-    BOOK_ROW_FITS,        /**< The row lies within its room. */
-    BOOK_ROW_TOO_LARGE    /**< The row was placed and is larger than its room. */
+    BOOK_ROW_FITS,        /**< All buttons lie within their room. */
+    BOOK_ROW_TOO_LARGE    /**< The buttons were placed and need more than their room. */
 } book_row;
 
 /** What the pointer does to a button. */
@@ -186,6 +188,14 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
 float book_spine_foot(const book_info *book, float width);
 
 /**
+ * Distance from the upper edge of a spine to the lower end of its title, in points. The note stands below that.
+ * @param width  as in book_paint_spine()
+ * @param height as in book_paint_spine()
+ * @return 0 where the spine has no title
+ */
+float book_spine_title_end(const book_info *book, float width, float height);
+
+/**
  * Paints a front without its description, which book_paint_text() delivers so that it can scroll.
  * @param width  as in book_paint_spine()
  * @param height as in book_paint_spine()
@@ -209,14 +219,16 @@ bool book_paint_front(const book_info *book, float width, float height, float sc
 bool book_paint_text(const book_info *book, float width, float height, float scale, uint8_t *pixels);
 
 /**
- * Places a row of buttons. Both labels of a button count, so that its size stays the same when it is pressed.
+ * Places buttons in a row, and in further rows below it where the room is too narrow. Both labels of a button count, so
+ * that its size stays the same when it is pressed.
  * @param layout  from book_paint_front()
  * @param labels  two labels per button, before and after pressing
  * @param count   number of buttons
  * @param buttons receives the places
- * @return BOOK_ROW_TOO_LARGE when the row is wider or higher than layout->actions. The places are valid even then: the row
- *         starts at the left edge of that room and runs over its right one. A host then shortens the labels, places
- *         fewer buttons or paints a larger front.
+ * @return BOOK_ROW_TOO_LARGE when a button is wider or all rows are higher than layout->actions. The places are valid even
+ *         then: a row starts at the left edge of that room and runs over its right one, further rows run over its lower
+ *         one. A host then paints the front again with more height for the buttons, shortens the labels, places fewer
+ *         buttons or paints a larger front.
  */
 book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons);
 

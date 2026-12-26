@@ -70,4 +70,22 @@
     [stage close];
 }
 
+- (void)testTheChoiceOfADigit {
+    for (NSArray<NSNumber *> *size in @[@[@1080, @680], @[@1480, @900]]) for (NSNumber *isDark in @[@NO, @YES]) {
+        let example = [LWShelfExample exampleWithSubscriptions:12];
+        example.providesPages = YES;
+        example.podcasts[1].pinned = YES;
+        example.digits[@4] = @"p1";
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(size[0].doubleValue, size[1].doubleValue) example:example dark:isDark.boolValue];
+        [stage.shelf toggleBook:@"p1"];
+        [stage wait:1.5];
+        NSString *name = [NSString stringWithFormat:@"digit-%@-%@", size[0], isDark.boolValue ? @"dark" : @"light"];
+        [stage keep:name];
+        [stage.booksOutside.firstObject.hotspots[3] accessibilityPerformPress];
+        [stage wait:0.8];
+        [stage keep:[name stringByAppendingString:@"-choice"]];
+        [stage close];
+    }
+}
+
 @end

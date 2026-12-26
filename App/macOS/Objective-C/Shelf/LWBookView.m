@@ -8,6 +8,7 @@
 #import "LWShelfMotion.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSView+ShelfOrder.h"
 
 static const NSTimeInterval kMotionTime = BOOK_DURATION_MS / 1000.0;
 static const float kCrossAtRest = 0.6F;
@@ -24,6 +25,7 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
 @end
 
 @implementation LWBookPane
+- (NSArray *)accessibilityChildren { return self.shelfElementsInOrder; }
 - (BOOL)isFlipped { return YES; }
 - (void)mouseDown:(NSEvent *)event {}
 @end
@@ -370,6 +372,7 @@ static CATransform3D CastTransform(book_frame frame) {
         scroll.verticalScrollElasticity = NSScrollElasticityAllowed;
         scroll.horizontalScrollElasticity = NSScrollElasticityNone;
         scroll.documentView = text;
+        scroll.accessibilityLabel = self.spine.podcast.name;
         [scroll.contentView scrollToPoint:NSMakePoint(0, self.scrolled)];
         scroll.contentView.postsBoundsChangedNotifications = YES;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(didScroll:) name:NSViewBoundsDidChangeNotification object:scroll.contentView];
@@ -424,7 +427,7 @@ static CATransform3D CastTransform(book_frame frame) {
 
 - (void)colorButton:(NSUInteger)index over:(BOOL)over down:(BOOL)down {
     let state = down ? BOOK_BUTTON_DOWN : over ? BOOK_BUTTON_OVER : BOOK_BUTTON_IDLE;
-    let color = [NSColor colorWithShelfValue:[self.spine.book buttonColorFilled:index == 0 state:state]];
+    let color = [NSColor colorWithShelfValue:[self.spine.book buttonColorFilled:_front.buttons[index].isFilled state:state]];
     LWShelfAtOnce(^{ self->_buttons[index].backgroundColor = color.CGColor; });
 }
 

@@ -8,6 +8,7 @@
 #import "LWShelfExample.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
+#import "LWShelfCommands.h"
 #import "LWShelfPages.h"
 #import "LWShelfSheetView.h"
 #import "LWShelfView.h"
@@ -42,6 +43,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) LWShelfExample *example;
 @property (nonatomic, readonly) LWShelfView *shelf;
 @property (nonatomic, readonly) LWShelfWindow *window;
+/// The keys of the window.
+@property (nonatomic, readonly) LWShelfCommands *commands;
 
 /// Whether the window pretends that somebody looks at it, which lets its bars move. `YES` at first.
 @property (nonatomic, getter=isWatched) BOOL watched;
@@ -59,6 +62,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Presses a key as the keyboard does. The window answers it although it is not key.
 - (void)press:(NSString *)characters modifiers:(NSEventModifierFlags)modifiers;
+
+/// Holds modifier keys, or lets them go with 0.
+- (void)hold:(NSEventModifierFlags)modifiers;
+
+/// Everything VoiceOver finds in the shelf, in its order.
+@property (nonatomic, readonly) NSArray<id<NSAccessibility>> *elements;
+
+/// What the window had VoiceOver say, the latest last. Nothing is heard.
+@property (nonatomic, readonly) NSArray<NSString *> *announcements;
 
 /// The spine of a podcast, or `nil` where none is on screen.
 - (nullable LWBookSpineView *)spineOf:(NSString *)identifier;

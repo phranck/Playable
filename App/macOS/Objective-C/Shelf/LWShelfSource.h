@@ -103,6 +103,30 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 - (void)togglePin:(NSString *)identifier;
 
 /**
+ The podcast a digit opens.
+
+ @param digit Any number.
+ @return Its permanent ID, or `nil` for a free digit and for a podcast nobody knows at the moment.
+ */
+- (nullable NSString *)podcastAtDigit:(NSUInteger)digit;
+
+/**
+ The digit of a podcast in the shelf.
+
+ @param identifier The permanent ID of the podcast.
+ @return The digit, or 0 where it has none.
+ */
+- (NSUInteger)digitOfPodcast:(NSString *)identifier;
+
+/**
+ Gives a digit to a podcast in the shelf. Whoever had it gets the one that becomes free.
+
+ @param digit      From `LWShelfFirstDigit` to `LWShelfLastDigit`.
+ @param identifier The permanent ID of the podcast.
+ */
+- (void)giveDigit:(NSUInteger)digit toPodcast:(NSString *)identifier;
+
+/**
  The address to share a podcast with.
 
  @param identifier The permanent ID of the podcast.

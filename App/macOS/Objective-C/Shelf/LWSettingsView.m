@@ -8,11 +8,12 @@
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
 #import "Macros.h"
+#import "LWSpineView.h"
 #import "NSColor+Shelf.h"
 
 const CGFloat LWSettingsSpineWidth = 44;
 
-static const CGFloat kNameTop = 30;
+static const CGFloat kNameTop = 30, kBadgeGap = 6;
 static const NSTimeInterval kGlideTime = 0.5, kFadeIn = 0.4, kFadeDelay = 0.12, kFadeOut = 0.2, kAppearanceTime = 0.5;
 /// How much brighter a spine is below the pointer.
 static const float kLit = 0.08F;
@@ -32,7 +33,7 @@ static const float kLit = 0.08F;
 @end
 
 /// A section: its spine, and its page whilst it is open.
-@interface LWSettingsSpine : NSView
+@interface LWSettingsSpine : NSView <LWShortcutRoom>
 @property (nonatomic, readonly) LWSettingsSection *section;
 @property (nonatomic, readonly) LWShelfHotspot *hotspot;
 @property (nonatomic, readonly, nullable) NSView<LWSettingsContent> *page;
@@ -69,6 +70,11 @@ static const float kLit = 0.08F;
 }
 
 - (BOOL)isFlipped { return YES; }
+
+- (CGRect)freeRoom {
+    let top = CGRectGetMaxY(_name.frame) + kBadgeGap;
+    return CGRectMake(0, top, LWSettingsSpineWidth, MAX(0, NSHeight(self.bounds) - LWSpineBadgeFoot - top));
+}
 
 - (void)openAnimated:(BOOL)isAnimated {
     [self removePage];
@@ -119,6 +125,7 @@ static const float kLit = 0.08F;
 
     _paintedHeight = height;
     _paintedScale = scale;
+    [self markEdge];
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
         LWShelfAtOnce(^{
             self.layer.backgroundColor = (self.section.alwaysDark ? self.section.color : NSColor.shelfSheetColor).CGColor;
@@ -130,6 +137,10 @@ static const float kLit = 0.08F;
             self->_name.frame = CGRectMake(round((LWSettingsSpineWidth - size.width) / 2 * scale) / scale, kNameTop, size.width, size.height);
         });
     }];
+}
+
+- (void)markEdge {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ [NSColor markShelfEdgeOf:self->_spine color:self.section.ink]; }];
 }
 
 - (void)viewDidMoveToWindow {
@@ -190,9 +201,13 @@ static const float kLit = 0.08F;
 
 - (void)dealloc { [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self]; }
 
-- (void)displayOptionsDidChange { self.prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion; }
+- (void)displayOptionsDidChange {
+    self.prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+    for (LWSettingsSpine *spine in _sections) [spine markEdge];
+}
 
 - (BOOL)isFlipped { return YES; }
+- (NSArray<NSView<LWShortcutRoom> *> *)rooms { return _sections; }
 - (NSArray<LWShelfHotspot *> *)spines { return [_sections valueForKey:@"hotspot"]; }
 - (NSView<LWSettingsContent> *)page { return _sections[self.openIndex].page; }
 

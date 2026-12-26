@@ -71,11 +71,12 @@ static const CGFloat kFirstTop = 4;
     let pale = [look mutableCopy];
     pale[NSForegroundColorAttributeName] = [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
         __block NSColor *color;
-        [appearance performAsCurrentDrawingAppearance:^{ color = [[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] colorWithAlphaComponent:0.4]; }];
+        let isStrong = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
+        [appearance performAsCurrentDrawingAppearance:^{ color = [[NSColor.shelfTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] colorWithAlphaComponent:isStrong ? 1 : 0.4]; }];
         return color;
     }];
     _field.placeholderAttributedString = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"Just start typing", @"Empty search") attributes:pale];
-    _field.accessibilityLabel = [LWShelfWords nameOfPage:LWShelfPageSearch];
+    _field.cell.accessibilityLabel = [LWShelfWords nameOfPage:LWShelfPageSearch];
     _field.delegate = self;
     [self addSubview:_field];
 
@@ -85,7 +86,7 @@ static const CGFloat kFirstTop = 4;
     _rows = NSMutableArray.new;
     _people = @[];
     _yours = _others = @[];
-    _hint = [NSTextField shelfTextWithSize:17 color:NSColor.shelfSideColor];
+    _hint = [NSTextField shelfTextWithSize:17 color:NSColor.shelfSecondaryTextColor];
     [self addSubview:_hint];
     _yoursTitle = [self addTitle:NSLocalizedString(@"Your podcasts", @"Section of the search")];
     _peopleTitle = [self addTitle:NSLocalizedString(@"People", @"Section of the search")];
@@ -119,6 +120,13 @@ static const CGFloat kFirstTop = 4;
 }
 
 - (NSView *)heading { return _field; }
+
+/// The field takes the place of a heading, and an empty one would be read out.
+- (NSArray *)accessibilityChildren {
+    let children = [super.accessibilityChildren mutableCopy];
+    [children removeObject:super.heading];
+    return children;
+}
 
 - (void)focusField { [self.window makeFirstResponder:_field]; }
 
@@ -329,6 +337,15 @@ static const CGFloat kFirstTop = 4;
 
 // MARK: - Keyboard
 
+/// Above the first hit lies the field.
+- (BOOL)moveFocusWithArrow:(unichar)key {
+    if ([super moveFocusWithArrow:key]) return YES;
+    if (key != NSUpArrowFunctionKey) return NO;
+
+    [self focusField];
+    return YES;
+}
+
 - (void)controlTextDidChange:(NSNotification *)notification { [self searchFor:_field.stringValue]; }
 
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)command {
@@ -337,10 +354,10 @@ static const CGFloat kFirstTop = 4;
         return YES;
     }
     if (command == @selector(cancelOperation:)) {
-        [self.shelf close];
+        [self.shelf goBack];
         return YES;
     }
-    if (command == @selector(moveDown:)) return [self moveFocusWithEvent:NSApp.currentEvent];
+    if (command == @selector(moveDown:)) return [self moveFocusWithArrow:NSDownArrowFunctionKey];
     return NO;
 }
 

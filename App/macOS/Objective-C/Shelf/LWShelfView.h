@@ -11,6 +11,17 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// What a player adopts whose levels lie above those of the shelf.
+@protocol LWShelfLevels <NSObject>
+
+/// Whether anything can be closed.
+@property (nonatomic, readonly) BOOL isOpen;
+
+/// Closes exactly one level and tells whether there was one.
+- (BOOL)closeOneLevel;
+
+@end
+
 /**
  Creates what stands in a sheet. It is called each time the sheet opens, so nothing of a closed page stays in memory.
 
@@ -93,6 +104,51 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 
 /// Closes whatever is open.
 - (void)close;
+
+/// Moves the focus from the player to the heading of whatever is open, or else to a spine. Called before the player goes.
+- (void)takeFocusOfPlayer;
+
+/// Whether a motion of the shelf goes on. Spines may still show the picture for the width they had before.
+@property (nonatomic, readonly) BOOL isGliding;
+
+/**
+ What Escape closes next: the player where it is open, else the open spine, else `nil`.
+ Before an open spine has its place, it is the shelf itself.
+
+ Keys and badges both ask here, so a badge never stands at anything else.
+ */
+@property (nonatomic, readonly, nullable) NSView *topmostLevel;
+
+/// Closes exactly one level of whatever is topmost, and tells whether there was one.
+- (BOOL)goBack;
+
+/// Lies above everything and takes the badges of the shortcuts. It has no size of its own.
+@property (nonatomic, readonly) CALayer *badges;
+
+/// What stands in the open sheet, or `nil`.
+@property (nonatomic, weak, readonly, nullable) NSView *openContent;
+
+/**
+ Whether a page can be opened, because it has contents.
+
+ @param page The page.
+ */
+- (BOOL)offersPage:(LWShelfPage)page;
+
+/// Every spine on screen from left to right, as what takes the focus on it.
+@property (nonatomic, copy, readonly) NSArray<NSView *> *spines;
+
+/// Where the open spine stands among `spines`, or `NSNotFound`.
+@property (nonatomic, readonly) NSUInteger openSpineIndex;
+
+/// Where the spine with the focus stands among `spines`, or `NSNotFound`.
+@property (nonatomic, readonly) NSUInteger focusedSpineIndex;
+
+/// Whether a text is being edited, or one is on its way to be.
+@property (nonatomic, readonly) BOOL isWriting;
+
+/// Whether space and return press the button that was reached with the keyboard.
+@property (nonatomic, readonly) BOOL pressesFocus;
 
 @end
 

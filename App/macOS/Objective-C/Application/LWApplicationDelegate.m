@@ -30,6 +30,7 @@
 #import "LWPreferencesAudio.h"
 #import "LWShelfCatalog.h"
 #import "LWShelfPages.h"
+#import "LWShelfCommands.h"
 #import "LWShelfPlayerView.h"
 #import "LWShelfSettings.h"
 #import "LWShelfView.h"
@@ -55,6 +56,9 @@ static NSString *const kShelfWindowName = @"Shelf";
 @interface LWApplicationDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) LWApplicationViewController *appViewController;
+
+/// The keys and the menu of the shelf, or `nil` with the old interface.
+@property (nonatomic, strong) LWShelfCommands *shelfCommands;
 
 // Held for as long as the app runs, because letting go of it takes the item out of the menu bar.
 @property (nonatomic, strong) LWStatusItemController *statusItemController;
@@ -930,6 +934,10 @@ continueUserActivity:(NSUserActivity *)userActivity
 // from the menu bar whilst no window is standing. Reached through the window, they could not be opened
 // before it had been built at least once.
 - (void)populatePreferencesWindow:(id)sender {
+    if (self.shelfCommands) {
+        [self.shelfCommands openSettings];
+        return;
+    }
     [self.preferences showPreferencesWindow];
 }
 
@@ -972,7 +980,10 @@ continueUserActivity:(NSUserActivity *)userActivity
         [shelf setContentProvider:^{ return [settings makeView]; } forPage:LWShelfPageSettings];
         shelf.willSignIn = ^{ [settings chooseAccount]; };
         let window = [[LWShelfWindow alloc] initWithShelf:shelf autosaveName:kShelfWindowName];
-        [LWShelfPlayerView addToWindow:window player:LWPlayer.sharedInstance defaults:defaults];
+        let commands = [[LWShelfCommands alloc] initWithWindow:window source:source];
+        commands.player = [LWShelfPlayerView addToWindow:window player:LWPlayer.sharedInstance defaults:defaults];
+        [commands takeMenu:NSApp.mainMenu];
+        self.shelfCommands = commands;
         return window;
     }
 

@@ -39,6 +39,12 @@
     [self replaceMethod:class_getInstanceMethod(NSWorkspace.class, @selector(accessibilityDisplayShouldReduceMotion))
               withBlock:^BOOL(NSWorkspace *workspace) { return reduced; }];
 }
+
+- (void)increaseContrast:(BOOL)increased {
+    [self replaceMethod:class_getInstanceMethod(NSWorkspace.class, @selector(accessibilityDisplayShouldIncreaseContrast))
+              withBlock:^BOOL(NSWorkspace *workspace) { return increased; }];
+    [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
+}
 #endif
 
 @end

@@ -50,7 +50,7 @@ static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
     }
     let word = [self wordWithWeight:self.isChosen ? LWShelfStrongWeight : NSFontWeightRegular];
     let isStrong = self.isChosen || self.isLit;
-    [word drawAtLeft:LWChoiceReach middle:(NSHeight(self.bounds) - kLineHeight) / 2 color:isStrong ? NSColor.shelfTextColor : NSColor.shelfSideColor];
+    [word drawAtLeft:LWChoiceReach middle:(NSHeight(self.bounds) - kLineHeight) / 2 color:isStrong ? NSColor.shelfTextColor : NSColor.shelfSecondaryTextColor];
     if (!self.isChosen) return;
 
     [NSColor.shelfTextColor setFill];

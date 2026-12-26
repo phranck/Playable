@@ -44,10 +44,23 @@ static LWBook *Book(int binding) {
     return book;
 }
 
+/// The lowest row in which two pictures of the same size differ.
+static size_t LastDifferentRow(CGImageRef one, CGImageRef other) {
+    NSData *first = CFBridgingRelease(CGDataProviderCopyData(CGImageGetDataProvider(one)));
+    NSData *second = CFBridgingRelease(CGDataProviderCopyData(CGImageGetDataProvider(other)));
+    const size_t row = CGImageGetBytesPerRow(one);
+    for (size_t y = CGImageGetHeight(one); y > 0; y--) {
+        if (memcmp((const char *)first.bytes + (y - 1) * row, (const char *)second.bytes + (y - 1) * row, row) != 0) {
+            return y;
+        }
+    }
+    return 0;
+}
+
 - (id)spineOf:(LWBook *)book size:(CGSize)size {
     XCTestExpectation *painted = [self expectationWithDescription:@"spine"];
     __block id result = nil;
-    [LWBookRenderer.sharedRenderer paintSpineOfBook:book size:size scale:2 completion:^(id image) {
+    [LWBookRenderer.sharedRenderer paintSpineOfBook:book size:size scale:2 completion:^(id image, __unused CGFloat titleEnd) {
         XCTAssertTrue(NSThread.isMainThread);
         result = image;
         [painted fulfill];
@@ -61,9 +74,13 @@ static LWBook *Book(int binding) {
 }
 
 - (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size {
+    return [self frontOf:book size:size titles:@[@[@"Listen", @"Pause"], @[@"Subscribe", @"Subscribed"]] filled:0];
+}
+
+- (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size titles:(NSArray<NSArray<NSString *> *> *)titles filled:(NSUInteger)filled {
     XCTestExpectation *painted = [self expectationWithDescription:@"front"];
     __block LWBookFront *result = nil;
-    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:2 buttonTitles:@[@[@"Listen", @"Pause"], @[@"Subscribe", @"Subscribed"]]
+    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:2 buttonTitles:titles filled:filled
                                          completion:^(LWBookFront *front) { result = front; [painted fulfill]; }];
     [self waitForExpectations:@[painted] timeout:10];
     return result;
@@ -123,16 +140,33 @@ static NSData *Pixels(id image) {
 
 - (void)testAFrontTellsWhetherItsButtonsFit {
     XCTAssertTrue([self frontOf:Book(8)].buttonsFit);
-    LWBookFront *small = [self frontOf:Book(8) size:CGSizeMake(180, 250)];
+    LWBookFront *small = [self frontOf:Book(8) size:CGSizeMake(110, 250)];
     XCTAssertFalse(small.buttonsFit);
     XCTAssertEqual(small.buttons.count, 2);
+}
+
+- (void)testButtonsWithoutRoomInTheirRowGoIntoTheNextOne {
+    NSMutableArray<NSArray<NSString *> *> *titles = [NSMutableArray array];
+    for (int digit = 4; digit <= 9; digit++) [titles addObject:@[[NSString stringWithFormat:@"No. %d", digit], @"No. 0"]];
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBookFront *front = [self frontOf:Book(binding) size:kFront titles:titles filled:2];
+        XCTAssertTrue(front.buttonsFit, @"binding %d", binding);
+        const book_rect room = front.layout.actions;
+        XCTAssertGreaterThan(CGRectGetMinY(front.buttons.lastObject.frame), CGRectGetMaxY(front.buttons.firstObject.frame), @"binding %d", binding);
+        for (NSUInteger index = 0; index < front.buttons.count; index++) {
+            LWBookButton *button = front.buttons[index];
+            XCTAssertEqual(button.isFilled, index == 2);
+            XCTAssertTrue(CGRectContainsRect(CGRectMake(room.x - 0.5, room.y - 0.5, room.w + 1, room.h + 1), button.frame), @"binding %d", binding);
+            for (NSUInteger i = 0; i < index; i++) XCTAssertFalse(CGRectIntersectsRect(front.buttons[i].frame, button.frame));
+        }
+    }
 }
 
 - (void)testTheRendererKeepsItsOwnCopyOfABook {
     LWBook *book = Book(8);
     NSData *expected = Pixels([self spineOf:book size:kSpine]);
     XCTestExpectation *painted = [self expectationWithDescription:@"spine"];
-    [LWBookRenderer.sharedRenderer paintSpineOfBook:book size:kSpine scale:2 completion:^(id image) {
+    [LWBookRenderer.sharedRenderer paintSpineOfBook:book size:kSpine scale:2 completion:^(id image, __unused CGFloat titleEnd) {
         XCTAssertEqualObjects(Pixels(image), expected);
         [painted fulfill];
     }];
@@ -156,6 +190,16 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
         noted.note = @"Live seit 34 Min.";
         XCTAssertTrue(Differ([self spineOf:Book(binding) size:kSpine], [self spineOf:noted size:kSpine], 0, 400), @"binding %d", binding);
     }
+}
+
+- (void)testAStrongNoteChangesNothingButItsColor {
+    LWBook *plain = Book(8), *strong = Book(8);
+    plain.note = strong.note = @"Live soon";
+    strong.strongNote = YES;
+    const id first = [self spineOf:plain size:CGSizeMake(52, 700)], second = [self spineOf:strong size:CGSizeMake(52, 700)];
+    XCTAssertTrue(Differ(first, second, 0, 700));
+    plain.note = strong.note = nil;
+    XCTAssertEqualObjects(Pixels([self spineOf:plain size:kSpine]), Pixels([self spineOf:strong size:kSpine]));
 }
 
 - (void)testALiveBookIsLetteredLarger {
@@ -189,6 +233,52 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
         endless.note = @"Live seit 1 Std. 12 Min.";
         const CGFloat bottom = 887 - [endless spineFootForWidth:134];
         XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 133, 887), @"binding %d", binding);
+    }
+}
+
+- (CGFloat)titleEndOf:(LWBook *)book size:(CGSize)size {
+    __block CGFloat end = 0;
+    XCTestExpectation *painted = [self expectationWithDescription:@"painted"];
+    [LWBookRenderer.sharedRenderer paintSpineOfBook:book size:size scale:2 completion:^(__unused id image, CGFloat titleEnd) {
+        end = titleEnd;
+        [painted fulfill];
+    }];
+    [self waitForExpectations:@[painted] timeout:20];
+    return end;
+}
+
+- (void)testOnlyTheTitleLeavesTheReserveFree {
+    const CGSize wide = {134, 887};
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *brief = Book(binding), *endless = Book(binding);
+        brief.titleReserve = endless.titleReserve = 60;
+        brief.title = @"K";
+        endless.title = [@"K" stringByPaddingToLength:300 withString:@"unst der Unvernunft " startingAtIndex:0];
+        const CGFloat bottom = 887 - [endless spineFootForWidth:134];
+        XCTAssertFalse(Differ([self spineOf:brief size:wide], [self spineOf:endless size:wide], bottom - 60, 887), @"binding %d", binding);
+        XCTAssertLessThanOrEqual([self titleEndOf:endless size:wide], bottom - 60, @"binding %d", binding);
+    }
+}
+
+- (void)testANoteIsWholeOrMissing {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *bare = Book(binding), *noted = Book(binding);
+        noted.note = @"Live seit 1 Std. 12 Min.";
+        const CGFloat titleEnd = [self titleEndOf:bare size:CGSizeMake(134, 900)];
+        XCTAssertEqual([self titleEndOf:noted size:CGSizeMake(134, 900)], titleEnd, @"binding %d", binding);
+        id whole = [self spineOf:noted size:CGSizeMake(134, 900)], none = [self spineOf:bare size:CGSizeMake(134, 900)];
+        BOOL wasWhole = NO, wasMissing = NO;
+        for (CGFloat controls = 0; controls < 700; controls += 20) {
+            noted.controlsHeight = bare.controlsHeight = controls;
+            // The title itself has to fit, or it would differ too.
+            if ([self titleEndOf:bare size:CGSizeMake(134, 900)] != titleEnd) break;
+            NSData *seen = Pixels([self spineOf:noted size:CGSizeMake(134, 900)]);
+            const BOOL isWhole = [seen isEqualToData:Pixels(whole)], isMissing = [seen isEqualToData:Pixels(none)];
+            XCTAssertTrue(isWhole || isMissing, @"binding %d, controls %g", binding, controls);
+            wasWhole |= isWhole;
+            wasMissing |= isMissing;
+        }
+        XCTAssertTrue(wasWhole && wasMissing, @"binding %d", binding);
     }
 }
 
@@ -316,6 +406,37 @@ static BOOL Differ(id first, id second, CGFloat from, CGFloat to) {
         CFRelease(descriptor);
     }
     XCTAssertEqual(count, 25);
+}
+
+/// Books with and without a title differ only as far down as the title reaches.
+- (void)testTheEndOfTheTitleIsWhereItsInkEnds {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) for (NSNumber *live in @[@NO, @YES]) {
+        // This one also paints the first letter on its ground.
+        if (binding == 13) {
+            continue;
+        }
+        LWBook *named = Book(binding), *empty = Book(binding);
+        named.live = empty.live = live.boolValue;
+        empty.title = @"";
+        __block CGFloat end = -1, none = -1;
+        __block id with = nil, without = nil;
+        XCTestExpectation *painted = [self expectationWithDescription:@"spines"];
+        [LWBookRenderer.sharedRenderer paintSpineOfBook:named size:CGSizeMake(52, 700) scale:1 completion:^(id image, CGFloat titleEnd) {
+            with = image;
+            end = titleEnd;
+        }];
+        [LWBookRenderer.sharedRenderer paintSpineOfBook:empty size:CGSizeMake(52, 700) scale:1 completion:^(id image, CGFloat titleEnd) {
+            without = image;
+            none = titleEnd;
+            [painted fulfill];
+        }];
+        [self waitForExpectations:@[painted] timeout:10];
+
+        const size_t last = LastDifferentRow((__bridge CGImageRef)with, (__bridge CGImageRef)without);
+        XCTAssertGreaterThanOrEqual(end + 2, (CGFloat)last, @"%d", binding);
+        XCTAssertLessThan(end - (CGFloat)last, 12, @"%d", binding);
+        XCTAssertEqual(none, 0, @"%d", binding);
+    }
 }
 
 @end

@@ -21,6 +21,9 @@ static const CGFloat kPaleGround = 0.16, kPaleInk = 0.72;
 /// The free room between image, word, bars, button and lettering, from the image upward.
 static const CGFloat kGap = 10, kButtonGap = 12;
 static const CGFloat kWordHeight = 17;
+/// What a badge with a digit needs below the name, in addition to the room that is free anyway. Without a badge the note may stand there.
+static const CGFloat kDigitRoom = 32;
+static const CGFloat kBadgeGap = 6;
 static const CGFloat kButtonGrowth = 1.1;
 /// The narrowest spine that has room for the button.
 static const CGFloat kControlsWidth = 56;
@@ -40,6 +43,8 @@ static const NSUInteger kWearRange = 388;
     /// The next picture with its size, until it is shown.
     id _next;
     CGSize _size, _nextSize, _askedSize;
+    /// How far the name reaches down, and how high the controls are, both in the picture that is seen and in the next one.
+    CGFloat _titleEnd, _nextTitleEnd, _controlsHeight, _nextControlsHeight;
     CGFloat _scale;
     NSString *_askedLook;
     /// Counts the pictures that were asked for, and tells which of them was taken last.
@@ -124,14 +129,17 @@ static const NSUInteger kWearRange = 388;
     _book.title = podcast.name;
     _book.text = podcast.text;
     _book.live = isAudible;
+    _book.strongNote = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast;
     _book.note = isPale || size.width < LWShelfNoteWidth ? nil : [LWShelfWords noteOfPodcast:podcast now:now];
-    _book.controlsHeight = isPale ? kPlusGap + kPlusEdge + kButtonGap : !isOnAir || size.width < LWShelfNoteWidth ? 0
+    let controls = isPale ? kPlusGap + kPlusEdge + kButtonGap : !isOnAir || size.width < LWShelfNoteWidth ? 0
         : isAudible && size.width >= kControlsWidth ? kGap + kWordHeight + kGap + LWLiveBars.size.height + kButtonGap + kButtonEdge + kButtonGap
                                                     : kGap + LWLiveBars.size.height + kButtonGap;
+    _book.controlsHeight = controls;
+    _book.titleReserve = self.hasDigit && size.width >= LWShelfLetteringWidth ? kDigitRoom : 0;
     _spine.accessibilityLabel = [LWShelfWords labelOfPodcast:podcast now:now];
     _listen.accessibilityLabel = [self listenLabel];
 
-    let look = [NSString stringWithFormat:@"%@|%@|%d|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.controlsHeight, scale,
+    let look = [NSString stringWithFormat:@"%@|%@|%d|%d|%g|%g|%g|%@", _book.title, _book.note, _book.isLive, _book.isStrongNote, _book.controlsHeight, _book.titleReserve, scale,
                 isPale ? self.effectiveAppearance.name : nil];
     if (CGSizeEqualToSize(size, _askedSize) && [look isEqualToString:_askedLook]) {
         // The same picture may still be on its way for a motion that was replaced by this one.
@@ -146,7 +154,7 @@ static const NSUInteger kWearRange = 388;
     let asked = ++_asked;
     LWBook *painted = [_book copy];
     if (isPale) [self bleach:painted];
-    void (^take)(id) = ^(id picture) {
+    void (^take)(id, CGFloat) = ^(id picture, CGFloat titleEnd) {
         // An older picture of the same size fills in until the one with the new cover follows.
         if (asked < self->_taken || !CGSizeEqualToSize(size, self->_askedSize)) return;
         self->_taken = asked;
@@ -154,10 +162,12 @@ static const NSUInteger kWearRange = 388;
         self->_nextSize = size;
         self->_painted = painted;
         self->_isNextPale = isPale;
+        self->_nextTitleEnd = titleEnd;
+        self->_nextControlsHeight = controls;
     };
     if (size.width < LWShelfLetteringWidth) {
         // A plain stripe needs no renderer.
-        take([LWShelfPictures stripeWithScale:scale]);
+        take([LWShelfPictures stripeWithScale:scale], 0);
         _waiting = nil;
         return NO;
     }
@@ -166,8 +176,8 @@ static const NSUInteger kWearRange = 388;
     // The language decides how the spine reads, so it is known before the first picture.
     [LWPodcastLanguage examinePodcast:podcast completion:^(BOOL isEnglish) {
         self->_book.english = painted.english = isEnglish;
-        [LWBookRenderer.sharedRenderer paintSpineOfBook:painted size:size scale:scale completion:^(id picture) {
-            take(picture);
+        [LWBookRenderer.sharedRenderer paintSpineOfBook:painted size:size scale:scale completion:^(id picture, CGFloat titleEnd) {
+            take(picture, titleEnd);
             if (self->_waiting == waiting) self->_waiting = nil;
             for (dispatch_block_t next in waiting) next();
         }];
@@ -196,6 +206,8 @@ static const NSUInteger kWearRange = 388;
                                                        : NSLocalizedString(@"Listen to %@ live", @"Round button on a spine"), self.podcast.name];
 }
 
+- (void)markEdge { [NSColor markShelfEdgeOf:self.layer color:[NSColor colorWithShelfValue:(_painted ?: _book).inkColor]]; }
+
 - (void)showPreparedWhilstGliding:(BOOL)isGliding {
     if (!_next || (isGliding && _nextSize.width < _size.width)) return;
 
@@ -206,10 +218,21 @@ static const NSUInteger kWearRange = 388;
         self->_face.contents = self->_next;
         self->_face.backgroundColor = self->_nextSize.width < LWShelfLetteringWidth ? [NSColor colorWithShelfValue:self->_painted.groundColor].CGColor : nil;
         self->_size = self->_nextSize;
+        self->_titleEnd = self->_nextTitleEnd;
+        self->_controlsHeight = self->_nextControlsHeight;
         [self place];
+        [self markEdge];
     });
     _next = nil;
     [self showControls];
+}
+
+- (CGRect)freeRoom {
+    if (!_painted) return CGRectZero;
+
+    let top = _titleEnd + kBadgeGap;
+    let foot = _size.height - [_painted spineFootForWidth:_size.width] - _controlsHeight - kBadgeGap;
+    return CGRectMake(0, top, _size.width, MAX(0, foot - top));
 }
 
 - (void)settle { [self showPreparedWhilstGliding:NO]; }
@@ -273,7 +296,7 @@ static const NSUInteger kWearRange = 388;
         [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ LWShelfAtOnce(^{ self->_button.backgroundColor = NSColor.shelfTextColor.CGColor; }); }];
         [self showSign];
     }
-    let hasBars = !_isPale && _painted.controlsHeight > 0;
+    let hasBars = !_isPale && _controlsHeight > 0;
     let isAudible = hasBars && _painted.isLive && _size.width >= kControlsWidth;
     if (hasBars) {
         LWShelfAtOnce(^{

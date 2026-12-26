@@ -69,7 +69,7 @@ static const size_t kGuard = 64;
 - (void)setUp {
     // The renderer brings the bundled files; the library is idle again as soon as it delivers
     XCTestExpectation *loaded = [self expectationWithDescription:@"loaded"];
-    [LWBookRenderer.sharedRenderer paintSpineOfBook:[LWBook new] size:CGSizeMake(8, 80) scale:1 completion:^(__unused id image) {
+    [LWBookRenderer.sharedRenderer paintSpineOfBook:[LWBook new] size:CGSizeMake(8, 80) scale:1 completion:^(__unused id image, __unused CGFloat titleEnd) {
         [loaded fulfill];
     }];
     [self waitForExpectations:@[loaded] timeout:10];
@@ -335,9 +335,9 @@ static NSUInteger FirstDifference(NSData *a, NSData *b, NSUInteger width) {
             book_button buttons[2];
             XCTAssertNotNil([self frontOf:Info(binding) width:w height:small ? 250 : 560 scale:1 layout:&layout]);
             const book_row row = book_place_buttons(&layout, labels, 2, buttons);
-            const float end = buttons[1].box.x + buttons[1].box.w;
+            const float end = buttons[1].box.y + buttons[1].box.h;
             XCTAssertEqual(row, small ? BOOK_ROW_TOO_LARGE : BOOK_ROW_FITS, @"binding %d, width %g", binding, w);
-            XCTAssertEqual(end > layout.actions.x + layout.actions.w + 0.5F, small, @"binding %d, width %g", binding, w);
+            XCTAssertEqual(end > layout.actions.y + layout.actions.h + 0.5F, small, @"binding %d, width %g", binding, w);
             XCTAssertGreaterThanOrEqual(buttons[0].box.x, 34, @"binding %d: a row never covers the fold", binding);
         }
     }

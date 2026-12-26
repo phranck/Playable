@@ -39,6 +39,9 @@ NS_ASSUME_NONNULL_BEGIN
 #if TARGET_OS_OSX
 /// Answers for the Reduce Motion setting of this Mac until the test ends.
 - (void)reduceMotion:(BOOL)reduced;
+
+/// Turns Increase Contrast of this Mac on or off for the test, and tells everybody as the system does.
+- (void)increaseContrast:(BOOL)increased;
 #endif
 
 @end

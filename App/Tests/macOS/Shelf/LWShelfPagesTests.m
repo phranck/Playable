@@ -476,15 +476,6 @@
     XCTAssertLessThan(duration, [self timeLimit:0.1]);
 }
 
-- (void)testTheKeysOfThePages {
-    [self openWithSubscriptions:3 others:3 page:LWShelfPageNone];
-    NSDictionary<NSString *, NSNumber *> *pages = @{@"1": @(LWShelfPageToday), @"2": @(LWShelfPageAllPodcasts), @"3": @(LWShelfPageBrowse), @"f": @(LWShelfPageSearch)};
-    for (NSString *key in pages) {
-        [self.stage press:key modifiers:NSEventModifierFlagCommand];
-        XCTAssertEqual(self.stage.shelf.state.openPage, pages[key].integerValue, @"%@", key);
-    }
-}
-
 // MARK: - First start
 
 - (void)testAListenerWithoutPodcastsGetsSuggestions {

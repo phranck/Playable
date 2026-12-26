@@ -12,6 +12,7 @@
 #import "LWImageCache.h"
 #import "LWPlayer.h"
 #import "LWShareLink.h"
+#import "LWShelfDigits.h"
 #import "LWUserManager.h"
 #import "PFUser+Playable.h"
 
@@ -52,6 +53,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     LWUserManager *_users;
     LWPlayer *_player;
     NSUserDefaults *_defaults;
+    LWShelfDigits *_digits;
     /// When each registration went on air, as far as this app saw it.
     NSMutableDictionary<NSString *, NSDate *> *_starts;
     NSMutableSet<NSString *> *_toggledIDs;
@@ -69,6 +71,8 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     _users = users;
     _player = player;
     _defaults = defaults;
+    _digits = [[LWShelfDigits alloc] initWithDefaults:defaults];
+    [_digits keepPodcasts:self.pins];
     _starts = NSMutableDictionary.new;
     _toggledIDs = NSMutableSet.new;
     _podcasts = [self currentPodcasts];
@@ -182,9 +186,12 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 // MARK: - Podcasts
 
+/// The podcasts the listener keeps in the shelf, the one pinned first in front.
+- (NSArray<NSString *> *)pins { return [_defaults stringArrayForKey:kPinsKey] ?: @[]; }
+
 - (NSArray<LWShelfPodcast *> *)currentPodcasts {
     let sections = [_catalog channelsMatchingSearchTerm:nil favoriteIDs:nil];
-    let pins = [NSSet setWithArray:[_defaults stringArrayForKey:kPinsKey] ?: @[]];
+    let pins = [NSSet setWithArray:self.pins];
     let listener = _users.currentUser;
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
     // Whoever was live before the connection broke may not be any more. Only what is heard is certain.
@@ -265,7 +272,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     let channel = [_catalog podcastWithId:identifier];
     if (!channel) return;
 
-    let pins = [NSMutableOrderedSet<NSString *> orderedSetWithArray:[_defaults stringArrayForKey:kPinsKey] ?: @[]];
+    let pins = [NSMutableOrderedSet<NSString *> orderedSetWithArray:self.pins];
     if ([channel isFollowedInChannelIds:pins.set]) {
         // Any registration may have been the leading one when the podcast was pinned.
         for (LWChannel *member in channel.members) [pins removeObject:member.channelId];
@@ -273,6 +280,34 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     else [pins addObject:channel.leader.channelId];
 
     [_defaults setObject:pins.array forKey:kPinsKey];
+    [_digits keepPodcasts:pins.array];
+    [self setNeedsUpdate];
+}
+
+// MARK: - Digits
+
+/// The registration a podcast was pinned with, which any of its members may be.
+- (NSString *)pinOfPodcast:(NSString *)identifier {
+    let channel = [_catalog podcastWithId:identifier];
+    for (NSString *pin in self.pins) if ([channel memberWithId:pin]) return pin;
+    return nil;
+}
+
+- (NSString *)podcastAtDigit:(NSUInteger)digit {
+    let pin = [_digits podcastAtDigit:digit];
+    return pin ? [_catalog podcastWithId:pin].channelId : nil;
+}
+
+- (NSUInteger)digitOfPodcast:(NSString *)identifier {
+    let pin = [self pinOfPodcast:identifier];
+    return pin ? [_digits digitOfPodcast:pin] : 0;
+}
+
+- (void)giveDigit:(NSUInteger)digit toPodcast:(NSString *)identifier {
+    let pin = [self pinOfPodcast:identifier];
+    if (!pin) return;
+
+    [_digits giveDigit:digit toPodcast:pin];
     [self setNeedsUpdate];
 }
 

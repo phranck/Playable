@@ -11,6 +11,7 @@
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 #import "NSTextField+Shelf.h"
+#import "NSView+ShelfOrder.h"
 
 const CGFloat LWShelfSectionHead = 28, LWShelfSectionGap = 26;
 
@@ -56,6 +57,7 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
 - (BOOL)isFlipped { return YES; }
 
 - (NSView *)heading { return _heading; }
+- (NSArray *)accessibilityChildren { return self.shelfElementsInOrder; }
 
 - (void)setTitle:(NSString *)title {
     if ([title isEqualToString:_title]) return;
@@ -64,6 +66,8 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     [_headline removeFromSuperview];
     _headline = [NSTextField shelfHeadlineWithText:title];
     [self addSubview:_headline positioned:NSWindowBelow relativeTo:_heading];
+    // The heading already says it.
+    _headline.cell.accessibilityElement = NO;
     _heading.accessibilityLabel = title;
     _heading.frame = _headline.frame;
 }
@@ -122,7 +126,7 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     if (_notice.superview != view) for (NSView *part in @[_notice, _retry]) [view addSubview:part];
     if (![_notice.stringValue isEqualToString:text]) {
         _notice.stringValue = text;
-        if (self.window) NSAccessibilityPostNotificationWithUserInfo(self.window, NSAccessibilityAnnouncementRequestedNotification, @{NSAccessibilityAnnouncementKey: text});
+        LWShelfAnnounce(text, self);
     }
     var bottom = [_notice placeAtLeft:LWSpineSheetMargin top:top width:NSWidth(view.bounds) - 2 * LWSpineSheetMargin];
     if (!_retry.isHidden) {
@@ -177,6 +181,10 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     let isArrow = key == NSUpArrowFunctionKey || key == NSDownArrowFunctionKey || key == NSLeftArrowFunctionKey || key == NSRightArrowFunctionKey;
     if (!isArrow || event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl)) return NO;
 
+    return [self moveFocusWithArrow:key];
+}
+
+- (BOOL)moveFocusWithArrow:(unichar)key {
     let owner = self.window.firstResponder;
     NSView *start = [owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:self] ? (NSView *)owner : self.heading;
     var next = [self cellFrom:start key:key];

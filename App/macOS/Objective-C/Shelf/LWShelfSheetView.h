@@ -81,6 +81,14 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
  */
 - (BOOL)moveFocusWithEvent:(NSEvent *)event;
 
+/**
+ Moves the keyboard focus to the next podcast in a direction.
+
+ @param key The function key of an arrow, such as `NSDownArrowFunctionKey`.
+ @return `NO` where no podcast follows.
+ */
+- (BOOL)moveFocusWithArrow:(unichar)key;
+
 /// Opens the book of a podcast.
 - (void)openBook:(NSString *)identifier;
 

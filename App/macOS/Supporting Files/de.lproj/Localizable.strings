@@ -642,6 +642,9 @@
 /* Shelf: button on a front of a podcast that is kept in the shelf */
 "In Shelf" = "Im Regal";
 
+/* Shelf: button on a front that opens the choice between the keyboard shortcuts from Command-4 to Command-9 */
+"Choose a digit" = "Ziffer wählen";
+
 /* Shelf: entry in the menu of a spine */
 "Listen" = "Hören";
 
@@ -698,6 +701,12 @@
 
 /* Shelf: a page without the server */
 "Playable cannot reach its server right now." = "Playable erreicht seinen Server gerade nicht.";
+
+/* Shelf: VoiceOver announcement, a podcast of the listener went live */
+"%@ is live now." = "%@ ist jetzt live.";
+
+/* Shelf: VoiceOver announcement, several podcasts of the listener went live together. The placeholder is their list */
+"%@ are live now." = "%@ sind jetzt live.";
 
 /* Shelf: today without a broadcast */
 "Nobody is live right now." = "Gerade ist niemand live.";
@@ -833,3 +842,12 @@
 
 /* Shelf: entry in the menu Playback */
 "Large Player" = "Großer Player";
+
+/* Shelf: entry in the menu Podcasts */
+"One Spine to the Left" = "Ein Rücken nach links";
+
+/* Shelf: entry in the menu Podcasts */
+"One Spine to the Right" = "Ein Rücken nach rechts";
+
+/* Shelf: the space bar on the badge of a shortcut */
+"Space" = "Leertaste";

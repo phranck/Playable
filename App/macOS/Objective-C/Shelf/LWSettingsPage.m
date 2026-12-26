@@ -53,6 +53,7 @@ static const CGFloat kFirstRowRise = 12;
     _scroller.scrollerStyle = NSScrollerStyleOverlay;
     _scroller.automaticallyAdjustsContentInsets = NO;
     _scroller.documentView = _ground;
+    _scroller.accessibilityLabel = title;
     [self addSubview:_scroller];
 
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(didBecomeActive)

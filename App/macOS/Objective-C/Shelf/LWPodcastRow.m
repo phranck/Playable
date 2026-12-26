@@ -42,8 +42,8 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     [self.layer addSublayer:_ground];
 
     _name = [LWMarkedLabel shelfLabelWithSize:isCompact ? 15 : 17 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
-    _text = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSideColor];
-    _facts = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSideColor];
+    _text = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    _facts = [NSTextField shelfLabelWithSize:14 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
     for (NSTextField *line in @[_name, _text, _facts]) {
         line.accessibilityElement = NO;
         [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];

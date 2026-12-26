@@ -5,8 +5,9 @@
 
 #import <AppKit/AppKit.h>
 #import "LWShelfPlayer.h"
+#import "LWShelfView.h"
 
-@class LWLargePlayer, LWPlayer, LWShelfSound, LWShelfSoundPage, LWShelfView, LWShelfWindow, LWSmallPlayer;
+@class LWLargePlayer, LWPlayer, LWShelfSound, LWShelfSoundPage, LWShelfWindow, LWSmallPlayer;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -16,7 +17,7 @@ NS_ASSUME_NONNULL_BEGIN
  It enters the shelf with the first podcast and leaves it when the listener stops. The shelf keeps it in between,
  so it lives as long as the shelf. The sound does not depend on it.
  */
-@interface LWShelfPlayerView : NSView
+@interface LWShelfPlayerView : NSView <LWShelfLevels>
 
 /**
  Puts the player into a shelf, visible as soon as something plays.
@@ -33,13 +34,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
 /**
- Puts a player into the shelf of a window, together with its keys and its menu.
+ Puts a player into the shelf of a window, together with its menu.
 
  @param window   The window with the shelf. It keeps the player.
  @param player   The transport of the app.
  @param defaults Keeps the volume of this Mac and whether the bars show.
+ @return The player, which the shelf keeps.
  */
-+ (void)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)player defaults:(NSUserDefaults *)defaults;
++ (instancetype)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)player defaults:(NSUserDefaults *)defaults;
 
 /// The parts, for tests.
 @property (nonatomic, readonly) LWSmallPlayer *small;
@@ -49,13 +51,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the bars follow the sound and whether the time counts right now.
 @property (nonatomic, readonly) BOOL barsMove, clockRuns;
 
-/**
- Uses a key where the player has something to do for it: Escape closes one level, the space bar pauses and plays.
-
- @param event The key press.
- @return `YES` where nobody else may see it.
- */
-- (BOOL)useKey:(NSEvent *)event;
+/// Whether there is anything to pause or to play.
+@property (nonatomic, readonly) BOOL canToggleSound;
 
 /// Changes between the small and the large player.
 - (IBAction)togglePlayerSize:(nullable id)sender;

@@ -59,10 +59,14 @@ static const CGFloat kFocusFrame = 3;
 
 - (BOOL)acceptsFirstResponder { return !self.isHiddenOrHasHiddenAncestor; }
 
-- (BOOL)becomeFirstResponder {
+- (void)showFocus {
     let window = [self.window isKindOfClass:LWShelfWindow.class] ? (LWShelfWindow *)self.window : nil;
     self.layer.borderColor = NSColor.shelfFocusColor.CGColor;
     self.layer.borderWidth = window.isKeyboardInUse ? kFocusFrame : 0;
+}
+
+- (BOOL)becomeFirstResponder {
+    [self showFocus];
     return [super becomeFirstResponder];
 }
 
@@ -72,7 +76,9 @@ static const CGFloat kFocusFrame = 3;
 }
 
 - (void)keyDown:(NSEvent *)event {
-    if ([@[@" ", @"\r"] containsObject:event.charactersIgnoringModifiers ?: @""]) [self accessibilityPerformPress];
+    let key = event.charactersIgnoringModifiers ?: @"";
+    if (self.returnAction && [key isEqualToString:@"\r"]) self.returnAction();
+    else if ([@[@" ", @"\r"] containsObject:key]) [self accessibilityPerformPress];
     else [super keyDown:event];
 }
 

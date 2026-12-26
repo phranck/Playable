@@ -36,6 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, readwrite) NSArray<LWShelfPodcast *> *podcasts;
 @property (nonatomic, copy, readwrite, nullable) NSString *listeningID;
 
+/// Which digit opens which podcast.
+@property (nonatomic, readonly) NSMutableDictionary<NSNumber *, NSString *> *digits;
+
 /// Whether a stage also fills the sheets. `YES` for an example with others.
 @property (nonatomic) BOOL providesPages;
 
