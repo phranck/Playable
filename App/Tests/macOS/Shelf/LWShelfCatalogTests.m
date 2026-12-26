@@ -73,6 +73,14 @@
 }
 @end
 
+/// The real catalog, except that its requests are counted instead of sent and never answered.
+@interface LWShelfCountedCatalog : LWChannelManager
+@property (nonatomic) NSUInteger requests;
+@end
+@implementation LWShelfCountedCatalog
+- (void)fetchChannels:(PFQueryArrayResultBlock)completion { self.requests++; }
+@end
+
 /// A registration whose cover lies in a file.
 @interface LWShelfTestChannel : LWChannel
 @property (nonatomic, copy) NSURL *thumbnail;
@@ -414,6 +422,20 @@
 - (void)testARecoveredSessionLoadsAgain {
     [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
     XCTAssertEqual(self.catalog.refreshes, 1);
+}
+
+/// The shelf and the icon in the menu bar both ask for the list then, and share one request.
+- (void)testARecoveredSessionSendsOneRequestForEverybody {
+    LWShelfCountedCatalog *catalog = [[LWShelfCountedCatalog alloc] initSingleton];
+    id icon = [NSNotificationCenter.defaultCenter addObserverForName:LWUserSessionRecoveredNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        [catalog updateWithCompletion:^{}];
+    }];
+    LWShelfCatalog *source = [[LWShelfCatalog alloc] initWithCatalog:catalog users:self.users player:(LWPlayer *)self.player library:self.library defaults:self.defaults];
+    XCTAssertNotNil(source);
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
+    [self runQueuedWork];
+    [NSNotificationCenter.defaultCenter removeObserver:icon];
+    XCTAssertEqual(catalog.requests, 1);
 }
 
 - (void)testALostConnectionIsToldAndItsReturnLoadsAgain {
