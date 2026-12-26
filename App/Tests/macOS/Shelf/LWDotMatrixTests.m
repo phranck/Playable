@@ -67,6 +67,19 @@ static NSInteger lowestRow(NSString *name) {
     XCTAssertGreaterThan(lowestRow(@";"), lowestRow(@"H"));
 }
 
+/// The first column in which a name lights a dot.
+static NSInteger firstColumn(NSString *name) {
+    let picture = written(name, LWFaceName);
+    NSData *data = bytes(picture);
+    const uint32_t *dots = data.bytes;
+    for (NSInteger column = 0; column < picture.columns; column++) for (NSInteger row = 0; row < picture.rows; row++) if (dots[row * picture.columns + column]) return column;
+    return -1;
+}
+
+- (void)testANameBeginsOnTheLineOfTheTextBelow {
+    for (NSString *name in @[@"CRE", @"Logbuch", @"Technik", @"Jung", @"Wrint", @"Äpfel", @"1984", @"iPod"]) XCTAssertEqual(firstColumn(name), 0, @"%@", name);
+}
+
 /// Names from all over the world, as the podcast directory has them.
 static NSArray<NSString *> *namesOfTheWorld(void) {
     return @[@"Привет, мир! Живой эфир", @"Ελληνική Ραδιοφωνία Ψυχή", @"東京ポッドキャスト 日本語", @"한국어 팟캐스트 라디오", @"中文播客节目 第12回", @"بودكاست عربي", @"פודקאסט ישראל", @"हिन्दी पॉडकास्ट", @"พอดแคสต์ไทย", @"Radio 東京 Live 🎙", @"FM שלום 12 עולם", @"Tiếng Việt mỗi ngày", @"Chuyện của người Hà Nội"];

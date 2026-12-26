@@ -326,12 +326,14 @@ enum { LWNameRows = 20, LWNameBase = 15 };
     NSFont *face = LWNameFont(LWNameSize);
     NSData *coverage = LWCoverage(width, LWNameRows, ^(CGContextRef context) {
         CTLineRef line = LWCreateLine(text, face);
+        // The space a font keeps before its first letter would move the name off the line of the text below.
+        CGFloat start = -round(CGRectGetMinX(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds)));
         for (id part in (__bridge NSArray *)CTLineGetGlyphRuns(line)) {
             CTRunRef run = (__bridge CTRunRef)part;
             NSFont *font = ((__bridge NSDictionary *)CTRunGetAttributes(run))[NSFontAttributeName];
             // The face of the names has hard dots. What it lacks comes from the system and needs shades.
             CGContextSetShouldAntialias(context, ![font.familyName isEqualToString:face.familyName]);
-            CGContextSetTextPosition(context, 0, LWNameRows - LWNameBase);
+            CGContextSetTextPosition(context, start, LWNameRows - LWNameBase);
             CTRunDraw(run, context, CFRangeMake(0, 0));
         }
         CFRelease(line);
