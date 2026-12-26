@@ -223,6 +223,10 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 }
 
 - (void)testTheMenuBarGetsTheColorOfTheCoverAlsoWithoutAWindow {
+    let standard = NSUserDefaults.standardUserDefaults;
+    let isTinted = standard.tintsMenuBarPlayer;
+    [self addTeardownBlock:^{ standard.tintsMenuBarPlayer = isTinted; }];
+    standard.tintsMenuBarPlayer = YES;
     // Another test may have left its podcast.
     [LWPlayerTint.sharedTint takeColor:nil];
     [self open];
@@ -347,7 +351,6 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     [self hear];
     [self toggleSize];
     let inside = self.corner;
-    let cover = [self.host.device areaOfPart:LWDevicePartCover].size;
     [self takeOut];
     XCTAssertTrue(self.host.isReleased);
     XCTAssertTrue(self.defaults.playerIsReleased);
@@ -355,7 +358,6 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertTrue(self.free.isVisible);
     XCTAssertEqual(NSWidth(self.free.frame), LWLargeWidth + 2 * LWFreeRim);
     XCTAssertEqual(NSHeight(self.free.frame), LWLargeHeight + 2 * LWFreeRim);
-    XCTAssertTrue(CGSizeEqualToSize([self.host.device areaOfPart:LWDevicePartCover].size, cover));
     XCTAssertTrue(NSContainsRect(kScreen, self.free.frame));
     XCTAssertFalse(self.host.isOpen, @"The shelf has no level to close there");
     XCTAssertFalse([self.stage.elements containsObject:(id)self.host.slot]);
@@ -396,18 +398,62 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertEqual(self.player.watchers, 0);
 }
 
-- (void)testItsUpperLeftCornerStaysWhilstItsSizeChanges {
+- (void)testItIsAlwaysLargeOutsideOfTheShelf {
     [self open];
     [self hear];
     [self takeOut];
-    let small = self.corner;
-    [self toggleSize];
+    XCTAssertTrue(self.host.device.large);
     XCTAssertEqual(self.host.device.plate.size.width, LWLargeWidth);
-    XCTAssertEqual(self.corner.x, small.x);
-    XCTAssertEqual(self.corner.y, small.y);
+    XCTAssertEqual(self.host.device.plate.size.height, LWLargeHeight);
+    XCTAssertEqual(NSWidth(self.free.frame), LWLargeWidth + 2 * LWFreeRim);
+    self.free.pretendsToBeKey = YES;
+    [self.host togglePlayerSize:nil];
     [self toggleSize];
-    XCTAssertEqual(NSWidth(self.free.frame), LWSmallWidth + 2 * LWFreeRim);
-    XCTAssertEqual(self.corner.x, small.x);
+    XCTAssertFalse([self.host closeOneLevel]);
+    XCTAssertTrue(self.host.device.large);
+    XCTAssertTrue(CGRectIsNull([self.host.device areaOfPart:LWDevicePartCover]), @"The cover has nothing to change there");
+
+    [self.host stopPlayer:nil];
+    [self hear];
+    XCTAssertTrue(self.host.device.large, @"The next podcast as well");
+    [self takeOut];
+    XCTAssertTrue(self.host.device.large);
+    [self toggleSize];
+    XCTAssertEqual(self.host.device.plate.size.width, LWSmallWidth, @"In the shelf it can be small again");
+}
+
+- (void)testItLeavesTheShelfWithoutItsSpeakers {
+    [self open];
+    [self hear];
+    [self.host togglePlayerSpeakers:nil];
+    [self settle];
+    XCTAssertEqual(self.browser.starts, 1);
+    [self takeOut];
+    XCTAssertFalse(self.player.state.showsSpeakers);
+    XCTAssertEqual(self.host.device.plate.size.width, LWLargeWidth);
+    XCTAssertEqual(self.browser.stops, 1);
+}
+
+- (void)testAReleasedPlayerIsLargeAtTheNextStart {
+    self.defaults.playerIsReleased = YES;
+    [self open];
+    [self hear];
+    XCTAssertTrue(self.host.device.large);
+    XCTAssertEqual(NSWidth(self.free.frame), LWLargeWidth + 2 * LWFreeRim);
+}
+
+- (void)testItsUpperLeftCornerStaysWhilstTheSpeakersOpenAndClose {
+    [self open];
+    [self hear];
+    [self takeOut];
+    let before = self.corner;
+    for (NSUInteger round = 0; round < 2; round++) {
+        [self.player toggleSpeakers];
+        XCTAssertTrue([self.stage waitFor:^BOOL{ return !self.host.isGliding; }]);
+        [self settle];
+        XCTAssertEqual(self.corner.x, before.x);
+        XCTAssertEqual(self.corner.y, before.y);
+    }
 }
 
 - (void)testTheEdgeOfTheScreenPushesItOnlyWhilstTheSpeakersAreOpen {
@@ -480,22 +526,22 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     [self.stage.shelf togglePage:LWShelfPageSettings];
     [self settle];
     XCTAssertTrue(self.host.device.large);
-    [self toggleSize];
-    [self toggleSize];
+    [self.host togglePlayerSpeakers:nil];
+    [self settle];
     XCTAssertEqual(self.stage.shelf.state.openPage, LWShelfPageSettings);
 }
 
-- (void)testTheShortcutBringsItsWindowForwardBeforeItChangesItsSize {
+- (void)testTheShortcutBringsItsWindowForward {
     [self open];
     [self hear];
     [self takeOut];
     let calls = self.free.calls;
     [self.host togglePlayerSize:nil];
     XCTAssertEqual(self.free.calls, calls + 1);
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
+    let size = [self itemFor:@selector(togglePlayerSize:)];
+    XCTAssertTrue([self.host validateMenuItem:size]);
     self.free.pretendsToBeKey = YES;
-    [self.host togglePlayerSize:nil];
-    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+    XCTAssertFalse([self.host validateMenuItem:size], @"There it has nothing to do");
 }
 
 - (void)testTheShortcutForTheSpeakersClosesOnlyWhatIsInFront {
@@ -745,8 +791,10 @@ static double usedInstructions(void) {
                 self.free.alphaValue = 1;
                 self.free.pretendsToBeKey = YES;
             }
-            keep([mode stringByAppendingString:@"-small"]);
-            [self toggleSize];
+            if (!isFree) {
+                keep([mode stringByAppendingString:@"-small"]);
+                [self toggleSize];
+            }
             keep([mode stringByAppendingString:@"-large"]);
             if ([mode isEqual:@"episode"]) {
                 [self.host togglePlayerChapters:nil];
@@ -775,7 +823,7 @@ static double usedInstructions(void) {
                 [self.transport.lastStream breakOff];
                 keep(@"broadcast-reconnecting");
             }
-            [self toggleSize];
+            if (!isFree) [self toggleSize];
         }
         [self.host stopPlayer:nil];
         [self settle];

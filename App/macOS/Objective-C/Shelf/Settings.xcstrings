@@ -168,23 +168,6 @@
         }
       }
     },
-    "Also what you have not subscribed to." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auch, was du nicht abonniert hast."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Also what you have not subscribed to."
-          }
-        }
-      }
-    },
     "Announcements" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -321,36 +304,36 @@
         }
       }
     },
-    "Color of the player in the menu bar" : {
+    "Tint player" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Farbe des Players in der Menüleiste"
+            "value" : "Player einfärben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Color of the player in the menu bar"
+            "value" : "Tint player"
           }
         }
       }
     },
-    "Tint text and buttons of the player in the menu bar" : {
+    "The player in the menu bar takes on the color of the cover." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text und Tasten des Players in der Menüleiste färben"
+            "value" : "Der Player in der Menüleiste nimmt die Farbe des Covers an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tint text and buttons of the player in the menu bar"
+            "value" : "The player in the menu bar takes on the color of the cover."
           }
         }
       }
@@ -610,40 +593,6 @@
         }
       }
     },
-    "From the Mac" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vom Mac"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the Mac"
-          }
-        }
-      }
-    },
-    "From the cover" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vom Cover"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the cover"
-          }
-        }
-      }
-    },
     "General" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -797,23 +746,6 @@
         }
       }
     },
-    "Neutral" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral"
-          }
-        }
-      }
-    },
     "Never miss a live podcast again!" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -899,23 +831,6 @@
         }
       }
     },
-    "Otherwise they are black or white." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sonst sind sie schwarz oder weiß."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otherwise they are black or white."
-          }
-        }
-      }
-    },
     "Password" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -929,6 +844,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Password"
+          }
+        }
+      }
+    },
+    "Playable can also tell you when any other podcast goes live." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable kann dir auch sagen, wenn irgendein anderer Podcast live geht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable can also tell you when any other podcast goes live."
           }
         }
       }
@@ -1014,6 +946,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Playable is there as soon as your Mac runs."
+          }
+        }
+      }
+    },
+    "Playable keeps running either way. Without the Dock icon you open the window from the menu bar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable läuft in jedem Fall weiter. Ohne Dock-Symbol öffnest du das Fenster über die Menüleiste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable keeps running either way. Without the Dock icon you open the window from the menu bar."
+          }
+        }
+      }
+    },
+    "Playable remembers the volume only for the podcast you are listening to. When you switch to another one, it changes to the volume of that one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable merkt sich die Lautstärke nur für den Podcast, den du gerade hörst. Wechselst du zu einem anderen, stellt sie sich auf dessen Lautstärke um."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable remembers the volume only for the podcast you are listening to. When you switch to another one, it changes to the volume of that one."
+          }
+        }
+      }
+    },
+    "Playable speaks the new language right away." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable spricht die neue Sprache sofort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playable speaks the new language right away."
           }
         }
       }
@@ -1443,6 +1426,23 @@
         }
       }
     },
+    "The volume of the podcast you are listening to also counts for all others." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Lautstärke des Podcasts, den du gerade hörst, gilt auch für alle anderen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The volume of the podcast you are listening to also counts for all others."
+          }
+        }
+      }
+    },
     "Then your subscriptions are the same on Mac and iPhone." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1511,19 +1511,19 @@
         }
       }
     },
-    "They move with what you hear." : {
+    "They move with what you hear, in the player, in the menu bar and in the panel it opens. When they are off, nothing is measured." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie bewegen sich mit dem, was du hörst."
+            "value" : "Sie bewegen sich mit dem, was du hörst, im Player, in der Menüleiste und im Menü, das sie öffnet. Ausgeschaltet wird gar nichts gemessen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "They move with what you hear."
+            "value" : "They move with what you hear, in the player, in the menu bar and in the panel it opens. When they are off, nothing is measured."
           }
         }
       }
@@ -1613,6 +1613,23 @@
         }
       }
     },
+    "Welcome, %@!" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen, %@!"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome, %@!"
+          }
+        }
+      }
+    },
     "What you have subscribed to stays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1630,19 +1647,19 @@
         }
       }
     },
-    "When you work in another app." : {
+    "While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du in einer anderen App arbeitest."
+            "value" : "Solange ein anderes Fenster vorn ist, behält das Regal seine Farben oder gibt sie ab. Dann ist das, woran du gerade arbeitest, das Einzige mit Farbe auf dem Bildschirm."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When you work in another app."
+            "value" : "While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen."
           }
         }
       }
@@ -1756,6 +1773,23 @@
         }
       }
     },
+    "Your account is ready. To confirm your address, we have sent an email to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto ist fertig. Zur Bestätigung deiner Adresse haben wir eine E‑Mail an %@ geschickt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account is ready. To confirm your address, we have sent an email to %@."
+          }
+        }
+      }
+    },
     "Your podcasts go live" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1824,6 +1858,23 @@
         }
       }
     },
+    "Your username is %@. You sign in with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Benutzername ist %@. Mit ihm meldest du dich an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your username is %@. You sign in with it."
+          }
+        }
+      }
+    },
     "macOS blocks the notifications." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1837,6 +1888,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS blocks the notifications."
+          }
+        }
+      }
+    },
+    "macOS tells you when a podcast you have subscribed to goes live." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS sagt dir Bescheid, wenn ein Podcast live geht, den du abonniert hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS tells you when a podcast you have subscribed to goes live."
+          }
+        }
+      }
+    },
+    "“Like the Mac” follows the setting of macOS." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Wie der Mac“ folgt der Einstellung von macOS."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Like the Mac” follows the setting of macOS."
           }
         }
       }

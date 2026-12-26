@@ -74,7 +74,7 @@ static CGFloat CourseAt(CGFloat share) {
         for (NSScreen *screen in NSScreen.screens) [areas addObject:@(screen.visibleFrame)];
         return areas;
     };
-    _isReleased = defaults.playerIsReleased;
+    _isReleased = player.state.staysLarge = defaults.playerIsReleased;
     _device = [[LWDevice alloc] initWithPlayer:player sound:sound defaults:defaults];
     _device.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     _device.released = _isReleased;
@@ -230,7 +230,7 @@ static CGFloat CourseAt(CGFloat share) {
     if (!_isReleased) [self askForWidth];
     else if (!self.isShown) [_window orderOut:nil];
     else if (!_window.isVisible) [self showReleased];
-    else if (self.isLarge != _device.large || !CGSizeEqualToSize([self freeSizeForLarge:self.isLarge], _device.plate.size)) [self changeFree];
+    else if (!CGSizeEqualToSize(self.freeSize, _device.plate.size)) [self changeFree];
 }
 
 - (void)askForWidth {
@@ -266,7 +266,7 @@ static CGFloat CourseAt(CGFloat share) {
     }
 }
 
-- (CGSize)freeSizeForLarge:(BOOL)large { return CGSizeMake([_device widthForLarge:large], large ? LWLargeHeight : LWSmallHeight); }
+- (CGSize)freeSize { return CGSizeMake([_device widthForLarge:YES], LWLargeHeight); }
 
 /// The free area of the screen that shows the most of an area, or of the main screen where none shows it.
 - (NSRect)screenOf:(NSRect)area {
@@ -347,11 +347,11 @@ static CGFloat CourseAt(CGFloat share) {
 /// Shows the released player without a motion, at the start of the app or with the next podcast. It takes the keyboard from nobody.
 - (void)showReleased {
     [self makeWindow];
-    let size = [self freeSizeForLarge:self.isLarge];
+    let size = self.freeSize;
     [self fitWindowTo:size];
     if (!_hasPlace) [_window setFrameOrigin:[self originFor:[self freeCornerForSize:size]]];
     _hasPlace = YES;
-    [self moveDeviceTo:_window.contentView plate:(CGRect){kFreeCorner, size} large:self.isLarge];
+    [self moveDeviceTo:_window.contentView plate:(CGRect){kFreeCorner, size} large:YES];
     [_window orderFront:nil];
     [_window makeFirstResponder:_device];
     [_window invalidateShadow];
@@ -361,9 +361,9 @@ static CGFloat CourseAt(CGFloat share) {
 /// The upper left corner stays where it is, so the pointer is still on the same part of the device. Only the right edge of
 /// the screen pushes the window back, for as long as the speakers are open.
 - (void)changeFree {
-    let size = [self freeSizeForLarge:self.isLarge];
+    let size = self.freeSize;
     [self makeRoomFor:size];
-    [_device setPlate:(CGRect){kFreeCorner, size} large:self.isLarge duration:self.duration];
+    [_device setPlate:(CGRect){kFreeCorner, size} large:YES duration:self.duration];
     var goal = _window.frame.origin;
     if (goal.x == _pushedTo) goal.x += _pushed;
     _pushed = 0;
@@ -385,8 +385,13 @@ static CGFloat CourseAt(CGFloat share) {
 // MARK: - Out of the shelf and back
 
 - (void)takeOut {
-    let now = _device.plate.size, size = [self freeSizeForLarge:_device.large];
-    let slot = self.slotCorner, target = [self freeCornerForSize:size];
+    let now = _device.plate.size;
+    let slot = self.slotCorner;
+    // Before anything else, so that whatever follows already knows the form it has outside.
+    _player.state.staysLarge = _wasLarge = YES;
+    _hadSpeakers = NO;
+    let size = self.freeSize;
+    let target = [self freeCornerForSize:size];
     [self makeWindow];
     _pushed = 0;
     [self fitWindowTo:CGSizeMake(MAX(now.width, size.width), MAX(now.height, size.height))];
@@ -398,29 +403,30 @@ static CGFloat CourseAt(CGFloat share) {
     [_window makeFirstResponder:_device];
     [self look];
     [self askForWidth];
-    [_device setPlate:(CGRect){kFreeCorner, size} large:_device.large duration:self.duration];
+    [_device refresh:NO];
+    [_device setPlate:(CGRect){kFreeCorner, size} large:YES duration:self.duration];
     [self glideTo:[self originFor:target]];
 }
 
 - (void)putBack {
     if (self.showsShelf) self.showsShelf();
     [_window orderFront:nil];
-    let place = [_slot placeForWidth:[_device widthForLarge:_device.large]];
+    let place = [_slot placeForWidth:[_device widthForLarge:YES]];
     _returns = YES;
     _asked = place.size.width + 2 * LWSlotGap;
     [_shelf setPlayer:_slot width:_asked];
     // Before its first arrangement the slot has no size, but the shelf has.
     let size = CGSizeMake(place.size.width, NSHeight(_shelf.bounds) - 2 * LWSlotGap);
     [self makeRoomFor:size];
-    [_device setPlate:(CGRect){kFreeCorner, size} large:_device.large duration:self.duration];
+    [_device setPlate:(CGRect){kFreeCorner, size} large:YES duration:self.duration];
     [self glideTo:[self originFor:self.slotCorner]];
 }
 
 /// The end of the way back: the shelf takes the device, and the free window goes.
 - (void)arrive {
     _returns = NO;
-    _isReleased = _device.released = _defaults.playerIsReleased = NO;
-    [self moveDeviceTo:_slot plate:[_slot placeForWidth:[_device widthForLarge:_device.large]] large:_device.large];
+    _isReleased = _device.released = _defaults.playerIsReleased = _player.state.staysLarge = NO;
+    [self moveDeviceTo:_slot plate:[_slot placeForWidth:[_device widthForLarge:YES]] large:YES];
     [_window orderOut:nil];
     [_device.window makeFirstResponder:_device];
     [self makeRoomInShelf];
@@ -565,6 +571,7 @@ static CGFloat CourseAt(CGFloat share) {
              : item.action == @selector(togglePlayerPlace:) && _isReleased;
     item.state = isOn ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(togglePlayerChapters:)) return self.isShown && _player.chapters.count > 0;
+    if (item.action == @selector(togglePlayerSize:) && _isReleased && isFree) return NO;
     return self.isShown;
 }
 

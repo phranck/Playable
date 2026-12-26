@@ -190,8 +190,7 @@ static NSString *const kWindowName = @"Shelf";
 
 - (void)show:(id)sender {
     if (NSApp.isHidden) [NSApp unhideWithoutActivation];
-    if (self.window.isMiniaturized) [self.window deminiaturize:sender];
-    else [self.window makeKeyAndOrderFront:sender];
+    [self.window comeForward];
 }
 
 - (void)openSettings:(id)sender { [self.commands openSettings]; }

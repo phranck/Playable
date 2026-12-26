@@ -61,7 +61,7 @@ enum AboutContent {
                      ? "\(copyrightStartYear)-\(currentYear)"
                      : "\(copyrightStartYear)")
 
-        return String(format: NSLocalizedString("Copyright © %@ Frank Gregor.", comment: "About page: copyright holder, where the placeholder is a year or a range of years"), years)
+        return String(format: NSLocalizedString("Copyright © %@ Frank Gregor. All rights reserved.", comment: "About page: copyright holder, where the placeholder is a year or a range of years"), years)
     }
 
     /// The marketing version and the build number, as `CFBundleShortVersionString` and

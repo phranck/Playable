@@ -41,6 +41,8 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     /// Counts what was asked of the server, so a late answer changes nothing.
     NSUInteger _request;
     BOOL _isBusy;
+    /// Greets a new listener until they ask for something else or leave the page, because each visit makes a new one.
+    LWSettingsRow *_welcome;
 }
 
 - (instancetype)initWithUsers:(LWUserManager *)users transfer:(LWTransferRow *)transfer {
@@ -70,6 +72,7 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
 
 - (void)show:(LWAccountTask)task {
     _task = task;
+    if (task != LWAccountTaskNone || !_users.userIsAuthenticated) _welcome = nil;
     _isBusy = NO;
     _request++;
     _message = LWSettingsLabel(@"", 13.5, NSFontWeightMedium, NSColor.shelfTextColor);
@@ -170,7 +173,12 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
 - (NSArray<LWSettingsRow *> *)rowsOfListener {
     let name = _users.userEmail ?: _users.currentUser.username ?: @"";
     let title = [NSString stringWithFormat:LWSettingsText(@"Signed in as %@"), name];
-    let note = LWSettingsText(@"Your subscriptions are the same on Mac and iPhone.");
+    let username = _users.currentUser.username;
+    var note = LWSettingsText(@"Your subscriptions are the same on Mac and iPhone.");
+    // Signing in asks for the username, and nothing else tells it.
+    if (username.length && ![username isEqualToString:name]) {
+        note = [@[[NSString stringWithFormat:LWSettingsText(@"Your username is %@. You sign in with it."), username], note] componentsJoinedByString:@" "];
+    }
     if (_task == LWAccountTaskDelete) {
         void (^delete)(LWAccountPage *) = ^(LWAccountPage *page) { [page deleteAccount]; };
         [self field:LWSettingsText(@"Password") kind:LWInputKindPassword submit:delete];
@@ -195,10 +203,11 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
         [self show:LWAccountTaskDelete focus:YES];
     };
     _buttons = [_buttons arrayByAddingObject:delete];
-    return @[
+    let rows = @[
         [[LWSettingsRow alloc] initWithTitle:title note:note accessory:[self avatar] control:flow],
         [[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"Delete the account") note:nil accessory:delete control:nil]
     ];
+    return _welcome ? [@[_welcome] arrayByAddingObjectsFromArray:rows] : rows;
 }
 
 /// The picture of the listener, or a sign for a person until it is there.
@@ -331,7 +340,7 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
 
     let isCurrent = [self begin];
     [_users signupInBackgroundWithUsername:username password:password email:email success:^(PFUser *user) {
-        if (isCurrent()) [self show:LWAccountTaskNone focus:NO];
+        if (isCurrent()) [self welcome:username email:email];
     } failure:^(NSError *error) {
         if (!isCurrent()) return;
         [self fail:error sentences:@{
@@ -340,6 +349,15 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
             @(kPFErrorInvalidEmailAddress): LWSettingsText(@"This is not a valid email address.")
         }];
     }];
+}
+
+/// Says that a confirmation is on its way, because nobody looks for an email they do not know of.
+- (void)welcome:(NSString *)username email:(NSString *)email {
+    let title = [NSString stringWithFormat:LWSettingsText(@"Welcome, %@!"), username];
+    let note = [NSString stringWithFormat:LWSettingsText(@"Your account is ready. To confirm your address, we have sent an email to %@."), email];
+    _welcome = [[LWSettingsRow alloc] initWithTitle:title note:note control:nil];
+    [self show:LWAccountTaskNone focus:NO];
+    LWShelfAnnounce([@[title, note] componentsJoinedByString:@" "], self);
 }
 
 - (void)resetPassword {

@@ -74,13 +74,16 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// Shows the chapters, from the small form as well, or closes them. A hidden player stays hidden.
 - (void)toggleChapters;
 
-/// Changes between the small and the large form. A hidden player stays hidden.
+/// Whether there is no small form, as outside of the shelf. Setting it closes the speakers and makes a small player large.
+@property (nonatomic) BOOL staysLarge;
+
+/// Changes between the small and the large form. A hidden player stays hidden, and one that stays large stays so.
 - (void)toggleLarge;
 
 /**
  Closes exactly one level, as Escape does.
 
- @return `NO` where the player is small or hidden.
+ @return `NO` where nothing is left to close.
  */
 - (BOOL)closeOneLevel;
 

@@ -12,10 +12,6 @@
 #import "NSUserDefaults+Device.h"
 #import "NSUserDefaults+Playback.h"
 
-/// The margin around the glass of the displays and the cover on the large plate, and around the keys.
-static const CGFloat LWMargin = LWScaled(28);
-/// Where the metal at the edge of the plate ends: the recesses of the displays and the slots of the keys begin on this line.
-static const CGFloat LWMetalEdge = LWMargin - LWRecessWall;
 /// The size of the cover in both forms.
 static const CGFloat LWLargeCover = 2 * LWScaled(60), LWSmallCover = 2 * LWScaled(36);
 /// The dots of the displays: the large ones reach from margin to margin, and the narrow one is as wide as the cover above it.
@@ -31,9 +27,9 @@ static const CGFloat LWShadowRoom = 56, LWCorner = LWScaled(10);
 /// How far a press may wander before it drags the device.
 static const CGFloat LWDragThreshold = 3;
 /// From the middle of one single key to the next.
-static const CGFloat LWKeyStep = LWScaled(80);
+static const CGFloat LWKeyStep = LWScaled(72);
 /// From one row of keys to the next.
-static const CGFloat LWRowStep = LWScaled(100);
+static const CGFloat LWRowStep = LWScaled(90);
 /// How long the keys take to change between broadcast and episode.
 static const CFTimeInterval LWModeDuration = 0.5;
 /// Where the letters under the LIVE lamp stand in their layer.
@@ -227,6 +223,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
 /// The lamp above the push button is lit as long as the device stands outside the shelf.
 - (void)showPlace {
     _shelfLamp.lit = _released;
+    [self keepFocus];
     _shelfButton.accessibilityLabel = _released ? NSLocalizedString(@"Put the player back into the shelf", @"Player, key") : NSLocalizedString(@"Separate the player from the shelf", @"Player, key");
     [self renewToolTips];
 }
@@ -532,7 +529,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
     [self layOut:duration turning:turns mode:NO];
     [self showAll];
     // The other form has other controls, and the cover is in both.
-    if (turns && _focused && ![self.controls containsObject:_focused]) [self focus:_cover];
+    if (turns && _focused && ![self.controls containsObject:_focused]) [self focus:_released ? _shelfButton : _cover];
     [self keepFocus];
 }
 
@@ -566,15 +563,15 @@ static const CGFloat LWLiveRise = LWScaled(19);
         // LIVE stands left of the button at the right, above the chapters key: its lamp level with that lamp, its caption level with that caption.
         live = CGPointMake(shelfLabel.x - LWKeyStep, shelfLabel.y);
     } else {
-        CGFloat bottom = height - LWScaled(15);
+        CGFloat bottom = height - LWScaled(12);
         shelfLabel = CGPointMake(middle, bottom);
         shelf = CGPointMake(middle - LWPushSize / 2, bottom - 2 * LWScaled(8) - LWPushSize);
-        keyLabel = shelf.y - LWLampRise - LWLampRadius - LWScaled(14);
+        keyLabel = shelf.y - LWLampRise - LWLampRadius - LWScaled(11);
         keyTop = keyLabel - LWScaled(8) - LWScaled(9) - LWSlotWall - key.height;
         play = CGPointMake(middle - key.width / 2, keyTop);
-        live = CGPointMake(middle, CGRectGetMaxY(coverRect) + LWScaled(36));
-        CGFloat top = live.y + LWScaled(13);
-        stripRows = (NSInteger)floor((keyTop - LWSlotWall - LWScaled(14) - top - 2 * LWDotPad) / LWDotPitch);
+        live = CGPointMake(middle, CGRectGetMaxY(coverRect) + LWScaled(31));
+        CGFloat top = live.y + LWScaled(10);
+        stripRows = (NSInteger)floor((keyTop - LWSlotWall - LWScaled(10) - top - 2 * LWDotPad) / LWDotPitch);
         display = [LWDotField displaySizeWithColumns:LWNarrowColumns rows:stripRows];
         main = (CGRect){{corner.x, top}, display};
     }
@@ -1220,7 +1217,9 @@ static const CGFloat LWLiveRise = LWScaled(19);
 
 - (NSArray<LWControl *> *)controls {
     if (!_large) return @[_cover, _text, _playKey, _shelfButton];
-    NSMutableArray<LWControl *> *own = [NSMutableArray arrayWithArray:_broadcast ? @[_cover, _shelfButton, _text, _analyzer] : @[_cover, _shelfButton, _text, _seek, _analyzer]];
+    // Outside of the shelf there is no other form the cover could change to.
+    NSMutableArray<LWControl *> *own = [NSMutableArray arrayWithArray:_released ? @[] : @[_cover]];
+    [own addObjectsFromArray:_broadcast ? @[_shelfButton, _text, _analyzer] : @[_shelfButton, _text, _seek, _analyzer]];
     [own addObjectsFromArray:_colorKeys];
     [own addObjectsFromArray:_broadcast ? @[_playKey, _stop, _mute] : @[_back, _playKey, _ahead, _stop, _mute]];
     for (LWKey *key in @[_chat, _chapters]) if ([_offered containsObject:key]) [own addObject:key];
@@ -1333,11 +1332,12 @@ static const CGFloat LWLiveRise = LWScaled(19);
     }]];
 }
 
-/// The ring follows a control that moved. One that is gone hands the focus to the AirPlay key, which is its neighbor and always there.
+/// The ring follows a control that moved. One that is gone hands the focus to a key that is always there: the cover, which is no
+/// control outside the shelf, to the one that puts the player back, any other to its neighbor, the AirPlay key.
 - (void)keepFocus {
     if (!_focused) return;
     BOOL gone = ![self.controls containsObject:_focused];
-    if (gone) [self focus:_large ? _airPlay : _playKey]; else [self placeRing];
+    if (gone) [self focus:_focused == _cover ? _shelfButton : _large ? _airPlay : _playKey]; else [self placeRing];
 }
 
 /// Puts the focus and the ring on a control, or takes both away.

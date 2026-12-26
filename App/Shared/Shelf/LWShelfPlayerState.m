@@ -47,8 +47,15 @@ static const NSTimeInterval kLoadingDelay = 0.4;
 
 // MARK: - The form
 
+- (void)setStaysLarge:(BOOL)staysLarge {
+    _staysLarge = staysLarge;
+    if (!staysLarge) return;
+    self.showsSpeakers = NO;
+    if (self.form == LWShelfPlayerFormSmall) self.form = LWShelfPlayerFormLarge;
+}
+
 - (void)toggleLarge {
-    if (self.form == LWShelfPlayerFormHidden) return;
+    if (self.form == LWShelfPlayerFormHidden || self.staysLarge) return;
     self.form = self.form == LWShelfPlayerFormSmall ? LWShelfPlayerFormLarge : LWShelfPlayerFormSmall;
 }
 
@@ -74,6 +81,7 @@ static const NSTimeInterval kLoadingDelay = 0.4;
         self.showsChapters = NO;
         return YES;
     }
+    if (self.staysLarge) return NO;
     self.form--;
     return YES;
 }
@@ -95,7 +103,7 @@ static const NSTimeInterval kLoadingDelay = 0.4;
     self.nextAttempt = now + kPatience;
     self.failures = 0;
     self.loadingNoted = NO;
-    if (self.form == LWShelfPlayerFormHidden) self.form = LWShelfPlayerFormSmall;
+    if (self.form == LWShelfPlayerFormHidden) self.form = self.staysLarge ? LWShelfPlayerFormLarge : LWShelfPlayerFormSmall;
 }
 
 - (void)soundArrivedAt:(NSTimeInterval)now {

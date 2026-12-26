@@ -177,6 +177,20 @@
     XCTAssertEqual(window, self.interface.window);
 }
 
+/// macOS moves nothing whilst the display sleeps, and the window has to be there all the same.
+- (void)testTheWindowFadesInWhenItOpensAndOnlyThen {
+    let window = self.interface.window;
+    for (NSUInteger time = 0; time < 2; time++) {
+        [self.interface show:nil];
+        XCTAssertTrue(window.isVisible);
+        XCTAssertLessThan(window.alphaValue, 0.5);
+        XCTAssertTrue([self waitFor:^{ return (BOOL)(window.alphaValue == 1); }]);
+        [self.interface show:nil];
+        XCTAssertEqual(window.alphaValue, 1, @"A window that is there stays");
+        [window close];
+    }
+}
+
 // MARK: - A podcast from outside
 
 - (void)testAPodcastOpensInAClosedWindowAndStaysOpenWhenAskedAgain {

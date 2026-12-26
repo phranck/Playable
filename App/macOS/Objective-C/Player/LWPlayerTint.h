@@ -4,39 +4,25 @@
 //
 
 /**
- What colour the player is in, and what colour anything in it is drawn in.
+ What colour the player in the menu bar is in, and what colour anything in it is drawn in.
 
- One object answers for the whole bar, because a button and the analyser beside it have to agree, and
- two views working the same thing out from the same setting is two chances to disagree. Everything in
- the bar asks here and nothing keeps a colour of its own.
+ One object answers for all of it, because a button and the analyser beside it have to agree.
 
- What it answers follows two things: the setting under Settings/General, and the cover of whatever is
- playing. A change to either posts LWDidChangePlayerTintNotification.
+ What it answers follows two things: the setting, and the cover of whatever is playing. A change that
+ is seen posts LWDidChangePlayerTintNotification.
  */
 @interface LWPlayerTint : NSObject
 
 + (nonnull instancetype)sharedTint;
 
-/**
- The colour the bar is painted in, or nil where the player keeps the look it has always had.
-
- Nil whilst tinting is switched off, and whilst it follows the cover and nothing is playing.
- */
+/** The colour of the cover, or nil whilst the player is neutral or nothing is playing. */
 @property (nullable, nonatomic, readonly) NSColor *color;
 
-/**
- The same colour, lifted until it reads on a surface wearing it.
-
- What the menu bar panel draws its analyser in: the card there carries the tint as a wash, and bars in
- the very same colour are bars nobody can see. Nil where there is no tint.
- */
-@property (nullable, nonatomic, readonly) NSColor *brightColor;
-
-/** What every label, symbol and control in the bar is drawn in, so it reads on whatever is behind it. */
-@property (nonnull, nonatomic, readonly) NSColor *foregroundColor;
+/** Black or white, whichever reads on that colour. Nil without one. */
+@property (nullable, nonatomic, readonly) NSColor *foregroundColor;
 
 /** The same for a control the pointer is resting on, which differs in weight rather than in hue. */
-@property (nonnull, nonatomic, readonly) NSColor *hoverForegroundColor;
+@property (nullable, nonatomic, readonly) NSColor *hoverForegroundColor;
 
 /**
  Takes the colour of the podcast now playing.

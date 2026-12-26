@@ -105,21 +105,16 @@ static const CGFloat kSpectrumInset = 6.0;
     self.coverView = coverView;
     [self addSubview:coverView];
 
-    // The same colour the player bar in the window draws in, so the two show the same podcast in the
-    // same colour. Untinted, the panel keeps its own, because the bar's colours are made for the dark
-    // glass it sits on and not for a card.
+    // On the colour of the cover everything is black or white. Without that colour the panel keeps its own.
     let tint = LWPlayerTint.sharedTint;
-    let mark = (tint.color ? tint.foregroundColor : NSColor.secondaryLabelColor);
-    let markHighlight = (tint.color ? tint.hoverForegroundColor : NSColor.labelColor);
+    let mark = tint.foregroundColor ?: NSColor.secondaryLabelColor;
+    let markHighlight = tint.hoverForegroundColor ?: NSColor.labelColor;
 
     let spectrumView = LWSpectrumView.new;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
     spectrumView.barWidth = kSpectrumBarWidth;
 
-    // The same colour the rest of the mini player is drawn in, so the setting that decides whether the
-    // player's own colour is carried by what stands on it decides this too. Tinted, that colour comes
-    // already lifted to a brightness that stands on the card, which wears the very same colour as a wash.
-    spectrumView.tintColor = (tint.color ? tint.foregroundColor : NSColor.controlTextColor);
+    spectrumView.tintColor = tint.foregroundColor ?: NSColor.controlTextColor;
     self.spectrumView = spectrumView;
     [self addSubview:spectrumView];
 

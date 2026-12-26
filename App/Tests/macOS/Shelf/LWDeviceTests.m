@@ -186,6 +186,12 @@ static NSUInteger LWEndless(CALayer *layer) {
     [self clickAt:CGPointMake(CGRectGetMidX(area), CGRectGetMidY(area))];
 }
 
+- (void)testTheCoverHandsItsFocusToTheKeyThatPutsThePlayerBack {
+    [self focus:[self.device valueForKey:@"cover"]];
+    self.device.released = YES;
+    XCTAssertEqual(self.device.accessibilityFocusedUIElement, self.device.shelfButton);
+}
+
 - (void)testAKeyThatGoesHandsItsFocusToItsNeighbor {
     self.player.staged = LWQuietChapters(@[@0, @100]);
     [self playEpisode:1];
@@ -344,7 +350,7 @@ static NSUInteger LWEndless(CALayer *layer) {
     self.player.staged = LWQuietChapters(@[@0, @60, @150]);
     [self playEpisode:1];
     [self checkSizes];
-    [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWSmallHeight) large:NO duration:0];
+    [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWLargeHeight) large:NO duration:0];
     [self checkSizes];
 }
 
@@ -364,7 +370,7 @@ static NSUInteger LWEndless(CALayer *layer) {
     __block NSUInteger sizes = 0, shelves = 0;
     self.device.sizeAction = ^{ sizes++; };
     self.device.shelfAction = ^{ shelves++; };
-    [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWSmallHeight) large:NO duration:0];
+    [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWLargeHeight) large:NO duration:0];
     [self clickAt:CGPointMake(41, 41)];
     [self clickAt:CGPointMake(41, 200)];
     [self clickAt:CGPointMake(4, 4)];
