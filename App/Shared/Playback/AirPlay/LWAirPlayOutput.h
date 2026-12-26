@@ -126,6 +126,9 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  The group stays up, so the speakers are not paired again. Audio already sent to a speaker cannot
  be taken back.
 
+ The speakers play again only once half a second of new audio has been written. Whoever writes less
+ than that hears nothing of it.
+
  @return How many frames were thrown away, which is nought when no group is open.
  */
 - (NSUInteger)discardHeldAudio;

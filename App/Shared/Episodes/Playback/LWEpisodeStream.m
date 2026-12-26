@@ -166,7 +166,8 @@ static const NSTimeInterval kReachMargin = 1;
     }
     let jump = _jump;
     @weakify(self);
-    // Speakers still play what was handed out last.
+    // Speakers still play what was handed out last. A group plays its last half second only when more audio follows, and AVPlayer
+    // hands out silence behind the end, which is enough for that as long as the player is left alone until then.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(self.speakerDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         @strongify(self);
         if (self && self->_isAtEnd && !self->_isPaused && jump == self->_jump && self.finishedHandler) self.finishedHandler();

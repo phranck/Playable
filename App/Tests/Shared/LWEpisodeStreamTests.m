@@ -183,6 +183,32 @@ static float LWLoudest(AVAudioPCMBuffer *buffer) {
     XCTAssertEqualWithAccuracy(self.stream.position, 20, 0.01);
 }
 
+/// Speakers play their last half second only when more audio follows it. AVPlayer goes on with silence behind the end, which pushes it out.
+- (void)testSilenceFollowsTheEndForTheSpeakers {
+    [self serve:20];
+    for (NSNumber *start in @[@17, @19.8]) {
+        __block NSUInteger ends = 0;
+        __block double seconds = 0, silence = 0;
+        [self playFrom:start.doubleValue address:@"https://example.com/a.mp3"];
+        self.stream.speakerLatency = ^{ return 2.5; };
+        self.stream.finishedHandler = ^{ ends++; };
+        self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
+            @synchronized (self) {
+                double length = buffer.frameLength / buffer.format.sampleRate;
+                BOOL sounds = LWLoudest(buffer) > 0.01f;
+                if (sounds) seconds += length;
+                silence = sounds ? 0 : silence + length;
+            }
+        };
+        [self waitUntil:^{ return (BOOL)(ends > 0); }];
+        @synchronized (self) {
+            XCTAssertGreaterThan(seconds, 20 - start.doubleValue - 0.15, @"The end itself is handed out whole");
+            XCTAssertGreaterThan(silence, 1, @"Twice of what a group needs");
+        }
+        [self.stream stop];
+    }
+}
+
 - (void)testALengthThatIsOnlyGuessedNeitherEndsNorHidesTheRest {
     [self serveFile:[LWTestAudio silenceOf:12 falling:YES told:NO]];
     __block NSUInteger ends = 0;
