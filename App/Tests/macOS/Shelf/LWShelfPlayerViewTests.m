@@ -11,6 +11,7 @@
 #import "LWCatalogNotifications.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
+#import "LWPlayerTint.h"
 #import "LWSettingsText.h"
 #import "LWShelfPlayerFace.h"
 #import "LWShelfPlayerFixture.h"
@@ -20,6 +21,7 @@
 #import "LWShelfSoundPage.h"
 #import "LWShelfStage.h"
 #import "LWSwitchControl.h"
+#import "NSUserDefaults+Playable.h"
 #import "NSUserDefaults+Playback.h"
 #import <sys/resource.h>
 
@@ -181,6 +183,43 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     [self settle];
     XCTAssertEqual(self.transport.status, LWPlayerStatusPlaying);
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
+}
+
+// MARK: - Its color
+
+/// The ground as `0xRRGGBB`.
+- (uint32_t)ground {
+    CALayer *layer = [self.view valueForKey:@"_ground"];
+    let color = [NSColor colorWithCGColor:layer.backgroundColor];
+    return (uint32_t)lround(color.redComponent * 255) << 16 | (uint32_t)lround(color.greenComponent * 255) << 8 | (uint32_t)lround(color.blueComponent * 255);
+}
+
+- (void)testItWearsWhatTheSettingsSayAtOnce {
+    [self open];
+    [self hear];
+    let cover = self.ground;
+    self.defaults.playerTintMode = LWPlayerTintModeNone;
+    XCTAssertEqual(self.ground, 0xdfe4e7U);
+    self.stage.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    [self settle];
+    XCTAssertEqual(self.ground, 0x2b3136U, @"It follows the appearance");
+    self.defaults.playerTintMode = LWPlayerTintModeSystem;
+    XCTAssertNotEqual(self.ground, 0x2b3136U);
+    XCTAssertNotEqual(self.ground, cover);
+    self.defaults.playerTintMode = LWPlayerTintModeDynamic;
+    XCTAssertEqual(self.ground, cover);
+}
+
+- (void)testTheMenuBarGetsTheColorOfTheCoverAlsoWithoutAWindow {
+    // Another test may have left its podcast.
+    [LWPlayerTint.sharedTint takeColor:nil];
+    [self open];
+    [self.stage.window orderOut:nil];
+    [self hear];
+    XCTAssertNotNil(LWPlayerTint.sharedTint.color);
+    [self.player stop];
+    [self settle];
+    XCTAssertNil(LWPlayerTint.sharedTint.color);
 }
 
 // MARK: - Three widths
@@ -533,22 +572,6 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
         XCTAssertGreaterThanOrEqual(NSWidth(view.frame), 28);
         XCTAssertGreaterThanOrEqual(NSHeight(view.frame), 28);
     }
-}
-
-- (void)testAWindowGetsThePlayerWithItsMenu {
-    let old = NSApp.mainMenu;
-    NSApp.mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
-    [self open];
-    let window = self.stage.window;
-    let transport = LWQuietPlayer.new;
-    [LWShelfPlayerView addToWindow:window player:transport defaults:self.defaults];
-    XCTAssertEqual(NSApp.mainMenu.numberOfItems, 1);
-    NSApp.mainMenu = old;
-
-    [transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
-    [self settle];
-    LWShelfPlayerView *view = [window supplementalTargetForAction:@selector(togglePlayerSize:) sender:nil];
-    XCTAssertTrue([view isKindOfClass:LWShelfPlayerView.class]);
 }
 
 // MARK: - Load

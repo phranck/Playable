@@ -106,6 +106,10 @@
     _podcasts = podcasts;
 }
 
+- (NSString *)podcastOfRegistration:(NSString *)registration {
+    return [[self.podcasts valueForKey:@"identifier"] containsObject:registration] ? registration : nil;
+}
+
 - (void)announceChange {
     if (self.didChange) self.didChange();
     [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSourceDidChangeNotification object:self];

@@ -6,16 +6,11 @@
 @import Cocoa;
 @import Foundation;
 
-@class LWApplicationViewController;
-@class LWPlayerViewController;
+@class LWShelfInterface;
 
 @interface LWApplicationDelegate : NSObject <NSApplicationDelegate>
-@property (nonatomic, readonly) LWPlayerViewController *playerViewController;
-@property (nonatomic, readonly) LWApplicationViewController *appViewController;
 
-// MARK: - IBOutlets
-
-- (void)populatePreferencesWindow:(id)sender;
-- (void)populateMainWindow;
+/// The interface of the app, there from the start until the end.
+@property (nonatomic, readonly) LWShelfInterface *shelf;
 
 @end

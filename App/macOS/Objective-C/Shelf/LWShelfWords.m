@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfWords.h"
+#import "LWAppLanguage.h"
 #import "LWShelfState.h"
 #import "Macros.h"
 
@@ -12,12 +13,7 @@
 /// Hours and minutes in words, short for print and in full for VoiceOver.
 + (NSString *)lengthFrom:(NSDate *)start to:(NSDate *)now style:(NSDateComponentsFormatterUnitsStyle)style {
     let minutes = (NSInteger)MAX(0, [now timeIntervalSinceDate:start] / 60);
-    if (style == NSDateComponentsFormatterUnitsStyleFull) {
-        let formatter = NSDateComponentsFormatter.new;
-        formatter.unitsStyle = style;
-        formatter.allowedUnits = NSCalendarUnitHour | NSCalendarUnitMinute;
-        return [formatter stringFromTimeInterval:minutes * 60.0];
-    }
+    if (style == NSDateComponentsFormatterUnitsStyleFull) return [LWAppLanguage textOfDuration:minutes * 60.0];
     if (minutes < 60) return [NSString stringWithFormat:NSLocalizedString(@"%ld min", @"Length of a broadcast"), minutes];
 
     return [NSString stringWithFormat:NSLocalizedString(@"%ld h %ld min", @"Length of a broadcast"), minutes / 60, minutes % 60];
@@ -47,6 +43,8 @@
         distance = NSRelativeDateTimeFormatter.new;
         distance.dateTimeStyle = NSRelativeDateTimeFormatterStyleNamed;
     });
+    // The language may have changed since the last call.
+    if (![distance.locale isEqual:LWAppLanguage.locale]) distance.locale = LWAppLanguage.locale;
 
     let facts = [NSMutableArray<NSString *> new];
     if (podcast.broadcast != LWShelfBroadcastNone) {
@@ -59,7 +57,7 @@
     }
     if (podcast.followers == 1) [facts addObject:NSLocalizedString(@"1 subscriber", @"Fact about a podcast")];
     else if (podcast.followers > 1) {
-        let count = [NSNumberFormatter localizedStringFromNumber:@(podcast.followers) numberStyle:NSNumberFormatterDecimalStyle];
+        let count = [LWAppLanguage textOfNumber:@(podcast.followers) style:NSNumberFormatterDecimalStyle];
         [facts addObject:[NSString stringWithFormat:NSLocalizedString(@"%@ subscribers", @"Fact about a podcast"), count]];
     }
     return [facts componentsJoinedByString:@", "];
@@ -73,6 +71,10 @@
     if (podcast.pinned) [parts addObject:NSLocalizedString(@"In Shelf", @"Button on a front")];
 
     return [parts componentsJoinedByString:@", "];
+}
+
++ (NSString *)initialOfPodcast:(NSString *)name {
+    return name.length ? [[name substringWithRange:[name rangeOfComposedCharacterSequenceAtIndex:0]] uppercaseStringWithLocale:LWAppLanguage.locale] : @"";
 }
 
 + (NSString *)nameOfPage:(NSInteger)page {

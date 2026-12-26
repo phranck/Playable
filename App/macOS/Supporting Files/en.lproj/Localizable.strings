@@ -1,17 +1,4 @@
-/* Application Theme Selector Label */
-"Application Theme" = "Application Theme";
 
-/* Application Theme */
-"Aqua Theme" = "Aqua Theme";
-
-/* ChannelGrid Section Header Title */
-"Available Podcasts" = "Available Podcasts";
-
-/* Application Theme */
-"Dark Theme" = "Dark Theme";
-
-/* TextField Placeholder */
-"Email Address" = "Email Address";
 
 /* ChannelGrid Section Header Title */
 "Live" = "Live";
@@ -20,142 +7,19 @@
 "Password" = "Password";
 
 /* Preferences ViewController Title */
-"Preferences…" = "Preferences…";
-
-/* Login Window Headline */
-"%@ Login" = "%@ Login";
-
-/* Signup Window Headline */
-"%@ Signup" = "%@ Signup";
-
-/* Login Window Headline Subtext */
-"If you already have a \"%@\" account just enter your username and password to synchronize your favourite podcasts to all your devices." = "If you already have a \"%@\" account just enter your username and password to synchronize your favourite podcasts to all your devices.";
-
-/* Signup Window Headline Subtext */
-"Signup to \"%@\" to synchronize your favourite podcasts to all your connected devices." = "Signup to \"%@\" to synchronize your favourite podcasts to all your connected devices.";
-
-/* Button Title */
-"Signup" = "Signup";
-
-/* Email Textfield Placeholder String */
-"Your Email Address" = "Your Email Address";
-
-/* Password Textfield Placeholder String */
-"Your Password" = "Your Password";
-
-/* Username Textfield Placeholder String */
-"Your Username" = "Your Username";
-
-/* No comment provided by engineer. */
-"Email: %@" = "Email: %@";
-
-/* Alert Title */
-"Login Failed" = "Login Failed";
-
-/* No comment provided by engineer. */
-"Logout" = "Logout";
-
-/* Alert Sub-Message */
-"Please check your entries and try again." = "Please check your entries and try again.";
-
-/* Alert Title */
-"Sign Up Error" = "Sign Up Error";
-
-/* Alert Message */
-"Something went wrong..." = "Something went wrong...";
-
-/* Alert Message */
-"The email '%@' is taken. Please try using a different email." = "The email '%@' is taken. Please try using a different email.";
-
-/* Alert Message */
-"The username '%@' is taken. Please try choosing a different username." = "The username '%@' is taken. Please try choosing a different username.";
-
-/* Alert Message */
-"The username and password you entered don't match." = "The username and password you entered don't match.";
-
-/* No comment provided by engineer. */
-"Username: %@" = "Username: %@";
-
-/* Alert Message */
-"Welcome %@!" = "Welcome %@!";
-
-/* Alert Message */
-"You successfully registered to %@. In order to validate your registration we sent a confirmation message to your email address at:\n\n%@" = "You successfully registered to %@. In order to validate your registration we sent a confirmation message to your email address at:\n\n%@";
-
-/* Password Reset Window Headline */
-"%@ Password Reset" = "%@ Password Reset";
+"Settings…" = "Settings…";
 
 /* Button Label */
 "Cancel" = "Cancel";
 
-/* Button Title */
-"Forgot Password..." = "Forgot Password...";
-
-/* Password Reset Window Headline Subtext */
-"Please enter your email address in the textfield below. We will send you an email with a link to reset your password." = "Please enter your email address in the textfield below. We will send you an email with a link to reset your password.";
-
-/* Button Title */
-"Reset" = "Reset";
-
 /* TextField Label */
 "Username" = "Username";
-
-/* Button Title */
-"Login" = "Login";
-
-/* Alert Message */
-"No email address found." = "No email address found.";
-
-/* Alert Title */
-"Password Reset Error" = "Password Reset Error";
-
-/* Alert Message */
-"Password Reset" = "Password Reset";
-
-/* Alert Message */
-"Please check your mailbox, we sent you an email to\n\n%@\n\n with a link to reset your password." = "Please check your mailbox, we sent you an email to\n\n%@\n\n with a link to reset your password.";
-
-/* Alert Sub-Message */
-"Unfortunately we found no user with an email address\n\na%@\n\nPlease try again." = "Unfortunately we found no user with an email address\n\na%@\n\nPlease try again.";
-
-/* No comment provided by engineer. */
-"★ " = "★ ";
-
-/* Paddle Trial Text */
-"Thanks for downloading a trial of %@. I hope you enjoy it!" = "Thanks for downloading a trial of %@. I hope you enjoy it!";
-
-/* Alert Sub-Message */
-"Unfortunately we found no user with an email address\n\n%@\n\nPlease try again." = "Unfortunately we found no user with an email address\n\n%@\n\nPlease try again.";
-
-/* Button Label */
-"Activate License" = "Activate License";
-
-/* Button Label */
-"Buy License" = "Buy License";
-
-/* Button Label */
-"Continue Trial" = "Continue Trial";
-
-/* LicenseTrialView Title */
-"Thank you for trying %@" = "Thank you for trying %@";
-
-/* LicenseTrialView Days Remaining Message */
-"You have %@ days remaining in your trial period." = "You have %@ days remaining in your trial period.";
-
-/* Currency Label */
-"%@" = "%@";
-
-/* App Author Name Label */
-"by %@" = "by %@";
 
 /* Button Label */
 "Quit %@" = "Quit %@";
 
 /* Main Menu Item Title */
 "About %@" = "About %@";
-
-/* Main Menu Item Title */
-"Bring All to Front" = "Bring All to Front";
 
 /* Main Menu Item Title */
 "Close Window" = "Close Window";
@@ -200,17 +64,8 @@
 /* Main Menu Item Title */
 "%@ Hide" = "%@ Hide";
 
-/* Listeners Count: Singular */
-"%@ Listener" = "%@ Listener";
-
-/* Listeners Count: Plural */
-"%@ Listeners" = "%@ Listeners";
-
 /* Main Menu Item Title */
 "Podcast Overview" = "Podcast Overview";
-
-/* Main Menu Item Title */
-"Find…" = "Find…";
 
 /* Main Menu Item Title */
 "Find" = "Find";
@@ -224,26 +79,11 @@
 /* The File menu */
 "Podcasts" = "Podcasts";
 
-/* nil */
-"Spelling" = "Spelling";
-
-/* Main Menu Item Title */
-"Subscribed Podcasts" = "Favourite Podcasts";
-
-/* LicenseTrialView Subtitle */
-"Thank you for downloading a trial of %@. I hope you enjoy it!" = "Thank you for downloading a trial of %@. I hope you enjoy it!";
-
 /* The View menu */
 "View" = "View";
 
 /* The Window menu */
 "Window" = "Window";
-
-/* followerCountFormatString */
-"%li Follower" = "%li Follower";
-
-/* followerCountFormatString */
-"%li Followers" = "%li Followers";
 
 /* litenerCountSingularFormatString */
 "%li Listener" = "%li Listener";
@@ -256,81 +96,6 @@
 
 /* Preferences ViewController Title */
 "Appearance" = "Appearance";
-
-/* Preferences ViewController Title */
-"Audio" = "Audio";
-
-/* Main Menu Item Title */
-"Feedback..." = "Feedback...";
-
-/* Volume Level Selector Item */
-"Globally" = "Globally";
-
-/* Notification Sound Selector Label */
-"Notification Sound" = "Notification Sound";
-
-/* Volume Level Selector Item */
-"Per Podcast" = "Per Podcast";
-
-/* Prefs: Notification Sound Preview */
-"Play the selected sound" = "Play the selected sound";
-
-/* Volume Level Selector Label */
-"Save Volume Level" = "Save Volume Level";
-
-/* Prefs: AirPlay Volume */
-"AirPlay Speakers" = "AirPlay Speakers";
-"Remember AirPlay speaker volumes" = "Remember AirPlay speaker volumes";
-"Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten." = "Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten.";
-
-/* Application Theme Selector Label */
-"Set Application Theme to" = "Set Application Theme to";
-
-/* Prefs: Volume Level Description */
-"The current volume level of a streaming channel will be saved separately for this channel only.\n\nSwitching to another streaming channel adjusts the volume level automatically." = "The current volume level of a streaming channel will be saved separately for this channel only.\n\nSwitching to another streaming channel adjusts the volume level automatically.";
-
-/* Prefs: Volume Level Description */
-"The current volume level will be saved globally for all channels." = "The current volume level will be saved globally for all channels.";
-
-
-/* Player Checkbox Label */
-"Analyzer" = "Analyzer";
-
-/* Player Checkbox */
-"Show the spectrum in the player" = "Show the spectrum in the player";
-
-/* Preferences ViewController Title */
-"Interface" = "Interface";
-
-/* No comment provided by engineer. */
-"%@ Username:" = "%@ Username:";
-
-/* Preferences ViewController Title */
-"General" = "General";
-
-/* No comment provided by engineer. */
-"I forgot my password" = "I forgot my password";
-
-/* No comment provided by engineer. */
-"I have an account, but forgot my password" = "I have an account, but forgot my password";
-
-/* Button Title */
-"Log In..." = "Log In...";
-
-/* Username Label */
-"Not Logged In" = "Not Logged In";
-
-/* No comment provided by engineer. */
-"PREF_LOGIN_STATUS_DESCRIPTION" = "PREF_LOGIN_STATUS_DESCRIPTION";
-
-/* Button Title */
-"Signup..." = "Signup...";
-
-/* Preferences ViewController Title */
-"Sync" = "Sync";
-
-/* Button Label */
-"OK" = "OK";
 
 /* Parse Push Notifications */
 "channel_state_title_live" = "New Live Stream";
@@ -345,66 +110,6 @@
 
 /* Grid Section Header, plural */
 "%@ live streams" = "%@ live streams";
-
-/* Grid Section Header, singular */
-"%@ stream" = "%@ stream";
-
-/* Grid Section Header, plural */
-"%@ streams" = "%@ streams";
-
-/* Grid Section Header */
-"On Air Now" = "On Air Now";
-
-/* Grid Section Header */
-"Recently on Air" = "Recently on Air";
-
-/* Grid Section Header */
-"A While Ago" = "A While Ago";
-
-/* Grid Section Header */
-"Silent for over a Year" = "Silent for over a Year";
-
-/* Period of a grid section, after its title */
-"last 30 days" = "last 30 days";
-
-/* Period of a grid section, after its title */
-"30 days to 1 year" = "30 days to 1 year";
-
-/* Collapsible grid section, singular */
-"%@, %@ podcast" = "%@, %@ podcast";
-
-/* Collapsible grid section, plural */
-"%@, %@ podcasts" = "%@, %@ podcasts";
-
-/* Podcast details, day of the latest activity */
-"Last activity: %@" = "Last activity: %@";
-
-/* State of a grid section */
-"Expanded" = "Expanded";
-
-/* State of a grid section */
-"Collapsed" = "Collapsed";
-
-/* Search Field Placeholder */
-"Search podcasts" = "Search podcasts";
-
-/* Search field clear button */
-"Clear search" = "Clear search";
-
-/* Grid item overlay symbol */
-"Subscribe to this podcast" = "Add to favourites";
-
-/* Grid item overlay symbol */
-"Unsubscribe from this podcast" = "Remove from favourites";
-
-/* Grid item overlay symbol */
-"Share this podcast" = "Share this podcast";
-
-/* Grid item badge */
-"Subscribed podcast" = "Favourite";
-
-/* Player symbol */
-"Playing time" = "Playing time";
 
 /* Player symbol */
 "Listeners" = "Listeners";
@@ -427,62 +132,17 @@
 /* AirPlay destination */
 "This Mac" = "This Mac";
 
-/* AirPlay destination */
-"Play here" = "Play here";
-
-/* AirPlay destination */
-"Playing here" = "Playing here";
-
-/* AirPlay without network access */
-"No access to the local network" = "No access to the local network";
-
 /* AirPlay without network access */
 "AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers." = "AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.";
 
 /* AirPlay without network access */
 "Open System Settings" = "Open System Settings";
 
-/* Toolbar avatar */
-"Not signed in" = "Not signed in";
-
-/* Button Title */
-"Forgot Password" = "Forgot Password";
-
 /* Status menu, empty list */
 "Nobody is live right now" = "Nobody is live right now";
 
 /* Status menu, more live podcasts than the panel lists */
 "Show them all in the window" = "Show them all in the window";
-
-/* Status menu, opens the main window */
-"Open %@" = "Open %@";
-
-/* General Checkbox Label */
-"Start-up" = "Start-up";
-
-/* General Checkbox */
-"Launch at Login" = "Launch at Login";
-
-/* Application Presence Label */
-"Show Playable in" = "Show Playable in";
-
-/* Application Presence Item */
-"Dock" = "Dock";
-
-/* Application Presence Item */
-"Menu Bar" = "Menu Bar";
-
-/* Application Presence Item */
-"Dock and Menu Bar" = "Dock and Menu Bar";
-
-/* Inactive window Selector Label */
-"Inactive Window" = "Inactive Window";
-
-/* Inactive window choice */
-"In Colour" = "In Colour";
-
-/* Inactive window choice */
-"Greyscale" = "Greyscale";
 
 /* Status menu action */
 "Window" = "Window";
@@ -493,103 +153,22 @@
 /* Status menu action */
 "Quit" = "Quit";
 
-/* Player colour Selector Label */
-"Player Colour" = "Player Colour";
-
-/* Player colour choice */
-"None" = "None";
-
-/* Player colour choice, taken from the cover */
-"Dynamic" = "Dynamic";
-
-/* Player colour choice, the system accent colour */
-"System" = "System";
-
 /* Status menu, empty list explanation */
 "A podcast going on air shows up here." = "A podcast going on air shows up here.";
-
-/* Empty grid */
-"No favourites yet" = "No favourites yet";
-
-/* Empty grid explanation */
-"Podcasts you mark with the thumb appear here, live or not." = "Podcasts you mark with the thumb appear here, live or not.";
-
-/* Player decorations Selector Label */
-"Player Controls" = "Player Controls";
 
 /* Player decorations choice */
 "Neutral" = "Neutral";
 
-/* Player decorations choice, in the colour of the cover */
-"Tinted" = "Tinted";
-
-/* Prefs: Application Presence Description */
-"Playable keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Playable keeps running either way. Without the Dock icon the window is opened from the menu bar.";
-
-/* Prefs: Appearance Description */
-"Auto follows what macOS is set to." = "Auto follows what macOS is set to.";
-
-/* Prefs: Inactive Window Description */
-"Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen." = "Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen.";
-
-/* Prefs: Player Colour Description */
-"Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings." = "Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings.";
-
-/* Prefs: Player Controls Description */
-"The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour." = "The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour.";
-
-/* Prefs: Analyzer Description */
-"The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all." = "The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all.";
-
 /* Language Selector Label */
 "Language" = "Language";
-
-/* Language choice, follows macOS */
-"System" = "System";
-
-/* Prefs: Language Description */
-"Playable speaks the new language the next time it is started." = "Playable speaks the new language the next time it is started.";
-
-/* Preferences toolbar symbol */
-"Appearance settings" = "Appearance settings";
 
 /* Playback error */
 "“%@” names no stream that can be played." = "“%@” names no stream that can be played.";
 
-/* Grid item state badge */
-"Preshow" = "Preshow";
 "Live" = "Live";
-"Break" = "Break";
-"Postshow" = "Postshow";
-"Online" = "Online";
-"Test" = "Test";
-
-/* Prefs: Live Announcement */
-"Nothing" = "Nothing";
-
-/* Prefs: Live Announcement */
-"A notification" = "A notification";
-
-/* Prefs: Live Announcement */
-"A notification with a sound" = "A notification with a sound";
-
-/* Prefs: Live Announcement Label */
-"Podcasts You Follow" = "Podcasts You Follow";
-
-/* Prefs: Live Announcement Label */
-"Every Other Podcast" = "Every Other Podcast";
 
 /* Prefs: Notification Sound Selector Label */
 "Sound" = "Sound";
-
-/* Prefs: Live Announcement Description */
-"This is what you hear when a podcast you follow goes live." = "This is what you hear when a podcast you follow goes live.";
-
-/* Prefs: Live Announcement Description */
-"Playable can tell you when any other podcast goes live, with a sound of its own." = "Playable can tell you when any other podcast goes live, with a sound of its own.";
-
-/* Preferences toolbar symbol */
-"Audio settings" = "Audio settings";
 
 /* About panel: marketing version and build number */
 "Version %@ (%@)" = "Version %@ (%@)";
@@ -597,38 +176,14 @@
 /* About panel: copyright holder, where the placeholder is a year or a range of years */
 "Copyright © %@ Frank Gregor." = "Copyright © %@ Frank Gregor.";
 
-/* About panel: the line under the copyright */
-"All rights reserved." = "All rights reserved.";
-
-/* About panel: heading above the other projects */
-"Other Projects" = "Other Projects";
-
-/* About panel: heading above the third-party software Playable ships */
-"Software by Others" = "Software by Others";
-
 /* About panel: heading above the bundled typeface */
 "Typeface" = "Typeface";
 
 /* About panel: how the bundled typeface is licensed */
 "Commercial font licence" = "Commercial font licence";
 
-/* About panel: button that brings the acknowledgements in */
-"Acknowledgements" = "Acknowledgements";
-
-/* About panel: button that goes back from the acknowledgements */
-"Back" = "Back";
-
 /* Toolbar label and menu title, the order of the podcasts */
 "Sort By" = "Sort By";
-
-/* Sorts the podcasts */
-"Latest Activity" = "Latest Activity";
-
-/* Sorts the podcasts */
-"Alphabetical" = "Alphabetical";
-
-/* Sorts the podcasts */
-"Followers" = "Followers";
 
 /* Shelf: length of a broadcast below an hour */
 "%ld min" = "%ld min";
@@ -693,6 +248,12 @@
 /* Shelf: entry in the menu of a spine */
 "Website" = "Website";
 
+/* Shelf: entry in the menu of a spine */
+"Chat" = "Chat";
+
+/* Shelf: entry in the menu of a spine */
+"Twitter" = "Twitter";
+
 /* Shelf: VoiceOver label of the round button on a live spine */
 "Listen to %@ live" = "Listen to %@ live";
 
@@ -718,13 +279,16 @@
 "One moment." = "One moment.";
 
 /* Shelf: a page without a connection */
-"You are offline. Loaded episodes still play." = "You are offline. Loaded episodes still play.";
+"You are offline." = "You are offline.";
 
 /* Shelf: notice after the server refused it, name of a podcast */
 "“%@” could not be subscribed to." = "“%@” could not be subscribed to.";
 
 /* Shelf: notice after the server refused it, name of a podcast */
 "“%@” could not be unsubscribed from." = "“%@” could not be unsubscribed from.";
+
+/* Shelf: notice for a podcast that was asked for from outside */
+"Playable can't find this podcast." = "Playable can't find this podcast.";
 
 /* Shelf: button after a failure */
 "Try again" = "Try again";

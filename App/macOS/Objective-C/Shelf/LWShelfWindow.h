@@ -50,9 +50,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// Told of every press of a button of the mouse, before anything gets it.
 @property (nonatomic, copy, nullable) dispatch_block_t mouseWasPressed;
 
+/// Told of everything the listener does: every key, every press of the mouse, and what VoiceOver or the menu bar carries out.
+@property (nonatomic, copy, nullable) dispatch_block_t listenerDidAct;
+
 @end
 
 /// Lets VoiceOver say something about a view. Outside of a shelf window nothing is said.
 FOUNDATION_EXPORT void LWShelfAnnounce(NSString *text, NSView *view);
+
+/// Tells the shelf window of a view that the listener asked for something. Not for what the app does by itself.
+FOUNDATION_EXPORT void LWShelfNoteAction(NSView *view);
 
 NS_ASSUME_NONNULL_END

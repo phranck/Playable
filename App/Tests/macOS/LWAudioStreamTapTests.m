@@ -368,6 +368,32 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     [stream stop];
 }
 
+/// Podlive could also draw bars from the middle. Whoever chose that before sees the one form of Playable.
+- (void)testTheMenuDrawsItsBarsFromTheFloorWhateverWasChosenBefore {
+    let suite = NSUUID.UUID.UUIDString;
+    let defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    [self addTeardownBlock:^{ [defaults removePersistentDomainForName:suite]; }];
+    [defaults setInteger:1 forKey:@"SpectrumStyle"];
+    let row = LWStatusMenuPlayerRow.new;
+    row.session = LWPlaybackSession.new;
+    row.defaults = defaults;
+    let bars = [[LWSpectrumView alloc] initWithFrame:NSMakeRect(0, 0, 60, 40)];
+    bars.tintColor = NSColor.redColor;
+    row.spectrumView = bars;
+    [row setupNotifications];
+    row.panelVisible = YES;
+    bars.bands = @[@0.4, @0.4, @0.4];
+
+    let picture = [bars bitmapImageRepForCachingDisplayInRect:bars.bounds];
+    [bars cacheDisplayInRect:bars.bounds toBitmapImageRep:picture];
+    let scale = picture.pixelsHigh / 40;
+    CGFloat (^inkAt)(NSInteger) = ^(NSInteger height) { return [picture colorAtX:30 * scale y:(40 - height) * scale].alphaComponent; };
+    XCTAssertGreaterThan(inkAt(2), 0.5);
+    XCTAssertGreaterThan(inkAt(12), 0.5);
+    XCTAssertEqual(inkAt(22), 0);
+    row.panelVisible = NO;
+}
+
 /// A retained menu row must release FFT demand while the output keeps its single tap.
 - (void)testMenuVisibilityAndPreferenceStopFFTWhileAudioContinues {
     let suite = NSUUID.UUID.UUIDString;
@@ -386,11 +412,7 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     let menu = LWStatusMenuViewController.new;
     menu.playerRow = row;
     [menu viewDidAppear];
-    let token = row.spectrumWatcherToken;
-    XCTAssertNotNil(token);
-    defaults.spectrumStyle = LWSpectrumStyleFromTheMiddle;
-    XCTAssertEqual(row.spectrumWatcherToken, token);
-    XCTAssertEqual(row.spectrumView.style, LWSpectrumStyleFromTheMiddle);
+    XCTAssertNotNil(row.spectrumWatcherToken);
     let deliver = stream.spectrumHandler;
     XCTAssertNotNil(deliver);
     let tap = stream.graph.tap;

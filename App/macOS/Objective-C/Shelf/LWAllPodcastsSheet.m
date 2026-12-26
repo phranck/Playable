@@ -4,6 +4,7 @@
 //
 
 #import "LWAllPodcastsSheet.h"
+#import "LWAppLanguage.h"
 #import "LWChoiceControl.h"
 #import "LWPodcastGrid.h"
 #import "LWPodcastTile.h"
@@ -55,7 +56,7 @@ static const CGFloat kTopInset = 8;
 
 - (void)refresh {
     let podcasts = [LWShelfLists subscriptionsAmong:self.source.podcasts];
-    let count = [NSNumberFormatter localizedStringFromNumber:@(podcasts.count) numberStyle:NSNumberFormatterDecimalStyle];
+    let count = [LWAppLanguage textOfNumber:@(podcasts.count) style:NSNumberFormatterDecimalStyle];
     self.title = podcasts.count == 0 ? [LWShelfWords nameOfPage:LWShelfPageAllPodcasts]
                : podcasts.count == 1 ? NSLocalizedString(@"1 Podcast", @"Title above the covers")
                                      : [NSString stringWithFormat:NSLocalizedString(@"%@ Podcasts", @"Title above the covers"), count];

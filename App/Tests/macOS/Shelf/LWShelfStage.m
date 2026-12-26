@@ -101,7 +101,7 @@
 
     _example = example;
     _shelf = [[LWShelfView alloc] initWithSource:_example];
-    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example];
+    if (example.providesPages) [LWShelfPages fillShelf:_shelf source:_example after:nil];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:@"NSWindow Frame ShelfStage"];
     _window = [[LWShelfStageWindow alloc] initWithShelf:_shelf autosaveName:@"ShelfStage"];
     _window.frameAutosaveName = @"";
@@ -120,19 +120,23 @@
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:duration]];
 }
 
-- (NSBitmapImageRep *)picture {
+- (NSBitmapImageRep *)picture { return [self.class pictureOfWindow:self.window]; }
+
++ (NSBitmapImageRep *)pictureOfWindow:(NSWindow *)window {
     // The successor of this function captures asynchronously and asks for permission, even for windows of one's own.
     CGImageRef (*capture)(CGRect, uint32_t, uint32_t, uint32_t) = dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
-    let image = capture(CGRectNull, kCGWindowListOptionIncludingWindow, (uint32_t)self.window.windowNumber, kCGWindowImageBoundsIgnoreFraming);
+    let image = capture(CGRectNull, kCGWindowListOptionIncludingWindow, (uint32_t)window.windowNumber, kCGWindowImageBoundsIgnoreFraming);
     let map = [[NSBitmapImageRep alloc] initWithCGImage:image];
     CGImageRelease(image);
     return map;
 }
 
-- (void)keep:(NSString *)name {
+- (void)keep:(NSString *)name { [self.class keepPicture:self.picture named:name]; }
+
++ (void)keepPicture:(NSBitmapImageRep *)picture named:(NSString *)name {
     let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Shelf"];
     [NSFileManager.defaultManager createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil];
-    [[self.picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}]
+    [[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}]
         writeToFile:[folder stringByAppendingFormat:@"/%@.png", name] atomically:YES];
 }
 

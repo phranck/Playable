@@ -39,14 +39,11 @@
 @property (nonnull, nonatomic, readonly) NSColor *hoverForegroundColor;
 
 /**
- Takes the colour of the podcast now playing from its cover.
+ Takes the colour of the podcast now playing.
 
- Called with the artwork as it arrives, which is where the player already has it, so nothing is fetched
- or decoded twice. Pass nil when nothing is playing.
-
- @param cover The artwork of what is playing, or nil.
+ @param color The colour the shelf took from its cover, or nil when nothing is playing.
  */
-- (void)takeColorFromCover:(nullable NSImage *)cover;
+- (void)takeColor:(nullable NSColor *)color;
 
 @end
 

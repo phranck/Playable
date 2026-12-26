@@ -7,8 +7,6 @@
 
 @interface NSUserDefaults (Playable)
 
-@property (nonatomic, assign) LWChannelFilterCriteria channelFilterCriteria;
-
 /**
  Whether the main window stood open when Playable last quit.
 
@@ -21,8 +19,8 @@
 /**
  The language Playable speaks, as a code such as `de`, or nil for whatever macOS is set to.
 
- Stored where macOS reads it, which is the app's own AppleLanguages, so it takes effect the next time
- Playable starts and needs nothing else to apply it.
+ Stored where macOS reads it, which is the app's own AppleLanguages. An app that already runs follows with
+ `LWAppLanguage`.
  */
 @property (nullable, nonatomic, copy) NSString *preferredLanguage;
 
@@ -46,7 +44,7 @@
 /**
  Where the player takes its colour from.
 
- A new installation takes none, so the player is drawn in the appearance the rest of the app is in.
+ Without a choice it takes the colour of the cover.
  Setting it posts LWDidChangePlayerTintSettingNotification.
  */
 @property (nonatomic, assign) LWPlayerTintMode playerTintMode;

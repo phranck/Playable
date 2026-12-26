@@ -6,7 +6,7 @@ runs that copy once per appearance, and takes a picture of every window the app 
 
 The copy is what makes this safe to run whilst Playable is open. Two instances of the same identifier
 share one sandbox container, and Parse holds the local store inside it locked, so the second instance
-gets no podcasts and photographs an empty grid. The copy carries the identifier of Playable Test, because
+gets no podcasts and photographs an empty shelf. The copy carries the identifier of Playable Test, because
 an app reaches the staging server with no other one. Playable Test itself therefore has to be closed.
 
     python3 Scripts/screenshots/capture.py
@@ -35,8 +35,8 @@ CONFIGURATION = PROJECT / "Config" / "Staging" / "Parse.plist"
 # One run per appearance. The keys are the app's own settings, handed over as launch arguments so the
 # run reads them without writing anything into the settings phranck uses.
 RUNS = [
-    ("light", ["-LWAppearanceMode", "0", "-DesaturateWhenWindowIsInactive", "YES", "-ChannelFilterCriteria", "0"]),
-    ("dark", ["-LWAppearanceMode", "1", "-DesaturateWhenWindowIsInactive", "NO", "-ChannelFilterCriteria", "0"]),
+    ("light", ["-CCNAppearanceMode", "0", "-DesaturateWhenWindowIsInactive", "YES"]),
+    ("dark", ["-CCNAppearanceMode", "1", "-DesaturateWhenWindowIsInactive", "NO"]),
 ]
 
 

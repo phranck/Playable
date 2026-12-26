@@ -6,7 +6,6 @@
 #import "NSUserDefaults+Playable.h"
 #import "LWAudioSettingsPreferences.h"
 
-NSString *const LWPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
 static NSString *const kOtherNotificationSoundKey          = @"OtherNotificationSound";
 static NSString *const kFollowedLiveAnnouncementKey        = @"FollowedLiveAnnouncement";
@@ -24,18 +23,6 @@ static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecor
 static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlaySpeakerVolume";
 
 @implementation NSUserDefaults (Playable)
-
-- (LWChannelFilterCriteria)channelFilterCriteria {
-    if (![self objectForKey:LWPrefChannelFilterCriteria]) {
-        self.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
-    }
-    return [self integerForKey:LWPrefChannelFilterCriteria];
-}
-
-- (void)setChannelFilterCriteria:(LWChannelFilterCriteria)channelFilterCriteria {
-    [self setInteger:channelFilterCriteria forKey:LWPrefChannelFilterCriteria];
-    [self synchronize];
-}
 
 // A list rather than one code, because that is the shape macOS reads. Following the system means having
 // no entry at all rather than an entry naming the system's language, which would freeze whatever it
@@ -120,7 +107,7 @@ static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlay
 // a coincidence of how the cases are numbered and not something to rely on.
 - (LWPlayerTintMode)playerTintMode {
     if (![self objectForKey:kPlayerTintModeKey]) {
-        return LWPlayerTintModeNone;
+        return LWPlayerTintModeDynamic;
     }
 
     return [self integerForKey:kPlayerTintModeKey];

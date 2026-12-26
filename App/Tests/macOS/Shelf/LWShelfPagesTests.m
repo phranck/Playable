@@ -85,7 +85,7 @@
     [self openWithSubscriptions:5 others:4 page:LWShelfPageToday];
     self.stage.example.supply = LWShelfSupplyOffline;
     [self.stage.example announceChange];
-    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline. Loaded episodes still play.", nil)], @"%@", self.texts);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline.", nil)], @"%@", self.texts);
     XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 0);
 
     self.stage.example.supply = LWShelfSupplyUnreachable;
@@ -375,7 +375,7 @@
     self.stage.example.supply = LWShelfSupplyOffline;
     [self.stage.example announceChange];
     XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 2);
-    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline. Loaded episodes still play.", nil)], @"%@", self.texts);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline.", nil)], @"%@", self.texts);
 
     self.stage.example.supply = LWShelfSupplyReady;
     self.stage.example.podcasts = [podcasts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"creator != 'Miriam Feld'"]];

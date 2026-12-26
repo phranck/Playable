@@ -13,13 +13,16 @@
 
 static const NSTimeInterval kImageFadeDuration = 0.15;
 
+/// The rounding of a small cover.
+static const CGFloat kCoverCornerRadius = 6.0;
+
 @implementation NSImageView (Playable)
 
 + (instancetype)playableRoundedImageView {
     let imageView = [[self alloc] initWithFrame:NSZeroRect];
     imageView.translatesAutoresizingMaskIntoConstraints = NO;
     imageView.wantsLayer = YES;
-    imageView.layer.cornerRadius = kLWCornerRadius;
+    imageView.layer.cornerRadius = kCoverCornerRadius;
     imageView.layer.masksToBounds = YES;
     imageView.imageScaling = NSImageScaleProportionallyUpOrDown;
 
@@ -27,12 +30,10 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
 }
 
 static const void *kCoverRequestKey = &kCoverRequestKey;
-static const void *kCoverOverlayKey = &kCoverOverlayKey;
 
 - (NSObject *)beginCoverRequest {
     let request = NSObject.new;
     objc_setAssociatedObject(self, kCoverRequestKey, request, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [self removeCoverOverlay];
     [self.layer removeAnimationForKey:@"opacity"];
     self.alphaValue = 1;
     return request;
@@ -40,55 +41,6 @@ static const void *kCoverOverlayKey = &kCoverOverlayKey;
 
 - (BOOL)isCurrentCoverRequest:(NSObject *)request {
     return objc_getAssociatedObject(self, kCoverRequestKey) == request;
-}
-
-- (void)removeCoverOverlay {
-    NSImageView *overlay = objc_getAssociatedObject(self, kCoverOverlayKey);
-    objc_setAssociatedObject(self, kCoverOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [overlay removeFromSuperview];
-}
-
-- (void)crossfadeToImage:(nonnull NSImage *)toImage completion:(nullable void (^)(void))completion {
-    NSParameterAssert(toImage != nil);
-
-    [self removeCoverOverlay];
-    NSImageView *_overlay = [NSImageView new];
-    objc_setAssociatedObject(self, kCoverOverlayKey, _overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    _overlay.imageScaling     = NSImageScaleProportionallyUpOrDown;
-    _overlay.autoresizingMask = self.autoresizingMask;
-    _overlay.wantsLayer       = YES;
-    _overlay.frame            = self.frame;
-    _overlay.image            = toImage;
-    _overlay.alphaValue       = 0.0;
-
-    // The same shape as the view it is laid over. Without this a round cover crossfades through a
-    // square one, which is what is on screen for the length of the fade.
-    _overlay.clipsToBounds       = YES;
-    _overlay.layer.cornerRadius  = self.layer.cornerRadius;
-    _overlay.layer.maskedCorners = self.layer.maskedCorners;
-    [self.superview addSubview:_overlay];
-
-    __weak typeof(self) weakSelf = self;
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = .65;
-
-        weakSelf.animator.alphaValue = 0.0;
-        _overlay.animator.alphaValue = 1.0;
-
-    } completionHandler:^{
-        let view = weakSelf;
-        if (objc_getAssociatedObject(view, kCoverOverlayKey) != _overlay) {
-            [_overlay removeFromSuperview];
-            return;
-        }
-        view.image = [toImage copy];
-        view.alphaValue = 1.0;
-        [view removeCoverOverlay];
-
-        if (completion) {
-            completion();
-        }
-    }];
 }
 
 - (void)loadCover:(LWChannel *)channel drawnAt:(CGFloat)edge placeholder:(NSImage *)placeholder

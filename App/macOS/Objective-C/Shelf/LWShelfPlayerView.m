@@ -4,11 +4,9 @@
 //
 
 #import "LWShelfPlayerView.h"
-#import "LWAirPlayBrowser.h"
-#import "LWAirPlaySpeakerSearch.h"
 #import "LWCoverPalette.h"
+#import "LWPlayerTint.h"
 #import "LWPillButton.h"
-#import "LWPlayer.h"
 #import "LWShelfHeading.h"
 #import "LWShelfLayout.h"
 #import "LWShelfMotion.h"
@@ -19,9 +17,11 @@
 #import "LWShelfSoundPage.h"
 #import "LWShelfView.h"
 #import "LWShelfWindow.h"
+#import "LWShelfWords.h"
 #import "LWShortcutMap.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSUserDefaults+Playable.h"
 #import "NSUserDefaults+Playback.h"
 
 static const CGFloat kLargeWidth = 520, kPageWidth = 540;
@@ -35,6 +35,16 @@ static const CGFloat kLetterSize = 0.5, kLetterGround = 0.13;
 static const NSTimeInterval kSmallOut = 0.25, kLargeIn = 0.4, kLargeDelay = 0.1, kPageIn = 0.45, kPageDelay = 0.15, kPageOut = 0.25;
 static const NSTimeInterval kAppearanceTime = 0.5;
 
+/// A color as `0xRRGGBB` in the appearance it is asked for in, because layers do not follow the appearance.
+static uint32_t ValueOf(NSColor *color) {
+    let fixed = [[NSColor colorWithCGColor:color.CGColor] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    uint32_t value = 0;
+    for (NSNumber *part in @[@(fixed.redComponent), @(fixed.greenComponent), @(fixed.blueComponent)]) {
+        value = value << 8 | (uint32_t)lround(MIN(MAX(part.doubleValue, 0), 1) * 255);
+    }
+    return value;
+}
+
 @interface LWShelfPlayerView () <NSMenuItemValidation>
 @property (nonatomic, weak) LWShelfView *shelf;
 @property (nonatomic, strong) LWShelfPlayer *player;
@@ -46,15 +56,14 @@ static const NSTimeInterval kAppearanceTime = 0.5;
 @property (nonatomic) CGFloat askedWidth;
 @property (nonatomic, copy, nullable) NSString *shownPodcast;
 @property (nonatomic) BOOL hasCover;
+/// The colors of the cover, also whilst the player wears others.
+@property (nonatomic) LWCoverColors coverColors;
 @property (nonatomic) LWShelfPlayerSound shownSound;
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *clock;
 @property (nonatomic) BOOL searches;
 @property (nonatomic) NSUInteger motion;
 @end
-
-/// How long the search looks before it says that there is no speaker, in seconds.
-static const NSTimeInterval kSearchPatience = 2;
 
 @implementation LWShelfPlayerView {
     CALayer *_ground, *_grain, *_ends, *_leftEdge, *_rightEdge, *_shadow, *_cover;
@@ -115,23 +124,14 @@ static const NSTimeInterval kSearchPatience = 2;
         [center addObserver:self selector:@selector(watchedDidChange) name:name object:nil];
     }
     [center addObserver:self selector:@selector(watchedDidChange) name:LWDidChangeSpectrumSettingNotification object:nil];
+    for (NSNotificationName name in @[LWDidChangePlayerTintSettingNotification, NSSystemColorsDidChangeNotification]) {
+        [center addObserver:self selector:@selector(paint) name:name object:nil];
+    }
     // The shelf hears of it first and already knows the answer.
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(watchedDidChange)
                                                            name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
     [self playerDidChange];
     return self;
-}
-
-+ (instancetype)addToWindow:(LWShelfWindow *)window player:(LWPlayer *)transport defaults:(NSUserDefaults *)defaults {
-    let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
-    let player = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
-    let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
-    let view = [[self alloc] initWithShelf:(LWShelfView *)window.contentView player:player sound:sound defaults:defaults];
-
-    let menu = NSApp.mainMenu;
-    let place = NSApp.windowsMenu ? [menu indexOfItemWithSubmenu:NSApp.windowsMenu] : -1;
-    [menu insertItem:self.newMenuItem atIndex:place < 0 ? menu.numberOfItems : place];
-    return view;
 }
 
 - (void)dealloc {
@@ -218,7 +218,10 @@ static const NSTimeInterval kSearchPatience = 2;
     self.shownPodcast = self.player.state.podcastID;
     self.hasCover = NO;
     LWShelfAtOnce(^{ self->_cover.contents = nil; });
-    if (!self.shownPodcast) return;
+    if (!self.shownPodcast) {
+        [LWPlayerTint.sharedTint takeColor:nil];
+        return;
+    }
 
     [self useColors:[LWCoverPalette.sharedPalette colorsForPodcast:self.shownPodcast name:self.player.name ?: @"" cover:NULL]];
     [self loadCover];
@@ -246,7 +249,30 @@ static const NSTimeInterval kSearchPatience = 2;
 }
 
 - (void)useColors:(LWCoverColors)colors {
-    let ground = [NSColor colorWithShelfValue:colors.ground], ink = [NSColor colorWithShelfValue:colors.ink];
+    self.coverColors = colors;
+    [LWPlayerTint.sharedTint takeColor:[NSColor colorWithShelfValue:colors.ground]];
+    [self paint];
+}
+
+/// Wears the cover, the accent color of the Mac or the colors of the shelf, as the settings say.
+- (void)paint {
+    if (!self.shownPodcast) return;
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ [self paintInAppearance]; }];
+}
+
+- (void)paintInAppearance {
+    let mode = _defaults.playerTintMode;
+    NSColor *ground = [NSColor colorWithShelfValue:self.coverColors.ground], *ink = [NSColor colorWithShelfValue:self.coverColors.ink];
+    if (mode == LWPlayerTintModeSystem) {
+        let accent = ValueOf(NSColor.controlAccentColor);
+        let readsWhite = LWCoverColorsContrast(accent, 0xffffff) >= LWCoverColorsContrast(accent, 0);
+        ground = [NSColor colorWithShelfValue:accent];
+        ink = [NSColor colorWithShelfValue:readsWhite ? 0xffffff : 0];
+    }
+    else if (mode == LWPlayerTintModeNone) {
+        ground = [NSColor colorWithShelfValue:ValueOf(NSColor.shelfSpineColor)];
+        ink = [NSColor colorWithShelfValue:ValueOf(NSColor.shelfTextColor)];
+    }
     LWShelfAtOnce(^{ self->_ground.backgroundColor = ground.CGColor; });
     for (LWShelfPlayerFace *face in @[self.small, self.large]) [face setGround:ground ink:ink];
     [self.page setGround:ground ink:ink];
@@ -255,8 +281,7 @@ static const NSTimeInterval kSearchPatience = 2;
 
 /// Without a cover the podcast has at least its initial letter.
 - (void)paintLetterOn:(NSColor *)ground ink:(NSColor *)ink {
-    let name = self.player.name ?: @"";
-    let letter = name.length ? [name substringWithRange:[name rangeOfComposedCharacterSequenceAtIndex:0]].localizedUppercaseString : @"";
+    let letter = [LWShelfWords initialOfPodcast:self.player.name ?: @""];
     let scale = self.window.backingScaleFactor ?: 2;
     let image = [NSImage imageWithSize:NSMakeSize(kCoverEdge, kCoverEdge) flipped:YES drawingHandler:^BOOL(NSRect rect) {
         let text = [[NSAttributedString alloc] initWithString:letter attributes:@{
@@ -432,6 +457,7 @@ static const NSTimeInterval kSearchPatience = 2;
 
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
+    [self paint];
     if (_paintedHeight <= 0) return;
 
     LWShelfDissolve(self.layer, kAppearanceTime);
@@ -509,6 +535,7 @@ static const NSTimeInterval kSearchPatience = 2;
 // MARK: - Commands
 
 - (void)togglePlayerSize:(id)sender {
+    LWShelfNoteAction(self);
     [self.player toggleLarge];
     let page = self.shelf.state.openPage;
     // These two need the whole width for themselves.
@@ -516,6 +543,7 @@ static const NSTimeInterval kSearchPatience = 2;
 }
 
 - (void)togglePlayerSoundPage:(id)sender {
+    LWShelfNoteAction(self);
     [self.player toggleSoundPage];
     let shelf = self.shelf;
     if (self.player.state.form == LWShelfPlayerFormSoundPage && (shelf.state.openPage != LWShelfPageNone || shelf.state.openBook)) [shelf close];

@@ -105,6 +105,13 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Closes whatever is open.
 - (void)close;
 
+/**
+ Tells for a few seconds what did not happen. A newer sentence takes the place of the last one.
+
+ @param text The sentence.
+ */
+- (void)tell:(NSString *)text;
+
 /// Moves the focus from the player to the heading of whatever is open, or else to a spine. Called before the player goes.
 - (void)takeFocusOfPlayer;
 

@@ -63,10 +63,7 @@ FOUNDATION_EXPORT CGFloat LWStatusMenuSecondaryFontSize(void);
  The panel itself is transparent and only the cards carry material, which is what gives them the look
  of floating above whatever is behind the panel rather than sitting inside a window.
 
- Which material that is follows the system. On macOS 26 and later it is glass, which is what the
- system draws its own floating things in from that release on. Before that it is the material a
- popover carries, which is what the system drew them in then. Neither is imitated: each is the one
- AppKit offers on the release it runs on.
+ The material is glass, which the system also draws its own floating things in.
  */
 @interface LWStatusMenuCard : NSView
 

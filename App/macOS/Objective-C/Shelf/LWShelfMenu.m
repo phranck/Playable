@@ -22,14 +22,16 @@
          does:^{ [source togglePin:identifier]; }];
 
     let link = [source shareLinkOfPodcast:identifier];
-    let website = podcast.website;
-    if (link || website) [menu addItem:NSMenuItem.separatorItem];
+    let website = podcast.website, chat = podcast.chat, twitter = podcast.twitter;
+    if (link || website || chat || twitter) [menu addItem:NSMenuItem.separatorItem];
     if (link) {
         let share = [[NSSharingServicePicker alloc] initWithItems:@[link]].standardShareMenuItem;
         share.title = NSLocalizedString(@"Share", @"Menu of a book");
         [menu addItem:share];
     }
     if (website) [menu add:NSLocalizedString(@"Website", @"Menu of a book") does:^{ [NSWorkspace.sharedWorkspace openURL:website]; }];
+    if (chat) [menu add:NSLocalizedString(@"Chat", @"Menu of a book") does:^{ [NSWorkspace.sharedWorkspace openURL:chat]; }];
+    if (twitter) [menu add:NSLocalizedString(@"Twitter", @"Menu of a book") does:^{ [NSWorkspace.sharedWorkspace openURL:twitter]; }];
     return menu;
 }
 

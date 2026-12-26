@@ -37,7 +37,7 @@ Sean Barrett · MIT
 
 ## Typeface
 
-[Proxima Nova and Proxima Nova Soft](https://www.marksimonson.com)
+[Proxima Nova Soft](https://www.marksimonson.com)
 Mark Simonson · Commercial font licence
 
 ## Fonts of the books

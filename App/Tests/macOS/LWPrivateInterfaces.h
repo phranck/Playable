@@ -20,8 +20,6 @@
 #import "LWImageCache.h"
 #import "LWLiveQueryClient.h"
 #import "LWChannelManager.h"
-#import "LWChannelGridItem.h"
-#import "LWChannelGridItemView.h"
 
 /**
  Methods declared in the implementation files rather than in the headers.
@@ -85,24 +83,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
-/// `LWApplicationViewController.m`, where the whole class is declared. Created through
-/// `NSClassFromString`, because the class has no header the tests could link against.
-@interface LWToolbarSearchControl : NSButton
-
-/// The field the search is typed into.
-@property (nonatomic, readonly) NSTextField *textField;
-
-/// The button at the right end that empties the field.
-@property (nonatomic, readonly) NSButton *clearButton;
-
-/// Widens the control into the search capsule, or narrows it back.
-- (void)setOpen:(BOOL)open animated:(BOOL)animated;
-
-/// Empties the field as though the text had been deleted by hand.
-- (void)clearText:(nullable id)sender;
-
-@end
-
 @class PFObject;
 
 /// `LWChannelManager.m`
@@ -137,14 +117,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSURLSession *session;
 @property (nullable, nonatomic, strong) NSURLSessionWebSocketTask *task;
 @property (nonatomic, assign) BOOL awaitingPong;
-
-@end
-
-/// `LWChannelGridItem.m`
-@interface LWChannelGridItem (Testing)
-
-/// The item's view, which carries the line under the cover.
-@property (nonatomic, readonly) LWChannelGridItemView *contentView;
 
 @end
 

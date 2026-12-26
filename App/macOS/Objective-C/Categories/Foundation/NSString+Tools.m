@@ -3,32 +3,11 @@
 //  Copyright (c) 2014 LAYERED. All rights reserved.
 //
 
-#import <CommonCrypto/CommonDigest.h>
-#import <CommonCrypto/CommonHMAC.h>
 #import "NSString+Tools.h"
-
-
-NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
-    NSMutableString *hexString = [NSMutableString stringWithCapacity:length * 2];
-    for (CC_LONG index = 0; index < length; index++) {
-        [hexString appendFormat:@"%02x", cArray[index]];
-    }
-    return [hexString copy];
-}
 
 // MARK: - LWAdditions
 
 @implementation NSString (Tools)
-
-- (BOOL)containsString:(NSString *)aString {
-    return [self containsString:aString ignoringCase:NO];
-}
-
-- (BOOL)containsString:(NSString *)aString ignoringCase:(BOOL)flag {
-    unsigned mask = (flag ? NSCaseInsensitiveSearch : 0);
-    NSRange range = [self rangeOfString:aString options:mask];
-    return (range.length > 0);
-}
 
 - (BOOL)isValidEmailAddress {
     if (self.length == 0) {
@@ -41,23 +20,6 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     NSString *emailRegex = stricterFilter ? stricterFilterString : laxString;
     NSPredicate *emailTest = [NSPredicate predicateWithFormat:@"SELF MATCHES %@", emailRegex];
     return [emailTest evaluateWithObject:self];
-}
-
-- (BOOL)isEmptyString {
-    return [self isEqualToString:@""];
-}
-
-- (BOOL)isNotEmptyString {
-    return ![self isEmptyString];
-}
-
-- (NSString*)SHA1String {
-    unsigned char digest[CC_SHA1_DIGEST_LENGTH];
-    NSData *stringBytes = [self dataUsingEncoding:NSUTF8StringEncoding];
-    if (CC_SHA1([stringBytes bytes], (CC_LONG)[stringBytes length], digest)) {
-        return HEXStringOfCArray(digest, CC_SHA1_DIGEST_LENGTH);
-    }
-    return nil;
 }
 
 + (NSString *)stringFromTimeInterval:(NSTimeInterval)interval {

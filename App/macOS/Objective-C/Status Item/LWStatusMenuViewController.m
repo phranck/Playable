@@ -12,6 +12,7 @@
 #import "LWApplicationDelegate.h"
 #import "LWChannel.h"
 #import "LWContentUnavailableView.h"
+#import "LWShelfInterface.h"
 
 #import "NSApplication+Tools.h"
 #import "NSFont+Playable.h"
@@ -260,7 +261,7 @@ static NSString *const kQuitSymbolName = @"power";
     settingsCard.actionHandler = ^{
         @strongify(self);
         [NSApp activateIgnoringOtherApps:YES];
-        [(LWApplicationDelegate *)NSApp.delegate populatePreferencesWindow:self];
+        [[(LWApplicationDelegate *)NSApp.delegate shelf] openSettings:self];
         [self closeThePanel];
     };
 
@@ -300,7 +301,7 @@ static NSString *const kQuitSymbolName = @"power";
 
 - (void)openTheWindow {
     [NSApp activateIgnoringOtherApps:YES];
-    [(LWApplicationDelegate *)NSApp.delegate populateMainWindow];
+    [[(LWApplicationDelegate *)NSApp.delegate shelf] show:self];
     [self closeThePanel];
 }
 

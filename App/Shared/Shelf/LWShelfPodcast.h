@@ -73,6 +73,12 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// The page of the podcast, or `nil` where it has none.
 @property (nonatomic, copy, nullable) NSURL *website;
 
+/// Where its listeners write during a broadcast, or `nil` where it has no such place.
+@property (nonatomic, copy, nullable) NSURL *chat;
+
+/// Its profile on Twitter, or `nil` where it has none.
+@property (nonatomic, copy, nullable) NSURL *twitter;
+
 /**
  A quiet podcast that nobody follows. Everything else is set afterwards.
 

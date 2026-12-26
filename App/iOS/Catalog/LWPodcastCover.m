@@ -3,7 +3,7 @@
 #import "LWArtworkView.h"
 #import "LWPodcastPresentation.h"
 
-/// Scale the geometry from the Mac's `LWConstants.m` and `LWChannelGridFlowLayout.m` together.
+/// The edge of the cover on which the marks below were measured.
 static const CGFloat LWReferenceEdge = 156;
 /// Marks stop growing at this cover edge. The separate state badge has the same size.
 static const CGFloat LWMaximumBadgeEdge = 176;
@@ -17,7 +17,7 @@ static const CGFloat LWOutline = 2;
 static const CGFloat LWOverhang = 1.5 * LWRing;
 /// Another ring at the top keeps the colored shapes clearly above the edge.
 static const CGFloat LWTopOverhang = LWOverhang + LWRing;
-/// The separation between rings is one ring width on the Mac.
+/// The separation between rings is one ring width.
 static const CGFloat LWGap = LWRing;
 /// Padding on each side of the capitals.
 static const CGFloat LWWordInset = 8;

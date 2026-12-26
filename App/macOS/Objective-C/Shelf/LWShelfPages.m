@@ -26,8 +26,13 @@ static const NSUInteger kSuggestions = 14;
 
 @implementation LWShelfPages
 
-+ (void)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source {
++ (instancetype)fillShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source after:(LWShelfPages *)last {
     let pages = [[self alloc] initWithShelf:shelf source:source];
+    if (last) {
+        pages.filter = last.filter;
+        pages.order = last.order;
+        pages.text = last.text;
+    }
     // The shelf keeps these blocks and with them the pages. Neither keeps the shelf.
     [shelf setContentProvider:^NSView *{ return [[LWTodaySheet alloc] initWithShelf:pages.shelf source:source]; } forPage:LWShelfPageToday];
     [shelf setContentProvider:^NSView *{ return [pages wall]; } forPage:LWShelfPageAllPodcasts];
@@ -35,6 +40,7 @@ static const NSUInteger kSuggestions = 14;
     [shelf setContentProvider:^NSView *{ return [pages search]; } forPage:LWShelfPageSearch];
     shelf.search = ^(NSString *letters) { [pages type:letters]; };
     [pages suggestIfNeeded];
+    return pages;
 }
 
 - (instancetype)initWithShelf:(LWShelfView *)shelf source:(id<LWShelfSource>)source {

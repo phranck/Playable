@@ -37,6 +37,14 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 /// Every known podcast, followed or not, in any order.
 @property (nonatomic, copy, readonly) NSArray<LWShelfPodcast *> *podcasts;
 
+/**
+ Several registrations can be one podcast, and a link or a notification names any of them.
+
+ @param registration The ID of a registration.
+ @return The permanent ID of its podcast, or `nil` as long as nobody knows it.
+ */
+- (nullable NSString *)podcastOfRegistration:(NSString *)registration;
+
 /// The podcast that plays or connects right now, or `nil`.
 @property (nonatomic, copy, readonly, nullable) NSString *listeningID;
 

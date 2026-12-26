@@ -7,13 +7,7 @@
 
 @interface NSString (Tools)
 
-- (BOOL)containsString:(NSString *)aString;
-- (BOOL)containsString:(NSString *)aString ignoringCase:(BOOL)flag;
 - (BOOL)isValidEmailAddress;
-- (BOOL)isEmptyString;
-- (BOOL)isNotEmptyString;
-
-- (NSString *)SHA1String;
 
 + (NSString *)stringFromTimeInterval:(NSTimeInterval)interval;
 

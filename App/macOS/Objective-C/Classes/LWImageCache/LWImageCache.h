@@ -52,23 +52,12 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
  */
 + (NSString *_Nonnull)keyOfCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge;
 
-/**
- Fetches a podcast's cover into memory without showing it anywhere.
-
- Safe to call off the main thread, which is where the channel list is turned into channels.
-
- @param channel   The podcast.
- @param pointEdge The edge the cover will be drawn at, in points, which has to match the later request
-                  for this to save it anything.
- */
-+ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge;
-
 @end
 
 // MARK: - LWImageCache
 
 /**
- What the grid, the player and the menu bar panel draw their covers from.
+ What the shelf, the player and the menu bar panel draw their covers from.
 
  Two tiers, and only one of them is ours. The bytes are kept by the system's own HTTP cache, which knows
  what the server said about them and asks again only when it has to. What this class holds is the

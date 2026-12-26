@@ -47,6 +47,14 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (NSString *)nameOfPage:(NSInteger)page;
 
+/**
+ What stands in place of a missing cover.
+
+ @param name The name of the podcast.
+ @return Its first letter as a capital, or an empty text for an empty name.
+ */
++ (NSString *)initialOfPodcast:(NSString *)name;
+
 @end
 
 NS_ASSUME_NONNULL_END

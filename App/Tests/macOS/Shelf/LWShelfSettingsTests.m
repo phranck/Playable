@@ -38,6 +38,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 @property (nonatomic) NSMutableDictionary<NSNumber *, LWNotificationSound *> *sounds;
 @property (nonatomic) LWNotificationSound *played;
 @property (nonatomic) NSUInteger openings;
+@property (nonatomic) NSArray<NSString *> *spoken;
 @end
 @implementation LWTestSystem
 - (LWApplicationAppearance)appearance { return self.look; }
@@ -45,6 +46,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
 - (BOOL)startsAtLogin { return self.login; }
 - (void)setStartsAtLogin:(BOOL)startsAtLogin { if (!self.refusesLogin) self.login = startsAtLogin; }
 - (NSArray<NSString *> *)languages { return @[@"de", @"en"]; }
+- (void)speakLanguages:(NSArray<NSString *> *)languages { self.spoken = languages; }
 - (void)applyRemembersSpeakerVolume:(BOOL)remembers { self.remembers = remembers; }
 - (LWNotificationSound *)soundForScope:(LWLiveAnnouncementScope)scope { return self.sounds[@(scope)] ?: LWNotificationSound.defaultSound; }
 - (void)setSound:(LWNotificationSound *)sound forScope:(LWLiveAnnouncementScope)scope {
@@ -227,7 +229,9 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     [self press:@"Dark" of:@"Brightness"];
     XCTAssertEqual(self.system.look, LWApplicationAppearanceDark);
 
-    XCTAssertEqual([self chosenOf:@"Color of the player"], 2);
+    XCTAssertEqual([self chosenOf:@"Color of the player"], 0);
+    [self press:@"Neutral" of:@"Color of the player"];
+    XCTAssertEqualObjects([self.defaults objectForKey:@"PlayerTintMode"], @(LWPlayerTintModeNone));
     [self press:@"From the cover" of:@"Color of the player"];
     XCTAssertEqual([self.defaults integerForKey:@"PlayerTintMode"], LWPlayerTintModeDynamic);
     [self press:@"From the Mac" of:@"Color of the player"];
@@ -390,8 +394,13 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     XCTAssertEqual([self chosenOf:@"Language"], 0);
     [self press:@"English" of:@"Language"];
     XCTAssertEqualObjects([self.defaults persistentDomainForName:kSuite][@"AppleLanguages"], @[@"en"]);
+    XCTAssertNil(self.system.spoken, @"The row finishes with the press first");
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    XCTAssertEqualObjects(self.system.spoken, @[@"en"]);
     [self press:@"Like the Mac" of:@"Language"];
     XCTAssertNil([self.defaults persistentDomainForName:kSuite][@"AppleLanguages"]);
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    XCTAssertEqualObjects(self.system.spoken, [NSUserDefaults.standardUserDefaults stringArrayForKey:@"AppleLanguages"]);
 
     XCTAssertEqual([self chosenOf:@"Show Playable"], LWApplicationPresenceBoth);
     [self press:@"In the Dock" of:@"Show Playable"];

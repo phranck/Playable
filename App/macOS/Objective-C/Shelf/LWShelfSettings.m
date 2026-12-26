@@ -39,14 +39,15 @@ static LWSettingsRow *Switch(NSString *title, NSString *note, BOOL (^isOn)(void)
     return row;
 }
 
-/// The place of the account among the sections.
-static const NSUInteger kAccountIndex = 4;
+/// The places of the account and of what there is to know about Playable among the sections.
+static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
 
 @implementation LWShelfSettings {
     NSUserDefaults *_defaults;
     LWSettingsSystem *_system;
     LWUserManager *_users;
     NSUInteger _openIndex;
+    __weak LWSettingsView *_view;
 }
 
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults system:(LWSettingsSystem *)system users:(LWUserManager *)users {
@@ -59,6 +60,11 @@ static const NSUInteger kAccountIndex = 4;
 }
 
 - (void)chooseAccount { _openIndex = kAccountIndex; }
+
+- (void)chooseAbout {
+    _openIndex = kAboutIndex;
+    if (_view.window) [_view openSectionAtIndex:kAboutIndex];
+}
 
 - (LWSettingsView *)makeView {
     let users = _users;
@@ -81,6 +87,7 @@ static const NSUInteger kAccountIndex = 4;
         about
     ] openIndex:_openIndex];
     view.didOpen = ^(NSUInteger index) { self->_openIndex = index; };
+    _view = view;
     return view;
 }
 
@@ -172,7 +179,7 @@ static const NSUInteger kAccountIndex = 4;
 }
 
 /**
- The one sound for both kinds of podcasts. The user defaults keep one for each kind, and the old window can make them differ.
+ The one sound for both kinds of podcasts. The user defaults keep one for each kind, and earlier versions could make them differ.
 
  @param arrange Called after the explanation has changed.
  @return The row. It shows only what is in use: the sound of every kind that is announced with one.
@@ -236,10 +243,14 @@ static const NSUInteger kAccountIndex = 4;
     }
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"General")];
     page.rows = @[
-        Choice(LWSettingsText(@"Language"), LWSettingsText(@"Changes the next time Playable starts."), names, ^NSInteger {
+        Choice(LWSettingsText(@"Language"), nil, names, ^NSInteger {
                    let language = defaults.preferredLanguage ? [languages indexOfObject:defaults.preferredLanguage] : NSNotFound;
                    return language == NSNotFound ? 0 : (NSInteger)language + 1;
-               }, ^(NSInteger index) { defaults.preferredLanguage = index ? languages[index - 1] : nil; }),
+               }, ^(NSInteger index) {
+                   defaults.preferredLanguage = index ? languages[index - 1] : nil;
+                   // The row that was pressed is replaced, so it finishes with the press first.
+                   dispatch_async(dispatch_get_main_queue(), ^{ [system speakLanguages:[defaults stringArrayForKey:@"AppleLanguages"] ?: @[]]; });
+               }),
         Switch(LWSettingsText(@"Start at login"), LWSettingsText(@"Playable is there as soon as your Mac runs."),
                ^{ return system.startsAtLogin; }, ^(BOOL isOn) { system.startsAtLogin = isOn; }),
         Choice(LWSettingsText(@"Show Playable"), nil, @[LWSettingsText(@"In the Dock"), LWSettingsText(@"In the menu bar"), LWSettingsText(@"Both")],

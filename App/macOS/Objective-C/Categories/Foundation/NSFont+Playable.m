@@ -12,6 +12,5 @@
 
 + (NSString *)playableRegularFontName    { return LWPlayableFont.regularName; }
 + (NSString *)playableMediumFontName     { return LWPlayableFont.mediumName; }
-+ (NSString *)playableBoldFontName       { return LWPlayableFont.boldName; }
 
 @end

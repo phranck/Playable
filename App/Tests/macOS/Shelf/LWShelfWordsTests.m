@@ -71,7 +71,7 @@
 - (void)testBothLanguagesHaveEveryText {
     let keys = @[@"%ld min", @"%ld h %ld min", @"Live for %@", @"Live soon", @"Taking a break", @"Fading out", @"Today", @"My Podcasts", @"Browse",
                  @"Search", @"Listen live", @"Subscribe", @"Subscribed", @"Put in Shelf", @"In Shelf", @"Listen", @"Unsubscribe", @"Take out of Shelf",
-                 @"Share", @"Website", @"Listen to %@ live", @"Pause %@", @"Put back", @"Settings", @"Live", @"Pause"];
+                 @"Share", @"Website", @"Chat", @"Twitter", @"Listen to %@ live", @"Pause %@", @"Put back", @"Settings", @"Live", @"Pause"];
     for (NSString *language in @[@"de", @"en"]) {
         let bundle = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
         for (NSString *key in keys) {

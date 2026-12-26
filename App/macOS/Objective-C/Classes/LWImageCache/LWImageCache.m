@@ -121,18 +121,6 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
     }];
 }
 
-+ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge {
-    NSParameterAssert(channel != nil);
-
-    let pixelEdge = [self pixelEdgeForPointEdge:pointEdge];
-    let imageKey = [self coverKeyOfChannel:channel decodedAt:pixelEdge];
-    if ([LWImageCache.sharedInstance cachedImageInMemoryForKey:imageKey]) {
-        return;
-    }
-
-    [self fetchCoverOfChannel:channel keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *image, BOOL wasCached) {}];
-}
-
 + (NSString *_Nonnull)keyOfCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge {
     return [self coverKeyOfChannel:channel decodedAt:[self pixelEdgeForPointEdge:pointEdge]];
 }

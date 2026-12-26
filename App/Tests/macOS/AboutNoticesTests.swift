@@ -59,7 +59,7 @@ final class AboutNoticesTests: XCTestCase {
     func testTheTypefaceIsCreditedWithTheLicenceTheAppSpeaksOf() {
         // The name and the holder come from the file; the licence is a sentence rather than a licence
         // name, so it comes from the app's own strings and is translated.
-        XCTAssertEqual(AboutContent.typeface.name, "Proxima Nova and Proxima Nova Soft")
+        XCTAssertEqual(AboutContent.typeface.name, "Proxima Nova Soft")
         XCTAssertEqual(AboutContent.typeface.author, "Mark Simonson")
         XCTAssertFalse(AboutContent.typeface.licence.isEmpty)
     }

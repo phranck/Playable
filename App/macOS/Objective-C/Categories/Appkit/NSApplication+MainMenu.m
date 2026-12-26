@@ -5,57 +5,34 @@
 
 #import "NSApplication+MainMenu.h"
 #import "NSApplication+Tools.h"
-#import "LWApplicationDelegate.h"
-#import "LWApplicationViewController.h"
-#import "NSBundle+Localization.h"
-
-// The generated header exposes the Swift controller for the About panel to Objective-C.
-#import "PlayableMac-Swift.h"
-
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wundeclared-selector"
+#import "LWShelfCommands.h"
+#import "LWShelfInterface.h"
+#import "LWShelfPlayerView.h"
 
 @implementation NSApplication (MainMenu)
 
-- (void)populateMainMenu {
+- (void)populateMainMenuForShelf:(LWShelfInterface *)shelf {
     let mainMenu = [[NSMenu alloc] initWithTitle:@"MainMenu"];
     mainMenu.autoenablesItems = YES;
 
-    [mainMenu addItem:[self _applicationSubmenu]];
-    [mainMenu addItem:[self _podcastsSubmenu]];
-    [mainMenu addItem:[self _editSubmenu]];
+    [mainMenu addItem:[self _applicationSubmenuForShelf:shelf]];
+    [mainMenu addItem:[self _podcastsSubmenuForShelf:shelf]];
+    [mainMenu addItem:[self _editSubmenuForShelf:shelf]];
     [mainMenu addItem:[self _viewSubmenu]];
-    [mainMenu addItem:[self _windowSubmenu]];
+    [mainMenu addItem:LWShelfPlayerView.newMenuItem];
+    [mainMenu addItem:[self _windowSubmenuForShelf:shelf]];
     [mainMenu addItem:[self _helpSubmenu]];
 
     NSApp.mainMenu = mainMenu;
 }
 
-// MARK: - Custom Accessors
-
-- (nonnull NSMenuItem *)subscribedPodcastsMenuItem {
-    static dispatch_once_t onceToken;
-    static NSMenuItem *_menuItem = nil;
-    dispatch_once(&onceToken, ^{
-        _menuItem = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Subscribed Podcasts", @"Main Menu Item Title")
-                                               action:@selector(showSubscribedPodcasts)
-                                        keyEquivalent:@"2"];
-    });
-    return _menuItem;
-}
-
 // MARK: - Build Submenus
 
-- (NSMenuItem *)_applicationSubmenu {
+- (NSMenuItem *)_applicationSubmenuForShelf:(LWShelfInterface *)shelf {
     let applicationName = NSApplication.applicationName;
-    let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
 
-    // The Swift controller owns the panel, so the menu can target it directly.
-    let aboutMenuItem = [self _menuItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"About %@", @"Main Menu Item Title"), applicationName] action:@selector(showAboutWindow) target:LWAboutWindowController.shared];
-    let prefsMenuItem = [self _menuItemWithTitle:NSLocalizedString(@"Preferences…", @"Main Menu Item Title") action:@selector(populatePreferencesWindow:) target:appDelegate];
-    prefsMenuItem.keyEquivalent = @",";
-    prefsMenuItem.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+    let aboutMenuItem = [self _menuItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"About %@", @"Main Menu Item Title"), applicationName] action:@selector(openAbout:) target:shelf];
+    let prefsMenuItem = [shelf.commands newItemForPage:LWShelfPageSettings title:NSLocalizedString(@"Settings…", @"Main Menu Item Title")];
 
     let servicesSubMenu = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Services", @"Main Menu Item Title")];
     NSApp.servicesMenu = servicesSubMenu;
@@ -95,19 +72,10 @@
     return menuItem;
 }
 
-- (NSMenuItem *)_podcastsSubmenu {
-    let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
-
-    let availablePodcastsMenuItem = [self _menuItemWithTitle:NSLocalizedString(@"Available Podcasts", @"Main Menu Item Title") action:@selector(showAvailablePodcasts) target:appDelegate.appViewController];
-    availablePodcastsMenuItem.keyEquivalent = @"1";
-    availablePodcastsMenuItem.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-
-    let subscribedPodcastsMenuItem = NSApp.subscribedPodcastsMenuItem;
-
+- (NSMenuItem *)_podcastsSubmenuForShelf:(LWShelfInterface *)shelf {
     // Build submenu
     let menu = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Podcasts", @"The File menu")];
-    [menu addItem:availablePodcastsMenuItem];
-    [menu addItem:subscribedPodcastsMenuItem];
+    [shelf.commands addItemsToMenu:menu];
     [menu addItem:NSMenuItem.separatorItem];
 
     let closeWindowMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Close Window", @"Main Menu Item Title") action:@selector(performClose:) keyEquivalent:@"w"];
@@ -119,7 +87,7 @@
     return menuItem;
 }
 
-- (NSMenuItem *)_editSubmenu {
+- (NSMenuItem *)_editSubmenuForShelf:(LWShelfInterface *)shelf {
     // Build submenu
     let menu = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Edit", @"The File menu")];
     [menu addItemWithTitle:NSLocalizedString(@"Cut", @"Main Menu Item Title") action:@selector(cut:) keyEquivalent:@"x"];
@@ -134,11 +102,9 @@
 
     [menu addItem:NSMenuItem.separatorItem];
 
-    // One Find item rather than the usual submenu, because the app searches its channel grid and not
-    // a text view. -performFindPanelAction: would be the conventional action and is deliberately not
-    // used: the field editor of the search field itself answers it first and would put Apple's find
-    // panel on screen instead. LWApplicationViewController implements -focusSearchField:.
-    [menu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:@selector(focusSearchField:) keyEquivalent:@"f"];
+    // -performFindPanelAction: would be the conventional action. The field editor of the search field
+    // answers it first and would put Apple's find panel on screen instead.
+    [menu addItem:[shelf.commands newItemForPage:LWShelfPageSearch title:NSLocalizedString(@"Find", @"Main Menu Item Title")]];
 
     let menuItem = NSMenuItem.new;
     menuItem.submenu = menu;
@@ -148,14 +114,8 @@
 
 - (NSMenuItem *)_viewSubmenu {
     // Build submenu
-    let localizedMenuString = [NSBundle localizedMenuStringForKey:@"View"];
+    let localizedMenuString = NSLocalizedString(@"View", @"Main Menu Item Title");
     let menu = [[NSMenu alloc] initWithTitle:localizedMenuString];
-
-    // Answered by LWApplicationViewController through the responder chain, as Find is.
-    let sortMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Sort By", @"Toolbar label and menu title, the order of the podcasts") action:NULL keyEquivalent:@""];
-    sortMenuItem.submenu = [[NSMenu alloc] initWithTitle:sortMenuItem.title];
-    sortMenuItem.submenu.itemArray = [LWApplicationViewController sortOrderMenuItemsWithTarget:nil];
-    [menu addItem:NSMenuItem.separatorItem];
 
     let fullScreenMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Enter Full Screen", @"Main Menu Item Title") action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
     fullScreenMenuItem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
@@ -166,9 +126,7 @@
     return menuItem;
 }
 
-- (NSMenuItem *)_windowSubmenu {
-    let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
-
+- (NSMenuItem *)_windowSubmenuForShelf:(LWShelfInterface *)shelf {
     // Build submenu
     let localizedMenuString = NSLocalizedString(@"Window", @"Main Menu Item Title");
     let menu = [[NSMenu alloc] initWithTitle:localizedMenuString];
@@ -177,9 +135,9 @@
     [menu addItemWithTitle:NSLocalizedString(@"Zoom", @"Main Menu Item Title") action:@selector(performZoom:) keyEquivalent:@""];
     [menu addItem:NSMenuItem.separatorItem];
 
-    var overviewMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Podcast Overview", @"Main Menu Item Title") action:@selector(populateMainWindow) keyEquivalent:@"0"];
+    var overviewMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Podcast Overview", @"Main Menu Item Title") action:@selector(show:) keyEquivalent:@"0"];
     overviewMenuItem.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
-    overviewMenuItem.target = appDelegate;
+    overviewMenuItem.target = shelf;
 
     let menuItem = [[NSMenuItem alloc] initWithTitle:localizedMenuString action:NULL keyEquivalent:@""];
     menuItem.submenu = menu;
@@ -190,7 +148,7 @@
 
 - (NSMenuItem *)_helpSubmenu {
     // Build submenu
-    let localizedMenuString = [NSBundle localizedMenuStringForKey:@"Help"];
+    let localizedMenuString = NSLocalizedString(@"Help", @"Main Menu Item Title");
     let menu = [[NSMenu alloc] initWithTitle:localizedMenuString];
     let applicationHelpMenuItem = [menu addItemWithTitle:[NSString stringWithFormat:@"%@ %@", NSApplication.applicationName, localizedMenuString]
                                                   action:@selector(showHelp:)
@@ -216,5 +174,3 @@
 }
 
 @end
-
-#pragma clang diagnostic pop

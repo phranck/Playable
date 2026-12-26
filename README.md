@@ -4,7 +4,7 @@
 [![AirplayKit release](https://img.shields.io/github/v/release/phranck/AirplayKit?style=flat&color=6986ff&label=AirplayKit)](https://github.com/phranck/AirplayKit/releases)
 [![Podlive on Mastodon](https://img.shields.io/mastodon/follow/108197576822020658?domain=chaos.social&style=flat&color=15c0ea&label=Mastodon)](https://chaos.social/@Podlive)
 
-<img src="Screenshots/hero.png" alt="The podcast catalog on a Mac next to a live podcast in Playable on an iPhone" width="860">
+<img src="Screenshots/hero.png" alt="The shelf of Playable on a Mac with live podcasts, next to a live podcast in Playable on an iPhone" width="860">
 
 </div>
 
@@ -16,15 +16,25 @@ This repository contains Playable for iPhone and CarPlay and Playable for the Ma
 
 ## Features
 
-- **Live catalog.** Podcasts that you can hear now come first. The rest are grouped by their latest activity. Podcasts that have been silent for over a year wait behind a heading that you can open. You can sort every group by latest activity, by name or by followers.
+- **Live podcasts.** Podcasts that you can hear now come first. You can sort the catalog by latest activity, by name or by followers.
 - **Favorites.** You can follow podcasts as a guest or with an account.
 - **Search.** It covers the names and creators of the whole catalog.
 - **AirPlay groups.** One broadcast can play on several speakers. Each speaker has its own volume, and a group slider moves them together.
 - **Announcements.** The app can tell you when a podcast you follow starts its preshow or goes live, even while it is closed.
 - **Volume.** The app can use one level for all podcasts or remember a level for each.
 
+Playable for the Mac is a shelf in a single window:
+
+- Every podcast you subscribe to is a book with its own binding. Click its spine to take it out and read about it. A live podcast has a wider spine with a play button.
+- The pages Today, All Podcasts, Browse, Search and Settings open in the shelf itself.
+- The player stands at the right end of the shelf and takes its color from the cover. A click on the cover makes it large. The page for the sound beside it holds this Mac, the AirPlay speakers and their volumes.
+- You can do everything with the keyboard. Hold ⌘ to see every shortcut at the place it belongs to.
+- The menu bar item shows what plays and which of your podcasts are live. Closing the window does not stop the sound.
+- The interface is available in English and German. A new language appears at once.
+
 Playable for iPhone also has these features:
 
+- The podcasts that are not live are grouped by their latest activity. Podcasts that have been silent for over a year wait behind a heading that you can open. Every group follows the chosen order.
 - Audio continues on the Lock Screen and in the background.
 - The iOS player on the Lock Screen and in Control Center shows the creator and the number of listeners. Its Next and Previous buttons, headphones and the car switch between your live favorites.
 - A Live Activity appears on the Lock Screen and in the Dynamic Island when a favorite starts its preshow while Playable is open. It follows the broadcast and has a button to listen live.
@@ -38,7 +48,7 @@ Playable for iPhone also has these features:
 | App | Scheme | System |
 | --- | --- | --- |
 | Playable for iPhone | `Playable` | iOS 18 or later |
-| Playable for the Mac | `PlayableMac` | macOS 15 or later |
+| Playable for the Mac | `PlayableMac` | macOS 26 or later |
 
 Swift Package Manager loads the [Parse SDK](https://github.com/parse-community/Parse-SDK-iOS-OSX) and [AirplayKit](https://github.com/phranck/AirplayKit).
 

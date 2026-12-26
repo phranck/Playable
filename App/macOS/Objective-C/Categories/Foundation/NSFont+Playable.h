@@ -7,6 +7,5 @@
 
 + (NSString *)playableRegularFontName;
 + (NSString *)playableMediumFontName;
-+ (NSString *)playableBoldFontName;
 
 @end

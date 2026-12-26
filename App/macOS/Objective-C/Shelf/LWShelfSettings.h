@@ -35,6 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Lets the next view open with the account.
 - (void)chooseAccount;
 
+/// Opens the section about Playable, now where the settings are open and otherwise in the next view.
+- (void)chooseAbout;
+
 @end
 
 NS_ASSUME_NONNULL_END
