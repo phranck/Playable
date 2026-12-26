@@ -76,6 +76,9 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
  */
 - (void)showEmptyPage:(nullable NSArray<NSString *> *)words in:(NSRect)area;
 
+/// What an empty page consists of right now: the words with their symbol, and the button for another try. Empty where the page is not.
+@property (nonatomic, readonly) NSArray<NSView *> *partsOfEmptyPage;
+
 /**
  Shows one sentence, with a button for another try where the source has failed.
 
