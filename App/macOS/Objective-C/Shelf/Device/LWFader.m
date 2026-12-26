@@ -142,6 +142,9 @@ static void LWDrawCap(CGContextRef context) {
 - (BOOL)accessibilityPerformIncrement { return [self step:1]; }
 - (BOOL)accessibilityPerformDecrement { return [self step:-1]; }
 - (id)accessibilityValue { return @(lround(_level * 100)); }
-- (NSString *)accessibilityValueDescription { return [NSString stringWithFormat:@"%ld %%", lround(_level * 100)]; }
+- (NSString *)accessibilityValueDescription {
+    if (self.unknown) return NSLocalizedString(@"Volume unknown", @"Player, of a speaker that does not say how loud it is, at most 19 letters");
+    return [NSString stringWithFormat:@"%ld %%", lround(_level * 100)];
+}
 
 @end

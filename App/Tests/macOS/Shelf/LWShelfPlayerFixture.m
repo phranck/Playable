@@ -173,6 +173,7 @@
     _output = [[LWQuietOutput alloc] initWithReceivers:receivers senderName:@"Tests"];
     _output.refusal = self.refusal;
     _output.staysBusy = self.connectsForever;
+    _output.silentSpeakers = self.silentSpeakers;
     return _output;
 }
 

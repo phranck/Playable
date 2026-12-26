@@ -648,6 +648,9 @@
 /* Player: beside the speakers, at most 19 letters */
 "No speakers found" = "No speakers found";
 
+/* Player: of a speaker that does not say how loud it is, at most 19 letters */
+"Volume unknown" = "Volume unknown";
+
 /* Player: on its display */
 "No connection" = "No connection";
 

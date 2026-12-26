@@ -320,6 +320,36 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.25, 0.001, @"The ratio is the real one again");
 }
 
+- (void)testAnUnknownVolumeIsNotTheOneOfTheMac {
+    [self findBoth];
+    self.transport.silentSpeakers = [NSSet setWithObject:@"kitchen"];
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.on, (@[LWShelfThisMac, @"kitchen"]));
+    XCTAssertTrue(self.sound.canSwitchOff);
+    XCTAssertTrue(self.sound.outputs.firstObject.knowsLevel);
+    XCTAssertFalse(self.sound.outputs.lastObject.knowsLevel);
+    let output = self.transport.output;
+    output.holdsVolumes = YES;
+    self.sound.level = 0.4F;
+    [self.sound setLevel:0.3F ofOutput:@"kitchen"];
+    XCTAssertFalse(self.sound.outputs.lastObject.knowsLevel, @"Nobody turns what nobody knows");
+    output.holdsVolumes = NO;
+
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualObjects(self.on, @[@"kitchen"]);
+    XCTAssertFalse(self.sound.knowsLevel);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.4, 0.001);
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertTrue(self.sound.knowsLevel);
+
+    output.silentSpeakers = nil;
+    [self.transport setAirPlayVolume:0.2F forReceiverIdentifier:@"kitchen" completionHandler:nil];
+    XCTAssertTrue(self.sound.outputs.lastObject.knowsLevel);
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.2, 0.001);
+    self.sound.level = 0.8F;
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.4, 0.001, @"From here on it has a ratio");
+}
+
 - (void)testAVolumeChangedElsewhereIsShown {
     [self findBoth];
     [self.sound toggleOutput:@"kitchen"];

@@ -83,6 +83,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSUInteger episodeStreams;
 /// Given to every new group of speakers.
 @property (nonatomic, strong, nullable) NSError *refusal;
+/// Given to every new group of speakers.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *silentSpeakers;
 /// Whether every new group of speakers goes on connecting.
 @property (nonatomic) BOOL connectsForever;
 /// The group that was opened last.

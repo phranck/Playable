@@ -158,10 +158,14 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     [_all showName:NSLocalizedString(@"Volume", @"") detail:NSLocalizedString(@"All together", @"Player, below the overall volume") reason:nil lit:YES];
     [_all showOn:onlyHere busy:NO];
     _all.key.enabled = onlyHere || sound.canPlayOnlyHere;
+    _all.fader.enabled = sound.knowsLevel;
+    _all.fader.unknown = !sound.knowsLevel;
     [_all.fader goTo:sound.level motor:YES];
     for (LWShelfOutput *output in outputs) {
         LWModule *module = [self moduleFor:output];
-        NSString *detail = output.briefFailure ?: output.product ?: @"AirPlay";
+        BOOL unknown = output.on && !output.knowsLevel;
+        module.fader.unknown = unknown;
+        NSString *detail = output.briefFailure ?: (unknown ? module.fader.accessibilityValueDescription : output.product) ?: @"AirPlay";
         if (output.busy) detail = output.on ? NSLocalizedString(@"Disconnecting…", @"Player, below the name of a speaker") : NSLocalizedString(@"Connecting…", @"Player");
         [module showName:output.name detail:detail reason:output.failure lit:output.on || output.busy || output.failure != nil];
         // Its owner may have renamed it.
@@ -170,7 +174,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
         [module showOn:output.on busy:output.busy];
         module.key.enabled = !output.on || sound.canSwitchOff;
         // The fader of a silent output rests at its lower end. Its motor brings it up again.
-        module.fader.enabled = output.on;
+        module.fader.enabled = output.knowsLevel;
         [module.fader goTo:output.on ? output.level : 0 motor:YES];
         [modules addObject:module];
     }

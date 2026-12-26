@@ -14,6 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) double level;
 /// Whether a hand holds the cap. The motor rests then.
 @property (nonatomic, readonly) BOOL held;
+/// Whether nobody knows the level. The cap then rests at the lower end, which VoiceOver does not take for silence.
+@property (nonatomic) BOOL unknown;
 /// Called with each level a hand, a key, the wheel or VoiceOver sets, and once more when a hand lets go.
 @property (nonatomic, copy, nullable) void (^changed)(double level);
 /// A fader that takes the pointer in an area. Its slot begins and ends the inset inside of it.

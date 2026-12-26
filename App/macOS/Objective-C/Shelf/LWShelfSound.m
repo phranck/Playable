@@ -24,6 +24,7 @@ static const float kRounding = 0.04F;
 @property (nonatomic, getter=isOn) BOOL on;
 @property (nonatomic, getter=isBusy) BOOL busy;
 @property (nonatomic) float level;
+@property (nonatomic) BOOL knowsLevel;
 @end
 
 @implementation LWShelfOutput
@@ -33,8 +34,10 @@ static const float kRounding = 0.04F;
     LWPlayer *_player;
     LWAirPlaySpeakerSearch *_search;
     NSUserDefaults *_defaults;
-    /// The volume of every output that is on, as the listener left it.
+    /// The volume of every output that is on, as the listener left it. Speakers that have not said theirs are missing.
     NSMutableDictionary<NSString *, NSNumber *> *_levels;
+    /// The speakers that are on without a known volume.
+    NSSet<NSString *> *_unknown;
     /// The volumes compared with the loudest one. They outlast silence.
     NSMutableDictionary<NSString *, NSNumber *> *_shares;
     /// The speakers that have not confirmed the last volume yet.
@@ -117,18 +120,21 @@ static const float kRounding = 0.04F;
     let output = LWShelfOutput.new;
     output.identifier = identifier;
     output.name = name;
-    output.on = _levels[identifier] != nil;
+    output.on = [self isOn:identifier];
     output.busy = [identifier isEqualToString:_busyOutput];
     output.level = _levels[identifier].floatValue;
+    output.knowsLevel = _levels[identifier] != nil;
     output.failure = [identifier isEqualToString:_failedOutput] ? _failure : nil;
     output.briefFailure = output.failure ? _briefFailure : nil;
     return output;
 }
 
-- (BOOL)canSwitchOff { return _levels.count > 1 && !_busyOutput; }
+- (BOOL)isOn:(NSString *)identifier { return _levels[identifier] || [_unknown containsObject:identifier]; }
+
+- (BOOL)canSwitchOff { return _levels.count + _unknown.count > 1 && !_busyOutput; }
 
 - (void)toggleOutput:(NSString *)identifier {
-    let isOn = _levels[identifier] != nil;
+    let isOn = [self isOn:identifier];
     if (_busyOutput || (isOn && !self.canSwitchOff)) return;
 
     _failure = nil;
@@ -219,14 +225,17 @@ static const float kRounding = 0.04F;
     if (self.chosen.count == 0 && !_busyOutput) _player.playsAlongSpeakers = NO;
 
     let known = [NSMutableDictionary<NSString *, NSNumber *> new];
+    let unknown = [NSMutableSet<NSString *> new];
     if (_player.soundsHere) known[LWShelfThisMac] = @(_player.localVolume);
     for (LWAirPlayReceiver *speaker in self.chosen) {
         let reported = _player.airPlaySpeakerVolumes[speaker.identifier];
         let left = _levels[speaker.identifier];
         let isOurs = left && (!reported || [_unconfirmed containsObject:speaker.identifier] ||
                               fabsf(reported.floatValue - left.floatValue) < kRounding);
-        known[speaker.identifier] = isOurs ? left : reported ?: @(_player.localVolume);
+        known[speaker.identifier] = isOurs ? left : reported;
+        if (!known[speaker.identifier]) [unknown addObject:speaker.identifier];
     }
+    _unknown = unknown;
     if ([known isEqualToDictionary:_levels]) return;
 
     _levels = known;
@@ -254,6 +263,8 @@ static const float kRounding = 0.04F;
         self->_shares[identifier] = @(level.floatValue / loudest);
     }];
 }
+
+- (BOOL)knowsLevel { return _levels.count > 0; }
 
 - (float)level { return [[_levels.allValues valueForKeyPath:@"@max.self"] floatValue]; }
 

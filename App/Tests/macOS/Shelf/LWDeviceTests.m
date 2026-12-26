@@ -439,6 +439,28 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertFalse(mac.enabled, @"It could not do anything now");
 }
 
+- (void)testAFaderWithoutAKnownVolumeRestsAndSaysSo {
+    [self openSpeakers:1];
+    self.transport.silentSpeakers = [NSSet setWithObject:@"Speaker 01"];
+    let module = self.device.modules[2], all = self.device.modules[0];
+    [module.key accessibilityPerformPress];
+    XCTAssertTrue(self.sound.outputs.lastObject.isOn);
+    let unknown = NSLocalizedString(@"Volume unknown", @"");
+    XCTAssertFalse(module.fader.enabled);
+    XCTAssertEqualObjects(module.fader.accessibilityValueDescription, unknown);
+    XCTAssertEqualObjects(module.text.accessibilityValue, unknown);
+    XCTAssertTrue(all.fader.enabled);
+    [self.device.modules[1].key accessibilityPerformPress];
+    XCTAssertFalse(all.fader.enabled, @"No volume is known any more");
+    XCTAssertEqualObjects(all.fader.accessibilityValueDescription, unknown);
+
+    self.transport.output.silentSpeakers = nil;
+    [self.transport setAirPlayVolume:0.2F forReceiverIdentifier:@"Speaker 01" completionHandler:nil];
+    XCTAssertTrue(module.fader.enabled && all.fader.enabled);
+    XCTAssertEqualObjects(module.fader.accessibilityValueDescription, @"20 %");
+    XCTAssertNotEqualObjects(module.text.accessibilityValue, unknown);
+}
+
 - (void)testAFaderFollowsAChangeFromOutside {
     [self openSpeakers:1];
     [self.device.modules[2].key accessibilityPerformPress];
@@ -513,7 +535,7 @@ static NSUInteger LWEndless(CALayer *layer) {
     for (NSString *language in @[@"de", @"en"]) {
         let texts = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
         XCTAssertNotNil(texts);
-        for (NSString *key in @[@"Access denied", @"No connection", @"Still connected", @"No network access", @"Search failed", @"No speakers found"]) {
+        for (NSString *key in @[@"Access denied", @"No connection", @"Still connected", @"No network access", @"Search failed", @"No speakers found", @"Volume unknown"]) {
             let text = [texts localizedStringForKey:key value:@"?" table:nil];
             XCTAssertNotEqualObjects(text, @"?", @"%@", key);
             XCTAssertLessThanOrEqual([LWDotPicture columnsOfText:text face:LWFaceSmall], 114, @"%@ would run", text);
