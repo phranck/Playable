@@ -230,7 +230,7 @@ static CGFloat CourseAt(CGFloat share) {
     if (!_isReleased) [self askForWidth];
     else if (!self.isShown) [_window orderOut:nil];
     else if (!_window.isVisible) [self showReleased];
-    else if (self.isLarge != _device.large || !CGSizeEqualToSize(self.freeSize, _device.plate.size)) [self changeFree];
+    else if (!CGSizeEqualToSize(self.freeSize, _device.plate.size)) [self changeFree];
 }
 
 - (void)askForWidth {
@@ -351,7 +351,7 @@ static CGFloat CourseAt(CGFloat share) {
     [self fitWindowTo:size];
     if (!_hasPlace) [_window setFrameOrigin:[self originFor:[self freeCornerForSize:size]]];
     _hasPlace = YES;
-    [self moveDeviceTo:_window.contentView plate:(CGRect){kFreeCorner, size} large:self.isLarge];
+    [self moveDeviceTo:_window.contentView plate:(CGRect){kFreeCorner, size} large:YES];
     [_window orderFront:nil];
     [_window makeFirstResponder:_device];
     [_window invalidateShadow];
@@ -363,7 +363,7 @@ static CGFloat CourseAt(CGFloat share) {
 - (void)changeFree {
     let size = self.freeSize;
     [self makeRoomFor:size];
-    [_device setPlate:(CGRect){kFreeCorner, size} large:self.isLarge duration:self.duration];
+    [_device setPlate:(CGRect){kFreeCorner, size} large:YES duration:self.duration];
     var goal = _window.frame.origin;
     if (goal.x == _pushedTo) goal.x += _pushed;
     _pushed = 0;
@@ -411,14 +411,14 @@ static CGFloat CourseAt(CGFloat share) {
 - (void)putBack {
     if (self.showsShelf) self.showsShelf();
     [_window orderFront:nil];
-    let place = [_slot placeForWidth:[_device widthForLarge:_device.large]];
+    let place = [_slot placeForWidth:[_device widthForLarge:YES]];
     _returns = YES;
     _asked = place.size.width + 2 * LWSlotGap;
     [_shelf setPlayer:_slot width:_asked];
     // Before its first arrangement the slot has no size, but the shelf has.
     let size = CGSizeMake(place.size.width, NSHeight(_shelf.bounds) - 2 * LWSlotGap);
     [self makeRoomFor:size];
-    [_device setPlate:(CGRect){kFreeCorner, size} large:_device.large duration:self.duration];
+    [_device setPlate:(CGRect){kFreeCorner, size} large:YES duration:self.duration];
     [self glideTo:[self originFor:self.slotCorner]];
 }
 
@@ -426,7 +426,7 @@ static CGFloat CourseAt(CGFloat share) {
 - (void)arrive {
     _returns = NO;
     _isReleased = _device.released = _defaults.playerIsReleased = _player.state.staysLarge = NO;
-    [self moveDeviceTo:_slot plate:[_slot placeForWidth:[_device widthForLarge:_device.large]] large:_device.large];
+    [self moveDeviceTo:_slot plate:[_slot placeForWidth:[_device widthForLarge:YES]] large:YES];
     [_window orderOut:nil];
     [_device.window makeFirstResponder:_device];
     [self makeRoomInShelf];
