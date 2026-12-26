@@ -74,6 +74,10 @@ static NSUInteger LWUnitsBeforeEllipsis(NSString *text, NSFont *font, CGFloat wi
     return (NSUInteger)units;
 }
 
+/// Where a name starts so that its first letter lights the first column. The space a font keeps before that letter, or the part that
+/// reaches before its place, would move the name off the line of the text below.
+static CGFloat LWNameStart(CTLineRef line) { return -round(CGRectGetMinX(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds))); }
+
 static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, NULL, NULL, NULL); }
 
 /// The letters of the scripts that run from right to left.
@@ -326,8 +330,7 @@ enum { LWNameRows = 20, LWNameBase = 15 };
     NSFont *face = LWNameFont(LWNameSize);
     NSData *coverage = LWCoverage(width, LWNameRows, ^(CGContextRef context) {
         CTLineRef line = LWCreateLine(text, face);
-        // The space a font keeps before its first letter would move the name off the line of the text below.
-        CGFloat start = -round(CGRectGetMinX(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds)));
+        CGFloat start = LWNameStart(line);
         for (id part in (__bridge NSArray *)CTLineGetGlyphRuns(line)) {
             CTRunRef run = (__bridge CTRunRef)part;
             NSFont *font = ((__bridge NSDictionary *)CTRunGetAttributes(run))[NSFontAttributeName];
@@ -404,7 +407,8 @@ enum { LWNameRows = 20, LWNameBase = 15 };
     if (face == LWFaceSmall) return [self columnsOfText:text size:1];
     if (face == LWFaceName) {
         CTLineRef line = LWCreateLine(text, LWNameFont(LWNameSize));
-        double width = LWWidth(line);
+        // The last letter may reach beyond its place.
+        double width = MAX(LWWidth(line), CGRectGetMaxX(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds)) + LWNameStart(line));
         CFRelease(line);
         return (NSInteger)ceil(width);
     }

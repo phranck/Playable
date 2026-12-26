@@ -76,8 +76,23 @@ static NSInteger firstColumn(NSString *name) {
     return -1;
 }
 
+/// The last column in which a name lights a dot.
+static NSInteger lastColumn(NSString *name) {
+    let picture = written(name, LWFaceName);
+    NSData *data = bytes(picture);
+    const uint32_t *dots = data.bytes;
+    for (NSInteger column = picture.columns - 1; column >= 0; column--) for (NSInteger row = 0; row < picture.rows; row++) if (dots[row * picture.columns + column]) return column;
+    return -1;
+}
+
 - (void)testANameBeginsOnTheLineOfTheTextBelow {
     for (NSString *name in @[@"CRE", @"Logbuch", @"Technik", @"Jung", @"Wrint", @"Äpfel", @"1984", @"iPod"]) XCTAssertEqual(firstColumn(name), 0, @"%@", name);
+}
+
+/// Its first letter reaches before its place and its last one beyond its own.
+- (void)testANameKeepsItsLastDots {
+    let name = @"jaï", wide = [name stringByAppendingString:@" "];
+    XCTAssertGreaterThanOrEqual([LWDotPicture columnsOfText:name face:LWFaceName], lastColumn(wide) + 1);
 }
 
 /// Names from all over the world, as the podcast directory has them.

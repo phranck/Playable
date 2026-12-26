@@ -661,6 +661,16 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertEqualObjects(self.device.modules.lastObject.key.accessibilityLabel, @"Speaker 12");
 }
 
+- (void)testThePageKeysKeepAsMuchMetalBeforeThemAsTheKeyOfAModule {
+    [self openSpeakers:12];
+    let module = self.device.modules.lastObject;
+    LWKey *back = [self controlNamed:NSLocalizedString(@"Previous speakers", @"")];
+    let controls = self.device.controls;
+    let display = controls[[controls indexOfObjectIdenticalTo:back] - 1];
+    XCTAssertEqual(CGRectGetMinX(display.area), CGRectGetMinX(module.text.area));
+    XCTAssertEqual(CGRectGetMinX(back.area) - CGRectGetMaxX(display.area), CGRectGetMinX(module.key.area) - CGRectGetMaxX(module.text.area));
+}
+
 /// Half a step left over from one fader never moves the next one.
 - (void)testARestOfATurnBelongsToItsFader {
     [self openSpeakers:2];

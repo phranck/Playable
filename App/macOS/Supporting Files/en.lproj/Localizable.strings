@@ -553,9 +553,6 @@
 /* Player: how many speakers are out of sight, shorter */
 "%ld more" = "%ld more";
 
-/* Player: which speakers are in sight */
-"%ld-%ld of %ld" = "%ld-%ld of %ld";
-
 /* Player: one speaker out of sight */
 "%ld plays" = "%ld plays";
 
