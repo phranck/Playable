@@ -132,7 +132,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     if (module) return module;
     LWShelfSound *sound = _sound;
     NSString *identifier = output.identifier;
-    module = [[LWModule alloc] initWithLook:_look name:[NSString stringWithFormat:NSLocalizedString(@"Volume %@", @"Player, VoiceOver label of a fader, with the name of a speaker"), output.name]
+    module = [[LWModule alloc] initWithLook:_look name:@""
                                     caption:NSLocalizedString(@"ON", @"Printed on the player, at most 6 letters") keyName:output.name finish:LWKeyYellow fader:YES lamp:LWYellowLight];
     module.key.action = ^{ [sound toggleOutput:identifier]; };
     module.fader.changed = ^(double level) { [sound setLevel:(float)level ofOutput:identifier]; };
@@ -164,6 +164,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
         NSString *detail = output.failure ?: output.product ?: @"AirPlay";
         if (output.busy) detail = output.on ? NSLocalizedString(@"Disconnecting…", @"Player, below the name of a speaker") : NSLocalizedString(@"Connecting…", @"Player");
         [module showName:output.name detail:detail lit:output.on || output.busy || output.failure != nil];
+        // Its owner may have renamed it.
+        module.key.accessibilityLabel = output.name;
+        module.fader.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"Volume %@", @"Player, VoiceOver label of a fader, with the name of a speaker"), output.name];
         [module showOn:output.on busy:output.busy];
         module.key.enabled = !output.on || sound.canSwitchOff;
         // The fader of a silent output rests at its lower end. Its motor brings it up again.

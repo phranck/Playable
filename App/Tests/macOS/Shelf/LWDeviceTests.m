@@ -407,6 +407,15 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual(self.device.modules.count, 0u);
 }
 
+- (void)testARenamedSpeakerIsSpokenWithItsNewName {
+    [self openSpeakers:1];
+    [self.browser report:@[LWQuietSpeaker(@"Speaker 01", @"Kitchen")]];
+    let module = self.device.modules[2];
+    XCTAssertEqualObjects(module.text.accessibilityLabel, @"Kitchen");
+    XCTAssertEqualObjects(module.key.accessibilityLabel, @"Kitchen");
+    XCTAssertTrue([module.fader.accessibilityLabel containsString:@"Kitchen"]);
+}
+
 - (void)testAFaderFollowsAChangeFromOutside {
     [self openSpeakers:1];
     [self.device.modules[2].key accessibilityPerformPress];
