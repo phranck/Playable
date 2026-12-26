@@ -41,7 +41,7 @@ typedef NS_ENUM(NSInteger, LWAccountTask) {
     /// Counts what was asked of the server, so a late answer changes nothing.
     NSUInteger _request;
     BOOL _isBusy;
-    /// Greets a new listener until they ask for something else.
+    /// Greets a new listener until they ask for something else or leave the page, because each visit makes a new one.
     LWSettingsRow *_welcome;
 }
 

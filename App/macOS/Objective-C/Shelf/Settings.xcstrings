@@ -1568,7 +1568,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie bewegen sich mit dem, was du hörst, im Player, in der Menüleiste und im Fenster, das sie öffnet. Ausgeschaltet wird gar nichts gemessen."
+            "value" : "Sie bewegen sich mit dem, was du hörst, im Player, in der Menüleiste und im Menü, das sie öffnet. Ausgeschaltet wird gar nichts gemessen."
           }
         },
         "en" : {
@@ -1698,36 +1698,36 @@
         }
       }
     },
-    "Where the color comes from the cover, titles, numbers, symbols, buttons and sound bars are black or white, whichever is easy to read, or have the player's own color." : {
+    "When the color comes from the cover, the buttons and sound bars of the player in the menu bar take it on as well. Otherwise they are black or white, whichever is easy to read." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kommt die Farbe vom Cover, sind Titel, Zahlen, Symbole, Buttons und Tonbalken schwarz oder weiß, je nachdem, was gut lesbar ist, oder sie haben die Farbe des Players."
+            "value" : "Kommt die Farbe vom Cover, nehmen auch die Buttons und Tonbalken des Players in der Menüleiste sie an. Sonst sind sie schwarz oder weiß, je nachdem, was gut lesbar ist."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where the color comes from the cover, titles, numbers, symbols, buttons and sound bars are black or white, whichever is easy to read, or have the player's own color."
+            "value" : "When the color comes from the cover, the buttons and sound bars of the player in the menu bar take it on as well. Otherwise they are black or white, whichever is easy to read."
           }
         }
       }
     },
-    "While another window is in front, Playable keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen." : {
+    "While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solange ein anderes Fenster vorn ist, behält Playable seine Farben oder gibt sie ab. Dann ist das, woran du gerade arbeitest, das Einzige mit Farbe auf dem Bildschirm."
+            "value" : "Solange ein anderes Fenster vorn ist, behält das Regal seine Farben oder gibt sie ab. Dann ist das, woran du gerade arbeitest, das Einzige mit Farbe auf dem Bildschirm."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While another window is in front, Playable keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen."
+            "value" : "While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen."
           }
         }
       }
@@ -1977,19 +1977,19 @@
         }
       }
     },
-    "“From the cover” takes the color of the cover that is playing, so the player changes with the podcast. “From the Mac” takes the accent color of System Settings." : {
+    "“From the cover” takes the color of the cover that is playing, so the player in the menu bar changes with the podcast. “From the Mac” takes the accent color of System Settings." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Vom Cover“ nimmt die Farbe des Covers, das gerade läuft, der Player wechselt also mit dem Podcast. „Vom Mac“ nimmt die Akzentfarbe aus den Systemeinstellungen."
+            "value" : "„Vom Cover“ nimmt die Farbe des Covers, das gerade läuft, der Player in der Menüleiste wechselt also mit dem Podcast. „Vom Mac“ nimmt die Akzentfarbe aus den Systemeinstellungen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“From the cover” takes the color of the cover that is playing, so the player changes with the podcast. “From the Mac” takes the accent color of System Settings."
+            "value" : "“From the cover” takes the color of the cover that is playing, so the player in the menu bar changes with the podcast. “From the Mac” takes the accent color of System Settings."
           }
         }
       }

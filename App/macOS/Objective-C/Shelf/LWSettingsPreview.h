@@ -31,7 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSImage *)pictureOfBackgroundInGray:(BOOL)isGray;
 
 /**
- The player with the cover that is playing.
+ The player in the menu bar with the cover that is playing.
 
  @param mode Where it takes its color from.
  @return The picture.

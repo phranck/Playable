@@ -22,11 +22,6 @@
 // screen is not a panel, and at this many the window is the better place to look anyway.
 static const NSUInteger kMaximumChannelRows = 8;
 
-// How firmly the colour of what is playing is laid over the card's material. Lighter than the player
-// bar in the window takes it, because a card in the menu bar is small and a colour at that strength
-// turns it into a block.
-static const CGFloat kPlayerCardWashOpacity = 0.45;
-
 // What stands in the card whilst nobody is on air.
 static NSString *const kNothingLiveSymbolName = @"waveform.slash";
 
@@ -167,7 +162,7 @@ static NSString *const kQuitSymbolName = @"power";
 
     // The colour of what is playing, over the card's own material, which is what the player bar in the
     // window does with the same colour.
-    card.washColor = [LWPlayerTint.sharedTint.color colorWithAlphaComponent:kPlayerCardWashOpacity];
+    card.washColor = [LWPlayerTint.sharedTint.color colorWithAlphaComponent:kLWStatusMenuPlayerWashOpacity];
 
     /// Rebuilds while hidden must not subscribe until the panel appears again.
     let row = [LWStatusMenuPlayerRow rowForChannel:LWPlayer.sharedInstance.currentPodcast];
