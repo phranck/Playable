@@ -66,6 +66,22 @@ static NSArray<NSString *> *namesOfTheWorld(void) {
     }
 }
 
+/// How much of the dots shines in some columns of a text in the small face.
+static double LWLight(NSString *text, double from, double to) {
+    let columns = [LWDotPicture columnsOfText:text face:LWFaceSmall];
+    let picture = [[LWDotPicture alloc] initWithColumns:columns rows:LWLineRows phosphor:LWPhosphorBlue];
+    [picture write:text column:0 row:0 face:LWFaceSmall tone:LWToneNormal];
+    const uint8_t *all = bytes(picture).bytes;
+    double light = 0;
+    for (NSInteger row = 0; row < LWLineRows; row++) for (NSInteger column = (NSInteger)(from * columns); column < (NSInteger)(to * columns); column++) light += all[(row * columns + column) * 4];
+    return light;
+}
+
+- (void)testWordsFromTheRightKeepTheirOrderAfterLatinLetters {
+    // Read from the right: the broad letters come first, then the number, then the small ones.
+    XCTAssertGreaterThan(LWLight(@"FM ששששששששש 12 ייייייייי", 0.6, 1), 1.5 * LWLight(@"FM ייייייייי 12 ששששששששש", 0.6, 1));
+}
+
 - (void)testAWideLetterTakesTheRoomItSays {
     for (NSString *text in namesOfTheWorld()) {
         let columns = [LWDotPicture columnsOfText:text face:LWFaceSmall];

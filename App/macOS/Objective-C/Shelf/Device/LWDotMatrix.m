@@ -77,6 +77,16 @@ static NSUInteger LWUnitsBeforeEllipsis(NSString *text, NSFont *font, CGFloat wi
 
 static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, NULL, NULL, NULL); }
 
+/// The letters of the scripts that run from right to left.
+#define LWFromTheRight @"[\\p{Hebrew}\\p{Arabic}\\p{Syriac}\\p{Thaana}\\p{Nko}]"
+
+static BOOL LWMatches(NSString *text, NSString *pattern) { return [text rangeOfString:pattern options:NSRegularExpressionSearch].location != NSNotFound; }
+
+BOOL LWRunsFromTheRight(NSString *text) { return LWMatches(text, @"^\\P{L}*" LWFromTheRight); }
+
+/// Whether a whole text has to come from the fonts of the system. Only they know the order of words that run in both directions.
+static BOOL LWNeedsOnePiece(NSString *text) { return LWMatches(text, LWFromTheRight); }
+
 /// A stretch of a text in the small face: characters with a pattern, or a stretch of another script. The latter stays in one piece,
 /// because its letters may join or run from right to left.
 @interface LWStretch : NSObject
@@ -156,6 +166,8 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
 
 /// Blanks and punctuation between two letters of another script, or after the last one, belong to it.
 + (NSArray<LWStretch *> *)stretchesOf:(NSString *)text {
+    if (LWNeedsOnePiece(text)) return @[[self stretchOf:text foreign:YES]];
+
     NSMutableCharacterSet *neutral = [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
     [neutral formUnionWithCharacterSet:NSCharacterSet.punctuationCharacterSet];
     NSMutableArray<LWStretch *> *stretches = [NSMutableArray array];
@@ -164,11 +176,9 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
         if (part.length) [stretches addObject:[self stretchOf:part foreign:isForeign]];
         part.string = @"";
     };
-    __block BOOL hasForeign = NO;
     [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
         (void)range; (void)enclosing; (void)stop;
         if (!LWPattern(character) && !LWIsBlank(character)) {
-            hasForeign = YES;
             finish(known, NO);
             [foreign appendString:between];
             [foreign appendString:character];
@@ -182,8 +192,6 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
             between.string = @"";
         }
     }];
-    // A text that begins from the right is one piece, whatever else is in it.
-    if (hasForeign && LWRunsFromTheRight(text)) return @[[self stretchOf:text foreign:YES]];
     [foreign appendString:between];
     finish(foreign, YES);
     finish(known, NO);
@@ -191,13 +199,6 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
 }
 
 @end
-
-BOOL LWRunsFromTheRight(NSString *text) {
-    static NSRegularExpression *first;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ first = [NSRegularExpression regularExpressionWithPattern:@"^\\P{L}*[\\p{Hebrew}\\p{Arabic}\\p{Syriac}\\p{Thaana}\\p{Nko}]" options:0 error:NULL]; });
-    return [first firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
-}
 
 /// The colors of the tones, 0xRRGGBB, for each phosphor: ghost, normal, bright.
 static const uint32_t LWShades[3][3] = {
