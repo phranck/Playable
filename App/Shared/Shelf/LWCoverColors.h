@@ -80,4 +80,13 @@ FOUNDATION_EXPORT uint32_t LWCoverColorsMix(uint32_t color, uint32_t base, doubl
  */
 FOUNDATION_EXPORT double LWCoverColorsContrast(uint32_t first, uint32_t second);
 
+/**
+ Puts colors into the order of a rainbow, from red to violet and pink. The grays follow, from light to dark.
+
+ @param first  One color, sRGB as `0xRRGGBB`.
+ @param second The other color.
+ @return `NSOrderedSame` only for equal colors.
+ */
+FOUNDATION_EXPORT NSComparisonResult LWCoverColorsCompare(uint32_t first, uint32_t second);
+
 NS_ASSUME_NONNULL_END

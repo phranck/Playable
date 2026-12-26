@@ -29,6 +29,9 @@ static const double kAlternativeShare = 0.12;
 /// What a gray counts for beside a color of this chroma, so that among grays the area decides.
 static const double kGrayChroma = 0.03;
 
+/// The hue a rainbow begins with, in radians. Pink ends in front of it and red begins behind it.
+static const double kFirstHue = 0.2;
+
 /// The lightness above which a pale color is near-white.
 static const double kNearWhiteLightness = 0.93;
 
@@ -151,6 +154,19 @@ uint32_t LWCoverColorsMix(uint32_t color, uint32_t base, double share) {
 /// How colorful a color is, from `0` for gray to about `0.32` for the strongest color of sRGB.
 static double LWChroma(LWLab color) {
     return hypot(color.a, color.b);
+}
+
+/// Where a color stands in a rainbow that begins with red, from `0` to a full turn. Grays stand behind it, the lightest first.
+static double LWPlaceInRainbow(LWLab color) {
+    if (LWChroma(color) < kGrayChroma) return 2 * M_PI + 1 - color.lightness;
+    let turn = atan2(color.b, color.a) - kFirstHue;
+    return turn < 0 ? turn + 2 * M_PI : turn;
+}
+
+NSComparisonResult LWCoverColorsCompare(uint32_t first, uint32_t second) {
+    let one = LWPlaceInRainbow(LWLabFromValue(first)), other = LWPlaceInRainbow(LWLabFromValue(second));
+    if (one != other) return one < other ? NSOrderedAscending : NSOrderedDescending;
+    return first == second ? NSOrderedSame : first < second ? NSOrderedAscending : NSOrderedDescending;
 }
 
 /// The square of the distance between two colors, which is enough to compare distances.

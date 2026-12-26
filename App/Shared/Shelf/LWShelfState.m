@@ -29,6 +29,7 @@ const int64_t LWShelfWholeText = -1;
     _books = @[];
     _podcasts = @{};
     _ended = NSMutableSet.new;
+    _sorting = [[LWShelfSorting alloc] initWithDefaults:nil];
 
     return self;
 }
@@ -104,11 +105,15 @@ const int64_t LWShelfWholeText = -1;
     NSMutableArray<LWShelfPodcast *> *books = [[candidates subarrayWithRange:NSMakeRange(0, MIN(candidates.count, LWShelfCapacity))] mutableCopy];
     let guest = self.guestID ? self.podcasts[self.guestID] : nil;
     if (guest && ![books containsObject:guest]) [books addObject:guest];
-    [books sortUsingComparator:^NSComparisonResult(LWShelfPodcast *a, LWShelfPodcast *b) {
-        return [a.name localizedStandardCompare:b.name] ?: [a.identifier compare:b.identifier];
-    }];
-    self.books = books;
+    self.books = [self.sorting sort:books];
 }
+
+- (void)setSorting:(LWShelfSorting *)sorting {
+    _sorting = sorting;
+    [self sortBooks];
+}
+
+- (void)sortBooks { self.books = [self.sorting sort:self.books]; }
 
 // MARK: - Opening and closing
 

@@ -7,6 +7,7 @@
 
 #import <Foundation/Foundation.h>
 #import "LWShelfPodcast.h"
+#import "LWShelfSorting.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -35,7 +36,13 @@ FOUNDATION_EXPORT const int64_t LWShelfWholeText;
  */
 @interface LWShelfState : NSObject
 
-/// The podcasts in the shelf in alphabetical order.
+/// Decides in which order the books stand. The first one knows the alphabet and is kept nowhere.
+@property (nonatomic, strong) LWShelfSorting *sorting;
+
+/// Sorts the books anew after `sorting` or a color changed. The same books stay.
+- (void)sortBooks;
+
+/// The podcasts in the shelf from left to right.
 @property (nonatomic, copy, readonly) NSArray<LWShelfPodcast *> *books;
 
 /// The open sheet, or `LWShelfPageNone`.
