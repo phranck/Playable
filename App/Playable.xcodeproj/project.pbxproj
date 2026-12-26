@@ -2564,7 +2564,7 @@
 			repositoryURL = "https://github.com/phranck/AirplayKit.git";
 			requirement = {
 				kind = revision;
-				revision = cbd5178a82b8fefd545922e1a187ea157a1a04b3;
+				revision = 2066b5ecf095b6c4aabe34b50683257fdc8cd370;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
