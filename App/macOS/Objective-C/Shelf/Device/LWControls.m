@@ -239,16 +239,21 @@ static void LWDrawDeckKey(CGContextRef context, CGRect rect, LWKeyFinish finish)
 void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner) {
     CGRect rect = CGRectInset(keys, -LWSlotWall, -LWSlotWall);
     CGPathRef frame = LWRounded(rect, corner + LWSlotWall);
-    LWFill(context, LWRounded(CGRectOffset(rect, 0, 1), corner + LWSlotWall), LWWhite(LWGlint));
+    // The plate's edge around it is recessed: dark towards the light at the upper left, bright on the other side.
+    LWFill(context, LWRounded(CGRectOffset(rect, -0.75, -1), corner + LWSlotWall), LWBlack(0.4));
+    LWFill(context, LWRounded(CGRectOffset(rect, 0.75, 1), corner + LWSlotWall), LWWhite(0.3));
     LWGradientDown(context, frame, @[LWHex(0x1B1B1B, 1), LWHex(0x060606, 1)], nil);
     LWInnerShadow(context, frame, LWBlack(0.8), 0, 1, 1);
 }
 
 CALayer *LWKeyBank(NSInteger count) {
     CGSize keys = {(count - 1) * LWBankStep + LWKey.deckSize.width, LWKey.deckSize.height};
-    // Below the slot there is room for its line of light.
-    CALayer *bank = LWLayer(CGRectMake(0, 0, keys.width + 2 * LWSlotWall, keys.height + 2 * LWSlotWall + 2));
-    LWDrawLayer(bank, ^(CGContextRef context) { LWDrawSlot(context, (CGRect){{LWSlotWall, LWSlotWall}, keys}, LWKeyCorner); });
+    CALayer *bank = LWLayer(CGRectMake(0, 0, keys.width + 2 * LWSlotWall, keys.height + 2 * LWSlotWall));
+    // Around the slot there is room for its recessed edge.
+    const CGFloat room = 2;
+    CALayer *slot = LWLayer(CGRectInset(bank.bounds, -room, -room));
+    LWDrawLayer(slot, ^(CGContextRef context) { LWDrawSlot(context, (CGRect){{room + LWSlotWall, room + LWSlotWall}, keys}, LWKeyCorner); });
+    [bank addSublayer:slot];
     return bank;
 }
 
