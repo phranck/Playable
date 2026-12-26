@@ -247,7 +247,7 @@ static uint8_t LWSegments(unichar character) {
 }
 
 /// The font of a name, and the row its letters stand on. Its outlines become dots without smoothing.
-static const CGFloat LWNameSize = 16;
+static const CGFloat LWNameSize = 18;
 enum { LWNameRows = 20, LWNameBase = 15 };
 
 @implementation LWDotPicture {

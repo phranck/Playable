@@ -192,5 +192,5 @@ NSFont *LWCaptionFont(CGFloat size) {
 }
 
 NSFont *LWNameFont(CGFloat size) {
-    return [NSFont fontWithName:@"ZenDots-Regular" size:size] ?: [NSFont systemFontOfSize:size];
+    return [NSFont fontWithName:@"BarlowCondensed-SemiBold" size:size] ?: [NSFont systemFontOfSize:size];
 }

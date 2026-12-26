@@ -27,8 +27,8 @@ static LWDotPicture *written(NSString *text, LWFace face) {
 
 - (void)testTheAppBringsTheFacesOfTheDevice {
     XCTAssertEqualObjects(LWCaptionFont(8).familyName, @"JetBrains Mono");
-    XCTAssertEqualObjects(LWNameFont(8).familyName, @"Zen Dots");
-    for (NSString *licence in @[@"JetBrainsMono-OFL", @"ZenDots-OFL"]) {
+    XCTAssertEqualObjects(LWNameFont(8).fontName, @"BarlowCondensed-SemiBold");
+    for (NSString *licence in @[@"JetBrainsMono-OFL", @"BarlowCondensed-OFL"]) {
         XCTAssertNotNil([NSBundle.mainBundle URLForResource:licence withExtension:@"txt"], @"%@", licence);
     }
 }
@@ -50,6 +50,21 @@ static LWDotPicture *written(NSString *text, LWFace face) {
     for (NSArray<NSString *> *pair in @[@[@"Ä", @"A"], @[@"ö", @"o"], @[@"Ü", @"U"], @[@"ß", @"s"]]) {
         XCTAssertNotEqualObjects(bytes(written(pair[0], LWFaceSmall)), bytes(written(pair[1], LWFaceSmall)), @"%@", pair[0]);
     }
+}
+
+/// The lowest row in which a name lights a dot.
+static NSInteger lowestRow(NSString *name) {
+    let picture = written(name, LWFaceName);
+    NSData *data = bytes(picture);
+    const uint32_t *dots = data.bytes;
+    for (NSInteger place = picture.columns * picture.rows - 1; place >= 0; place--) if (dots[place]) return place / picture.columns;
+    return -1;
+}
+
+/// Outlines without smoothing can slip by a row. Below the line a colon reads as a semicolon.
+- (void)testAColonInANameStandsOnTheLineOfItsLetters {
+    XCTAssertEqual(lowestRow(@":"), lowestRow(@"H"));
+    XCTAssertGreaterThan(lowestRow(@";"), lowestRow(@"H"));
 }
 
 /// Names from all over the world, as the podcast directory has them.

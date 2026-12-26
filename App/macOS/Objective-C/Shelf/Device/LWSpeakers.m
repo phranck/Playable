@@ -9,7 +9,7 @@
 #import "Macros.h"
 
 /// The least and the most space between two modules. Around them is as much metal as around the displays and keys of the device.
-static const CGFloat LWLeastGap = LWScaled(7), LWMostGap = LWScaled(14);
+static const CGFloat LWLeastGap = LWScaled(14), LWMostGap = LWScaled(28);
 /// From the lower edge of the plate to the lamps of the keys, with some air over them.
 static const CGFloat LWKeysRoom = LWScaled(108);
 static const CFTimeInterval LWPageTime = 0.35;

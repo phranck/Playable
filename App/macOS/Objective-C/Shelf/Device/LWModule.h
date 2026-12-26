@@ -3,26 +3,24 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
-/// One module of the speaker extension: a small front plate let into the large one, with a display, a motor fader and a key.
+/// One module of the speaker extension: a display, a motor fader and a key, let into the plate of the device.
 #import "LWFader.h"
 #import "LWReadout.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The size of every module.
-static const CGSize LWModuleSize = {LWScaled(338), LWScaled(95)};
+/// The size of every module, from the recess of its display to the slot of its key and down to the baseline of the caption. The area of the fader reaches a little into the gap below.
+static const CGSize LWModuleSize = {LWScaled(322), LWScaled(79)};
 /// The corners of the glass of a small display.
 static const CGFloat LWGlassCorner = LWScaled(4);
 
-/// The colors every module of a device shares, and the picture of their plate.
+/// The colors every module of a device shares.
 @interface LWModuleLook : NSObject
 /// The color of the captions and scales.
 @property (nonatomic, readonly) NSColor *ink;
 /// The color of the displays. A module takes up another one with `-recolor`.
 @property (nonatomic) LWPhosphor phosphor;
-/// The picture of the metal.
-@property (nonatomic, readonly) id plate;
-/// Draws the metal, once for all modules.
+/// Colors for the modules of a device.
 - (instancetype)initWithInk:(NSColor *)ink phosphor:(LWPhosphor)phosphor;
 @end
 
