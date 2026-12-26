@@ -24,6 +24,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  Creates what stands in a sheet. It is called each time the sheet opens, so nothing of a closed page stays in memory.
+ Only the page behind a book waits as it is until the book leads back to it or something else opens.
 
  The view gets the size of the whole sheet. The heading stands above it at the upper left, `LWSpineSheetMargin` from
  both edges, and leaves the room from `LWSpineSheetTop` on.
@@ -50,7 +51,7 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Whether nothing moves. Follows "Reduce motion" of macOS and can be set for tests.
 @property (nonatomic) BOOL prefersNoMotion;
 
-/// Called after the listener opened a sheet or a book, before anything moves. The player makes room then.
+/// Called after the listener opened a sheet or a book or went back to one, before anything moves. The player makes room then.
 @property (nonatomic, copy, nullable) dispatch_block_t didOpen;
 
 /// What stands in the shelf and what is open. Only the methods below change it.
@@ -106,14 +107,21 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 - (void)toggleBook:(NSString *)identifier;
 
 /**
- Pulls a podcast out, unless it is out already, with one of its episodes on the second sheet.
+ Does the same out of the open page. Closing the book leads back to that page as it was left, unless something else was opened meanwhile.
+
+ @param identifier The permanent ID of the podcast.
+ */
+- (void)openBookFromPage:(NSString *)identifier;
+
+/**
+ Pulls a podcast out, unless it is out already, with one of its episodes on the second sheet. Out of an open page this does the same as `-openBookFromPage:`.
 
  @param number     The number of the episode.
  @param identifier The permanent ID of the podcast. An unknown one changes nothing.
  */
 - (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier;
 
-/// Closes whatever is open.
+/// Closes whatever is open, also the page behind a book.
 - (void)close;
 
 /**
@@ -144,7 +152,7 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 @property (nonatomic, readonly) CALayer *badges;
 
 /// What stands in the open sheet, or `nil`.
-@property (nonatomic, weak, readonly, nullable) NSView *openContent;
+@property (nonatomic, readonly, nullable) NSView *openContent;
 
 /**
  Whether a page can be opened, because it has contents.

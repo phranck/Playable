@@ -87,11 +87,10 @@ static const NSUInteger kSuggestions = 14;
         [self.shelf togglePage:LWShelfPageSearch];
         return;
     }
-    // Fast fingers are ahead of the sheet, which opens only after everything is painted.
+    // Fast fingers are ahead of the sheet, which opens only after everything is painted. One that waited behind a book takes the text already.
     self.text = [LWShelfSearch searchableText:[self.text stringByAppendingString:letters]];
-    if (!self.searchSheet.window) return;
     if (letters.length) [self.searchSheet searchFor:self.text];
-    [self.searchSheet focusField];
+    if (self.searchSheet.window) [self.searchSheet focusField];
 }
 
 - (void)sourceDidChange {

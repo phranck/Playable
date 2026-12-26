@@ -334,4 +334,83 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     XCTAssertEqual(state.openEpisode, 0);
 }
 
+- (void)testAnEpisodeFromAPageLeadsBackToItLevelByLevel {
+    let state = self.stateWithTwoPodcasts;
+    [state togglePage:LWShelfPageToday];
+    [state openEpisode:7 ofPodcast:@"a"];
+    XCTAssertEqual(state.pageBehind, LWShelfPageToday);
+    XCTAssertTrue([state closeOneLevel]);
+    XCTAssertEqualObjects(state.openBook.identifier, @"a");
+    XCTAssertEqual(state.pageBehind, LWShelfPageToday);
+    XCTAssertTrue([state closeOneLevel]);
+    XCTAssertEqual(state.openPage, LWShelfPageToday);
+    XCTAssertEqual(state.openEpisode, 0);
+}
+
+// MARK: - The way back
+
+- (void)testABookFromAPageLeadsBackToIt {
+    [self.state updatePodcasts:@[Followed(@"Mine", 0), Unknown(@"Found")]];
+    for (LWShelfPage page = LWShelfPageToday; page <= LWShelfPageSearch; page++) {
+        [self.state togglePage:page];
+        [self.state openBookFromPage:@"Found"];
+        XCTAssertEqualObjects(self.state.openBook.identifier, @"Found");
+        XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+        XCTAssertEqual(self.state.pageBehind, page);
+
+        XCTAssertTrue([self.state closeOneLevel]);
+        XCTAssertNil(self.state.openBook);
+        XCTAssertEqual(self.state.openPage, page);
+        XCTAssertEqual(self.state.pageBehind, LWShelfPageNone);
+        XCTAssertTrue([self.state closeOneLevel], @"The page is one more level");
+        XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+    }
+}
+
+- (void)testPuttingABookBackLeadsToItsPageAsWell {
+    [self.state updatePodcasts:@[Followed(@"Mine", 0)]];
+    [self.state togglePage:LWShelfPageBrowse];
+    [self.state openBookFromPage:@"Mine"];
+    [self.state toggleBook:@"Mine"];
+    XCTAssertEqual(self.state.openPage, LWShelfPageBrowse);
+}
+
+- (void)testGoingElsewhereForgetsTheWayBack {
+    [self.state updatePodcasts:@[Followed(@"Mine", 0), Followed(@"Other", 1)]];
+    [self.state togglePage:LWShelfPageBrowse];
+    [self.state openBookFromPage:@"Mine"];
+    [self.state toggleBook:@"Other"];
+    XCTAssertEqual(self.state.pageBehind, LWShelfPageNone);
+    [self.state closeOneLevel];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+
+    [self.state togglePage:LWShelfPageBrowse];
+    [self.state openBookFromPage:@"Mine"];
+    [self.state togglePage:LWShelfPageToday];
+    [self.state closeOneLevel];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+
+    [self.state togglePage:LWShelfPageBrowse];
+    [self.state openBookFromPage:@"Mine"];
+    [self.state togglePage:LWShelfPageNone];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone, @"That closes everything");
+    XCTAssertNil(self.state.openBook);
+}
+
+- (void)testABookFromTheShelfClosesAsBefore {
+    [self.state updatePodcasts:@[Followed(@"Mine", 0)]];
+    [self.state togglePage:LWShelfPageBrowse];
+    [self.state toggleBook:@"Mine"];
+    [self.state closeOneLevel];
+    XCTAssertEqual(self.state.openPage, LWShelfPageNone);
+}
+
+- (void)testABookThatIsGoneLeadsBackToItsPage {
+    [self.state updatePodcasts:@[Unknown(@"Found")]];
+    [self.state togglePage:LWShelfPageBrowse];
+    [self.state openBookFromPage:@"Found"];
+    [self.state updatePodcasts:@[Followed(@"Mine", 0)]];
+    XCTAssertEqual(self.state.openPage, LWShelfPageBrowse);
+}
+
 @end

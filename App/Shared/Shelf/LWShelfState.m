@@ -12,7 +12,7 @@ const int64_t LWShelfWholeText = -1;
 @interface LWShelfState ()
 @property (nonatomic, copy) NSArray<LWShelfPodcast *> *books;
 @property (nonatomic, copy) NSDictionary<NSString *, LWShelfPodcast *> *podcasts;
-@property (nonatomic) LWShelfPage openPage;
+@property (nonatomic) LWShelfPage openPage, pageBehind;
 @property (nonatomic, copy, nullable) NSString *openID;
 @property (nonatomic) int64_t openEpisode;
 /// The podcast that was opened last. Outside the shelf it is the guest.
@@ -75,7 +75,7 @@ const int64_t LWShelfWholeText = -1;
     }
 
     self.podcasts = known;
-    if (!self.openBook) self.openID = nil;
+    if (self.openID && !self.openBook) [self putBookBack];
     [self fill];
 }
 
@@ -124,6 +124,7 @@ const int64_t LWShelfWholeText = -1;
     let opens = page != LWShelfPageNone && page != self.openPage;
     self.openPage = opens ? page : self.lowestPage;
     self.openID = nil;
+    self.pageBehind = LWShelfPageNone;
     if (opens) self.guestID = nil;
     [self releaseEndedBroadcasts];
 }
@@ -131,10 +132,11 @@ const int64_t LWShelfWholeText = -1;
 - (void)toggleBook:(NSString *)identifier {
     if (!self.podcasts[identifier]) return;
 
-    let opens = ![identifier isEqualToString:self.openID];
-    self.openPage = opens ? LWShelfPageNone : self.lowestPage;
-    self.openID = opens ? identifier : nil;
-    if (opens) self.guestID = identifier;
+    if ([identifier isEqualToString:self.openID]) [self putBookBack];
+    else {
+        self.openPage = self.pageBehind = LWShelfPageNone;
+        self.openID = self.guestID = identifier;
+    }
     [self releaseEndedBroadcasts];
 }
 
@@ -146,8 +148,21 @@ const int64_t LWShelfWholeText = -1;
 - (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier {
     if (!self.podcasts[identifier]) return;
 
-    if (![identifier isEqualToString:self.openID]) [self toggleBook:identifier];
+    if (![identifier isEqualToString:self.openID]) [self openBookFromPage:identifier];
     self.openEpisode = number;
+}
+
+- (void)openBookFromPage:(NSString *)identifier {
+    // A page that fades out already still takes a press.
+    let page = self.openPage ?: self.pageBehind;
+    [self toggleBook:identifier];
+    if (self.openID) self.pageBehind = page;
+}
+
+- (void)putBookBack {
+    self.openID = nil;
+    self.openPage = self.pageBehind ?: self.lowestPage;
+    self.pageBehind = LWShelfPageNone;
 }
 
 - (BOOL)closeOneLevel {
@@ -157,7 +172,8 @@ const int64_t LWShelfWholeText = -1;
     }
     if (self.openPage == self.lowestPage && !self.openID) return NO;
 
-    [self togglePage:LWShelfPageNone];
+    if (self.openID) [self toggleBook:self.openID];
+    else [self togglePage:LWShelfPageNone];
     return YES;
 }
 
