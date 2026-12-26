@@ -114,10 +114,10 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
     XCTAssertEqual(volume.level, 0.4);
 }
 
-- (void)testKeysAndWheelStayWithinTheEnds {
+- (void)testKeysStayWithinTheEnds {
     let volume = fader();
     [volume goTo:0.98 motor:NO];
-    [volume turnBy:7];
+    XCTAssertTrue([volume takeKey:NSEndFunctionKey]);
     XCTAssertEqual(volume.level, 1);
     XCTAssertTrue([volume takeKey:NSHomeFunctionKey]);
     XCTAssertEqual(volume.level, 0);

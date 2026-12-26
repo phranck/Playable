@@ -22,6 +22,8 @@ static const CGFloat LWDrawerWall = 8;
 enum { LWPagerColumns = 86, LWPagerRows = 20, LWPagerInset = 3, LWPagerTop = 1, LWBarColumn = LWPagerColumns - LWPagerInset - 3, LWBarRows = LWPagerRows - 2 * LWPagerTop, LWArrowColumn = LWBarColumn - 5 - 12 };
 /// After an opening the column runs on by half a module, once most of the plate is out, and settles.
 static const CFTimeInterval LWHintDelay = 0.35, LWHintTime = 0.55;
+/// The room below a module for the lower edge of its cap and the shadow of that.
+static const CGFloat LWCapRoom = 9;
 
 /// How the modules stand on a plate.
 typedef struct { NSInteger rows, seen; CGFloat gap; } LWColumn;
@@ -60,9 +62,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     LWRegion *_pagerText;
     BOOL _open;
     NSInteger _row;
-    CGFloat _wheel, _turn;
-    /// The fader the wheel turned last. A rest of a turn belongs to no other one.
-    LWFader *_turned;
+    CGFloat _wheel;
 }
 
 + (CGFloat)width { return LWSpeakersGap + LWModuleSize.width + LWMetalEdge; }
@@ -254,10 +254,17 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _column = LWColumnOf((NSInteger)_modules.count, _plate.height);
     _row = MIN(MAX(_row, 0), self.lastRow);
     CGFloat pitch = LWModuleSize.height + _column.gap, right = _left + LWModuleSize.width;
-    // The opening begins in the middle of a gap and ends shortly before the next module, which leaves room for the shadow of the lowest cap.
-    CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2;
-    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch + _column.gap / 2 - LWRecessWall);
     BOOL pages = self.lastRow > 0;
+    CGSize size = [LWDotField displaySizeWithColumns:LWPagerColumns rows:LWPagerRows];
+    // Its recess begins with the modules and ends on the line where the slot of the keys ends.
+    CGRect display = {{_left + LWRecessWall, _keyTop + LWKey.deckSize.height + LWSlotWall - LWRecessWall - size.height}, size};
+    CGFloat lamps = _keyTop - LWSlotWall - LWLampRise;
+    // The opening begins in the middle of a gap. It ends in the middle of the one above the page keys, their lamps and their display, or
+    // without them so far below the last module that the shadow of its cap has room.
+    CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2, end = LWMetalEdge + _column.seen * pitch - _column.gap;
+    CGFloat block = MIN(CGRectGetMinY(display) - LWRecessWall, lamps - LWLampRadius);
+    end = pages ? MAX((end + block) / 2, end + LWCapRoom) : end + _column.gap - LWRecessWall;
+    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, end - top);
     LWWithoutAnimation(^{
         self->_opening.frame = opening;
         self->_opening.bounds = opening;
@@ -272,11 +279,8 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
             (void)stop;
             key.area = (CGRect){{bank.origin.x + LWSlotWall + place * LWBankStep, self->_keyTop}, LWKey.deckSize};
             LWPlaceCaption(key.caption, CGRectGetMidX(key.area), self->_captionLine);
-            key.lamp.position = CGPointMake(CGRectGetMidX(key.area), self->_keyTop - LWSlotWall - LWLampRise);
+            key.lamp.position = CGPointMake(CGRectGetMidX(key.area), lamps);
         }];
-        // Its recess begins with the modules and ends on the line where the slot of the keys ends.
-        CGSize size = [LWDotField displaySizeWithColumns:LWPagerColumns rows:LWPagerRows];
-        CGRect display = {{self->_left + LWRecessWall, CGRectGetMaxY(self->_before.area) + LWSlotWall - LWRecessWall - size.height}, size};
         self->_pagerFrame.frame = CGRectInset(display, -LWFrameRoom, -LWFrameRoom);
         self->_pagerField.position = [LWDotField areaInDisplay:display].origin;
         self->_pagerShade.frame = display;
@@ -346,23 +350,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     [self place:NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 0 : LWPageTime];
 }
 
-- (void)scroll:(NSEvent *)event at:(CGPoint)place {
-    if (event.phase == NSEventPhaseBegan) _wheel = _turn = 0;
-    CGFloat dy = event.scrollingDeltaY, dx = event.scrollingDeltaX;
-    BOOL precise = event.hasPreciseScrollingDeltas;
-    for (LWModule *module in self.shown) {
-        if (!module.fader || !CGRectContainsPoint(module.fader.area, place)) continue;
-        // A roll on after the fingers have left would carry the volume too far.
-        if (event.momentumPhase != NSEventPhaseNone) return;
-        if (_turned != module.fader) _turn = 0;
-        _turned = module.fader;
-        _turn += (fabs(dx) > fabs(dy) ? -dx : dy) * (precise ? 0.5 : 2);
-        NSInteger steps = (NSInteger)trunc(_turn);
-        _turn -= steps;
-        if (steps) [module.fader turnBy:steps];
-        return;
-    }
-    _wheel -= dy / (precise ? LWModuleSize.height / 2 : 1);
+- (void)scroll:(NSEvent *)event {
+    if (event.phase == NSEventPhaseBegan) _wheel = 0;
+    _wheel -= event.scrollingDeltaY / (event.hasPreciseScrollingDeltas ? LWModuleSize.height / 2 : 1);
     NSInteger rows = (NSInteger)trunc(_wheel);
     _wheel -= rows;
     if (rows) [self turnBy:rows];

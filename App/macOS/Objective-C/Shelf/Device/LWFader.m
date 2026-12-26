@@ -110,6 +110,7 @@ static void LWDrawCap(CGContextRef context) {
     if (self.changed) self.changed(_level);
 }
 
+/// Changes the level by hundredths.
 - (void)turnBy:(NSInteger)hundredths { if (self.enabled && !_held) [self take:(lround(_level * 100) + hundredths) / 100.0]; }
 
 - (void)pressAt:(CGPoint)point {

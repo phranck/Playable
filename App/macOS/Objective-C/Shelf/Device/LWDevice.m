@@ -1206,7 +1206,11 @@ static const CGFloat LWLiveRise = LWScaled(19);
 /// Scrolls the open list by whole lines.
 - (void)scrollWheel:(NSEvent *)event {
     CGPoint place = [self placeOf:event];
-    if (_large && place.x > LWLargeWidth) { [_speakers scroll:event at:place]; return; }
+    if (_large && place.x > LWLargeWidth) {
+        // A held fader stays in sight, or the hand would go on changing it unseen.
+        if (!_held) [_speakers scroll:event];
+        return;
+    }
     if (!_large || _bars || self.message || !CGRectContainsPoint(_analyzer.area, place)) { [super scrollWheel:event]; return; }
     if (event.phase == NSEventPhaseBegan) _wheel = 0;
     _wheel -= event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1.0 / (2 * self.linePitch) : 1);

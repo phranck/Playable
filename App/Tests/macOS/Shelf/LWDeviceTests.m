@@ -684,7 +684,7 @@ static NSUInteger LWFading(CALayer *layer) {
     LWModuleLook *look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
     LWSpeakers *speakers = [[LWSpeakers alloc] initWithPlayer:self.player sound:self.sound look:look left:LWLargeWidth];
     [speakers show];
-    [speakers layOut:CGSizeMake(LWLargeWidth + LWSpeakers.width, height) keyTop:height - 60 captionLine:height - 18 duration:0];
+    [speakers layOut:CGSizeMake(LWLargeWidth + LWSpeakers.width, height) keyTop:height - 70 captionLine:height - 16 duration:0];
     return speakers;
 }
 
@@ -785,29 +785,70 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertEqual(CGRectGetMinX(back.area) - CGRectGetMaxX(display.area), CGRectGetMinX(module.key.area) - CGRectGetMaxX(module.text.area));
 }
 
-/// Half a step left over from one fader never moves the next one.
-- (void)testARestOfATurnBelongsToItsFader {
-    [self openSpeakers:2];
-    for (NSUInteger index = 2; index < 4; index++) [self.device.modules[index].key accessibilityPerformPress];
-    let speakers = [[LWSpeakers alloc] initWithPlayer:self.player sound:self.sound look:[[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue] left:LWLargeWidth];
-    [speakers show];
-    [speakers layOut:CGSizeMake(LWLargeWidth + LWSpeakers.width, LWLargeHeight) keyTop:600 captionLine:660 duration:0];
-    LWFader *first = speakers.shown[2].fader, *second = speakers.shown[3].fader;
-    void (^turn)(LWFader *) = ^(LWFader *fader) {
-        CGEventRef event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 1, 1);
-        [speakers scroll:[NSEvent eventWithCGEvent:event] at:CGPointMake(CGRectGetMidX(fader.area), CGRectGetMidY(fader.area))];
-        CFRelease(event);
+/// The modules disappear before the keys that turn the pages, their lamps and their display.
+- (void)testMovingModulesNeverReachThePageKeys {
+    [self openSpeakers:12];
+    for (CGFloat height = LWLargeHeight; height < 1000; height += 15) {
+        [self.device setPlate:CGRectMake(0, 0, [self.device widthForLarge:YES], height) large:YES duration:0];
+        LWKey *more = [self controlNamed:NSLocalizedString(@"More speakers", @"")];
+        let controls = self.device.controls;
+        let display = controls[[controls indexOfObjectIdenticalTo:more] - 2];
+        let end = MIN(CGRectGetMinY(display.area) - LWRecessWall, more.lamp.position.y - LWLampRadius);
+        LWModule *last = self.device.modules.lastObject;
+        XCTAssertLessThan(CGRectGetMaxY(last.layer.superlayer.frame), end, @"%g", height);
+        XCTAssertGreaterThanOrEqual(CGRectGetMaxY(last.layer.superlayer.frame), CGRectGetMaxY(last.layer.frame) + 9, @"The lowest one is whole at %g", height);
+    }
+}
+
+/// The middle of a control in the window. The device counts from its top, and a window from its foot.
+- (NSPoint)placeInWindow:(LWControl *)control {
+    let plate = self.device.plate.origin;
+    let inside = NSMakePoint(plate.x + CGRectGetMidX(control.area), NSHeight(self.device.bounds) - plate.y - CGRectGetMidY(control.area));
+    return [self.device convertPoint:inside toView:nil];
+}
+
+/// Turns the wheel by two lines over a place in the window.
+- (void)scrollAt:(NSPoint)place {
+    let made = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 1, -2);
+    CGEventSetLocation(made, CGPointMake(place.x, NSMaxY(NSScreen.screens.firstObject.frame) - place.y));
+    let event = [NSEvent eventWithCGEvent:made];
+    CFRelease(made);
+    XCTAssertEqualWithAccuracy(event.locationInWindow.x, place.x, 1);
+    XCTAssertEqualWithAccuracy(event.locationInWindow.y, place.y, 1);
+    [self.device scrollWheel:event];
+}
+
+/// Whoever scrolls the list with the pointer over a fader wants to see other speakers, not to change a volume.
+- (void)testScrollingOverAFaderPagesAndKeepsEveryVolume {
+    [self openSpeakers:12];
+    LWModule *module = self.device.modules[2];
+    [module.key accessibilityPerformPress];
+    let fader = module.fader;
+    XCTAssertNotNil(fader);
+    let level = fader.level;
+    let before = self.device.modules;
+    [self scrollAt:[self placeInWindow:fader]];
+    XCTAssertEqual(fader.level, level);
+    XCTAssertNotEqualObjects(self.device.modules, before, @"The list goes on");
+}
+
+- (void)testScrollingLeavesAHeldFaderInSight {
+    [self openSpeakers:12];
+    LWModule *module = self.device.modules[2];
+    [module.key accessibilityPerformPress];
+    let place = [self placeInWindow:module.fader];
+    let before = self.device.modules;
+    NSEvent *(^event)(NSEventType) = ^(NSEventType type) {
+        return [NSEvent mouseEventWithType:type location:place modifierFlags:0 timestamp:0 windowNumber:self.device.window.windowNumber
+                                   context:nil eventNumber:0 clickCount:1 pressure:1];
     };
-    let one = first.level, two = second.level;
-    turn(first);
-    turn(second);
-    XCTAssertEqual(first.level, one);
-    XCTAssertEqual(second.level, two);
-    turn(second);
-    XCTAssertNotEqual(second.level, two, @"The wheel works on every fader and again and again");
-    turn(first);
-    turn(first);
-    XCTAssertNotEqual(first.level, one);
+    [self.device mouseDown:event(NSEventTypeLeftMouseDown)];
+    XCTAssertTrue(module.fader.held);
+    [self scrollAt:place];
+    XCTAssertEqualObjects(self.device.modules, before);
+    [self.device mouseUp:event(NSEventTypeLeftMouseUp)];
+    [self scrollAt:place];
+    XCTAssertNotEqualObjects(self.device.modules, before);
 }
 
 - (void)testAMissingPermissionOffersTheSettings {
