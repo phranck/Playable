@@ -405,6 +405,7 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     [self.host togglePlayerSpeakers:nil];
     XCTAssertTrue([self.stage waitFor:^BOOL{ return !self.host.isGliding; }]);
     XCTAssertEqual(NSMaxX(self.free.frame), NSMaxX(kScreen));
+    self.free.pretendsToBeKey = YES;
     [self.host togglePlayerSpeakers:nil];
     XCTAssertTrue([self.stage waitFor:^BOOL{ return !self.host.isGliding; }]);
     XCTAssertEqual(self.corner.x, before.x);
@@ -481,7 +482,7 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
 }
 
-- (void)testTheShortcutForTheSpeakersBringsTheWindowForwardOnlyToOpenThem {
+- (void)testTheShortcutForTheSpeakersClosesOnlyWhatIsInFront {
     [self open];
     [self hear];
     [self takeOut];
@@ -491,7 +492,29 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
     XCTAssertTrue(self.player.state.showsSpeakers);
     [self.host togglePlayerSpeakers:nil];
-    XCTAssertEqual(self.free.calls, calls + 1);
+    XCTAssertEqual(self.free.calls, calls + 2, @"Behind other windows it only comes forward");
+    XCTAssertTrue(self.player.state.showsSpeakers);
+    self.free.pretendsToBeKey = YES;
+    [self.host togglePlayerSpeakers:nil];
+    XCTAssertEqual(self.free.calls, calls + 2);
+    XCTAssertFalse(self.player.state.showsSpeakers);
+}
+
+- (void)testTheShortcutForTheSpeakersShowsAClosedShelf {
+    [self open];
+    [self hear];
+    __block NSUInteger shown = 0;
+    self.host.showsShelf = ^{ shown++; self.stage.watched = YES; };
+    self.stage.watched = NO;
+    [self.host togglePlayerSpeakers:nil];
+    XCTAssertEqual(shown, 1U);
+    XCTAssertTrue(self.player.state.showsSpeakers, @"Closed speakers open along with it");
+    self.stage.watched = NO;
+    [self.host togglePlayerSpeakers:nil];
+    XCTAssertEqual(shown, 2U);
+    XCTAssertTrue(self.player.state.showsSpeakers, @"Open ones stay");
+    [self.host togglePlayerSpeakers:nil];
+    XCTAssertEqual(shown, 2U);
     XCTAssertFalse(self.player.state.showsSpeakers);
 }
 
@@ -704,6 +727,7 @@ static double usedInstructions(void) {
                 // Nobody sees it so far away from every screen.
                 XCTAssertLessThan(NSMaxX(self.free.frame), -4000);
                 self.free.alphaValue = 1;
+                self.free.pretendsToBeKey = YES;
             }
             keep([mode stringByAppendingString:@"-small"]);
             [self toggleSize];

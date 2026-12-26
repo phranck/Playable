@@ -63,7 +63,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Changes between the small and the large player. A released one behind other windows comes to the front instead.
 - (IBAction)togglePlayerSize:(nullable id)sender;
-/// Opens the speakers beside the player or closes them. Opening makes a small player large and brings a released one to the front.
+/// Opens the speakers beside the player or closes them. Opening makes a small player large. A released player behind other windows
+/// comes to the front and a shelf nobody sees is shown, and speakers that are open there stay open.
 - (IBAction)togglePlayerSpeakers:(nullable id)sender;
 /// Shows the chapters in the display or closes them.
 - (IBAction)togglePlayerChapters:(nullable id)sender;

@@ -190,10 +190,15 @@ static CGFloat CourseAt(CGFloat share) {
 /// The device is always graphite. The menu bar wears the color of the cover.
 - (void)useColors:(LWCoverColors)colors { [LWPlayerTint.sharedTint takeColor:[NSColor colorWithShelfValue:colors.ground]]; }
 
+/// Whether somebody can see the player.
+- (BOOL)isSeen {
+    NSWindow *window = _device.window;
+    return self.isShown && [window conformsToProtocol:@protocol(LWSeenWindow)] && ((NSWindow<LWSeenWindow> *)window).isSeen;
+}
+
 /// Displays and the search for speakers run only as long as somebody can see them.
 - (void)look {
-    NSWindow *window = _device.window;
-    let isSeen = self.isShown && [window conformsToProtocol:@protocol(LWSeenWindow)] && ((NSWindow<LWSeenWindow> *)window).isSeen;
+    let isSeen = self.isSeen;
     _device.awake = isSeen;
     let searches = isSeen && self.isLarge && _player.state.showsSpeakers;
     if (searches == _searches) return;
@@ -486,10 +491,17 @@ static CGFloat CourseAt(CGFloat share) {
 }
 
 - (void)togglePlayerSpeakers:(id)sender {
+    if (!self.isShown) return;
     LWShelfNoteAction(_device);
-    [_player toggleSpeakers];
-    // The next key has to reach the speakers, wherever this one was pressed.
-    if (_isReleased && self.isShown && _player.state.showsSpeakers && !_window.isKeyWindow) [_window makeKeyAndOrderFront:nil];
+    let isOpen = self.isLarge && _player.state.showsSpeakers;
+    // The next key has to reach the speakers, wherever this one was pressed. A released player may be seen and still lie behind other windows.
+    let isInFront = _isReleased ? _window.isKeyWindow : self.isSeen;
+    if (!isInFront) {
+        if (_isReleased) [_window makeKeyAndOrderFront:nil];
+        else if (self.showsShelf) self.showsShelf();
+    }
+    // Nobody closes what they were not looking at.
+    if (isInFront || !isOpen) [_player toggleSpeakers];
 }
 
 - (void)togglePlayerChapters:(id)sender {
