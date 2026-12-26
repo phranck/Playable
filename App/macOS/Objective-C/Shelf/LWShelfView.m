@@ -934,7 +934,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [window givePressTo:^(NSEvent *event) {
         @strongify(self);
         if (!event) [self returnCarriedBook];
-        else if (event.type == NSEventTypeLeftMouseUp) [self putCarriedBookDown];
+        else if (event.type == NSEventTypeLeftMouseUp) [self letCarriedBookGo];
         else [self carryTo:[self convertPoint:event.locationInWindow fromView:nil]];
     }];
 }
@@ -1022,6 +1022,32 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self scrollAtEnd];
     [(LWShelfWindow *)self.window givePressTo:nil];
     return book;
+}
+
+- (BOOL)isCarriedOverPlayer {
+    let player = self.arrangement.player;
+    return NSPointInRect(_hand, self.bounds) && CGRectGetWidth(player) > 0 && self.carried.middle >= CGRectGetMinX(player);
+}
+
+/// Over the player the book is played and returns. Anywhere else it goes to the gap that waits for it.
+- (void)letCarriedBookGo {
+    let identifier = self.isCarriedOverPlayer ? self.carried.spine.podcast.identifier : nil;
+    [self putCarriedBookDown];
+    if (identifier) [self playBook:identifier];
+}
+
+/// Plays the broadcast of a podcast, or its latest episode. What plays already goes on.
+- (void)playBook:(NSString *)identifier {
+    if (LWShelfBroadcastIsAudible(self.books[identifier].podcast.broadcast)) {
+        if (![self.source.listeningID isEqualToString:identifier]) [self.source toggleListening:identifier];
+        return;
+    }
+    @weakify(self);
+    [self.source loadEpisodesOfPodcast:identifier completion:^(NSArray<LWEpisode *> *episodes) {
+        @strongify(self);
+        let latest = episodes.firstObject;
+        if (latest && self.source.listeningEpisode != latest.number) [self.source toggleEpisode:latest];
+    }];
 }
 
 /// Lets the book glide into the gap that waits for it and keeps the order.

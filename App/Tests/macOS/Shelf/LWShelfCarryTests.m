@@ -242,6 +242,78 @@
     XCTAssertGreaterThanOrEqual([self.order indexOfObject:book], self.order.count - 2);
 }
 
+// MARK: - Over the player
+
+/// Puts an empty player at the right edge and carries a book until its middle is over it.
+- (NSPoint)carryToPlayer:(LWBookSpineView *)spine {
+    let shelf = self.stage.shelf;
+    [shelf setPlayer:NSView.new width:120];
+    [self.stage waitFor:^{ return (BOOL)!shelf.isGliding; }];
+    [self.stage wait:0.3];
+    return [self carryFrom:[self lift:spine] by:NSWidth(shelf.bounds) - 60 - CGRectGetMidX(spine.place)];
+}
+
+- (NSArray<NSString *> *)requests { return self.stage.example.requests; }
+
+- (void)testABookLetGoOverThePlayerPlaysItsLatestEpisode {
+    let spine = [self bookAt:3];
+    let book = spine.podcast.identifier;
+    [self.stage.example addEpisodes:5 toPodcast:book];
+    let order = self.order;
+    let point = [self carryToPlayer:spine];
+    let place = spine.place;
+    XCTAssertEqualObjects(self.requests, @[]);
+    [self letGoAt:point];
+    let played = [NSString stringWithFormat:@"episode %lld", self.stage.example.episodes[book].firstObject.number];
+    XCTAssertEqualObjects(self.requests, @[played]);
+    XCTAssertEqualObjects(self.order, order);
+    XCTAssertTrue(CGRectEqualToRect(spine.place, place));
+    XCTAssertEqual(self.stage.shelf.sorting.kind, LWShelfOrderKindAlphabet);
+    XCTAssertNil(self.stage.shelf.state.openBook);
+}
+
+- (void)testABookOnAirPlaysItsBroadcast {
+    let spine = [self bookAt:3];
+    [self.stage.example addEpisodes:5 toPodcast:spine.podcast.identifier];
+    self.stage.example.podcasts[[[self.stage.example.podcasts valueForKey:@"identifier"] indexOfObject:spine.podcast.identifier]].broadcast = LWShelfBroadcastLive;
+    [self.stage.example announceChange];
+    [self letGoAt:[self carryToPlayer:spine]];
+    XCTAssertEqualObjects(self.requests, @[[@"listen " stringByAppendingString:spine.podcast.identifier]]);
+}
+
+- (void)testWhatPlaysAlreadyGoesOn {
+    let example = self.stage.example;
+    let spine = [self bookAt:3];
+    let book = spine.podcast.identifier;
+    [example addEpisodes:5 toPodcast:book];
+    example.listeningEpisode = example.episodes[book].firstObject.number;
+    [self letGoAt:[self carryToPlayer:spine]];
+    XCTAssertEqualObjects(self.requests, @[]);
+
+    example.podcasts[[[example.podcasts valueForKey:@"identifier"] indexOfObject:book]].broadcast = LWShelfBroadcastLive;
+    example.listeningEpisode = 0;
+    example.listeningID = book;
+    [example announceChange];
+    [self letGoAt:[self carryToPlayer:spine]];
+    XCTAssertEqualObjects(self.requests, @[]);
+}
+
+- (void)testABookWithoutAnythingToHearOnlyReturns {
+    let order = self.order;
+    [self letGoAt:[self carryToPlayer:[self bookAt:3]]];
+    XCTAssertEqualObjects(self.requests, @[]);
+    XCTAssertEqualObjects(self.order, order);
+}
+
+- (void)testEscapeOverThePlayerPlaysNothing {
+    let spine = [self bookAt:3];
+    [self.stage.example addEpisodes:5 toPodcast:spine.podcast.identifier];
+    let point = [self carryToPlayer:spine];
+    [self press:@"\x1b" modifiers:0];
+    [self letGoAt:point];
+    XCTAssertEqualObjects(self.requests, @[]);
+}
+
 // MARK: - Keyboard and VoiceOver
 
 static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key length:1]; }
