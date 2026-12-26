@@ -75,6 +75,27 @@
     XCTAssertFalse([self.state closeOneLevel]);
 }
 
+- (void)testAPlayerThatStaysLargeHasNoSmallForm {
+    self.state.staysLarge = YES;
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormHidden);
+    [self play];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    [self.state toggleLarge];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    [self.state toggleSpeakers];
+    XCTAssertTrue([self.state closeOneLevel]);
+    XCTAssertFalse([self.state closeOneLevel]);
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+
+    self.state.staysLarge = NO;
+    [self.state toggleLarge];
+    [self.state toggleSpeakers];
+    [self.state toggleLarge];
+    self.state.staysLarge = YES;
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    XCTAssertFalse(self.state.showsSpeakers, @"Speakers kept for later close as well");
+}
+
 - (void)testAnotherPodcastKeepsTheForm {
     [self play];
     [self.state toggleLarge];

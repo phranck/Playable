@@ -43,7 +43,7 @@ typedef NS_ENUM(NSInteger, LWDevicePart) { LWDevicePartCover, LWDevicePartPlay, 
 @property (nonatomic, readonly) LWPhosphor phosphor;
 /// The cover as a `CGImageRef`, or `nil` for the initial letter of the podcast.
 @property (nonatomic, strong, nullable) id picture;
-/// Whether the device stands outside the shelf, where its metal can be dragged.
+/// Whether the device stands outside the shelf. Its metal can be dragged there, and its cover changes no form.
 @property (nonatomic) BOOL released;
 /// Whether anybody can see the device. Its displays rest otherwise.
 @property (nonatomic) BOOL awake;

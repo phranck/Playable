@@ -61,7 +61,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether there is anything to pause or to play.
 @property (nonatomic, readonly) BOOL canToggleSound;
 
-/// Changes between the small and the large player. A released one behind other windows comes to the front instead.
+/// Changes between the small and the large player. A released one is always large and only comes to the front.
 - (IBAction)togglePlayerSize:(nullable id)sender;
 /// Opens the speakers beside the player or closes them. Opening makes a small player large. A released player behind other windows
 /// comes to the front and a shelf nobody sees is shown, and speakers that are open there stay open.

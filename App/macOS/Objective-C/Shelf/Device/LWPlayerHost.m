@@ -74,7 +74,7 @@ static CGFloat CourseAt(CGFloat share) {
         for (NSScreen *screen in NSScreen.screens) [areas addObject:@(screen.visibleFrame)];
         return areas;
     };
-    _isReleased = defaults.playerIsReleased;
+    _isReleased = player.state.staysLarge = defaults.playerIsReleased;
     _device = [[LWDevice alloc] initWithPlayer:player sound:sound defaults:defaults];
     _device.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     _device.released = _isReleased;
@@ -385,8 +385,13 @@ static CGFloat CourseAt(CGFloat share) {
 // MARK: - Out of the shelf and back
 
 - (void)takeOut {
-    let now = _device.plate.size, size = [self freeSizeForLarge:_device.large];
-    let slot = self.slotCorner, target = [self freeCornerForSize:size];
+    let now = _device.plate.size;
+    let slot = self.slotCorner;
+    // Before anything else, so that whatever follows already knows the form it has outside.
+    _player.state.staysLarge = _wasLarge = YES;
+    _hadSpeakers = NO;
+    let size = [self freeSizeForLarge:YES];
+    let target = [self freeCornerForSize:size];
     [self makeWindow];
     _pushed = 0;
     [self fitWindowTo:CGSizeMake(MAX(now.width, size.width), MAX(now.height, size.height))];
@@ -398,7 +403,8 @@ static CGFloat CourseAt(CGFloat share) {
     [_window makeFirstResponder:_device];
     [self look];
     [self askForWidth];
-    [_device setPlate:(CGRect){kFreeCorner, size} large:_device.large duration:self.duration];
+    [_device refresh:NO];
+    [_device setPlate:(CGRect){kFreeCorner, size} large:YES duration:self.duration];
     [self glideTo:[self originFor:target]];
 }
 
@@ -419,7 +425,7 @@ static CGFloat CourseAt(CGFloat share) {
 /// The end of the way back: the shelf takes the device, and the free window goes.
 - (void)arrive {
     _returns = NO;
-    _isReleased = _device.released = _defaults.playerIsReleased = NO;
+    _isReleased = _device.released = _defaults.playerIsReleased = _player.state.staysLarge = NO;
     [self moveDeviceTo:_slot plate:[_slot placeForWidth:[_device widthForLarge:_device.large]] large:_device.large];
     [_window orderOut:nil];
     [_device.window makeFirstResponder:_device];
@@ -565,6 +571,7 @@ static CGFloat CourseAt(CGFloat share) {
              : item.action == @selector(togglePlayerPlace:) && _isReleased;
     item.state = isOn ? NSControlStateValueOn : NSControlStateValueOff;
     if (item.action == @selector(togglePlayerChapters:)) return self.isShown && _player.chapters.count > 0;
+    if (item.action == @selector(togglePlayerSize:) && _isReleased && isFree) return NO;
     return self.isShown;
 }
 

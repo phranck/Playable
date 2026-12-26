@@ -227,6 +227,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
 /// The lamp above the push button is lit as long as the device stands outside the shelf.
 - (void)showPlace {
     _shelfLamp.lit = _released;
+    [self keepFocus];
     _shelfButton.accessibilityLabel = _released ? NSLocalizedString(@"Put the player back into the shelf", @"Player, key") : NSLocalizedString(@"Separate the player from the shelf", @"Player, key");
     [self renewToolTips];
 }
@@ -532,7 +533,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
     [self layOut:duration turning:turns mode:NO];
     [self showAll];
     // The other form has other controls, and the cover is in both.
-    if (turns && _focused && ![self.controls containsObject:_focused]) [self focus:_cover];
+    if (turns && _focused && ![self.controls containsObject:_focused]) [self focus:_released ? _shelfButton : _cover];
     [self keepFocus];
 }
 
@@ -1220,7 +1221,9 @@ static const CGFloat LWLiveRise = LWScaled(19);
 
 - (NSArray<LWControl *> *)controls {
     if (!_large) return @[_cover, _text, _playKey, _shelfButton];
-    NSMutableArray<LWControl *> *own = [NSMutableArray arrayWithArray:_broadcast ? @[_cover, _shelfButton, _text, _analyzer] : @[_cover, _shelfButton, _text, _seek, _analyzer]];
+    // Outside of the shelf there is no other form the cover could change to.
+    NSMutableArray<LWControl *> *own = [NSMutableArray arrayWithArray:_released ? @[] : @[_cover]];
+    [own addObjectsFromArray:_broadcast ? @[_shelfButton, _text, _analyzer] : @[_shelfButton, _text, _seek, _analyzer]];
     [own addObjectsFromArray:_colorKeys];
     [own addObjectsFromArray:_broadcast ? @[_playKey, _stop, _mute] : @[_back, _playKey, _ahead, _stop, _mute]];
     for (LWKey *key in @[_chat, _chapters]) if ([_offered containsObject:key]) [own addObject:key];
