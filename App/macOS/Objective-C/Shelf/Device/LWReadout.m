@@ -130,6 +130,15 @@ static const NSInteger LWGap = 30;
 static const float LWMiddleReach = 1.3f, LWBarStrength = 0.7f, LWMarkStrength = 0.95f;
 enum { LWMarkClearance = 1 };
 
+/// The strength at the outer end of a bar. Because unlit dots shine a little as well, this gives 60 % of the light at its root.
+static const float LWBarEnd = 0.32f;
+
+/// Lights one row of a bar, `step` rows away from its root. The light fades evenly towards the outer end.
+static void LWLightBar(LWDotPicture *picture, NSInteger column, NSInteger row, NSInteger step, NSInteger reach) {
+    float share = reach > 1 ? (float)step / (reach - 1) : 0;
+    [picture lightColumn:column row:row width:3 height:1 tone:LWToneBright strength:LWBarStrength + (LWBarEnd - LWBarStrength) * share];
+}
+
 /// Marks stand over bars from the floor only. Over bars that grow both ways there are none, as in Podlive.
 void LWDrawBars(LWDotPicture *picture, LWLevels *levels, NSInteger bars, NSInteger left, NSInteger top, NSInteger rows, BOOL fromTheMiddle) {
     NSInteger share = LWBandCount / bars, bottom = top + rows;
@@ -142,11 +151,14 @@ void LWDrawBars(LWDotPicture *picture, LWLevels *levels, NSInteger bars, NSInteg
         NSInteger column = left + bar * 4;
         if (fromTheMiddle) {
             NSInteger half = rows / 2, reach = MIN(MAX(lroundf(level * LWMiddleReach * half), 1), half);
-            [picture lightColumn:column row:top + half - reach width:3 height:2 * reach tone:LWToneBright strength:LWBarStrength];
+            for (NSInteger step = 0; step < reach; step++) {
+                LWLightBar(picture, column, top + half - 1 - step, step, reach);
+                LWLightBar(picture, column, top + half + step, step, reach);
+            }
             continue;
         }
         NSInteger reach = MIN(MAX(lroundf(level * rows), 1), rows), mark = MIN(lroundf(peak * rows), rows - 1);
-        [picture lightColumn:column row:bottom - reach width:3 height:reach tone:LWToneBright strength:LWBarStrength];
+        for (NSInteger step = 0; step < reach; step++) LWLightBar(picture, column, bottom - 1 - step, step, reach);
         if (mark >= reach + LWMarkClearance) [picture lightColumn:column row:bottom - mark - 1 width:3 height:1 tone:LWToneBright strength:LWMarkStrength];
     }
 }

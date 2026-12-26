@@ -5,6 +5,7 @@
 
 @import XCTest;
 #import "LWDotMatrix.h"
+#import "LWReadout.h"
 #import "Macros.h"
 
 /// The lettering of the player's displays.
@@ -189,6 +190,25 @@ static double LWLight(NSString *text, double from, double to) {
     field.phosphor = LWPhosphorAmber;
     XCTAssertEqual(field.phosphor, LWPhosphorAmber);
     XCTAssertNotEqualObjects([LWDotField restColor:LWPhosphorAmber], [LWDotField restColor:LWPhosphorBlue]);
+}
+
+/// A bar fades evenly from its root to 60 % of its light at the outer end, whichever way it grows and in every color.
+- (void)testABarFadesTowardsItsOuterEnd {
+    for (NSNumber *phosphor in @[@(LWPhosphorBlue), @(LWPhosphorWhite), @(LWPhosphorAmber)]) {
+        for (NSNumber *middle in @[@NO, @YES]) {
+            let levels = [LWLevels new];
+            for (NSUInteger band = 0; band < LWBandCount; band++) levels->bands[band] = 1;
+            let picture = [[LWDotPicture alloc] initWithColumns:4 * LWBandCount rows:40 phosphor:phosphor.integerValue];
+            LWDrawBars(picture, levels, LWBandCount, 0, 0, 40, middle.boolValue);
+            NSData *data = bytes(picture);
+            const uint32_t *dots = data.bytes;
+            double (^green)(NSInteger) = ^(NSInteger row) { return (double)((dots[row * picture.columns] >> 8) & 0xFF); };
+            NSInteger root = middle.boolValue ? 19 : 39;
+            XCTAssertEqualWithAccuracy(green(0) / green(root), 0.6, 0.02);
+            XCTAssertEqualWithAccuracy(green(root / 2) / green(root), 0.8, 0.03);
+            if (middle.boolValue) XCTAssertEqual(green(39), green(0));
+        }
+    }
 }
 
 @end
