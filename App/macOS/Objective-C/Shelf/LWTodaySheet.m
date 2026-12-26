@@ -10,6 +10,7 @@
 #import "LWPillButton.h"
 #import "LWPodcastRow.h"
 #import "LWShelfLists.h"
+#import "LWShelfMotion.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -24,6 +25,9 @@ static const NSTimeInterval kPulse = 10;
 static const NSUInteger kSuggestions = 3;
 /// A row has room above its letters already, so the first one moves closer to the title of its section.
 static const CGFloat kRowLift = 4;
+
+/// How long the page makes room before a card grows into it. The rest of the glide is too slow to be in the way, in seconds.
+static const NSTimeInterval kRoomTime = 0.25;
 
 @implementation LWTodaySheet {
     LWShelfScrollView *_scroll;
@@ -117,8 +121,11 @@ static const CGFloat kRowLift = 4;
     _section.stringValue = isWelcome ? NSLocalizedString(@"Or listen right away, this is live now", @"First start")
                                      : [NSString stringWithFormat:NSLocalizedString(@"%@ live now", @"Section of today"), number];
     let identifiers = [NSSet setWithArray:[_onAir valueForKey:@"identifier"]];
+    let isMoving = self.window && !self.prefersNoMotion;
+    let places = isMoving ? [self seenPlaces] : nil;
+    let leaving = [NSMutableArray<LWLiveCard *> new], arriving = [NSMutableArray<LWLiveCard *> new];
     for (NSString *identifier in _cards.allKeys) if (![identifiers containsObject:identifier]) {
-        [_cards[identifier] removeFromSuperview];
+        [leaving addObject:_cards[identifier]];
         [_cards removeObjectForKey:identifier];
     }
     let listeningID = self.source.listeningID;
@@ -133,6 +140,7 @@ static const CGFloat kRowLift = 4;
                 else [self openBook:identifier];
             };
             [_scroll.documentView addSubview:card];
+            [arriving addObject:card];
         }
         card.listening = [podcast.identifier isEqualToString:listeningID];
         card.awake = self.isAwake;
@@ -143,6 +151,55 @@ static const CGFloat kRowLift = 4;
     [self loadEpisodes];
     [self showEpisodes];
     [self place];
+    if (!isMoving) for (LWLiveCard *card in leaving) [card removeFromSuperview];
+    else if (leaving.count || arriving.count) [self moveFrom:places leaving:leaving arriving:arriving];
+}
+
+// MARK: - Motion
+
+/// Where everything on the page is seen right now, also in the middle of a motion.
+- (NSMapTable<NSView *, NSNumber *> *)seenPlaces {
+    let places = [NSMapTable<NSView *, NSNumber *> strongToStrongObjectsMapTable];
+    for (NSView *view in _scroll.documentView.subviews) {
+        if (!view.isHidden && view.layer) [places setObject:@((view.layer.presentationLayer ?: view.layer).position.y) forKey:view];
+    }
+    return places;
+}
+
+/**
+ Lets cards come and go, in three steps: those that go shrink away, everything else closes up or makes room, and those that come grow out of their places.
+
+ Everything stands in its final place already, so whatever happens meanwhile finds it there.
+
+ @param places   Where everything was seen before.
+ @param leaving  Cards that are not on air any more and still stand on the page.
+ @param arriving Cards that are new.
+ */
+- (void)moveFrom:(NSMapTable<NSView *, NSNumber *> *)places leaving:(NSArray<LWLiveCard *> *)leaving arriving:(NSArray<LWLiveCard *> *)arriving {
+    var delay = 0.0;
+    for (LWLiveCard *card in leaving) {
+        card.hotspot.hidden = YES;
+        card.awake = NO;
+        delay = MAX(delay, LWShelfPop(card.layer, NO, 0));
+        [places removeObjectForKey:card];
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        for (LWLiveCard *card in leaving) [card removeFromSuperview];
+    });
+
+    var hasMoved = NO;
+    for (NSView *view in _scroll.documentView.subviews) {
+        let from = [places objectForKey:view];
+        if (from) {
+            hasMoved |= fabs(from.doubleValue - view.layer.position.y) > 0.01;
+            LWShelfGlideUpright(view.layer, from.doubleValue, delay);
+        }
+        else if (!view.isHidden && view.layer && ![view isKindOfClass:LWLiveCard.class]) {
+            LWShelfAtOnce(^{ view.layer.opacity = 0; });
+            LWShelfFade(view.layer, 1, LWShelfFadeTime, delay);
+        }
+    }
+    for (LWLiveCard *card in arriving) LWShelfPop(card.layer, YES, delay + (hasMoved ? kRoomTime : 0));
 }
 
 // MARK: - Episodes

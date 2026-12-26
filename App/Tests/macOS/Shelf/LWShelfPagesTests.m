@@ -20,6 +20,7 @@
 #import "LWShelfNotice.h"
 #import "LWShelfPictures.h"
 #import "LWShelfSearch.h"
+#import "LWShelfMotion.h"
 #import "LWShelfStage.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
@@ -95,6 +96,47 @@
     self.stage.example.podcasts[0].broadcast = LWShelfBroadcastNone;
     [self.stage.example announceChange];
     XCTAssertTrue([self.texts containsString:[self headingWithNumber:4]], @"%@", self.texts);
+}
+
+- (void)testCardsOfTodayPopOutAndInAndTheOthersGlide {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageToday];
+    self.stage.shelf.prefersNoMotion = NO;
+    let cards = [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet];
+    XCTAssertGreaterThan(cards.count, 2U);
+    LWLiveCard *first = (LWLiveCard *)cards[0], *second = (LWLiveCard *)cards[1];
+    let top = NSMinY(first.frame);
+    for (LWLiveCard *card in cards) XCTAssertFalse(LWShelfMoves(card.layer), @"They were there from the start");
+
+    [self.stage.example announceChange];
+    for (LWLiveCard *card in cards) XCTAssertFalse(LWShelfMoves(card.layer), @"Nothing came or went");
+
+    let podcast = first.podcast;
+    let broadcast = podcast.broadcast;
+    podcast.broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    XCTAssertNotNil(first.superview, @"It leaves where everybody can see it");
+    XCTAssertTrue(LWShelfMoves(first.layer));
+    XCTAssertTrue(first.hotspot.isHidden, @"Nothing reaches it any more");
+    XCTAssertEqual(NSMinY(second.frame), top);
+    XCTAssertTrue(LWShelfMoves(second.layer));
+    [self.stage waitFor:^BOOL{ return !first.superview && !LWShelfMoves(second.layer); }];
+    XCTAssertNil(first.superview);
+    XCTAssertFalse(LWShelfMoves(second.layer));
+
+    podcast.broadcast = broadcast;
+    [self.stage.example announceChange];
+    LWLiveCard *back = nil;
+    for (LWLiveCard *card in [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet]) if (card.podcast == podcast) back = card;
+    XCTAssertTrue(LWShelfMoves(back.layer));
+    XCTAssertFalse(back.hotspot.isHidden);
+    [self.stage waitFor:^BOOL{ return !LWShelfMoves(back.layer); }];
+    XCTAssertFalse(LWShelfMoves(back.layer));
+
+    self.stage.shelf.prefersNoMotion = YES;
+    podcast.broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    XCTAssertNil(back.superview, @"Without motion it is gone at once");
+    XCTAssertFalse(LWShelfMoves(second.layer));
 }
 
 - (void)testTodayFollowsABroadcastThatEnds {
