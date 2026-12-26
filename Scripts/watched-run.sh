@@ -16,6 +16,14 @@ postpone() {
     exit 75
 }
 
+# End because of a signal. A second one that comes at the same time must not cut off the cleanup of the first.
+ending=''
+interrupt() {
+    [[ -z $ending ]] || return 0
+    ending=1
+    exit 75
+}
+
 # Say what makes tests with windows fail on this Mac although nothing is wrong. Print nothing if they can run.
 screen_problem() {
     if [[ $(ioreg -n Root -d1) == *'"IOConsoleLocked" = Yes'* ]]; then

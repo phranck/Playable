@@ -40,8 +40,9 @@
     return library;
 }
 
+/// Waits as long as a busy Mac may need, because the library works with low priority. Whatever is there goes on at once.
 - (void)waitUntil:(BOOL (^)(void))condition {
-    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:10];
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:60];
     while (!condition() && end.timeIntervalSinceNow > 0) [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
     XCTAssertTrue(condition());
 }
