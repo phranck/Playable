@@ -12,8 +12,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The width of the plate in its two forms, and its heights when it stands free.
-static const CGFloat LWLargeWidth = LWScaled(508), LWSmallWidth = LWScaled(92), LWLargeHeight = LWScaled(690), LWSmallHeight = LWScaled(560);
+/// The width of the plate in its two forms, and its height when it stands free. It is always large there.
+static const CGFloat LWLargeWidth = LWScaled(488), LWSmallWidth = LWScaled(87), LWLargeHeight = LWScaled(636);
+/// The margin around the glass of the displays and the cover on the large plate, and around the keys.
+static const CGFloat LWMargin = LWScaled(18);
+/// Where the metal at the edge of the plate ends: the recesses of the displays and the slots of the keys begin on this line.
+static const CGFloat LWMetalEdge = LWMargin - LWRecessWall;
 /// The clear rim of the free window. It keeps the round corners the system cuts out of every window away from the device.
 static const CGFloat LWFreeRim = 6;
 /// The length of every move of the device, and its course.

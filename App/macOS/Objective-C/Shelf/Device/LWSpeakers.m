@@ -8,10 +8,10 @@
 #import "LWDevice.h"
 #import "Macros.h"
 
-/// The metal around the modules, as wide as around the displays and keys of the device, and the least and the most space between two of them.
-static const CGFloat LWEdge = LWScaled(28) - LWRecessWall, LWLeastGap = LWScaled(8), LWMostGap = LWScaled(18);
+/// The least and the most space between two modules. Around them is as much metal as around the displays and keys of the device.
+static const CGFloat LWLeastGap = LWScaled(7), LWMostGap = LWScaled(14);
 /// From the lower edge of the plate to the lamps of the keys, with some air over them.
-static const CGFloat LWKeysRoom = LWScaled(120);
+static const CGFloat LWKeysRoom = LWScaled(108);
 static const CFTimeInterval LWPageTime = 0.35;
 /// The least distance of what opens from the edge of the plate.
 static const CGFloat LWDrawerWall = 8;
@@ -28,7 +28,7 @@ typedef struct { NSInteger rows, seen; CGFloat gap; } LWColumn;
 static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     LWColumn column = {count, 0, 0};
     for (int keys = 0; keys < 2; keys++) {
-        CGFloat room = height - LWEdge - (keys ? LWKeysRoom : LWEdge);
+        CGFloat room = height - LWMetalEdge - (keys ? LWKeysRoom : LWMetalEdge);
         column.seen = MAX((NSInteger)floor((room + LWLeastGap) / (LWModuleSize.height + LWLeastGap)), 2);
         column.gap = MIN(MAX(floor((room - column.seen * LWModuleSize.height) / (column.seen - 1)), LWLeastGap), LWMostGap);
         if (column.rows <= column.seen) break;
@@ -63,7 +63,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     LWFader *_turned;
 }
 
-+ (CGFloat)width { return LWModuleSize.width + LWEdge; }
++ (CGFloat)width { return LWModuleSize.width + LWMetalEdge; }
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player sound:(LWShelfSound *)sound look:(LWModuleLook *)look left:(CGFloat)left {
     if (!(self = [super init])) return nil;
@@ -252,8 +252,8 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _row = MIN(MAX(_row, 0), self.lastRow);
     CGFloat pitch = LWModuleSize.height + _column.gap, right = _left + LWModuleSize.width;
     // The opening reaches to the middle of the gaps around its modules.
-    CGFloat top = LWEdge + LWModuleSize.height + _column.gap / 2;
-    CGRect opening = CGRectMake(_left - LWEdge / 2, top, right - _left + LWEdge, (_column.seen - 1) * pitch);
+    CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2;
+    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch);
     BOOL pages = self.lastRow > 0;
     LWWithoutAnimation(^{
         self->_opening.frame = opening;
@@ -289,7 +289,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
         for (NSUInteger index = 0; index < self->_modules.count; index++) {
             LWModule *module = self->_modules[index];
             NSInteger row = (NSInteger)index;
-            module.place = CGPointMake(self->_left, LWEdge + (row ? row - self->_row : 0) * pitch);
+            module.place = CGPointMake(self->_left, LWMetalEdge + (row ? row - self->_row : 0) * pitch);
         }
     });
     if (self.moved) self.moved();

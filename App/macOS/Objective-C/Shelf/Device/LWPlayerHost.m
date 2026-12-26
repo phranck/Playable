@@ -230,7 +230,7 @@ static CGFloat CourseAt(CGFloat share) {
     if (!_isReleased) [self askForWidth];
     else if (!self.isShown) [_window orderOut:nil];
     else if (!_window.isVisible) [self showReleased];
-    else if (self.isLarge != _device.large || !CGSizeEqualToSize([self freeSizeForLarge:self.isLarge], _device.plate.size)) [self changeFree];
+    else if (self.isLarge != _device.large || !CGSizeEqualToSize(self.freeSize, _device.plate.size)) [self changeFree];
 }
 
 - (void)askForWidth {
@@ -266,7 +266,7 @@ static CGFloat CourseAt(CGFloat share) {
     }
 }
 
-- (CGSize)freeSizeForLarge:(BOOL)large { return CGSizeMake([_device widthForLarge:large], large ? LWLargeHeight : LWSmallHeight); }
+- (CGSize)freeSize { return CGSizeMake([_device widthForLarge:YES], LWLargeHeight); }
 
 /// The free area of the screen that shows the most of an area, or of the main screen where none shows it.
 - (NSRect)screenOf:(NSRect)area {
@@ -347,7 +347,7 @@ static CGFloat CourseAt(CGFloat share) {
 /// Shows the released player without a motion, at the start of the app or with the next podcast. It takes the keyboard from nobody.
 - (void)showReleased {
     [self makeWindow];
-    let size = [self freeSizeForLarge:self.isLarge];
+    let size = self.freeSize;
     [self fitWindowTo:size];
     if (!_hasPlace) [_window setFrameOrigin:[self originFor:[self freeCornerForSize:size]]];
     _hasPlace = YES;
@@ -361,7 +361,7 @@ static CGFloat CourseAt(CGFloat share) {
 /// The upper left corner stays where it is, so the pointer is still on the same part of the device. Only the right edge of
 /// the screen pushes the window back, for as long as the speakers are open.
 - (void)changeFree {
-    let size = [self freeSizeForLarge:self.isLarge];
+    let size = self.freeSize;
     [self makeRoomFor:size];
     [_device setPlate:(CGRect){kFreeCorner, size} large:self.isLarge duration:self.duration];
     var goal = _window.frame.origin;
@@ -390,7 +390,7 @@ static CGFloat CourseAt(CGFloat share) {
     // Before anything else, so that whatever follows already knows the form it has outside.
     _player.state.staysLarge = _wasLarge = YES;
     _hadSpeakers = NO;
-    let size = [self freeSizeForLarge:YES];
+    let size = self.freeSize;
     let target = [self freeCornerForSize:size];
     [self makeWindow];
     _pushed = 0;

@@ -12,10 +12,6 @@
 #import "NSUserDefaults+Device.h"
 #import "NSUserDefaults+Playback.h"
 
-/// The margin around the glass of the displays and the cover on the large plate, and around the keys.
-static const CGFloat LWMargin = LWScaled(28);
-/// Where the metal at the edge of the plate ends: the recesses of the displays and the slots of the keys begin on this line.
-static const CGFloat LWMetalEdge = LWMargin - LWRecessWall;
 /// The size of the cover in both forms.
 static const CGFloat LWLargeCover = 2 * LWScaled(60), LWSmallCover = 2 * LWScaled(36);
 /// The dots of the displays: the large ones reach from margin to margin, and the narrow one is as wide as the cover above it.
@@ -31,9 +27,9 @@ static const CGFloat LWShadowRoom = 56, LWCorner = LWScaled(10);
 /// How far a press may wander before it drags the device.
 static const CGFloat LWDragThreshold = 3;
 /// From the middle of one single key to the next.
-static const CGFloat LWKeyStep = LWScaled(80);
+static const CGFloat LWKeyStep = LWScaled(72);
 /// From one row of keys to the next.
-static const CGFloat LWRowStep = LWScaled(100);
+static const CGFloat LWRowStep = LWScaled(90);
 /// How long the keys take to change between broadcast and episode.
 static const CFTimeInterval LWModeDuration = 0.5;
 /// Where the letters under the LIVE lamp stand in their layer.
@@ -567,15 +563,15 @@ static const CGFloat LWLiveRise = LWScaled(19);
         // LIVE stands left of the button at the right, above the chapters key: its lamp level with that lamp, its caption level with that caption.
         live = CGPointMake(shelfLabel.x - LWKeyStep, shelfLabel.y);
     } else {
-        CGFloat bottom = height - LWScaled(15);
+        CGFloat bottom = height - LWScaled(12);
         shelfLabel = CGPointMake(middle, bottom);
         shelf = CGPointMake(middle - LWPushSize / 2, bottom - 2 * LWScaled(8) - LWPushSize);
-        keyLabel = shelf.y - LWLampRise - LWLampRadius - LWScaled(14);
+        keyLabel = shelf.y - LWLampRise - LWLampRadius - LWScaled(11);
         keyTop = keyLabel - LWScaled(8) - LWScaled(9) - LWSlotWall - key.height;
         play = CGPointMake(middle - key.width / 2, keyTop);
-        live = CGPointMake(middle, CGRectGetMaxY(coverRect) + LWScaled(36));
-        CGFloat top = live.y + LWScaled(13);
-        stripRows = (NSInteger)floor((keyTop - LWSlotWall - LWScaled(14) - top - 2 * LWDotPad) / LWDotPitch);
+        live = CGPointMake(middle, CGRectGetMaxY(coverRect) + LWScaled(31));
+        CGFloat top = live.y + LWScaled(10);
+        stripRows = (NSInteger)floor((keyTop - LWSlotWall - LWScaled(10) - top - 2 * LWDotPad) / LWDotPitch);
         display = [LWDotField displaySizeWithColumns:LWNarrowColumns rows:stripRows];
         main = (CGRect){{corner.x, top}, display};
     }
