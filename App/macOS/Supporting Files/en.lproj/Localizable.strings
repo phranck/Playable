@@ -535,9 +535,6 @@
 /* Player: VoiceOver label of a fader, with the name of a speaker */
 "Volume %@" = "Volume %@";
 
-/* Player: printed below a key, at most 6 letters */
-"ON" = "ON";
-
 /* Player: VoiceOver label of a fader */
 "Overall volume" = "Overall volume";
 

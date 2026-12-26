@@ -38,7 +38,7 @@ static const CGFloat LWGlassCorner = LWScaled(4);
 @property (nonatomic, readonly, nullable) LWKey *key;
 /// Everything VoiceOver finds in it, in reading order.
 @property (nonatomic, readonly) NSArray<LWControl *> *controls;
-/// A module with a fader has a key as well. Without a key, the display takes the whole width.
+/// A module with a fader has a key as well. Without a key, the display takes the whole width. A key whose lamp says enough has no caption.
 - (instancetype)initWithLook:(LWModuleLook *)look name:(NSString *)name caption:(nullable NSString *)caption keyName:(nullable NSString *)keyName finish:(LWKeyFinish)finish fader:(BOOL)fader lamp:(uint32_t)lamp;
 /// Shows the two lines. The display of a module without sound is dim. A reason is what VoiceOver and a resting pointer read instead of a
 /// shortened detail.

@@ -130,8 +130,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     if (module) return module;
     LWShelfSound *sound = _sound;
     NSString *identifier = output.identifier;
-    module = [[LWModule alloc] initWithLook:_look name:@""
-                                    caption:NSLocalizedString(@"ON", @"Printed on the player, at most 6 letters") keyName:output.name finish:LWKeyYellow fader:YES lamp:LWYellowLight];
+    module = [[LWModule alloc] initWithLook:_look name:@"" caption:nil keyName:output.name finish:LWKeyYellow fader:YES lamp:LWYellowLight];
     module.key.action = ^{ [sound toggleOutput:identifier]; };
     module.fader.changed = ^(double level) { [sound setLevel:(float)level ofOutput:identifier]; };
     [module.fader goTo:output.on ? output.level : 0 motor:NO];

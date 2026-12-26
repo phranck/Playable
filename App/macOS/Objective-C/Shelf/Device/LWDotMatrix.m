@@ -214,9 +214,9 @@ static BOOL LWNeedsOnePiece(NSString *text) {
 
 /// The colors of the tones, 0xRRGGBB, for each phosphor: ghost, normal, bright.
 static const uint32_t LWShades[3][3] = {
-    {0x1B3438, 0x5FB7C7, 0x7AEBFF},
+    {0x213338, 0x75B5C5, 0x96E8FD},
     {0x2A2E38, 0xCDD6E6, 0xF4F8FF},
-    {0x3A2A0E, 0xE0A53A, 0xFFCF6B},
+    {0x372B12, 0xD7A84C, 0xF7D178},
 };
 
 /// The color of a tone. Dim lies three quarters from ghost to normal, peak three fifths from bright to white.

@@ -195,6 +195,15 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
     XCTAssertTrue(module.key.isLatched);
 }
 
+/// The lamp says enough about a speaker, so its key goes without a caption.
+- (void)testAKeyNeedsNoCaption {
+    let look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
+    let module = [[LWModule alloc] initWithLook:look name:@"Volume Kitchen" caption:nil keyName:@"Kitchen" finish:LWKeyYellow fader:YES lamp:LWYellowLight];
+    XCTAssertNil(module.key.caption);
+    XCTAssertEqualObjects(module.key.accessibilityLabel, @"Kitchen");
+    XCTAssertEqual(module.controls.count, 3u);
+}
+
 - (void)testANoticeWithoutAKeyIsOnlyADisplay {
     let look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
     let module = [[LWModule alloc] initWithLook:look name:@"" caption:nil keyName:nil finish:LWKeyGray fader:NO lamp:LWWhiteLight];

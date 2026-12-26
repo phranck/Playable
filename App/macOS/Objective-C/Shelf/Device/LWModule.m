@@ -66,9 +66,12 @@ enum { LWGlassRows = 20, LWGlassColumns = 108, LWGlassHigh = 28, LWGlassWide = 1
         // The lamp's upper edge lies on the line where the recess of the display begins.
         _key.lamp = [LWLamp lampAt:CGPointMake(CGRectGetMidX(area), LWLampRadius) color:lamp];
         _key.lamp.brightCore = YES;
-        _key.caption = LWCaption(caption, look.ink);
-        LWPlaceCaption(_key.caption, CGRectGetMidX(area), floor(faderTop + LWFaderHeight / 2) + 4);
-        for (CALayer *part in @[slot, _key.layer, _key.lamp, _key.caption]) [_layer addSublayer:part];
+        for (CALayer *part in @[slot, _key.layer, _key.lamp]) [_layer addSublayer:part];
+        if (caption) {
+            _key.caption = LWCaption(caption, look.ink);
+            LWPlaceCaption(_key.caption, CGRectGetMidX(area), floor(faderTop + LWFaderHeight / 2) + 4);
+            [_layer addSublayer:_key.caption];
+        }
         [controls addObject:_key];
     }
     if (fader) {
