@@ -285,6 +285,29 @@
     XCTAssertEqualObjects(offered([[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"Without pages"]), @[]);
 }
 
+/// Whatever stands in the catalog would be handed to the system, which opens files and other apps as well.
+- (void)testOnlyPagesOfTheWebAreOffered {
+    for (NSString *address in @[@"file:///Applications/Calculator.app", @"facetime://example.com", @"irc://example.com/room", @"https:", @"/etc/hosts"]) {
+        LWChannel *channel = [self registration:@"a" state:@"offline"];
+        channel.parseObject[LWChannelFieldWebsiteUrl] = address;
+        channel.parseObject[LWChannelFieldChatUrl] = address;
+        self.catalog.offline = @[channel];
+        [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+        [self runQueuedWork];
+        LWShelfPodcast *podcast = self.source.podcasts.firstObject;
+        XCTAssertNil(podcast.website, @"%@", address);
+        XCTAssertNil(podcast.chat, @"%@", address);
+        NSArray<NSString *> *titles = [[LWShelfMenu menuForPodcast:podcast source:self.source].itemArray valueForKey:@"title"];
+        XCTAssertFalse([titles containsObject:NSLocalizedString(@"Website", nil)], @"%@", address);
+        XCTAssertFalse([titles containsObject:NSLocalizedString(@"Chat", nil)], @"%@", address);
+    }
+    LWShelfPodcast *podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"B"];
+    podcast.website = [NSURL URLWithString:@"HTTP://example.com"];
+    podcast.twitter = [NSURL URLWithString:@"file:///etc/hosts"];
+    XCTAssertNotNil(podcast.website);
+    XCTAssertNil(podcast.twitter);
+}
+
 /// The server sends null for a creator nobody filled in, and the search reads every creator.
 - (void)testAPodcastWithoutACreatorCanBeSearched {
     LWChannel *channel = [self registration:@"a" state:@"offline"];

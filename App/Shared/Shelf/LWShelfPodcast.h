@@ -95,7 +95,7 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// When its feed was read last, but only where that has failed for longer than a day. Else `nil`.
 @property (nonatomic, copy, nullable) NSDate *staleSince;
 
-/// The page of the podcast, or `nil` where it has none.
+/// The page of the podcast, or `nil` where it has none. Like the two below it only takes `http` and `https`, and any other address leaves `nil`.
 @property (nonatomic, copy, nullable) NSURL *website;
 
 /// Where its listeners write during a broadcast, or `nil` where it has no such place.
