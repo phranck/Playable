@@ -6,10 +6,12 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWCoverColors.h"
 #import "LWShelfMotion.h"
 #import "LWShelfPictures.h"
 #import "LWShelfRow.h"
 #import "LWShelfRowMotion.h"
+#import "LWShelfSorting.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 #import "NSView+ShelfOrder.h"
@@ -106,6 +108,52 @@
     let spine = self.leaning.firstObject;
     [self.stage dragFrom:[spine convertPoint:NSMakePoint(NSMidX(spine.bounds), 20) toView:nil]];
     XCTAssertEqual(self.stage.drags.count, 2U);
+}
+
+// MARK: - An order of one's own
+
+- (NSArray<NSString *> *)standing { return [self.stage.shelf.state.books valueForKey:@"identifier"]; }
+
+/// The groups are seen as they were arranged, however small one is, and the alphabet divides them again.
+- (void)testTheGroupsOfAnOwnOrderStandAsTheyWereArranged {
+    [self openWith:9];
+    let shelf = self.stage.shelf;
+    NSArray<NSString *> *alphabet = self.standing;
+    let sorting = [[LWShelfSorting alloc] initWithDefaults:nil];
+    [sorting arrangeLeft:@[@"p8", @"p2"] right:@[@"p7", @"p6", @"p5", @"p4", @"p3", @"p1", @"p0"] moved:@"p8"];
+    shelf.sorting = sorting;
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.standing.firstObject isEqualToString:@"p8"] && !shelf.isGliding; }]);
+    XCTAssertEqualObjects(self.standing, (@[@"p8", @"p2", @"p7", @"p6", @"p5", @"p4", @"p3", @"p1", @"p0"]));
+    LWShelfRowMotion *motion = [self.stage.row valueForKey:@"motion"];
+    XCTAssertEqual([motion.row.sides allKeysForObject:@(LWShelfSideLeft)].count, 2U);
+
+    sorting.kind = LWShelfOrderKindAlphabet;
+    [shelf sortBooks];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.standing isEqualToArray:alphabet] && !shelf.isGliding; }]);
+    XCTAssertGreaterThan([motion.row.sides allKeysForObject:@(LWShelfSideLeft)].count, 2U);
+}
+
+/// The colors of the covers arrive after the books, and the order by color follows them.
+- (void)testTheOrderByColorFollowsTheCovers {
+    [self openWith:9];
+    let sorting = [[LWShelfSorting alloc] initWithDefaults:nil];
+    sorting.kind = LWShelfOrderKindColor;
+    self.stage.shelf.sorting = sorting;
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return !self.stage.shelf.isGliding; }]);
+    BOOL (^isSorted)(void) = ^BOOL{
+        let books = self.standing;
+        for (NSUInteger i = 1; i < books.count; i++) {
+            if (LWCoverColorsCompare([self.stage spineOf:books[i - 1]].book.groundColor, [self.stage spineOf:books[i]].book.groundColor) == NSOrderedDescending) return NO;
+        }
+        return YES;
+    };
+    XCTAssertTrue(isSorted());
+
+    let spine = [self.stage spineOf:self.standing.firstObject];
+    let last = [self.stage spineOf:self.standing.lastObject].book;
+    [spine setCover:NULL ground:last.groundColor ink:last.inkColor];
+    [self.stage.shelf sortBooks];
+    XCTAssertTrue(isSorted());
 }
 
 // MARK: - Motion

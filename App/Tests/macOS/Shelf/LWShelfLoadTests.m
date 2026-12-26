@@ -235,6 +235,53 @@ static double usedMegabytes(void) {
     [stage close];
 }
 
+/// A hand carries a book through a full shelf from one end to the other and back, at 120 movements a second.
+- (void)testABookIsCarriedWithinAFrame {
+    for (NSNumber *width in @[@1920, @1080]) {
+        let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(width.doubleValue, 900) subscriptions:20 dark:NO];
+        stage.shelf.prefersNoMotion = NO;
+        [stage wait:2];
+        let book = stage.bookSpines[4];
+        var point = [book convertPoint:NSMakePoint(NSMidX(book.bounds), NSMidY(book.bounds)) toView:nil];
+        [stage send:NSEventTypeLeftMouseDown at:point];
+        [stage wait:0.5];
+
+        let steps = [NSMutableArray<NSNumber *> new];
+        let orders = [NSMutableSet<NSArray *> new];
+        __block CFTimeInterval last = CACurrentMediaTime(), longest = 0;
+        let timer = [NSTimer scheduledTimerWithTimeInterval:0.001 repeats:YES block:^(NSTimer *timer) {
+            let now = CACurrentMediaTime();
+            longest = MAX(longest, now - last);
+            last = now;
+        }];
+        let left = NSMinX(stage.row.room) + 10, right = NSMaxX(stage.row.room) - 10;
+        let used = usedSeconds(), begin = CACurrentMediaTime();
+        var way = 8.0;
+        for (NSUInteger i = 0; i < 960; i++) {
+            if (point.x + way > right || point.x + way < left) way = -way;
+            point.x += way;
+            let start = CACurrentMediaTime();
+            [stage send:NSEventTypeLeftMouseDragged at:point];
+            [stage.window displayIfNeeded];
+            [CATransaction flush];
+            [steps addObject:@(1000 * (CACurrentMediaTime() - start))];
+            [orders addObject:[stage.shelf.state.books valueForKey:@"identifier"]];
+            [stage wait:MAX(0.001, 1.0 / 120 - (CACurrentMediaTime() - start))];
+        }
+        let percent = 100 * (usedSeconds() - used) / (CACurrentMediaTime() - begin);
+        [timer invalidate];
+        [stage send:NSEventTypeLeftMouseUp at:point];
+        [steps sortUsingSelector:@selector(compare:)];
+        let late = [steps filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"self > %f", 1000.0 / 120]].count;
+        [self note:[NSString stringWithFormat:@"carrying, %@ wide: %lu frames, %lu orders, median %.2f ms, 99 %% below %.2f ms, longest %.2f ms, over 8.3 ms %lu, longest hold %.1f ms, processor %.0f %%",
+              width, steps.count, orders.count, steps[steps.count / 2].doubleValue, steps[steps.count * 99 / 100].doubleValue, steps.lastObject.doubleValue, late, longest * 1000, percent]];
+        XCTAssertGreaterThan(orders.count, 10U);
+        XCTAssertLessThan(steps[steps.count * 99 / 100].doubleValue, 1000.0 / 120);
+        [stage wait:1];
+        [stage close];
+    }
+}
+
 /// Does something and watches the main thread meanwhile.
 - (void)watch:(NSString *)name on:(LWShelfStage *)stage for:(NSTimeInterval)duration action:(void (^)(void))action {
     let used = usedSeconds();

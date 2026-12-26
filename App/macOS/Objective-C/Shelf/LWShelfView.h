@@ -74,6 +74,12 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// What stands in the shelf and what is open. Only the methods below change it.
 @property (nonatomic, readonly) LWShelfState *state;
 
+/// Decides in which order and in which groups the books stand. The shelf tells it their colors. The first one is the alphabet.
+@property (nonatomic, strong) LWShelfSorting *sorting;
+
+/// Lets the books glide to their places after `sorting` changed.
+- (void)sortBooks;
+
 /**
  Decides what stands in a sheet. Without a provider the sheet shows only its heading.
 
@@ -89,6 +95,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  @param width  Its width in points, `LWShelfPlayerWidth` for the closed one, or `0` whilst it stands somewhere else.
  */
 - (void)setPlayer:(nullable NSView *)player width:(CGFloat)width;
+
+/// Called whilst a book is carried, with whether the player would play it if it were let go now, and with `NO` once the hand is empty.
+@property (nonatomic, copy, nullable) void (^willPlay)(BOOL plays);
 
 /// Called with a letter or digit typed outside of every text field, and with an empty text when the search is asked for by ⌘F.
 @property (nonatomic, copy, nullable) void (^search)(NSString *letters);
@@ -156,14 +165,32 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 
 /**
  What Escape closes next: the player where it is open, else the open spine, else `nil`.
- Before an open spine has its place, it is the shelf itself.
+ Before an open spine has its place, and whilst a book is carried, it is the shelf itself.
 
  Keys and badges both ask here, so a badge never stands at anything else.
  */
 @property (nonatomic, readonly, nullable) NSView *topmostLevel;
 
+/// The book in the row that holds the focus, by the permanent ID of its podcast, or `nil`.
+@property (nonatomic, copy, readonly, nullable) NSString *focusedBook;
+
+/// Whether a book has another place at this side. A `step` of `-1` is the left, `1` the right.
+- (BOOL)canMoveBook:(nullable NSString *)identifier by:(NSInteger)step;
+
+/**
+ Moves a book one place further, tells VoiceOver where it stands and keeps the order as the own one.
+
+ @param identifier The permanent ID of the podcast.
+ @param step       `-1` for the left, `1` for the right. The first place of the other group comes after the last one of a group.
+ @return `NO` at the end of the row, and for a book that is out.
+ */
+- (BOOL)moveBook:(NSString *)identifier by:(NSInteger)step;
+
 /// Closes exactly one level of whatever is topmost, and tells whether there was one.
 - (BOOL)goBack;
+
+/// Brings a carried book back to where it was lifted and tells whether there was one.
+- (BOOL)returnCarriedBook;
 
 /// Lies above everything and takes the badges of the shortcuts. It has no size of its own.
 @property (nonatomic, readonly) CALayer *badges;

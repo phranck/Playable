@@ -61,6 +61,9 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
     /// The clock of the motion stood at `_began` when the last one was asked for at `_asked`. An animation of it tells since when it runs.
     NSTimeInterval _began, _asked, _started;
     __weak CALayer *_runner;
+    /// Whether somebody arranged the groups of the last row.
+    BOOL _isArranged;
+    NSDictionary<NSString *, NSNumber *> *_remembered;
     /// Counts the arrangements.
     NSUInteger _arranged;
 }
@@ -113,6 +116,7 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
 
 - (void)arrangeSpines:(NSArray<LWBookSpineView *> *)spines
               upright:(NSSet<NSString *> *)upright
+                sides:(NSDictionary<NSString *, NSNumber *> *)sides
                  room:(CGRect)room
                 books:(CGRect)books
               showing:(NSString *)shown
@@ -123,7 +127,9 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
         [bookIDs addObject:spine.podcast.bookID];
     }
     let now = self.now;
-    let row = [[LWShelfRow alloc] initWithBooks:order bookIDs:bookIDs upright:upright sides:_motion.row.sides ?: @{} size:books.size];
+    let row = [[LWShelfRow alloc] initWithBooks:order bookIDs:bookIDs upright:upright
+                                             sides:sides ?: self.sidesToKeep exactly:sides != nil size:books.size];
+    _isArranged = sides != nil;
     let seen = LWShelfSeenX(_edgeBefore), seenBehind = LWShelfSeenX(_edgeBehind), seenShadow = LWShelfSeenX(_railShadow);
     let isNew = shown && ![shown isEqualToString:_shown];
 
@@ -162,6 +168,16 @@ static const CGFloat kLevelShades = -3, kLevelFloor = -2, kLevelGone = -1, kLeve
         [self scrollTo:index == NSNotFound ? scroll : [row scrollShowingBookAtIndex:index from:scroll] animated:isAnimated];
     });
 }
+
+/// The groups the books keep where the row divides them. Those of somebody's own order say nothing about any other order.
+- (NSDictionary<NSString *, NSNumber *> *)sidesToKeep { return (_isArranged ? _remembered : _motion.row.sides) ?: @{}; }
+
+- (void)setRemembersSides:(BOOL)remembersSides {
+    _remembersSides = remembersSides;
+    _remembered = remembersSides && !_isArranged ? _motion.row.sides : nil;
+}
+
+- (LWShelfRow *)row { return _motion.row; }
 
 - (void)glide:(CALayer *)layer from:(CGFloat)seen animated:(BOOL)isAnimated {
     if (isAnimated) LWShelfGlide(layer, seen);
@@ -420,7 +436,11 @@ static CGPoint Corner(LWShelfPose pose, CGFloat height) {
     if (way == 0) return;
 
     // A glide ends where it is seen, and the row is scrolled on from there.
-    let wanted = (LWShelfMoves(_content.layer) ? -LWShelfSeenX(_content.layer) : self.scroll) - way;
+    [self scrollBy:-way];
+}
+
+- (void)scrollBy:(CGFloat)way {
+    let wanted = (LWShelfMoves(_content.layer) ? -LWShelfSeenX(_content.layer) : self.scroll) + way;
     let scale = self.window.backingScaleFactor ?: 1;
     let scroll = round(MAX(0, MIN(self.overflow, wanted)) * scale) / scale;
     if (scroll == self.scroll) return;

@@ -168,6 +168,23 @@
         }
       }
     },
+    "Alphabet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alphabet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alphabet"
+          }
+        }
+      }
+    },
     "Announcements" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -300,6 +317,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Change password"
+          }
+        }
+      }
+    },
+    "Color" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "Hold a book until it lifts, then carry it to its place. From then on your own order counts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte ein Buch gedrückt, bis es sich anhebt, und trag es an seinen Platz. Dann gilt deine eigene Reihenfolge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold a book until it lifts, then carry it to its place. From then on your own order counts."
+          }
+        }
+      }
+    },
+    "Order of the books" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reihenfolge der Bücher"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order of the books"
           }
         }
       }
@@ -1786,6 +1854,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your account is ready. To confirm your address, we have sent an email to %@."
+          }
+        }
+      }
+    },
+    "Your own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own"
           }
         }
       }

@@ -15,6 +15,7 @@
 #import "LWPillButton.h"
 #import "LWSettingsText.h"
 #import "LWShelfSettings.h"
+#import "LWShelfSorting.h"
 #import "LWShelfStage.h"
 #import "LWSwitchControl.h"
 #import "LWUserManager+Avatar.h"
@@ -332,6 +333,46 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         XCTAssertGreaterThan([self colorOf:backgrounds[0] at:cover dark:isDark.boolValue].saturationComponent, 0.3);
         XCTAssertLessThan([self colorOf:backgrounds[1] at:cover dark:isDark.boolValue].saturationComponent, 0.05);
         XCTAssertEqual([self colorOf:backgrounds[0] at:left dark:isDark.boolValue].brightnessComponent < 0.5, isDark.boolValue);
+    }
+}
+
+/// The row stands below the brightness, and a book that is carried chooses the own order there as well.
+- (void)testTheOrderOfTheBooksIsChosenAndFollowsACarriedBook {
+    let sorting = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
+    self.settings.sorting = sorting;
+    self.view = [self.settings makeView];
+    self.view.frame = NSMakeRect(0, 0, 804, 800);
+    let page = (LWSettingsPage *)self.view.page;
+    XCTAssertEqualObjects([page.rows[1] valueForKeyPath:@"title.stringValue"], LWSettingsText(@"Order of the books"));
+    XCTAssertEqual([self chosenOf:@"Order of the books"], 0);
+    for (NSArray *choice in @[@[@"Color", @(LWShelfOrderKindColor)], @[@"Your own", @(LWShelfOrderKindOwn)], @[@"Alphabet", @(LWShelfOrderKindAlphabet)]]) {
+        [self press:choice[0] of:@"Order of the books"];
+        XCTAssertEqual(sorting.kind, [choice[1] integerValue]);
+        XCTAssertEqual([[LWShelfSorting alloc] initWithDefaults:self.defaults].kind, [choice[1] integerValue], @"It is kept");
+    }
+
+    [sorting arrangeLeft:@[@"a"] right:@[@"b"] moved:@"a"];
+    [sorting commit];
+    XCTAssertEqual([self chosenOf:@"Order of the books"], 2);
+}
+
+/// Six books, in the same colors in both appearances. In the own order one of them is lifted.
+- (void)testThePicturesOfTheOrderShowTheBooks {
+    self.settings.sorting = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
+    self.view = [self.settings makeView];
+    self.view.frame = NSMakeRect(0, 0, 804, 800);
+    let pictures = [self picturesOf:@"Order of the books"];
+    XCTAssertEqual(pictures.count, 3);
+    for (NSNumber *isDark in @[@NO, @YES]) {
+        CGFloat last = -1;
+        for (NSUInteger book = 0; book < 6; book++) {
+            let hue = [self colorOf:pictures[1] at:NSMakePoint((14.5 + 8 * book) / 70, 0.5) dark:isDark.boolValue].hueComponent;
+            XCTAssertGreaterThan(hue >= 0.99 ? 0 : hue, last, @"By color");
+            last = hue >= 0.99 ? 0 : hue;
+        }
+        let above = NSMakePoint((14.5 + 8 * 3) / 70, 7.0 / 42);
+        XCTAssertGreaterThan([self colorOf:pictures[2] at:above dark:isDark.boolValue].saturationComponent, 0.3);
+        XCTAssertLessThan([self colorOf:pictures[0] at:above dark:isDark.boolValue].saturationComponent, 0.3);
     }
 }
 

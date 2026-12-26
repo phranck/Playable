@@ -3,7 +3,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
-/// The player as a device: one front plate with its cover, two pixel displays, its keys and the push button that takes it out of the shelf.
+/// The player as a device: one front plate with its cover, two pixel displays, and its keys, one of which takes it out of the shelf.
 ///
 /// The view only gives the plate room to move in. Clicks beside the plate go to what lies behind.
 #import "LWModule.h"
@@ -86,8 +86,8 @@ typedef NS_ENUM(NSInteger, LWDevicePart) { LWDevicePartCover, LWDevicePartPlay, 
 @property (nonatomic, readonly) NSArray<LWControl *> *controls;
 /// The play key, for a picture of it pressed.
 @property (nonatomic, readonly) LWKey *playKey;
-/// The button that separates the player from the shelf.
-@property (nonatomic, readonly) LWPushButton *shelfButton;
+/// The key that separates the player from the shelf.
+@property (nonatomic, readonly) LWKey *shelfButton;
 @end
 
 NS_ASSUME_NONNULL_END

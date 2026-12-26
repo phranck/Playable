@@ -55,6 +55,7 @@ static NSString *const kWindowName = @"Shelf";
     _window = window;
     _source = source;
     _settings = settings;
+    settings.sorting = [[LWShelfSorting alloc] initWithDefaults:defaults];
     _player = player;
     _sound = sound;
     _defaults = defaults;
@@ -122,7 +123,9 @@ static NSString *const kWindowName = @"Shelf";
 /// Puts a new shelf into the window, open where the last one was, and new commands into the menu bar.
 - (void)build {
     let last = self.shelf;
+    [last returnCarriedBook];
     let shelf = [[LWShelfView alloc] initWithSource:self.source];
+    shelf.sorting = self.settings.sorting;
     shelf.frame = self.window.contentView.bounds;
     let pages = [LWShelfPages fillShelf:shelf source:self.source defaults:self.defaults after:self.pages];
     let settings = self.settings;

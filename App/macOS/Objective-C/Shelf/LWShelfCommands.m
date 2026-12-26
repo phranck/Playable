@@ -59,6 +59,7 @@
 
     // Held down, only walking along the shelf and through an episode goes on.
     let walks = shortcut.command == LWShortcutCommandFocusPrevious || shortcut.command == LWShortcutCommandFocusNext
+        || shortcut.command == LWShortcutCommandMoveBookLeft || shortcut.command == LWShortcutCommandMoveBookRight
         || shortcut.command == LWShortcutCommandSkipBack || shortcut.command == LWShortcutCommandSkipAhead;
     if (!event.isARepeat || walks) [self carryOut:shortcut];
     return YES;
@@ -127,6 +128,8 @@
         case LWShortcutCommandNextSpine: return [self spineBeside:shelf.openSpineIndex step:1] != nil;
         case LWShortcutCommandFocusPrevious:
         case LWShortcutCommandFocusNext: return shelf.spines.count > 0;
+        case LWShortcutCommandMoveBookLeft: return [shelf canMoveBook:shelf.focusedBook by:-1];
+        case LWShortcutCommandMoveBookRight: return [shelf canMoveBook:shelf.focusedBook by:1];
         case LWShortcutCommandPreviousSection:
         case LWShortcutCommandNextSection: return sections != nil;
         case LWShortcutCommandTogglePlayer:
@@ -158,6 +161,8 @@
         case LWShortcutCommandNextSpine: [[self spineBeside:shelf.openSpineIndex step:1] accessibilityPerformPress]; break;
         case LWShortcutCommandFocusPrevious: [self.window makeFirstResponder:[self spineBeside:self.focusStart step:-1] ?: shelf.spines.firstObject]; break;
         case LWShortcutCommandFocusNext: [self.window makeFirstResponder:[self spineBeside:self.focusStart step:1] ?: shelf.spines.lastObject]; break;
+        case LWShortcutCommandMoveBookLeft: [shelf moveBook:shelf.focusedBook by:-1]; break;
+        case LWShortcutCommandMoveBookRight: [shelf moveBook:shelf.focusedBook by:1]; break;
         case LWShortcutCommandPreviousSection: if (sections.openIndex > 0) [sections openSectionAtIndex:sections.openIndex - 1]; break;
         case LWShortcutCommandNextSection: if (sections.openIndex + 1 < sections.spines.count) [sections openSectionAtIndex:sections.openIndex + 1]; break;
         case LWShortcutCommandTogglePlayer: [self.player togglePlayerSize:nil]; break;
@@ -202,12 +207,14 @@
     self.items = items;
     let left = [self itemForCommand:LWShortcutCommandPreviousSpine number:0 title:NSLocalizedString(@"One Spine to the Left", @"Main Menu Item Title")];
     let right = [self itemForCommand:LWShortcutCommandNextSpine number:0 title:NSLocalizedString(@"One Spine to the Right", @"Main Menu Item Title")];
+    let moveLeft = [self itemForCommand:LWShortcutCommandMoveBookLeft number:0 title:NSLocalizedString(@"Move Book to the Left", @"Main Menu Item Title and VoiceOver")];
+    let moveRight = [self itemForCommand:LWShortcutCommandMoveBookRight number:0 title:NSLocalizedString(@"Move Book to the Right", @"Main Menu Item Title and VoiceOver")];
 
     // Each kind gets its own group.
     LWShortcut *last = nil;
-    for (NSMenuItem *item in [items arrayByAddingObjectsFromArray:@[left, right]]) {
+    for (NSMenuItem *item in [items arrayByAddingObjectsFromArray:@[left, right, moveLeft, moveRight]]) {
         LWShortcut *shortcut = item.representedObject;
-        let isNewGroup = last && shortcut.command != last.command && shortcut.command != LWShortcutCommandNextSpine;
+        let isNewGroup = last && shortcut.command != last.command && shortcut.command != LWShortcutCommandNextSpine && shortcut.command != LWShortcutCommandMoveBookRight;
         if (isNewGroup) [menu addItem:NSMenuItem.separatorItem];
         [menu addItem:item];
         last = shortcut;

@@ -11,6 +11,8 @@
 
 /// The thickness of the blue frame around what the keyboard would press, in points.
 static const CGFloat kFocusFrame = 3;
+/// How long a button is held until that means more than a click, in seconds.
+static const NSTimeInterval kHoldTime = 0.3;
 
 @interface LWShelfHotspot ()
 @property (nonatomic, getter=isOver) BOOL over;
@@ -121,12 +123,23 @@ static const CGFloat kFocusFrame = 3;
 
 - (void)mouseExited:(NSEvent *)event { [self pointerIsOver:NO down:self.isDown]; }
 
-- (void)mouseDown:(NSEvent *)event { [self pointerIsOver:YES down:YES]; }
+- (void)mouseDown:(NSEvent *)event {
+    [self pointerIsOver:YES down:YES];
+    if (self.hold) [self performSelector:@selector(wasHeld:) withObject:event afterDelay:kHoldTime inModes:@[NSRunLoopCommonModes]];
+}
+
+- (void)wasHeld:(NSEvent *)press { if (self.isDown && self.isOver && self.hold) self.hold(press); }
+- (void)forgetHold { [NSObject cancelPreviousPerformRequestsWithTarget:self]; }
+
 - (void)mouseDragged:(NSEvent *)event { if (self.isDown) [self pointerIsOver:[self holds:event] down:YES]; }
 
-- (void)pressBecameWindowDrag { if (self.isDown) [self pointerIsOver:self.isOver down:NO]; }
+- (void)pressWasTaken {
+    [self forgetHold];
+    if (self.isDown) [self pointerIsOver:self.isOver down:NO];
+}
 
 - (void)mouseUp:(NSEvent *)event {
+    [self forgetHold];
     let isClick = self.isDown && [self holds:event];
     [self pointerIsOver:[self holds:event] down:NO];
     if (isClick && self.action) self.action();

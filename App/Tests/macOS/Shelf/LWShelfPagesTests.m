@@ -51,7 +51,11 @@
     example.obeys = YES;
     self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
     self.stage.shelf.prefersNoMotion = YES;
-    if (page != LWShelfPageNone) [self.stage.shelf togglePage:page];
+    if (page != LWShelfPageNone) {
+        [self.stage.shelf togglePage:page];
+        // A page appears once every picture is painted.
+        XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.sheet != nil; }]);
+    }
     [self.stage wait:0.5];
 }
 
@@ -1004,6 +1008,7 @@
 
     let spine = [self.stage spineOf:self.stage.shelf.state.books.firstObject.identifier];
     XCTAssertTrue(spine.isSuggestion);
+    XCTAssertEqual(spine.spine.accessibilityCustomActions.count, 0U, @"A suggestion has no place of its own");
     XCTAssertFalse(spine.listen.isHidden);
     [spine.listen accessibilityPerformPress];
     [self.stage wait:0.4];

@@ -146,10 +146,29 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 
 - (void)hear { [self hear:NSUUID.UUID.UUIDString]; }
 
+/// A book over the player holds the play key down, which stays so where something plays.
+- (void)testABookOverThePlayerSinksThePlayKey {
+    [self open];
+    [self hear:@"Freak Show"];
+    let key = self.host.device.playKey;
+    let shade = ^{ return ((CALayer *)[key valueForKey:@"shade"]).opacity; };
+    self.stage.shelf.willPlay(YES);
+    self.stage.shelf.willPlay(NO);
+    XCTAssertEqual(shade(), 1, @"It plays");
+    [self.transport pause];
+    XCTAssertEqual(shade(), 0);
+    self.stage.shelf.willPlay(YES);
+    XCTAssertEqual(shade(), 1);
+    XCTAssertFalse(key.latched);
+    self.stage.shelf.willPlay(NO);
+    XCTAssertEqual(shade(), 0);
+}
+
 /// Plays a broadcast. The same one again would pause.
 - (void)hear:(NSString *)name {
     let podcast = LWQuietPodcast(name);
     LWQuietChat(podcast, self.chat);
+    podcast.listenerCount = 214;
     [self.transport setupPlayerWithChannel:podcast];
     [self.transport.lastStream arrive];
     self.now += 2490;
@@ -757,7 +776,7 @@ static double usedInstructions(void) {
 }
 
 - (void)color:(LWPhosphor)color {
-    let name = color == LWPhosphorAmber ? @"Amber" : NSLocalizedString(@"Blue", @"");
+    let name = color == LWPhosphorAmber ? @"Amber" : color == LWPhosphorWhite ? NSLocalizedString(@"White", @"") : NSLocalizedString(@"Blue", @"");
     for (LWControl *control in self.host.device.controls) if ([control.accessibilityLabel isEqual:name]) [control accessibilityPerformPress];
 }
 
@@ -804,6 +823,8 @@ static double usedInstructions(void) {
                 [self color:LWPhosphorAmber];
                 keep(@"episode-middle-amber");
                 self.defaults.spectrumStyle = LWSpectrumStyleFromTheFloor;
+                [self color:LWPhosphorWhite];
+                keep(@"episode-white");
                 [self color:LWPhosphorBlue];
             }
             [self.host togglePlayerSpeakers:nil];

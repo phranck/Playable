@@ -123,6 +123,19 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)returnWithGrowth:(CGFloat)growth;
 
+/**
+ Hands over everything that is seen of the book, for carrying it. Its place stays, empty and without a shadow.
+
+ @return The layer, as large as the spine, for the layer it is carried in.
+ */
+- (CALayer *)handOver;
+
+/// Shows the book in its place again after it was carried.
+- (void)takeBack;
+
+/// Whether the book is in somebody's hand.
+@property (nonatomic, readonly, getter=isCarried) BOOL carried;
+
 /// The loudness of the sound for the bars, used only for the podcast that is listened to.
 - (void)showLevels:(NSArray<NSNumber *> *)bands;
 

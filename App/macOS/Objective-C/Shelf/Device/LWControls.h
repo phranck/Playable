@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The colors of the panel, 0xRRGGBB.
-static const uint32_t LWWhiteLight = 0xF1F4FF, LWAccentShade = 0xC23928, LWYellowShade = 0xEFB051;
+static const uint32_t LWWhiteLight = 0xF1F4FF, LWRedLight = 0xFF3B2B, LWAmberLight = 0xFFB03A, LWBlueLight = 0x6FD0FF, LWYellowShade = 0xEFB051;
 /// The light of a yellow and of a green LED. The yellow stays clear of the orange of the play key.
 static const uint32_t LWYellowLight = 0xEFDD58, LWGreenLight = 0x7FD164;
 
@@ -22,7 +22,7 @@ static const CGFloat LWCaptionBase = LWScaled(12);
 /// Puts a caption's middle and baseline to a place.
 void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline);
 
-/// The radius of every lamp, and how far its middle lies above the slot or the round button it belongs to.
+/// The radius of every lamp, and how far its middle lies above the slot it belongs to.
 static const CGFloat LWLampRadius = LWScaled(4), LWLampRise = LWScaled(12);
 
 /// A light in a panel.
@@ -31,6 +31,8 @@ static const CGFloat LWLampRadius = LWScaled(4), LWLampRise = LWScaled(12);
 @property (nonatomic, getter=isLit) BOOL lit;
 /// Whether the lamp blinks while it is lit. With reduced motion it stays lit instead.
 @property (nonatomic) BOOL blinks;
+/// Whether it blinks calmly, with a light that comes and goes softly once in three seconds.
+@property (nonatomic) BOOL calm;
 /// The color of its light, 0xRRGGBB.
 @property (nonatomic) uint32_t color;
 /// Whether the light is nearly white in its middle, so that a lamp beside a key of its own color is clearly lit.
@@ -83,6 +85,8 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 @interface LWKey : LWControl
 /// Whether the key stays down on its own, as the chosen key of a bank does.
 @property (nonatomic, getter=isLatched) BOOL latched;
+/// Whether the key is down without a finger on it, to show what would press it. It lights no lamp and does not act.
+@property (nonatomic, getter=isSunk) BOOL sunk;
 /// Whether the key acts as soon as it goes down, as a station key does that releases its neighbor.
 @property (nonatomic) BOOL actsAtOnce;
 /// What pressing it does.
@@ -99,7 +103,7 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 + (instancetype)keyAt:(CGRect)area finish:(LWKeyFinish)finish name:(NSString *)name;
 @end
 
-/// How wide the dark slot shows around a key and the round button.
+/// How wide the dark slot shows around a key.
 static const CGFloat LWSlotWall = 2;
 /// The slot a part lies in, drawn `LWSlotWall` larger than the part on every side. `corner` is that of the part.
 void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);
@@ -107,16 +111,5 @@ void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);
 static const CGFloat LWBankStep = 2 * LWScaled(23) + LWSlotWall;
 /// The slot for a number of keys side by side. Its layer begins `LWSlotWall` before the first key, where the metal ends.
 CALayer *LWKeyBank(NSInteger count);
-
-/// The size of the area in which the round button takes the pointer.
-static const CGFloat LWPushSize = 2 * LWScaled(26);
-
-/// The round push button of the panel. It lies in the same slot as a key.
-@interface LWPushButton : LWControl
-/// What pressing it does.
-@property (nonatomic, copy, nullable) void (^action)(void);
-/// A button whose area begins at a point of the device. VoiceOver reads its name.
-+ (instancetype)buttonAt:(CGPoint)origin name:(NSString *)name;
-@end
 
 NS_ASSUME_NONNULL_END

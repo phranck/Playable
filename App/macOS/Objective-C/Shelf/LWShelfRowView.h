@@ -7,6 +7,7 @@
 
 #import <AppKit/AppKit.h>
 #import "LWBookSpineView.h"
+#import "LWShelfRow.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -26,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 
  @param spines     The spines from left to right. A new one is added, and one that is missing fades where it stands.
  @param upright    The IDs of the books that must not lean.
+ @param sides      The group of every book, each an `LWShelfSide`, where somebody arranged them. With `nil` the row divides
+                   them itself.
  @param room       The area between the rails, in points of the shelf.
  @param books      Where the books stand in it, in points of the shelf.
  @param shown      The ID of a book that has to be seen completely, or `nil`. It is scrolled into view once, not again
@@ -34,6 +37,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)arrangeSpines:(NSArray<LWBookSpineView *> *)spines
               upright:(NSSet<NSString *> *)upright
+                sides:(nullable NSDictionary<NSString *, NSNumber *> *)sides
                  room:(CGRect)room
                 books:(CGRect)books
               showing:(nullable NSString *)shown
@@ -75,6 +79,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Where a spine that stands upright is seen right now: its left edge in points of the shelf.
 - (CGFloat)seenLeftOfSpine:(LWBookSpineView *)spine;
+
+/// The places as they were arranged last, or `nil` before that.
+@property (nonatomic, readonly, nullable) LWShelfRow *row;
+
+/// Scrolls a little way, as far as the row goes, for a book that is carried to its edge.
+- (void)scrollBy:(CGFloat)way;
+
+/// Remembers how the row divides the books, until the end of a carry that may turn out to change nothing.
+@property (nonatomic) BOOL remembersSides;
 
 /// The area between the rails, in points of the shelf.
 @property (nonatomic, readonly) CGRect room;

@@ -31,6 +31,8 @@ static const NSTimeInterval kOpeningTime = 0.42;
 @property (nonatomic, copy, nullable) NSArray<NSView *> *pressedViews;
 /// Whether the press became a drag. Until the next one nobody hears of its movements.
 @property (nonatomic) BOOL isDragged;
+/// Who carries a book with the press.
+@property (nonatomic, copy, nullable) void (^taker)(NSEvent *_Nullable event);
 @end
 
 void LWPostAnnouncement(NSString *text, NSWindow *window) {
@@ -78,6 +80,7 @@ void LWShelfNoteAction(NSView *view) {
     }
     [center addObserver:self selector:@selector(endHolding) name:NSWindowDidResignKeyNotification object:self];
     [center addObserver:self selector:@selector(endHolding) name:NSApplicationDidResignActiveNotification object:nil];
+    [center addObserver:self selector:@selector(losePress) name:NSWindowWillCloseNotification object:self];
     [self placeButtons];
 
     return self;
@@ -106,7 +109,12 @@ void LWShelfNoteAction(NSView *view) {
 
 - (void)endFade { self.alphaValue = 1; }
 
-- (void)endHolding { if (self.modifiersDidChange) self.modifiersDidChange(nil); }
+/// Without the focus the end of a key or a press may never arrive.
+- (void)endHolding {
+    if (self.modifiersDidChange) self.modifiersDidChange(nil);
+    [self losePress];
+    [self givePressTo:nil];
+}
 
 /// The system puts its buttons back whenever it arranges the title bar, so this runs after each of those moments.
 - (void)placeButtons {
@@ -153,6 +161,7 @@ void LWShelfNoteAction(NSView *view) {
     // A field would only look for the next view that the system knows, and stay.
     if (self.isWriting && [self tabulates:event]) return;
     if (event.type == NSEventTypeLeftMouseDown) [self notePress:event];
+    if (self.taker && [self givesTaker:event]) return;
     if (event.type == NSEventTypeLeftMouseDragged && [self takesDrag:event]) return;
     if (event.type == NSEventTypeLeftMouseUp) [self forgetPress];
     [super sendEvent:event];
@@ -168,6 +177,7 @@ void LWShelfNoteAction(NSView *view) {
 }
 
 - (void)notePress:(NSEvent *)event {
+    [self losePress];
     let hit = [self.contentView.superview hitTest:event.locationInWindow];
     let views = [self viewsAround:hit];
     var isKept = views.count == 0;
@@ -182,6 +192,29 @@ void LWShelfNoteAction(NSView *view) {
     self.pressedViews = nil;
 }
 
+- (void)givePressTo:(void (^)(NSEvent *))taker {
+    for (NSView *view in self.pressedViews) [view pressWasTaken];
+    [self forgetPress];
+    self.taker = taker;
+}
+
+/// Tells whoever carries a book about the press, and whether nobody else may hear of it.
+- (BOOL)givesTaker:(NSEvent *)event {
+    let isEnd = event.type == NSEventTypeLeftMouseUp;
+    if (!isEnd && event.type != NSEventTypeLeftMouseDragged) return NO;
+
+    let taker = self.taker;
+    if (isEnd) self.taker = nil;
+    taker(event);
+    return !isEnd;
+}
+
+- (void)losePress {
+    let taker = self.taker;
+    self.taker = nil;
+    if (taker) taker(nil);
+}
+
 /// Whether a movement belongs to the window. The first one beyond the tolerance hands the window to the system.
 - (BOOL)takesDrag:(NSEvent *)event {
     if (self.isDragged) return YES;
@@ -191,7 +224,7 @@ void LWShelfNoteAction(NSView *view) {
     if (!press || hypot(now.x - start.x, now.y - start.y) <= kClickTolerance) return NO;
 
     self.isDragged = YES;
-    for (NSView *view in self.pressedViews) [view pressBecameWindowDrag];
+    for (NSView *view in self.pressedViews) [view pressWasTaken];
     // The system may keep the end of the press for itself.
     [self forgetPress];
     if (!(self.styleMask & NSWindowStyleMaskFullScreen)) [self performWindowDragWithEvent:press];

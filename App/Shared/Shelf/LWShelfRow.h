@@ -20,7 +20,7 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
  The places of all books at rest, without any view.
 
  A book is found by the ID of its podcast, but its width and its lean follow from the ID its look is computed from. Up to three books stand at the left. More of them stand in two
- groups with all free room between them, and the innermost book of each group leans against its neighbor. Books that
+ groups, unless somebody arranged them otherwise, with all free room between them, and the innermost book of each group leans against its neighbor. Books that
  need more room than there is stand close together and overflow at the right.
 
  The order comes from outside, and the groups are handed over from one row to the next, so any order and any division
@@ -37,6 +37,17 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
 + (CGFloat)widthOfBook:(NSString *)bookID;
 
 /**
+ Computes all places of an order that leaves the groups to the row.
+
+ It is the same as with `exactly` `NO`.
+ */
+- (instancetype)initWithBooks:(NSArray<NSString *> *)books
+                      bookIDs:(NSArray<NSString *> *)bookIDs
+                      upright:(NSSet<NSString *> *)upright
+                        sides:(NSDictionary<NSString *, NSNumber *> *)sides
+                         size:(CGSize)size;
+
+/**
  Computes all places.
 
  @param books   The permanent IDs of the podcasts from left to right, each once.
@@ -45,6 +56,8 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
                 stay as if they leaned.
  @param sides   The groups of an earlier row, each an `LWShelfSide`. Books keep theirs as long as the right group
                 holds between a fifth and a half of all books.
+ @param isExact Whether `sides` divides the books as somebody arranged them, however many stand in each group. It has
+                to know every book then, those at the left first.
  @param size    The room between the rails and the height of the books.
  @return The row.
  */
@@ -52,6 +65,7 @@ typedef NS_ENUM(NSInteger, LWShelfSide) {
                       bookIDs:(NSArray<NSString *> *)bookIDs
                       upright:(NSSet<NSString *> *)upright
                         sides:(NSDictionary<NSString *, NSNumber *> *)sides
+                      exactly:(BOOL)isExact
                          size:(CGSize)size NS_DESIGNATED_INITIALIZER;
 
 /// Not available, because there is no place without room.

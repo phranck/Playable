@@ -21,6 +21,7 @@
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfSettings.h"
+#import "LWShelfSorting.h"
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
 #import "LWShelfWords.h"
@@ -100,6 +101,41 @@
         [self wait:0.01];
     }
     return YES;
+}
+
+/// The order lies in the defaults of the app, and a shelf in another language has it as well.
+- (void)testTheShelfStandsInTheOrderThatWasKept {
+    let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
+    let books = [NSMutableArray<NSString *> arrayWithArray:[self.state.books valueForKey:@"identifier"]];
+    let wanted = books.reverseObjectEnumerator.allObjects;
+    let sorting = self.shelf.sorting;
+    [sorting arrangeLeft:[wanted subarrayWithRange:NSMakeRange(0, 3)] right:[wanted subarrayWithRange:NSMakeRange(3, wanted.count - 3)] moved:wanted[0]];
+    [sorting commit];
+    [self speak:@"de"];
+    XCTAssertEqualObjects([self.state.books valueForKey:@"identifier"], wanted);
+    XCTAssertEqualObjects([[LWShelfSorting alloc] initWithDefaults:defaults].ownOrder, sorting.ownOrder);
+}
+
+/// The shelf in another language takes the place of one whose book is in the hand.
+- (void)testAShelfThatGoesPutsItsBookBack {
+    [self show];
+    let last = self.shelf;
+    let order = [self.state.books valueForKey:@"identifier"];
+    let window = self.interface.window;
+    let spine = ((NSDictionary<NSString *, LWBookSpineView *> *)[last valueForKey:@"books"])[order[2]];
+    NSPoint point = [spine convertPoint:NSMakePoint(NSMidX(spine.bounds), NSMidY(spine.bounds)) toView:nil];
+    NSEvent *(^event)(NSEventType, CGFloat) = ^(NSEventType type, CGFloat way) {
+        return [NSEvent mouseEventWithType:type location:NSMakePoint(point.x + way, point.y) modifierFlags:0 timestamp:0 windowNumber:window.windowNumber
+                                   context:nil eventNumber:0 clickCount:1 pressure:1];
+    };
+    [window sendEvent:event(NSEventTypeLeftMouseDown, 0)];
+    XCTAssertTrue([self waitFor:^{ return (BOOL)([last valueForKey:@"carried"] != nil); }]);
+    [window sendEvent:event(NSEventTypeLeftMouseDragged, 150)];
+    XCTAssertNotEqualObjects([self.state.books valueForKey:@"identifier"], order);
+    [self speak:@"de"];
+    XCTAssertNotEqual(self.shelf, last);
+    XCTAssertNil([last valueForKey:@"carried"]);
+    XCTAssertEqualObjects([self.state.books valueForKey:@"identifier"], order);
 }
 
 - (void)show {
@@ -463,6 +499,20 @@
     XCTAssertNotEqualObjects(LWAboutTexts.story.firstObject.string, story);
     XCTAssertNotEqualObjects(LWAboutTexts.projects.firstObject.detail, project);
     XCTAssertNotEqualObjects(LWAboutTexts.thanks.lastObject.detail, typeface);
+}
+
+- (void)testTheRowOfTheOrderSortsTheOpenShelf {
+    [self speak:@"en"];
+    [self show];
+    [self.interface openSettings:nil];
+    [self wait:0.3];
+    let alphabet = [self.shelf.state.books valueForKey:@"identifier"];
+    XCTAssertTrue([self press:@"Color" in:self.shelf]);
+    XCTAssertNotEqualObjects([self.shelf.state.books valueForKey:@"identifier"], alphabet);
+    [self speak:@"de"];
+    XCTAssertEqual(self.shelf.sorting.kind, LWShelfOrderKindColor);
+    XCTAssertTrue([self press:@"Alphabet" in:self.shelf]);
+    XCTAssertEqualObjects([self.shelf.state.books valueForKey:@"identifier"], alphabet);
 }
 
 - (void)testTheRowOfTheLanguageChangesTheOpenShelf {

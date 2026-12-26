@@ -374,7 +374,7 @@ static const NSUInteger kWearRange = 388;
 /// The button can be used whilst it is seen on a spine that stands in the shelf.
 - (void)showHotspots {
     _spine.hidden = self.isLeaving;
-    _listen.hidden = self.isLeaving || self.isOut || _button.opacity == 0;
+    _listen.hidden = self.isLeaving || self.isOut || self.isCarried || _button.opacity == 0;
 }
 
 - (void)setLeaving:(BOOL)leaving {
@@ -433,7 +433,7 @@ static const NSUInteger kWearRange = 388;
 
 /// Gives the spine the height and the shadows on its neighbors that belong to the pointer and to a broadcast.
 - (void)growUnderPointer {
-    let isOver = (_spine.isOver || _listen.isOver) && !self.isOut;
+    let isOver = (_spine.isOver || _listen.isOver) && !self.isOut && !self.isCarried;
     let growth = isOver && !self.prefersNoMotion ? (CGFloat)BOOK_HOVER_SCALE : self.restingGrowth;
     let isBefore = isOver || self.isForward;
     let isSame = [[_body valueForKeyPath:@"transform.scale.y"] doubleValue] == growth && (_shadow.opacity > 0) == isBefore && (_shadowBefore.opacity > 0) == self.isForward;
@@ -477,7 +477,30 @@ static const NSUInteger kWearRange = 388;
     _spine.accessibilityExpanded = out;
     [self showHotspots];
     LWShelfAtOnce(^{ self->_body.hidden = out; });
-    if (self.shade) LWShelfFade(self.shade, !out, self.prefersNoMotion ? 0 : kShadeFade, 0);
+    [self showShade:!out];
+}
+
+- (void)showShade:(BOOL)isShown {
+    if (self.shade) LWShelfFade(self.shade, isShown, self.prefersNoMotion ? 0 : kShadeFade, 0);
+}
+
+- (CALayer *)handOver {
+    _carried = YES;
+    [self showHotspots];
+    [self growUnderPointer];
+    [self showShade:NO];
+    return _body;
+}
+
+- (void)takeBack {
+    if (!self.isCarried) return;
+
+    _carried = NO;
+    LWShelfAtOnce(^{ [self.layer insertSublayer:self->_body atIndex:0]; });
+    [self showHotspots];
+    [self showShade:YES];
+    [_spine refreshPointer];
+    [_listen refreshPointer];
 }
 
 - (void)returnWithGrowth:(CGFloat)growth {
