@@ -63,6 +63,18 @@ static CTLineRef LWCreateLine(NSString *text, NSFont *font) {
     return CTLineCreateWithAttributedString((CFAttributedStringRef)[[NSAttributedString alloc] initWithString:text attributes:style]);
 }
 
+/// How many UTF-16 units of a text fit into a width together with an ellipsis. The text is laid out once.
+static NSUInteger LWUnitsBeforeEllipsis(NSString *text, NSFont *font, CGFloat width) {
+    CTLineRef ellipsis = LWCreateLine(@"…", font);
+    width -= CTLineGetTypographicBounds(ellipsis, NULL, NULL, NULL);
+    CFRelease(ellipsis);
+    if (width <= 0) return 0;
+    CTTypesetterRef setter = CTTypesetterCreateWithAttributedString((CFAttributedStringRef)[[NSAttributedString alloc] initWithString:text attributes:@{NSFontAttributeName: font}]);
+    CFIndex units = CTTypesetterSuggestClusterBreak(setter, 0, width);
+    CFRelease(setter);
+    return (NSUInteger)units;
+}
+
 static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, NULL, NULL, NULL); }
 
 /// A stretch of a text in the small face: characters with a pattern, or a stretch of another script. The latter stays in one piece,
@@ -74,6 +86,8 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
 @property (nonatomic) NSInteger columns;
 /// How much of each dot of its line is covered, for another script.
 @property (nonatomic) NSData *coverage;
+/// The font of another script, in the size that fits its line.
+@property (nonatomic) NSFont *font;
 @end
 
 @implementation LWStretch
@@ -97,12 +111,14 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
 
 /// Letters stand on the line of the patterns. Taller ones go down as far as they fit, and those that never fit become smaller.
 - (void)rasterize {
-    CTLineRef line = LWCreateLine(self.text, [NSFont systemFontOfSize:LWScriptSize weight:NSFontWeightMedium]);
+    self.font = [NSFont systemFontOfSize:LWScriptSize weight:NSFontWeightMedium];
+    CTLineRef line = LWCreateLine(self.text, self.font);
     CGRect ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
     CGFloat scale = CGRectIsEmpty(ink) ? 1 : MIN(1, (LWLineRows + LWScriptExcess) / ink.size.height);
     if (scale < 1) {
         CFRelease(line);
-        line = LWCreateLine(self.text, [NSFont systemFontOfSize:LWScriptSize * scale weight:NSFontWeightMedium]);
+        self.font = [NSFont systemFontOfSize:LWScriptSize * scale weight:NSFontWeightMedium];
+        line = LWCreateLine(self.text, self.font);
         ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
     }
     CGFloat above = CGRectGetMaxY(ink) - LWScriptExcess, below = -CGRectGetMinY(ink) - LWScriptExcess;
@@ -115,6 +131,27 @@ static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, 
     });
     self.columns = columns + 1;
     CFRelease(line);
+}
+
+/// How many UTF-16 units of a text in the small face fit into a number of columns together with an ellipsis.
++ (NSUInteger)unitsOf:(NSString *)text beforeEllipsisWithin:(NSInteger)columns {
+    NSUInteger units = 0;
+    for (LWStretch *stretch in [self stretchesOf:text]) {
+        if (stretch.columns + LWCellColumns - 1 <= columns) {
+            columns -= stretch.columns;
+            units += stretch.text.length;
+            continue;
+        }
+        if (stretch.foreign) return units + LWUnitsBeforeEllipsis(stretch.text, stretch.font, columns);
+        NSInteger cells = (columns + 1) / LWCellColumns - 1;
+        for (NSUInteger unit = 0; cells > 0 && unit < stretch.text.length; cells--) {
+            NSUInteger length = [stretch.text rangeOfComposedCharacterSequenceAtIndex:unit].length;
+            unit += length;
+            units += length;
+        }
+        return units;
+    }
+    return units;
 }
 
 /// Blanks and punctuation between two letters of another script, or after the last one, belong to it.
@@ -363,6 +400,19 @@ enum { LWNameRows = 20, LWNameBase = 15 };
     LWDigitForm form = LWNumberForm;
     NSInteger colons = (NSInteger)[text componentsSeparatedByString:@":"].count - 1, digits = (NSInteger)text.length - colons;
     return MAX(digits * (form.width + form.gap) + colons * (form.stroke + form.gap) - form.gap, 0);
+}
+
+/// One measurement finds the place. Another round is only needed where the rest of the text turns out wider without its end.
++ (NSString *)cutText:(NSString *)text toColumns:(NSInteger)columns face:(LWFace)face {
+    if (face == LWFaceNumber) return text;
+
+    NSString *kept = text, *shown = text;
+    while (kept.length && [self columnsOfText:shown face:face] > columns) {
+        NSUInteger units = face == LWFaceName ? LWUnitsBeforeEllipsis(kept, LWNameFont(LWNameSize), columns) : [LWStretch unitsOf:kept beforeEllipsisWithin:columns];
+        kept = [kept substringToIndex:[kept rangeOfComposedCharacterSequenceAtIndex:MIN(units, kept.length - 1)].location];
+        shown = [kept stringByAppendingString:@"…"];
+    }
+    return shown;
 }
 
 + (NSInteger)rowsOfFace:(LWFace)face {

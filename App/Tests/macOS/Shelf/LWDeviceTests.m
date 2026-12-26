@@ -394,6 +394,24 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertGreaterThan(LWFading(self.device.layer), 0U);
 }
 
+- (void)testALongTitleIsCutInNoTime {
+    for (NSString *part in @[@"A long title ", @"Длинное имя ", @"長い番組の名前", @"بودكاست عربي "]) for (NSNumber *face in @[@(LWFaceSmall), @(LWFaceName)]) {
+        let title = [@"" stringByPaddingToLength:250 withString:part startingAtIndex:0];
+        // The best of three, so that a busy Mac does not fail it. Measuring anew for each character took up to 0.12 s.
+        CFTimeInterval best = HUGE_VAL;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            let line = [LWLine lineAtColumn:0 row:0 length:220 face:face.integerValue down:NO];
+            let start = CACurrentMediaTime();
+            [line show:title tone:LWToneNormal phosphor:LWPhosphorBlue alignment:LWTextLeft still:YES];
+            best = MIN(best, CACurrentMediaTime() - start);
+            let width = line.sublayers.lastObject.bounds.size.width;
+            XCTAssertLessThanOrEqual(width, 220, @"%@", part);
+            XCTAssertGreaterThan(width, 190, @"%@ uses its room", part);
+        }
+        XCTAssertLessThan(best, 0.025, @"%@ in face %@", part, face);
+    }
+}
+
 - (void)testTheOtherSizeRestsAfterTheChange {
     XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
     self.device.awake = YES;

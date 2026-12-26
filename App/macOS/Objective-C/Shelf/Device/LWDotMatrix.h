@@ -49,6 +49,8 @@ typedef NS_ENUM(NSInteger, LWFace) { LWFaceSmall, LWFaceName, LWFaceNumber };
 /// The columns a text takes at a size, without the empty column behind its last character.
 + (NSInteger)columnsOfText:(NSString *)text size:(NSInteger)size;
 + (NSInteger)columnsOfText:(NSString *)text face:(LWFace)face;
+/// A text that is too long for a number of columns, cut there and ended with an ellipsis. Numbers are never cut.
++ (NSString *)cutText:(NSString *)text toColumns:(NSInteger)columns face:(LWFace)face;
 /// The rows of a line in a face.
 + (NSInteger)rowsOfFace:(LWFace)face;
 @end

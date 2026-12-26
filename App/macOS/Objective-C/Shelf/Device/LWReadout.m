@@ -84,10 +84,8 @@ static const NSInteger LWGap = 30;
     _light = light;
     NSInteger columns = [LWDotPicture columnsOfText:text face:_face], height = [LWDotPicture rowsOfFace:_face];
     BOOL runs = columns > _length && !still;
-    while (columns > _length && still && text.length > 1) {
-        NSUInteger end = [text hasSuffix:@"…"] ? text.length - 1 : text.length;
-        if (end == 0) break;
-        text = [[text substringToIndex:[text rangeOfComposedCharacterSequenceAtIndex:end - 1].location] stringByAppendingString:@"…"];
+    if (columns > _length && still) {
+        text = [LWDotPicture cutText:text toColumns:_length face:_face];
         columns = [LWDotPicture columnsOfText:text face:_face];
     }
     NSInteger loop = columns + LWGap, width = runs ? loop + columns : MAX(columns, 1);
