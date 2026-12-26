@@ -7,7 +7,6 @@
 #import <QuartzCore/QuartzCore.h>
 #import <XCTest/XCTest.h>
 #import "LWChoiceControl.h"
-#import "LWLevelControl.h"
 #import "LWMarkedLabel.h"
 #import "LWPillButton.h"
 #import "LWShelfLettering.h"
@@ -319,82 +318,14 @@ static const NSInteger kScale = 2;
     }
 }
 
-// MARK: - Level
-
-- (LWLevelControl *)level {
-    let level = [[LWLevelControl alloc] initWithName:@"HEH"];
-    level.frame = NSMakeRect(20, 20, 400, LWLevelHeight);
-    [self.ground addSubview:level];
-    return level;
-}
-
-- (void)testTheWholeBarIsTheHandle {
-    let level = [self level];
-    let changes = [NSMutableArray<NSNumber *> new];
-    level.change = ^(double value) { [changes addObject:@(value)]; };
-    level.level = 0.9;
-    [level mouseDown:[self event:NSEventTypeLeftMouseDown atX:100 in:level]];
-    [level mouseDragged:[self event:NSEventTypeLeftMouseDragged atX:200 in:level]];
-    [level mouseDragged:[self event:NSEventTypeLeftMouseDragged atX:900 in:level]];
-    [level mouseDragged:[self event:NSEventTypeLeftMouseDragged atX:950 in:level]];
-    [level mouseDragged:[self event:NSEventTypeLeftMouseDragged atX:-9 in:level]];
-    [level mouseUp:[self event:NSEventTypeLeftMouseUp atX:-9 in:level]];
-    [level mouseDragged:[self event:NSEventTypeLeftMouseDragged atX:200 in:level]];
-    XCTAssertEqualObjects(changes, (@[@0.25, @0.5, @1, @0]));
-}
-
-- (void)testKeyboardAndVoiceOverMoveTheLevelInEvenSteps {
-    let level = [self level];
-    level.level = 0.52;
-    [self.window makeFirstResponder:level];
-    [self pressArrow:NSRightArrowFunctionKey];
-    XCTAssertEqualWithAccuracy(level.level, 0.55, 1e-9);
-    [self pressArrow:NSDownArrowFunctionKey];
-    XCTAssertEqualWithAccuracy(level.level, 0.5, 1e-9);
-    // Together with ⌘ the arrows belong to the shelf.
-    [level keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:0
-                                windowNumber:self.window.windowNumber context:nil characters:@"\uF703" charactersIgnoringModifiers:@"\uF703" isARepeat:NO keyCode:kVK_RightArrow]];
-    XCTAssertEqualWithAccuracy(level.level, 0.5, 1e-9);
-
-    XCTAssertTrue([level accessibilityPerformIncrement]);
-    XCTAssertEqualObjects(level.accessibilityValue, @55);
-    XCTAssertEqualObjects(level.accessibilityRole, NSAccessibilitySliderRole);
-    level.accessibilityValue = @20;
-    XCTAssertEqualWithAccuracy(level.level, 0.2, 1e-9);
-    level.enabled = NO;
-    XCTAssertFalse([level accessibilityPerformDecrement]);
-    [level mouseDown:[self event:NSEventTypeLeftMouseDown atX:100 in:level]];
-    XCTAssertEqualWithAccuracy(level.level, 0.2, 1e-9);
-}
-
-- (void)testALevelStaysInside {
-    let level = [self level];
-    level.level = 7;
-    XCTAssertEqual(level.level, 1);
-    level.level = -1;
-    XCTAssertEqual(level.level, 0);
-    level.level = NAN;
-    XCTAssertEqual(level.level, 0);
-}
-
-- (void)testTheLetteringOfALevelStandsInTheMiddle {
-    let map = [self pictureOf:[self level] dark:NO];
-    let ink = [self inkIn:map];
-    XCTAssertEqualWithAccuracy(CGRectGetMinX(ink), 18 * kScale, 1);
-    XCTAssertEqualWithAccuracy(map.pixelsWide - CGRectGetMaxX(ink), 18 * kScale, 1);
-    XCTAssertEqualWithAccuracy(CGRectGetMidY(ink), map.pixelsHigh / 2.0, 1);
-}
-
 // MARK: - Focus
 
 - (void)testTheTabulatorKeyShowsWhereItIs {
     let choice = [self choice];
     let control = [[LWSwitchControl alloc] initWithName:@"Open at login"];
     control.frameOrigin = NSMakePoint(0, 60);
-    let level = [self level];
-    level.frameOrigin = NSMakePoint(0, 120);
     [self.ground addSubview:control];
-    NSArray<NSView *> *all = [choice.subviews arrayByAddingObjectsFromArray:@[control, level]];
+    NSArray<NSView *> *all = [choice.subviews arrayByAddingObjectsFromArray:@[control]];
     for (NSView *view in all) {
         [self.window makeFirstResponder:view];
         XCTAssertEqual(view.layer.borderWidth, 0);
@@ -404,7 +335,7 @@ static const NSInteger kScale = 2;
     for (NSView *view in all) {
         [self.window makeFirstResponder:view];
         XCTAssertEqual(view.layer.borderWidth, 3);
-        XCTAssertEqual(view.layer.cornerRadius, view == level ? 16 : NSHeight(view.frame) / 2);
+        XCTAssertEqual(view.layer.cornerRadius, NSHeight(view.frame) / 2);
         XCTAssertTrue(view.canBecomeKeyView);
     }
 }
@@ -583,16 +514,6 @@ static const NSInteger kScale = 2;
             let lit = [[LWPillButton alloc] initWithTitle:@"Zeiger" height:height.doubleValue];
             [lit pointerIsOver:YES down:NO];
             add(@[plain, main, color, sign, lit], height.doubleValue);
-        }
-        for (NSNumber *value in @[@0.07, @0.6]) {
-            let level = [[LWLevelControl alloc] initWithName:@"Lautstärke"];
-            level.frameSize = NSMakeSize(452, LWLevelHeight);
-            level.level = value.doubleValue;
-            if (value.doubleValue > 0.5) {
-                level.fillColor = [NSColor colorWithShelfValue:0x0a6b6e];
-                level.letteringColor = NSColor.whiteColor;
-            }
-            add(@[level], LWLevelHeight);
         }
         // Drawn from the layers, because switches consist of nothing else.
         self.window.frameOrigin = NSMakePoint(-9000, 0);

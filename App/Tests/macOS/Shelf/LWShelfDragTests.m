@@ -8,12 +8,11 @@
 #import <XCTest/XCTest.h>
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWInputField.h"
-#import "LWLevelControl.h"
 #import "LWLiveCard.h"
 #import "LWShelfLayout.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
@@ -73,9 +72,10 @@
 }
 
 /// Whether dragging already means something where a press lands.
-- (BOOL)isException:(NSView *)hit {
+- (BOOL)isException:(NSView *)hit at:(NSPoint)point {
     for (NSView *view = hit; view; view = view.superview) {
-        for (Class kind in @[NSScroller.class, NSTextView.class, LWInputField.class, LWLevelControl.class]) if ([view isKindOfClass:kind]) return YES;
+        if ([view isKindOfClass:LWDevice.class] && [(LWDevice *)view keepsDragOfPress:[self.stage event:NSEventTypeLeftMouseDown at:point]]) return YES;
+        for (Class kind in @[NSScroller.class, NSTextView.class, LWInputField.class]) if ([view isKindOfClass:kind]) return YES;
         if ([view isKindOfClass:NSTextField.class] && ((NSTextField *)view).isSelectable) return YES;
     }
     return NO;
@@ -89,7 +89,7 @@
         for (CGFloat x = 20; x < 1470; x += 45) {
             let point = NSMakePoint(x, y);
             let hit = [self viewAt:point];
-            if ([self isException:hit]) continue;
+            if ([self isException:hit at:point]) continue;
 
             let drags = self.stage.drags.count;
             [self.stage dragFrom:point];
@@ -286,15 +286,6 @@
     return self.stage.drags.count - before;
 }
 
-- (void)testALevelFollowsThePointer {
-    let level = [[LWLevelControl alloc] initWithName:@"Volume"];
-    [self putOnShelf:level];
-    XCTAssertEqual([self drags:level], 0U);
-    XCTAssertEqualWithAccuracy(level.level, 0.53, 0.001);
-    level.enabled = NO;
-    XCTAssertEqual([self drags:level], 1U, @"It has no use for the drag");
-}
-
 - (void)testTextCanBeSelected {
     let field = [[LWInputField alloc] initWithName:@"Name" kind:LWInputKindEmail];
     [self putOnShelf:field];
@@ -335,25 +326,25 @@
 
 // MARK: - The player
 
-- (void)testThePlayerAndItsSoundPageMoveTheWindow {
+- (void)testThePlayerAndItsSpeakersMoveTheWindow {
     let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
     let transport = LWQuietPlayer.new;
     let player = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     let sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:defaults];
-    let view = [[LWShelfPlayerView alloc] initWithShelf:self.stage.shelf player:player sound:sound defaults:defaults];
+    let host = [[LWPlayerHost alloc] initWithPlayer:player sound:sound defaults:defaults];
+    [host enterShelf:self.stage.shelf];
     [transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
     [transport.lastStream arrive];
     [self.stage wait:0.6];
 
-    let situation = ^{ return [NSString stringWithFormat:@"%ld %.0f", (long)player.state.page, NSWidth(view.frame)]; };
+    let situation = ^{ return [NSString stringWithFormat:@"%d %.0f", player.state.showsSpeakers, host.device.plate.size.width]; };
     for (NSUInteger form = 0; form < 3; form++) {
         let before = situation();
-        XCTAssertGreaterThan(NSWidth(view.frame), 100);
         [self dragFromEverywhereIn:[NSString stringWithFormat:@"Player %lu", form]];
         XCTAssertEqualObjects(situation(), before);
-        if (form == 0) [view togglePlayerSize:nil];
-        else if (form == 1) [view togglePlayerSoundPage:nil];
+        if (form == 0) [host togglePlayerSize:nil];
+        else if (form == 1) [host togglePlayerSpeakers:nil];
         [self.stage wait:0.6];
     }
     [player stop];

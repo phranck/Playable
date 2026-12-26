@@ -6,9 +6,13 @@
 #import <Accelerate/Accelerate.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AVFoundation/AVFoundation.h>
+#import <mach/mach_time.h>
 #import <stdatomic.h>
 
 #import "LWAudioStream_Private.h"
+#import "LWDelayLine.h"
+#import "LWDelayUnit.h"
+#import "LWSpeakerDelay.h"
 #import "Macros.h"
 #import "EXTScope.h"
 
@@ -16,9 +20,6 @@
 // rate this is a little over a second: enough that a hiccup on the way does not stop the sound at once,
 // and little enough that pressing play does not feel like waiting.
 static const NSUInteger kPacketsBeforePlaying = 48;
-
-// The most `AVAudioUnitDelay` can hold back, in seconds.
-static const NSTimeInterval kLongestDelay = 2.0;
 
 // A playlist is a handful of lines. Anything longer is not one, and reading it to the end would mean
 // pulling an endless stream into memory whilst looking for a line break that never comes.
@@ -74,8 +75,6 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioPlayerNode *playerNode;
-/// Stands between the node and the mixer, so the tap reads the samples before they are held back.
-@property (nonatomic, strong) AVAudioUnitDelay *delayUnit;
 /// Belongs to `playerNode`, so a late report of an earlier node counts nowhere.
 @property (nonatomic, strong) LWBufferCount *bufferCount;
 @property (nonatomic, strong) AVAudioFormat *streamFormat;
@@ -90,6 +89,8 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 @property (atomic, copy) void (^renderAudio)(AVAudioPCMBuffer *buffer);
 /// A nil snapshot prevents FFT work even while another output needs the tap.
 @property (atomic, copy) void (^renderSpectrum)(NSArray<NSNumber *> *bands);
+/// How long the device takes from the time of a sample to its sound, in seconds.
+@property (atomic) NSTimeInterval outputLatency;
 /// Parser callbacks cannot close the parser until AudioFileStreamParseBytes returns.
 @property (nonatomic, strong) NSError *decoderError;
 
@@ -110,6 +111,13 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 @end
 
 @implementation LWAudioStream {
+    /// Guards the four below. Unlike `tapLock` it is never held across the engine, so the thread of the tap may take it.
+    NSLock *_delayLock;
+    NSTimeInterval (^_speakerLatency)(void);
+    LWSpeakerDelay *_speakers;
+    LWDelayLine *_delayLine;
+    BOOL _waitsForSpeakers;
+
     // Which bins each bar reads, as kSpectrumBandCount + 1 edges. Worked out once the sample rate is
     // known, because every one of them depends on it.
     NSUInteger _bandEdges[kSpectrumBandCount + 1];
@@ -126,7 +134,6 @@ static const float kSpectrumCeilingInDecibels = -12.0;
 
 @synthesize volume = _volume;
 @synthesize localOutputSilenced = _localOutputSilenced;
-@synthesize localOutputDelay = _localOutputDelay;
 
 - (instancetype)initWithURL:(NSURL *)url {
     self = [super init];
@@ -136,6 +143,7 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     _volume = 1.0;
     _status = LWAudioStreamStatusIdle;
     _tapLock = NSLock.new;
+    _delayLock = NSLock.new;
     _bands = [NSMutableArray arrayWithCapacity:kSpectrumBandCount];
     for (NSUInteger index = 0; index < kSpectrumBandCount; index++) {
         [_bands addObject:@(0.0)];
@@ -222,18 +230,69 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     [self.tapLock unlock];
 }
 
-- (NSTimeInterval)localOutputDelay {
-    [self.tapLock lock];
-    let delay = _localOutputDelay;
-    [self.tapLock unlock];
+- (NSTimeInterval (^)(void))speakerLatency {
+    [_delayLock lock];
+    let latency = _speakerLatency;
+    [_delayLock unlock];
+    return latency;
+}
+
+/// What was measured stays while there are speakers, however often the route is set.
+- (void)setSpeakerLatency:(NSTimeInterval (^)(void))speakerLatency {
+    [_delayLock lock];
+    _speakerLatency = [speakerLatency copy];
+    if (!speakerLatency) _speakers = nil;
+    else if (!_speakers) _speakers = LWSpeakerDelay.new;
+    [self applyDelayLocked];
+    [_delayLock unlock];
+}
+
+- (NSTimeInterval)speakerDelay {
+    [_delayLock lock];
+    let delay = _speakers.seconds;
+    [_delayLock unlock];
     return delay;
 }
 
-- (void)setLocalOutputDelay:(NSTimeInterval)localOutputDelay {
-    [self.tapLock lock];
-    _localOutputDelay = MIN(MAX(localOutputDelay, 0), kLongestDelay);
+- (BOOL)waitsForSpeakers {
+    [_delayLock lock];
+    let waits = _waitsForSpeakers;
+    [_delayLock unlock];
+    return waits;
+}
+
+- (void)setWaitsForSpeakers:(BOOL)waitsForSpeakers {
+    [_delayLock lock];
+    _waitsForSpeakers = waitsForSpeakers;
     [self applyDelayLocked];
-    [self.tapLock unlock];
+    [_delayLock unlock];
+}
+
+- (LWDelayLine *)newDelayLine {
+#if TARGET_OS_OSX
+    let line = LWDelayLine.new;
+    [_delayLock lock];
+    _delayLine = line;
+    [self applyDelayLocked];
+    [_delayLock unlock];
+    return line;
+#else
+    return nil;
+#endif
+}
+
+- (void)noteSamplesHeardAt:(NSTimeInterval)heard lasting:(NSTimeInterval)duration {
+    let latency = self.speakerLatency;
+    if (!latency) return;
+    let seconds = latency();
+    let reading = [AVAudioTime secondsForHostTime:mach_absolute_time()] + seconds - heard;
+    [_delayLock lock];
+    let changed = [_speakers noteReading:reading lasting:duration];
+    if (changed) [self applyDelayLocked];
+    let delay = _speakers.seconds;
+    let waits = _waitsForSpeakers;
+    [_delayLock unlock];
+    if (changed) LWLogInfo(@"the speakers play %.3f s later than this Mac, which %@", delay, waits ? @"waits for them" : @"is silent");
 }
 
 /// Publication and all setters hold `tapLock` across the decision and the mixer write.
@@ -241,11 +300,8 @@ static const float kSpectrumCeilingInDecibels = -12.0;
     self.engine.mainMixerNode.outputVolume = _localOutputSilenced ? 0.0f : _volume;
 }
 
-/// Without a delay the samples pass the unit untouched.
-- (void)applyDelayLocked {
-    self.delayUnit.delayTime = _localOutputDelay;
-    self.delayUnit.bypass = _localOutputDelay <= 0;
-}
+/// Everybody holds `_delayLock`.
+- (void)applyDelayLocked { _delayLine.delay = _waitsForSpeakers ? _speakers.seconds : 0; }
 
 /// The audio thread must never take the lock held across removeTapOnBus:.
 - (void (^)(NSArray<NSNumber *> *))spectrumHandler { return self.renderSpectrum; }
@@ -584,16 +640,9 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
 }
 
 /// Only the Mac plays together with AirPlay speakers and has to wait for them.
-- (AVAudioUnitDelay *)newDelayUnit {
-#if TARGET_OS_OSX
-    let unit = AVAudioUnitDelay.new;
-    unit.wetDryMix = 100;
-    unit.feedback = 0;
-    unit.lowPassCutoff = (float)(self.playbackFormat.sampleRate / 2);
-    return unit;
-#else
-    return nil;
-#endif
+- (AVAudioUnit *)newDelayUnit {
+    let line = [self newDelayLine];
+    return line ? [LWDelayUnit nodeWithLine:line] : nil;
 }
 
 /**
@@ -604,6 +653,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
  */
 - (void)startEngine:(AVAudioEngine *)engine playerNode:(AVAudioPlayerNode *)node {
     [engine attachNode:node];
+    // Stands between the node and the mixer, so the tap reads the samples before they are held back.
     let delay = [self newDelayUnit];
     if (delay) {
         [engine attachNode:delay];
@@ -615,16 +665,16 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.tapLock lock];
     self.engine = engine;
     self.playerNode = node;
-    self.delayUnit = delay;
     self.bufferCount = LWBufferCount.new;
     [self applyOutputVolumeLocked];
-    [self applyDelayLocked];
     [self updatePlaybackTapLocked];
     /// Defer teardown until the parser returns, including when engine startup fails.
     NSError *error = nil;
     if (![engine startAndReturnError:&error]) {
         self.decoderError = error ?: [NSError errorWithDomain:NSOSStatusErrorDomain code:kAudio_ParamError userInfo:nil];
     }
+    // Only a running engine knows its device, and the thread of the tap must not ask the engine.
+    self.outputLatency = node.outputPresentationLatency;
     [self.tapLock unlock];
 }
 
@@ -737,7 +787,6 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.engine stop];
     self.engine = nil;
     self.playerNode = nil;
-    self.delayUnit = nil;
     self.bufferCount = nil;
 
     [self.tapLock unlock];
@@ -797,6 +846,11 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         // and the other draws bars.
         let audioHandler = self.audioHandler;
         if (audioHandler) {
+            // The host time is when the device takes the first sample, not when this block runs.
+            if (when.isHostTimeValid) {
+                [self noteSamplesHeardAt:[AVAudioTime secondsForHostTime:when.hostTime] + self.outputLatency
+                                 lasting:buffer.frameLength / buffer.format.sampleRate];
+            }
             audioHandler(buffer);
         }
 

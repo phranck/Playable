@@ -20,14 +20,18 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 @property (nonatomic, copy, readonly) NSString *name;
 /// What kind of device it is, such as "Sonos One". `nil` where nothing says so.
 @property (nonatomic, copy, readonly, nullable) NSString *product;
-/// The system's picture of this Mac, or a symbol of the device as a template.
-@property (nonatomic, strong, readonly, nullable) NSImage *image;
 /// Whether the sound goes there.
 @property (nonatomic, readonly, getter=isOn) BOOL on;
 /// Whether it is being switched right now.
 @property (nonatomic, readonly, getter=isBusy) BOOL busy;
-/// Its volume from 0 to 1. Meaningless whilst it is off.
+/// Its volume from 0 to 1. Meaningless whilst it is off or `knowsLevel` is `NO`.
 @property (nonatomic, readonly) float level;
+/// Whether it is on and its volume is known. A speaker that has not said how loud it is cannot be turned.
+@property (nonatomic, readonly) BOOL knowsLevel;
+/// Why it could not be switched the last time, or `nil`.
+@property (nonatomic, copy, readonly, nullable) NSString *failure;
+/// The same in at most 19 letters, for the display of the player.
+@property (nonatomic, copy, readonly, nullable) NSString *briefFailure;
 @end
 
 /**
@@ -57,11 +61,23 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 /// Whether an output may be switched off, which needs another one that is on.
 @property (nonatomic, readonly) BOOL canSwitchOff;
 
-/// The volume of the loudest output. Setting it moves all of them and keeps their ratio.
+/// Whether the sound goes to a speaker and can be taken back from all of them.
+@property (nonatomic, readonly) BOOL canPlayOnlyHere;
+
+/// Whether the sound goes to a speaker.
+@property (nonatomic, readonly) BOOL reachesSpeakers;
+
+/// The volume of the loudest output. Setting it moves all of them whose volume is known and keeps their ratio.
 @property (nonatomic) float level;
+
+/// Whether the volume of any output is known.
+@property (nonatomic, readonly) BOOL knowsLevel;
 
 /// A sentence about what does not work, or `nil`.
 @property (nonatomic, readonly, nullable) NSString *note;
+
+/// The same in at most 19 letters, for the display of the player.
+@property (nonatomic, readonly, nullable) NSString *briefNote;
 
 /// Whether `LWLocalNetworkSettingsAddress` helps against what `note` says.
 @property (nonatomic, readonly) BOOL settingsHelp;
@@ -79,7 +95,7 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
  Changes the volume of one output.
 
  @param level      From 0 to 1.
- @param identifier An output that is on.
+ @param identifier An output that is on. Ignored whilst its volume is unknown.
  */
 - (void)setLevel:(float)level ofOutput:(NSString *)identifier;
 
@@ -89,6 +105,9 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
  @param identifier The output.
  */
 - (void)toggleOutput:(NSString *)identifier;
+
+/// Takes the sound back from all speakers to this Mac. Ignored whilst an output is being switched.
+- (void)playOnlyHere;
 
 @end
 

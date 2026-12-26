@@ -97,7 +97,7 @@
 - (void)testWithSpeakersThePositionIsWhatIsHeard {
     [self serve:60];
     [self playFrom:20 address:@"https://example.com/a.mp3"];
-    self.stream.latency = 2;
+    self.stream.speakerLatency = ^{ return 2.0; };
     [self waitFor:LWAudioStreamStatusPlaying];
     [self settle:0.5];
     XCTAssertEqual(self.stream.position, 20, @"the speakers have not begun yet");
@@ -105,10 +105,50 @@
     XCTAssertLessThan(self.stream.position, 21);
 }
 
+static float LWLoudest(AVAudioPCMBuffer *buffer) {
+    float loudest = 0;
+    for (AVAudioFrameCount i = 0; i < buffer.frameLength; i++) loudest = MAX(loudest, fabsf(buffer.floatChannelData[0][i]));
+    return loudest;
+}
+
+/// The speakers of this test play the first sample 2.7 seconds after they received it, and everything after it without a gap.
+- (void)testThePositionIsWhereTheSpeakersAre {
+    [self serve:60];
+    NSLock *lock = NSLock.new;
+    __block NSTimeInterval began = 0;
+    __block double seconds = 0, silence = -1;
+    NSTimeInterval (^now)(void) = ^{ return NSProcessInfo.processInfo.systemUptime; };
+    self.stream = [[LWEpisodeStream alloc] initWithURL:[NSURL URLWithString:@"https://example.com/a.mp3"] position:20 loader:self.loader];
+    self.stream.volume = 0;
+    self.stream.speakerLatency = ^NSTimeInterval {
+        [lock lock];
+        NSTimeInterval latency = began ? began + seconds - now() : 2.7;
+        [lock unlock];
+        return latency;
+    };
+    self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
+        [lock lock];
+        if (!began) began = now() + 2.7;
+        // AVPlayer warms up with silence, which speakers play as well.
+        if (silence < 0 && LWLoudest(buffer) > 0.01f) silence = seconds;
+        seconds += buffer.frameLength / buffer.format.sampleRate;
+        [lock unlock];
+    };
+    [self.stream play];
+    [self waitUntil:^{ return (BOOL)(self.stream.position > 20.5); }];
+    for (NSUInteger i = 0; i < 20; i++) {
+        [self settle:0.05];
+        [lock lock];
+        NSTimeInterval heard = 20 + now() - began - silence;
+        [lock unlock];
+        XCTAssertEqualWithAccuracy(self.stream.position, heard, 0.015);
+    }
+}
+
 - (void)testWithSpeakersNeitherAPauseNorAJumpMovesThePositionBack {
     [self serve:60];
     [self playFrom:20 address:@"https://example.com/a.mp3"];
-    self.stream.latency = 2;
+    self.stream.speakerLatency = ^{ return 2.0; };
     [self waitUntil:^{ return (BOOL)(self.stream.position > 20.3); }];
     [self.stream pause];
     NSTimeInterval held = self.stream.position;
@@ -135,12 +175,38 @@
     [self serve:20];
     __block NSUInteger ends = 0;
     [self playFrom:19.5 address:@"https://example.com/a.mp3"];
-    self.stream.latency = 1;
+    self.stream.speakerLatency = ^{ return 1.0; };
     self.stream.finishedHandler = ^{ ends++; };
     [self waitUntil:^{ return (BOOL)(ends > 0); }];
     [self.stream pause];
     [self settle:0.3];
     XCTAssertEqualWithAccuracy(self.stream.position, 20, 0.01);
+}
+
+/// Speakers play their last half second only when more audio follows it. AVPlayer goes on with silence behind the end, which pushes it out.
+- (void)testSilenceFollowsTheEndForTheSpeakers {
+    [self serve:20];
+    for (NSNumber *start in @[@17, @19.8]) {
+        __block NSUInteger ends = 0;
+        __block double seconds = 0, silence = 0;
+        [self playFrom:start.doubleValue address:@"https://example.com/a.mp3"];
+        self.stream.speakerLatency = ^{ return 2.5; };
+        self.stream.finishedHandler = ^{ ends++; };
+        self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
+            @synchronized (self) {
+                double length = buffer.frameLength / buffer.format.sampleRate;
+                BOOL sounds = LWLoudest(buffer) > 0.01f;
+                if (sounds) seconds += length;
+                silence = sounds ? 0 : silence + length;
+            }
+        };
+        [self waitUntil:^{ return (BOOL)(ends > 0); }];
+        @synchronized (self) {
+            XCTAssertGreaterThan(seconds, 20 - start.doubleValue - 0.15, @"The end itself is handed out whole");
+            XCTAssertGreaterThan(silence, 1, @"Twice of what a group needs");
+        }
+        [self.stream stop];
+    }
 }
 
 - (void)testALengthThatIsOnlyGuessedNeitherEndsNorHidesTheRest {
@@ -223,7 +289,7 @@
             return answer;
         };
         [self playFrom:3 address:@"https://example.com/a.mp3"];
-        self.stream.latency = latency.doubleValue;
+        if (latency.doubleValue > 0) self.stream.speakerLatency = ^{ return latency.doubleValue; };
         [self waitUntil:^{ return (BOOL)(self.stream.position > 3.2); }];
         NSUInteger before = self.wholeRequests;
         [self.reported removeAllObjects];

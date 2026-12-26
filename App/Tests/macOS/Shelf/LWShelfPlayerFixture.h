@@ -63,8 +63,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) NSError *refusal;
 /// Whether opening never comes to an end.
 @property (nonatomic) BOOL staysBusy;
+/// Speakers that have not said how loud they are.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *silentSpeakers;
 /// Whether requests for a volume wait for `-answer:`.
 @property (nonatomic) BOOL holdsVolumes;
+/// For every time the waiting audio was thrown away, whether the group was muted then.
+@property (nonatomic, readonly) NSMutableArray<NSNumber *> *discards;
 /// Carries out the oldest waiting request, or fails it.
 - (void)answer:(nullable NSError *)error;
 @end
@@ -81,6 +85,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSUInteger episodeStreams;
 /// Given to every new group of speakers.
 @property (nonatomic, strong, nullable) NSError *refusal;
+/// Given to every new group of speakers.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *silentSpeakers;
 /// Whether every new group of speakers goes on connecting.
 @property (nonatomic) BOOL connectsForever;
 /// The group that was opened last.
@@ -101,6 +107,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// A live podcast without a backend object.
 FOUNDATION_EXPORT LWChannel *LWQuietPodcast(NSString *identifier);
+
+/// Gives a podcast from `LWQuietPodcast` an address for its chat, or takes it away. Nothing is posted.
+FOUNDATION_EXPORT void LWQuietChat(LWChannel *podcast, NSString *_Nullable address);
 
 /// Chapters that begin at these seconds and are named "Chapter 1" and so on.
 FOUNDATION_EXPORT NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts);

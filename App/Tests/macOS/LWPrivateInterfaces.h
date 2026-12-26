@@ -58,11 +58,20 @@ NS_ASSUME_NONNULL_BEGIN
 /// Turns whatever the tap produced into what goes over the wire.
 - (nullable AVAudioPCMBuffer *)convertBuffer:(AVAudioPCMBuffer *)buffer;
 
+/// What the converter took and has not handed out yet, in seconds.
+@property (nonatomic, readonly) NSTimeInterval heldBack;
+
 /// The loudest sample in a buffer, as a fraction of full scale.
 + (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer;
 
-/// Makes 16 bit samples quieter in place, by a factor from 0 to 1.
-+ (void)scaleBuffer:(AVAudioPCMBuffer *)buffer by:(float)factor;
+/// The open group.
+@property (nonatomic, assign, nullable) PAGroup *group;
+
+/// Takes a group that was just opened, unless the output was closed meanwhile.
+- (BOOL)adoptGroup:(PAGroup *)group;
+
+/// Mutes a group or lets it be heard. Everybody holds the lock of the session.
+- (void)tellGroup:(PAGroup *)group muted:(BOOL)muted;
 
 /// The fraction the group is handed for a volume, which reads the volume as an amplitude.
 + (float)sessionVolumeForVolume:(float)volume;

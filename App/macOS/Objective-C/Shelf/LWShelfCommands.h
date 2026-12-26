@@ -8,7 +8,7 @@
 #import "LWShelfState.h"
 #import "LWShortcutMap.h"
 
-@class LWShelfPlayerView, LWShelfWindow, LWShortcutOverlay;
+@class LWPlayerHost, LWShelfWindow, LWShortcutOverlay;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -30,7 +30,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)init NS_UNAVAILABLE;
 
 /// The player of the shelf.
-@property (nonatomic, weak, nullable) LWShelfPlayerView *player;
+@property (nonatomic, weak, nullable) LWPlayerHost *player;
 
 /**
  Creates an item for the menu bar that opens a page.

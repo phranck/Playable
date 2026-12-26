@@ -10,23 +10,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The forms of the player, each wider than the one before.
+/// The forms of the player.
 typedef NS_ENUM(NSInteger, LWShelfPlayerForm) {
     /// Nothing was played yet, or the listener stopped.
     LWShelfPlayerFormHidden,
     /// A spine at the right edge.
     LWShelfPlayerFormSmall,
-    LWShelfPlayerFormLarge,
-    /// The large form with a page beside it.
-    LWShelfPlayerFormPage
-};
-
-/// What the page beside the large form shows.
-typedef NS_ENUM(NSInteger, LWShelfPlayerPage) {
-    /// Speakers and volume.
-    LWShelfPlayerPageSound,
-    /// The chapters of the episode.
-    LWShelfPlayerPageChapters
+    LWShelfPlayerFormLarge
 };
 
 /// What is heard.
@@ -61,14 +51,8 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// The form it has now.
 @property (nonatomic, readonly) LWShelfPlayerForm form;
 
-/// The page that is open, or was the last time.
-@property (nonatomic, readonly) LWShelfPlayerPage page;
-
 /// What is heard now.
 @property (nonatomic, readonly) LWShelfPlayerSound sound;
-
-/// The width of the form in points, `0` for a hidden player.
-@property (nonatomic, readonly) CGFloat width;
 
 /// Whether pressing play can bring sound. `NO` once the broadcast is over.
 @property (nonatomic, readonly) BOOL canPlay;
@@ -76,20 +60,22 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// The time of the next change that happens by itself, or `INFINITY`.
 @property (nonatomic, readonly) NSTimeInterval nextMoment;
 
-/// The seconds chosen in `-stopAfter:from:`, or `0`.
-@property (nonatomic, readonly) NSTimeInterval stopDelay;
+/// Whether the speakers show beside the large form. Kept while the player is small.
+@property (nonatomic, readonly) BOOL showsSpeakers;
+
+/// Whether the chapters show in place of the bars. Another episode or a broadcast ends it.
+@property (nonatomic, readonly) BOOL showsChapters;
 
 // MARK: - The form
 
+/// Shows the speakers, from the small form as well, or closes them. A hidden player stays hidden.
+- (void)toggleSpeakers;
+
+/// Shows the chapters, from the small form as well, or closes them. A hidden player stays hidden.
+- (void)toggleChapters;
+
 /// Changes between the small and the large form. A hidden player stays hidden.
 - (void)toggleLarge;
-
-/**
- Opens a page, from the small form as well, or closes it where it is open. A hidden player stays hidden.
-
- @param page Takes the place of another one that is open.
- */
-- (void)togglePage:(LWShelfPlayerPage)page;
 
 /**
  Closes exactly one level, as Escape does.
@@ -134,7 +120,7 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 - (void)soundWasLostAt:(NSTimeInterval)now;
 
 /**
- Notes a pause, which also ends all attempts and takes back `-stopAfter:from:`.
+ Notes a pause, which also ends all attempts.
 
  @param now The time in seconds.
  */
@@ -174,32 +160,6 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
  @return `YES` from 400 milliseconds on.
  */
 - (BOOL)showsLoadingAt:(NSTimeInterval)now;
-
-// MARK: - Stopping by itself
-
-/**
- Chooses when the sound stops by itself. A pause, the end of the broadcast and giving up take it back.
-
- @param delay The seconds from now on, or `0` for never.
- @param now   The time in seconds.
- */
-- (void)stopAfter:(NSTimeInterval)delay from:(NSTimeInterval)now;
-
-/**
- How loud the sound is compared with the chosen volume. It falls during the last 20 seconds.
-
- @param now The time in seconds.
- @return From 0 to 1.
- */
-- (float)loudnessAt:(NSTimeInterval)now;
-
-/**
- Tells whether the chosen time is over and a pause is due.
-
- @param now The time in seconds.
- @return `YES` from that moment until `-pauseAt:`.
- */
-- (BOOL)shouldStopAt:(NSTimeInterval)now;
 
 @end
 

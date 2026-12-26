@@ -6,11 +6,9 @@
 #import "LWShortcutPlaces.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
-#import "LWPillButton.h"
+#import "LWPlayerHost.h"
 #import "LWSettingsView.h"
 #import "LWShelfMotion.h"
-#import "LWShelfPlayerFace.h"
-#import "LWShelfPlayerView.h"
 #import "LWShelfRowView.h"
 #import "LWShelfView.h"
 #import "LWSpineView.h"
@@ -18,30 +16,26 @@
 
 /// The least distance between two badges.
 static const CGFloat kGap = 4;
-/// How far badges in a corner stay away from the upper edge.
-static const CGFloat kCornerTop = 6;
 /// How far a badge beside a sign reaches over its button, in points.
 static const CGFloat kBesideSign = 6;
 /// The least part of a spine that has to be seen where something lies over the rest.
 static const CGFloat kLeastSeen = 14;
 static const CGFloat kBelowCover = 6;
-/// The margin on both sides of the large player.
-static const CGFloat kPlayerMargin = 34;
 
 @implementation LWShortcutPlaces {
     LWShelfView *_shelf;
-    LWShelfPlayerView *_player;
+    LWPlayerHost *_player;
     NSString *(^_digits)(NSInteger);
     NSMutableArray<LWShortcutSpot *> *_spots;
     /// Whether anything that decides about a place is in the middle of a motion.
     BOOL _moves;
 }
 
-- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWShelfPlayerView *)player digits:(NSString *(^)(NSInteger digit))digits {
+- (instancetype)initWithShelf:(LWShelfView *)shelf player:(LWPlayerHost *)player digits:(NSString *(^)(NSInteger digit))digits {
     if (!(self = [super init])) return nil;
 
     _shelf = shelf;
-    _player = player.superview ? player : nil;
+    _player = player.isShown && !player.isReleased ? player : nil;
     _digits = [digits copy];
     _spots = NSMutableArray.new;
     return self;
@@ -85,11 +79,12 @@ static const CGFloat kPlayerMargin = 34;
             if (open != NSNotFound && open + 1 < spines.count) [self place:shortcut onSpine:spines[open + 1]];
             break;
         case LWShortcutCommandTogglePlayer:
+        case LWShortcutCommandToggleSpeakers:
         case LWShortcutCommandSkipBack:
         case LWShortcutCommandSkipAhead:
         case LWShortcutCommandToggleSound: [self placeAtPlayer:shortcut]; break;
         case LWShortcutCommandGoBack:
-            if (_shelf.topmostLevel == _player) [self placeAtPlayer:shortcut];
+            if (_player && _shelf.topmostLevel == _player.slot) [self placeAtPlayer:shortcut];
             else if (open != NSNotFound) [self place:shortcut toClose:spines[open]];
             break;
         // These move something that has no place of its own.
@@ -128,7 +123,7 @@ static const CGFloat kPlayerMargin = 34;
 - (CGRect)uncovered:(CGRect)area {
     let whole = CGRectGetWidth(area);
     let covers = [NSMutableArray<NSValue *> new];
-    if (_player) [covers addObject:@([self seen:_player.bounds of:_player])];
+    if (_player) [covers addObject:@([self seenOnPlayer:_player.device.plate])];
     for (NSView *view in _shelf.subviews) {
         if (![view isKindOfClass:LWBookView.class]) continue;
         // A book on its way out or home flies over everything else.
@@ -227,31 +222,37 @@ static const CGFloat kPlayerMargin = 34;
 - (void)placeAtPlayer:(LWShortcut *)shortcut {
     if (!_player) return;
 
-    let isOpen = _player.isOpen;
-    LWShelfPlayerFace *face = isOpen ? _player.large : _player.small;
+    let device = _player.device;
     let size = [LWShortcutBadge sizeForShortcut:shortcut upright:NO];
-    let skips = shortcut.command == LWShortcutCommandSkipBack || shortcut.command == LWShortcutCommandSkipAhead;
-    // The small player has no buttons for these two.
-    if (skips && (!isOpen || _player.large.backButton.isHidden)) return;
-    if (skips || shortcut.command == LWShortcutCommandToggleSound) {
-        // It lies over the lower edge of the button and leaves its sign free.
-        let button = shortcut.command == LWShortcutCommandSkipBack ? _player.large.backButton
-                   : shortcut.command == LWShortcutCommandSkipAhead ? _player.large.aheadButton
-                   : face.button.isHidden ? face.retry : face.button;
-        let place = [self seen:button.bounds of:button];
+    let isBack = shortcut.command == LWShortcutCommandSkipBack, isAhead = shortcut.command == LWShortcutCommandSkipAhead;
+    let isSpeakers = shortcut.command == LWShortcutCommandToggleSpeakers;
+    if (isBack || isAhead || shortcut.command == LWShortcutCommandToggleSound || (isSpeakers && _player.isOpen)) {
+        // It lies over the lower edge of the key. Only an episode has keys to go back and ahead.
+        let key = [device areaOfPart:isBack ? LWDevicePartBack : isAhead ? LWDevicePartAhead : isSpeakers ? LWDevicePartAirPlay : LWDevicePartPlay];
+        if (CGRectIsNull(key)) return;
+        let place = [self seenOnPlayer:key];
         [self add:shortcut frame:CGRectMake(CGRectGetMidX(place) - size.width / 2, CGRectGetMaxY(place) - size.height / 2, size.width, size.height) upright:NO];
         return;
     }
-    if (!isOpen) {
-        let cover = [self seen:face.cover.bounds of:face.cover];
-        [self add:shortcut frame:CGRectMake(CGRectGetMidX(cover) - size.width / 2, CGRectGetMaxY(cover) + kBelowCover, size.width, size.height) upright:NO];
+    let cover = [self seenOnPlayer:[device areaOfPart:LWDevicePartCover]];
+    if (!_player.isOpen) {
+        // The small one has no key for the speakers, so both ways to the large one stand below each other.
+        let top = CGRectGetMaxY(cover) + kBelowCover + (isSpeakers ? size.height + kGap : 0);
+        [self add:shortcut frame:CGRectMake(CGRectGetMidX(cover) - size.width / 2, top, size.width, size.height) upright:NO];
         return;
     }
-    // Both ways to make it small stand in the free corner above the cover.
-    let place = [self seen:_player.bounds of:_player];
-    var right = CGRectGetMaxX(place) - kPlayerMargin;
-    for (LWShortcutSpot *spot in _spots) if (CGRectGetMinY(spot.frame) == kCornerTop && CGRectGetMaxX(spot.frame) == right) right = CGRectGetMinX(spot.frame) - kGap;
-    [self add:shortcut frame:CGRectMake(right - size.width, kCornerTop, size.width, size.height) upright:NO];
+    // Both ways to make it small stand in the upper right corner of the cover, which is what a click makes small.
+    let top = CGRectGetMinY(cover) + kGap;
+    var right = CGRectGetMaxX(cover) - kGap;
+    for (LWShortcutSpot *spot in _spots) if (CGRectContainsRect(cover, spot.frame)) right = MIN(right, CGRectGetMinX(spot.frame) - kGap);
+    [self add:shortcut frame:CGRectMake(right - size.width, top, size.width, size.height) upright:NO];
+}
+
+/// An area of the device, which counts from the top left, in points of the shelf.
+- (CGRect)seenOnPlayer:(CGRect)area {
+    let device = _player.device;
+    area.origin.y = NSHeight(device.bounds) - CGRectGetMaxY(area);
+    return [self seen:area of:device];
 }
 
 @end

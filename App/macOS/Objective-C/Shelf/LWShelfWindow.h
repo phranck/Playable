@@ -9,6 +9,17 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// A window the player can stand in.
+@protocol LWSeenWindow <NSObject>
+
+/// Whether any part of it can be seen, also behind the windows of another app.
+@property (nonatomic, readonly, getter=isSeen) BOOL seen;
+
+/// Lets VoiceOver say something.
+- (void)announce:(NSString *)text;
+
+@end
+
 /**
  A window without a title bar. It remembers its place, and its buttons stand in the spine of today.
 
@@ -17,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 
  It appears neither by itself nor in front of anything. Whoever creates it orders it in.
  */
-@interface LWShelfWindow : NSWindow
+@interface LWShelfWindow : NSWindow <LWSeenWindow>
 
 /**
  The window at its remembered place, or in the middle of the screen for the first time.
@@ -61,7 +72,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
-/// Lets VoiceOver say something about a view. Outside of a shelf window nothing is said.
+/// Lets VoiceOver say something on behalf of a window.
+FOUNDATION_EXPORT void LWPostAnnouncement(NSString *text, NSWindow *window);
+
+/// Lets VoiceOver say something about a view. Only a window of the shelf or of the player says it.
 FOUNDATION_EXPORT void LWShelfAnnounce(NSString *text, NSView *view);
 
 /// Tells the shelf window of a view that the listener asked for something. Not for what the app does by itself.

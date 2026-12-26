@@ -33,8 +33,14 @@ static const NSTimeInterval kOpeningTime = 0.42;
 @property (nonatomic) BOOL isDragged;
 @end
 
+void LWPostAnnouncement(NSString *text, NSWindow *window) {
+    NSAccessibilityPostNotificationWithUserInfo(window, NSAccessibilityAnnouncementRequestedNotification, @{
+        NSAccessibilityAnnouncementKey: text, NSAccessibilityPriorityKey: @(NSAccessibilityPriorityMedium)
+    });
+}
+
 void LWShelfAnnounce(NSString *text, NSView *view) {
-    if ([view.window isKindOfClass:LWShelfWindow.class]) [(LWShelfWindow *)view.window announce:text];
+    if ([view.window conformsToProtocol:@protocol(LWSeenWindow)]) [(NSWindow<LWSeenWindow> *)view.window announce:text];
 }
 
 void LWShelfNoteAction(NSView *view) {
@@ -126,11 +132,7 @@ void LWShelfNoteAction(NSView *view) {
 - (BOOL)isSeen { return (self.occlusionState & NSWindowOcclusionStateVisible) != 0; }
 - (BOOL)isWatched { return NSApp.isActive && self.isSeen; }
 
-- (void)announce:(NSString *)text {
-    NSAccessibilityPostNotificationWithUserInfo(self, NSAccessibilityAnnouncementRequestedNotification, @{
-        NSAccessibilityAnnouncementKey: text, NSAccessibilityPriorityKey: @(NSAccessibilityPriorityMedium)
-    });
-}
+- (void)announce:(NSString *)text { LWPostAnnouncement(text, self); }
 
 /// The focus may be somewhere before the keyboard is used for the first time.
 - (void)setKeyboardInUse:(BOOL)isInUse {
@@ -256,11 +258,9 @@ void LWShelfNoteAction(NSView *view) {
 
 - (void)selectNextKeyView:(id)sender { [self moveFocusFrom:self.focusedView step:1]; }
 - (void)selectPreviousKeyView:(id)sender { [self moveFocusFrom:self.focusedView step:-1]; }
-
-/// The window is always asked, whatever holds the focus, so the menu bar reaches the shelf from everywhere.
-- (id)supplementalTargetForAction:(SEL)action sender:(id)sender {
-    return [self.contentView supplementalTargetForAction:action sender:sender] ?: [super supplementalTargetForAction:action sender:sender];
-}
+/// A view with stops of its own asks for these after its last and before its first one.
+- (void)selectKeyViewFollowingView:(NSView *)view { [self moveFocusFrom:view step:1]; }
+- (void)selectKeyViewPrecedingView:(NSView *)view { [self moveFocusFrom:view step:-1]; }
 
 - (void)layoutIfNeeded {
     [super layoutIfNeeded];

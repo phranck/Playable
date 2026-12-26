@@ -13,10 +13,11 @@
 #import "LWLibraryPodcast.h"
 #import "LWPlayer.h"
 #import "LWPodcastLibrary.h"
+#import "LWWebAddress.h"
 #import "Macros.h"
 
-/// The time between two steps of a fade, in which something is due all the time.
-static const NSTimeInterval kFadeStep = 0.25;
+/// The shortest wait for what is due, so that a moment already past does not come around at once.
+static const NSTimeInterval kShortestWait = 0.25;
 
 @interface LWShelfPlayer ()
 @property (nonatomic, copy, readwrite) NSArray<LWEpisodeChapter *> *chapters;
@@ -75,7 +76,10 @@ static const NSTimeInterval kFadeStep = 0.25;
         [_state setOnAir:podcast.isLive];
     }
     else if (episode) [self followStatus:_player.status of:episode.podcastID episode:episode.number isNew:episode.number != _state.episode];
-    else if (_state.podcastID) [_state stop];
+    else if (_state.podcastID) {
+        [_state stop];
+        _player.muted = NO;
+    }
 
     if (_state.episode != _chapteredEpisode) [self loadChapters];
     _seen = _player.status;
@@ -99,7 +103,10 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)followStatus:(LWPlayerStatus)status of:(NSString *)podcastID episode:(int64_t)episode isNew:(BOOL)isNew {
     let now = _clock();
-    if (isNew) [_state listenTo:podcastID episode:episode at:now];
+    if (isNew) {
+        [_state listenTo:podcastID episode:episode at:now];
+        _player.muted = NO;
+    }
 
     let sound = _state.sound;
     let hasGivenUp = sound == LWShelfPlayerSoundMissing || sound == LWShelfPlayerSoundEnded;
@@ -130,14 +137,6 @@ static const NSTimeInterval kFadeStep = 0.25;
 - (void)carryOut {
     let now = _clock();
     if ([_state advanceTo:now]) [self connectAgain];
-    if ([_state shouldStopAt:now]) {
-        // Taken back first, because the pause reports back here. Where nothing sounds, that is all.
-        [_state stopAfter:0 from:now];
-        if (self.offersPause) {
-            [_player pause];
-            return;
-        }
-    }
 
     let hasGivenUp = _state.sound == LWShelfPlayerSoundMissing || _state.sound == LWShelfPlayerSoundEnded;
     if (hasGivenUp && (_player.currentChannel || _player.currentEpisode) && _player.status != LWPlayerStatusPaused) {
@@ -147,7 +146,6 @@ static const NSTimeInterval kFadeStep = 0.25;
     }
 
     _player.triesAgain = _state.sound == LWShelfPlayerSoundReconnecting;
-    _player.loudness = [_state loudnessAt:now];
     [self setTimerFrom:now];
     if (self.didChange) self.didChange();
 }
@@ -159,7 +157,7 @@ static const NSTimeInterval kFadeStep = 0.25;
     if (moment == INFINITY) return;
 
     @weakify(self);
-    _timer = [NSTimer timerWithTimeInterval:MAX(moment - now, kFadeStep) repeats:NO block:^(NSTimer *timer) {
+    _timer = [NSTimer timerWithTimeInterval:MAX(moment - now, kShortestWait) repeats:NO block:^(NSTimer *timer) {
         @strongify(self);
         [self carryOut];
     }];
@@ -202,7 +200,16 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (BOOL)showsLoading { return [_state showsLoadingAt:_clock()]; }
 
+- (BOOL)isMuted { return _player.isMuted; }
+
 - (NSInteger)listenerCount { return _state.podcastID ? _player.currentChannel.listenerCount : 0; }
+
+- (LWChannel *)broadcast { return _state.podcastID && !_state.episode ? _player.currentChannel ?: _player.currentPodcast : nil; }
+
+- (NSString *)creator { return self.broadcast.creator; }
+
+// The rule of `LWShelfPodcast`: nothing but pages of the web is handed to the system.
+- (NSURL *)chatAddress { return LWWebAddress(self.broadcast.chatURL.absoluteString, nil); }
 
 - (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     void (^deliver)(NSImage *) = ^(NSImage *image) {
@@ -227,13 +234,18 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)stopWatchingLevels:(id)token { [_player removeSpectrumWatcher:token]; }
 
-
 // MARK: - Requests
 
 - (void)toggleSound {
     if (self.offersPause) [_player pause];
     else if (_player.currentEpisode) [_player resumeEpisode];
     else if (_state.canPlay && _player.currentPodcast) [_player setupPlayerWithChannel:_player.currentPodcast];
+}
+
+- (void)toggleMute {
+    if (!_state.podcastID) return;
+    _player.muted = !_player.isMuted;
+    if (self.didChange) self.didChange();
 }
 
 - (void)stop { [_player stop]; }
@@ -244,19 +256,19 @@ static const NSTimeInterval kFadeStep = 0.25;
 
 - (void)skipAhead { [self jumpTo:self.heardTime + LWSkipAheadTime]; }
 
-- (void)stopAfter:(NSTimeInterval)delay {
-    [_state stopAfter:delay from:_clock()];
-    [self carryOut];
-}
-
 - (void)toggleLarge {
     [_state toggleLarge];
     [self carryOut];
 }
 
-- (void)togglePage:(LWShelfPlayerPage)page {
-    if (page == LWShelfPlayerPageChapters && !self.chapters.count) return;
-    [_state togglePage:page];
+- (void)toggleSpeakers {
+    [_state toggleSpeakers];
+    [self carryOut];
+}
+
+- (void)toggleChapters {
+    if (!self.chapters.count) return;
+    [_state toggleChapters];
     [self carryOut];
 }
 

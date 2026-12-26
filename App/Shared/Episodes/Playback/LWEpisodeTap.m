@@ -4,32 +4,26 @@
 //
 
 #import <MediaToolbox/MediaToolbox.h>
+#import "LWDelayLine.h"
 #import "LWEpisodeTap.h"
 
-/// AVPlayer decodes less than half a second ahead. Anything else is no time.
-static const NSTimeInterval kMostAhead = 1;
+/// AVPlayer decodes 0.3 seconds ahead at 44,100 samples per second, and 1.3 at 8,000. Anything beyond is no time.
+static const NSTimeInterval kMostAhead = 2;
 
 @implementation LWEpisodeTap {
-    NSTimeInterval _longestDelay;
+    LWDelayLine *_line;
     __weak AVPlayerItem *_item;
     // Everything below belongs to the thread that brings the samples.
     AVAudioFormat *_format;
-    /// The last samples of each channel, one after the other, as a ring.
-    float *_ring;
-    NSUInteger _ringFrames, _ringPosition, _channels;
-    /// The time from handing over the first sample until it was heard, or -1 as long as nothing is heard.
-    NSTimeInterval _firstAhead;
-    NSTimeInterval _firstHandedOver, _firstTime;
+    NSUInteger _channels;
 }
 
-- (instancetype)initWithLongestDelay:(NSTimeInterval)longestDelay {
+- (instancetype)initWithDelayLine:(LWDelayLine *)line {
     if (!(self = [super init])) return nil;
-    _longestDelay = longestDelay;
+    _line = line;
     _queue = dispatch_queue_create("work.layered.playable.episode-samples", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
     return self;
 }
-
-- (void)dealloc { free(_ring); }
 
 - (void)attachToItem:(AVPlayerItem *)item track:(AVAssetTrack *)track {
     _item = item;
@@ -73,8 +67,7 @@ static void TapProcess(MTAudioProcessingTapRef tap, CMItemCount wanted, MTAudioP
         return;
     }
     @autoreleasepool {
-        [(__bridge LWEpisodeTap *)MTAudioProcessingTapGetStorage(tap) take:buffers frames:(NSUInteger)*delivered time:CMTimeGetSeconds(range.start)
-                                                                   isStart:(*flagsOut & kMTAudioProcessingTapFlag_StartOfStream) != 0];
+        [(__bridge LWEpisodeTap *)MTAudioProcessingTapGetStorage(tap) take:buffers frames:(NSUInteger)*delivered time:CMTimeGetSeconds(range.start)];
     }
 }
 
@@ -84,67 +77,31 @@ static void TapProcess(MTAudioProcessingTapRef tap, CMItemCount wanted, MTAudioP
     _channels = isUsable ? description->mChannelsPerFrame : 0;
     // More than two channels need a layout, which a podcast does not have.
     _format = _channels == 1 || _channels == 2 ? [[AVAudioFormat alloc] initStandardFormatWithSampleRate:description->mSampleRate channels:(AVAudioChannelCount)_channels] : nil;
-    free(_ring);
-    _ring = NULL;
-    _ringFrames = _format ? (NSUInteger)ceil(_longestDelay * description->mSampleRate) : 0;
-    if (_ringFrames) _ring = calloc(_ringFrames * _channels, sizeof(float));
-    _ringPosition = 0;
-    _firstAhead = -1;
-    _firstHandedOver = 0;
+    if (_format) [_line prepareForRate:description->mSampleRate channels:_channels];
 }
 
-- (void)take:(AudioBufferList *)buffers frames:(NSUInteger)frames time:(NSTimeInterval)time isStart:(BOOL)isStart {
+- (void)take:(AudioBufferList *)buffers frames:(NSUInteger)frames time:(NSTimeInterval)time {
     if (!_format || !frames || buffers->mNumberBuffers < _channels) return;
-    if (isStart) _firstHandedOver = 0;
-
     CMTimebaseRef timebase = _item.timebase;
     NSTimeInterval ahead = timebase ? time - CMTimeGetSeconds(CMTimebaseGetTime(timebase)) : 0;
     BOOL isRunning = timebase && CMTimebaseGetRate(timebase) > 0;
+    BOOL isCertain = isRunning && ahead >= 0 && ahead <= kMostAhead;
     ahead = isfinite(ahead) ? MIN(MAX(ahead, 0), kMostAhead) : 0;
-    [self noteTime:time ahead:ahead isRunning:isRunning];
 
-    if (self.isWatched) [self handOver:buffers frames:frames ahead:ahead];
-    if (_ring) [self hold:buffers frames:frames];
+    if (self.isWatched) [self handOver:buffers frames:frames heard:NSProcessInfo.processInfo.systemUptime + ahead isCertain:isCertain];
+    if (!_line) return;
+    float *samples[2];
+    for (NSUInteger channel = 0; channel < _channels; channel++) samples[channel] = buffers->mBuffers[channel].mData;
+    [_line process:samples frames:frames];
 }
 
-/// Speakers count from the first sample they receive. It was handed over before the player had begun.
-- (void)noteTime:(NSTimeInterval)time ahead:(NSTimeInterval)ahead isRunning:(BOOL)isRunning {
-    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
-    if (!_firstHandedOver) {
-        _firstHandedOver = now;
-        _firstTime = time;
-        _firstAhead = -1;
-    }
-    if (_firstAhead >= 0 || !isRunning) return;
-    NSTimeInterval firstHeard = now + ahead - (time - _firstTime);
-    _firstAhead = MIN(MAX(firstHeard - _firstHandedOver, 0), kMostAhead);
-}
-
-- (void)handOver:(const AudioBufferList *)buffers frames:(NSUInteger)frames ahead:(NSTimeInterval)ahead {
-    void (^handler)(AVAudioPCMBuffer *, NSTimeInterval) = self.handler;
+- (void)handOver:(const AudioBufferList *)buffers frames:(NSUInteger)frames heard:(NSTimeInterval)heard isCertain:(BOOL)isCertain {
+    void (^handler)(AVAudioPCMBuffer *, NSTimeInterval, BOOL) = self.handler;
     AVAudioPCMBuffer *copy = handler ? [[AVAudioPCMBuffer alloc] initWithPCMFormat:_format frameCapacity:(AVAudioFrameCount)frames] : nil;
     if (!copy) return;
     copy.frameLength = (AVAudioFrameCount)frames;
     for (NSUInteger channel = 0; channel < _channels; channel++) memcpy(copy.floatChannelData[channel], buffers->mBuffers[channel].mData, frames * sizeof(float));
-    dispatch_async(_queue, ^{ handler(copy, ahead); });
-}
-
-/// Replaces the samples by those of a moment ago.
-- (void)hold:(AudioBufferList *)buffers frames:(NSUInteger)frames {
-    NSTimeInterval delay = self.delay;
-    if (delay > 0) delay = MAX(delay - MAX(_firstAhead, 0), 0);
-    NSUInteger late = MIN((NSUInteger)(delay * _format.sampleRate), _ringFrames - 1);
-    for (NSUInteger channel = 0; channel < _channels; channel++) {
-        float *samples = buffers->mBuffers[channel].mData, *ring = _ring + channel * _ringFrames;
-        NSUInteger write = _ringPosition, read = (write + _ringFrames - late) % _ringFrames;
-        for (NSUInteger frame = 0; frame < frames; frame++) {
-            ring[write] = samples[frame];
-            samples[frame] = ring[read];
-            if (++write == _ringFrames) write = 0;
-            if (++read == _ringFrames) read = 0;
-        }
-    }
-    _ringPosition = (_ringPosition + frames) % _ringFrames;
+    dispatch_async(_queue, ^{ handler(copy, heard, isCertain); });
 }
 
 @end

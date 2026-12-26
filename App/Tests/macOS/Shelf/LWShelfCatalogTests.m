@@ -28,7 +28,7 @@
 #import "LWShelfHotspot.h"
 #import "LWShelfPages.h"
 #import "LWShelfPlayerFixture.h"
-#import "LWShelfPlayerView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfSearch.h"
 #import "LWShelfSound.h"
 #import "LWOPML.h"
@@ -611,19 +611,19 @@
     LWShelfPlayer *hearing = [[LWShelfPlayer alloc] initWithPlayer:transport clock:^{ return CACurrentMediaTime(); }];
     LWAirPlaySpeakerSearch *search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:1 browserFactory:^{ return LWQuietBrowser.new; }];
     LWShelfSound *sound = [[LWShelfSound alloc] initWithPlayer:transport search:search defaults:self.defaults];
-    XCTAssertNotNil([[LWShelfPlayerView alloc] initWithShelf:shelf player:hearing sound:sound defaults:self.defaults]);
+    LWPlayerHost *host = [[LWPlayerHost alloc] initWithPlayer:hearing sound:sound defaults:self.defaults];
+    [host enterShelf:shelf];
     [self publish:@"a" state:@"live"];
     self.catalog.live.firstObject.parseObject[LWChannelFieldStreamUrl] = @"https://example.invalid/live.mp3";
     if (shelf.state.openPage != LWShelfPageToday) [shelf togglePage:LWShelfPageToday];
     [self runQueuedWork];
-    XCTAssertNil([self viewOfClass:LWShelfPlayerView.class in:shelf]);
+    XCTAssertFalse(host.isShown);
 
     LWLiveCard *card = [self viewOfClass:LWLiveCard.class in:shelf];
     [card.hotspot accessibilityPerformPress];
     [self runQueuedWork];
     XCTAssertEqual(transport.streams.count, 1U);
-    LWShelfPlayerView *player = [self viewOfClass:LWShelfPlayerView.class in:shelf];
-    XCTAssertEqual(NSWidth(player.frame), 104);
+    XCTAssertEqual(NSWidth(host.device.plate), LWSmallWidth);
     XCTAssertTrue(card.isListening);
 
     [transport.lastStream arrive];
@@ -631,8 +631,8 @@
     [self runQueuedWork];
     XCTAssertEqual(transport.status, LWPlayerStatusPaused);
     XCTAssertFalse(card.isListening);
-    XCTAssertEqual(NSWidth(player.frame), 104, @"A pause keeps the player");
-    [player togglePlayerSound:nil];
+    XCTAssertTrue(host.isShown, @"A pause keeps the player");
+    [host togglePlayerSound:nil];
     [self runQueuedWork];
     XCTAssertTrue(card.isListening, @"The card follows the player");
     [window close];

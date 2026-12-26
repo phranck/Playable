@@ -6,7 +6,7 @@
 #import <AppKit/AppKit.h>
 #import "LWShelfSource.h"
 
-@class LWShelfCommands, LWShelfPlayer, LWShelfPlayerView, LWShelfSettings, LWShelfSound, LWShelfWindow;
+@class LWShelfCommands, LWShelfPlayer, LWPlayerHost, LWShelfSettings, LWShelfSound, LWShelfWindow;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -48,7 +48,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) LWShelfCommands *commands;
 
 /// The player of the shelf on screen.
-@property (nonatomic, readonly) LWShelfPlayerView *playerView;
+@property (nonatomic, readonly) LWPlayerHost *host;
 
 /// Brings the window to the front, also a closed one and one in the Dock.
 - (IBAction)show:(nullable id)sender;

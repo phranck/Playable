@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfSound.h"
+#import "LWAirPlayOutput.h"
 #import "LWAirPlayReceiver.h"
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWChannel.h"
@@ -19,11 +20,11 @@ static const float kRounding = 0.04F;
 
 @interface LWShelfOutput ()
 @property (nonatomic, copy) NSString *identifier, *name;
-@property (nonatomic, copy, nullable) NSString *product;
-@property (nonatomic, strong, nullable) NSImage *image;
+@property (nonatomic, copy, nullable) NSString *product, *failure, *briefFailure;
 @property (nonatomic, getter=isOn) BOOL on;
 @property (nonatomic, getter=isBusy) BOOL busy;
 @property (nonatomic) float level;
+@property (nonatomic) BOOL knowsLevel;
 @end
 
 @implementation LWShelfOutput
@@ -33,15 +34,19 @@ static const float kRounding = 0.04F;
     LWPlayer *_player;
     LWAirPlaySpeakerSearch *_search;
     NSUserDefaults *_defaults;
-    /// The volume of every output that is on, as the listener left it.
+    /// The volume of every output that is on, as the listener left it. Speakers that have not said theirs are missing.
     NSMutableDictionary<NSString *, NSNumber *> *_levels;
+    /// The speakers that are on without a known volume.
+    NSSet<NSString *> *_unknown;
     /// The volumes compared with the loudest one. They outlast silence.
     NSMutableDictionary<NSString *, NSNumber *> *_shares;
     /// The speakers that have not confirmed the last volume yet.
     NSMutableSet<NSString *> *_unconfirmed;
     NSString *_busyOutput;
-    /// Why the last switching failed.
-    NSString *_failure;
+    /// Why the last switching failed, as a sentence and in a few words.
+    NSString *_failure, *_briefFailure;
+    /// The output that failed.
+    NSString *_failedOutput;
 }
 
 - (instancetype)initWithPlayer:(LWPlayer *)player search:(LWAirPlaySpeakerSearch *)search defaults:(NSUserDefaults *)defaults {
@@ -100,36 +105,36 @@ static const float kRounding = 0.04F;
 
 - (NSArray<LWShelfOutput *> *)outputs {
     let mac = [self outputWithIdentifier:LWShelfThisMac name:NSLocalizedString(@"This Mac", @"AirPlay destination")];
-    let model = NSImage.currentDeviceModel ?: @"";
-    mac.product = [LWAirPlayReceiver productNameForManufacturer:@"" model:model];
-    mac.image = NSImage.currentDeviceImage ?: [self symbolNamed:[LWAirPlayReceiver symbolNameForManufacturer:@"" model:model]];
+    mac.product = [LWAirPlayReceiver productNameForManufacturer:@"" model:NSImage.currentDeviceModel ?: @""];
 
     let outputs = [NSMutableArray<LWShelfOutput *> arrayWithObject:mac];
     for (LWAirPlayReceiver *speaker in self.speakers) {
         let output = [self outputWithIdentifier:speaker.identifier name:speaker.name];
         output.product = [speaker productNameFromResolvedNames:_search.productNames];
-        output.image = [self symbolNamed:speaker.symbolName];
         [outputs addObject:output];
     }
     return outputs;
 }
 
-- (NSImage *)symbolNamed:(NSString *)name { return [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil]; }
-
 - (LWShelfOutput *)outputWithIdentifier:(NSString *)identifier name:(NSString *)name {
     let output = LWShelfOutput.new;
     output.identifier = identifier;
     output.name = name;
-    output.on = _levels[identifier] != nil;
+    output.on = [self isOn:identifier];
     output.busy = [identifier isEqualToString:_busyOutput];
     output.level = _levels[identifier].floatValue;
+    output.knowsLevel = _levels[identifier] != nil;
+    output.failure = [identifier isEqualToString:_failedOutput] ? _failure : nil;
+    output.briefFailure = output.failure ? _briefFailure : nil;
     return output;
 }
 
-- (BOOL)canSwitchOff { return _levels.count > 1 && !_busyOutput; }
+- (BOOL)isOn:(NSString *)identifier { return _levels[identifier] || [_unknown containsObject:identifier]; }
+
+- (BOOL)canSwitchOff { return _levels.count + _unknown.count > 1 && !_busyOutput; }
 
 - (void)toggleOutput:(NSString *)identifier {
-    let isOn = _levels[identifier] != nil;
+    let isOn = [self isOn:identifier];
     if (_busyOutput || (isOn && !self.canSwitchOff)) return;
 
     _failure = nil;
@@ -147,6 +152,21 @@ static const float kRounding = 0.04F;
     // This Mac goes on playing when the first speaker joins it.
     if (self.chosen.count == 0) _player.playsAlongSpeakers = YES;
 
+    [self switchTo:wanted busy:identifier];
+}
+
+- (BOOL)reachesSpeakers { return self.chosen.count > 0; }
+- (BOOL)canPlayOnlyHere { return self.reachesSpeakers && !_busyOutput; }
+
+- (void)playOnlyHere {
+    if (!self.canPlayOnlyHere) return;
+
+    _failure = nil;
+    [self switchTo:@[] busy:LWShelfThisMac];
+}
+
+/// Hands the sound to these speakers. The output that was pressed is busy until they answer.
+- (void)switchTo:(NSArray<LWAirPlayReceiver *> *)wanted busy:(NSString *)identifier {
     _busyOutput = identifier;
     [self publish];
     @weakify(self);
@@ -157,8 +177,15 @@ static const float kRounding = 0.04F;
 }
 
 - (void)didSwitchTo:(NSArray<LWAirPlayReceiver *> *)wanted error:(NSError *)error {
+    _failedOutput = _busyOutput;
     _busyOutput = nil;
-    if (error) _failure = [_player messageForAirPlayError:error requestedReceivers:wanted];
+    if (error) {
+        _failure = [_player messageForAirPlayError:error requestedReceivers:wanted];
+        let joins = [[wanted valueForKey:@"identifier"] containsObject:_failedOutput];
+        _briefFailure = !joins ? NSLocalizedString(@"Still connected", @"Player, below a speaker that could not be switched off, at most 17 letters")
+                      : error.code == LWAirPlayOutputErrorPairingRefused ? NSLocalizedString(@"Access denied", @"Player, below a speaker that refused, at most 17 letters")
+                      : NSLocalizedString(@"No connection", @"Player, on its display");
+    }
     [self follow];
 }
 
@@ -166,15 +193,25 @@ static const float kRounding = 0.04F;
     if (_failure) return _failure;
     switch (_search.state) {
         case LWAirPlaySearchDenied:
-            return NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.", @"Sound page");
+            return NSLocalizedString(@"AirPlay needs access to the local network. Allow “Local Network” for Playable in System Settings to see your speakers.", @"Player, beside the speakers");
         case LWAirPlaySearchFailed:
-            return NSLocalizedString(@"Playable can't look for AirPlay speakers right now.", @"Sound page");
+            return NSLocalizedString(@"Playable can't look for AirPlay speakers right now.", @"Player, beside the speakers");
         case LWAirPlaySearchEmpty:
-            return self.chosen.count ? nil : NSLocalizedString(@"There is no AirPlay speaker around.", @"Sound page");
+            return self.chosen.count ? nil : NSLocalizedString(@"There is no AirPlay speaker around.", @"Player, beside the speakers");
         case LWAirPlaySearchIdle:
         case LWAirPlaySearchRunning:
         case LWAirPlaySearchFound:
             return nil;
+    }
+}
+
+- (NSString *)briefNote {
+    if (!self.note) return nil;
+    if (_failure) return _briefFailure;
+    switch (_search.state) {
+        case LWAirPlaySearchDenied: return NSLocalizedString(@"No network access", @"Player, beside the speakers, at most 17 letters");
+        case LWAirPlaySearchFailed: return NSLocalizedString(@"Search failed", @"Player, beside the speakers, at most 17 letters");
+        default: return NSLocalizedString(@"No speakers found", @"Player, beside the speakers, at most 17 letters");
     }
 }
 
@@ -188,14 +225,17 @@ static const float kRounding = 0.04F;
     if (self.chosen.count == 0 && !_busyOutput) _player.playsAlongSpeakers = NO;
 
     let known = [NSMutableDictionary<NSString *, NSNumber *> new];
+    let unknown = [NSMutableSet<NSString *> new];
     if (_player.soundsHere) known[LWShelfThisMac] = @(_player.localVolume);
     for (LWAirPlayReceiver *speaker in self.chosen) {
         let reported = _player.airPlaySpeakerVolumes[speaker.identifier];
         let left = _levels[speaker.identifier];
         let isOurs = left && (!reported || [_unconfirmed containsObject:speaker.identifier] ||
                               fabsf(reported.floatValue - left.floatValue) < kRounding);
-        known[speaker.identifier] = isOurs ? left : reported ?: @(_player.localVolume);
+        known[speaker.identifier] = isOurs ? left : reported;
+        if (!known[speaker.identifier]) [unknown addObject:speaker.identifier];
     }
+    _unknown = unknown;
     if ([known isEqualToDictionary:_levels]) return;
 
     _levels = known;
@@ -224,6 +264,8 @@ static const float kRounding = 0.04F;
     }];
 }
 
+- (BOOL)knowsLevel { return _levels.count > 0; }
+
 - (float)level { return [[_levels.allValues valueForKeyPath:@"@max.self"] floatValue]; }
 
 - (void)setLevel:(float)level {
@@ -236,7 +278,8 @@ static const float kRounding = 0.04F;
 }
 
 - (void)setLevel:(float)level ofOutput:(NSString *)identifier {
-    if (!_levels[identifier]) return;
+    // A fader that a hand has just let go still has to hear that its volume is unknown.
+    if (!_levels[identifier]) return [self publish];
 
     [self apply:MIN(MAX(level, 0), 1) to:identifier];
     [self compareLevels];
@@ -268,7 +311,11 @@ static const float kRounding = 0.04F;
         if (error) LWLogError(@"the AirPlay volume could not be changed: %@", error.localizedDescription);
         [self->_unconfirmed removeObject:identifier];
         // A newer volume follows even if this one failed.
-        if (![self->_levels[identifier] ?: level isEqualToNumber:level]) [self sendLevelTo:identifier];
+        if (![self->_levels[identifier] ?: level isEqualToNumber:level]) return [self sendLevelTo:identifier];
+        if (!error) return;
+        // What the speaker did not take gives way to what it said last. It says nothing now, because nothing changed there.
+        [self->_levels removeObjectForKey:identifier];
+        [self follow];
     }];
 }
 
@@ -283,7 +330,10 @@ static const float kRounding = 0.04F;
     LWChannel *channel = note.userInfo[kUserInfoPlayingChannelKey];
     if (channel != _player.currentChannel || _defaults.volumeLevelPersistenceBehaviour != LWPlayerVolumeLevelPersistenceBehaviourPerChannel) return;
     // Whoever listens elsewhere keeps the volume of this moment.
-    if (_player.soundsHere) _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
+    if (!_player.soundsHere) return;
+
+    _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
+    [self follow];
 }
 
 @end

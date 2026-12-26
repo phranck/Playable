@@ -61,7 +61,7 @@ static const CGFloat LWMaximumSaturation = 0.85;
 static const CGFloat LWMinimumBrightness = 0.32;
 /// The brightest panel uses the same ceiling as the Mac player.
 static const CGFloat LWMaximumBrightness = 0.58;
-/// Start tinted controls at the brightness used by `LWPlayerTint.brightColor`.
+/// Tinted controls start nearly at full brightness, so they stand out from the panel.
 static const CGFloat LWControlBrightness = 0.92;
 /// The unfilled track in mockup 05 blends the control color into the panel.
 static const CGFloat LWTrackOpacity = 0.3;
