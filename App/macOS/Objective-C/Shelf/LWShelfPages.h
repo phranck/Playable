@@ -8,7 +8,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /**
- Fills the sheets of today, all podcasts, browsing and searching, and looks after a listener who has no podcasts yet.
+ Fills the sheets of today, the subscribed podcasts, browsing and searching, and looks after a listener who has no podcasts yet.
 
  The shelf keeps it. What was filtered, sorted and searched last stays as long as the window.
  */
