@@ -100,6 +100,7 @@
 }
 
 - (void)addReceiver:(LWAirPlayReceiver *)receiver completionHandler:(void (^)(NSError *))handler {
+    if (self.staysBusy) return;
     if (!self.refusal) _levels[receiver.identifier] = @(self.groupVolume.floatValue);
     handler(self.refusal);
 }

@@ -416,6 +416,17 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertTrue([module.fader.accessibilityLabel containsString:@"Kitchen"]);
 }
 
+- (void)testTheMacKeyRestsWhileASpeakerIsSwitched {
+    [self openSpeakers:2];
+    let mac = self.device.modules[0].key;
+    [self.device.modules[2].key accessibilityPerformPress];
+    XCTAssertTrue(mac.enabled);
+    self.transport.output.staysBusy = YES;
+    [self.device.modules[3].key accessibilityPerformPress];
+    XCTAssertTrue(self.sound.outputs[2].busy);
+    XCTAssertFalse(mac.enabled, @"It could not do anything now");
+}
+
 - (void)testAFaderFollowsAChangeFromOutside {
     [self openSpeakers:1];
     [self.device.modules[2].key accessibilityPerformPress];

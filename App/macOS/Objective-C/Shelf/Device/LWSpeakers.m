@@ -157,7 +157,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     BOOL onlyHere = outputs.firstObject.on && !sound.reachesSpeakers;
     [_all showName:NSLocalizedString(@"Volume", @"") detail:NSLocalizedString(@"All together", @"Player, below the overall volume") lit:YES];
     [_all showOn:onlyHere busy:NO];
-    _all.key.enabled = onlyHere || sound.reachesSpeakers;
+    _all.key.enabled = onlyHere || sound.canPlayOnlyHere;
     [_all.fader goTo:sound.level motor:YES];
     for (LWShelfOutput *output in outputs) {
         LWModule *module = [self moduleFor:output];
