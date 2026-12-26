@@ -51,7 +51,11 @@
     example.obeys = YES;
     self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
     self.stage.shelf.prefersNoMotion = YES;
-    if (page != LWShelfPageNone) [self.stage.shelf togglePage:page];
+    if (page != LWShelfPageNone) {
+        [self.stage.shelf togglePage:page];
+        // A page appears once every picture is painted.
+        XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.sheet != nil; }]);
+    }
     [self.stage wait:0.5];
 }
 
