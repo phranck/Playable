@@ -26,16 +26,140 @@ static const uint8_t *LWFindGlyph(unichar unit) {
     return NULL;
 }
 
-/// The pattern of one character: itself, without its marks, as a capital, then the question mark. Whitespace has none.
+static BOOL LWIsBlank(NSString *character) { return [character stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length == 0; }
+
+/// The pattern of one character: itself, without its marks, then as a capital. Whitespace and other scripts have none.
 static const uint8_t *LWPattern(NSString *character) {
-    if ([character stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].length == 0) return NULL;
+    if (LWIsBlank(character)) return NULL;
     for (NSString *form in @[character, character.uppercaseString]) {
         for (NSString *candidate in @[form.precomposedStringWithCanonicalMapping, form.decomposedStringWithCanonicalMapping]) {
             const uint8_t *rows = LWFindGlyph([candidate characterAtIndex:0]);
             if (rows) return rows;
         }
     }
-    return LWFindGlyph('?');
+    return NULL;
+}
+
+/// The size at which capitals of the system font are as tall as a pattern.
+static const CGFloat LWScriptSize = 10;
+/// How far a letter may reach beyond the rows of its line without being made smaller. Only a faint edge gets lost.
+static const CGFloat LWScriptExcess = 0.6;
+
+/// Draws a line of text with one byte for each dot, which says how much of the dot is covered. A pictogram becomes a gray picture.
+static NSData *LWCoverage(NSInteger columns, NSInteger rows, void (^draw)(CGContextRef context)) {
+    NSMutableData *ink = [NSMutableData dataWithLength:(NSUInteger)(columns * rows)];
+    CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+    CGContextRef context = CGBitmapContextCreate(ink.mutableBytes, (size_t)columns, (size_t)rows, 8, (size_t)columns, gray, (CGBitmapInfo)kCGImageAlphaNone);
+    CGColorSpaceRelease(gray);
+    CGContextSetGrayFillColor(context, 1, 1);
+    CGContextSetShouldSmoothFonts(context, false);
+    draw(context);
+    CGContextRelease(context);
+    return ink;
+}
+
+static CTLineRef LWCreateLine(NSString *text, NSFont *font) {
+    NSDictionary *style = @{NSFontAttributeName: font, (id)kCTForegroundColorFromContextAttributeName: @YES};
+    return CTLineCreateWithAttributedString((CFAttributedStringRef)[[NSAttributedString alloc] initWithString:text attributes:style]);
+}
+
+static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, NULL, NULL, NULL); }
+
+/// A stretch of a text in the small face: characters with a pattern, or a stretch of another script. The latter stays in one piece,
+/// because its letters may join or run from right to left.
+@interface LWStretch : NSObject
+@property (nonatomic, copy) NSString *text;
+@property (nonatomic) BOOL foreign;
+/// The columns from its first one to that of the next stretch.
+@property (nonatomic) NSInteger columns;
+/// How much of each dot of its line is covered, for another script.
+@property (nonatomic) NSData *coverage;
+@end
+
+@implementation LWStretch
+
++ (instancetype)stretchOf:(NSString *)text foreign:(BOOL)foreign {
+    LWStretch *stretch = [self new];
+    stretch.text = text;
+    stretch.foreign = foreign;
+    if (foreign) [stretch rasterize]; else stretch.columns = [self countOf:text] * LWCellColumns;
+    return stretch;
+}
+
++ (NSInteger)countOf:(NSString *)text {
+    __block NSInteger count = 0;
+    [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences | NSStringEnumerationSubstringNotRequired usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
+        (void)character; (void)range; (void)enclosing; (void)stop;
+        count++;
+    }];
+    return count;
+}
+
+/// Letters stand on the line of the patterns. Taller ones go down as far as they fit, and those that never fit become smaller.
+- (void)rasterize {
+    CTLineRef line = LWCreateLine(self.text, [NSFont systemFontOfSize:LWScriptSize weight:NSFontWeightMedium]);
+    CGRect ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    CGFloat scale = CGRectIsEmpty(ink) ? 1 : MIN(1, (LWLineRows + LWScriptExcess) / ink.size.height);
+    if (scale < 1) {
+        CFRelease(line);
+        line = LWCreateLine(self.text, [NSFont systemFontOfSize:LWScriptSize * scale weight:NSFontWeightMedium]);
+        ink = CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds);
+    }
+    CGFloat above = CGRectGetMaxY(ink) - LWScriptExcess, below = -CGRectGetMinY(ink) - LWScriptExcess;
+    NSInteger base = MIN(MAX(LWGlyphRows, (NSInteger)ceil(above)), LWLineRows - MAX((NSInteger)ceil(below), 0));
+    // Marks of some scripts reach beyond the width of their letters.
+    NSInteger left = MAX((NSInteger)ceil(-CGRectGetMinX(ink)), 0), columns = MAX(left + (NSInteger)ceil(MAX(LWWidth(line), CGRectGetMaxX(ink))), 1);
+    self.coverage = LWCoverage(columns, LWLineRows, ^(CGContextRef context) {
+        CGContextSetTextPosition(context, left, LWLineRows - base);
+        CTLineDraw(line, context);
+    });
+    self.columns = columns + 1;
+    CFRelease(line);
+}
+
+/// Blanks and punctuation between two letters of another script, or after the last one, belong to it.
++ (NSArray<LWStretch *> *)stretchesOf:(NSString *)text {
+    NSMutableCharacterSet *neutral = [NSMutableCharacterSet whitespaceAndNewlineCharacterSet];
+    [neutral formUnionWithCharacterSet:NSCharacterSet.punctuationCharacterSet];
+    NSMutableArray<LWStretch *> *stretches = [NSMutableArray array];
+    NSMutableString *known = [NSMutableString string], *foreign = [NSMutableString string], *between = [NSMutableString string];
+    void (^finish)(NSMutableString *, BOOL) = ^(NSMutableString *part, BOOL isForeign) {
+        if (part.length) [stretches addObject:[self stretchOf:part foreign:isForeign]];
+        part.string = @"";
+    };
+    __block BOOL hasForeign = NO;
+    [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
+        (void)range; (void)enclosing; (void)stop;
+        if (!LWPattern(character) && !LWIsBlank(character)) {
+            hasForeign = YES;
+            finish(known, NO);
+            [foreign appendString:between];
+            [foreign appendString:character];
+            between.string = @"";
+        } else if (foreign.length && [character stringByTrimmingCharactersInSet:neutral].length == 0) {
+            [between appendString:character];
+        } else {
+            finish(foreign, YES);
+            [known appendString:between];
+            [known appendString:character];
+            between.string = @"";
+        }
+    }];
+    // A text that begins from the right is one piece, whatever else is in it.
+    if (hasForeign && LWRunsFromTheRight(text)) return @[[self stretchOf:text foreign:YES]];
+    [foreign appendString:between];
+    finish(foreign, YES);
+    finish(known, NO);
+    return stretches;
+}
+
+@end
+
+BOOL LWRunsFromTheRight(NSString *text) {
+    static NSRegularExpression *first;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ first = [NSRegularExpression regularExpressionWithPattern:@"^\\P{L}*[\\p{Hebrew}\\p{Arabic}\\p{Syriac}\\p{Thaana}\\p{Nko}]" options:0 error:NULL]; });
+    return [first firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
 }
 
 /// The colors of the tones, 0xRRGGBB, for each phosphor: ghost, normal, bright.
@@ -80,11 +204,6 @@ static uint8_t LWSegments(unichar character) {
 static const CGFloat LWNameSize = 16;
 enum { LWNameRows = 20, LWNameBase = 15 };
 
-static CTLineRef LWCreateNameLine(NSString *text) {
-    NSDictionary *style = @{NSFontAttributeName: LWNameFont(LWNameSize), (id)kCTForegroundColorFromContextAttributeName: @YES};
-    return CTLineCreateWithAttributedString((CFAttributedStringRef)[[NSAttributedString alloc] initWithString:text attributes:style]);
-}
-
 @implementation LWDotPicture {
     NSMutableData *_pixels;
     LWPhosphor _phosphor;
@@ -114,6 +233,22 @@ static CTLineRef LWCreateNameLine(NSString *text) {
 }
 
 - (void)write:(NSString *)text column:(NSInteger)column row:(NSInteger)row size:(NSInteger)size tone:(LWTone)tone {
+    for (LWStretch *stretch in [LWStretch stretchesOf:text]) {
+        if (stretch.foreign) [self lay:stretch.coverage columns:stretch.columns - 1 column:column row:row size:size tone:tone];
+        else [self writePatterns:stretch.text column:column row:row size:size tone:tone];
+        column += stretch.columns * size;
+    }
+}
+
+/// Lights every dot as much as it is covered.
+- (void)lay:(NSData *)coverage columns:(NSInteger)columns column:(NSInteger)column row:(NSInteger)row size:(NSInteger)size tone:(LWTone)tone {
+    const uint8_t *dots = coverage.bytes;
+    for (NSInteger place = 0; place < (NSInteger)coverage.length; place++) {
+        if (dots[place]) [self lightColumn:column + place % columns * size row:row + place / columns * size width:size height:size tone:tone strength:dots[place] / 255.0];
+    }
+}
+
+- (void)writePatterns:(NSString *)text column:(NSInteger)column row:(NSInteger)row size:(NSInteger)size tone:(LWTone)tone {
     __block NSInteger cell = 0;
     [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
         (void)range; (void)enclosing; (void)stop;
@@ -142,18 +277,20 @@ static CTLineRef LWCreateNameLine(NSString *text) {
 - (void)writeName:(NSString *)text column:(NSInteger)column row:(NSInteger)row tone:(LWTone)tone {
     NSInteger width = [LWDotPicture columnsOfText:text face:LWFaceName];
     if (width < 1) return;
-    NSMutableData *ink = [NSMutableData dataWithLength:(NSUInteger)(width * LWNameRows)];
-    CGContextRef context = CGBitmapContextCreate(ink.mutableBytes, (size_t)width, LWNameRows, 8, (size_t)width, NULL, (CGBitmapInfo)kCGImageAlphaOnly);
-    CGContextSetShouldAntialias(context, false);
-    CGContextSetTextPosition(context, 0, LWNameRows - LWNameBase);
-    CTLineRef line = LWCreateNameLine(text);
-    CTLineDraw(line, context);
-    CFRelease(line);
-    CGContextRelease(context);
-    const uint8_t *dots = ink.bytes;
-    for (NSInteger y = 0; y < LWNameRows; y++) for (NSInteger x = 0; x < width; x++) {
-        if (dots[y * width + x] > 127) [self lightColumn:column + x row:row + y width:1 height:1 tone:tone strength:1];
-    }
+    NSFont *face = LWNameFont(LWNameSize);
+    NSData *coverage = LWCoverage(width, LWNameRows, ^(CGContextRef context) {
+        CTLineRef line = LWCreateLine(text, face);
+        for (id part in (__bridge NSArray *)CTLineGetGlyphRuns(line)) {
+            CTRunRef run = (__bridge CTRunRef)part;
+            NSFont *font = ((__bridge NSDictionary *)CTRunGetAttributes(run))[NSFontAttributeName];
+            // The face of the names has hard dots. What it lacks comes from the system and needs shades.
+            CGContextSetShouldAntialias(context, ![font.familyName isEqualToString:face.familyName]);
+            CGContextSetTextPosition(context, 0, LWNameRows - LWNameBase);
+            CTRunDraw(run, context, CFRangeMake(0, 0));
+        }
+        CFRelease(line);
+    });
+    [self lay:coverage columns:width column:column row:row size:1 tone:tone];
 }
 
 /// The ends of the segments are cut at an angle, and one dark dot parts them from each other.
@@ -210,19 +347,16 @@ static CTLineRef LWCreateNameLine(NSString *text) {
 }
 
 + (NSInteger)columnsOfText:(NSString *)text size:(NSInteger)size {
-    __block NSInteger cells = 0;
-    [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences | NSStringEnumerationSubstringNotRequired usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
-        (void)character; (void)range; (void)enclosing; (void)stop;
-        cells++;
-    }];
-    return MAX(cells * LWCellColumns - 1, 0) * size;
+    NSInteger columns = 0;
+    for (LWStretch *stretch in [LWStretch stretchesOf:text]) columns += stretch.columns;
+    return MAX(columns - 1, 0) * size;
 }
 
 + (NSInteger)columnsOfText:(NSString *)text face:(LWFace)face {
     if (face == LWFaceSmall) return [self columnsOfText:text size:1];
     if (face == LWFaceName) {
-        CTLineRef line = LWCreateNameLine(text);
-        double width = CTLineGetTypographicBounds(line, NULL, NULL, NULL);
+        CTLineRef line = LWCreateLine(text, LWNameFont(LWNameSize));
+        double width = LWWidth(line);
         CFRelease(line);
         return (NSInteger)ceil(width);
     }

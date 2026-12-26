@@ -90,7 +90,7 @@ static const NSInteger LWGap = 30;
         text = [[text substringToIndex:[text rangeOfComposedCharacterSequenceAtIndex:end - 1].location] stringByAppendingString:@"…"];
         columns = [LWDotPicture columnsOfText:text face:_face];
     }
-    NSInteger loop = columns + LWGap, width = runs ? loop + _length : MAX(columns, 1);
+    NSInteger loop = columns + LWGap, width = runs ? loop + columns : MAX(columns, 1);
     LWDotPicture *picture = [[LWDotPicture alloc] initWithColumns:width rows:height phosphor:phosphor];
     [picture write:text column:0 row:0 face:_face tone:tone];
     if (runs) [picture write:text column:loop row:0 face:_face tone:tone];
@@ -105,11 +105,13 @@ static const NSInteger LWGap = 30;
         [self addSublayer:self->_text];
     });
     if (!runs) return;
-    // Whole dots only, or the lattice would cut the letters: one value for each step, first resting.
+    // Whole dots only, or the lattice would cut the letters: one value for each step, first resting. Hebrew and Arabic are read from
+    // the right end, so they run the other way.
+    BOOL back = LWRunsFromTheRight(text);
     NSMutableArray *values = [NSMutableArray array], *times = [NSMutableArray array];
     double length = LWRest + loop / LWRun;
     for (NSInteger step = 0; step <= loop; step++) {
-        [values addObject:@(-step)];
+        [values addObject:@(back ? step - loop - columns + _length : -step)];
         [times addObject:@(step ? (LWRest + (step - 1) / LWRun) / length : 0)];
     }
     [times addObject:@1];

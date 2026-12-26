@@ -1428,7 +1428,8 @@ enum { LWBoardRows = 34 };
     enum { side = 56, size = 5 };
     LWDotPicture *picture = [[LWDotPicture alloc] initWithColumns:side rows:side phosphor:_phosphor];
     [picture lightColumn:0 row:0 width:side height:side tone:LWToneGhost strength:1];
-    [picture write:[LWShelfWords initialOfPodcast:_player.name ?: @""] column:(side - 5 * size) / 2 row:(side - 7 * size) / 2 size:size tone:LWToneNormal];
+    NSString *initial = [LWShelfWords initialOfPodcast:_player.name ?: @""];
+    [picture write:initial column:(side - [LWDotPicture columnsOfText:initial size:size]) / 2 row:(side - 7 * size) / 2 size:size tone:LWToneNormal];
     id dots = picture.image;
     return LWImage(CGSizeMake(4 * side, 4 * side), ^(CGContextRef context) {
         CGContextSetInterpolationQuality(context, kCGInterpolationNone);

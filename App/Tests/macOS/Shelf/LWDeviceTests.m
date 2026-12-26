@@ -354,6 +354,24 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual(self.endless, playing);
 }
 
+- (void)testALongTextRunsTheWayItIsRead {
+    XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    let line = [LWLine lineAtColumn:0 row:0 length:40 face:LWFaceSmall down:NO];
+    NSArray<NSNumber *> *(^run)(NSString *) = ^(NSString *text) {
+        [line show:text tone:LWToneNormal phosphor:LWPhosphorBlue alignment:LWTextLeft still:NO];
+        return ((CAKeyframeAnimation *)[line.sublayers.lastObject animationForKey:@"run"]).values;
+    };
+    let ahead = run(@"A podcast with a long name");
+    XCTAssertEqualObjects(ahead.firstObject, @0);
+    XCTAssertLessThan(ahead.lastObject.integerValue, 0);
+    NSString *arabic = @"بودكاست عربي باسم طويل";
+    let back = run(arabic);
+    XCTAssertGreaterThan(back.lastObject.integerValue, back.firstObject.integerValue);
+    let columns = [LWDotPicture columnsOfText:arabic face:LWFaceSmall], place = back.firstObject.integerValue, width = (NSInteger)line.sublayers.lastObject.bounds.size.width;
+    XCTAssertEqual(place + width, 40, @"Its first letter stands at the right end");
+    XCTAssertEqual(back.lastObject.integerValue + columns, 40, @"It ends where the round begins again");
+}
+
 - (void)testTheOtherSizeRestsAfterTheChange {
     XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
     self.device.awake = YES;

@@ -52,6 +52,63 @@ static LWDotPicture *written(NSString *text, LWFace face) {
     }
 }
 
+/// Names from all over the world, as the podcast directory has them.
+static NSArray<NSString *> *namesOfTheWorld(void) {
+    return @[@"Привет, мир! Живой эфир", @"Ελληνική Ραδιοφωνία Ψυχή", @"東京ポッドキャスト 日本語", @"한국어 팟캐스트 라디오", @"中文播客节目 第12回", @"بودكاست عربي", @"פודקאסט ישראל", @"हिन्दी पॉडकास्ट", @"พอดแคสต์ไทย", @"Radio 東京 Live 🎙"];
+}
+
+- (void)testNoScriptTurnsIntoQuestionMarks {
+    for (NSNumber *face in @[@(LWFaceSmall), @(LWFaceName)]) {
+        let seen = [NSMutableSet<NSData *> new];
+        for (NSString *text in @[@"?", @"я", @"ж", @"λ", @"ψ", @"東", @"京", @"한", @"ع", @"ש", @"ह", @"ท", @"🎙"]) [seen addObject:bytes(written(text, face.integerValue))];
+        XCTAssertEqual(seen.count, 13U, @"Each one looks different, and none like a question mark");
+        XCTAssertFalse([seen containsObject:bytes(written(@"", face.integerValue))]);
+    }
+}
+
+- (void)testAWideLetterTakesTheRoomItSays {
+    for (NSString *text in namesOfTheWorld()) {
+        let columns = [LWDotPicture columnsOfText:text face:LWFaceSmall];
+        let exact = [[LWDotPicture alloc] initWithColumns:columns rows:LWLineRows phosphor:LWPhosphorBlue], wide = [[LWDotPicture alloc] initWithColumns:columns + 30 rows:LWLineRows phosphor:LWPhosphorBlue];
+        for (LWDotPicture *picture in @[exact, wide]) [picture write:text column:0 row:0 face:LWFaceSmall tone:LWToneNormal];
+        const uint8_t *all = bytes(wide).bytes;
+        for (NSInteger row = 0; row < LWLineRows; row++) for (NSInteger column = columns; column < columns + 30; column++) {
+            XCTAssertEqual(all[(row * (columns + 30) + column) * 4 + 3], 0, @"%@ reaches further", text);
+        }
+    }
+    XCTAssertEqual([LWDotPicture columnsOfText:@"AB" face:LWFaceSmall] * 5, [LWDotPicture columnsOfText:@"AB" size:5]);
+    XCTAssertEqual([LWDotPicture columnsOfText:@"東" face:LWFaceSmall] * 5, [LWDotPicture columnsOfText:@"東" size:5]);
+}
+
+/// `TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWDotMatrixTests/testPictureOfScripts`
+- (void)testPictureOfScripts {
+    XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
+
+    let names = namesOfTheWorld();
+    let rows = (NSInteger)names.count * 34 + 4;
+    let picture = [[LWDotPicture alloc] initWithColumns:250 rows:rows phosphor:LWPhosphorBlue];
+    [names enumerateObjectsUsingBlock:^(NSString *name, NSUInteger place, BOOL *stop) {
+        [picture write:name column:4 row:(NSInteger)place * 34 + 2 face:LWFaceName tone:LWToneBright];
+        [picture write:name column:4 row:(NSInteger)place * 34 + 23 face:LWFaceSmall tone:LWToneNormal];
+    }];
+    let field = [LWDotField fieldWithColumns:250 rows:rows];
+    let layer = [LWDotField pictureLayerAtColumn:0 row:0 columns:250 rows:rows];
+    layer.contents = picture.image;
+    [field.dots addSublayer:layer];
+    let size = field.bounds.size;
+    let image = LWImage(CGSizeMake(size.width * 2, size.height * 2), ^(CGContextRef context) {
+        // Layers draw their pictures from the bottom.
+        CGContextTranslateCTM(context, 0, size.height * 2);
+        CGContextScaleCTM(context, 2, -2);
+        CGContextSetInterpolationQuality(context, kCGInterpolationNone);
+        [field renderInContext:context];
+    });
+    let folder = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:@"Shelf"];
+    [NSFileManager.defaultManager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    let bitmap = [[NSBitmapImageRep alloc] initWithCGImage:(__bridge CGImageRef)image];
+    XCTAssertTrue([[bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToURL:[folder URLByAppendingPathComponent:@"scripts.png"] atomically:YES]);
+}
+
 - (void)testEveryDigitLooksDifferent {
     let seen = [NSMutableSet<NSData *> new];
     for (NSUInteger digit = 0; digit < 10; digit++) [seen addObject:bytes(written(@(digit).stringValue, LWFaceNumber))];

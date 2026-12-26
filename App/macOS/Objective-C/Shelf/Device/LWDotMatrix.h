@@ -5,6 +5,9 @@
 
 /// The dot matrix: dots of 1.5 pt with gaps of 0.5 pt, characters of 5 x 7 dots.
 ///
+/// Scripts without such characters come from the fonts of the system, as wide as they need to be. Their dots differ in brightness,
+/// which keeps even the many strokes of a Japanese character apart in nine rows.
+///
 /// A picture on the matrix is a bitmap with one pixel per dot. The layer enlarges it without smoothing and lays a lattice
 /// over it that covers the gaps, so an update costs a few kilobytes and no drawing.
 #import "LWDrawing.h"
@@ -49,6 +52,9 @@ typedef NS_ENUM(NSInteger, LWFace) { LWFaceSmall, LWFaceName, LWFaceNumber };
 /// The rows of a line in a face.
 + (NSInteger)rowsOfFace:(LWFace)face;
 @end
+
+/// Whether the first letter of a text belongs to a script that runs from right to left.
+BOOL LWRunsFromTheRight(NSString *text);
 
 /// A field of dots with its unlit dots. Its `dots` layer measures in dots; put layers with dot pictures into it.
 @interface LWDotField : CALayer
