@@ -69,7 +69,7 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  Whether every speaker is silent, although each keeps its volume. Set it from any thread, also before the group is open.
 
  Speakers fall silent at once, and so does one that joins. Keep writing whilst muted: the sound goes on unheard and is
- back a quarter of a second after unmuting.
+ back three quarters of a second after unmuting.
  */
 @property (nonatomic, assign, getter=isMuted) BOOL muted;
 

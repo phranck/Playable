@@ -240,18 +240,6 @@ static const float kRounding = 0.04F;
 
     _levels = known;
     [self compareLevels];
-    [self fitThisMac];
-}
-
-/// While this Mac is off, it follows the others in silence. It never comes back louder than what is heard, not even
-/// when the only speaker is lost.
-- (void)fitThisMac {
-    if (_player.soundsHere || !_levels.count) return;
-
-    let level = self.level * (_shares[LWShelfThisMac] ?: @1).floatValue;
-    if (level == _player.localVolume) return;
-    _player.localVolume = level;
-    [self keepLevel:level];
 }
 
 /// Remembers the ratio of the volumes, except in silence, which has none.
@@ -268,12 +256,14 @@ static const float kRounding = 0.04F;
 
 - (float)level { return [[_levels.allValues valueForKeyPath:@"@max.self"] floatValue]; }
 
+- (float)shareOf:(NSString *)identifier { return (_shares[identifier] ?: @1).floatValue; }
+
 - (void)setLevel:(float)level {
     let wanted = MIN(MAX(level, 0), 1);
-    for (NSString *identifier in _levels.allKeys) {
-        [self apply:wanted * (_shares[identifier] ?: @1).floatValue to:identifier];
-    }
-    [self fitThisMac];
+    BOOL isHeard = NO;
+    for (NSString *identifier in _levels) isHeard |= [self shareOf:identifier] > 0;
+    // Where only outputs turned down to silence are left, the ratio to a louder one that is gone would keep them there.
+    for (NSString *identifier in _levels.allKeys) [self apply:isHeard ? wanted * [self shareOf:identifier] : wanted to:identifier];
     [self publish];
 }
 
@@ -283,7 +273,6 @@ static const float kRounding = 0.04F;
 
     [self apply:MIN(MAX(level, 0), 1) to:identifier];
     [self compareLevels];
-    [self fitThisMac];
     [self publish];
 }
 

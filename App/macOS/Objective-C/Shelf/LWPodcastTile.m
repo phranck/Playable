@@ -19,8 +19,9 @@ const NSSize LWPodcastTileLeastSize = {176, 290};
 const CGFloat LWPodcastTileReach = 8;
 
 static const CGFloat kCoverRadius = 13;
-static const CGFloat kNameTop = 95, kFollowersTop = 113, kFollowersSign = 11, kFollowersGap = 5;
-/// The buttons on the smaller cover: their edges and how far down they begin, below the mark in the corner.
+/// How far below the cover the name and the followers begin.
+static const CGFloat kNameGap = 3, kFollowersTop = 21, kFollowersSign = 11, kFollowersGap = 5;
+/// The buttons on the smaller cover: their edges and how far down they begin on the smallest one, below the mark in the corner.
 static const CGFloat kPlayEdge = 36, kPlayTop = 19, kSubscribeEdge = 26, kSubscribeTop = 61;
 /// How far the mark reaches over the corner, how high it is and how much of the sheet surrounds it.
 static const CGFloat kBadgeReach = 4, kBadgeHeight = 19, kBadgePadding = 7, kBadgeEdge = 2;
@@ -76,13 +77,11 @@ static const NSTimeInterval kFilterTime = 0.3;
     if (!self) return nil;
 
     _name = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfTextColor];
-    [_name placeAtLeft:0 top:kNameTop width:LWPodcastTileWidth];
     [self addSubview:_name positioned:NSWindowBelow relativeTo:self.hotspot];
     [self addNumberOfFollowers];
     [self addPlayButtonWithEdge:kPlayEdge];
-    self.play.frame = NSMakeRect((LWPodcastTileWidth - kPlayEdge) / 2, kPlayTop, kPlayEdge, kPlayEdge);
     [self addSubscribeButtonOnCoverWithEdge:kSubscribeEdge];
-    self.subscribe.frame = NSMakeRect((LWPodcastTileWidth - kSubscribeEdge) / 2, kSubscribeTop, kSubscribeEdge, kSubscribeEdge);
+    [self place];
     return self;
 }
 
@@ -91,9 +90,6 @@ static const NSTimeInterval kFilterTime = 0.3;
     _people = [NSImageView imageViewWithImage:[[NSImage imageWithSystemSymbolName:@"person.2.fill" accessibilityDescription:nil] imageWithSymbolConfiguration:size]];
     _people.contentTintColor = NSColor.shelfSecondaryTextColor;
     _number = [NSTextField shelfLabelWithSize:12 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    let width = ceil(_people.image.size.width), left = width + kFollowersGap;
-    [_number placeAtLeft:left top:kFollowersTop width:LWPodcastTileWidth - left];
-    _people.frame = NSMakeRect(0, NSMidY(_number.frame) - kFollowersSign, width, 2 * kFollowersSign);
     for (NSView *view in @[_people, _number]) {
         view.accessibilityElement = NO;
         [self addSubview:view positioned:NSWindowBelow relativeTo:self.hotspot];
@@ -117,11 +113,24 @@ static const NSTimeInterval kFilterTime = 0.3;
 
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
-    if (_state) [self place];
+    if (_name) [self place];
 }
 
-/// The larger tile: everything below the cover moves with its lower edge.
+/// The cover is as wide as the tile allows, and everything below it moves with its lower edge.
 - (void)place {
+    if (!_state) {
+        let width = NSWidth(self.bounds), lower = (width - LWPodcastTileWidth) / 2;
+        self.cover.frame = NSMakeRect(0, 0, width, width);
+        [_name placeAtLeft:0 top:width + kNameGap width:width];
+        let sign = ceil(_people.image.size.width), left = sign + kFollowersGap;
+        [_number placeAtLeft:left top:width + kFollowersTop width:width - left];
+        _people.frame = NSMakeRect(0, NSMidY(_number.frame) - kFollowersSign, sign, 2 * kFollowersSign);
+        self.play.frame = NSMakeRect((width - kPlayEdge) / 2, lower + kPlayTop, kPlayEdge, kPlayEdge);
+        self.subscribe.frame = NSMakeRect((width - kSubscribeEdge) / 2, lower + kSubscribeTop, kSubscribeEdge, kSubscribeEdge);
+        [_badge setFrameOrigin:NSMakePoint(width + kBadgeReach + kBadgeEdge - NSWidth(_badge.frame), -kBadgeReach - kBadgeEdge)];
+        return;
+    }
+
     let edge = NSWidth(self.bounds) - 2 * LWPodcastTileReach, below = kLargeTop + edge;
     self.cover.frame = NSMakeRect(LWPodcastTileReach, kLargeTop, edge, edge);
     [_name placeAtLeft:LWPodcastTileReach top:below + kLargeName width:edge];
@@ -155,8 +164,8 @@ static const NSTimeInterval kFilterTime = 0.3;
     let isLive = LWShelfBroadcastIsAudible(self.podcast.broadcast);
     if (isLive && !_badge) {
         _badge = [LWLiveBadge new];
-        [_badge setFrameOrigin:NSMakePoint(LWPodcastTileWidth + kBadgeReach + kBadgeEdge - NSWidth(_badge.frame), -kBadgeReach - kBadgeEdge)];
         [self addSubview:_badge positioned:NSWindowBelow relativeTo:self.hotspot];
+        [self place];
     }
     _badge.hidden = !isLive;
 }
