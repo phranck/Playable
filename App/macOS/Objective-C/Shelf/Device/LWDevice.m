@@ -122,6 +122,8 @@ enum { LWBoardRows = 34 };
     LWPhosphor _shownPhosphor;
     LWDotField *_info, *_board, *_strip;
     CALayer *_boardPicture, *_stripPicture, *_seekPicture;
+    /// The number of listeners on the display.
+    NSInteger _listeners;
     LWLine *_kind, *_state, *_name, *_episode, *_chapterLine, *_elapsed, *_rest, *_word, *_stripName, *_stripTime, *_stripWord;
     LWKey *_back, *_ahead, *_stop, *_mute, *_chapters, *_chat, *_airPlay;
     LWRegion *_cover, *_seek, *_analyzer, *_text;
@@ -855,6 +857,8 @@ enum { LWBoardRows = 34 };
     [_name show:name tone:LWToneBright phosphor:phosphor alignment:LWTextLeft still:still];
     [_episode show:self.titleText tone:LWToneNormal phosphor:phosphor alignment:LWTextLeft still:still];
     NSInteger listeners = live ? _player.listenerCount : 0;
+    if (listeners != _listeners && _awake) for (LWLine *line in @[_rest, _word]) LWGlowOver(line);
+    _listeners = listeners;
     LWWithoutAnimation(^{
         self->_word.hidden = listeners <= 0;
         self->_seekPicture.hidden = live;

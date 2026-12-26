@@ -372,6 +372,28 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual(back.lastObject.integerValue + columns, 40, @"It ends where the round begins again");
 }
 
+/// How many layers fade from one picture to the next.
+static NSUInteger LWFading(CALayer *layer) {
+    NSUInteger count = 0;
+    for (NSString *key in layer.animationKeys) count += [[layer animationForKey:key] isKindOfClass:CATransition.class];
+    for (CALayer *part in layer.sublayers) count += LWFading(part);
+    return count;
+}
+
+- (void)testTheNumberOfListenersFades {
+    XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    let podcast = [self broadcast:nil];
+    podcast.listenerCount = 214;
+    [self.device refresh:NO];
+    XCTAssertEqual(LWFading(self.device.layer), 0U, @"Nobody sees it");
+    self.device.awake = YES;
+    [self.device refresh:NO];
+    XCTAssertEqual(LWFading(self.device.layer), 0U, @"Nothing changed");
+    podcast.listenerCount = 215;
+    [self.device refresh:NO];
+    XCTAssertGreaterThan(LWFading(self.device.layer), 0U);
+}
+
 - (void)testTheOtherSizeRestsAfterTheChange {
     XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
     self.device.awake = YES;
