@@ -38,7 +38,8 @@ static const float kRounding = 0.04F;
     NSMutableDictionary<NSString *, NSNumber *> *_levels;
     /// The speakers that are on without a known volume.
     NSSet<NSString *> *_unknown;
-    /// The volumes compared with the loudest one. They outlast silence.
+    /// The volumes compared with the loudest one that is on. They outlast silence. The one of this Mac is above 1 where it
+    /// is off and was louder, and missing until something is heard.
     NSMutableDictionary<NSString *, NSNumber *> *_shares;
     /// The speakers that have not confirmed the last volume yet.
     NSMutableSet<NSString *> *_unconfirmed;
@@ -238,17 +239,25 @@ static const float kRounding = 0.04F;
     _unknown = unknown;
     if ([known isEqualToDictionary:_levels]) return;
 
+    let isOtherChoice = ![[NSSet setWithArray:known.allKeys] isEqualToSet:[NSSet setWithArray:_levels.allKeys]];
     _levels = known;
+    // Another choice of outputs turns nothing. Only from here on does this Mac follow them.
+    if (isOtherChoice && !_player.soundsHere) [_shares removeObjectForKey:LWShelfThisMac];
     [self compareLevels];
     [self fitThisMac];
 }
 
-/// While this Mac is off, it follows the others in silence. It never comes back louder than what is heard, not even
-/// when the only speaker is lost.
+/// While this Mac is off, it follows the others in silence and in the same ratio, because the same number is loud on one
+/// device and hardly heard on another. So it does not come back too loud, not even when the only speaker is lost.
 - (void)fitThisMac {
     if (_player.soundsHere || !_levels.count) return;
 
-    let level = self.level * (_shares[LWShelfThisMac] ?: @1).floatValue;
+    let loudest = self.level;
+    if (!_shares[LWShelfThisMac]) {
+        if (loudest > 0) _shares[LWShelfThisMac] = @(_player.localVolume / loudest);
+        return;
+    }
+    let level = MIN(loudest * _shares[LWShelfThisMac].floatValue, 1);
     if (level == _player.localVolume) return;
     _player.localVolume = level;
     [self keepLevel:level];

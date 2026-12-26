@@ -259,6 +259,49 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertLessThanOrEqual(self.transport.localVolume, 0.1F, @"Turned down on the speaker itself");
 }
 
+/// The same number is loud on one device and hardly heard on another.
+- (void)testTheMacKeepsItsVolumeBesideASpeakerThatPlaysAtALowOne {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound setLevel:0.08F ofOutput:@"kitchen"];
+    [self.sound toggleOutput:LWShelfThisMac];
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
+    [self.sound toggleOutput:LWShelfThisMac];
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
+    XCTAssertEqualWithAccuracy(self.defaults.playerVolume, 0.8, 0.001);
+}
+
+- (void)testAMacThatIsOffFollowsTheOthersInTheSameRatio {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound setLevel:0.2F ofOutput:@"kitchen"];
+    [self.sound toggleOutput:LWShelfThisMac];
+    self.sound.level = 0.1F;
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.4, 0.001);
+    self.sound.level = 0.9F;
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 1, 0.001);
+}
+
+- (void)testAnotherSpeakerDoesNotTurnAMacThatIsOff {
+    [self playInTheKitchen];
+    [self.sound setLevel:0.2F ofOutput:@"kitchen"];
+    let left = self.transport.localVolume;
+    [self.sound toggleOutput:@"study"];
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, left, 0.001);
+}
+
+- (void)testTheMacKeepsItsVolumeBesideASilentSpeaker {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound setLevel:0 ofOutput:@"kitchen"];
+    [self.sound toggleOutput:LWShelfThisMac];
+    [self.sound setLevel:0.1F ofOutput:@"kitchen"];
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.8, 0.001);
+}
+
 - (void)testALostSpeakerLeavesTheMacAsLoudAsItWas {
     [self playInTheKitchen];
     self.sound.level = 0.05F;
