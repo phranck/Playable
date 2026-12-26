@@ -123,6 +123,7 @@ static const NSTimeInterval kRoomTime = 0.25;
     let identifiers = [NSSet setWithArray:[_onAir valueForKey:@"identifier"]];
     let isMoving = self.window && !self.prefersNoMotion;
     let places = isMoving ? [self seenPlaces] : nil;
+    let partsBefore = self.partsOfEmptyPage;
     let leaving = [NSMutableArray<LWLiveCard *> new], arriving = [NSMutableArray<LWLiveCard *> new];
     for (NSString *identifier in _cards.allKeys) if (![identifiers containsObject:identifier]) {
         [leaving addObject:_cards[identifier]];
@@ -152,7 +153,10 @@ static const NSTimeInterval kRoomTime = 0.25;
     [self showEpisodes];
     [self place];
     if (!isMoving) for (LWLiveCard *card in leaving) [card removeFromSuperview];
-    else if (leaving.count || arriving.count) [self moveFrom:places leaving:leaving arriving:arriving];
+    else if (leaving.count || arriving.count) {
+        let parts = [self.partsOfEmptyPage filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF IN %@", partsBefore]];
+        [self moveFrom:places leaving:leaving arriving:arriving emptyPage:parts];
+    }
 }
 
 // MARK: - Motion
@@ -174,8 +178,10 @@ static const NSTimeInterval kRoomTime = 0.25;
  @param places   Where everything was seen before.
  @param leaving  Cards that are not on air any more and still stand on the page.
  @param arriving Cards that are new.
+ @param parts    What is new of an empty page. It stands where the cards were and waits until they are gone.
  */
-- (void)moveFrom:(NSMapTable<NSView *, NSNumber *> *)places leaving:(NSArray<LWLiveCard *> *)leaving arriving:(NSArray<LWLiveCard *> *)arriving {
+- (void)moveFrom:(NSMapTable<NSView *, NSNumber *> *)places leaving:(NSArray<LWLiveCard *> *)leaving arriving:(NSArray<LWLiveCard *> *)arriving
+       emptyPage:(NSArray<NSView *> *)parts {
     var delay = 0.0;
     for (LWLiveCard *card in leaving) {
         card.hotspot.hidden = YES;
@@ -195,11 +201,16 @@ static const NSTimeInterval kRoomTime = 0.25;
             LWShelfGlideUpright(view.layer, from.doubleValue, delay);
         }
         else if (!view.isHidden && view.layer && ![view isKindOfClass:LWLiveCard.class]) {
-            LWShelfAtOnce(^{ view.layer.opacity = 0; });
-            LWShelfFade(view.layer, 1, LWShelfFadeTime, delay);
+            [self fadeIn:view after:delay];
         }
     }
+    for (NSView *part in parts) [self fadeIn:part after:delay];
     for (LWLiveCard *card in arriving) LWShelfPop(card.layer, YES, delay + (hasMoved ? kRoomTime : 0));
+}
+
+- (void)fadeIn:(NSView *)view after:(NSTimeInterval)delay {
+    LWShelfAtOnce(^{ view.layer.opacity = 0; });
+    LWShelfFade(view.layer, 1, LWShelfFadeTime, delay);
 }
 
 // MARK: - Episodes
@@ -398,7 +409,7 @@ static const NSTimeInterval kRoomTime = 0.25;
         words = @[@"waveform.slash", NSLocalizedString(@"Nobody is live right now", @"Today without a broadcast"),
                   NSLocalizedString(@"A podcast going on air shows up here.", @"Today without a broadcast, explanation")];
     }
-    [self showEmptyPage:words in:NSMakeRect(0, y, NSWidth(self.bounds), NSHeight(self.bounds) - y)];
+    [self showEmptyPage:words in:NSMakeRect(0, top + y, width, NSHeight(self.bounds) - top - y)];
     if (!words) y = [self showNotice:notice top:y in:_scroll.documentView];
 
     var isFirst = !_onAir.count && !notice;

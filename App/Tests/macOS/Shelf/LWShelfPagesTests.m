@@ -366,6 +366,38 @@
     XCTAssertNil(self.emptyPage);
 }
 
+- (void)testTheEmptyPageOfTodayStandsWhereThatOfMyPodcastsStands {
+    [self openWithSubscriptions:0 others:4 page:LWShelfPageAllPodcasts];
+    let middle = NSMidY(self.emptyPage.frame);
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+    self.stage.example.podcasts.firstObject.subscribed = YES;
+    [self.stage.example announceChange];
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage waitFor:^BOOL{ return self.emptyPage != nil; }];
+    [self assertEmptyPageWithTitle:@"Nobody is live right now" message:@"A podcast going on air shows up here."];
+    // Today keeps 4 points above its first section.
+    XCTAssertEqualWithAccuracy(NSMidY(self.emptyPage.frame), middle, 4);
+}
+
+- (void)testTheEmptyPageOfTodayWaitsForTheLastCards {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageToday];
+    self.stage.shelf.prefersNoMotion = NO;
+    let cards = [self.stage viewsOfClass:LWLiveCard.class in:self.stage.sheet];
+    XCTAssertGreaterThan(cards.count, 2U);
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    let empty = self.emptyPage;
+    XCTAssertNotNil(empty);
+
+    var seenTooEarly = 0.0F;
+    while (((NSView *)cards.lastObject).superview) {
+        [self.stage wait:0.02];
+        if (((NSView *)cards.lastObject).superview) seenTooEarly = MAX(seenTooEarly, empty.layer.presentationLayer.opacity);
+    }
+    XCTAssertLessThan(seenTooEarly, 0.2F, @"It would stand on top of the cards that leave");
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return empty.layer.presentationLayer.opacity == 1; }]);
+}
+
 - (void)testAnEmptyPageWithoutAServerOffersAnotherTry {
     [self openWithSubscriptions:0 others:0 page:LWShelfPageBrowse];
     self.stage.example.supply = LWShelfSupplyOffline;
@@ -525,6 +557,39 @@
         }
         XCTAssertGreaterThan(audible, 0U, @"%@", place);
     }
+}
+
+/// Clicks into the middle of a view, without the pointer having been over it before.
+- (void)clickOn:(NSView *)view {
+    [self.stage clickAt:[view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil]];
+}
+
+/// The click that brings the window to the front comes without any motion of the pointer before it.
+- (void)testAButtonNobodySeesLeavesTheClickToItsCover {
+    for (NSString *name in @[@"subscribe", @"play"]) {
+        [self openWithSubscriptions:5 others:0 page:LWShelfPageAllPodcasts];
+        LWPodcastTile *tile = nil;
+        for (LWPodcastTile *each in [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet]) if (!each.play.isHidden) tile = each;
+        XCTAssertNotNil(tile);
+        let identifier = tile.podcast.identifier;
+        LWPillButton *button = [tile valueForKey:name];
+        XCTAssertEqual(button.layer.opacity, 0, @"%@", name);
+        [self clickOn:button];
+        XCTAssertEqualObjects(self.stage.example.requests, @[], @"%@", name);
+        XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, identifier, @"%@", name);
+        [self.stage close];
+    }
+}
+
+- (void)testAButtonThatIsSeenTakesTheClick {
+    [self openWithSubscriptions:5 others:0 page:LWShelfPageAllPodcasts];
+    LWPodcastTile *tile = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet][1];
+    let identifier = tile.podcast.identifier;
+    [tile.hotspot pointerIsOver:YES down:NO];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return tile.subscribe.layer.presentationLayer.opacity == 1; }]);
+    [self clickOn:tile.subscribe];
+    XCTAssertEqualObjects(self.stage.example.requests, @[[@"subscribe " stringByAppendingString:identifier]]);
+    XCTAssertNil(self.stage.shelf.state.openBook);
 }
 
 - (void)testTheKeyboardReachesTheButtonsOnACoverAndShowsThem {

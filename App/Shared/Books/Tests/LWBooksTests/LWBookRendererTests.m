@@ -225,6 +225,23 @@ static NSUInteger InkedRows(id image) {
     }
 }
 
+- (void)testALongCreatorLeavesTheDescriptionItsLines {
+    NSString *creator = @"Miriam Feld, Jonas Brandt, Katharina Lindner, Sebastian Hofmann, Annika Sommer und die Redaktion des Abendmagazins Berlin";
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        for (int contents = 0; contents < 2; contents++) {
+            LWBook *book = Book(binding);
+            book.hasContents = contents;
+            book.text = [@"" stringByPaddingToLength:900 withString:@"Hier steht, worum es in diesem Podcast geht. " startingAtIndex:0];
+            const book_layout without = [self frontOf:book size:CGSizeMake(620, 1300)].layout;
+            book.creator = creator;
+            const book_layout with = [self frontOf:book size:CGSizeMake(620, 1300)].layout;
+            const float added = with.text_height - without.text_height;
+            XCTAssertGreaterThan(added, 25, @"binding %d: it takes more than one line", binding);
+            XCTAssertEqualWithAccuracy(with.text.h - without.text.h, added, 0.1, @"binding %d, contents %d", binding, contents);
+        }
+    }
+}
+
 - (void)testWhoMakesAPodcastWithoutADescriptionIsPrintedAsWell {
     LWBook *book = Book(8);
     book.text = @"";

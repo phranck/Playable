@@ -192,6 +192,11 @@ static LWShelfHotspot *FocusOf(NSView *cell) {
     button.frame = NSMakeRect(round(NSMidX(area) - pill.width / 2), NSMaxY(_emptyPage.frame) - kEmptyPageFoot, pill.width, pill.height);
 }
 
+- (NSArray<NSView *> *)partsOfEmptyPage {
+    if (!_emptyPage) return @[];
+    return _retry.superview == self && !_retry.isHidden ? @[_emptyPage, _retry] : @[_emptyPage];
+}
+
 - (CGFloat)showNotice:(NSString *)text top:(CGFloat)top in:(NSView *)view {
     if (text && !_notice) _notice = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
     if (text) [self retry];
