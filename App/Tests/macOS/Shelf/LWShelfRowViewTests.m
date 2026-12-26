@@ -152,16 +152,24 @@
 
     __block var last = 0.0, furthest = 0.0, jump = 0.0, scrolled = self.seenScroll, glide = 0.0, wheel = 0.0;
     __block var frames = 0;
+    __block var apartness = 0.0;
     let observer = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting, true, 3000000, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
         let moment = start + LWShelfSeenX(clock);
         if (moment <= last) return;
 
-        let time = [[row valueForKey:@"now"] doubleValue] - (CACurrentMediaTime() - moment);
-        for (LWBookSpineView *spine in self.stage.bookSpines) {
+        // Asking for the present lets the row look up when Core Animation began.
+        let before = CACurrentMediaTime(), present = [[row valueForKey:@"now"] doubleValue], after = CACurrentMediaTime();
+        let began = [[row valueForKey:@"began"] doubleValue], started = [[row valueForKey:@"started"] doubleValue];
+        // A frame from before that beginning shows the books at their ends already. The window server never shows it.
+        let isBefore = started > 0 && moment < started;
+        let time = began + (started > 0 ? moment - started : 0);
+        // The present the row works with lies between the two readings around it, however long they took.
+        if (started > 0) apartness = MAX(apartness, MAX(began + MAX(0, before - started) - present, present - began - MAX(0, after - started)));
+        if (!isBefore) for (LWBookSpineView *spine in self.stage.bookSpines) {
             // Both clocks agree within 3 ms, which is 9 points of the fastest glide. Before Core Animation plays a motion, its clock stands still.
             var least = HUGE_VAL, most = -HUGE_VAL;
             for (NSNumber *apart in @[@-0.003, @0, @0.003]) {
-                let pose = [motion poseOfBook:spine.podcast.identifier at:MAX(time + apart.doubleValue, [[row valueForKey:@"began"] doubleValue])];
+                let pose = [motion poseOfBook:spine.podcast.identifier at:MAX(time + apart.doubleValue, began)];
                 let place = pose.middle.x - pose.width / 2 * cos(pose.angle) + NSHeight(spine.bounds) / 2 * sin(pose.angle);
                 least = MIN(least, place);
                 most = MAX(most, place);
@@ -177,7 +185,7 @@
         scrolled = seen;
         glide = way;
         last = moment;
-        frames++;
+        if (!isBefore) frames++;
     });
     CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
     [self.stage.shelf togglePage:LWShelfPageToday];
@@ -193,12 +201,15 @@
     XCTAssertGreaterThan(row.overflow, 40);
     [row showBook:self.stage.bookSpines.lastObject.podcast.identifier animated:YES];
     XCTAssertTrue([self.stage waitFor:^BOOL{ return self.seenScroll > 10; }]);
+    // The wheel ends the glide, perhaps before a frame of it was compared.
+    glide = MAX(glide, fabs([((CABasicAnimation *)[content animationForKey:@"glide"]).fromValue doubleValue]));
     wheel = 10;
     [self scrollBy:10 at:NSMakePoint(CGRectGetMidX(row.room), 300)];
     [self.stage wait:0.8];
     CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
     CFRelease(observer);
     [clock removeFromSuperlayer];
+    XCTAssertLessThan(apartness, 0.001);
     XCTAssertGreaterThan(frames, 60);
     XCTAssertLessThan(furthest, 4);
     XCTAssertLessThan(jump, 4);
