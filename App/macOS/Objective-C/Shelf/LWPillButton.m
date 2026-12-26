@@ -113,20 +113,24 @@ static NSRect LWVisibleRect(NSImage *image, CGFloat scale) {
 
 // MARK: - Drawing
 
-- (void)drawRect:(NSRect)dirtyRect {
-    let bounds = self.bounds;
+- (NSColor *)drawGroundWithRadius:(CGFloat)radius {
     let isFilled = self.isChosen || self.fillColor;
     let ink = self.isChosen ? NSColor.shelfPaperColor : self.fillColor && self.letteringColor ? self.letteringColor : NSColor.shelfTextColor;
     let strength = self.isPressed ? kPressed : self.isLit ? kLit : kRest;
     let ground = self.isChosen ? NSColor.shelfTextColor : self.fillColor;
-    let radius = NSHeight(bounds) / 2;
-    let shape = [NSBezierPath bezierPathWithRoundedRect:bounds xRadius:radius yRadius:radius];
+    let shape = [NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:radius yRadius:radius];
     if (isFilled) {
         [ground setFill];
         [shape fill];
     }
     [[ink colorWithAlphaComponent:isFilled ? strength - kRest : strength] setFill];
     [shape fill];
+    return ink;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    let bounds = self.bounds;
+    let ink = [self drawGroundWithRadius:NSHeight(bounds) / 2];
 
     let icon = NSWidth(LWVisibleRect(self.icon, self.drawingScale));
     let padding = self.title.length ? self.padding : 0;

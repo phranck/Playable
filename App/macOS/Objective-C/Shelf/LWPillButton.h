@@ -51,6 +51,14 @@ FOUNDATION_EXPORT const CGFloat LWPillHeight, LWPillHeightLarge;
 @property (nonatomic) NSFontWeight weight;
 
 /**
+ Fills the ground in the state the button is in, for a subclass that draws itself.
+
+ @param radius The radius of its corners in points.
+ @return The color for what stands on it.
+ */
+- (NSColor *)drawGroundWithRadius:(CGFloat)radius;
+
+/**
  Draws the sign, for a subclass that draws itself.
 
  @param middle Where the middle of what is seen of it stands, moved to whole pixels.

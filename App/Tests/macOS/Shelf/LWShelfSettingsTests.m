@@ -7,6 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <XCTest/XCTest.h>
 #import "LWAboutPage.h"
+#import "LWAppLanguage.h"
 #import "LWCatalogNotifications.h"
 #import "LWChoiceControl.h"
 #import "LWFeed.h"
@@ -301,6 +302,104 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     let hadBars = self.defaults.showsSpectrumAnalyzer;
     [self turn:@"Show sound bars"];
     XCTAssertNotEqual(self.defaults.showsSpectrumAnalyzer, hadBars);
+}
+
+/// Tells the red, green and blue of a point of a picture, drawn in one of the appearances.
+- (NSColor *)colorOf:(NSImage *)picture at:(NSPoint)point dark:(BOOL)isDark {
+    let bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)picture.size.width pixelsHigh:(NSInteger)picture.size.height
+                                                      bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+                                                     colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    [[NSAppearance appearanceNamed:isDark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] performAsCurrentDrawingAppearance:^{
+        [NSGraphicsContext saveGraphicsState];
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+        [picture drawInRect:NSMakeRect(0, 0, picture.size.width, picture.size.height)];
+        [NSGraphicsContext restoreGraphicsState];
+    }];
+    return [bitmap colorAtX:(NSInteger)(point.x * picture.size.width) y:(NSInteger)(point.y * picture.size.height)];
+}
+
+- (NSArray<NSImage *> *)picturesOf:(NSString *)name { return ((LWChoiceControl *)[self viewOf:LWChoiceControl.class named:name]).pictures; }
+
+- (void)testTheChoicesOfTheAppearanceShowWhatTheyDo {
+    // In the free part of the desktop the brightness is seen, in the middle of the window a cover, and at the end of the player its color.
+    let left = NSMakePoint(0.08, 0.5), right = NSMakePoint(0.92, 0.5), cover = NSMakePoint(0.5, 0.6), player = NSMakePoint(0.88, 0.5);
+    let looks = [self picturesOf:@"Brightness"];
+    XCTAssertEqual(looks.count, 3);
+    for (NSNumber *isDark in @[@NO, @YES]) {
+        CGFloat (^light)(NSUInteger, NSPoint) = ^(NSUInteger index, NSPoint point) { return [self colorOf:looks[index] at:point dark:isDark.boolValue].brightnessComponent; };
+        XCTAssertGreaterThan(light(0, left), 0.7);
+        XCTAssertLessThan(light(0, right), 0.3);
+        XCTAssertGreaterThan(light(1, right), 0.7);
+        XCTAssertLessThan(light(2, left), 0.3);
+
+        let backgrounds = [self picturesOf:@"Colors in the background"];
+        XCTAssertEqual(backgrounds.count, 2);
+        XCTAssertGreaterThan([self colorOf:backgrounds[0] at:cover dark:isDark.boolValue].saturationComponent, 0.3);
+        XCTAssertLessThan([self colorOf:backgrounds[1] at:cover dark:isDark.boolValue].saturationComponent, 0.05);
+        XCTAssertEqual([self colorOf:backgrounds[0] at:left dark:isDark.boolValue].brightnessComponent < 0.5, isDark.boolValue);
+
+        let players = [self picturesOf:@"Color of the player"];
+        XCTAssertEqual(players.count, 3);
+        XCTAssertGreaterThan([self colorOf:players[0] at:player dark:isDark.boolValue].saturationComponent, 0.3);
+        XCTAssertLessThan([self colorOf:players[2] at:player dark:isDark.boolValue].saturationComponent, 0.05);
+    }
+}
+
+- (void)testAPictureChangesNeitherTheKeyboardNorVoiceOver {
+    let choice = (LWChoiceControl *)[self viewOf:LWChoiceControl.class named:@"Brightness"];
+    let plain = [[LWChoiceControl alloc] initWithName:@"Plain" options:@[@"One"]];
+    let pills = [self viewsOf:LWPillButton.class in:choice];
+    XCTAssertGreaterThan([choice heightForWidth:600], [plain heightForWidth:600] + 40);
+    XCTAssertGreaterThan([choice heightForWidth:120], 2 * [choice heightForWidth:600], @"The cards wrap");
+    XCTAssertEqualObjects(pills[1].accessibilityLabel, LWSettingsText(@"Light"));
+    XCTAssertEqualObjects(pills[1].accessibilityRole, NSAccessibilityRadioButtonRole);
+    XCTAssertTrue(pills[1].acceptsFirstResponder);
+    for (NSView *pill in pills) XCTAssertLessThanOrEqual(NSMaxY(pill.frame), NSHeight(choice.frame));
+}
+
+/// The explanations come from Podlive. VoiceOver reads each of them at its control.
+- (void)testTheSettingsExplainThemselves {
+    NSDictionary<NSNumber *, NSDictionary<NSString *, NSString *> *> *notes = @{
+        @(LWTestSectionAppearance): @{
+            @"Brightness": @"“Like the Mac” follows the setting of macOS.",
+            @"Color of the player": @"“From the cover” takes the color of the cover that is playing, so the player changes with the podcast. “From the Mac” takes the accent color of System Settings.",
+            @"Color the text and buttons of the player": @"Where the color comes from the cover, titles, numbers, symbols, buttons and sound bars are black or white, whichever is easy to read, or have the player's own color.",
+            @"Colors in the background": @"While another window is in front, Playable keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen.",
+            @"Show sound bars": @"They move with what you hear, in the player, in the menu bar and in the panel it opens. When they are off, nothing is measured."
+        },
+        @(LWTestSectionAnnouncements): @{
+            @"Your podcasts go live": @"macOS tells you when a podcast you have subscribed to goes live.",
+            @"All others go live": @"Playable can also tell you when any other podcast goes live."
+        },
+        @(LWTestSectionGeneral): @{
+            @"Language": @"Playable speaks the new language right away.",
+            @"Show Playable": @"Playable keeps running either way. Without the Dock icon you open the window from the menu bar."
+        }
+    };
+    let german = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:@"de" ofType:@"lproj"]];
+    for (NSNumber *section in notes) {
+        [self.view openSectionAtIndex:section.unsignedIntegerValue];
+        for (NSString *name in notes[section]) {
+            NSString *key = notes[section][name];
+            XCTAssertTrue([self reads:LWSettingsText(key)], @"%@", key);
+            XCTAssertEqualObjects([self viewOf:NSView.class named:name].accessibilityHelp, LWSettingsText(key));
+            XCTAssertNotEqualObjects([german localizedStringForKey:key value:key table:@"Settings"], key, @"No German text");
+        }
+    }
+}
+
+- (void)testTheExplanationOfTheVolumeFollowsTheChoice {
+    let forAll = LWSettingsText(@"The volume of the podcast you are listening to also counts for all others.");
+    let forEach = LWSettingsText(@"Playable remembers the volume only for the podcast you are listening to. When you switch to another one, it changes to the volume of that one.");
+    [self.view openSectionAtIndex:LWTestSectionListening];
+    XCTAssertTrue([self reads:forEach]);
+    [self press:@"The same for all" of:@"Remember the volume"];
+    XCTAssertTrue([self reads:forAll]);
+    XCTAssertFalse([self reads:forEach]);
+    XCTAssertEqualObjects([self viewOf:LWChoiceControl.class named:@"Remember the volume"].accessibilityHelp, forAll);
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
+    [NSNotificationCenter.defaultCenter postNotificationName:NSApplicationDidBecomeActiveNotification object:NSApp];
+    XCTAssertTrue([self reads:forEach]);
 }
 
 - (void)testListeningKeepsTheVolumes {
@@ -604,6 +703,40 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     XCTAssertTrue([self reads:@"Signed in as %@" with:@"new@example.org"]);
 }
 
+/// The catalog tells of the new listener as well, and that must not take the welcome away.
+- (void)testANewListenerIsWelcomedAndHearsOfTheEmail {
+    [self openStageWithSize:NSMakeSize(1080, 680) dark:NO];
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    [self press:@"Create account"];
+    [self type:@"frank" into:LWInputKindUsername];
+    [self type:@"new@example.org" into:LWInputKindEmail];
+    [self type:@"secret" into:LWInputKindNewPassword];
+    [self press:@"Create account"];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWSignUpSuccessNotification object:nil];
+    [self runQueuedWork];
+    let email = [NSString stringWithFormat:LWSettingsText(@"Your account is ready. To confirm your address, we have sent an email to %@."), @"new@example.org"];
+    XCTAssertTrue([self reads:@"Welcome, %@!" with:@"frank"]);
+    XCTAssertTrue([self reads:email]);
+    XCTAssertTrue([self.stage.announcements.lastObject containsString:email], @"VoiceOver says it");
+
+    [self press:@"Delete the account"];
+    [self press:@"Cancel"];
+    XCTAssertFalse([self reads:email], @"It was read");
+}
+
+- (void)testTheAccountShowsTheUsernameThatSigningInNeeds {
+    self.users.address = @"frank@example.org";
+    [self.view openSectionAtIndex:LWTestSectionAccount];
+    NSString *(^note)(void) = ^{ return [NSString stringWithFormat:@"%@ %@", [NSString stringWithFormat:LWSettingsText(@"Your username is %@. You sign in with it."), @"frank"],
+                                         LWSettingsText(@"Your subscriptions are the same on Mac and iPhone.")]; };
+    XCTAssertTrue([self reads:@"Signed in as %@" with:@"frank@example.org"]);
+    XCTAssertTrue([self reads:note()]);
+    self.users.account.testName = nil;
+    [NSNotificationCenter.defaultCenter postNotificationName:LWLogInSuccessNotification object:nil];
+    [self runQueuedWork];
+    XCTAssertTrue([self reads:LWSettingsText(@"Your subscriptions are the same on Mac and iPhone.")]);
+}
+
 - (void)testResettingThePassword {
     [self.view openSectionAtIndex:LWTestSectionAccount];
     [self press:@"Forgot password?"];
@@ -825,17 +958,31 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     for (LWAboutEntry *entry in LWAboutTexts.thanks) XCTAssertTrue([text.string containsString:entry.detail]);
 }
 
+- (void)testAboutReservesAllRights {
+    let rights = @{@"de": @"Alle Rechte vorbehalten.", @"en": @"All rights reserved."};
+    let spoken = NSBundle.mainBundle.preferredLocalizations.firstObject;
+    for (NSString *language in rights) {
+        [LWAppLanguage useLanguages:@[language] inBundle:NSBundle.mainBundle];
+        let line = LWAboutTexts.copyright;
+        [LWAppLanguage useLanguages:@[spoken] inBundle:NSBundle.mainBundle];
+        XCTAssertTrue([line hasSuffix:rights[language]], @"%@", line);
+        XCTAssertTrue([line containsString:@"Frank Gregor"]);
+    }
+}
+
 // MARK: - For the eye
 
 /// `TEST_RUNNER_SHELF_PICTURES=1 Scripts/run-tests.sh LWShelfSettingsTests/testPictures`
 - (void)testPictures {
     XCTSkipUnless(NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"], @"Only on request");
     let names = @[@"appearance", @"listening", @"announcements", @"general", @"account", @"about"];
-    for (NSValue *size in @[@(NSMakeSize(1080, 680)), @(NSMakeSize(1480, 900))]) for (NSNumber *isDark in @[@NO, @YES]) {
+    let spoken = NSBundle.mainBundle.preferredLocalizations.firstObject;
+    for (NSString *language in @[@"de", @"en"]) for (NSValue *size in @[@(NSMakeSize(1080, 680)), @(NSMakeSize(1480, 900))]) for (NSNumber *isDark in @[@NO, @YES]) {
+        [LWAppLanguage useLanguages:@[language] inBundle:NSBundle.mainBundle];
         self.users.address = nil;
         self.users.error = nil;
         self.system.isBlocked = NO;
-        NSString *end = [NSString stringWithFormat:@"%.0f-%@", size.sizeValue.width, isDark.boolValue ? @"dark" : @"light"];
+        NSString *end = [NSString stringWithFormat:@"%@-%.0f-%@", language, size.sizeValue.width, isDark.boolValue ? @"dark" : @"light"];
         void (^keep)(NSString *) = ^(NSString *name) {
             [self.stage wait:0.8];
             [self.stage keep:[NSString stringWithFormat:@"settings-%@-%@", name, end]];
@@ -844,6 +991,10 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         for (NSUInteger index = 0; index < names.count; index++) {
             [self.view openSectionAtIndex:index];
             keep(names[index]);
+            let last = [self viewsOf:LWSettingsRow.class in:self.view.page].lastObject;
+            if (!last || NSContainsRect(last.visibleRect, last.bounds)) continue;
+            [last scrollRectToVisible:last.bounds];
+            keep([names[index] stringByAppendingString:@"-end"]);
         }
         ((LWAboutPage *)self.view.page).part = LWAboutPartProjects;
         keep(@"about-projects");
@@ -872,6 +1023,12 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         [self press:@"Create account"];
         [self press:@"Create account"];
         keep(@"account-create-missing");
+        self.users.error = nil;
+        [self type:@"frank" into:LWInputKindUsername];
+        [self type:@"frank@example.org" into:LWInputKindEmail];
+        [self type:@"secret" into:LWInputKindNewPassword];
+        [self press:@"Create account"];
+        keep(@"account-welcome");
 
         self.users.address = @"frank@example.org";
         [self.view openSectionAtIndex:LWTestSectionGeneral];
@@ -888,6 +1045,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
         [self.transfer endWith:[self resultWithAdded:296 known:3 refused:@[@"Verschollen"]]];
         keep(@"account-imported");
     }
+    [LWAppLanguage useLanguages:@[spoken] inBundle:NSBundle.mainBundle];
 }
 
 @end

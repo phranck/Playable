@@ -8,20 +8,36 @@
 #import "LWAccountPage.h"
 #import "LWChoiceControl.h"
 #import "LWPillButton.h"
+#import "LWSettingsPreview.h"
 #import "LWSettingsText.h"
+#import "LWShelfMotion.h"
 #import "LWSwitchControl.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 #import "NSUserDefaults+Playable.h"
 
-/// A row with a few words to choose from. `chosen` reads which one is in use.
-static LWSettingsRow *Choice(NSString *title, NSString *note, NSArray<NSString *> *options, NSInteger (^chosen)(void), void (^choose)(NSInteger)) {
+/// The picture of each value, in the same order.
+static NSArray<NSImage *> *Each(NSArray<NSNumber *> *values, NSImage *(^picture)(NSNumber *value)) {
+    let pictures = [NSMutableArray<NSImage *> new];
+    for (NSNumber *value in values) [pictures addObject:picture(value)];
+    return pictures;
+}
+
+/// A row with a few words to choose from, each below its picture. `chosen` reads which one is in use.
+static LWSettingsRow *PictureChoice(NSString *title, NSString *note, NSArray<NSString *> *options, NSArray<NSImage *> *_Nullable pictures,
+                                    NSInteger (^chosen)(void), void (^choose)(NSInteger)) {
     let control = [[LWChoiceControl alloc] initWithName:title options:options];
+    if (pictures) control.pictures = pictures;
     let row = [[LWSettingsRow alloc] initWithTitle:title note:note control:control];
     row.update = ^{ control.chosenIndex = chosen(); };
     row.update();
     control.choose = choose;
     return row;
+}
+
+/// A row with a few words to choose from. `chosen` reads which one is in use.
+static LWSettingsRow *Choice(NSString *title, NSString *note, NSArray<NSString *> *options, NSInteger (^chosen)(void), void (^choose)(NSInteger)) {
+    return PictureChoice(title, note, options, nil, chosen, choose);
 }
 
 /// A row with a switch. `isOn` reads whether it is on, also after a change, because macOS may refuse one.
@@ -115,17 +131,26 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     NSArray<NSNumber *> *looks = @[@(LWApplicationAppearanceAuto), @(LWApplicationAppearanceLight), @(LWApplicationAppearanceDark)];
     NSArray<NSNumber *> *tints = @[@(LWPlayerTintModeDynamic), @(LWPlayerTintModeSystem), @(LWPlayerTintModeNone)];
     page.rows = @[
-        Choice(LWSettingsText(@"Brightness"), nil, @[LWSettingsText(@"Like the Mac"), LWSettingsText(@"Light"), LWSettingsText(@"Dark")],
+        PictureChoice(LWSettingsText(@"Brightness"), LWSettingsText(@"“Like the Mac” follows the setting of macOS."),
+               @[LWSettingsText(@"Like the Mac"), LWSettingsText(@"Light"), LWSettingsText(@"Dark")],
+               Each(looks, ^(NSNumber *look) { return [LWSettingsPreview pictureOfLook:look.integerValue]; }),
                ^{ return (NSInteger)[looks indexOfObject:@(system.appearance)]; }, ^(NSInteger index) { system.appearance = looks[index].integerValue; }),
-        Choice(LWSettingsText(@"Color of the player"), nil,
+        PictureChoice(LWSettingsText(@"Color of the player"),
+               LWSettingsText(@"“From the cover” takes the color of the cover that is playing, so the player changes with the podcast. “From the Mac” takes the accent color of System Settings."),
                @[LWSettingsText(@"From the cover"), LWSettingsText(@"From the Mac"), LWSettingsText(@"Neutral")],
+               Each(tints, ^(NSNumber *tint) { return [LWSettingsPreview pictureOfPlayerTint:tint.integerValue]; }),
                ^{ return (NSInteger)[tints indexOfObject:@(defaults.playerTintMode)]; }, ^(NSInteger index) { defaults.playerTintMode = tints[index].integerValue; }),
-        Switch(LWSettingsText(@"Color the text and buttons of the player"), LWSettingsText(@"Otherwise they are black or white."),
+        Switch(LWSettingsText(@"Color the text and buttons of the player"),
+               LWSettingsText(@"Where the color comes from the cover, titles, numbers, symbols, buttons and sound bars are black or white, whichever is easy to read, or have the player's own color."),
                ^{ return defaults.tintsPlayerDecorations; }, ^(BOOL isOn) { defaults.tintsPlayerDecorations = isOn; }),
-        Choice(LWSettingsText(@"Colors in the background"), LWSettingsText(@"When you work in another app."),
-               @[LWSettingsText(@"Stay colorful"), LWSettingsText(@"Turn gray")], ^NSInteger { return defaults.desaturatesWhenWindowIsInactive; },
+        PictureChoice(LWSettingsText(@"Colors in the background"),
+               LWSettingsText(@"While another window is in front, Playable keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen."),
+               @[LWSettingsText(@"Stay colorful"), LWSettingsText(@"Turn gray")],
+               Each(@[@NO, @YES], ^(NSNumber *isGray) { return [LWSettingsPreview pictureOfBackgroundInGray:isGray.boolValue]; }),
+               ^NSInteger { return defaults.desaturatesWhenWindowIsInactive; },
                ^(NSInteger index) { defaults.desaturatesWhenWindowIsInactive = index == 1; }),
-        Switch(LWSettingsText(@"Show sound bars"), LWSettingsText(@"They move with what you hear."),
+        Switch(LWSettingsText(@"Show sound bars"),
+               LWSettingsText(@"They move with what you hear, in the player, in the menu bar and in the panel it opens. When they are off, nothing is measured."),
                ^{ return defaults.showsSpectrumAnalyzer; }, ^(BOOL isOn) { defaults.showsSpectrumAnalyzer = isOn; })
     ];
     return page;
@@ -135,13 +160,12 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     let defaults = _defaults;
     let system = _system;
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"Listening")];
+    @weakify(page);
     page.rows = @[
-        Choice(LWSettingsText(@"Remember the volume"), nil, @[LWSettingsText(@"The same for all"), LWSettingsText(@"For each podcast")],
-               ^NSInteger { return defaults.volumeLevelPersistenceBehaviour == LWPlayerVolumeLevelPersistenceBehaviourPerChannel; },
-               ^(NSInteger index) {
-                   defaults.volumeLevelPersistenceBehaviour = index ? LWPlayerVolumeLevelPersistenceBehaviourPerChannel
-                                                                    : LWPlayerVolumeLevelPersistenceBehaviourGlobal;
-               }),
+        [self volumeRowWithArrange:^{
+            @strongify(page);
+            [page arrange];
+        }],
         Switch(LWSettingsText(@"Remember the volume of the AirPlay speakers"),
                LWSettingsText(@"Connecting brings back your last volume, even if somebody changed it on the speaker meanwhile."),
                ^{ return defaults.remembersAirPlaySpeakerVolume; }, ^(BOOL isOn) {
@@ -150,6 +174,38 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
                })
     ];
     return page;
+}
+
+/**
+ Whether every podcast has a volume of its own.
+
+ @param arrange Called after the explanation has changed.
+ @return The row. It explains only the choice that is in use.
+ */
+- (LWSettingsRow *)volumeRowWithArrange:(dispatch_block_t)arrange {
+    let defaults = _defaults;
+    BOOL (^isForEach)(void) = ^BOOL { return defaults.volumeLevelPersistenceBehaviour == LWPlayerVolumeLevelPersistenceBehaviourPerChannel; };
+    let control = [[LWChoiceControl alloc] initWithName:LWSettingsText(@"Remember the volume")
+                                                options:@[LWSettingsText(@"The same for all"), LWSettingsText(@"For each podcast")]];
+    let row = [[LWSettingsRow alloc] initWithTitle:LWSettingsText(@"Remember the volume") note:@"" control:control];
+    @weakify(row);
+    row.update = ^{
+        @strongify(row);
+        control.chosenIndex = isForEach();
+        let note = isForEach() ? LWSettingsText(@"Playable remembers the volume only for the podcast you are listening to. When you switch to another one, it changes to the volume of that one.")
+                               : LWSettingsText(@"The volume of the podcast you are listening to also counts for all others.");
+        if ([note isEqualToString:row.note]) return;
+        if (row.superview.layer) LWShelfDissolve(row.superview.layer, LWShelfFadeTime);
+        row.note = note;
+        arrange();
+    };
+    row.update();
+    control.choose = ^(NSInteger index) {
+        @strongify(row);
+        defaults.volumeLevelPersistenceBehaviour = index ? LWPlayerVolumeLevelPersistenceBehaviourPerChannel : LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+        row.update();
+    };
+    return row;
 }
 
 - (LWSettingsPage *)announcementsPage {
@@ -165,14 +221,14 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     NSArray<NSNumber *> *others = @[@(LWLiveAnnouncementWithSound), @(LWLiveAnnouncementSilent), @(LWLiveAnnouncementNone)];
     let rows = @[
         // macOS shows these before Playable is asked, so they cannot be switched off here.
-        Choice(LWSettingsText(@"Your podcasts go live"), nil, @[loud, quiet],
+        Choice(LWSettingsText(@"Your podcasts go live"), LWSettingsText(@"macOS tells you when a podcast you have subscribed to goes live."), @[loud, quiet],
                ^NSInteger { return defaults.followedLiveAnnouncement != LWLiveAnnouncementWithSound; },
                ^(NSInteger index) {
                    defaults.followedLiveAnnouncement = index ? LWLiveAnnouncementSilent : LWLiveAnnouncementWithSound;
                    sound.update();
                }),
         sound,
-        Choice(LWSettingsText(@"All others go live"), LWSettingsText(@"Also what you have not subscribed to."),
+        Choice(LWSettingsText(@"All others go live"), LWSettingsText(@"Playable can also tell you when any other podcast goes live."),
                @[loud, quiet, LWSettingsText(@"Not at all")], ^{ return (NSInteger)[others indexOfObject:@(defaults.otherLiveAnnouncement)]; },
                ^(NSInteger index) {
                    defaults.otherLiveAnnouncement = others[index].integerValue;
@@ -258,7 +314,7 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     }
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"General")];
     page.rows = @[
-        Choice(LWSettingsText(@"Language"), nil, names, ^NSInteger {
+        Choice(LWSettingsText(@"Language"), LWSettingsText(@"Playable speaks the new language right away."), names, ^NSInteger {
                    let language = defaults.preferredLanguage ? [languages indexOfObject:defaults.preferredLanguage] : NSNotFound;
                    return language == NSNotFound ? 0 : (NSInteger)language + 1;
                }, ^(NSInteger index) {
@@ -268,7 +324,8 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
                }),
         Switch(LWSettingsText(@"Start at login"), LWSettingsText(@"Playable is there as soon as your Mac runs."),
                ^{ return system.startsAtLogin; }, ^(BOOL isOn) { system.startsAtLogin = isOn; }),
-        Choice(LWSettingsText(@"Show Playable"), nil, @[LWSettingsText(@"In the Dock"), LWSettingsText(@"In the menu bar"), LWSettingsText(@"Both")],
+        Choice(LWSettingsText(@"Show Playable"), LWSettingsText(@"Playable keeps running either way. Without the Dock icon you open the window from the menu bar."),
+               @[LWSettingsText(@"In the Dock"), LWSettingsText(@"In the menu bar"), LWSettingsText(@"Both")],
                ^{ return (NSInteger)defaults.applicationPresence; }, ^(NSInteger index) { defaults.applicationPresence = index; })
     ];
     return page;

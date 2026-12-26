@@ -41,6 +41,9 @@ FOUNDATION_EXPORT const CGFloat LWChoiceReach;
 /// A sign for each word, which an underlined choice shows instead. The words remain for VoiceOver and below the resting pointer.
 @property (nonatomic, copy, nullable) NSArray<NSImage *> *icons;
 
+/// A small picture above each word that shows what it chooses, all of one size. Word and picture then share a card instead of a pill.
+@property (nonatomic, copy, nullable) NSArray<NSImage *> *pictures;
+
 /// What choosing each word does, told below the resting pointer. A sign without one tells its word.
 @property (nonatomic, copy, nullable) NSArray<NSString *> *hints;
 

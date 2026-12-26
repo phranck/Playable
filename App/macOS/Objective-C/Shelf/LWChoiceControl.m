@@ -16,6 +16,8 @@ static const CGFloat kGap = 6;
 static const CGFloat kWordGap = 20, kWordHeight = 30, kLineHeight = 2;
 /// The line below a sign, which is wider than each of them.
 static const CGFloat kIconWidth = 20;
+/// A card: the room around its picture and its word, that between the two, the height of the word and the radius of the corners.
+static const CGFloat kCardPadding = 7, kCardGap = 5, kCardWordHeight = 18, kCardRadius = 12;
 
 /// One word of a choice.
 @interface LWChoicePill : LWPillButton
@@ -23,9 +25,32 @@ static const CGFloat kIconWidth = 20;
 @property (nonatomic, copy, nullable) void (^step)(NSInteger step);
 /// Whether it is a word with a line instead of a pill.
 @property (nonatomic, getter=isUnderlined) BOOL underlined;
+/// What stands above the word, which makes the pill a card.
+@property (nonatomic, strong, nullable) NSImage *picture;
+@property (nonatomic, readonly) CGFloat rowHeight;
 @end
 
 @implementation LWChoicePill
+
+- (CGFloat)rowHeight {
+    if (self.picture) return kCardPadding + self.picture.size.height + kCardGap + kCardWordHeight + kCardPadding;
+    return self.isUnderlined ? kWordHeight : LWPillHeight;
+}
+
+- (LWShelfLettering *)cardWordWithWeight:(NSFontWeight)weight limit:(CGFloat)limit {
+    return [[LWShelfLettering alloc] initWithText:self.title font:[NSFont systemFontOfSize:14 weight:weight] limit:limit];
+}
+
+- (void)drawCard {
+    let ink = [self drawGroundWithRadius:kCardRadius];
+    let size = self.picture.size;
+    let middle = NSMidX(self.bounds);
+    [self.picture drawInRect:NSMakeRect(round(middle - size.width / 2), kCardPadding, size.width, size.height) fromRect:NSZeroRect
+                   operation:NSCompositingOperationSourceOver fraction:1 respectFlipped:YES hints:nil];
+    // The advance of a line is a little wider than its ink, which must not cost it a letter.
+    let word = [self cardWordWithWeight:self.isChosen ? LWShelfStrongWeight : self.weight limit:NSWidth(self.bounds) - 2 * kCardPadding + 4];
+    [word drawAtLeft:middle - word.width / 2 middle:NSHeight(self.bounds) - kCardPadding - kCardWordHeight / 2 color:ink];
+}
 
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityRadioButtonRole; }
 - (id)accessibilityValue { return @(self.isChosen); }
@@ -36,6 +61,10 @@ static const CGFloat kIconWidth = 20;
 
 /// As wide as the chosen word, which is stronger, so choosing moves nothing.
 - (NSSize)intrinsicContentSize {
+    if (self.picture) {
+        let content = MAX(self.picture.size.width, ceil([self cardWordWithWeight:LWShelfStrongWeight limit:CGFLOAT_MAX].width));
+        return NSMakeSize(content + 2 * kCardPadding, self.rowHeight);
+    }
     if (!self.isUnderlined) return super.intrinsicContentSize;
     if (self.icon) return NSMakeSize(kIconWidth + 2 * LWChoiceReach, kWordHeight);
     return NSMakeSize(ceil([self wordWithWeight:LWShelfStrongWeight].width) + 2 * LWChoiceReach, kWordHeight);
@@ -44,9 +73,14 @@ static const CGFloat kIconWidth = 20;
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
     if (self.isUnderlined) self.layer.cornerRadius = LWChoiceReach;
+    else if (self.picture) self.layer.cornerRadius = kCardRadius;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
+    if (self.picture) {
+        [self drawCard];
+        return;
+    }
     if (!self.isUnderlined) {
         [super drawRect:dirtyRect];
         return;
@@ -131,6 +165,15 @@ static const CGFloat kIconWidth = 20;
     [self showHints];
 }
 
+- (void)setPictures:(NSArray<NSImage *> *)pictures {
+    _pictures = [pictures copy];
+    [_pills enumerateObjectsUsingBlock:^(LWChoicePill *pill, NSUInteger index, BOOL *stop) {
+        pill.picture = index < pictures.count ? pictures[index] : nil;
+        [pill redraw];
+    }];
+    [self setFrameSize:self.intrinsicContentSize];
+}
+
 - (void)setHints:(NSArray<NSString *> *)hints {
     _hints = [hints copy];
     [self showHints];
@@ -152,7 +195,7 @@ static const CGFloat kIconWidth = 20;
 
 /// Walks along the rows and tells the place of each pill. Answers with the size of all.
 - (NSSize)walkWithWidth:(CGFloat)width place:(void (NS_NOESCAPE ^)(LWChoicePill *pill, NSRect frame))place {
-    let height = self.isUnderlined ? kWordHeight : LWPillHeight, gap = self.isUnderlined ? kWordGap - 2 * LWChoiceReach : kGap;
+    let height = _pills.count ? _pills.firstObject.rowHeight : LWPillHeight, gap = self.isUnderlined ? kWordGap - 2 * LWChoiceReach : kGap;
     var x = 0.0, y = 0.0, right = 0.0;
     for (LWChoicePill *pill in _pills) {
         let size = NSMakeSize(MIN(width, pill.intrinsicContentSize.width), height);

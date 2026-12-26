@@ -174,7 +174,7 @@
 "Version %@ (%@)" = "Version %@ (%@)";
 
 /* About panel: copyright holder, where the placeholder is a year or a range of years */
-"Copyright © %@ Frank Gregor." = "Copyright © %@ Frank Gregor.";
+"Copyright © %@ Frank Gregor. All rights reserved." = "Copyright © %@ Frank Gregor. Alle Rechte vorbehalten.";
 
 /* About panel: heading above the bundled typeface */
 "Typeface" = "Schrift";
