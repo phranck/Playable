@@ -37,6 +37,15 @@ static CGFloat Lean(NSString *bookID, CGFloat width, CGFloat height) {
                       upright:(NSSet<NSString *> *)upright
                         sides:(NSDictionary<NSString *, NSNumber *> *)sides
                          size:(CGSize)size {
+    return [self initWithBooks:books bookIDs:bookIDs upright:upright sides:sides exactly:NO size:size];
+}
+
+- (instancetype)initWithBooks:(NSArray<NSString *> *)books
+                      bookIDs:(NSArray<NSString *> *)bookIDs
+                      upright:(NSSet<NSString *> *)upright
+                        sides:(NSDictionary<NSString *, NSNumber *> *)sides
+                      exactly:(BOOL)isExact
+                         size:(CGSize)size {
     if (!(self = [super init])) return nil;
 
     _books = [books copy];
@@ -53,7 +62,7 @@ static CGFloat Lean(NSString *bookID, CGFloat width, CGFloat height) {
     _widths = widths;
     _overflow = MAX(0, -free);
 
-    let left = [self leftCountWithSides:sides];
+    let left = isExact ? [sides allKeysForObject:@(LWShelfSideLeft)].count : [self leftCountWithSides:sides];
     var room = free - kLeastGap;
     // The left one leans first where there is room for only one of them.
     for (NSNumber *side in @[@(LWShelfSideLeft), @(LWShelfSideRight)]) {

@@ -157,4 +157,27 @@ static CGFloat Reach(LWShelfRow *row, NSUInteger index) { return kHeight * sin(f
     }
 }
 
+/// The row of a listener's own order, with as many books at the left as said.
+static LWShelfRow *OwnRow(NSUInteger count, NSUInteger left) {
+    let books = Books(count);
+    let sides = [NSMutableDictionary<NSString *, NSNumber *> dictionary];
+    for (NSUInteger i = 0; i < count; i++) sides[books[i]] = @(i < left ? LWShelfSideLeft : LWShelfSideRight);
+    return [[LWShelfRow alloc] initWithBooks:books bookIDs:books upright:NSSet.set sides:sides exactly:YES size:CGSizeMake(1162, kHeight)];
+}
+
+- (void)testAnOwnOrderDividesTheRowExactly {
+    for (NSUInteger count = 1; count <= 12; count++) for (NSUInteger left = 0; left <= count; left++) {
+        let row = OwnRow(count, left);
+        XCTAssertEqual(RightCount(row), count - left);
+        for (NSUInteger i = 0; i < count; i++) {
+            let angle = [row angleOfBookAtIndex:i];
+            if (i + 1 == left && left > 1) XCTAssertLessThan(angle, 0, @"%lu of %lu", left, count);
+            else if (i == left && count - left > 1) XCTAssertGreaterThan(angle, 0, @"%lu of %lu", left, count);
+            else XCTAssertEqual(angle, 0, @"%lu of %lu", left, count);
+        }
+        if (left) XCTAssertEqual([row leftOfBookAtIndex:0], 0);
+        if (left < count) XCTAssertEqual([row leftOfBookAtIndex:count - 1] + [row widthOfBookAtIndex:count - 1], 1162);
+    }
+}
+
 @end
