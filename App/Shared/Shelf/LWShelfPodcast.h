@@ -37,6 +37,13 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// The permanent ID of the podcast.
 @property (nonatomic, copy, readonly) NSString *identifier;
 
+/**
+ The permanent ID of the podcast that its book is computed from. It is `identifier` until something else is set.
+
+ A live podcast is found by its registration, but its book follows from its feed, as everywhere else.
+ */
+@property (nonatomic, copy) NSString *bookID;
+
 /// The name of the podcast, never changed for display.
 @property (nonatomic, copy, readonly) NSString *name;
 

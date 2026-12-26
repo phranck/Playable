@@ -61,13 +61,10 @@ static const NSUInteger kWearRange = 388;
 
     _podcast = podcast;
     _book = LWBook.new;
-    _book.identifier = podcast.identifier;
     let colors = [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL];
     _book.groundColor = colors.ground;
     _book.inkColor = colors.ink;
-    NSUInteger wear = 0;
-    for (NSUInteger i = 0; i < podcast.identifier.length; i++) wear = wear * 31 + [podcast.identifier characterAtIndex:i];
-    _book.wear = wear % kWearRange;
+    [self takeBook:podcast.bookID];
 
     self.wantsLayer = YES;
     _body = CALayer.layer;
@@ -106,6 +103,20 @@ static const NSUInteger kWearRange = 388;
     };
     [self addSubview:_listen];
     return self;
+}
+
+/// Gives the book the look that follows from an ID.
+- (void)takeBook:(NSString *)identifier {
+    NSUInteger wear = 0;
+    for (NSUInteger i = 0; i < identifier.length; i++) wear = wear * 31 + [identifier characterAtIndex:i];
+    _book.identifier = identifier;
+    _book.wear = wear % kWearRange;
+    _askedLook = nil;
+}
+
+- (void)setPodcast:(LWShelfPodcast *)podcast {
+    _podcast = podcast;
+    if (![_book.identifier isEqualToString:podcast.bookID]) [self takeBook:podcast.bookID];
 }
 
 - (BOOL)isFlipped { return YES; }

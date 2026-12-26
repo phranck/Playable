@@ -7,14 +7,16 @@
 
 #import "LWShelfSource.h"
 
-@class LWChannelManager, LWPlayer, LWUserManager;
+@class LWChannelManager, LWPlayer, LWPodcastLibrary, LWUserManager;
 
 NS_ASSUME_NONNULL_BEGIN
 
 /**
  Turns the catalog into podcasts of the shelf and passes every request on.
 
- The identifier of a podcast is the `channelId` the catalog shows it under. Pinned podcasts are kept on this Mac.
+ The identifier of a podcast is the `channelId` the catalog shows it under. A podcast without a live registration is
+ followed by its feed and has its permanent ID instead. Whoever has both is there once, as the live podcast.
+ Pinned podcasts are kept on this Mac.
  Main thread only.
  */
 @interface LWShelfCatalog : NSObject <LWShelfSource>
@@ -25,12 +27,14 @@ NS_ASSUME_NONNULL_BEGIN
  @param catalog  Supplies the podcasts and their broadcasts.
  @param users    Owner of the listener and the subscriptions.
  @param player   Plays the live broadcasts.
+ @param library  Supplies the podcasts followed by their feeds, and learns which live ones the listener follows.
  @param defaults Keeps the pinned podcasts.
  @return The source for a shelf, with everything already known.
  */
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog
                           users:(LWUserManager *)users
                          player:(LWPlayer *)player
+                        library:(LWPodcastLibrary *)library
                        defaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

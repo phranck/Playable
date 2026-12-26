@@ -9,7 +9,10 @@
 #import "LWChannel+PodcastText.h"
 #import "LWChannelManager.h"
 #import "LWImageCache.h"
+#import "LWLiveMatcher.h"
 #import "LWPlayer.h"
+#import "LWPodcastID.h"
+#import "LWPodcastLibrary.h"
 #import "LWShareLink.h"
 #import "LWShelfDigits.h"
 #import "LWUserManager.h"
@@ -53,6 +56,15 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     LWChannelManager *_catalog;
     LWUserManager *_users;
     LWPlayer *_player;
+    LWPodcastLibrary *_library;
+    LWLiveMatcher *_matcher;
+    /// The live podcast of each one with a feed, as far as there is one.
+    NSDictionary<NSString *, NSString *> *_liveIDs;
+    /// Podcasts with a feed that were left since the start. They stay in sight, so nobody loses one by mistake.
+    NSMutableDictionary<NSString *, LWLibraryPodcast *> *_left;
+    /// Those that are followed again whilst their feed is still being read.
+    NSMutableSet<NSString *> *_joining;
+    NSMutableDictionary<NSString *, NSString *> *_bookIDs;
     NSUserDefaults *_defaults;
     LWShelfDigits *_digits;
     /// When each registration went on air, as far as this app saw it.
@@ -65,12 +77,18 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 @synthesize didChange, didRefuse;
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog users:(LWUserManager *)users player:(LWPlayer *)player
-                       defaults:(NSUserDefaults *)defaults {
+                        library:(LWPodcastLibrary *)library defaults:(NSUserDefaults *)defaults {
     if (!(self = [super init])) return nil;
 
     _catalog = catalog;
     _users = users;
     _player = player;
+    _library = library;
+    _matcher = LWLiveMatcher.new;
+    _liveIDs = @{};
+    _left = NSMutableDictionary.new;
+    _joining = NSMutableSet.new;
+    _bookIDs = NSMutableDictionary.new;
     _defaults = defaults;
     _digits = [[LWShelfDigits alloc] initWithDefaults:defaults];
     [_digits keepPodcasts:self.pins];
@@ -83,6 +101,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidFinishLoadingNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidRegroupNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
+    [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPodcastLibraryDidChangeNotification object:library];
     for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification,
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
@@ -192,48 +211,125 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 - (NSArray<LWShelfPodcast *> *)currentPodcasts {
     let sections = [_catalog channelsMatchingSearchTerm:nil favoriteIDs:nil];
-    let pins = [NSSet setWithArray:self.pins];
+    let channels = [NSMutableArray<LWChannel *> new];
+    for (NSNumber *section in @[@(LWChannelSectionLive), @(LWChannelSectionOffline)]) [channels addObjectsFromArray:sections[section] ?: @[]];
+    let followed = self.podcastsWithFeed;
+    _liveIDs = [_matcher matchesOf:followed among:channels];
+    let feeds = [NSMutableDictionary<NSString *, LWLibraryPodcast *> new];
+    for (LWLibraryPodcast *podcast in followed) {
+        let live = _liveIDs[podcast.identifier];
+        if (!live || ![self isFollowed:podcast]) continue;
+        // Of several feeds of one podcast the one that gave the book its ID counts, or always the same other one.
+        let known = [self knownBookOfChannel:[_catalog podcastWithId:live]];
+        let isFirst = !feeds[live] || [podcast.identifier compare:feeds[live].identifier] == NSOrderedAscending;
+        if ([podcast.identifier isEqualToString:known] || (isFirst && ![feeds[live].identifier isEqualToString:known])) feeds[live] = podcast;
+    }
+
+    let pins = [NSMutableSet<NSString *> new];
+    for (NSString *pin in self.pins) [pins addObject:[self podcastOfRegistration:pin] ?: pin];
     let listener = _users.currentUser;
     let podcasts = [NSMutableArray<LWShelfPodcast *> new];
     // Whoever was live before the connection broke may not be any more. Only what is heard is certain.
     let isKnown = !self.isCutOff;
     let listeningID = self.listeningID;
+    let registrations = [NSMutableDictionary<NSString *, NSURL *> new];
 
-    for (NSNumber *section in @[@(LWChannelSectionLive), @(LWChannelSectionOffline)]) {
-        for (LWChannel *channel in sections[section]) {
-            let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
-            podcast.text = channel.podcastSummary ?: @"";
-            podcast.creator = channel.creator ?: @"";
-            podcast.followers = channel.followerCount;
-            podcast.website = channel.websiteURL;
-            podcast.chat = channel.chatURL;
-            podcast.twitter = channel.twitterURL;
-            podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kCoverEdge];
-            podcast.subscribed = [listener isSubscribedToChannel:channel];
-            podcast.pinned = [channel isFollowedInChannelIds:pins];
-            podcast.lastActivity = channel.lastActivityAt;
-            if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
-            podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
-            [podcasts addObject:podcast];
-        }
+    for (LWChannel *channel in channels) {
+        let feed = feeds[channel.channelId];
+        let isFollowed = [listener isSubscribedToChannel:channel];
+        let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
+        let known = [self knownBookOfChannel:channel];
+        podcast.bookID = known ?: feed.identifier ?: [self bookOfUnreadChannel:channel];
+        podcast.text = channel.podcastSummary ?: @"";
+        podcast.creator = channel.creator ?: @"";
+        podcast.followers = channel.followerCount;
+        podcast.website = channel.websiteURL;
+        podcast.chat = channel.chatURL;
+        podcast.twitter = channel.twitterURL;
+        podcast.coverKey = [NSImage keyOfCoverOfChannel:channel drawnAt:kCoverEdge];
+        podcast.subscribed = isFollowed || feed;
+        podcast.pinned = [pins containsObject:channel.channelId];
+        podcast.lastActivity = channel.lastActivityAt;
+        if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
+        podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
+        [podcasts addObject:podcast];
+        // The library remembers which feed belongs to the book, so the book stays the same once nobody follows it.
+        if (isFollowed || feed) registrations[channel.channelId] = feed && (!known || [known isEqualToString:feed.identifier]) ? feed.feed : channel.feedURL;
     }
+    for (LWLibraryPodcast *feed in followed) {
+        if (_liveIDs[feed.identifier]) continue;
+
+        let podcast = [[LWShelfPodcast alloc] initWithIdentifier:feed.identifier name:feed.name];
+        podcast.text = feed.text;
+        podcast.creator = feed.creator;
+        podcast.language = feed.language;
+        podcast.website = feed.website;
+        podcast.coverKey = feed.cover ? [LWImageCache.sharedInstance keyOfFeedCover:feed.cover drawnAt:kCoverEdge] : nil;
+        podcast.subscribed = [self isFollowed:feed];
+        podcast.pinned = [pins containsObject:feed.identifier];
+        podcast.lastActivity = feed.latest;
+        [podcasts addObject:podcast];
+    }
+    // Before the first answer nobody knows which registrations there are.
+    if (_catalog.liveChannels) [_library followRegistrations:registrations];
     return podcasts;
 }
 
-- (NSString *)podcastOfRegistration:(NSString *)registration { return [_catalog podcastWithId:registration].channelId; }
+/// The permanent ID of a live podcast whose feed was read on this device, followed or not. It never changes any more.
+- (NSString *)knownBookOfChannel:(LWChannel *)channel { return [_library identifierOfRegistration:channel.channelId feed:channel.feedURL]; }
+
+/// The permanent ID of any other live podcast, from its feed where the catalog names one.
+- (NSString *)bookOfUnreadChannel:(LWChannel *)channel {
+    let feed = channel.feedURL.absoluteString;
+    if (!feed) return channel.channelId;
+    if (!_bookIDs[feed]) _bookIDs[feed] = LWPodcastID(nil, feed) ?: channel.channelId;
+    return _bookIDs[feed];
+}
+
+/// The podcasts the listener follows by their feeds, or did a moment ago.
+- (NSArray<LWLibraryPodcast *> *)podcastsWithFeed {
+    let podcasts = [NSMutableArray<LWLibraryPodcast *> new];
+    for (LWLibraryPodcast *podcast in _library.podcasts) if (podcast.isSubscribed) [podcasts addObject:podcast];
+    for (LWLibraryPodcast *podcast in _left.allValues) if (![_library podcastWithID:podcast.identifier].isSubscribed) [podcasts addObject:podcast];
+    return podcasts;
+}
+
+/// A podcast the listener follows by its feed, or did a moment ago, by any of its IDs.
+- (LWLibraryPodcast *)podcastWithFeed:(NSString *)identifier {
+    let podcast = [_library podcastWithID:identifier];
+    return podcast.isSubscribed ? podcast : _left[identifier] ?: _left[podcast.identifier ?: @""];
+}
+
+- (BOOL)isFollowed:(LWLibraryPodcast *)podcast {
+    return [_joining containsObject:podcast.identifier] || [_library podcastWithID:podcast.identifier].isSubscribed;
+}
+
+- (NSString *)podcastOfRegistration:(NSString *)registration {
+    let channel = [_catalog podcastWithId:registration];
+    if (channel) return channel.channelId;
+
+    let podcast = [self podcastWithFeed:registration];
+    if (!podcast) return nil;
+    let live = _liveIDs[podcast.identifier];
+    return [_catalog podcastWithId:live].channelId ?: podcast.identifier;
+}
 
 - (void)loadCoverOfPodcast:(NSString *)identifier completion:(void (^)(id))completion {
     [self loadCoverOfPodcast:identifier drawnAt:kCoverEdge completion:completion];
 }
 
 - (void)loadCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge completion:(void (^)(id))completion {
-    let channel = [_catalog podcastWithId:identifier];
-    if (!channel) return;
-
     void (^deliver)(NSImage *) = ^(NSImage *image) {
         id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
         if (cover) completion(cover);
     };
+    let channel = [_catalog podcastWithId:identifier];
+    if (!channel) {
+        let address = [self podcastWithFeed:identifier].cover;
+        if (address) [LWImageCache.sharedInstance loadFeedCover:address drawnAt:edge completion:deliver];
+        return;
+    }
+
     let placeholder = NSImage.new;
     [NSImage loadCoverOfChannel:channel drawnAt:edge placeholderImage:placeholder prefetchHandler:^(NSImage *known) {
         if (known != placeholder) deliver(known);
@@ -242,13 +338,19 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 - (id)knownCoverOfPodcast:(NSString *)identifier drawnAt:(CGFloat)edge {
     let channel = [_catalog podcastWithId:identifier];
-    if (!channel) return nil;
+    let address = channel ? nil : [self podcastWithFeed:identifier].cover;
+    if (!channel && !address) return nil;
 
-    let image = [LWImageCache.sharedInstance cachedImageInMemoryForKey:[NSImage keyOfCoverOfChannel:channel drawnAt:edge]];
+    let cache = LWImageCache.sharedInstance;
+    let image = [cache cachedImageInMemoryForKey:channel ? [NSImage keyOfCoverOfChannel:channel drawnAt:edge] : [cache keyOfFeedCover:address drawnAt:edge]];
     return (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
 }
 
-- (NSURL *)shareLinkOfPodcast:(NSString *)identifier { return [LWShareLink urlForChannel:[_catalog podcastWithId:identifier]]; }
+/// Playable's own links name a registration, so any other podcast is shared with its page.
+- (NSURL *)shareLinkOfPodcast:(NSString *)identifier {
+    let channel = [_catalog podcastWithId:identifier];
+    return channel ? [LWShareLink urlForChannel:channel] : [self podcastWithFeed:identifier].website;
+}
 
 // MARK: - Requests
 
@@ -256,50 +358,100 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 
 - (void)toggleSubscription:(NSString *)identifier {
     let channel = [_catalog podcastWithId:identifier];
-    if (!channel) return;
+    LWLibraryPodcast *feed = nil;
+    let followed = [NSMutableArray<LWLibraryPodcast *> new];
+    for (LWLibraryPodcast *podcast in self.podcastsWithFeed) {
+        if (![[self podcastOfRegistration:podcast.identifier] isEqualToString:identifier]) continue;
+        if (!feed || [self isFollowed:podcast]) feed = podcast;
+        if ([self isFollowed:podcast]) [followed addObject:podcast];
+    }
+    if (!channel && !feed) return;
 
     [_toggledIDs addObject:identifier];
-    [_users.currentUser toggleSubscriptionForChannel:channel];
+    if (followed.count) {
+        // Several feeds can stand behind one book.
+        for (LWLibraryPodcast *podcast in followed) [self leavePodcast:podcast];
+        if ([_users.currentUser isSubscribedToChannel:channel]) [_users.currentUser toggleSubscriptionForChannel:channel];
+    }
+    // The account knows live podcasts on every device, so they are followed there.
+    else if (channel) [_users.currentUser toggleSubscriptionForChannel:channel];
+    else [self joinPodcast:feed];
+}
+
+/// Nothing but this subscription knows the podcast, so it does not stay in the shelf by a pin either.
+- (void)leavePodcast:(LWLibraryPodcast *)podcast {
+    let identifier = podcast.identifier;
+    _left[identifier] = podcast;
+    [_joining removeObject:identifier];
+    if (!_liveIDs[identifier]) [self removePinsOf:identifier];
+    [_library unsubscribe:identifier];
+    [self setNeedsUpdate];
+}
+
+- (void)joinPodcast:(LWLibraryPodcast *)podcast {
+    let identifier = podcast.identifier;
+    [_joining addObject:identifier];
+    [self setNeedsUpdate];
+    @weakify(self);
+    [_library subscribeToFeeds:@[[[LWFeedReference alloc] initWithAddress:podcast.feed name:podcast.name]] progress:nil completion:^(LWSubscribeResult *result) {
+        @strongify(self);
+        if (!self) return;
+        // Whoever left again in the meantime meant the last word.
+        let isWanted = [self->_joining containsObject:identifier];
+        [self->_joining removeObject:identifier];
+        if (!isWanted) [self->_library unsubscribe:identifier];
+        else if (result.refused.count) [self tellRefusalOf:podcast.name isLeaving:NO];
+        [self setNeedsUpdate];
+    }];
 }
 
 /// The change is taken back already, so the listener's list says what was not possible.
 - (void)subscriptionWasRefused:(NSNotification *)note {
     LWChannel *channel = note.object;
-    if (!self.didRefuse || !channel) return;
+    if (channel) [self tellRefusalOf:channel.podcastTitle isLeaving:[_users.currentUser isSubscribedToChannel:channel]];
+}
 
-    let format = [_users.currentUser isSubscribedToChannel:channel] ? NSLocalizedString(@"“%@” could not be unsubscribed from.", @"Notice, name of a podcast")
+- (void)tellRefusalOf:(NSString *)name isLeaving:(BOOL)isLeaving {
+    if (!self.didRefuse) return;
+
+    let format = isLeaving ? NSLocalizedString(@"“%@” could not be unsubscribed from.", @"Notice, name of a podcast")
                                                                    : NSLocalizedString(@"“%@” could not be subscribed to.", @"Notice, name of a podcast");
-    self.didRefuse([NSString stringWithFormat:format, channel.podcastTitle]);
+    self.didRefuse([NSString stringWithFormat:format, name]);
 }
 
 - (void)togglePin:(NSString *)identifier {
     let channel = [_catalog podcastWithId:identifier];
-    if (!channel) return;
+    let pin = channel ? channel.leader.channelId : [self podcastWithFeed:identifier].identifier;
+    if (!pin) return;
 
-    let pins = [NSMutableOrderedSet<NSString *> orderedSetWithArray:self.pins];
-    if ([channel isFollowedInChannelIds:pins.set]) {
-        // Any registration may have been the leading one when the podcast was pinned.
-        for (LWChannel *member in channel.members) [pins removeObject:member.channelId];
-    }
-    else [pins addObject:channel.leader.channelId];
+    if ([self pinOfPodcast:identifier]) [self removePinsOf:identifier];
+    else [self keepPins:[self.pins arrayByAddingObject:pin]];
+}
 
-    [_defaults setObject:pins.array forKey:kPinsKey];
-    [_digits keepPodcasts:pins.array];
+/// Any registration may have been the leading one when the podcast was pinned, or there was none yet.
+- (void)removePinsOf:(NSString *)identifier {
+    let rest = [NSMutableArray<NSString *> new];
+    for (NSString *pin in self.pins) if (![[self podcastOfRegistration:pin] isEqualToString:identifier]) [rest addObject:pin];
+    if (rest.count < self.pins.count) [self keepPins:rest];
+}
+
+- (void)keepPins:(NSArray<NSString *> *)pins {
+    [_defaults setObject:pins forKey:kPinsKey];
+    [_digits keepPodcasts:pins];
     [self setNeedsUpdate];
 }
 
 // MARK: - Digits
 
-/// The registration a podcast was pinned with, which any of its members may be.
+/// The ID a podcast was pinned with. Any of its registrations may be meant, or its feed.
 - (NSString *)pinOfPodcast:(NSString *)identifier {
-    let channel = [_catalog podcastWithId:identifier];
-    for (NSString *pin in self.pins) if ([channel memberWithId:pin]) return pin;
+    for (NSString *pin in self.pins) if ([[self podcastOfRegistration:pin] isEqualToString:identifier]) return pin;
     return nil;
 }
 
 - (NSString *)podcastAtDigit:(NSUInteger)digit {
     let pin = [_digits podcastAtDigit:digit];
-    return pin ? [_catalog podcastWithId:pin].channelId : nil;
+    return pin ? [self podcastOfRegistration:pin] : nil;
 }
 
 - (NSUInteger)digitOfPodcast:(NSString *)identifier {
