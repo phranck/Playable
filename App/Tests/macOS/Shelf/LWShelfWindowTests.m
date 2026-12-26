@@ -67,14 +67,34 @@
 
 - (void)testTheWindowButtonsStandInTheSpineOfTodayAndCanBeClicked {
     [self.window setContentSize:NSMakeSize(1100, 700)];
+    NSButton *last = nil;
     for (NSNumber *kind in @[@(NSWindowCloseButton), @(NSWindowMiniaturizeButton), @(NSWindowZoomButton)]) {
         let button = [self.window standardWindowButton:kind.unsignedIntegerValue];
         let place = [button convertRect:button.bounds toView:nil];
-        XCTAssertGreaterThanOrEqual(NSMinX(place), 2);
-        XCTAssertLessThanOrEqual(NSMaxX(place), LWShelfSpineWidth - 2);
+        XCTAssertGreaterThanOrEqual(NSMinX(place), 12);
+        XCTAssertLessThanOrEqual(NSMaxX(place), 72 - 12);
         XCTAssertEqualWithAccuracy(NSHeight(self.window.frame) - NSMaxY(place), 18, 0.5);
         let hit = [self.window.contentView.superview hitTest:NSMakePoint(NSMidX(place), NSMidY(place))];
         XCTAssertTrue([hit isDescendantOf:button]);
+        if (last) XCTAssertEqualWithAccuracy(NSMinX(place) - NSMinX([last convertRect:last.bounds toView:nil]), 17, 0.5, @"The step from one button to the next");
+        last = button;
+    }
+}
+
+/// The spines have different widths, and what is laid out for the width of another one would stand beside the middle.
+- (void)testEverythingOnASpineStandsInItsMiddle {
+    for (NSNumber *number in @[@(LWShelfPageToday), @(LWShelfPageAllPodcasts), @(LWShelfPageBrowse)]) {
+        let page = (LWShelfPage)number.integerValue;
+        let spine = [self spineOf:page];
+        let middle = LWShelfSpineWidthOfPage(page) / 2;
+        for (NSString *state in @[@"closed", @"open"]) {
+            if ([state isEqualToString:@"open"]) [self.shelf togglePage:page];
+            CALayer *name = [spine valueForKey:@"name"];
+            XCTAssertGreaterThan(CGRectGetWidth(name.frame), 0);
+            XCTAssertEqualWithAccuracy(CGRectGetMidX(name.frame), middle, 0.5, @"The name on page %@, %@", number, state);
+            for (NSView *hotspot in spine.hotspots) XCTAssertEqual(NSMidX(hotspot.frame), middle, @"%@ on page %@, %@", hotspot.accessibilityLabel, number, state);
+            XCTAssertEqual(CGRectGetMidX(spine.freeRoom), middle, @"The room for the badge on page %@, %@", number, state);
+        }
     }
 }
 
@@ -88,12 +108,12 @@
 - (void)testOnlyOneSheetIsOpenAtATime {
     let today = [self spineOf:LWShelfPageToday], browse = [self spineOf:LWShelfPageBrowse];
     XCTAssertTrue([today.hotspots.firstObject accessibilityPerformPress]);
-    XCTAssertEqual(NSWidth(today.frame), 540);
+    XCTAssertEqual(NSWidth(today.frame), 554);
     XCTAssertTrue(today.hotspots.firstObject.accessibilityExpanded);
     XCTAssertNotNil(today.heading);
 
     [browse.hotspots.firstObject accessibilityPerformPress];
-    XCTAssertEqual(NSWidth(today.frame), LWShelfSpineWidth);
+    XCTAssertEqual(NSWidth(today.frame), 72);
     XCTAssertFalse(today.hotspots.firstObject.accessibilityExpanded);
     XCTAssertNil(today.heading);
     XCTAssertGreaterThan(NSWidth(browse.frame), 600);

@@ -632,7 +632,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     }
     let provider = self.providers[@(open)];
     let content = provider ? provider() : nil;
-    [spine openSheetWithContent:content width:NSWidth(spine.frame) - LWShelfSpineWidth animated:isAnimated];
+    [spine openSheetWithContent:content width:NSWidth(spine.frame) - LWShelfSpineWidthOfPage(open) animated:isAnimated];
     [self focus:spine.heading];
 }
 

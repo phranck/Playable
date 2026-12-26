@@ -204,7 +204,9 @@ check_pull_request() {
     fi
     [[ -z ${pending_stays:-} ]] || return 0
     if [[ -e .build/pull-request || -n $(ls "$sandbox/home/Library/Caches") || $(git worktree list | wc -l) -ne 1 ]]; then
-        printf 'Pull request %s (%s) left something behind.\n' "$number" "$*" >&2
+        printf 'Pull request %s (%s) left something behind:\n' "$number" "$*" >&2
+        find .build/pull-request "$sandbox/home/Library/Caches" -maxdepth 1 >&2 || true
+        git worktree list >&2
         exit 1
     fi
 }

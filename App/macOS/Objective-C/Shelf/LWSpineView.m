@@ -121,9 +121,12 @@ static const NSFontWeight kNameWeight = 0.35;
     return [@[_spine] arrayByAddingObjectsFromArray:[_buttons valueForKey:@"hotspot"]];
 }
 
+/// The width of the spine without its sheet.
+- (CGFloat)spineWidth { return LWShelfSpineWidthOfPage(self.page); }
+
 - (CGRect)freeRoom {
     let top = CGRectGetMaxY(_name.frame) + kBadgeGap;
-    return CGRectMake(0, top, LWShelfSpineWidth, MAX(0, NSHeight(self.bounds) - LWSpineBadgeFoot - top));
+    return CGRectMake(0, top, self.spineWidth, MAX(0, NSHeight(self.bounds) - LWSpineBadgeFoot - top));
 }
 
 - (NSView *)heading { return _isOpen ? _heading : nil; }
@@ -141,7 +144,7 @@ static const NSFontWeight kNameWeight = 0.35;
     _isOpen = YES;
     _spine.accessibilityExpanded = YES;
 
-    _sheet = [[LWSpineSheet alloc] initWithFrame:NSMakeRect(LWShelfSpineWidth, 0, width, NSHeight(self.bounds))];
+    _sheet = [[LWSpineSheet alloc] initWithFrame:NSMakeRect(self.spineWidth, 0, width, NSHeight(self.bounds))];
     _sheet.wantsLayer = YES;
     _content = [[LWSpineSheet alloc] initWithFrame:_sheet.bounds];
     _content.wantsLayer = YES;
@@ -211,7 +214,7 @@ static const NSFontWeight kNameWeight = 0.35;
 /// Gives an open sheet the room beside the spine.
 - (void)fitSheet {
     let size = self.bounds.size;
-    _sheet.frame = NSMakeRect(LWShelfSpineWidth, 0, size.width - LWShelfSpineWidth, size.height);
+    _sheet.frame = NSMakeRect(self.spineWidth, 0, size.width - self.spineWidth, size.height);
     for (NSView *view in _content.subviews) if (view != _heading && view != _headline) view.frame = _sheet.bounds;
     _content.frame = _sheet.bounds;
 }
@@ -228,15 +231,15 @@ static const NSFontWeight kNameWeight = 0.35;
     [super setFrameSize:size];
 
     LWShelfAtOnce(^{
-        self->_ground.frame = CGRectMake(0, 0, LWShelfSpineWidth, size.height);
+        self->_ground.frame = CGRectMake(0, 0, self.spineWidth, size.height);
         for (LWSpineButton *button in self->_buttons) {
-            let place = CGRectMake((LWShelfSpineWidth - kButtonEdge) / 2, size.height - button.bottom - kButtonEdge, kButtonEdge, kButtonEdge);
+            let place = CGRectMake((self.spineWidth - kButtonEdge) / 2, size.height - button.bottom - kButtonEdge, kButtonEdge, kButtonEdge);
             button.hotspot.frame = place;
             button.ground.frame = place;
             button.sign.position = CGPointMake(CGRectGetMidX(place), CGRectGetMidY(place));
         }
     });
-    _spine.frame = NSMakeRect(0, 0, MIN(LWShelfSpineWidth, size.width), size.height);
+    _spine.frame = NSMakeRect(0, 0, MIN(self.spineWidth, size.width), size.height);
     if (_isOpen) [self fitSheet];
     [self paintIfNeeded];
 }
@@ -270,7 +273,7 @@ static const NSFontWeight kNameWeight = 0.35;
                                       scale:scale];
     let line = [LWShelfPictures sizeOfPicture:name scale:scale];
     _name.contents = name;
-    _name.frame = CGRectMake(round((LWShelfSpineWidth - line.width) / 2 * scale) / scale, top, line.width, line.height);
+    _name.frame = CGRectMake(round((self.spineWidth - line.width) / 2 * scale) / scale, top, line.width, line.height);
 
     for (LWSpineButton *button in _buttons) {
         id sign = [LWShelfPictures sign:button.kind color:NSColor.shelfTextColor scale:scale];

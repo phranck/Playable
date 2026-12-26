@@ -22,7 +22,7 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
 - (void)testTheBooksGetTheRoomBetweenTheRails {
     let layout = Layout(1480, 900, LWShelfPageNone, LWShelfPlayerWidth, YES);
 
-    XCTAssertTrue(CGRectEqualToRect(layout.books, CGRectMake(194, 6, 1162, 887)));
+    XCTAssertTrue(CGRectEqualToRect(layout.books, CGRectMake(208, 6, 1148, 887)));
     XCTAssertEqual(CGRectGetMaxY(layout.books), 900 - LWShelfFloorHeight);
 }
 
@@ -53,8 +53,8 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
 
 - (void)testOpenSpinesHaveTheWidthsOfTheBlueprint {
     NSDictionary<NSNumber *, NSNumber *> *open = @{
-        @(LWShelfPageToday): @540, @(LWShelfPageSettings): @862, @(LWShelfPageAllPodcasts): @826,
-        @(LWShelfPageBrowse): @1138, @(LWShelfPageSearch): @758
+        @(LWShelfPageToday): @554, @(LWShelfPageSettings): @862, @(LWShelfPageAllPodcasts): @826,
+        @(LWShelfPageBrowse): @1126, @(LWShelfPageSearch): @758
     };
     [open enumerateKeysAndObjectsUsingBlock:^(NSNumber *page, NSNumber *width, BOOL *stop) {
         let layout = Layout(1480, 900, (LWShelfPage)page.integerValue, LWShelfPlayerWidth, YES);
@@ -65,7 +65,7 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
 - (void)testClosedSpines {
     let layout = Layout(1480, 900, LWShelfPageNone, 0, YES);
 
-    XCTAssertEqual([layout frameOfPage:LWShelfPageToday].size.width, 58);
+    XCTAssertEqual([layout frameOfPage:LWShelfPageToday].size.width, 72);
     XCTAssertEqual([layout frameOfPage:LWShelfPageSettings].size.width, 0);
     XCTAssertEqual([layout frameOfPage:LWShelfPageAllPodcasts].size.width, 58);
     XCTAssertEqual([layout frameOfPage:LWShelfPageBrowse].size.width, 58);
@@ -81,7 +81,7 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
 
     XCTAssertTrue(CGRectIsEmpty(layout.leftRail));
     XCTAssertTrue(CGRectIsEmpty(layout.rightRail));
-    XCTAssertEqual(layout.shelf.size.width, 1480 - 3 * 58 - 104);
+    XCTAssertEqual(layout.shelf.size.width, 1480 - 72 - 2 * 58 - 104);
 }
 
 - (void)testWithoutAPlayerTheRightRailIsMissing {
@@ -108,7 +108,7 @@ static LWShelfLayout *Layout(CGFloat width, CGFloat height, LWShelfPage page, CG
         return [[LWShelfLayout alloc] initWithSize:CGSizeMake(1480, 900) page:page playerWidth:0 books:YES scale:2 hidesAllPodcasts:YES];
     };
     XCTAssertEqual([layout(LWShelfPageToday) frameOfPage:LWShelfPageAllPodcasts].size.width, 0);
-    XCTAssertEqual([layout(LWShelfPageToday) frameOfPage:LWShelfPageBrowse].origin.x, LWShelfSpineWidth + 482);
+    XCTAssertEqual([layout(LWShelfPageToday) frameOfPage:LWShelfPageBrowse].origin.x, 72 + 482);
     XCTAssertGreaterThan([layout(LWShelfPageAllPodcasts) frameOfPage:LWShelfPageAllPodcasts].size.width, LWShelfSpineWidth);
 }
 
