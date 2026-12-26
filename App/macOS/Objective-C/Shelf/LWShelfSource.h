@@ -5,6 +5,7 @@
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
 
+#import "LWEpisode.h"
 #import "LWShelfPodcast.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -27,6 +28,12 @@ typedef NS_ENUM(NSInteger, LWShelfSupply) {
  */
 FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 
+/// Posted by a source on the main thread as soon as somebody has listened to an episode, with itself as the object.
+FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidNoteListeningNotification;
+
+/// The `LWEpisode` of `LWShelfSourceDidNoteListeningNotification`. Only its number, its length and what was heard of it are certain.
+FOUNDATION_EXPORT NSString *const LWShelfSourceEpisodeKey;
+
 /**
  Delivers podcasts and covers to the shelf and carries out what the listener asks for.
 
@@ -45,8 +52,11 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
  */
 - (nullable NSString *)podcastOfRegistration:(NSString *)registration;
 
-/// The podcast that plays or connects right now, or `nil`.
+/// The podcast whose broadcast plays or connects right now, or `nil`.
 @property (nonatomic, copy, readonly, nullable) NSString *listeningID;
+
+/// The number of the episode that plays or connects right now, or 0.
+@property (nonatomic, readonly) int64_t listeningEpisode;
 
 /// Whether `podcasts` can be trusted right now. After a failure the source tries again by itself.
 @property (nonatomic, readonly) LWShelfSupply supply;
@@ -54,7 +64,7 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
 /// Every podcast that went through `-toggleSubscription:` since the start. All other subscriptions came with the account.
 @property (nonatomic, copy, readonly) NSSet<NSString *> *toggledIDs;
 
-/// Called after `podcasts`, `listeningID` or `supply` changed.
+/// Called after `podcasts`, `listeningID`, `listeningEpisode` or `supply` changed.
 @property (nonatomic, copy, nullable) dispatch_block_t didChange;
 
 /// Called with a sentence for the listener after something they asked for was refused and taken back.
@@ -95,6 +105,63 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSourceDidChangeNotification;
  @param identifier The permanent ID of the podcast.
  */
 - (void)toggleListening:(NSString *)identifier;
+
+// MARK: - Episodes
+
+/**
+ Delivers every episode of a podcast without its description, the latest first.
+
+ @param identifier The permanent ID of the podcast.
+ @param completion Called once, never before this returns. Empty where there is none.
+ */
+- (void)loadEpisodesOfPodcast:(NSString *)identifier completion:(void (^)(NSArray<LWEpisode *> *episodes))completion;
+
+/**
+ Delivers the latest episodes of all followed podcasts nobody has heard yet, the latest first.
+
+ @param completion Called once, never before this returns. Receives at most 30 from the last 14 days.
+ */
+- (void)loadNewEpisodes:(void (^)(NSArray<LWEpisode *> *episodes))completion;
+
+/**
+ Delivers the episodes that were started and not finished, the one heard last first.
+
+ @param completion Called once, never before this returns. Receives at most three.
+ */
+- (void)loadStartedEpisodes:(void (^)(NSArray<LWEpisode *> *episodes))completion;
+
+/**
+ Delivers an episode with its description and its links.
+
+ @param number     The number of the episode.
+ @param completion Called once, never before this returns. Receives `nil` where it is gone.
+ */
+- (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *_Nullable episode))completion;
+
+/**
+ Delivers the chapters of an episode, which may stand in a file that is loaded for it.
+
+ @param number     The number of the episode.
+ @param completion Called once. Empty where there is none.
+ */
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *chapters))completion;
+
+/**
+ Plays an episode where it was left, or pauses it whilst it plays.
+
+ @param episode The episode.
+ */
+- (void)toggleEpisode:(LWEpisode *)episode;
+
+/**
+ Plays an episode from a certain place on.
+
+ @param episode  The episode.
+ @param position The place in seconds.
+ */
+- (void)playEpisode:(LWEpisode *)episode from:(NSTimeInterval)position;
+
+// MARK: - Subscriptions and digits
 
 /**
  Follows a podcast, or stops following it.

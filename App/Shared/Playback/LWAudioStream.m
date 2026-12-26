@@ -8,7 +8,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <stdatomic.h>
 
-#import "LWAudioStream.h"
+#import "LWAudioStream_Private.h"
 #import "Macros.h"
 #import "EXTScope.h"
 
@@ -778,11 +778,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         return;
     }
 
-    if (!self.fftSetup) {
-        self.fftSetup = vDSP_create_fftsetup((vDSP_Length)log2(kSpectrumWindowSize), kFFTRadix2);
-    }
-
-    [self prepareBandEdgesForSampleRate:self.playbackFormat.sampleRate];
+    [self prepareSpectrumForSampleRate:self.playbackFormat.sampleRate];
 
     /// The connected output bus already has its format. Round up to the minimum frame count.
     let frames = (AVAudioFrameCount)ceil(self.playbackFormat.sampleRate * kMinimumTapDuration);
@@ -807,6 +803,13 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
 }
 
 // MARK: - The spectrum
+
+- (void)prepareSpectrumForSampleRate:(double)sampleRate {
+    if (!self.fftSetup) {
+        self.fftSetup = vDSP_create_fftsetup((vDSP_Length)log2(kSpectrumWindowSize), kFFTRadix2);
+    }
+    [self prepareBandEdgesForSampleRate:sampleRate];
+}
 
 // The bars widen towards the top, because hearing does: the octave from 40 to 80 hertz is as much of a
 // step as the one from 5000 to 10000. Each bar keeps at least one bin of its own, which the spacing on

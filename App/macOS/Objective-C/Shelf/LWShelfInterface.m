@@ -77,6 +77,7 @@ static NSString *const kWindowName = @"Shelf";
     let users = LWUserManager.sharedManager;
     let library = LWPodcastLibrary.sharedLibrary;
     let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:users player:transport library:library defaults:defaults];
+    transport.library = library;
     [library start];
     [source watchConnection];
     let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:kSearchPatience browserFactory:^{ return LWAirPlayBrowser.new; }];
@@ -146,7 +147,8 @@ static NSString *const kWindowName = @"Shelf";
 /// Opens in a new shelf what is open in another one.
 - (void)open:(LWShelfState *)state in:(LWShelfView *)shelf {
     if (state.suggestions) [shelf suggest:state.suggestions];
-    if (state.openBook) [shelf toggleBook:state.openBook.identifier];
+    if (state.openEpisode) [shelf openEpisode:state.openEpisode ofPodcast:state.openBook.identifier];
+    else if (state.openBook) [shelf toggleBook:state.openBook.identifier];
     else if (shelf.state.openPage != state.openPage) [shelf togglePage:state.openPage ?: shelf.state.openPage];
 }
 

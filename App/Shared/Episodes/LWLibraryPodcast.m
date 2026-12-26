@@ -5,5 +5,7 @@
 
 #import "LWLibraryPodcast.h"
 
+const NSTimeInterval LWNewEpisodeAge = 14 * 24 * 3600;
+
 @implementation LWLibraryPodcast
 @end

@@ -45,7 +45,7 @@
     XCTAssertEqual(self.state.nextMoment, INFINITY);
 
     [self.state toggleLarge];
-    [self.state toggleSoundPage];
+    [self.state togglePage:LWShelfPlayerPageSound];
     XCTAssertEqual(self.state.form, LWShelfPlayerFormHidden);
     XCTAssertFalse([self.state closeOneLevel]);
 }
@@ -62,23 +62,23 @@
     [self play];
     [self.state toggleLarge];
     XCTAssertEqual(self.state.width, 520);
-    [self.state toggleSoundPage];
+    [self.state togglePage:LWShelfPlayerPageSound];
     XCTAssertEqual(self.state.width, 1060);
-    [self.state toggleSoundPage];
+    [self.state togglePage:LWShelfPlayerPageSound];
     XCTAssertEqual(self.state.width, 520);
 }
 
 - (void)testTheSoundPageOpensStraightFromTheSmallForm {
     [self play];
-    [self.state toggleSoundPage];
-    XCTAssertEqual(self.state.form, LWShelfPlayerFormSoundPage);
+    [self.state togglePage:LWShelfPlayerPageSound];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormPage);
     [self.state toggleLarge];
     XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
 }
 
 - (void)testEscapeClosesOneLevelAfterTheOther {
     [self play];
-    [self.state toggleSoundPage];
+    [self.state togglePage:LWShelfPlayerPageSound];
 
     XCTAssertTrue([self.state closeOneLevel]);
     XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);

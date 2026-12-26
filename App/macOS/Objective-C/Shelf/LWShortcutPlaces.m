@@ -84,6 +84,8 @@ static const CGFloat kPlayerMargin = 34;
             if (open != NSNotFound && open + 1 < spines.count) [self place:shortcut onSpine:spines[open + 1]];
             break;
         case LWShortcutCommandTogglePlayer:
+        case LWShortcutCommandSkipBack:
+        case LWShortcutCommandSkipAhead:
         case LWShortcutCommandToggleSound: [self placeAtPlayer:shortcut]; break;
         case LWShortcutCommandGoBack:
             if (_shelf.topmostLevel == _player) [self placeAtPlayer:shortcut];
@@ -203,9 +205,14 @@ static const CGFloat kPlayerMargin = 34;
     let isOpen = _player.isOpen;
     LWShelfPlayerFace *face = isOpen ? _player.large : _player.small;
     let size = [LWShortcutBadge sizeForShortcut:shortcut upright:NO];
-    if (shortcut.command == LWShortcutCommandToggleSound) {
+    let skips = shortcut.command == LWShortcutCommandSkipBack || shortcut.command == LWShortcutCommandSkipAhead;
+    // The small player has no buttons for these two.
+    if (skips && (!isOpen || _player.large.backButton.isHidden)) return;
+    if (skips || shortcut.command == LWShortcutCommandToggleSound) {
         // It lies over the lower edge of the button and leaves its sign free.
-        let button = face.button.isHidden ? face.retry : face.button;
+        let button = shortcut.command == LWShortcutCommandSkipBack ? _player.large.backButton
+                   : shortcut.command == LWShortcutCommandSkipAhead ? _player.large.aheadButton
+                   : face.button.isHidden ? face.retry : face.button;
         let place = [self seen:button.bounds of:button];
         [self add:shortcut frame:CGRectMake(CGRectGetMidX(place) - size.width / 2, CGRectGetMaxY(place) - size.height / 2, size.width, size.height) upright:NO];
         return;

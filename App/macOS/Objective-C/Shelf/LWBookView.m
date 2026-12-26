@@ -30,6 +30,41 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
 - (void)mouseDown:(NSEvent *)event {}
 @end
 
+/// The room beyond the second sheet for its shadow, in points.
+static const CGFloat kSheetShadowRoom = 26;
+
+/// Keeps a second sheet from being seen where it still lies behind the front.
+@interface LWBookOpening : NSView
+@end
+
+@implementation LWBookOpening
+- (BOOL)isFlipped { return YES; }
+
+- (NSView *)hitTest:(NSPoint)point {
+    let hit = [super hitTest:point];
+    return hit == self ? nil : hit;
+}
+
+@end
+
+/// Carries the views of the front. It turns with the book, so they are there from the first moment.
+@interface LWBookRider : NSView
+/// Whether anything on it can be operated.
+@property (nonatomic, getter=isAwake) BOOL awake;
+@end
+
+@implementation LWBookRider
+- (BOOL)isFlipped { return YES; }
+- (NSArray *)accessibilityChildren { return self.isAwake ? NSAccessibilityUnignoredChildren(self.subviews) : @[]; }
+- (void)mouseDown:(NSEvent *)event {}
+
+- (NSView *)hitTest:(NSPoint)point {
+    let hit = self.isAwake ? [super hitTest:point] : nil;
+    return hit == self ? nil : hit;
+}
+
+@end
+
 @implementation LWBookView {
     LWBookFront *_front, *_nextFront;
     /// Where the hinge is in the shelf, in points.
@@ -46,6 +81,14 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
     NSArray<CALayer *> *_buttons;
     LWBookPane *_pane;
     LWShelfHeading *_heading;
+    LWBookRider *_rider;
+    LWBookOpening *_opening;
+    /// The second sheet from the upper left corner of the front.
+    CGRect _sheetFrame;
+    /// Whether it lies over all contents, and whether it has arrived there.
+    BOOL _isCovering, _isCovered;
+    /// Tells the end of the current way of the second sheet from that of an earlier one.
+    NSUInteger _sheetRun;
 }
 
 - (instancetype)initWithSpine:(LWBookSpineView *)spine front:(LWBookFront *)front place:(CGRect)place {
@@ -74,6 +117,8 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
 - (BOOL)isFlipped { return YES; }
 - (NSView *)heading { return _heading; }
 - (CGFloat)scrolled { return -CGRectGetMinY(_text.frame); }
+- (CGRect)contentsPlace { return CGRectMake(_front.layout.sheet.x, _front.layout.sheet.y, _front.layout.sheet.w, _front.layout.sheet.h); }
+- (BOOL)hasContentsPlace { return !CGRectIsEmpty(self.contentsPlace); }
 
 - (NSView *)hitTest:(NSPoint)point {
     let hit = [super hitTest:point];
@@ -116,6 +161,9 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
     for (CALayer *shade in @[_shadeSpine, _shadeFront]) shade.backgroundColor = NSColor.blackColor.CGColor;
 }
 
+/// The height of the painted description. Above a sheet it ends with its window.
+- (CGFloat)textHeight { return self.hasContentsPlace ? _front.layout.text.h : _front.layout.text_height; }
+
 /// Puts everything on the front that is printed on it. The shade stays above.
 - (void)buildFront {
     for (CALayer *layer in [_frontFace.sublayers copy]) if (layer != _shadeFront) [layer removeFromSuperlayer];
@@ -124,10 +172,10 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
     _frontFace.contents = _front.image;
     let window = [self addTo:_frontFace frame:CGRectMake(layout.text.x, layout.text.y, layout.text.w, layout.text.h)];
     window.masksToBounds = YES;
-    _text = [self addTo:window frame:CGRectMake(0, 0, layout.text.w, layout.text_height)];
+    _text = [self addTo:window frame:CGRectMake(0, 0, layout.text.w, self.textHeight)];
     _text.contents = _front.textImage;
     _fade = nil;
-    if (layout.text_height > layout.text.h + 1) {
+    if (self.textHeight > layout.text.h + 1) {
         _fade = CAGradientLayer.layer;
         _fade.frame = window.bounds;
         _fade.locations = @[@0, @(BOOK_FADE / layout.text.h), @(1 - BOOK_FADE / layout.text.h), @1];
@@ -201,6 +249,7 @@ static const LWBookShadow kShadows[] = {{34, 10, 4, 0.34F}, {5, 2, 0, 0.3F}};
     _frontFace.frame = CGRectMake(0, -height / 2, width, height);
     _frontFace.transform = CATransform3DMakeRotation(M_PI_2, 0, 1, 0);
     _shadeFront.frame = _frontFace.bounds;
+    [self placeRider];
 }
 
 // MARK: - Motion
@@ -213,6 +262,17 @@ static CATransform3D BodyTransform(book_frame frame) {
 
 static CATransform3D CastTransform(book_frame frame) {
     return CATransform3DConcat(CATransform3DMakeScale(frame.cast_scale, 1, 1), CATransform3DMakeTranslation(frame.cast_x, 0, 0));
+}
+
+/// Lays the rider onto the front, as the body and its eye place it. At the end of the way out nothing is left of it.
+- (CATransform3D)riderTransform:(book_frame)frame {
+    let layer = _rider.layer;
+    let anchorX = layer.anchorPoint.x * layer.bounds.size.width, anchorY = layer.anchorPoint.y * layer.bounds.size.height;
+    var transform = CATransform3DMakeTranslation(anchorX, anchorY - CGRectGetHeight(_place) / 2, 0);
+    transform = CATransform3DConcat(transform, CATransform3DMakeRotation(M_PI_2, 0, 1, 0));
+    transform = CATransform3DConcat(transform, BodyTransform(frame));
+    transform = CATransform3DConcat(transform, _stage.sublayerTransform);
+    return CATransform3DConcat(transform, CATransform3DMakeTranslation(_hinge.x - layer.position.x, _hinge.y - layer.position.y, 0));
 }
 
 - (void)apply:(book_frame)frame {
@@ -231,6 +291,11 @@ static CATransform3D CastTransform(book_frame frame) {
     motion.duration = kMotionTime;
     motion.beginTime = _began;
     motion.fillMode = kCAFillModeBackwards;
+    if (layer == _rider.layer) {
+        // Its own values never change, so on the way back the last frame has to stay until it is gone.
+        motion.fillMode = kCAFillModeBoth;
+        motion.removedOnCompletion = self.isOut;
+    }
     [layer addAnimation:motion forKey:key];
 }
 
@@ -246,6 +311,10 @@ static CATransform3D CastTransform(book_frame frame) {
     [self play:_cast key:@"opacity" value:^id(book_frame frame) { return @(frame.cast_opacity); }];
     [self play:_shadeFront key:@"opacity" value:^id(book_frame frame) { return @(frame.shade_front); }];
     [self play:_shadeSpine key:@"opacity" value:^id(book_frame frame) { return @(frame.shade_spine); }];
+    if (_rider) {
+        [self play:_rider.layer key:@"transform" value:^id(book_frame frame) { return [NSValue valueWithCATransform3D:[self riderTransform:frame]]; }];
+        [self play:_rider.layer key:@"opacity" value:^id(book_frame frame) { return @(1 - frame.shade_front); }];
+    }
     [CATransaction commit];
 }
 
@@ -276,6 +345,8 @@ static CATransform3D CastTransform(book_frame frame) {
     if (!isAnimated) {
         _run++;
         for (CALayer *layer in @[_body, _cast, _shadeFront, _shadeSpine]) [layer removeAllAnimations];
+        [_rider.layer removeAnimationForKey:@"transform"];
+        [_rider.layer removeAnimationForKey:@"opacity"];
         LWShelfAtOnce(^{ [self apply:self->_frames[out ? BOOK_FRAMES - 1 : 0]]; });
         [self arrive];
         return;
@@ -338,6 +409,114 @@ static CATransform3D CastTransform(book_frame frame) {
     });
 }
 
+// MARK: - Views on the front
+
+- (void)setContents:(NSView *)contents {
+    if (contents == _contents) return;
+    [_contents removeFromSuperview];
+    _contents = contents;
+    if (!contents) return;
+
+    LWShelfAtOnce(^{
+        let rider = self.ridingViews;
+        contents.wantsLayer = YES;
+        [rider addSubview:contents positioned:NSWindowBelow relativeTo:nil];
+        [self placeRider];
+        if (self.isMoving) [self playAll];
+    });
+}
+
+/// Made with the first view, because a front without any needs none.
+- (LWBookRider *)ridingViews {
+    if (_rider) return _rider;
+    _rider = [[LWBookRider alloc] initWithFrame:_place];
+    _rider.wantsLayer = YES;
+    // Whatever moves in space is drawn by its depth, so this has to say that it lies in front.
+    _rider.layer.zPosition = 1;
+    _rider.awake = self.isStanding;
+    [self addSubview:_rider];
+    return _rider;
+}
+
+/// The rider also holds what sticks out beyond the front.
+- (void)placeRider {
+    if (!_rider) return;
+    let beyond = _opening ? MAX(0, CGRectGetMaxX(_sheetFrame) + kSheetShadowRoom - CGRectGetWidth(_place)) : 0;
+    _rider.frame = CGRectMake(CGRectGetMinX(_place), CGRectGetMinY(_place), CGRectGetWidth(_place) + beyond, CGRectGetHeight(_place));
+    _contents.frame = self.contentsPlace;
+    _contents.hidden = !self.hasContentsPlace || _isCovered;
+}
+
+// MARK: - The second sheet
+
+- (void)showSheet:(NSView *)sheet frame:(CGRect)frame covering:(BOOL)isCovering animated:(BOOL)isAnimated {
+    if (sheet && !self.isStanding) return;
+    if (sheet == _sheet && (!sheet || (CGRectEqualToRect(frame, _sheetFrame) && isCovering == _isCovering))) return;
+
+    let run = ++_sheetRun;
+    let old = (NSView *)_opening.subviews.firstObject;
+    // One that is still on its way out hands its place over.
+    let seen = old ? LWShelfSeenX(old.layer) - old.layer.anchorPoint.x * NSWidth(old.frame) : -HUGE_VAL;
+    let known = _sheet;
+    _sheet = sheet;
+    _isCovered = NO;
+    if (!sheet) {
+        [self placeRider];
+        @weakify(self);
+        dispatch_block_t end = ^{ @strongify(self); if (self && self->_sheetRun == run) [self removeOpening]; };
+        if (!isAnimated || !old) {
+            end();
+            return;
+        }
+        LWShelfAtOnce(^{
+            [old setFrameOrigin:NSMakePoint(-NSWidth(old.frame) - kSheetShadowRoom, NSMinY(old.frame))];
+            LWShelfGlide(old.layer, seen + old.layer.anchorPoint.x * NSWidth(old.frame));
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWShelfMotionTime * NSEC_PER_SEC)), dispatch_get_main_queue(), end);
+        return;
+    }
+
+    _sheetFrame = frame;
+    _isCovering = isCovering;
+    LWShelfAtOnce(^{
+        let rider = self.ridingViews;
+        if (!self->_opening) {
+            self->_opening = [LWBookOpening new];
+            self->_opening.wantsLayer = YES;
+            self->_opening.layer.masksToBounds = YES;
+            [rider addSubview:self->_opening];
+        }
+        self->_opening.frame = CGRectMake(CGRectGetMinX(frame), CGRectGetMinY(frame) - kSheetShadowRoom, CGRectGetWidth(frame) + kSheetShadowRoom, CGRectGetHeight(frame) + 2 * kSheetShadowRoom);
+        if (old != sheet) {
+            [old removeFromSuperview];
+            [self->_opening addSubview:sheet];
+        }
+        sheet.frame = CGRectMake(0, kSheetShadowRoom, CGRectGetWidth(frame), CGRectGetHeight(frame));
+        [self placeRider];
+        if (known == sheet || !isAnimated) return;
+        let from = MAX(seen, -CGRectGetWidth(frame));
+        LWShelfGlide(sheet.layer, from + sheet.layer.anchorPoint.x * CGRectGetWidth(frame));
+    });
+    if (!isCovering) return;
+    @weakify(self);
+    dispatch_block_t cover = ^{
+        @strongify(self);
+        if (!self || self->_sheetRun != run) return;
+        self->_isCovered = YES;
+        [self placeRider];
+    };
+    if (isAnimated && known != sheet) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWShelfMotionTime * NSEC_PER_SEC)), dispatch_get_main_queue(), cover);
+    else cover();
+}
+
+- (void)removeOpening {
+    LWShelfAtOnce(^{
+        [self->_opening removeFromSuperview];
+        self->_opening = nil;
+        [self placeRider];
+    });
+}
+
 // MARK: - Operating the standing front
 
 - (void)removePane {
@@ -347,6 +526,7 @@ static CATransform3D CastTransform(book_frame frame) {
     _heading = nil;
     _hotspots = @[];
     _standing = NO;
+    _rider.awake = NO;
 }
 
 - (void)placePane { _pane.frame = _place; }
@@ -354,6 +534,7 @@ static CATransform3D CastTransform(book_frame frame) {
 - (void)layPane {
     let layout = _front.layout;
     _standing = YES;
+    _rider.awake = YES;
     _pane = [[LWBookPane alloc] initWithFrame:_place];
     _heading = [[LWShelfHeading alloc] initWithText:self.spine.podcast.name];
     // The binding decides where the title stands, so the heading covers all of the room above the description.
@@ -362,7 +543,7 @@ static CATransform3D CastTransform(book_frame frame) {
 
     // The scroll view of the system brings momentum and elasticity. Its position moves the painted text.
     let window = NSMakeRect(layout.text.x, layout.text.y, layout.text.w, layout.text.h);
-    let text = [[LWBookPane alloc] initWithFrame:NSMakeRect(0, 0, layout.text.w, MAX(layout.text_height, 1))];
+    let text = [[LWBookPane alloc] initWithFrame:NSMakeRect(0, 0, layout.text.w, MAX(self.textHeight, 1))];
     text.accessibilityElement = YES;
     text.accessibilityRole = NSAccessibilityStaticTextRole;
     text.accessibilityValue = self.spine.podcast.text;
@@ -385,6 +566,13 @@ static CATransform3D CastTransform(book_frame frame) {
     }
 
     @weakify(self);
+    if (self.hasContentsPlace && layout.text_height > layout.text.h + 1) {
+        let whole = [[LWShelfHotspot alloc] initWithFrame:window];
+        whole.accessibilityLabel = NSLocalizedString(@"Show the Whole Description", @"Click on the description on a front");
+        whole.action = ^{ @strongify(self); if (self.showWholeText) self.showWholeText(); };
+        [_pane addSubview:whole];
+        [whole refreshPointer];
+    }
     let hotspots = [NSMutableArray<LWShelfHotspot *> new];
     for (NSUInteger i = 0; i < _buttons.count; i++) {
         let hotspot = [[LWShelfHotspot alloc] initWithFrame:_buttons[i].frame];
@@ -399,7 +587,7 @@ static CATransform3D CastTransform(book_frame frame) {
     [hotspots addObject:cross];
     _hotspots = hotspots;
 
-    [self addSubview:_pane];
+    [self addSubview:_pane positioned:NSWindowBelow relativeTo:_rider];
     for (LWShelfHotspot *hotspot in hotspots) {
         [_pane addSubview:hotspot];
         [hotspot refreshPointer];

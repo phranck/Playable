@@ -22,6 +22,12 @@ static const CGFloat kFrontMargin = 4;
 static const CGFloat kWideShare = 2.3;
 /// The narrowest color stripe of a normal book beside an open sheet.
 static const CGFloat kSmallestShare = 3;
+/// The second sheet: its width and how much lower and shorter than the front it is.
+static const CGFloat kEpisodeWidth = 372, kEpisodeTop = 9, kEpisodeBottom = 7;
+/// How far it reaches beyond the front where it lies over the right half of the list.
+static const CGFloat kEpisodeOverhang = 92;
+/// Below this width an episode takes the place of the list.
+static const CGFloat kNarrowWindow = 1200;
 /// Below this width the topics of the browser become narrower.
 static const CGFloat kRoomyWindow = 1360;
 
@@ -47,7 +53,7 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     CGFloat _pages[LWShelfPageSearch + 1];
     /// The left edges of all books and, last, the right edge of the shelf.
     NSArray<NSNumber *> *_books;
-    CGFloat _height, _scale;
+    CGFloat _width, _height, _scale;
 }
 
 - (instancetype)initWithSize:(CGSize)size
@@ -66,6 +72,7 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
             hidesAllPodcasts:(BOOL)hidesAll {
     if (!(self = [super init])) return nil;
 
+    _width = size.width;
     _height = size.height;
     _scale = scale;
     let railWidth = wide.count ? kRailWidth : 0;
@@ -120,9 +127,27 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     return CGRectMake(left, kOpenTop, _books[index + 1].doubleValue - left, _height - kOpenTop - kFloorHeight);
 }
 
-- (CGRect)frontOfBookAtIndex:(NSUInteger)index {
+- (CGRect)frontOfBookAtIndex:(NSUInteger)index { return [self frontOfBookAtIndex:index withEpisode:NO]; }
+
+- (LWShelfEpisodePlace)episodePlace {
+    let room = CGRectGetWidth(_shelf);
+    if (_width >= kRoomyWindow && room >= kFrontWidth + kEpisodeWidth) return LWShelfEpisodePlaceBeside;
+    return _width >= kNarrowWindow && room >= kFrontWidth + kEpisodeOverhang ? LWShelfEpisodePlaceOverList : LWShelfEpisodePlaceInsteadOfList;
+}
+
+- (CGRect)frameOfEpisodeOnFront:(CGSize)front list:(CGRect)list {
+    switch (self.episodePlace) {
+        case LWShelfEpisodePlaceBeside: return CGRectMake(front.width, kEpisodeTop, kEpisodeWidth, front.height - kEpisodeTop - kEpisodeBottom);
+        case LWShelfEpisodePlaceOverList: return CGRectMake(front.width + kEpisodeOverhang - kEpisodeWidth, CGRectGetMinY(list), kEpisodeWidth, CGRectGetHeight(list));
+        case LWShelfEpisodePlaceInsteadOfList: return list;
+    }
+}
+
+- (CGRect)frontOfBookAtIndex:(NSUInteger)index withEpisode:(BOOL)hasEpisode {
     let middle = CGRectGetMidX([self frameOfBookAtIndex:index]);
-    let last = CGRectGetMaxX(_shelf) - kFrontWidth;
+    let place = self.episodePlace;
+    let beside = !hasEpisode || place == LWShelfEpisodePlaceInsteadOfList ? 0 : place == LWShelfEpisodePlaceBeside ? kEpisodeWidth : kEpisodeOverhang;
+    let last = CGRectGetMaxX(_shelf) - kFrontWidth - beside;
     let left = MAX(CGRectGetMinX(_shelf), MIN(last, middle - kFrontWidth / 2));
     return CGRectMake([self aligned:left], kFrontMargin, kFrontWidth, _height - 2 * kFrontMargin);
 }

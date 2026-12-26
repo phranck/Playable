@@ -30,9 +30,9 @@
 /** Height in points over which scrolling text runs out at both ends. */
 #define BOOK_FADE 14.0F
 /** Height of a button in points; its ends are half circles. */
-#define BOOK_BUTTON_HEIGHT 38.0F
+#define BOOK_BUTTON_HEIGHT 42.0F
 /** Size of the lettering on buttons, set in BOOK_BUTTON_FONT. */
-#define BOOK_BUTTON_TEXT 13.0F
+#define BOOK_BUTTON_TEXT 14.0F
 /** Edge length of the drawn close cross, whose lines end in half circles. */
 #define BOOK_CROSS 10.0F
 /** Thickness of its lines. */
@@ -92,10 +92,13 @@ typedef struct {
     float wear;           /**< Horizontal offset of the worn edges in points. NaN and infinity count as 0. */
     bool english;         /**< English spines always read from top to bottom. */
     const char *note;     /**< Small addition behind the title on the spine, or NULL. */
+    bool short_note;      /**< The note may end in an ellipsis, such as the title of an episode. Else it is left out where it has no room. */
     bool live;            /**< On air: larger lettering. */
     bool strong_note;     /**< The note is as strong as the title, for readers who need more contrast. */
     float controls;       /**< Height above the image of the spine that stays free for the controls of the host. */
     float reserve;        /**< Height above the controls that the title leaves free as well, whilst the note may stand there. */
+    bool contents;        /**< The front has a compact head, and below it a glued-on sheet for the contents of the host. */
+    uint32_t paper;       /**< Color of that sheet as 0xRRGGBB. */
 } book_info;
 
 /** A rectangle in points. */
@@ -106,10 +109,11 @@ typedef struct {
 /** Places on the front that a host fills with something the user can operate. */
 typedef struct {
     book_rect text;       /**< Window onto the description, in points. */
-    float text_height;    /**< Full height of the description; it scrolls when this exceeds the window. */
+    float text_height;    /**< Full height of the description. It scrolls when this exceeds the window; above a sheet it is cut there. */
     book_rect actions;    /**< Room for the buttons. */
     float centered;       /**< 1 when buttons stand in the middle, otherwise 0. */
     book_rect close;      /**< Area of the close button; the cross stands in its middle. */
+    book_rect sheet;      /**< The glued-on sheet, empty on a front without one. */
 } book_layout;
 
 /** Place of one button and of the lettering on it. A host adds no measure of its own. */
@@ -211,7 +215,7 @@ bool book_paint_front(const book_info *book, float width, float height, float sc
 /**
  * Paints the whole description on a clear ground.
  * @param width  width of the text window from the layout; without room for a description it is 0 and there is nothing to paint
- * @param height full text height from the layout
+ * @param height full text height from the layout; above a sheet the height of the window, whose last line then ends in an ellipsis
  * @param scale  as in book_paint_spine()
  * @param pixels as in book_paint_spine()
  * @return false as in book_paint_spine()

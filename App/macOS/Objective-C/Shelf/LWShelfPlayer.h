@@ -5,7 +5,7 @@
 
 #import "LWShelfPlayerState.h"
 
-@class LWPlayer;
+@class LWEpisode, LWEpisodeChapter, LWPlayer;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -33,10 +33,22 @@ NS_ASSUME_NONNULL_BEGIN
 /// The name of the podcast, or `nil` for a hidden player.
 @property (nonatomic, readonly, nullable) NSString *name;
 
+/// The episode that is played, or `nil` for a broadcast and a hidden player.
+@property (nonatomic, readonly, nullable) LWEpisode *episode;
+
+/// The chapters of the episode in their order. Empty until they are known and where there is none.
+@property (nonatomic, copy, readonly) NSArray<LWEpisodeChapter *> *chapters;
+
+/// The chapter that is heard, or `NSNotFound`.
+@property (nonatomic, readonly) NSUInteger chapterIndex;
+
+/// How long the episode is, in seconds. `0` for a broadcast and where nobody knows.
+@property (nonatomic, readonly) NSTimeInterval length;
+
 /// Whether the round button pauses. Otherwise it plays.
 @property (nonatomic, readonly) BOOL offersPause;
 
-/// The seconds this podcast was heard until now.
+/// The seconds a broadcast was heard until now, or the place in the episode.
 @property (nonatomic, readonly) NSTimeInterval heardTime;
 
 /// Whether the first connection takes long enough to show it.
@@ -51,8 +63,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// Pauses, or plays and tries again. Does nothing once the broadcast is over.
 - (void)toggleSound;
 
-/// Discards the podcast. The player disappears.
+/// Discards what is played. The player disappears.
 - (void)stop;
+
+/**
+ Goes on elsewhere in the episode. Does nothing for a broadcast.
+
+ @param position The target in seconds.
+ */
+- (void)jumpTo:(NSTimeInterval)position;
+
+/// Goes one step back or ahead in the episode. Does nothing for a broadcast.
+- (void)skipBack;
+- (void)skipAhead;
 
 /**
  Chooses when the sound stops by itself.
@@ -64,8 +87,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Changes between the small and the large form.
 - (void)toggleLarge;
 
-/// Opens the page for the sound or closes it.
-- (void)toggleSoundPage;
+/**
+ Opens a page or closes it.
+
+ @param page The one with the chapters opens only where there are some.
+ */
+- (void)togglePage:(LWShelfPlayerPage)page;
 
 /**
  Closes exactly one level.

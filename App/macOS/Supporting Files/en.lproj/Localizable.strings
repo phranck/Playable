@@ -311,6 +311,16 @@
 /* Shelf: section of today */
 "Live now" = "Live now";
 
+/* Shelf: section of today, episodes that were started */
+"Continue Listening" = "Continue Listening";
+
+/* Shelf: section of today, episodes nobody has heard yet */
+"New" = "New";
+
+/* Shelf: VoiceOver, state of a podcast */
+"1 new episode" = "1 new episode";
+"%lu new episodes" = "%lu new episodes";
+
 /* Shelf: title at the first start */
 "What do you enjoy?" = "What do you enjoy?";
 
@@ -413,6 +423,33 @@
 /* Shelf: button of the player, tries to connect again */
 "Retry" = "Retry";
 
+/* Shelf: VoiceOver label of the round button of an episode */
+"Play %@" = "Play %@";
+
+/* Shelf: VoiceOver value of the band in the player: heard, length */
+"%@ of %@" = "%@ of %@";
+
+/* Shelf: VoiceOver value of the band in the player: heard, length, chapter */
+"%@ of %@, chapter %@" = "%@ of %@, chapter %@";
+
+/* Shelf: VoiceOver label of the band in the player */
+"Progress" = "Progress";
+
+/* Shelf: VoiceOver value of the chapter that is heard */
+"Playing Now" = "Playing now";
+
+/* Shelf: page of the player */
+"Chapters" = "Chapters";
+
+/* Shelf: button and menu entry of the player */
+"%ld seconds back" = "%ld Seconds Back";
+
+/* Shelf: button and menu entry of the player */
+"%ld seconds ahead" = "%ld Seconds Ahead";
+
+/* Shelf: rest of an episode */
+"%@ left" = "%@ left";
+
 /* Shelf: page of the player for speakers and volume */
 "Player Sound" = "Sound";
 
@@ -463,3 +500,39 @@
 
 /* Shelf: the space bar on the badge of a shortcut */
 "Space" = "Space";
+
+/* Shelf: VoiceOver state of an episode */
+"Heard" = "Heard";
+
+/* Shelf: VoiceOver state of an episode */
+"Not heard" = "Not heard";
+
+/* Shelf: VoiceOver name of the list of episodes */
+"Episodes of %@" = "Episodes of %@";
+
+/* Shelf: filter of the episodes, with their number */
+"All %@" = "All %@";
+
+/* Shelf: filter of the episodes */
+"Unheard" = "Unheard";
+
+/* Shelf: filter of the episodes */
+"Started" = "Started";
+
+/* Shelf: in place of the episodes of a podcast */
+"There are no episodes yet." = "There are no episodes yet.";
+
+/* Shelf: in place of the episodes */
+"You've heard everything." = "You've heard everything.";
+
+/* Shelf: in place of the episodes of a podcast */
+"You haven't started any episode." = "You haven't started any episode.";
+
+/* Shelf: above the episodes of a podcast whose feed fails */
+"Last updated on %@" = "Last updated on %@";
+
+/* Shelf: VoiceOver value of a year beside the episodes */
+"Reading Here" = "Reading Here";
+
+/* Shelf: click on the description on a front, for VoiceOver */
+"Show the Whole Description" = "Show the Whole Description";

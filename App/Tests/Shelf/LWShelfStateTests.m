@@ -93,6 +93,34 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     XCTAssertTrue([self.names containsObject:@"Show 130"]);
 }
 
+- (void)testNewEpisodesComeBeforeQuietPodcastsTheLatestFirst {
+    let podcasts = Many(60);
+    podcasts[59].broadcast = LWShelfBroadcastLive;
+    podcasts[58].pinned = YES;
+    for (NSUInteger i = 30; i < 55; i++) {
+        podcasts[i].newEpisodes = 1;
+        podcasts[i].latestEpisode = [NSDate dateWithTimeIntervalSinceReferenceDate:3600.0 * i];
+    }
+    [self.state updatePodcasts:podcasts];
+
+    let expected = [NSMutableArray<NSString *> new];
+    for (NSUInteger i = 37; i < 55; i++) [expected addObject:[NSString stringWithFormat:@"Show %lu", 100 + i]];
+    [expected addObjectsFromArray:@[@"Show 158", @"Show 159"]];
+    XCTAssertEqualObjects(self.names, expected);
+}
+
+- (void)testAnEpisodeCountsAsActivity {
+    NSMutableArray<LWShelfPodcast *> *podcasts = [Many(20) mutableCopy];
+    let heard = Followed(@"Aaa", 0);
+    heard.lastActivity = nil;
+    heard.latestEpisode = NSDate.date;
+    [podcasts addObject:heard];
+    [self.state updatePodcasts:podcasts];
+
+    XCTAssertTrue([self.names containsObject:@"Aaa"]);
+    XCTAssertFalse([self.names containsObject:@"Show 119"]);
+}
+
 - (void)testAPodcastWithoutKnownActivityComesLast {
     NSMutableArray<LWShelfPodcast *> *podcasts = [Many(20) mutableCopy];
     let silent = Followed(@"Aaa", 0);
@@ -262,6 +290,48 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     [self.state togglePage:LWShelfPageSearch];
     XCTAssertTrue([self.state closeOneLevel]);
     XCTAssertEqual(self.state.openPage, LWShelfPageToday);
+}
+
+// MARK: - The second sheet
+
+- (LWShelfState *)stateWithTwoPodcasts {
+    let state = LWShelfState.new;
+    let podcasts = [NSMutableArray<LWShelfPodcast *> new];
+    for (NSString *identifier in @[@"a", @"b"]) {
+        let podcast = [[LWShelfPodcast alloc] initWithIdentifier:identifier name:identifier];
+        podcast.subscribed = YES;
+        [podcasts addObject:podcast];
+    }
+    [state updatePodcasts:podcasts];
+    return state;
+}
+
+- (void)testAnEpisodeIsALevelOfItsOwn {
+    let state = self.stateWithTwoPodcasts;
+    [state toggleEpisode:7];
+    XCTAssertEqual(state.openEpisode, 0, @"Without a podcast there is no sheet.");
+    [state toggleBook:@"a"];
+    [state toggleEpisode:7];
+    [state toggleEpisode:8];
+    XCTAssertEqual(state.openEpisode, 8);
+    XCTAssertTrue([state closeOneLevel]);
+    XCTAssertEqual(state.openEpisode, 0);
+    XCTAssertEqualObjects(state.openBook.identifier, @"a");
+    XCTAssertTrue([state closeOneLevel]);
+    XCTAssertNil(state.openBook);
+    XCTAssertFalse([state closeOneLevel]);
+}
+
+- (void)testAnotherPodcastTakesTheEpisodeAway {
+    let state = self.stateWithTwoPodcasts;
+    [state openEpisode:7 ofPodcast:@"a"];
+    [state openEpisode:8 ofPodcast:@"a"];
+    XCTAssertEqualObjects(state.openBook.identifier, @"a");
+    XCTAssertEqual(state.openEpisode, 8);
+    [state toggleBook:@"b"];
+    XCTAssertEqual(state.openEpisode, 0);
+    [state openEpisode:9 ofPodcast:@"unknown"];
+    XCTAssertEqual(state.openEpisode, 0);
 }
 
 @end

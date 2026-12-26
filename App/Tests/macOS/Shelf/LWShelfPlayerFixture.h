@@ -10,6 +10,9 @@
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
 #import "LWChannel.h"
+#import "LWEpisode.h"
+#import "LWLibraryPodcast.h"
+#import "LWPodcastLibrary.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWPlayer.h"
 
@@ -23,6 +26,35 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)runDry;
 /// Reports a broken connection.
 - (void)breakOff;
+@end
+
+/// An episode that neither loads nor plays. A test moves it by hand.
+@interface LWQuietEpisodeStream : LWEpisodeStream
+/// Where it is heard.
+@property (nonatomic) NSTimeInterval place;
+/// Its measured length.
+@property (nonatomic) NSTimeInterval measured;
+/// What its file only lets guess of its length.
+@property (nonatomic) NSTimeInterval guessed;
+/// What was asked of it, in this order: `play`, `pause`, `stop`, or the target of a jump.
+@property (nonatomic, readonly) NSMutableArray<NSString *> *calls;
+/// Reports sound.
+- (void)arrive;
+/// Reports a broken connection.
+- (void)breakOff;
+/// Plays its last sound.
+- (void)finish;
+@end
+
+/// Remembers what it is told instead of storing it.
+@interface LWQuietLibrary : LWPodcastLibrary
+/// Every position that was noted, the latest last.
+@property (nonatomic, readonly) NSMutableArray<NSNumber *> *noted;
+/// The only podcast it knows, whatever is asked for, or `nil`.
+@property (nonatomic, strong, nullable) LWLibraryPodcast *podcast;
+/// The chapters of every episode, delivered at once.
+@property (nonatomic, copy, nullable) NSArray<LWEpisodeChapter *> *chapters;
+- (instancetype)init;
 @end
 
 /// A group of speakers without any network. Its volumes are the ones it was given.
@@ -41,6 +73,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray<LWQuietStream *> *streams;
 /// The stream of the newest attempt.
 @property (nonatomic, readonly, nullable) LWQuietStream *lastStream;
+/// The stream of the episode that was opened last.
+@property (nonatomic, readonly, nullable) LWQuietEpisodeStream *lastEpisodeStream;
+/// How many streams of episodes were opened.
+@property (nonatomic, readonly) NSUInteger episodeStreams;
 /// Given to every new group of speakers.
 @property (nonatomic, strong, nullable) NSError *refusal;
 /// The group that was opened last.
@@ -59,6 +95,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// A live podcast without a backend object.
 FOUNDATION_EXPORT LWChannel *LWQuietPodcast(NSString *identifier);
+
+/// Chapters that begin at these seconds and are named "Chapter 1" and so on.
+FOUNDATION_EXPORT NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts);
+
+/// An episode of 1,000 seconds.
+FOUNDATION_EXPORT LWEpisode *LWQuietEpisode(int64_t number);
 
 /// Ends the broadcast of a podcast from `LWQuietPodcast`. Nothing is posted.
 FOUNDATION_EXPORT void LWQuietEnd(LWChannel *podcast);

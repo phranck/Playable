@@ -313,6 +313,7 @@
 		5CD39D710C4D848ED92B23B4 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayReceiver.m; sourceTree = "<group>"; };
 		669B3D723156E5331226B876 /* de */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = de; path = de.lproj/AboutProjects.md; sourceTree = "<group>"; };
+		225000000000000000000001 /* LWAudioStream_Private.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LWAudioStream_Private.h; sourceTree = "<group>"; };
 		66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWAudioStream.h; sourceTree = "<group>"; };
 		6D22B1EE8D7A1949A7919584 /* LWAirPlayOutputConversionTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayOutputConversionTests.m; sourceTree = "<group>"; };
 		6FCECF091964DB731930BD2A /* LWPrivateInterfaces.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPrivateInterfaces.h; sourceTree = "<group>"; };
@@ -1067,6 +1068,7 @@
 			children = (
 				B7BE1B20E6FF3C14396A7E2C /* AirPlay */,
 				66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */,
+				225000000000000000000001 /* LWAudioStream_Private.h */,
 				FDECAEB830DA0ED30070E529 /* LWSpectrumLevels.h */,
 				FDECAEF730DA0F110070E529 /* LWAudioStream.m */,
 				FDECAF0030DA0F580070E529 /* NSUserDefaults+Playback.h */,

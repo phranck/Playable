@@ -54,6 +54,7 @@ typedef struct {
     float text_full;      /**< Whole height of the description, 0 where a front is too small for it. */
     float actions_y;      /**< Upper edge of the buttons. */
     float band;           /**< Height of the paper band around the words. */
+    book_rect sheet;      /**< Sheet for the contents, empty on a front without one. */
 } arrangement;
 
 /** Size and line height of the description. */
@@ -70,6 +71,8 @@ bool book_is_centered(const design *d);
 arrangement book_arrange(const design *d, float w, float h, float actions);
 /** Paints picture, labels and title of a front. */
 void book_paint_words_and_picture(target *t, const design *d, const arrangement *a);
+/** Glues the sheet for the contents onto a front that has one. It lies above the light of the front. */
+void book_paint_sheet(target *t, const design *d, const arrangement *a);
 /** Area of the close button. */
 book_rect book_close_area(const design *d, float w, float h);
 

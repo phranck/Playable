@@ -55,6 +55,16 @@ FOUNDATION_EXPORT BOOL LWCoverColorsFromPixels(const uint8_t *pixels, size_t cou
 FOUNDATION_EXPORT LWCoverColors LWCoverColorsFromName(NSString *name);
 
 /**
+ Mixes two colors in OKLab, as `color-mix(in oklab)` does on the web.
+
+ @param color The color to add, sRGB as `0xRRGGBB`.
+ @param base  The color it is added to.
+ @param share How much of `color` there is, from `0` to `1`.
+ @return The mixture.
+ */
+FOUNDATION_EXPORT uint32_t LWCoverColorsMix(uint32_t color, uint32_t base, double share);
+
+/**
  The contrast between two colors after WCAG 2.
 
  @param first  One color, sRGB as `0xRRGGBB`.

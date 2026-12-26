@@ -311,6 +311,16 @@
 /* Shelf: section of today */
 "Live now" = "Jetzt live";
 
+/* Shelf: section of today, episodes that were started */
+"Continue Listening" = "Weiterhören";
+
+/* Shelf: section of today, episodes nobody has heard yet */
+"New" = "Neu";
+
+/* Shelf: VoiceOver, state of a podcast */
+"1 new episode" = "1 neue Folge";
+"%lu new episodes" = "%lu neue Folgen";
+
 /* Shelf: title at the first start */
 "What do you enjoy?" = "Was hörst du gern?";
 
@@ -413,6 +423,33 @@
 /* Shelf: button of the player, tries to connect again */
 "Retry" = "Nochmal";
 
+/* Shelf: VoiceOver label of the round button of an episode */
+"Play %@" = "%@ abspielen";
+
+/* Shelf: VoiceOver value of the band in the player: heard, length */
+"%@ of %@" = "%@ von %@";
+
+/* Shelf: VoiceOver value of the band in the player: heard, length, chapter */
+"%@ of %@, chapter %@" = "%@ von %@, Kapitel %@";
+
+/* Shelf: VoiceOver label of the band in the player */
+"Progress" = "Fortschritt";
+
+/* Shelf: VoiceOver value of the chapter that is heard */
+"Playing Now" = "Läuft gerade";
+
+/* Shelf: page of the player */
+"Chapters" = "Kapitel";
+
+/* Shelf: button and menu entry of the player */
+"%ld seconds back" = "%ld Sekunden zurück";
+
+/* Shelf: button and menu entry of the player */
+"%ld seconds ahead" = "%ld Sekunden vor";
+
+/* Shelf: rest of an episode */
+"%@ left" = "noch %@";
+
 /* Shelf: page of the player for speakers and volume */
 "Player Sound" = "Klang";
 
@@ -463,3 +500,39 @@
 
 /* Shelf: the space bar on the badge of a shortcut */
 "Space" = "Leertaste";
+
+/* Shelf: VoiceOver state of an episode */
+"Heard" = "Gehört";
+
+/* Shelf: VoiceOver state of an episode */
+"Not heard" = "Nicht gehört";
+
+/* Shelf: VoiceOver name of the list of episodes */
+"Episodes of %@" = "Folgen von %@";
+
+/* Shelf: filter of the episodes, with their number */
+"All %@" = "Alle %@";
+
+/* Shelf: filter of the episodes */
+"Unheard" = "Ungehört";
+
+/* Shelf: filter of the episodes */
+"Started" = "Angefangen";
+
+/* Shelf: in place of the episodes of a podcast */
+"There are no episodes yet." = "Noch gibt es keine Folgen.";
+
+/* Shelf: in place of the episodes */
+"You've heard everything." = "Du hast alles gehört.";
+
+/* Shelf: in place of the episodes of a podcast */
+"You haven't started any episode." = "Du hast keine Folge angefangen.";
+
+/* Shelf: above the episodes of a podcast whose feed fails */
+"Last updated on %@" = "Zuletzt aktualisiert am %@";
+
+/* Shelf: VoiceOver value of a year beside the episodes */
+"Reading Here" = "Hier bist du";
+
+/* Shelf: click on the description on a front, for VoiceOver */
+"Show the Whole Description" = "Ganze Beschreibung zeigen";

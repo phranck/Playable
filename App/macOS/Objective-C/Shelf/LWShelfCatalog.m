@@ -22,6 +22,10 @@
 static const CGFloat kCoverEdge = 156;
 /// The identifiers of the podcasts the listener keeps in the shelf.
 static NSString *const kPinsKey = @"LWShelfPins";
+/// How many new and how many started episodes are shown at most.
+static const NSUInteger kMostNew = 30, kMostStarted = 3;
+/// For how long a feed may fail before anybody is told, in seconds.
+static const NSTimeInterval kStaleAge = 86400;
 /// How long after a failure the next try follows, in seconds.
 static const NSTimeInterval kRetryInterval = 60;
 
@@ -102,6 +106,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWCatalogDidRegroupNotification object:catalog];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPodcastLibraryDidChangeNotification object:library];
+    [center addObserver:self selector:@selector(listeningWasNoted:) name:LWPodcastLibraryDidNoteListeningNotification object:library];
     for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification,
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
@@ -150,6 +155,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     if (!_starts[identifier] && !LWShelfHasStarted(before)) {
         _starts[identifier] = [LWChannel dateForFieldValue:note.userInfo[kUserInfoChangeDateKey]];
     }
+}
+
+- (void)listeningWasNoted:(NSNotification *)note {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSourceDidNoteListeningNotification object:self
+                                                    userInfo:@{LWShelfSourceEpisodeKey: note.userInfo[LWPodcastLibraryEpisodeKey]}];
 }
 
 // MARK: - What is missing
@@ -252,6 +262,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         podcast.lastActivity = channel.lastActivityAt;
         if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
         podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
+        [self addEpisodesOf:[_library podcastWithID:podcast.bookID] to:podcast];
         [podcasts addObject:podcast];
         // The library remembers which feed belongs to the book, so the book stays the same once nobody follows it.
         if (isFollowed || feed) registrations[channel.channelId] = feed && (!known || [known isEqualToString:feed.identifier]) ? feed.feed : channel.feedURL;
@@ -268,11 +279,22 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         podcast.subscribed = [self isFollowed:feed];
         podcast.pinned = [pins containsObject:feed.identifier];
         podcast.lastActivity = feed.latest;
+        [self addEpisodesOf:feed to:podcast];
         [podcasts addObject:podcast];
     }
     // Before the first answer nobody knows which registrations there are.
     if (_catalog.liveChannels) [_library followRegistrations:registrations];
     return podcasts;
+}
+
+/// Tells a podcast what is known about its episodes, which is nothing for one without a feed.
+- (void)addEpisodesOf:(LWLibraryPodcast *)feed to:(LWShelfPodcast *)podcast {
+    if (!feed) return;
+    podcast.hasEpisodes = YES;
+    podcast.newEpisodes = feed.unheard;
+    podcast.latestTitle = feed.latestUnheard;
+    podcast.latestEpisode = feed.latest;
+    if (feed.failures && -feed.updated.timeIntervalSinceNow > kStaleAge) podcast.staleSince = feed.updated;
 }
 
 /// The permanent ID of a live podcast whose feed was read on this device, followed or not. It never changes any more.
@@ -467,10 +489,44 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [self setNeedsUpdate];
 }
 
+// MARK: - Episodes
+
+- (void)loadEpisodesOfPodcast:(NSString *)identifier completion:(void (^)(NSArray<LWEpisode *> *))completion {
+    var feed = identifier;
+    for (LWShelfPodcast *podcast in self.podcasts) if ([podcast.identifier isEqualToString:identifier]) feed = podcast.bookID;
+    [_library loadEpisodesOfPodcast:feed completion:completion];
+}
+
+- (void)loadNewEpisodes:(void (^)(NSArray<LWEpisode *> *))completion {
+    [_library loadEpisodesSince:[NSDate dateWithTimeIntervalSinceNow:-LWNewEpisodeAge] limit:kMostNew completion:completion];
+}
+
+- (void)loadStartedEpisodes:(void (^)(NSArray<LWEpisode *> *))completion { [_library loadStartedEpisodesWithLimit:kMostStarted completion:completion]; }
+
+- (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *))completion { [_library loadEpisode:number completion:completion]; }
+
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *))completion {
+    [_library loadChaptersOfEpisode:number completion:completion];
+}
+
+- (int64_t)listeningEpisode { return self.isListening ? _player.currentEpisode.number : 0; }
+
+- (void)toggleEpisode:(LWEpisode *)episode {
+    if (self.listeningEpisode == episode.number) [_player pause];
+    else [_player playEpisode:episode];
+}
+
+- (void)playEpisode:(LWEpisode *)episode from:(NSTimeInterval)position {
+    [_player playEpisode:episode];
+    [_player jumpTo:position];
+}
+
 // MARK: - Playback
 
+- (BOOL)isListening { return _player.status == LWPlayerStatusPlaying || _player.status == LWPlayerStatusWaiting; }
+
 - (NSString *)listeningID {
-    if (_player.status != LWPlayerStatusPlaying && _player.status != LWPlayerStatusWaiting) return nil;
+    if (!self.isListening) return nil;
 
     let connected = _player.currentChannel.channelId;
     return [_catalog podcastWithId:connected].channelId ?: connected;

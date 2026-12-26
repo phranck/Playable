@@ -5,8 +5,10 @@
 
 #import "LWShelfView.h"
 #import "LWAppLanguage.h"
+#import "LWBookEpisodes.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
+#import "LWCoverColors.h"
 #import "LWCoverPalette.h"
 #import "LWShelfDigits.h"
 #import "LWShelfLayout.h"
@@ -28,6 +30,10 @@ static const NSTimeInterval kAppearanceTime = 0.5;
 /// The shadows an open sheet throws to both sides and the player throws on the shelf: how wide and how dark.
 static const CGFloat kSheetShadowWidth = 24, kSheetShadowStrength = 0.28;
 static const CGFloat kPlayerShadowWidth = 34, kPlayerShadowStrength = 0.33;
+
+/// How much of the color of a book is in the sheet with its episodes, and the paper it is added to.
+static const double kPaperShare = 0.13;
+static const uint32_t kPaper = 0xffffff, kDarkPaper = 0x15181b;
 
 /// What lies above what. Everything further right covers its left neighbor, so gliding aside uncovers it.
 typedef NS_ENUM(NSInteger, LWShelfLevel) {
@@ -71,6 +77,8 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic, copy) NSArray<NSString *> *order;
 /// The books outside of their places by ID. During a swap there are two.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, LWBookView *> *outside;
+/// The episodes of the books outside, by ID, as far as a podcast has any.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, LWBookEpisodes *> *episodes;
 /// The painted front of the open podcast until its book takes it over, and what it shows.
 @property (nonatomic, strong, nullable) LWBookFront *front;
 @property (nonatomic, copy, nullable) NSString *frontLook, *askedFrontLook;
@@ -125,6 +133,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self.layer addSublayer:_tag];
     _books = NSMutableDictionary.new;
     _outside = NSMutableDictionary.new;
+    _episodes = NSMutableDictionary.new;
     _order = @[];
     _prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 
@@ -245,7 +254,24 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (void)close {
     LWShelfNoteAction(self);
     self.choosingID = nil;
+    // The second sheet leaves with its book.
+    if (self.state.openEpisode) [self.state toggleEpisode:0];
     [self closeOneLevel];
+}
+
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier {
+    LWShelfNoteAction(self);
+    [self.state openEpisode:number ofPodcast:identifier];
+    if (self.didOpen && self.state.openBook) self.didOpen();
+    [self arrangeAnimated:YES];
+}
+
+/// Shows an episode of the open podcast. The arrows never close it.
+- (void)chooseEpisode:(int64_t)number isStep:(BOOL)isStep {
+    LWShelfNoteAction(self);
+    if (isStep && self.state.openEpisode == number) return;
+    [self.state toggleEpisode:number];
+    [self arrangeAnimated:YES];
 }
 
 - (BOOL)closeOneLevel {
@@ -318,8 +344,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)keyDown:(NSEvent *)event {
+    let open = self.state.openBook.identifier;
     if ([self isTyping:event]) self.search(event.characters);
-    else [super keyDown:event];
+    else if (!(open && [self.episodes[open] useKey:event])) [super keyDown:event];
 }
 
 /// From left to right. A front lies above its neighbors, so its place alone would not tell where it belongs.
@@ -625,8 +652,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     for (CALayer *layer in @[_leftRail, _rightRail, _floor]) LWShelfDissolve(layer, kAppearanceTime);
     LWShelfAtOnce(^{ [self paintRails]; });
-    // Suggestions take their color from the fixed spines.
-    if (self.state.suggestions) [self paintBooks];
+    // Suggestions take their color from the fixed spines, and the sheet of the episodes lies on another paper.
+    if (self.state.suggestions || self.state.openBook.hasEpisodes) [self paintBooks];
 }
 
 // MARK: - Books in the shelf
@@ -790,7 +817,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (CGRect)placeOfFront:(NSString *)identifier {
     let index = [self.order indexOfObject:identifier];
     let last = self.outside[identifier].place;
-    return index == NSNotFound ? last : [self.arrangement frontOfBookAtIndex:index];
+    let hasEpisode = self.state.openEpisode != 0 && [identifier isEqualToString:self.state.openBook.identifier];
+    return index == NSNotFound ? last : [self.arrangement frontOfBookAtIndex:index withEpisode:hasEpisode];
 }
 
 - (BOOL)choosesDigit { return self.choosingID && self.state.openBook.isPinned && [self.choosingID isEqualToString:self.state.openBook.identifier]; }
@@ -843,8 +871,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     LWBook *book = [self.books[podcast.identifier].book copy];
     book.title = podcast.name;
     book.text = podcast.text;
-    let look = [NSString stringWithFormat:@"%@|%@|%@|%@|%lu|%x|%x|%p|%g|%g|%g", podcast.identifier, podcast.name, podcast.text,
-                [buttons componentsJoinedByString:@" "], digit, book.groundColor, book.inkColor, book.cover, size.width, size.height, scale];
+    book.hasContents = podcast.hasEpisodes;
+    let isDark = [self.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] == NSAppearanceNameDarkAqua;
+    if (book.hasContents) book.paperColor = LWCoverColorsMix(book.groundColor, isDark ? kDarkPaper : kPaper, kPaperShare);
+    let look = [NSString stringWithFormat:@"%@|%@|%@|%@|%lu|%x|%x|%d%x|%p|%g|%g|%g", podcast.identifier, podcast.name, podcast.text,
+                [buttons componentsJoinedByString:@" "], digit, book.groundColor, book.inkColor, book.hasContents, book.paperColor, book.cover, size.width, size.height, scale];
     let isShown = self.outside[podcast.identifier] && [look isEqualToString:self.frontLook];
     if (isShown || (self.front && [look isEqualToString:self.askedFrontLook])) return NO;
 
@@ -868,6 +899,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     let button = focused < self.frontButtons.count ? self.frontButtons[focused] : nil;
     [book showFront:self.front place:[self placeOfFront:book.spine.podcast.identifier]];
     [self frontWasTaken];
+    [self giveEpisodesTo:book];
     if (!button || !book.isStanding) return;
 
     // Between a digit and the choice of one, the focus goes to the button that took the place of the other.
@@ -886,12 +918,61 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     self.front = nil;
 }
 
+/// Puts the list onto a front with a sheet for it, in the colors the front has now.
+- (void)giveEpisodesTo:(LWBookView *)book {
+    let podcast = book.spine.podcast;
+    let identifier = podcast.identifier;
+    if (!podcast.hasEpisodes) {
+        [self.episodes removeObjectForKey:identifier];
+        book.contents = nil;
+        return;
+    }
+
+    let known = self.episodes[identifier];
+    let episodes = known ?: [[LWBookEpisodes alloc] initWithPodcast:podcast source:self.source];
+    [episodes setGround:[NSColor colorWithShelfValue:book.spine.book.groundColor] ink:[NSColor colorWithShelfValue:book.spine.book.inkColor]];
+    if (known) return;
+
+    self.episodes[identifier] = episodes;
+    @weakify(self, book);
+    episodes.choose = ^(int64_t number, BOOL isStep) { @strongify(self); [self chooseEpisode:number isStep:isStep]; };
+    episodes.didFillSheet = ^{ @strongify(self, book); if (book) [self laySheetOn:book animated:YES]; };
+    episodes.didLoseEpisode = ^{ @strongify(self); if (self.state.openEpisode) [self chooseEpisode:0 isStep:NO]; };
+    book.contents = episodes.page;
+}
+
+/// Lets the second sheet of a book come, stay or go, as the state asks for it.
+- (void)laySheetOn:(LWBookView *)book animated:(BOOL)isAnimated {
+    let identifier = book.spine.podcast.identifier;
+    let episodes = self.episodes[identifier];
+    let isOpen = [identifier isEqualToString:self.state.openBook.identifier];
+    let last = episodes.open;
+    episodes.podcast = book.spine.podcast;
+    episodes.open = isOpen ? self.state.openEpisode : 0;
+
+    let glides = isAnimated && !self.prefersNoMotion && self.window;
+    let sheet = episodes.sheet;
+    let isCovering = self.arrangement.episodePlace == LWShelfEpisodePlaceInsteadOfList;
+    let owner = self.window.firstResponder;
+    let isInSheet = book.sheet && [owner isKindOfClass:NSView.class] && [(NSView *)owner isDescendantOf:book.sheet];
+    if (sheet && isAnimated && !glides && sheet != book.sheet) LWShelfDissolve(book.layer, LWShelfFadeTime);
+    let isNew = sheet && book.isStanding && sheet != book.sheet;
+    [book showSheet:sheet frame:[self.arrangement frameOfEpisodeOnFront:book.place.size list:book.contentsPlace] covering:isCovering animated:glides];
+    if (isNew && isCovering) [self focus:sheet.heading];
+    else if (isNew && self.window) NSAccessibilityPostNotificationWithUserInfo(self.window, NSAccessibilityLayoutChangedNotification, @{NSAccessibilityUIElementsKey: @[sheet.heading]});
+    if (isInSheet && !sheet && isOpen) {
+        if (last > 0) [episodes.page focusEpisode:last];
+        else [self focus:book.heading];
+    }
+}
+
 - (void)arrangeOutsideAnimated:(BOOL)isAnimated {
     let open = self.state.openBook.identifier;
     for (NSString *identifier in self.outside.allKeys) {
         let book = self.outside[identifier];
         [book followToPlace:[self placeOfFront:identifier] animated:isAnimated];
         if ([identifier isEqualToString:open] || !book.isOut) continue;
+        [self laySheetOn:book animated:isAnimated];
 
         if (!open && self.state.openPage == LWShelfPageNone) [self focus:book.spine.spine];
         [book send:NO animated:isAnimated];
@@ -906,6 +987,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [self frontWasTaken];
         self.outside[open] = book;
         [self operate:book identifier:open];
+        [self giveEpisodesTo:book];
         [self addSubview:book];
         // The spine may still glide to its place. The book glides with it.
         let home = self.books[open];
@@ -919,11 +1001,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         LWShelfFade(book.layer, 1, 0, 0);
         [book send:YES animated:isAnimated];
     }
+    [self laySheetOn:book animated:isAnimated];
 }
 
 - (void)operate:(LWBookView *)book identifier:(NSString *)identifier {
     @weakify(self, book);
     book.putBack = ^{ @strongify(self); [self close]; };
+    book.showWholeText = ^{ @strongify(self); [self chooseEpisode:LWShelfWholeText isStep:NO]; };
     book.press = ^(NSUInteger index) {
         @strongify(self);
         if (index >= self.frontButtons.count) return;
@@ -946,9 +1030,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             // Whatever lies behind the front has to forget the pointer.
             for (LWBookSpineView *spine in self.books.allValues) [spine.spine refreshPointer];
             [self focus:book.heading];
+            [self laySheetOn:book animated:YES];
         }
         else if (self.outside[identifier] == book) {
             [self.outside removeObjectForKey:identifier];
+            [self.episodes removeObjectForKey:identifier];
             if (![self.order containsObject:identifier]) {
                 [self.books[identifier] removeFromSuperview];
                 [self.books removeObjectForKey:identifier];

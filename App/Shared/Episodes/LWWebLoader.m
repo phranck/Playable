@@ -12,7 +12,7 @@
 
 static const NSUInteger kMostRedirects = 8;
 /// How long a server may be silent, and how long one file may take, in seconds.
-static const NSTimeInterval kLongestSilence = 30, kLongestLoading = 180;
+static const NSTimeInterval kLongestSilence = 30, kLongestLoading = 180, kLongestListening = 24 * 60 * 60;
 /// A longer mark is no mark.
 static const NSUInteger kLongestMark = 1000;
 
@@ -34,6 +34,11 @@ static const NSUInteger kLongestMark = 1000;
 @property (nonatomic, strong) NSError *error;
 @property (nonatomic) NSUInteger largest, redirects;
 @property (nonatomic) BOOL hasLeft;
+/// Set for a part of a file. Then `data` stays empty.
+@property (nonatomic, copy) void (^answerHandler)(NSHTTPURLResponse *);
+@property (nonatomic, copy) void (^dataHandler)(NSData *);
+@property (nonatomic, weak) NSURLSessionTask *task;
+@property (nonatomic) BOOL isCancelled;
 @end
 
 @implementation LWWebRequest
@@ -78,6 +83,14 @@ static BOOL LeadsToLocalAddress(NSString *host) {
     return configuration;
 }
 
++ (NSURLSessionConfiguration *)audioConfiguration {
+    NSURLSessionConfiguration *configuration = self.configuration;
+    configuration.timeoutIntervalForResource = kLongestListening;
+    // One part may still arrive while the listener has already jumped to another one.
+    configuration.HTTPMaximumConnectionsPerHost = 4;
+    return configuration;
+}
+
 - (instancetype)initWithConfiguration:(NSURLSessionConfiguration *)configuration isLocal:(BOOL (^)(NSString *))isLocal {
     if (!(self = [super init])) return nil;
     _queue = NSOperationQueue.new;
@@ -110,15 +123,39 @@ static BOOL LeadsToLocalAddress(NSString *host) {
     [self start:state];
 }
 
+- (dispatch_block_t)streamAddress:(NSURL *)address from:(int64_t)first to:(int64_t)last answer:(void (^)(NSHTTPURLResponse *))answer
+                             data:(void (^)(NSData *))data completion:(void (^)(NSError *))completion {
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:address];
+    request.HTTPShouldHandleCookies = NO;
+    // A compressed answer would count its bytes differently.
+    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+    [request setValue:[NSString stringWithFormat:@"bytes=%lld-%@", first, last < 0 ? @"" : @(last)] forHTTPHeaderField:@"Range"];
+    LWWebRequest *state = LWWebRequest.new;
+    state.completion = ^(LWWebFile *file, NSError *error) { completion(error); };
+    state.request = request;
+    state.lastingAddress = address;
+    state.largest = NSUIntegerMax >> 1;
+    state.answerHandler = answer;
+    state.dataHandler = data;
+    [self start:state];
+    return ^{
+        [self->_queue addOperationWithBlock:^{
+            state.isCancelled = YES;
+            [state.task cancel];
+        }];
+    };
+}
+
 - (void)start:(LWWebRequest *)state {
     [self check:state.request.URL then:^(BOOL isAllowed) {
-        if (!isAllowed || self->_isClosed) {
+        if (!isAllowed || self->_isClosed || state.isCancelled) {
             state.completion(nil, isAllowed ? [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil] : ErrorWith(LWFeedErrorForbiddenAddress, 0));
             return;
         }
         state.data = NSMutableData.new;
         NSURLSessionDataTask *task = [self->_session dataTaskWithRequest:state.request];
         self->_requests[@(task.taskIdentifier)] = state;
+        state.task = task;
         [task resume];
     }];
 }
@@ -168,12 +205,18 @@ static BOOL LeadsToLocalAddress(NSString *host) {
     LWWebRequest *state = _requests[@(task.taskIdentifier)];
     BOOL isTooLarge = response.expectedContentLength > (long long)state.largest;
     if (isTooLarge) state.error = ErrorWith(LWFeedErrorTooLarge, 0);
-    completionHandler(isTooLarge ? NSURLSessionResponseCancel : NSURLSessionResponseAllow);
+    if (state.answerHandler && !isTooLarge) {
+        NSHTTPURLResponse *answer = [response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response : nil;
+        if (answer.statusCode == 200 || answer.statusCode == 206) state.answerHandler(answer);
+        else state.error = ErrorWith(answer.statusCode == 410 ? LWFeedErrorGone : LWFeedErrorRefused, answer.statusCode);
+    }
+    completionHandler(state.error ? NSURLSessionResponseCancel : NSURLSessionResponseAllow);
 }
 
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
     LWWebRequest *state = _requests[@(task.taskIdentifier)];
-    if (state.error) return;
+    if (state.error || state.isCancelled) return;
+    if (state.dataHandler) return state.dataHandler(data);
     if (state.data.length + data.length > state.largest) {
         // A compressed file tells its real size only now.
         state.error = ErrorWith(LWFeedErrorTooLarge, 0);

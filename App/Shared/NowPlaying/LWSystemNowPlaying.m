@@ -1,6 +1,7 @@
 #import "LWNowPlayingOutput.h"
 #import <MediaPlayer/MPNowPlayingInfoCenter.h>
 #import <MediaPlayer/MPRemoteCommandCenter.h>
+#import <MediaPlayer/MPRemoteCommandEvent.h>
 
 /// The sole adapter to the process-wide media centers. An idle binding acquires neither center.
 @interface LWSystemNowPlaying : NSObject <LWNowPlayingOutput>
@@ -11,7 +12,11 @@
     NSDictionary<NSNumber *, MPRemoteCommand *> *_commands;
     /// Each opaque target belongs to exactly one command. Initially empty.
     NSMutableDictionary<NSNumber *, id> *_targets;
+    /// Belongs to the same selection as the targets.
+    LWSeekHandler _seek;
 }
+
+- (void)setSeekHandler:(LWSeekHandler)handler { _seek = [handler copy]; }
 
 - (void)setCommandHandler:(LWRemoteHandler)handler {
     for (NSNumber *key in _targets) {
@@ -21,7 +26,7 @@
     _commands = nil;
     if (!handler) return;
 
-    /// Register only live playback actions. There is no seekable timeline, and the Mac has no neighboring podcasts.
+    /// Only the Mac plays episodes, which have a timeline, and only the iPhone has neighboring podcasts.
     MPRemoteCommandCenter *center = MPRemoteCommandCenter.sharedCommandCenter;
     _commands = @{
         @(LWRemotePlay): center.playCommand,
@@ -31,11 +36,23 @@
 #if TARGET_OS_IOS
         @(LWRemoteNext): center.nextTrackCommand,
         @(LWRemotePrevious): center.previousTrackCommand
+#else
+        @(LWRemoteSkipBack): center.skipBackwardCommand,
+        @(LWRemoteSkipAhead): center.skipForwardCommand,
+        @(LWRemoteSeek): center.changePlaybackPositionCommand
 #endif
     };
+#if TARGET_OS_OSX
+    center.skipBackwardCommand.preferredIntervals = @[@(LWSkipBackTime)];
+    center.skipForwardCommand.preferredIntervals = @[@(LWSkipAheadTime)];
+#endif
+    LWSeekHandler seek = _seek;
     _targets = NSMutableDictionary.new;
     for (NSNumber *key in _commands) {
         _targets[key] = [_commands[key] addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
+            if ([event isKindOfClass:MPChangePlaybackPositionCommandEvent.class]) {
+                return seek ? seek(((MPChangePlaybackPositionCommandEvent *)event).positionTime) : MPRemoteCommandHandlerStatusCommandFailed;
+            }
             return handler(key.unsignedIntegerValue);
         }];
     }

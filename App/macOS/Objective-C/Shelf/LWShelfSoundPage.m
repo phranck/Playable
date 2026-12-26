@@ -8,31 +8,18 @@
 #import "LWConstants.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
-#import "LWShelfHeading.h"
 #import "LWShelfLettering.h"
-#import "LWShelfMotion.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerWords.h"
 #import "LWShelfSound.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
 
-static const CGFloat kMargin = 34;
 static const CGFloat kFirstBar = 18, kGap = 8, kOffGap = 10, kNoteGap = 14;
 static const CGFloat kPartTop = 26, kPartBottom = 8;
-/// The weights 750 and 700 of San Francisco.
-static const NSFontWeight kHeadingWeight = 0.48, kPartWeight = 0.4;
-/// How far an edge fades beyond which the page goes on.
-static const CGFloat kFade = 48;
+/// The weight 700 of San Francisco.
+static const NSFontWeight kPartWeight = 0.4;
 static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
-
-/// Counts from the top.
-@interface LWShelfSoundSheet : NSView
-@end
-
-@implementation LWShelfSoundSheet
-- (BOOL)isFlipped { return YES; }
-@end
 
 /// A speaker that is off. Pressing it anywhere switches it on.
 @interface LWShelfSilentOutput : LWShelfControl
@@ -94,13 +81,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 @implementation LWShelfSoundPage {
     LWShelfPlayer *_player;
     LWShelfSound *_sound;
-    NSColor *_ground, *_ink;
-    NSScrollView *_scroller;
-    /// Holds the scroller and carries the soft edges.
-    LWShelfSoundSheet *_window;
-    CAGradientLayer *_edges;
-    LWShelfSoundSheet *_sheet;
-    NSTextField *_headline, *_outputsTitle, *_endTitle, *_note;
+    NSTextField *_outputsTitle, *_endTitle, *_note;
     LWLevelControl *_level;
     NSArray<LWShelfOutputRow *> *_rows;
     LWPillButton *_settings;
@@ -110,15 +91,6 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 /// The choices for the end in seconds, in the order of their words.
 + (NSArray<NSNumber *> *)delays { return @[@0, @900, @1800, @3600]; }
 
-+ (NSTextField *)labelWithText:(NSString *)text size:(CGFloat)size weight:(NSFontWeight)weight tracking:(CGFloat)tracking {
-    let label = [NSTextField labelWithAttributedString:[[NSAttributedString alloc] initWithString:text attributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:size weight:weight], NSKernAttributeName: @(tracking),
-        NSForegroundColorAttributeName: NSColor.shelfTextColor
-    }]];
-    [label sizeToFit];
-    return label;
-}
-
 /// The title of a part, which VoiceOver finds as a heading.
 + (NSTextField *)partWithTitle:(NSString *)title {
     let label = [self labelWithText:title size:17 weight:kPartWeight tracking:0];
@@ -127,40 +99,11 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 }
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player sound:(LWShelfSound *)sound {
-    if (!(self = [super initWithFrame:NSZeroRect])) return nil;
+    if (!(self = [super initWithTitle:LWShelfPlayerWords.soundPage])) return nil;
 
     _player = player;
     _sound = sound;
-    _ground = NSColor.shelfTextColor;
-    _ink = NSColor.shelfPaperColor;
     _rows = @[];
-    self.wantsLayer = YES;
-    self.accessibilityElement = YES;
-    self.accessibilityRole = NSAccessibilityGroupRole;
-    self.accessibilityLabel = LWShelfPlayerWords.soundPage;
-
-    _sheet = LWShelfSoundSheet.new;
-    _scroller = NSScrollView.new;
-    _scroller.drawsBackground = NO;
-    _scroller.hasVerticalScroller = YES;
-    _scroller.autohidesScrollers = YES;
-    _scroller.scrollerStyle = NSScrollerStyleOverlay;
-    _scroller.automaticallyAdjustsContentInsets = NO;
-    _scroller.documentView = _sheet;
-    _scroller.accessibilityLabel = LWShelfPlayerWords.soundPage;
-    _window = LWShelfSoundSheet.new;
-    _window.wantsLayer = YES;
-    [_window addSubview:_scroller];
-    [self addSubview:_window];
-    _edges = CAGradientLayer.layer;
-    _window.layer.mask = _edges;
-    _scroller.contentView.postsBoundsChangedNotifications = YES;
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(softenEdges) name:NSViewBoundsDidChangeNotification object:_scroller.contentView];
-
-    _headline = [self.class labelWithText:LWShelfPlayerWords.soundPage size:44 weight:kHeadingWeight tracking:-1.5];
-    _headline.accessibilityElement = NO;
-    _heading = [[LWShelfHeading alloc] initWithText:_headline.stringValue];
-
     @weakify(self);
     _level = [[LWLevelControl alloc] initWithName:NSLocalizedString(@"Volume", @"Sound page")];
     _level.change = ^(double level) { @strongify(self); self->_sound.level = (float)level; };
@@ -180,44 +123,29 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     ]];
     _end.choose = ^(NSInteger index) { @strongify(self); [self->_player stopAfter:self.class.delays[(NSUInteger)index].doubleValue]; };
     [self gather];
-    [self color];
     return self;
 }
 
-- (BOOL)isFlipped { return YES; }
-
-- (NSArray<NSView *> *)contents { return _sheet.subviews; }
-
 /// Puts everything on the sheet in the order VoiceOver and the tabulator key follow.
 - (void)gather {
-    let views = [NSMutableArray<NSView *> arrayWithArray:@[_headline, _heading, _level, _outputsTitle]];
+    let views = [NSMutableArray<NSView *> arrayWithArray:@[_level, _outputsTitle]];
     for (LWShelfOutputRow *row in _rows) [views addObjectsFromArray:row.views];
     [views addObjectsFromArray:@[_note, _settings, _endTitle, _end]];
-    if (![_sheet.subviews isEqualToArray:views]) _sheet.subviews = views;
+    [self takeViews:views];
 }
 
 // MARK: - Colors
 
 - (void)setGround:(NSColor *)ground ink:(NSColor *)ink {
-    _ground = ground;
-    _ink = ink;
+    [super setGround:ground ink:ink];
     [self colorBar:_level];
     for (LWShelfOutputRow *row in _rows) if (row.bar) [self colorBar:row.bar];
 }
 
 - (void)colorBar:(LWLevelControl *)bar {
-    bar.fillColor = _ground;
-    bar.letteringColor = _ink;
+    bar.fillColor = self.ground;
+    bar.letteringColor = self.ink;
     bar.needsDisplay = YES;
-}
-
-- (void)color {
-    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ self.layer.backgroundColor = NSColor.shelfSheetColor.CGColor; }];
-}
-
-- (void)viewDidChangeEffectiveAppearance {
-    [super viewDidChangeEffectiveAppearance];
-    [self color];
 }
 
 // MARK: - What it shows
@@ -244,7 +172,6 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     let choice = [self.class.delays indexOfObject:@(_player.state.stopDelay)];
     _end.chosenIndex = choice == NSNotFound ? NSNotFound : (NSInteger)choice;
     [self gather];
-    self.needsLayout = YES;
 }
 
 - (LWShelfOutputRow *)rowFor:(LWShelfOutput *)output {
@@ -271,64 +198,33 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 
 // MARK: - Places
 
-- (void)setFrameSize:(NSSize)size {
-    [super setFrameSize:size];
-    self.needsLayout = YES;
-}
-
-- (void)layout {
-    [super layout];
-    _window.frame = _scroller.frame = self.bounds;
-    let width = NSWidth(self.bounds) - 2 * kMargin;
-
-    // A label keeps 2 points beside its text, and its line is taller than the 45 of the design.
-    [_headline setFrameOrigin:NSMakePoint(kMargin - 2, kMargin - (NSHeight(_headline.frame) - 45) / 2)];
-    _heading.frame = _headline.frame;
-    var y = kMargin + 45 + kFirstBar;
-    _level.frame = NSMakeRect(kMargin, y, width, LWLevelHeight);
+- (CGFloat)layoutSheetFrom:(CGFloat)top width:(CGFloat)width {
+    var y = top + kFirstBar;
+    _level.frame = NSMakeRect(LWPlayerPageMargin, y, width, LWLevelHeight);
     y = NSMaxY(_level.frame) + kPartTop;
-    [_outputsTitle setFrameOrigin:NSMakePoint(kMargin - 2, y)];
+    [_outputsTitle setFrameOrigin:NSMakePoint(LWPlayerPageMargin - 2, y)];
     y = NSMaxY(_outputsTitle.frame) + kPartBottom;
 
     for (LWShelfOutputRow *row in _rows) {
         let off = row.off ? row.off.intrinsicContentSize.width : 0;
-        row.silent.frame = NSMakeRect(kMargin, y, width, LWLevelHeight);
-        row.bar.frame = NSMakeRect(kMargin, y, width - off - kOffGap, LWLevelHeight);
-        row.off.frame = NSMakeRect(kMargin + width - off, y + (LWLevelHeight - LWPillHeight) / 2, off, LWPillHeight);
+        row.silent.frame = NSMakeRect(LWPlayerPageMargin, y, width, LWLevelHeight);
+        row.bar.frame = NSMakeRect(LWPlayerPageMargin, y, width - off - kOffGap, LWLevelHeight);
+        row.off.frame = NSMakeRect(LWPlayerPageMargin + width - off, y + (LWLevelHeight - LWPillHeight) / 2, off, LWPillHeight);
         y += LWLevelHeight + kGap;
     }
     y -= kGap;
     if (!_note.isHidden) {
-        _note.frame = NSMakeRect(kMargin - 2, y + kNoteGap, width + 4, ceil([_note sizeThatFits:NSMakeSize(width + 4, CGFLOAT_MAX)].height));
+        _note.frame = NSMakeRect(LWPlayerPageMargin - 2, y + kNoteGap, width + 4, ceil([_note sizeThatFits:NSMakeSize(width + 4, CGFLOAT_MAX)].height));
         y = NSMaxY(_note.frame);
     }
     if (!_settings.isHidden) {
-        [_settings setFrameOrigin:NSMakePoint(kMargin, y + kNoteGap)];
+        [_settings setFrameOrigin:NSMakePoint(LWPlayerPageMargin, y + kNoteGap)];
         y = NSMaxY(_settings.frame);
     }
-    [_endTitle setFrameOrigin:NSMakePoint(kMargin - 2, y + kPartTop)];
+    [_endTitle setFrameOrigin:NSMakePoint(LWPlayerPageMargin - 2, y + kPartTop)];
     y = NSMaxY(_endTitle.frame) + kPartBottom;
-    _end.frame = NSMakeRect(kMargin, y, width, [_end heightForWidth:width]);
-    _sheet.frame = NSMakeRect(0, 0, NSWidth(self.bounds), MAX(NSHeight(self.bounds), NSMaxY(_end.frame) + kMargin));
-    [self softenEdges];
-}
-
-- (CGFloat)roomAbove { return MAX(0, NSMinY(_scroller.contentView.bounds)); }
-- (CGFloat)roomBelow { return MAX(0, NSHeight(_sheet.frame) - NSMaxY(_scroller.contentView.bounds)); }
-- (BOOL)goesOnAbove { return self.roomAbove >= 1; }
-- (BOOL)goesOnBelow { return self.roomBelow >= 1; }
-
-/// An edge gets the softer the more lies beyond it, up to a limit.
-- (void)softenEdges {
-    let height = NSHeight(self.bounds);
-    if (height <= 2 * kFade) return;
-
-    id (^alpha)(CGFloat) = ^(CGFloat room) { return (id)[NSColor colorWithWhite:0 alpha:1 - MIN(1, room / kFade)].CGColor; };
-    LWShelfAtOnce(^{
-        self->_edges.frame = self->_window.bounds;
-        self->_edges.locations = @[@0, @(kFade / height), @(1 - kFade / height), @1];
-        self->_edges.colors = @[alpha(self.roomAbove), alpha(0), alpha(0), alpha(self.roomBelow)];
-    });
+    _end.frame = NSMakeRect(LWPlayerPageMargin, y, width, [_end heightForWidth:width]);
+    return NSMaxY(_end.frame);
 }
 
 @end

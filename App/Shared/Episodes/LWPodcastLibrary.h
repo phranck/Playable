@@ -16,6 +16,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Posted on the main thread after podcasts or episodes have changed, with the library as the object.
 FOUNDATION_EXPORT NSNotificationName const LWPodcastLibraryDidChangeNotification;
 
+/// Posted on the main thread as soon as somebody has listened to an episode, with the library as the object.
+FOUNDATION_EXPORT NSNotificationName const LWPodcastLibraryDidNoteListeningNotification;
+
+/// The `LWEpisode` of `LWPodcastLibraryDidNoteListeningNotification` with its new position.
+FOUNDATION_EXPORT NSString *const LWPodcastLibraryEpisodeKey;
+
 /// A podcast somebody wants to follow.
 @interface LWFeedReference : NSObject
 @property (nonatomic, copy, readonly) NSURL *address;
@@ -132,12 +138,45 @@ FOUNDATION_EXPORT NSNotificationName const LWPodcastLibraryDidChangeNotification
 
 /// @param date       The earliest date.
 /// @param limit      The most episodes.
-/// @param completion Receives the latest episodes of all podcasts without their descriptions, the latest first.
+/// @param completion Receives the latest episodes of all podcasts nobody has heard yet, without their descriptions, the latest first. Those without a date are left out.
 - (void)loadEpisodesSince:(NSDate *)date limit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *episodes))completion;
 
 /// @param number     The number of an episode.
 /// @param completion Receives everything about it, or `nil`.
 - (void)loadEpisode:(int64_t)number completion:(void (^)(LWEpisode *_Nullable episode))completion;
+
+/**
+ Finds the chapters of an episode, in the feed itself or in the file it names.
+
+ @param number     The number of the episode.
+ @param completion Receives the chapters in their order. Empty where there is none and where the file cannot be loaded.
+ */
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *chapters))completion;
+
+/// @param limit      The most episodes.
+/// @param completion Receives those that were started and not finished, without their descriptions, the one heard last first.
+- (void)loadStartedEpisodesWithLimit:(NSUInteger)limit completion:(void (^)(NSArray<LWEpisode *> *episodes))completion;
+
+/**
+ Notes how far an episode was played, by the rule of `-[LWEpisode takePosition:length:]`.
+
+ @param position Where it stopped, in seconds.
+ @param length   Its measured length in seconds, or 0 where it is unknown.
+ @param episode  The episode, which is changed as well.
+ */
+- (void)notePosition:(NSTimeInterval)position length:(NSTimeInterval)length ofEpisode:(LWEpisode *)episode;
+
+/**
+ Brings an episode that was loaded a while ago to what was noted last.
+
+ Lists and sheets keep episodes of their own, so whoever plays one asks here where it goes on.
+
+ @param episode The episode, which is changed.
+ */
+- (void)refreshListeningOf:(LWEpisode *)episode;
+
+/// Waits until everything noted so far is stored. Only for the end of the app.
+- (void)finishStoring;
 
 /// @param text       What the listener wrote. Every word is the beginning of one in the title, the names or the description.
 /// @param limit      The most episodes.

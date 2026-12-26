@@ -77,6 +77,21 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// The last time the podcast was on air, or `nil` where nobody knows.
 @property (nonatomic, copy, nullable) NSDate *lastActivity;
 
+/// Whether its feed is read here, so its front lists the episodes. There may be none yet.
+@property (nonatomic) BOOL hasEpisodes;
+
+/// How many of its latest episodes nobody has heard yet.
+@property (nonatomic) NSUInteger newEpisodes;
+
+/// The title of the latest one of them, or `nil` without one.
+@property (nonatomic, copy, nullable) NSString *latestTitle;
+
+/// When its latest episode was published, or `nil` where nobody knows.
+@property (nonatomic, copy, nullable) NSDate *latestEpisode;
+
+/// When its feed was read last, but only where that has failed for longer than a day. Else `nil`.
+@property (nonatomic, copy, nullable) NSDate *staleSince;
+
 /// The page of the podcast, or `nil` where it has none.
 @property (nonatomic, copy, nullable) NSURL *website;
 
