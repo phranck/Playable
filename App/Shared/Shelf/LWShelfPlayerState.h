@@ -76,7 +76,19 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// The time of the next change that happens by itself, or `INFINITY`.
 @property (nonatomic, readonly) NSTimeInterval nextMoment;
 
+/// Whether the speakers show beside the large form. Kept while the player is small.
+@property (nonatomic, readonly) BOOL showsSpeakers;
+
+/// Whether the chapters show in place of the bars. Another episode or a broadcast ends it.
+@property (nonatomic, readonly) BOOL showsChapters;
+
 // MARK: - The form
+
+/// Shows the speakers, from the small form as well, or closes them. A hidden player stays hidden.
+- (void)toggleSpeakers;
+
+/// Shows the chapters, from the small form as well, or closes them. A hidden player stays hidden.
+- (void)toggleChapters;
 
 /// Changes between the small and the large form. A hidden player stays hidden.
 - (void)toggleLarge;

@@ -1,0 +1,410 @@
+//
+//  LWDeviceTests.m
+//  The player's device: which keys it has, what they do, and its speakers.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+@import XCTest;
+#import "LWAirPlaySpeakerSearch.h"
+#import "LWConstants.h"
+#import "LWDevice.h"
+#import "LWShelfPlayerFixture.h"
+#import "LWShelfPlayerWords.h"
+#import "LWSpeakers.h"
+#import "Macros.h"
+#import "NSUserDefaults+Device.h"
+#import "NSUserDefaults+Playback.h"
+
+static NSString *const kSuite = @"LWDeviceTests";
+
+/// A player whose chapters a test brings and takes away.
+@interface LWChapterPlayer : LWShelfPlayer
+@property (nonatomic, copy, nullable) NSArray<LWEpisodeChapter *> *staged;
+@end
+
+@implementation LWChapterPlayer
+- (NSArray<LWEpisodeChapter *> *)chapters { return self.staged ?: @[]; }
+@end
+
+@interface LWDeviceTests : XCTestCase
+@property (nonatomic, strong) LWQuietPlayer *transport;
+@property (nonatomic, strong) LWQuietBrowser *browser;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@property (nonatomic, strong) LWChapterPlayer *player;
+@property (nonatomic, strong) LWShelfSound *sound;
+@property (nonatomic, strong) LWDevice *device;
+@end
+
+@implementation LWDeviceTests
+
+- (void)setUp {
+    self.defaults = [[NSUserDefaults alloc] initWithSuiteName:kSuite];
+    [self.defaults removePersistentDomainForName:kSuite];
+    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourGlobal;
+    self.transport = LWQuietPlayer.new;
+    self.browser = LWQuietBrowser.new;
+    self.player = [[LWChapterPlayer alloc] initWithPlayer:self.transport clock:^{ return 1000.0; }];
+    let browser = self.browser;
+    let search = [[LWAirPlaySpeakerSearch alloc] initWithPatience:0.05 browserFactory:^{ return browser; }];
+    self.sound = [[LWShelfSound alloc] initWithPlayer:self.transport search:search defaults:self.defaults];
+    self.device = [self newDevice];
+}
+
+- (void)tearDown {
+    self.device = nil;
+    [self.defaults removePersistentDomainForName:kSuite];
+}
+
+- (LWDevice *)newDevice {
+    let device = [[LWDevice alloc] initWithPlayer:self.player sound:self.sound defaults:self.defaults];
+    [device setFrameSize:NSMakeSize(1000, 700)];
+    @weakify(device);
+    self.player.didChange = ^{ @strongify(device); [device refresh:NO]; };
+    self.sound.didChange = ^{ @strongify(device); [device showSound]; };
+    return device;
+}
+
+/// Plays a broadcast with this address for its chat.
+- (LWChannel *)broadcast:(NSString *)chat {
+    // The same one again would pause.
+    let podcast = LWQuietPodcast(NSUUID.UUID.UUIDString);
+    LWQuietChat(podcast, chat);
+    [self.transport setupPlayerWithChannel:podcast];
+    [self.transport.lastStream arrive];
+    return podcast;
+}
+
+- (void)playEpisode:(int64_t)number {
+    [self.transport playEpisode:LWQuietEpisode(number)];
+    [self.transport.lastEpisodeStream arrive];
+}
+
+/// The control VoiceOver finds under a name, or `nil`.
+- (__kindof LWControl *)controlNamed:(NSString *)name {
+    for (LWControl *control in self.device.controls) if ([control.accessibilityLabel isEqualToString:name]) return control;
+    return nil;
+}
+
+- (LWKey *)chat { return [self controlNamed:NSLocalizedString(@"Open the chat of the broadcast", @"")]; }
+- (LWKey *)chapters {
+    for (LWControl *control in self.device.controls) {
+        if ([control isKindOfClass:LWKey.class] && [control.accessibilityLabel isEqualToString:LWShelfPlayerWords.chaptersPage]) return (LWKey *)control;
+    }
+    return nil;
+}
+- (LWKey *)airPlay {
+    for (LWControl *control in self.device.controls) {
+        if ([control isKindOfClass:LWKey.class] && [control.accessibilityLabel isEqualToString:@"AirPlay"]) return (LWKey *)control;
+    }
+    return nil;
+}
+
+/// Where every key stands, apart from the two that come and go.
+- (NSDictionary<NSString *, NSValue *> *)places {
+    let places = [NSMutableDictionary<NSString *, NSValue *> new];
+    for (LWControl *control in self.device.controls) {
+        if ([control isKindOfClass:LWKey.class] && control != self.chat && control != self.chapters) places[control.accessibilityLabel] = @(control.area);
+    }
+    return places;
+}
+
+- (void)press:(NSString *)characters {
+    [self.device keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil
+                                        characters:characters charactersIgnoringModifiers:characters isARepeat:NO keyCode:0]];
+}
+
+/// Moves the focus with the tabulator from the first control until it is on another one.
+- (void)focus:(LWControl *)control {
+    [self press:@"\x1B"];
+    for (NSUInteger step = 0; step < 40 && self.device.accessibilityFocusedUIElement != control; step++) [self press:@"\t"];
+    XCTAssertEqual(self.device.accessibilityFocusedUIElement, control);
+}
+
+// MARK: - Keys that come and go
+
+- (void)testChatIsThereOnlyWithAnAddressThatOpens {
+    [self broadcast:nil];
+    XCTAssertNil(self.chat);
+    for (NSString *address in @[@"", @"none", @"javascript:alert(1)"]) {
+        [self broadcast:address];
+        XCTAssertNil(self.chat, @"%@", address);
+    }
+    [self broadcast:@"https://chat.example.com/room"];
+    __block NSURL *opened;
+    self.device.opens = ^(NSURL *address) { opened = address; };
+    XCTAssertNotNil(self.chat);
+    [self.chat accessibilityPerformPress];
+    XCTAssertEqualObjects(opened.absoluteString, @"https://chat.example.com/room");
+    XCTAssertNil(self.chat.lamp);
+}
+
+- (void)testChatComesAndGoesDuringTheBroadcast {
+    let podcast = [self broadcast:nil];
+    let places = self.places;
+    LWQuietChat(podcast, @"https://chat.example.com/room");
+    [self.device refresh:NO];
+    XCTAssertNotNil(self.chat);
+    XCTAssertEqualObjects(self.places, places, @"No other key moves");
+    LWQuietChat(podcast, @"");
+    [self.device refresh:NO];
+    XCTAssertNil(self.chat);
+    XCTAssertEqualObjects(self.places, places);
+}
+
+- (void)testChaptersAreThereOnlyWithChapters {
+    [self playEpisode:1];
+    XCTAssertNil(self.chapters);
+    let places = self.places;
+    // They load late.
+    self.player.staged = LWQuietChapters(@[@0, @100, @200]);
+    [self.device refresh:NO];
+    XCTAssertNotNil(self.chapters.lamp);
+    XCTAssertEqualObjects(self.places, places, @"No other key moves");
+    self.player.staged = nil;
+    [self.device refresh:NO];
+    XCTAssertNil(self.chapters);
+}
+
+- (void)testAHiddenKeyTakesNoClick {
+    let podcast = [self broadcast:@"https://chat.example.com/room"];
+    self.device.opens = ^(NSURL *address) { XCTFail(@"There is no chat any more"); };
+    let area = self.chat.area;
+    LWQuietChat(podcast, nil);
+    [self.device refresh:NO];
+    [self clickAt:CGPointMake(CGRectGetMidX(area), CGRectGetMidY(area))];
+}
+
+- (void)testAKeyThatGoesHandsItsFocusToItsNeighbor {
+    self.player.staged = LWQuietChapters(@[@0, @100]);
+    [self playEpisode:1];
+    [self focus:self.chapters];
+    self.player.staged = nil;
+    [self.device refresh:NO];
+    XCTAssertEqual(self.device.accessibilityFocusedUIElement, self.airPlay);
+
+    let podcast = [self broadcast:@"https://chat.example.com/room"];
+    XCTAssertNotNil(self.chat);
+    [self focus:self.chat];
+    LWQuietChat(podcast, nil);
+    [self.device refresh:NO];
+    XCTAssertEqual(self.device.accessibilityFocusedUIElement, self.airPlay);
+}
+
+- (void)testTheBarsReturnWhenAnOpenListLosesItsChapters {
+    self.player.staged = LWQuietChapters(@[@0, @100, @200]);
+    [self playEpisode:1];
+    [self.chapters accessibilityPerformPress];
+    let list = [self.device.controls filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"accessibilityRole == %@", NSAccessibilityListRole]];
+    XCTAssertEqual(list.count, 1u);
+    XCTAssertEqual([list.firstObject accessibilityChildren].count, 3u);
+    XCTAssertTrue(self.chapters.lamp.isLit);
+    self.player.staged = nil;
+    [self playEpisode:2];
+    XCTAssertEqualObjects(list.firstObject.accessibilityRole, NSAccessibilityButtonRole);
+    XCTAssertNil([list.firstObject accessibilityChildren]);
+    XCTAssertFalse(self.player.state.showsChapters);
+}
+
+- (void)testAChapterIsHeardFromItsLine {
+    self.player.staged = LWQuietChapters(@[@0, @100, @200]);
+    [self playEpisode:1];
+    [self.chapters accessibilityPerformPress];
+    LWControl *list = [self controlNamed:LWShelfPlayerWords.chaptersPage];
+    [[list accessibilityChildren][2] accessibilityPerformPress];
+    XCTAssertEqualObjects(self.transport.lastEpisodeStream.calls.lastObject, @"200");
+    [self focus:list];
+    [self press:@"\uF701"];
+    [self press:@" "];
+    XCTAssertEqual(self.transport.lastEpisodeStream.calls.lastObject.doubleValue, 200, @"The last one stays the last");
+}
+
+// MARK: - Modes
+
+- (void)testEachModeHasItsKeys {
+    [self broadcast:nil];
+    let broadcast = self.places.allKeys;
+    XCTAssertFalse([broadcast containsObject:LWShelfPlayerWords.skipBack]);
+    let airPlay = self.airPlay.area;
+    let shelf = self.device.shelfButton.area;
+    [self playEpisode:1];
+    XCTAssertTrue([self.places.allKeys containsObject:LWShelfPlayerWords.skipBack]);
+    XCTAssertTrue([self.places.allKeys containsObject:LWShelfPlayerWords.skipAhead]);
+    XCTAssertTrue(CGRectEqualToRect(self.airPlay.area, airPlay));
+    XCTAssertTrue(CGRectEqualToRect(self.device.shelfButton.area, shelf));
+}
+
+- (void)testMuteBlinksAndStaysDown {
+    [self broadcast:nil];
+    LWKey *mute = [self controlNamed:NSLocalizedString(@"Mute", @"")];
+    [mute accessibilityPerformPress];
+    XCTAssertTrue(self.player.isMuted);
+    XCTAssertTrue(mute.isLatched);
+    XCTAssertTrue(mute.lamp.isLit && mute.lamp.blinks);
+}
+
+- (void)testOneColorIsAlwaysChosenAndRemembered {
+    XCTAssertEqual(self.device.phosphor, LWPhosphorBlue);
+    LWKey *amber = [self controlNamed:@"Amber"], *blue = [self controlNamed:NSLocalizedString(@"Blue", @"")];
+    XCTAssertTrue(blue.isLatched && !amber.isLatched);
+    [amber accessibilityPerformPress];
+    XCTAssertTrue(amber.isLatched && !blue.isLatched);
+    [amber accessibilityPerformPress];
+    XCTAssertTrue(amber.isLatched);
+    XCTAssertEqual([self newDevice].phosphor, LWPhosphorAmber);
+}
+
+// MARK: - Pointer
+
+/// A left click on a point of the plate.
+- (void)clickAt:(CGPoint)place {
+    for (NSNumber *type in @[@(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp)]) {
+        let point = NSMakePoint(place.x + self.device.plate.origin.x, self.device.bounds.size.height - place.y - self.device.plate.origin.y);
+        let event = [NSEvent mouseEventWithType:type.unsignedIntegerValue location:point modifierFlags:0 timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1];
+        if (type.unsignedIntegerValue == NSEventTypeLeftMouseDown) [self.device mouseDown:event]; else [self.device mouseUp:event];
+    }
+}
+
+- (void)testTheSmallDeviceOpensEverywhereButOnItsKeys {
+    [self broadcast:nil];
+    __block NSUInteger sizes = 0, shelves = 0;
+    self.device.sizeAction = ^{ sizes++; };
+    self.device.shelfAction = ^{ shelves++; };
+    [self.device setPlate:CGRectMake(0, 0, LWSmallWidth, LWSmallHeight) large:NO duration:0];
+    [self clickAt:CGPointMake(46, 46)];
+    [self clickAt:CGPointMake(46, 200)];
+    [self clickAt:CGPointMake(4, 4)];
+    XCTAssertEqual(sizes, 3u);
+    let play = self.device.playKey.area, button = self.device.shelfButton.area;
+    [self clickAt:CGPointMake(CGRectGetMidX(play), CGRectGetMidY(play))];
+    [self clickAt:CGPointMake(CGRectGetMidX(button), CGRectGetMidY(button))];
+    XCTAssertEqual(sizes, 3u);
+    XCTAssertEqual(shelves, 1u);
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+}
+
+- (void)testOnlyTheCoverMakesTheLargeDeviceSmall {
+    [self broadcast:nil];
+    __block NSUInteger sizes = 0;
+    self.device.sizeAction = ^{ sizes++; };
+    [self clickAt:CGPointMake(80, 80)];
+    XCTAssertEqual(sizes, 1u);
+    [self clickAt:CGPointMake(80, 200)];
+    [self clickAt:CGPointMake(300, 60)];
+    XCTAssertEqual(sizes, 1u);
+}
+
+- (void)testADeviceNobodySeesRests {
+    [self broadcast:nil];
+    self.device.awake = YES;
+    self.device.awake = NO;
+    let frames = self.device.frames;
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+    XCTAssertEqual(self.device.frames, frames);
+}
+
+// MARK: - Speakers
+
+/// Opens the extension with a number of speakers.
+- (void)openSpeakers:(NSUInteger)count {
+    [self broadcast:nil];
+    [self.sound open];
+    let found = [NSMutableArray<LWAirPlayReceiver *> new];
+    for (NSUInteger index = 0; index < count; index++) {
+        let name = [NSString stringWithFormat:@"Speaker %02lu", index + 1];
+        [found addObject:LWQuietSpeaker(name, name)];
+    }
+    [self.browser report:found];
+    [self.airPlay accessibilityPerformPress];
+    [self.device setPlate:CGRectMake(0, 0, [self.device widthForLarge:YES], LWLargeHeight) large:YES duration:0];
+}
+
+- (void)testAirPlayWidensThePlateAndLightsItsLamp {
+    [self openSpeakers:1];
+    XCTAssertEqual(self.device.plate.size.width, LWLargeWidth + LWSpeakers.width);
+    XCTAssertTrue(self.airPlay.lamp.isLit);
+    XCTAssertEqual(self.device.modules.count, 3u, @"All together, this Mac and the speaker");
+    [self.device.modules[2].key accessibilityPerformPress];
+    XCTAssertTrue(self.sound.reachesSpeakers);
+    XCTAssertTrue(self.device.modules[2].key.isLatched);
+    [self.airPlay accessibilityPerformPress];
+    XCTAssertEqual([self.device widthForLarge:YES], LWLargeWidth);
+    XCTAssertTrue(self.airPlay.lamp.isLit, @"A speaker plays on");
+    XCTAssertEqual(self.device.modules.count, 0u);
+}
+
+- (void)testAFaderFollowsAChangeFromOutside {
+    [self openSpeakers:1];
+    [self.device.modules[2].key accessibilityPerformPress];
+    [self.transport.output setVolume:0.25F forReceiverIdentifier:@"Speaker 01" completionHandler:nil];
+    XCTAssertEqualWithAccuracy(self.device.modules[2].fader.level, 0.25, 0.01);
+    self.device.modules[2].fader.changed(0.5);
+    XCTAssertEqualWithAccuracy(self.transport.output.speakerVolumes[@"Speaker 01"].floatValue, 0.5, 0.01);
+}
+
+- (void)testManySpeakersHavePages {
+    [self openSpeakers:12];
+    let seen = self.device.modules.count;
+    XCTAssertLessThan(seen, 14u);
+    let overall = self.device.modules.firstObject, second = self.device.modules[1];
+    LWKey *back = [self controlNamed:NSLocalizedString(@"Previous speakers", @"")], *more = [self controlNamed:NSLocalizedString(@"More speakers", @"")];
+    XCTAssertTrue(more.enabled && !back.enabled);
+    [more accessibilityPerformPress];
+    XCTAssertEqual(self.device.modules.firstObject, overall, @"The overall volume stays");
+    XCTAssertNotEqual(self.device.modules[1], second);
+    XCTAssertEqual(self.device.modules.count, seen);
+    for (NSUInteger turn = 0; turn < 12; turn++) [more accessibilityPerformPress];
+    XCTAssertFalse(more.enabled);
+    XCTAssertTrue(back.enabled);
+    XCTAssertEqualObjects(self.device.modules.lastObject.key.accessibilityLabel, @"Speaker 12");
+}
+
+/// Half a step left over from one fader never moves the next one.
+- (void)testARestOfATurnBelongsToItsFader {
+    [self openSpeakers:2];
+    for (NSUInteger index = 2; index < 4; index++) [self.device.modules[index].key accessibilityPerformPress];
+    let speakers = [[LWSpeakers alloc] initWithPlayer:self.player sound:self.sound look:[[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue] left:LWLargeWidth];
+    [speakers show];
+    [speakers layOut:CGSizeMake(LWLargeWidth + LWSpeakers.width, LWLargeHeight) keyTop:600 captionLine:660 duration:0];
+    LWFader *first = speakers.shown[2].fader, *second = speakers.shown[3].fader;
+    void (^turn)(LWFader *) = ^(LWFader *fader) {
+        CGEventRef event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 1, 1);
+        [speakers scroll:[NSEvent eventWithCGEvent:event] at:CGPointMake(CGRectGetMidX(fader.area), CGRectGetMidY(fader.area))];
+        CFRelease(event);
+    };
+    let one = first.level, two = second.level;
+    turn(first);
+    turn(second);
+    XCTAssertEqual(first.level, one);
+    XCTAssertEqual(second.level, two);
+    turn(second);
+    XCTAssertNotEqual(second.level, two, @"The wheel works on every fader and again and again");
+    turn(first);
+    turn(first);
+    XCTAssertNotEqual(first.level, one);
+}
+
+- (void)testAMissingPermissionOffersTheSettings {
+    self.browser.refusal = LWAirPlayBrowserProblemDenied;
+    [self openSpeakers:0];
+    __block NSURL *opened;
+    self.device.opens = ^(NSURL *address) { opened = address; };
+    XCTAssertTrue(self.sound.settingsHelp);
+    LWKey *allow = self.device.modules.lastObject.key;
+    XCTAssertEqualObjects(allow.accessibilityLabel, NSLocalizedString(@"Open System Settings", @""));
+    [allow accessibilityPerformPress];
+    XCTAssertEqualObjects(opened.absoluteString, LWLocalNetworkSettingsAddress);
+}
+
+- (void)testAFailureStaysWithItsSpeaker {
+    self.transport.refusal = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
+    [self openSpeakers:2];
+    [self.device.modules[2].key accessibilityPerformPress];
+    let failure = self.sound.outputs[1].failure;
+    XCTAssertNotNil(failure);
+    XCTAssertTrue([self.device.modules[2].text.accessibilityLabel containsString:failure] || [[self.device.modules[2].text accessibilityValue] containsString:failure]);
+    XCTAssertFalse([self.device.modules[3].text.accessibilityLabel containsString:failure]);
+    XCTAssertFalse(self.device.modules[2].key.isLatched);
+}
+
+@end

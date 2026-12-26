@@ -118,6 +118,21 @@
     XCTAssertFalse(self.player.isMuted, @"Nothing plays");
 }
 
+// MARK: - Chat and creator
+
+- (void)testOnlyAChatThatCanBeOpenedCounts {
+    let podcast = [self listenTo:@"a"];
+    XCTAssertNil(self.player.chatAddress);
+    for (NSString *address in @[@"", @"  ", @"none", @"file:///etc/hosts", @"javascript:alert(1)", @"https://"]) {
+        LWQuietChat(podcast, address);
+        XCTAssertNil(self.player.chatAddress, @"%@", address);
+    }
+    for (NSString *address in @[@"https://chat.example.com/room", @"irc://irc.example.com/room"]) {
+        LWQuietChat(podcast, address);
+        XCTAssertEqualObjects(self.player.chatAddress.absoluteString, address);
+    }
+}
+
 // MARK: - Listeners
 
 - (void)testItTellsHowManyListen {

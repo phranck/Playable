@@ -158,6 +158,8 @@ void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline) {
 
 @implementation LWRegion
 
+- (id)accessibilityValue { return self.told ? self.told() : [super accessibilityValue]; }
+
 - (void)pressAt:(CGPoint)point { if (self.pressed) self.pressed([self local:point]); }
 - (void)dragTo:(CGPoint)point { if (self.dragged) self.dragged([self local:point]); }
 - (void)releaseAt:(CGPoint)point { if (self.released) self.released([self local:point]); }

@@ -533,3 +533,147 @@
 
 /* Shelf: VoiceOver value of the analyzer in the player */
 "From the Middle" = "Von der Mitte";
+
+/* Player: VoiceOver value of a key */
+"On" = "Ein";
+
+/* Player: VoiceOver value of a speaker that is being switched */
+"One moment" = "Einen Moment";
+
+/* Player: key */
+"Previous speakers" = "Vorige Lautsprecher";
+
+/* Player: printed below a key, at most 6 letters */
+"BACK" = "ZURÜCK";
+
+/* Player: key */
+"More speakers" = "Weitere Lautsprecher";
+
+/* Player: printed below a key, at most 6 letters */
+"MORE" = "MEHR";
+
+/* Player: VoiceOver label of a fader, with the name of a speaker */
+"Volume %@" = "Lautstärke %@";
+
+/* Player: printed below a key, at most 6 letters */
+"ON" = "AN";
+
+/* Player: VoiceOver label of a fader */
+"Overall volume" = "Lautstärke insgesamt";
+
+/* Player: below the overall volume */
+"All together" = "Alle zusammen";
+
+/* Player: below the name of a speaker */
+"Disconnecting…" = "Trennt…";
+
+/* Player: printed below a key, at most 8 letters */
+"ALLOW" = "ERLAUBEN";
+
+/* Player: how many are out of sight, at most 21 letters */
+"%ld more speakers" = "%ld weitere Lautsprecher";
+
+/* Player: how many speakers are out of sight, shorter */
+"%ld more" = "%ld weitere";
+
+/* Player: which speakers are in sight */
+"%ld-%ld of %ld" = "%ld-%ld von %ld";
+
+/* Player: one speaker out of sight */
+"%ld plays" = "%ld spielt";
+
+/* Player: several speakers out of sight */
+"%ld play" = "%ld spielen";
+
+/* Player: VoiceOver */
+"%ld more speakers, showing %ld to %ld of %ld" = "%ld weitere Lautsprecher, zu sehen sind %ld bis %ld von %ld";
+
+/* Player: key */
+"Put the player back into the shelf" = "Player ins Regal zurückstellen";
+
+/* Player: key */
+"Separate the player from the shelf" = "Player vom Regal trennen";
+
+/* Player: key */
+"Mute" = "Stumm";
+
+/* Player: key */
+"Open the chat of the broadcast" = "Chat der Sendung öffnen";
+
+/* Player: printed below a key, at most 8 letters */
+"CHAPTERS" = "KAPITEL";
+
+/* Player: printed below a key, at most 5 letters */
+"STOP" = "STOPP";
+
+/* Player: printed below a key, at most 5 letters */
+"MUTE" = "STUMM";
+
+/* Player: printed below a button, at most 8 letters */
+"SEPARATE" = "SEPARAT";
+
+/* Player: printed below a key, at most 5 letters */
+"BLUE" = "BLAU";
+
+/* Player: printed below a key, at most 5 letters */
+"WHITE" = "WEISS";
+
+/* Player: color of the displays */
+"Blue" = "Blau";
+
+/* Player: color of the displays */
+"White" = "Weiß";
+
+/* Player: the three keys for it */
+"Display color" = "Displayfarbe";
+
+/* Player: VoiceOver label of its display */
+"Now playing" = "Gerade läuft";
+
+/* Player: VoiceOver label */
+"Place in the episode" = "Stelle in der Folge";
+
+/* Player: on its display */
+"Muted" = "Stumm";
+
+/* Player: on its display */
+"Playing" = "Läuft";
+
+/* Player: on its display */
+"Paused" = "Pausiert";
+
+/* Player: on its display */
+"No connection" = "Keine Verbindung";
+
+/* Player: on its display */
+"Ended" = "Zu Ende";
+
+/* Player: on its display */
+"The analyzer is off" = "Analyzer ist aus";
+
+/* Player: on its display */
+"Live broadcast" = "Live-Sendung";
+
+/* Player: on its display */
+"Episode" = "Folge";
+
+/* Player: behind a count of 1 */
+"listener" = "hört zu";
+
+/* Player: behind a count */
+"listeners" = "hören zu";
+
+/* Player: VoiceOver label of the cover */
+"Make the player smaller" = "Player verkleinern";
+
+/* Player: VoiceOver label of the cover */
+"Make the player larger" = "Player vergrößern";
+
+/* Player: VoiceOver value of a key */
+"Open" = "Offen";
+
+/* Player: VoiceOver value of a key */
+"Closed" = "Zu";
+
+/* Player: VoiceOver value of the AirPlay key */
+"speakers playing" = "Lautsprecher spielen";

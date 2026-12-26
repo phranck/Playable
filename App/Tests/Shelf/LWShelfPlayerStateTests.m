@@ -96,6 +96,45 @@
     XCTAssertEqualObjects(self.state.podcastID, @"b");
 }
 
+- (void)testSpeakersAndChaptersStandSideBySideAndCloseOneAfterTheOther {
+    [self.state toggleSpeakers];
+    XCTAssertFalse(self.state.showsSpeakers, @"Nothing plays");
+    [self.state listenTo:@"a" episode:1 at:0];
+    [self.state toggleSpeakers];
+    [self.state toggleChapters];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    XCTAssertTrue(self.state.showsSpeakers && self.state.showsChapters);
+
+    XCTAssertTrue(self.state.closeOneLevel);
+    XCTAssertFalse(self.state.showsSpeakers);
+    XCTAssertTrue(self.state.closeOneLevel);
+    XCTAssertFalse(self.state.showsChapters);
+    XCTAssertTrue(self.state.closeOneLevel);
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
+    XCTAssertFalse(self.state.closeOneLevel);
+}
+
+- (void)testAnotherEpisodeClosesOnlyTheChapters {
+    [self.state listenTo:@"a" episode:1 at:0];
+    [self.state toggleSpeakers];
+    [self.state toggleChapters];
+    [self.state listenTo:@"a" episode:1 at:1];
+    XCTAssertTrue(self.state.showsChapters, @"The same episode connects again");
+    [self.state listenTo:@"a" episode:2 at:2];
+    XCTAssertFalse(self.state.showsChapters);
+    XCTAssertTrue(self.state.showsSpeakers);
+}
+
+- (void)testTheSmallFormOpensWhatIsAskedFor {
+    [self.state listenTo:@"a" at:0];
+    [self.state toggleSpeakers];
+    [self.state toggleLarge];
+    XCTAssertTrue(self.state.showsSpeakers, @"Kept for the next time");
+    [self.state toggleSpeakers];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    XCTAssertTrue(self.state.showsSpeakers);
+}
+
 - (void)testStoppingTakesThePlayerAway {
     [self play];
     [self.state toggleLarge];

@@ -22,6 +22,7 @@ static const NSTimeInterval kLoadingDelay = 0.4;
 @property (nonatomic) int64_t episode;
 @property (nonatomic) LWShelfPlayerForm form;
 @property (nonatomic) LWShelfPlayerPage page;
+@property (nonatomic) BOOL showsSpeakers, showsChapters;
 @property (nonatomic) LWShelfPlayerSound sound;
 @property (nonatomic) BOOL onAir;
 /// The seconds heard before `playingSince`.
@@ -65,8 +66,28 @@ static const NSTimeInterval kLoadingDelay = 0.4;
     self.page = page;
 }
 
+- (void)toggleSpeakers {
+    if (self.form == LWShelfPlayerFormHidden) return;
+    self.showsSpeakers = self.form == LWShelfPlayerFormSmall || !self.showsSpeakers;
+    self.form = LWShelfPlayerFormLarge;
+}
+
+- (void)toggleChapters {
+    if (self.form == LWShelfPlayerFormHidden) return;
+    self.showsChapters = self.form == LWShelfPlayerFormSmall || !self.showsChapters;
+    self.form = LWShelfPlayerFormLarge;
+}
+
 - (BOOL)closeOneLevel {
     if (self.form <= LWShelfPlayerFormSmall) return NO;
+    if (self.showsSpeakers) {
+        self.showsSpeakers = NO;
+        return YES;
+    }
+    if (self.showsChapters) {
+        self.showsChapters = NO;
+        return YES;
+    }
     self.form--;
     return YES;
 }
@@ -79,6 +100,8 @@ static const NSTimeInterval kLoadingDelay = 0.4;
     let isSame = [podcastID isEqualToString:self.podcastID] && episode == self.episode;
     self.heard = isSame ? [self heardTimeAt:now] : 0;
     if (!isSame && self.form == LWShelfPlayerFormPage && self.page == LWShelfPlayerPageChapters) self.form = LWShelfPlayerFormLarge;
+
+    if (!isSame) self.showsChapters = NO;
 
     self.podcastID = podcastID;
     self.episode = episode;
@@ -127,6 +150,7 @@ static const NSTimeInterval kLoadingDelay = 0.4;
     self.episode = 0;
     self.sound = LWShelfPlayerSoundNone;
     self.form = LWShelfPlayerFormHidden;
+    self.showsSpeakers = self.showsChapters = NO;
     self.heard = 0;
 }
 

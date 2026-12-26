@@ -11,6 +11,7 @@
 @interface LWQuietChannel : LWChannel
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic) BOOL isOver;
+@property (nonatomic, copy) NSString *chat;
 @end
 
 @implementation LWQuietChannel
@@ -18,6 +19,7 @@
 - (NSString *)channelId { return self.identifier; }
 - (NSString *)name { return self.identifier; }
 - (NSString *)creator { return @""; }
+- (NSString *)textForField:(NSString *)field { return [field isEqualToString:@"chatUrl"] ? self.chat : nil; }
 - (LWChannelState)state { return self.isOver ? LWChannelStateOffline : LWChannelStateLive; }
 - (NSURL *)streamURL { return [NSURL URLWithString:@"https://example.invalid/live.mp3"]; }
 - (NSURL *)feedURL { return nil; }
@@ -190,6 +192,8 @@ LWChannel *LWQuietPodcast(NSString *identifier) {
     channel.identifier = identifier;
     return channel;
 }
+
+void LWQuietChat(LWChannel *podcast, NSString *address) { ((LWQuietChannel *)podcast).chat = address; }
 
 NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts) {
     let chapters = [NSMutableArray<LWEpisodeChapter *> new];

@@ -203,6 +203,16 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (NSInteger)listenerCount { return _state.podcastID ? _player.currentChannel.listenerCount : 0; }
 
+- (LWChannel *)broadcast { return _state.podcastID && !_state.episode ? _player.currentChannel ?: _player.currentPodcast : nil; }
+
+- (NSString *)creator { return self.broadcast.creator; }
+
+- (NSURL *)chatAddress {
+    let address = self.broadcast.chatURL;
+    let isUsable = address.host.length && [@[@"http", @"https", @"irc", @"ircs"] containsObject:address.scheme.lowercaseString ?: @""];
+    return isUsable ? address : nil;
+}
+
 - (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     void (^deliver)(NSImage *) = ^(NSImage *image) {
         id cover = (__bridge id)[image CGImageForProposedRect:NULL context:nil hints:nil];
@@ -250,6 +260,17 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (void)toggleLarge {
     [_state toggleLarge];
+    [self carryOut];
+}
+
+- (void)toggleSpeakers {
+    [_state toggleSpeakers];
+    [self carryOut];
+}
+
+- (void)toggleChapters {
+    if (!self.chapters.count) return;
+    [_state toggleChapters];
     [self carryOut];
 }
 

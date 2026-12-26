@@ -170,6 +170,8 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     self.transport.refusal = [NSError errorWithDomain:LWAirPlayOutputErrorDomain code:LWAirPlayOutputErrorUnreachable userInfo:nil];
     [self.sound toggleOutput:@"kitchen"];
     XCTAssertEqualObjects(self.sound.note, self.kitchen.connectionFailureMessage);
+    XCTAssertEqualObjects(self.sound.outputs.lastObject.failure, self.sound.note);
+    XCTAssertNil(self.sound.outputs.firstObject.failure);
     XCTAssertFalse(self.sound.settingsHelp);
     XCTAssertEqualObjects(self.on, @[LWShelfThisMac]);
     XCTAssertFalse(self.transport.playsAlongSpeakers);

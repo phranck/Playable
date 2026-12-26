@@ -68,6 +68,8 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 /// What VoiceOver's press and its steps up and down do. A space bar presses as well.
 @property (nonatomic, copy, nullable) void (^chosen)(void);
 @property (nonatomic, copy, nullable) void (^stepped)(NSInteger direction);
+/// Tells its value when VoiceOver asks, for one that changes all the time.
+@property (nonatomic, copy, nullable) NSString *(^told)(void);
 @end
 
 /// A push key in one of the two finishes.

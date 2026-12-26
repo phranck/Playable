@@ -102,6 +102,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// A live podcast without a backend object.
 FOUNDATION_EXPORT LWChannel *LWQuietPodcast(NSString *identifier);
 
+/// Gives a podcast from `LWQuietPodcast` an address for its chat, or takes it away. Nothing is posted.
+FOUNDATION_EXPORT void LWQuietChat(LWChannel *podcast, NSString *_Nullable address);
+
 /// Chapters that begin at these seconds and are named "Chapter 1" and so on.
 FOUNDATION_EXPORT NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts);
 

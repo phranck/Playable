@@ -57,6 +57,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether nothing is heard although it plays on. The next podcast and the next episode are heard again.
 @property (nonatomic, readonly, getter=isMuted) BOOL muted;
 
+/// Who makes the podcast of a broadcast, or `nil` for an episode and where nobody knows.
+@property (nonatomic, readonly, nullable) NSString *creator;
+
+/// The chat of the broadcast, or `nil` for an episode and where the podcast names none that can be opened.
+@property (nonatomic, readonly, nullable) NSURL *chatAddress;
+
 /// How many people listen to this broadcast, or `0` where nobody knows.
 @property (nonatomic, readonly) NSInteger listenerCount;
 
@@ -82,6 +88,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// Goes one step back or ahead in the episode. Does nothing for a broadcast.
 - (void)skipBack;
 - (void)skipAhead;
+
+/// Shows the speakers or closes them.
+- (void)toggleSpeakers;
+
+/// Shows the chapters or closes them. Does nothing where there are none.
+- (void)toggleChapters;
 
 /// Changes between the small and the large form.
 - (void)toggleLarge;

@@ -28,6 +28,8 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 @property (nonatomic, readonly, getter=isBusy) BOOL busy;
 /// Its volume from 0 to 1. Meaningless whilst it is off.
 @property (nonatomic, readonly) float level;
+/// Why it could not be switched the last time, or `nil`.
+@property (nonatomic, copy, readonly, nullable) NSString *failure;
 @end
 
 /**
@@ -59,6 +61,9 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 
 /// Whether the sound goes to a speaker and can be taken back from all of them.
 @property (nonatomic, readonly) BOOL canPlayOnlyHere;
+
+/// Whether the sound goes to a speaker.
+@property (nonatomic, readonly) BOOL reachesSpeakers;
 
 /// Whether the volume changes right now because another podcast brings its own. Holds only during `didChange`.
 @property (nonatomic, readonly) BOOL takesKeptLevel;

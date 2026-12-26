@@ -19,7 +19,7 @@ static const float kRounding = 0.04F;
 
 @interface LWShelfOutput ()
 @property (nonatomic, copy) NSString *identifier, *name;
-@property (nonatomic, copy, nullable) NSString *product;
+@property (nonatomic, copy, nullable) NSString *product, *failure;
 @property (nonatomic, strong, nullable) NSImage *image;
 @property (nonatomic, getter=isOn) BOOL on;
 @property (nonatomic, getter=isBusy) BOOL busy;
@@ -42,6 +42,8 @@ static const float kRounding = 0.04F;
     NSString *_busyOutput;
     /// Why the last switching failed.
     NSString *_failure;
+    /// The output that failed.
+    NSString *_failedOutput;
 }
 
 - (instancetype)initWithPlayer:(LWPlayer *)player search:(LWAirPlaySpeakerSearch *)search defaults:(NSUserDefaults *)defaults {
@@ -123,6 +125,7 @@ static const float kRounding = 0.04F;
     output.on = _levels[identifier] != nil;
     output.busy = [identifier isEqualToString:_busyOutput];
     output.level = _levels[identifier].floatValue;
+    output.failure = [identifier isEqualToString:_failedOutput] ? _failure : nil;
     return output;
 }
 
@@ -150,7 +153,8 @@ static const float kRounding = 0.04F;
     [self switchTo:wanted busy:identifier];
 }
 
-- (BOOL)canPlayOnlyHere { return self.chosen.count > 0 && !_busyOutput; }
+- (BOOL)reachesSpeakers { return self.chosen.count > 0; }
+- (BOOL)canPlayOnlyHere { return self.reachesSpeakers && !_busyOutput; }
 
 - (void)playOnlyHere {
     if (!self.canPlayOnlyHere) return;
@@ -171,6 +175,7 @@ static const float kRounding = 0.04F;
 }
 
 - (void)didSwitchTo:(NSArray<LWAirPlayReceiver *> *)wanted error:(NSError *)error {
+    _failedOutput = _busyOutput;
     _busyOutput = nil;
     if (error) _failure = [_player messageForAirPlayError:error requestedReceivers:wanted];
     [self follow];
