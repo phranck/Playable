@@ -90,14 +90,15 @@
     XCTAssertTrue(self.player.isMuted);
     XCTAssertGreaterThan(self.changes, before);
     XCTAssertEqual(self.transport.lastStream.volume, 0);
-    XCTAssertEqual(self.transport.output.loudness, 0);
+    XCTAssertTrue(self.transport.output.isMuted);
     XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.6F, 0.001);
     XCTAssertEqualObjects(self.transport.output.speakerVolumes, volumes);
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying, @"It plays on");
 
     [self.player toggleMute];
     XCTAssertFalse(self.player.isMuted);
-    XCTAssertEqual(self.transport.output.loudness, 1);
+    XCTAssertFalse(self.transport.output.isMuted);
+    XCTAssertEqualWithAccuracy(self.transport.lastStream.volume, 0.6F, 0.001);
 }
 
 - (void)testMuteSurvivesALostConnectionAndEndsWithThePodcast {
@@ -111,9 +112,18 @@
     [self listenTo:@"b"];
     XCTAssertFalse(self.player.isMuted, @"What somebody starts is heard");
 
+    [self.transport setAirPlayReceivers:@[LWQuietSpeaker(@"one", @"One")] completionHandler:nil];
+    let output = self.transport.output;
+    [self.player toggleMute];
+    [self listenTo:@"a"];
+    XCTAssertFalse(output.isMuted);
+    XCTAssertEqualObjects(output.discards, @[@YES], @"The old sound is thrown away before the speakers are heard again");
+
     [self.player toggleMute];
     [self.transport stop];
     XCTAssertFalse(self.player.isMuted);
+    XCTAssertFalse(output.isMuted);
+    XCTAssertEqualObjects(output.discards, (@[@YES, @YES]));
     [self.player toggleMute];
     XCTAssertFalse(self.player.isMuted, @"Nothing plays");
 }

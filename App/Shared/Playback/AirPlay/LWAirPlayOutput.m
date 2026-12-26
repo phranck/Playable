@@ -59,6 +59,7 @@ static const float kAirPlayQuietestDecibels = -30.0f;
 @implementation LWAirPlayOutput
 
 @synthesize volume = _volume;
+@synthesize muted = _muted;
 
 - (instancetype)initWithReceiver:(LWAirPlayReceiver *)receiver senderName:(NSString *)senderName {
     return [self initWithReceivers:@[receiver] senderName:senderName];
@@ -72,7 +73,6 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     _receivers = [receivers copy];
     _senderName = [senderName copy];
     _volume = 1.0f;
-    _loudness = 1.0f;
     _speakerVolumes = @{};
     _sessionQueue = dispatch_queue_create("work.layered.playable.airplay", DISPATCH_QUEUE_SERIAL);
     _sessionLock = NSLock.new;
@@ -128,6 +128,28 @@ static const float kAirPlayQuietestDecibels = -30.0f;
             [self refreshVolumesFromGroup:group];
         }
     });
+}
+
+- (BOOL)isMuted {
+    [self.sessionLock lock];
+    let muted = _muted;
+    [self.sessionLock unlock];
+    return muted;
+}
+
+- (void)setMuted:(BOOL)muted {
+    [self.sessionLock lock];
+    let changes = _muted != muted;
+    _muted = muted;
+    if (changes && self.group) [self tellGroup:self.group muted:muted];
+    [self.sessionLock unlock];
+}
+
+/// Mutes a group or lets it be heard. Everybody holds `sessionLock`. It waits for no speaker.
+- (void)tellGroup:(PAGroup *)group muted:(BOOL)muted {
+    let result = pa_group_set_muted(group, muted);
+    // A group that has ended is silent anyway.
+    if (result != PAResultOK && result != PAResultSessionEnded) LWLogError(@"AirPlay group mute: %@", @(pa_result_description(result)));
 }
 
 - (void)setVolume:(float)volume forReceiverIdentifier:(NSString *)identifier
@@ -207,11 +229,7 @@ static const float kAirPlayQuietestDecibels = -30.0f;
                                                self.senderName.UTF8String, self.volumeMemory, &result)
             : pa_group_open(identifiers, hosts, ports, count, self.senderName.UTF8String, &result);
 
-        [self.sessionLock lock];
-        let wasClosed = self.closed;
-        if (group && !wasClosed) self.group = group;
-        [self.sessionLock unlock];
-        if (group && wasClosed) {
+        if (group && ![self adoptGroup:group]) {
             pa_group_close(group);
             group = NULL;
             result = PAResultSessionEnded;
@@ -227,6 +245,23 @@ static const float kAirPlayQuietestDecibels = -30.0f;
             handler(error);
         });
     });
+}
+
+/**
+ Takes a group that was just opened. A new group can be heard, so it is muted before anybody can write to it.
+
+ @param group The open group.
+ @return `NO` if the output was closed meanwhile. The group then stays with the caller.
+ */
+- (BOOL)adoptGroup:(PAGroup *)group {
+    [self.sessionLock lock];
+    let isWanted = !self.closed;
+    if (isWanted) {
+        self.group = group;
+        if (_muted) [self tellGroup:group muted:YES];
+    }
+    [self.sessionLock unlock];
+    return isWanted;
 }
 
 - (void)addReceiver:(LWAirPlayReceiver *)receiver completionHandler:(void (^)(NSError *_Nullable))handler {
@@ -386,8 +421,6 @@ static const float kAirPlayQuietestDecibels = -30.0f;
         return;
     }
 
-    [LWAirPlayOutput scaleBuffer:converted by:self.loudness];
-
     // Interleaved, so every sample sits in the first channel's block.
     [self.sessionLock lock];
     let group = self.closed ? NULL : self.group;
@@ -410,20 +443,6 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     let isKnown = !self.closed && self.group && pa_group_get_latency(self.group, &seconds);
     [self.sessionLock unlock];
     return isKnown ? seconds + self.heldBack : NAN;
-}
-
-/**
- Makes 16 bit samples quieter in place.
-
- @param buffer Interleaved stereo, owned by the caller.
- @param factor From 0 to 1.
- */
-+ (void)scaleBuffer:(AVAudioPCMBuffer *)buffer by:(float)factor {
-    if (factor >= 1) return;
-
-    int16_t *samples = buffer.int16ChannelData[0];
-    let count = (NSUInteger)buffer.frameLength * buffer.format.channelCount;
-    for (NSUInteger index = 0; index < count; index++) samples[index] = (int16_t)((float)samples[index] * factor);
 }
 
 - (NSUInteger)discardHeldAudio {

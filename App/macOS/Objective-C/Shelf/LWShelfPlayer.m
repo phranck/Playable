@@ -78,7 +78,7 @@ static const NSTimeInterval kShortestWait = 0.25;
     else if (episode) [self followStatus:_player.status of:episode.podcastID episode:episode.number isNew:episode.number != _state.episode];
     else if (_state.podcastID) {
         [_state stop];
-        _player.loudness = 1;
+        _player.muted = NO;
     }
 
     if (_state.episode != _chapteredEpisode) [self loadChapters];
@@ -105,7 +105,7 @@ static const NSTimeInterval kShortestWait = 0.25;
     let now = _clock();
     if (isNew) {
         [_state listenTo:podcastID episode:episode at:now];
-        _player.loudness = 1;
+        _player.muted = NO;
     }
 
     let sound = _state.sound;
@@ -200,7 +200,7 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (BOOL)showsLoading { return [_state showsLoadingAt:_clock()]; }
 
-- (BOOL)isMuted { return _player.loudness == 0; }
+- (BOOL)isMuted { return _player.isMuted; }
 
 - (NSInteger)listenerCount { return _state.podcastID ? _player.currentChannel.listenerCount : 0; }
 
@@ -244,7 +244,7 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (void)toggleMute {
     if (!_state.podcastID) return;
-    _player.loudness = self.isMuted ? 1 : 0;
+    _player.muted = !_player.isMuted;
     if (self.didChange) self.didChange();
 }
 

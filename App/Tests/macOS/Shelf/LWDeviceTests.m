@@ -254,6 +254,18 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertTrue(mute.lamp.isLit && mute.lamp.blinks);
 }
 
+- (void)testTheAnalyzerGoesOnDimlyWhileMuted {
+    self.device.awake = YES;
+    [self broadcast:nil];
+    CALayer *picture = [self.device valueForKey:@"boardPicture"];
+    XCTAssertEqual(picture.opacity, 1);
+    [self.player toggleMute];
+    XCTAssertEqualWithAccuracy(picture.opacity, 0.38F, 0.001);
+    XCTAssertNotNil(self.transport.lastStream.spectrumHandler);
+    [self.player toggleMute];
+    XCTAssertEqual(picture.opacity, 1);
+}
+
 - (void)testOneColorIsAlwaysChosenAndRemembered {
     XCTAssertEqual(self.device.phosphor, LWPhosphorBlue);
     LWKey *amber = [self controlNamed:@"Amber"], *blue = [self controlNamed:NSLocalizedString(@"Blue", @"")];

@@ -229,9 +229,9 @@ LW_SINGLETON(sharedInstance)
     }
 }
 
-- (void)setLoudness:(float)loudness {
-    [super setLoudness:loudness];
-    self.airPlayOutput.loudness = self.loudness;
+- (void)setMuted:(BOOL)muted {
+    [super setMuted:muted];
+    self.airPlayOutput.muted = muted;
 }
 
 // MARK: - Where the audio goes
@@ -389,7 +389,7 @@ LW_SINGLETON(sharedInstance)
  */
 - (void)routeStreamToDestination {
     let output = self.airPlayOutput;
-    output.loudness = self.loudness;
+    output.muted = self.isMuted;
 
     if (output) {
         self.stream.speakerLatency = ^{ return output.latency; };
@@ -445,15 +445,10 @@ LW_SINGLETON(sharedInstance)
 /// The Mac clock and transport controls include the connection phase.
 - (BOOL)timesConnection { return YES; }
 
-/// Drop samples still waiting for the group after the old stream has closed.
-- (LWAudioStream *)streamForURL:(NSURL *)url {
+/// Drops samples still waiting for the group. Whilst muted this also keeps the old sound from coming back afterwards.
+- (void)closeStream {
+    [super closeStream];
     [self.airPlayOutput discardHeldAudio];
-    return [super streamForURL:url];
-}
-
-- (LWEpisodeStream *)streamForEpisode:(LWEpisode *)episode position:(NSTimeInterval)position {
-    [self.airPlayOutput discardHeldAudio];
-    return [super streamForEpisode:episode position:position];
 }
 
 - (void)startEpisode:(LWEpisode *)episode at:(NSTimeInterval)position {

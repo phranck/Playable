@@ -46,8 +46,6 @@ static const double kGuessTolerance = 0.05;
 @property (nonatomic, assign) LWPlayerStatus status;
 /// Cleared before starting a replacement connection.
 @property (nonatomic, strong, nullable) NSError *lastError;
-/// How much `loudness` takes away, so that a session starts at full loudness.
-@property (nonatomic) float attenuation;
 @end
 
 @implementation LWPlaybackSession
@@ -109,7 +107,7 @@ static const double kGuessTolerance = 0.05;
 - (void)openStream:(LWAudioStream *)stream {
     /// A weak identity also distinguishes a retry of the same podcast from its previous attempt.
     self.stream = stream;
-    stream.volume = self.localVolume * self.loudness;
+    [self applyVolume];
     @weakify(self);
     @weakify(stream);
     stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
@@ -301,16 +299,16 @@ static const double kGuessTolerance = 0.05;
 
 - (void)setLocalVolume:(float)localVolume {
     _localVolume = MIN(MAX(localVolume, 0), 1);
-    self.stream.volume = _localVolume * self.loudness;
+    [self applyVolume];
     [self publishPlayback];
 }
 
-- (float)loudness { return 1 - _attenuation; }
-
-- (void)setLoudness:(float)loudness {
-    _attenuation = 1 - MIN(MAX(loudness, 0), 1);
-    self.stream.volume = _localVolume * self.loudness;
+- (void)setMuted:(BOOL)muted {
+    _muted = muted;
+    [self applyVolume];
 }
+
+- (void)applyVolume { self.stream.volume = self.isMuted ? 0 : self.localVolume; }
 
 - (void)setTriesAgain:(BOOL)triesAgain {
     if (_triesAgain == triesAgain) return;

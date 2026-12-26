@@ -137,7 +137,11 @@
 }
 - (NSNumber *)groupVolume { return [_levels.allValues valueForKeyPath:@"@avg.self"]; }
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer {}
-- (NSUInteger)discardHeldAudio { return 0; }
+- (NSUInteger)discardHeldAudio {
+    if (!_discards) _discards = NSMutableArray.new;
+    [_discards addObject:@(self.isMuted)];
+    return 0;
+}
 - (void)close {}
 
 @end

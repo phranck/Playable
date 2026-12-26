@@ -67,6 +67,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy, nullable) NSSet<NSString *> *silentSpeakers;
 /// Whether requests for a volume wait for `-answer:`.
 @property (nonatomic) BOOL holdsVolumes;
+/// For every time the waiting audio was thrown away, whether the group was muted then.
+@property (nonatomic, readonly) NSMutableArray<NSNumber *> *discards;
 /// Carries out the oldest waiting request, or fails it.
 - (void)answer:(nullable NSError *)error;
 @end

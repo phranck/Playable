@@ -65,8 +65,13 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  */
 @property (nonatomic, assign) float volume;
 
-/// Scales the samples and leaves every speaker's volume alone, from 0 to 1. For a fade. Set it from any thread.
-@property (atomic, assign) float loudness;
+/**
+ Whether every speaker is silent, although each keeps its volume. Set it from any thread, also before the group is open.
+
+ Speakers fall silent at once, and so does one that joins. Keep writing whilst muted: the sound goes on unheard and is
+ back a quarter of a second after unmuting.
+ */
+@property (nonatomic, assign, getter=isMuted) BOOL muted;
 
 /// Last known member levels and their mean, on the same amplitude scale as `volume`.
 @property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
@@ -124,7 +129,7 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  few frames and nothing.
 
  The group stays up, so the speakers are not paired again. Audio already sent to a speaker cannot
- be taken back.
+ be taken back, except whilst muted, when it is not heard after unmuting either.
 
  The speakers play again only once half a second of new audio has been written. Whoever writes less
  than that hears nothing of it.

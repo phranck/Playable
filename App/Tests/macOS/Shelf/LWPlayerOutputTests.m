@@ -9,6 +9,25 @@
 
 #import "LWShelfPlayerFixture.h"
 
+/// Stands for a group. Nobody may call anything with it.
+static PAGroup *const LWNoGroup = (PAGroup *)16;
+
+/// Writes down what its group is told instead of telling it.
+@interface LWToldOutput : LWAirPlayOutput
+@property (nonatomic, readonly) NSMutableArray<NSNumber *> *told;
+/// Has to come before `-close`, which would end the group.
+- (void)forgetGroup;
+@end
+
+@implementation LWToldOutput
+- (instancetype)initWithReceivers:(NSArray<LWAirPlayReceiver *> *)receivers senderName:(NSString *)senderName {
+    if ((self = [super initWithReceivers:receivers senderName:senderName])) _told = NSMutableArray.new;
+    return self;
+}
+- (void)tellGroup:(PAGroup *)group muted:(BOOL)muted { [self.told addObject:@(muted)]; }
+- (void)forgetGroup { self.group = NULL; }
+@end
+
 @interface LWPlayerOutputTests : XCTestCase
 @property (nonatomic, strong) LWQuietPlayer *player;
 @property (nonatomic, strong) LWAirPlayReceiver *kitchen;
@@ -78,32 +97,128 @@
     XCTAssertEqualWithAccuracy(self.player.airPlaySpeakerVolumes[@"kitchen"].floatValue, 0.9f, 0.001);
 }
 
-- (void)testLoudnessFadesTheSoundAndMovesNoVolume {
-    let player = LWQuietPlayer.new;
-    player.localVolume = 0.5F;
-    [player setupPlayerWithChannel:LWQuietPodcast(@"a")];
-    player.loudness = 0.5F;
-    XCTAssertEqualWithAccuracy(player.lastStream.volume, 0.25F, 0.001);
-    XCTAssertEqualWithAccuracy(player.localVolume, 0.5F, 0.001);
+// MARK: - Mute
 
-    [player setAirPlayReceivers:@[LWQuietSpeaker(@"s", @"Kitchen")] completionHandler:nil];
-    XCTAssertEqualWithAccuracy(player.output.loudness, 0.5F, 0.001, @"A speaker that joins fades along");
-    player.loudness = 1;
-    XCTAssertEqualWithAccuracy(player.output.loudness, 1, 0.001);
-    XCTAssertEqualWithAccuracy(player.output.volume, 0.5F, 0.001);
+/// Nothing is heard anywhere, and every volume stays.
+- (void)assertMuted:(BOOL)muted {
+    XCTAssertEqual(self.player.isMuted, muted);
+    XCTAssertEqualWithAccuracy(self.player.lastStream.volume, muted ? 0 : 0.5F, 0.001);
+    XCTAssertEqualWithAccuracy(self.player.localVolume, 0.5F, 0.001);
+    if (!self.player.airPlayReceivers.count) return;
+    XCTAssertEqual(self.player.output.isMuted, muted);
+    XCTAssertEqual(self.player.airPlaySpeakerVolumes.count, self.player.airPlayReceivers.count);
+    for (NSNumber *volume in self.player.airPlaySpeakerVolumes.allValues) XCTAssertEqualWithAccuracy(volume.floatValue, 0.5F, 0.001);
 }
 
-- (void)testSpeakersGetQuieterSamples {
-    let format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16 sampleRate:44100 channels:2 interleaved:YES];
-    let buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:2];
-    buffer.frameLength = 2;
-    int16_t *samples = buffer.int16ChannelData[0];
-    samples[0] = 1000; samples[1] = -1000; samples[2] = INT16_MAX; samples[3] = INT16_MIN;
-    [LWAirPlayOutput scaleBuffer:buffer by:0.5F];
-    XCTAssertEqual(samples[0], 500);
-    XCTAssertEqual(samples[1], -500);
-    XCTAssertEqual(samples[2], INT16_MAX / 2);
-    XCTAssertEqual(samples[3], INT16_MIN / 2);
+- (void)playHalfAsLoudOn:(NSArray<LWAirPlayReceiver *> *)speakers {
+    self.player.localVolume = 0.5F;
+    self.player.playsAlongSpeakers = YES;
+    [self.player setupPlayerWithChannel:LWQuietPodcast(@"a")];
+    [self.player.lastStream arrive];
+    [self.player setAirPlayReceivers:speakers completionHandler:nil];
+}
+
+- (void)testMuteSilencesEveryOutputAndMovesNoVolume {
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    [self assertMuted:NO];
+    self.player.muted = YES;
+    [self assertMuted:YES];
+    self.player.muted = NO;
+    [self assertMuted:NO];
+}
+
+- (void)testAMutedStreamStillFeedsTheSpeakersAndTheAnalyzer {
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    __block NSUInteger levels = 0;
+    id token = [self.player addSpectrumWatcher:^(NSArray<NSNumber *> *bands) { levels++; }];
+    self.player.muted = YES;
+    XCTAssertNotNil(self.player.lastStream.audioHandler, @"Without audio the speakers would stay silent for two seconds more");
+    self.player.lastStream.spectrumHandler(@[@1]);
+    XCTAssertEqual(levels, 1U);
+    [self.player removeSpectrumWatcher:token];
+}
+
+- (void)testNoSpeakerStaysSilentAfterJoiningOrLeaving {
+    let bath = LWQuietSpeaker(@"bath", @"Bad");
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    self.player.muted = YES;
+    [self.player setAirPlayReceivers:@[self.kitchen, bath] completionHandler:nil];
+    [self assertMuted:YES];
+    [self.player setAirPlayReceivers:@[bath] completionHandler:nil];
+    [self assertMuted:YES];
+    self.player.muted = NO;
+    [self assertMuted:NO];
+}
+
+- (void)testANewGroupIsMutedAlongAndHeardAgain {
+    [self playHalfAsLoudOn:@[]];
+    self.player.muted = YES;
+    [self.player setAirPlayReceivers:@[self.kitchen] completionHandler:nil];
+    let first = self.player.output;
+    [self assertMuted:YES];
+    [self.player setAirPlayReceivers:@[] completionHandler:nil];
+    [self assertMuted:YES];
+    [self.player setAirPlayReceivers:@[self.kitchen] completionHandler:nil];
+    XCTAssertNotEqual(self.player.output, first);
+    [self assertMuted:YES];
+    self.player.muted = NO;
+    [self assertMuted:NO];
+}
+
+- (void)testThisMacStaysMutedWhenTheGroupBreaksAway {
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    self.player.muted = YES;
+    self.player.output.endedHandler();
+    XCTAssertEqual(self.player.airPlayReceivers.count, 0U);
+    [self assertMuted:YES];
+    self.player.muted = NO;
+    [self assertMuted:NO];
+}
+
+/// The speakers hold about two seconds of the old sound, which would come back when they are heard again.
+- (void)testTheOldSoundIsGoneBeforeTheSpeakersAreHeardAgain {
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    let discards = ^NSUInteger { return self.player.output.discards.count; };
+    self.player.muted = YES;
+    NSUInteger before = discards();
+    [self.player pause];
+    XCTAssertGreaterThan(discards(), before, @"pausing");
+    [self.player resume];
+    before = discards();
+    [self.player setupPlayerWithChannel:LWQuietPodcast(@"b")];
+    XCTAssertGreaterThan(discards(), before, @"another podcast");
+    before = discards();
+    [self.player startEpisode:LWQuietEpisode(1) at:0];
+    XCTAssertGreaterThan(discards(), before, @"an episode");
+    before = discards();
+    [self.player jumpTo:100];
+    XCTAssertGreaterThan(discards(), before, @"a jump");
+    before = discards();
+    [self.player stop];
+    XCTAssertGreaterThan(discards(), before, @"stopping");
+    XCTAssertFalse([self.player.output.discards containsObject:@NO]);
+}
+
+- (void)testAMuteEndsWithTheApp {
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    self.player.muted = YES;
+    self.player = LWQuietPlayer.new;
+    [self playHalfAsLoudOn:@[self.kitchen]];
+    [self assertMuted:NO];
+}
+
+- (void)testEveryGroupIsToldBeforeItGetsSound {
+    let output = [[LWToldOutput alloc] initWithReceivers:@[self.kitchen] senderName:@"Tests"];
+    output.muted = YES;
+    XCTAssertEqualObjects(output.told, @[], @"There is no group yet");
+    XCTAssertTrue([output adoptGroup:LWNoGroup]);
+    XCTAssertEqualObjects(output.told, @[@YES]);
+    output.muted = NO;
+    XCTAssertEqualObjects(output.told, (@[@YES, @NO]));
+    [output forgetGroup];
+
+    [output close];
+    XCTAssertFalse([output adoptGroup:LWNoGroup], @"It came too late");
 }
 
 @end
