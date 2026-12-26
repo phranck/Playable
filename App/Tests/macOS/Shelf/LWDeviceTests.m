@@ -230,6 +230,30 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual(self.transport.lastEpisodeStream.calls.lastObject.doubleValue, 200, @"The last one stays the last");
 }
 
+/// The two lines in sight share the whole display, so a click beside the letters never reaches a chapter out of sight.
+- (void)testAClickInTheListOnlyReachesTheLinesInSight {
+    self.player.staged = LWQuietChapters(@[@0, @100, @200, @300, @400]);
+    [self playEpisode:1];
+    [self.chapters accessibilityPerformPress];
+    LWRegion *list = (LWRegion *)[self controlNamed:LWShelfPlayerWords.chaptersPage];
+    CGRect board = list.area;
+    for (NSNumber *edge in @[@1, @(board.size.height - 1)]) {
+        // The list follows what is heard, so 200 is the second line before each click.
+        [self.player jumpTo:200];
+        BOOL top = edge.doubleValue == 1;
+        list.released(CGPointMake(20, edge.doubleValue));
+        XCTAssertEqualObjects(self.transport.lastEpisodeStream.calls.lastObject, top ? @"100" : @"200");
+    }
+    for (LWControl *line in list.accessibilityChildren) {
+        XCTAssertGreaterThanOrEqual(line.area.size.height, 24);
+        XCTAssertTrue(CGRectContainsRect(board, line.area));
+    }
+    LWControl *first = list.accessibilityChildren.firstObject, *last = list.accessibilityChildren.lastObject;
+    XCTAssertEqual(CGRectGetMinY(first.area), CGRectGetMinY(board));
+    XCTAssertEqual(CGRectGetMaxY(first.area), CGRectGetMinY(last.area));
+    XCTAssertEqual(CGRectGetMaxY(last.area), CGRectGetMaxY(board));
+}
+
 // MARK: - Modes
 
 - (void)testEachModeHasItsKeys {

@@ -956,14 +956,17 @@ static const CGFloat LWLiveRise = LWScaled(19);
     [self placeLines];
 }
 
-/// A chapter out of sight has the nearest line, so that VoiceOver never points beside the display.
+/// The lines in sight share the whole display, the first and the last one reach to its edges. A chapter out of sight has the
+/// nearest line, so that VoiceOver never points beside the display.
 - (void)placeLines {
     NSInteger first = self.firstLine, rows = self.lineRows, pitch = self.linePitch;
     CGRect board = _analyzer.area;
     [_lines enumerateObjectsUsingBlock:^(LWRegion *line, NSUInteger index, BOOL *stop) {
         (void)stop;
         NSInteger row = MIN(MAX((NSInteger)index - first, 0), rows - 1);
-        line.area = CGRectMake(board.origin.x + LWDotPad, board.origin.y + LWDotPad + 2 * (LWInset - 1 + row * pitch), board.size.width - 2 * LWDotPad, 2 * pitch);
+        CGFloat top = row == 0 ? 0 : LWDotPad + 2 * (LWInset - 1 + row * pitch);
+        CGFloat bottom = row == rows - 1 ? board.size.height : LWDotPad + 2 * (LWInset - 1 + (row + 1) * pitch);
+        line.area = CGRectMake(board.origin.x, board.origin.y + top, board.size.width, bottom - top);
     }];
 }
 
@@ -1176,8 +1179,9 @@ static const CGFloat LWLiveRise = LWScaled(19);
         return;
     }
     if (point.x < 0) { [self playLine:_chosenLine]; return; }
-    NSInteger index = self.firstLine + (NSInteger)floor(((point.y - LWDotPad) / 2 - LWInset + 1) / self.linePitch);
-    [self playLine:index];
+    NSInteger row = (NSInteger)floor(((point.y - LWDotPad) / 2 - LWInset + 1) / self.linePitch);
+    // Beside the lines the nearest one in sight is meant, as in `placeLines`.
+    [self playLine:self.firstLine + MIN(MAX(row, 0), self.lineRows - 1)];
 }
 
 /// Goes to the start of a chapter. Nothing happens for one that is not there.
