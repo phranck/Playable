@@ -88,8 +88,8 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     [_drawer addSublayer:_opening];
     _pager = LWLayer(CGRectZero);
     [_drawer addSublayer:_pager];
-    _pagerFrame = LWDisplayFrame(LWGlassCorner);
-    _pagerShade = LWDisplayShade(LWGlassCorner);
+    _pagerFrame = LWDisplayFrame(LWDisplayCorner);
+    _pagerShade = LWDisplayShade(LWDisplayCorner);
     _pagerField = [LWDotField fieldWithColumns:LWPagerColumns rows:LWPagerRows];
     _pagerField.phosphor = look.phosphor;
     _pagerPicture = [LWDotField pictureLayerAtColumn:0 row:0 columns:LWPagerColumns rows:LWPagerRows];

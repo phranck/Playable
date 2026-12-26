@@ -15,8 +15,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The corners of every display, the cover's included.
-static const CGFloat LWDisplayCorner = LWScaled(10);
+/// The corners of the glass of every display, the cover included. With the wall around it the outer corners measure 7.
+static const CGFloat LWDisplayCorner = 6;
 
 /// The distance from one dot to the next, and the size of a dot, in points.
 static const CGFloat LWDotPitch = 2, LWDotSize = 1.5;

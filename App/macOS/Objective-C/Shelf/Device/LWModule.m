@@ -36,7 +36,7 @@ enum { LWGlassRows = 20, LWGlassColumns = 108, LWGlassHigh = 28, LWGlassWide = 1
     CGSize dots = [LWDotField sizeWithColumns:columns rows:rows];
     // Without a key the glass fills the module, up to its recess.
     CGRect glass = keyName ? (CGRect){{LWRecessWall, LWRecessWall}, [LWDotField displaySizeWithColumns:columns rows:rows]} : CGRectInset(_layer.bounds, LWRecessWall, LWRecessWall);
-    CALayer *frame = LWDisplayFrame(LWGlassCorner), *shade = LWDisplayShade(LWGlassCorner);
+    CALayer *frame = LWDisplayFrame(LWDisplayCorner), *shade = LWDisplayShade(LWDisplayCorner);
     _field = [LWDotField fieldWithColumns:columns rows:rows];
     _field.phosphor = look.phosphor;
     LWWithoutAnimation(^{
@@ -77,7 +77,7 @@ enum { LWGlassRows = 20, LWGlassColumns = 108, LWGlassHigh = 28, LWGlassWide = 1
     if (fader) {
         CGRect area = CGRectMake(LWRecessWall, faderTop, glass.size.width, LWFaderHeight);
         // The slot is as long as the straight part of the recess above. The recess lies its wall outside of the glass, and its corners are larger by that wall.
-        const CGFloat inset = (LWGlassCorner + LWRecessWall) - LWRecessWall;
+        const CGFloat inset = LWDisplayCorner;
         CALayer *slot = LWLayer(area);
         LWDrawLayer(slot, ^(CGContextRef context) { LWDrawFaderSlot(context, (CGRect){CGPointZero, area.size}, inset, look.ink); });
         _fader = [LWFader faderAt:area inset:inset name:name];
