@@ -459,21 +459,6 @@
 /* Shelf: takes the sound back from all speakers */
 "Only This Mac" = "Nur dieser Mac";
 
-/* Shelf: part of the sound page */
-"Stop by Itself" = "Von selbst aufhören";
-
-/* Shelf: when the sound stops by itself */
-"Never" = "Nie";
-
-/* Shelf: when the sound stops by itself */
-"In 15 min" = "In 15 Min.";
-
-/* Shelf: when the sound stops by itself */
-"In 30 min" = "In 30 Min.";
-
-/* Shelf: when the sound stops by itself */
-"In an Hour" = "In einer Stunde";
-
 /* Shelf: button beside a speaker on the sound page */
 "Off" = "Aus";
 

@@ -110,7 +110,7 @@ static uint32_t ValueOf(NSColor *color) {
 
     _small = [[LWSmallPlayer alloc] initWithPlayer:player];
     _large = [[LWLargePlayer alloc] initWithPlayer:player];
-    _soundPage = [[LWShelfSoundPage alloc] initWithPlayer:player sound:sound];
+    _soundPage = [[LWShelfSoundPage alloc] initWithSound:sound];
     _chaptersPage = [[LWShelfChaptersPage alloc] initWithPlayer:player];
     _page = _soundPage;
     @weakify(self);

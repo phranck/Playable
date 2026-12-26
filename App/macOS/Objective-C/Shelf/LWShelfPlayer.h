@@ -12,8 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Keeps the state of the shelf's player in step with the transport.
 
- It opens a lost connection again, gives up after two minutes and lets the sound stop by itself. Nothing here depends
- on a window, so all of it goes on whilst the window is closed. Main thread only.
+ It opens a lost connection again and gives up after two minutes. Nothing here depends on a window, so all of it goes
+ on whilst the window is closed. Main thread only.
  */
 @interface LWShelfPlayer : NSObject
 
@@ -76,13 +76,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// Goes one step back or ahead in the episode. Does nothing for a broadcast.
 - (void)skipBack;
 - (void)skipAhead;
-
-/**
- Chooses when the sound stops by itself.
-
- @param delay The seconds from now on, or `0` for never.
- */
-- (void)stopAfter:(NSTimeInterval)delay;
 
 /// Changes between the small and the large form.
 - (void)toggleLarge;

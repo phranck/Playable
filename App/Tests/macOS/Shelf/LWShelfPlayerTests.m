@@ -234,63 +234,6 @@
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
 }
 
-// MARK: - Stopping by itself
-
-- (void)testItFadesAndPauses {
-    [self listenTo:@"a"];
-    [self.transport.lastStream arrive];
-    self.transport.localVolume = 0.6F;
-    [self.player stopAfter:60];
-    [self pass:30];
-    XCTAssertEqual(self.transport.loudness, 1);
-    [self pass:20];
-    XCTAssertLessThan(self.transport.loudness, 1);
-    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.6F, 0.001);
-
-    [self pass:10];
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
-    XCTAssertEqual(self.player.state.stopDelay, 0);
-    XCTAssertEqual(self.transport.loudness, 1, @"The next podcast is as loud as before");
-}
-
-/// Lets the time run out and expects one quiet end.
-- (void)expectTheTimerToStopOnce:(NSString *)state {
-    [self.player stopAfter:900];
-    let sound = self.player.state.sound;
-    let before = self.changes;
-    for (NSUInteger i = 0; i < 4; i++) [self pass:300];
-    XCTAssertEqual(self.player.state.stopDelay, 0, @"%@", state);
-    XCTAssertEqual(self.player.state.sound, sound, @"%@", state);
-    XCTAssertEqual(self.transport.loudness, 1, @"%@", state);
-    XCTAssertLessThan(self.changes - before, 10, @"%@", state);
-}
-
-- (void)testTheTimerRunsOutQuietlyWithoutSound {
-    let podcast = [self listenTo:@"a"];
-    [self.transport.lastStream arrive];
-    [self.player toggleSound];
-    [self expectTheTimerToStopOnce:@"paused"];
-
-    [self.player toggleSound];
-    for (NSUInteger second = 0; second < 125; second++) [self pass:1];
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundMissing);
-    [self expectTheTimerToStopOnce:@"missing"];
-
-    [self end:podcast];
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundEnded);
-    [self expectTheTimerToStopOnce:@"ended"];
-}
-
-- (void)testTheTimerEndsTheAttempts {
-    [self listenTo:@"a"];
-    [self.transport.lastStream arrive];
-    [self.player stopAfter:60];
-    [self.transport.lastStream breakOff];
-    [self pass:60];
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
-    XCTAssertEqual(self.transport.status, LWPlayerStatusPaused);
-}
-
 // MARK: - Media keys between two attempts
 
 - (void)testMediaKeysOfferAndDoWhatTheButtonDoes {
@@ -441,19 +384,6 @@
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundConnecting);
     [self.transport.lastEpisodeStream arrive];
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
-}
-
-- (void)testTheChosenTimePausesAnEpisode {
-    let episode = [self hear:1];
-    [self.transport.lastEpisodeStream arrive];
-    self.transport.lastEpisodeStream.place = 200;
-    [self.player stopAfter:900];
-    [self pass:890];
-    XCTAssertLessThan(self.transport.loudness, 1);
-    [self pass:10];
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
-    XCTAssertEqual(episode.position, 200);
-    XCTAssertEqual(self.transport.loudness, 1);
 }
 
 - (void)testThePageWithTheChaptersNeedsSomeAndClosesWithTheirEpisode {

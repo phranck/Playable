@@ -76,9 +76,6 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// The time of the next change that happens by itself, or `INFINITY`.
 @property (nonatomic, readonly) NSTimeInterval nextMoment;
 
-/// The seconds chosen in `-stopAfter:from:`, or `0`.
-@property (nonatomic, readonly) NSTimeInterval stopDelay;
-
 // MARK: - The form
 
 /// Changes between the small and the large form. A hidden player stays hidden.
@@ -134,7 +131,7 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 - (void)soundWasLostAt:(NSTimeInterval)now;
 
 /**
- Notes a pause, which also ends all attempts and takes back `-stopAfter:from:`.
+ Notes a pause, which also ends all attempts.
 
  @param now The time in seconds.
  */
@@ -174,32 +171,6 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
  @return `YES` from 400 milliseconds on.
  */
 - (BOOL)showsLoadingAt:(NSTimeInterval)now;
-
-// MARK: - Stopping by itself
-
-/**
- Chooses when the sound stops by itself. A pause, the end of the broadcast and giving up take it back.
-
- @param delay The seconds from now on, or `0` for never.
- @param now   The time in seconds.
- */
-- (void)stopAfter:(NSTimeInterval)delay from:(NSTimeInterval)now;
-
-/**
- How loud the sound is compared with the chosen volume. It falls during the last 20 seconds.
-
- @param now The time in seconds.
- @return From 0 to 1.
- */
-- (float)loudnessAt:(NSTimeInterval)now;
-
-/**
- Tells whether the chosen time is over and a pause is due.
-
- @param now The time in seconds.
- @return `YES` from that moment until `-pauseAt:`.
- */
-- (BOOL)shouldStopAt:(NSTimeInterval)now;
 
 @end
 

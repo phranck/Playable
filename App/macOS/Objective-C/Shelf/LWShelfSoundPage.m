@@ -4,12 +4,10 @@
 //
 
 #import "LWShelfSoundPage.h"
-#import "LWChoiceControl.h"
 #import "LWConstants.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
 #import "LWShelfDevice.h"
-#import "LWShelfPlayer.h"
 #import "LWShelfPlayerWords.h"
 #import "LWShelfSound.h"
 #import "Macros.h"
@@ -101,17 +99,12 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
 @end
 
 @implementation LWShelfSoundPage {
-    LWShelfPlayer *_player;
     LWShelfSound *_sound;
-    NSTextField *_outputsTitle, *_endTitle, *_note;
+    NSTextField *_outputsTitle, *_note;
     LWLevelControl *_level;
     NSArray<LWShelfOutputRow *> *_rows;
     LWPillButton *_onlyHere, *_settings;
-    LWChoiceControl *_end;
 }
-
-/// The choices for the end in seconds, in the order of their words.
-+ (NSArray<NSNumber *> *)delays { return @[@0, @900, @1800, @3600]; }
 
 /// The title of a part, which VoiceOver finds as a heading.
 + (NSTextField *)partWithTitle:(NSString *)title {
@@ -120,10 +113,9 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     return label;
 }
 
-- (instancetype)initWithPlayer:(LWShelfPlayer *)player sound:(LWShelfSound *)sound {
+- (instancetype)initWithSound:(LWShelfSound *)sound {
     if (!(self = [super initWithTitle:LWShelfPlayerWords.soundPage])) return nil;
 
-    _player = player;
     _sound = sound;
     _rows = @[];
     @weakify(self);
@@ -139,13 +131,6 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     _settings = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Open System Settings", @"") height:LWPillHeight];
     _settings.action = ^{ [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:LWLocalNetworkSettingsAddress]]; };
 
-    let end = NSLocalizedString(@"Stop by Itself", @"Sound page");
-    _endTitle = [self.class partWithTitle:end];
-    _end = [[LWChoiceControl alloc] initWithName:end options:@[
-        NSLocalizedString(@"Never", @"Sound page, when the sound stops by itself"), NSLocalizedString(@"In 15 min", @"Sound page, when the sound stops by itself"),
-        NSLocalizedString(@"In 30 min", @"Sound page, when the sound stops by itself"), NSLocalizedString(@"In an Hour", @"Sound page, when the sound stops by itself")
-    ]];
-    _end.choose = ^(NSInteger index) { @strongify(self); [self->_player stopAfter:self.class.delays[(NSUInteger)index].doubleValue]; };
     [self gather];
     return self;
 }
@@ -154,7 +139,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
 - (void)gather {
     let views = [NSMutableArray<NSView *> arrayWithArray:@[_level, _outputsTitle, _onlyHere]];
     for (LWShelfOutputRow *row in _rows) [views addObjectsFromArray:row.views];
-    [views addObjectsFromArray:@[_note, _settings, _endTitle, _end]];
+    [views addObjectsFromArray:@[_note, _settings]];
     [self takeViews:views];
 }
 
@@ -196,8 +181,6 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
     _note.stringValue = _sound.note ?: @"";
     _note.hidden = !_sound.note;
     _settings.hidden = !_sound.settingsHelp;
-    let choice = [self.class.delays indexOfObject:@(_player.state.stopDelay)];
-    _end.chosenIndex = choice == NSNotFound ? NSNotFound : (NSInteger)choice;
     [self gather];
 }
 
@@ -252,10 +235,7 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5,
         [_settings setFrameOrigin:NSMakePoint(LWPlayerPageMargin, y + kNoteGap)];
         y = NSMaxY(_settings.frame);
     }
-    [_endTitle setFrameOrigin:NSMakePoint(LWPlayerPageMargin - 2, y + kPartTop)];
-    y = NSMaxY(_endTitle.frame) + kPartBottom;
-    _end.frame = NSMakeRect(LWPlayerPageMargin, y, width, [_end heightForWidth:width]);
-    return NSMaxY(_end.frame);
+    return y;
 }
 
 @end

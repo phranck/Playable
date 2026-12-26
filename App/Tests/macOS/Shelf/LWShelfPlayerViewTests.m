@@ -692,7 +692,11 @@ static uint32_t LWValueOf(NSColor *color) {
     let page = self.view.soundPage;
     XCTAssertTrue(page.goesOnBelow);
     XCTAssertFalse(page.goesOnAbove);
-    [page.contents.lastObject scrollRectToVisible:NSInsetRect(page.contents.lastObject.bounds, 0, -34)];
+    NSView *last = nil;
+    for (NSView *part in page.contents) {
+        if (!part.isHidden && NSHeight(part.frame) > 0 && (!last || NSMaxY([part convertRect:part.bounds toView:nil]) < NSMaxY([last convertRect:last.bounds toView:nil]))) last = part;
+    }
+    [last scrollRectToVisible:NSInsetRect(last.bounds, 0, -34)];
     [self settle];
     XCTAssertFalse(page.goesOnBelow);
     XCTAssertTrue(page.goesOnAbove);

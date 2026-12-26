@@ -16,7 +16,6 @@ static const NSUInteger kLastDelay = sizeof(kDelays) / sizeof(*kDelays) - 1;
 static const NSTimeInterval kPatience = 15;
 static const NSTimeInterval kGivingUp = 120;
 static const NSTimeInterval kLoadingDelay = 0.4;
-static const NSTimeInterval kFading = 20;
 
 @interface LWShelfPlayerState ()
 @property (nonatomic, copy, nullable) NSString *podcastID;
@@ -24,7 +23,6 @@ static const NSTimeInterval kFading = 20;
 @property (nonatomic) LWShelfPlayerForm form;
 @property (nonatomic) LWShelfPlayerPage page;
 @property (nonatomic) LWShelfPlayerSound sound;
-@property (nonatomic) NSTimeInterval stopDelay;
 @property (nonatomic) BOOL onAir;
 /// The seconds heard before `playingSince`.
 @property (nonatomic) NSTimeInterval heard;
@@ -36,18 +34,9 @@ static const NSTimeInterval kFading = 20;
 @property (nonatomic) NSUInteger failures;
 /// Whether the time for showing the first connection has passed.
 @property (nonatomic) BOOL loadingNoted;
-@property (nonatomic) NSTimeInterval stopsAt;
 @end
 
 @implementation LWShelfPlayerState
-
-- (instancetype)init {
-    if (!(self = [super init])) return nil;
-
-    _stopsAt = INFINITY;
-
-    return self;
-}
 
 - (CGFloat)width {
     return kWidths[self.form];
@@ -117,16 +106,13 @@ static const NSTimeInterval kFading = 20;
     }
     else if (!self.isWaiting) return;
 
-    if (!self.onAir) return [self giveUp:LWShelfPlayerSoundEnded];
+    if (!self.onAir) {
+        self.sound = LWShelfPlayerSoundEnded;
+        return;
+    }
     self.sound = LWShelfPlayerSoundReconnecting;
     self.nextAttempt = now + kDelays[MIN(self.failures, kLastDelay)];
     self.failures++;
-}
-
-/// No sound comes by itself any more, so there is nothing left to stop either.
-- (void)giveUp:(LWShelfPlayerSound)sound {
-    self.sound = sound;
-    [self stopAfter:0 from:0];
 }
 
 - (void)pauseAt:(NSTimeInterval)now {
@@ -134,7 +120,6 @@ static const NSTimeInterval kFading = 20;
 
     self.heard = [self heardTimeAt:now];
     self.sound = self.onAir ? LWShelfPlayerSoundPaused : LWShelfPlayerSoundEnded;
-    [self stopAfter:0 from:now];
 }
 
 - (void)stop {
@@ -143,13 +128,12 @@ static const NSTimeInterval kFading = 20;
     self.sound = LWShelfPlayerSoundNone;
     self.form = LWShelfPlayerFormHidden;
     self.heard = 0;
-    [self stopAfter:0 from:0];
 }
 
 - (void)setOnAir:(BOOL)onAir {
     _onAir = onAir;
     if (onAir && self.sound == LWShelfPlayerSoundEnded) self.sound = LWShelfPlayerSoundPaused;
-    else if (!onAir && self.podcastID && self.sound != LWShelfPlayerSoundPlaying) [self giveUp:LWShelfPlayerSoundEnded];
+    else if (!onAir && self.podcastID && self.sound != LWShelfPlayerSoundPlaying) self.sound = LWShelfPlayerSoundEnded;
 }
 
 - (BOOL)advanceTo:(NSTimeInterval)now {
@@ -157,7 +141,7 @@ static const NSTimeInterval kFading = 20;
 
     if (now >= self.waitingSince + kLoadingDelay) self.loadingNoted = YES;
     if (now >= self.waitingSince + kGivingUp) {
-        [self giveUp:LWShelfPlayerSoundMissing];
+        self.sound = LWShelfPlayerSoundMissing;
         return NO;
     }
     if (now < self.nextAttempt) return NO;
@@ -175,7 +159,7 @@ static const NSTimeInterval kFading = 20;
             moment = MIN(moment, self.waitingSince + kLoadingDelay);
         }
     }
-    return MIN(moment, self.stopsAt - kFading);
+    return moment;
 }
 
 - (NSTimeInterval)heardTimeAt:(NSTimeInterval)now {
@@ -184,21 +168,6 @@ static const NSTimeInterval kFading = 20;
 
 - (BOOL)showsLoadingAt:(NSTimeInterval)now {
     return self.sound == LWShelfPlayerSoundConnecting && now >= self.waitingSince + kLoadingDelay;
-}
-
-// MARK: - Stopping by itself
-
-- (void)stopAfter:(NSTimeInterval)delay from:(NSTimeInterval)now {
-    self.stopDelay = delay;
-    self.stopsAt = delay > 0 ? now + delay : INFINITY;
-}
-
-- (float)loudnessAt:(NSTimeInterval)now {
-    return (float)MAX(0, MIN(1, (self.stopsAt - now) / kFading));
-}
-
-- (BOOL)shouldStopAt:(NSTimeInterval)now {
-    return now >= self.stopsAt;
 }
 
 @end

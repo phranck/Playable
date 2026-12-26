@@ -5,12 +5,12 @@
 
 #import "LWPlayerPage.h"
 
-@class LWShelfPlayer, LWShelfSound;
+@class LWShelfSound;
 
 NS_ASSUME_NONNULL_BEGIN
 
 /**
- The page of the player on which the listener chooses where the sound goes, how loud it is and when it ends by itself.
+ The page of the player on which the listener chooses where the sound goes and how loud it is.
 
  A bar somebody drags stays the same view through every `-refresh`.
  */
@@ -19,11 +19,10 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  A page without a size.
 
- @param player Knows when the sound stops by itself.
- @param sound  The outputs and their volumes. The page takes over nothing from it, `-refresh` shows it.
+ @param sound The outputs and their volumes. The page takes over nothing from it, `-refresh` shows it.
  @return The page.
  */
-- (instancetype)initWithPlayer:(LWShelfPlayer *)player sound:(LWShelfSound *)sound NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithSound:(LWShelfSound *)sound NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithTitle:(NSString *)title NS_UNAVAILABLE;
 
 @end

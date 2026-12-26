@@ -386,14 +386,12 @@
     [self show];
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
     [self.transport.lastStream arrive];
-    [self.player stopAfter:600];
     [self.interface openSettings:nil];
     [self wait:0.3];
     [(LWSettingsView *)self.shelf.openContent openSectionAtIndex:3];
     [self wait:0.3];
     let streams = self.transport.streams.count;
     let window = self.interface.window;
-    let delay = self.player.state.stopDelay;
     let english = [self everyText];
     XCTAssertTrue([english containsString:@"Language"]);
 
@@ -406,8 +404,6 @@
     XCTAssertEqual(self.interface.window, window);
     XCTAssertEqual(self.transport.streams.count, streams);
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
-    XCTAssertEqual(delay, 600);
-    XCTAssertEqual(self.player.state.stopDelay, delay);
     XCTAssertEqual(self.interface.playerView.superview, self.shelf);
 
     // Whatever has two versions stands there in the new one.

@@ -15,8 +15,8 @@
 #import "LWPodcastLibrary.h"
 #import "Macros.h"
 
-/// The time between two steps of a fade, in which something is due all the time.
-static const NSTimeInterval kFadeStep = 0.25;
+/// The shortest wait for what is due, so that a moment already past does not come around at once.
+static const NSTimeInterval kShortestWait = 0.25;
 
 @interface LWShelfPlayer ()
 @property (nonatomic, copy, readwrite) NSArray<LWEpisodeChapter *> *chapters;
@@ -130,14 +130,6 @@ static const NSTimeInterval kFadeStep = 0.25;
 - (void)carryOut {
     let now = _clock();
     if ([_state advanceTo:now]) [self connectAgain];
-    if ([_state shouldStopAt:now]) {
-        // Taken back first, because the pause reports back here. Where nothing sounds, that is all.
-        [_state stopAfter:0 from:now];
-        if (self.offersPause) {
-            [_player pause];
-            return;
-        }
-    }
 
     let hasGivenUp = _state.sound == LWShelfPlayerSoundMissing || _state.sound == LWShelfPlayerSoundEnded;
     if (hasGivenUp && (_player.currentChannel || _player.currentEpisode) && _player.status != LWPlayerStatusPaused) {
@@ -147,7 +139,6 @@ static const NSTimeInterval kFadeStep = 0.25;
     }
 
     _player.triesAgain = _state.sound == LWShelfPlayerSoundReconnecting;
-    _player.loudness = [_state loudnessAt:now];
     [self setTimerFrom:now];
     if (self.didChange) self.didChange();
 }
@@ -159,7 +150,7 @@ static const NSTimeInterval kFadeStep = 0.25;
     if (moment == INFINITY) return;
 
     @weakify(self);
-    _timer = [NSTimer timerWithTimeInterval:MAX(moment - now, kFadeStep) repeats:NO block:^(NSTimer *timer) {
+    _timer = [NSTimer timerWithTimeInterval:MAX(moment - now, kShortestWait) repeats:NO block:^(NSTimer *timer) {
         @strongify(self);
         [self carryOut];
     }];
@@ -243,11 +234,6 @@ static const NSTimeInterval kFadeStep = 0.25;
 - (void)skipBack { [self jumpTo:self.heardTime - LWSkipBackTime]; }
 
 - (void)skipAhead { [self jumpTo:self.heardTime + LWSkipAheadTime]; }
-
-- (void)stopAfter:(NSTimeInterval)delay {
-    [_state stopAfter:delay from:_clock()];
-    [self carryOut];
-}
 
 - (void)toggleLarge {
     [_state toggleLarge];
