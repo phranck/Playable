@@ -12,7 +12,7 @@
 #import "Macros.h"
 
 static const CGFloat kFilterTop = 88, kGridTop = 126;
-static const NSUInteger kColumns = 7;
+/// The smallest gap between two covers. Seven of them fill the page where the window is wide enough.
 static const CGFloat kColumnGap = 9;
 /// Room for the marks that reach over the first covers.
 static const CGFloat kTopInset = 8;
@@ -38,8 +38,8 @@ static const CGFloat kTopInset = 8;
     [self addSubview:_choice];
 
     @weakify(self);
-    _grid = [[LWPodcastGrid alloc] initWithColumns:kColumns cellSize:NSMakeSize(LWPodcastTileWidth, LWPodcastTileHeight) gap:kColumnGap
-                                            insets:NSEdgeInsetsMake(kTopInset, LWSpineSheetMargin, LWSpineSheetMargin - 10, LWSpineSheetMargin) cell:^LWPodcastCell *{
+    _grid = [[LWPodcastGrid alloc] initWithLeastCellSize:NSMakeSize(LWPodcastTileWidth, LWPodcastTileHeight) gap:kColumnGap
+                                                  insets:NSEdgeInsetsMake(kTopInset, LWSpineSheetMargin, LWSpineSheetMargin - 10, LWSpineSheetMargin) cell:^LWPodcastCell *{
         @strongify(self);
         let tile = [[LWPodcastTile alloc] initWithSource:self.source];
         tile.open = ^(NSString *identifier) { @strongify(self); [self openBook:identifier]; };

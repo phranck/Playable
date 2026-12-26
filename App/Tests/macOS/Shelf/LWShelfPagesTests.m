@@ -20,6 +20,7 @@
 #import "LWPodcastRow.h"
 #import "LWPodcastTile.h"
 #import "LWSearchSheet.h"
+#import "LWShelfLayout.h"
 #import "LWShelfLists.h"
 #import "LWShelfNotice.h"
 #import "LWShelfPictures.h"
@@ -481,7 +482,7 @@
     [self openWithSubscriptions:20 others:10 page:LWShelfPageAllPodcasts];
     NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
     XCTAssertEqual(tiles.count, 20);
-    XCTAssertEqual(NSMinX(tiles[1].frame) - NSMinX(tiles[0].frame), 101);
+    XCTAssertEqualWithAccuracy(NSMinX(tiles[1].frame) - NSMinX(tiles[0].frame), 101, 0.5);
     XCTAssertEqual(NSMinY(tiles[7].frame) - NSMinY(tiles[0].frame), 136);
     XCTAssertEqual(NSMinY(tiles[6].frame), NSMinY(tiles[0].frame));
     XCTAssertEqualObjects(tiles.firstObject.podcast.name, @"Apfelfunk");
@@ -604,6 +605,33 @@
     XCTAssertEqual(owner.subscribe.layer.opacity, 1);
     [self.stage.window makeFirstResponder:nil];
     XCTAssertEqual(owner.subscribe.layer.opacity, 0);
+}
+
+/// The player takes room from the page in a small window, and no cover may be cut off at its edge.
+- (void)testTheWallWrapsBesideThePlayer {
+    [self openWithSubscriptions:7 others:0 page:LWShelfPageAllPodcasts];
+    let player = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSUInteger narrow = 0;
+    for (NSNumber *width in @[@1080, @1280, @1480]) for (NSNumber *beside in @[@0, @(LWShelfPlayerWidth), @520]) {
+        [self.stage.window setContentSize:NSMakeSize(width.doubleValue, 900)];
+        [self.stage.shelf setPlayer:beside.doubleValue ? player : nil width:beside.doubleValue];
+        [self.stage wait:0.2];
+        let room = NSWidth(self.stage.sheet.bounds) - 2 * LWSpineSheetMargin;
+        NSArray<LWPodcastTile *> *tiles = [self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet];
+        // In a single column the last ones are out of sight and have no tile.
+        XCTAssertGreaterThan(tiles.count, 4);
+        CGFloat right = 0;
+        for (LWPodcastTile *tile in tiles) {
+            right = MAX(right, NSMaxX([tile convertRect:tile.bounds toView:self.stage.sheet]) - LWSpineSheetMargin);
+            XCTAssertEqual(NSWidth(tile.cover.frame), NSWidth(tile.bounds), @"The cover fills its cell");
+            XCTAssertTrue(NSContainsRect(tile.cover.frame, tile.subscribe.frame) && NSContainsRect(tile.cover.frame, tile.play.frame));
+        }
+        XCTAssertEqualWithAccuracy(right, room, 0.5, @"The covers fill %@ beside %@", width, beside);
+        if (room >= 7 * LWPodcastTileWidth) continue;
+        narrow++;
+        XCTAssertGreaterThan(NSMinY(tiles.lastObject.frame), NSMinY(tiles.firstObject.frame), @"%@ beside %@", width, beside);
+    }
+    XCTAssertGreaterThan(narrow, 1);
 }
 
 - (void)testAFilterFadesCoversWithoutMovingThem {

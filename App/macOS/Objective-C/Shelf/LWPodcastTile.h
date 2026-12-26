@@ -7,7 +7,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The width of a tile and the height of its cover, and the height of both cover and name with the gap below.
+/// The smallest width of a tile and height of its cover, and the height of both cover and name with the gap below. A wider one is as much higher.
 FOUNDATION_EXPORT const CGFloat LWPodcastTileWidth, LWPodcastTileHeight;
 
 /// The smallest size of a tile with a button. A wider one is as much higher, because its cover is square.
