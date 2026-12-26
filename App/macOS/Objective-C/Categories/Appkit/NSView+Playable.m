@@ -7,7 +7,6 @@
 #import <CoreImage/CoreImage.h>
 
 #import "NSView+Playable.h"
-#import "NSColor+Playable.h"
 #import "NSUserDefaults+Playable.h"
 
 @implementation NSView (Playable)

@@ -304,36 +304,36 @@
         }
       }
     },
-    "Color of the player" : {
+    "Tint player" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Farbe des Players"
+            "value" : "Player einfärben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Color of the player"
+            "value" : "Tint player"
           }
         }
       }
     },
-    "Color the text and buttons of the player" : {
+    "The player in the menu bar takes on the color of the cover." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schrift und Buttons des Players färben"
+            "value" : "Der Player in der Menüleiste nimmt die Farbe des Covers an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Color the text and buttons of the player"
+            "value" : "The player in the menu bar takes on the color of the cover."
           }
         }
       }
@@ -593,40 +593,6 @@
         }
       }
     },
-    "From the Mac" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vom Mac"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the Mac"
-          }
-        }
-      }
-    },
-    "From the cover" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vom Cover"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the cover"
-          }
-        }
-      }
-    },
     "General" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -776,23 +742,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listening"
-          }
-        }
-      }
-    },
-    "Neutral" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neutral"
           }
         }
       }
@@ -1698,23 +1647,6 @@
         }
       }
     },
-    "When the color comes from the cover, the buttons and sound bars of the player in the menu bar take it on as well. Otherwise they are black or white, whichever is easy to read." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kommt die Farbe vom Cover, nehmen auch die Buttons und Tonbalken des Players in der Menüleiste sie an. Sonst sind sie schwarz oder weiß, je nachdem, was gut lesbar ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When the color comes from the cover, the buttons and sound bars of the player in the menu bar take it on as well. Otherwise they are black or white, whichever is easy to read."
-          }
-        }
-      }
-    },
     "While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1973,23 +1905,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS tells you when a podcast you have subscribed to goes live."
-          }
-        }
-      }
-    },
-    "“From the cover” takes the color of the cover that is playing, so the player in the menu bar changes with the podcast. “From the Mac” takes the accent color of System Settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Vom Cover“ nimmt die Farbe des Covers, das gerade läuft, der Player in der Menüleiste wechselt also mit dem Podcast. „Vom Mac“ nimmt die Akzentfarbe aus den Systemeinstellungen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“From the cover” takes the color of the cover that is playing, so the player in the menu bar changes with the podcast. “From the Mac” takes the accent color of System Settings."
           }
         }
       }

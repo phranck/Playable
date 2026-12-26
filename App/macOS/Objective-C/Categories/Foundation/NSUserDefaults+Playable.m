@@ -17,9 +17,7 @@ static NSString *const kApplicationPresenceKey             = @"ApplicationPresen
 // to this application alone, which is what the setting offers.
 static NSString *const kAppleLanguagesKey                  = @"AppleLanguages";
 static NSString *const kMainWindowWasOpenKey               = @"MainWindowWasOpen";
-static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
-
-static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
+static NSString *const kTintsMenuBarPlayerKey              = @"TintsMenuBarPlayer";
 static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlaySpeakerVolume";
 static NSString *const kBrowsesInGridKey                   = @"BrowsesInGrid";
 
@@ -103,38 +101,16 @@ static NSString *const kBrowsesInGridKey                   = @"BrowsesInGrid";
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeDesaturationSettingNotification object:nil];
 }
 
-// The player carries no tint of its own until somebody asks for one, which is what -integerForKey:
-// answers for an absent entry anyway. Written out rather than left to that, because the two agreeing is
-// a coincidence of how the cases are numbered and not something to rely on.
-- (LWPlayerTintMode)playerTintMode {
-    if (![self objectForKey:kPlayerTintModeKey]) {
-        return LWPlayerTintModeDynamic;
-    }
-
-    return [self integerForKey:kPlayerTintModeKey];
+- (BOOL)tintsMenuBarPlayer {
+    return [self boolForKey:kTintsMenuBarPlayerKey];
 }
 
-- (void)setPlayerTintMode:(LWPlayerTintMode)playerTintMode {
-    if (playerTintMode == self.playerTintMode) {
+- (void)setTintsMenuBarPlayer:(BOOL)tintsMenuBarPlayer {
+    if (tintsMenuBarPlayer == self.tintsMenuBarPlayer) {
         return;
     }
 
-    [self setInteger:playerTintMode forKey:kPlayerTintModeKey];
-    [self synchronize];
-
-    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangePlayerTintSettingNotification object:nil];
-}
-
-- (BOOL)tintsPlayerDecorations {
-    return [self boolForKey:kTintsPlayerDecorationsKey];
-}
-
-- (void)setTintsPlayerDecorations:(BOOL)tintsPlayerDecorations {
-    if (tintsPlayerDecorations == self.tintsPlayerDecorations) {
-        return;
-    }
-
-    [self setBool:tintsPlayerDecorations forKey:kTintsPlayerDecorationsKey];
+    [self setBool:tintsMenuBarPlayer forKey:kTintsMenuBarPlayerKey];
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangePlayerTintSettingNotification object:nil];

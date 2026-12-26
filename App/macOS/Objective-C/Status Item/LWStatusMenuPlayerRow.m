@@ -26,24 +26,19 @@ const CGFloat kLWStatusMenuPlayerRowHeight = kPlayerRowHeight;
 static const CGFloat kCoverEdgeLength = kPlayerRowHeight;
 
 // The two controls, at the size a symbol still reads at in a menu.
-const CGFloat kLWStatusMenuPlayerControlEdgeLength = 26.0;
+static const CGFloat kControlEdgeLength = 26.0;
 
 // What stands between the cover, the sound and the controls.
-const CGFloat kLWStatusMenuPlayerRowSpacing = 10.0;
+static const CGFloat kRowSpacing = 10.0;
 
 // How thick a single bar is drawn here. The strip spans everything between the cover and the controls,
 // and the bars are a comb across it rather than a row of blocks. The room each one is given comes to
 // about ten points, so this leaves a little under half of it as the gap.
-const CGFloat kLWStatusMenuPlayerBarWidth = 6.0;
+static const CGFloat kSpectrumBarWidth = 6.0;
 
 // How far the analyser is held off the top and the bottom of the row, so the bars read as a strip
 // inside it rather than as something filling it.
-const CGFloat kLWStatusMenuPlayerBarInset = 6.0;
-
-// How firmly the colour of what is playing is laid over the card's material. Lighter than the player
-// bar in the window takes it, because a card in the menu bar is small and a colour at that strength
-// turns it into a block.
-const CGFloat kLWStatusMenuPlayerWashOpacity = 0.45;
+static const CGFloat kSpectrumInset = 6.0;
 
 
 @interface LWStatusMenuPlayerRow ()
@@ -110,25 +105,20 @@ const CGFloat kLWStatusMenuPlayerWashOpacity = 0.45;
     self.coverView = coverView;
     [self addSubview:coverView];
 
-    // The same colour the player bar in the window draws in, so the two show the same podcast in the
-    // same colour. Untinted, the panel keeps its own, because the bar's colours are made for the dark
-    // glass it sits on and not for a card.
+    // On the colour of the cover everything is black or white. Without that colour the panel keeps its own.
     let tint = LWPlayerTint.sharedTint;
-    let mark = (tint.color ? tint.foregroundColor : NSColor.secondaryLabelColor);
-    let markHighlight = (tint.color ? tint.hoverForegroundColor : NSColor.labelColor);
+    let mark = tint.foregroundColor ?: NSColor.secondaryLabelColor;
+    let markHighlight = tint.hoverForegroundColor ?: NSColor.labelColor;
 
     let spectrumView = LWSpectrumView.new;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
-    spectrumView.barWidth = kLWStatusMenuPlayerBarWidth;
+    spectrumView.barWidth = kSpectrumBarWidth;
 
-    // The same colour the rest of the mini player is drawn in, so the setting that decides whether the
-    // player's own colour is carried by what stands on it decides this too. Tinted, that colour comes
-    // already lifted to a brightness that stands on the card, which wears the very same colour as a wash.
-    spectrumView.tintColor = (tint.color ? tint.foregroundColor : NSColor.controlTextColor);
+    spectrumView.tintColor = tint.foregroundColor ?: NSColor.controlTextColor;
     self.spectrumView = spectrumView;
     [self addSubview:spectrumView];
 
-    let playPauseButton = [LWPlayerPlayPauseButton buttonWithSize:NSMakeSize(kLWStatusMenuPlayerControlEdgeLength, kLWStatusMenuPlayerControlEdgeLength)
+    let playPauseButton = [LWPlayerPlayPauseButton buttonWithSize:NSMakeSize(kControlEdgeLength, kControlEdgeLength)
                                                      actionHandler:^(__kindof LWBaseButton *button) {
         [LWPlayer.sharedInstance togglePlayback];
     }];
@@ -137,7 +127,7 @@ const CGFloat kLWStatusMenuPlayerWashOpacity = 0.45;
     self.playPauseButton = playPauseButton;
     [self addSubview:playPauseButton];
 
-    let stopButton = [LWPlayerStopButton buttonWithSize:NSMakeSize(kLWStatusMenuPlayerControlEdgeLength, kLWStatusMenuPlayerControlEdgeLength)
+    let stopButton = [LWPlayerStopButton buttonWithSize:NSMakeSize(kControlEdgeLength, kControlEdgeLength)
                                            actionHandler:^(__kindof LWBaseButton *button) {
         [LWPlayer.sharedInstance stop];
     }];
@@ -154,18 +144,18 @@ const CGFloat kLWStatusMenuPlayerWashOpacity = 0.45;
 
         [stopButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [stopButton.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [stopButton.widthAnchor constraintEqualToConstant:kLWStatusMenuPlayerControlEdgeLength],
-        [stopButton.heightAnchor constraintEqualToConstant:kLWStatusMenuPlayerControlEdgeLength],
+        [stopButton.widthAnchor constraintEqualToConstant:kControlEdgeLength],
+        [stopButton.heightAnchor constraintEqualToConstant:kControlEdgeLength],
 
-        [playPauseButton.trailingAnchor constraintEqualToAnchor:stopButton.leadingAnchor constant:-kLWStatusMenuPlayerRowSpacing / 2],
+        [playPauseButton.trailingAnchor constraintEqualToAnchor:stopButton.leadingAnchor constant:-kRowSpacing / 2],
         [playPauseButton.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [playPauseButton.widthAnchor constraintEqualToConstant:kLWStatusMenuPlayerControlEdgeLength],
-        [playPauseButton.heightAnchor constraintEqualToConstant:kLWStatusMenuPlayerControlEdgeLength],
+        [playPauseButton.widthAnchor constraintEqualToConstant:kControlEdgeLength],
+        [playPauseButton.heightAnchor constraintEqualToConstant:kControlEdgeLength],
 
-        [spectrumView.leadingAnchor constraintEqualToAnchor:coverView.trailingAnchor constant:kLWStatusMenuPlayerRowSpacing],
-        [spectrumView.trailingAnchor constraintEqualToAnchor:playPauseButton.leadingAnchor constant:-kLWStatusMenuPlayerRowSpacing],
-        [spectrumView.topAnchor constraintEqualToAnchor:self.topAnchor constant:kLWStatusMenuPlayerBarInset],
-        [spectrumView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-kLWStatusMenuPlayerBarInset],
+        [spectrumView.leadingAnchor constraintEqualToAnchor:coverView.trailingAnchor constant:kRowSpacing],
+        [spectrumView.trailingAnchor constraintEqualToAnchor:playPauseButton.leadingAnchor constant:-kRowSpacing],
+        [spectrumView.topAnchor constraintEqualToAnchor:self.topAnchor constant:kSpectrumInset],
+        [spectrumView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-kSpectrumInset],
     ]];
 }
 

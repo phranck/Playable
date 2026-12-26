@@ -42,22 +42,11 @@
 @property (nonatomic, assign) BOOL desaturatesWhenWindowIsInactive;
 
 /**
- Where the player takes its colour from.
+ Whether the player in the menu bar takes on the colour of the cover.
 
- Without a choice it takes the colour of the cover.
- Setting it posts LWDidChangePlayerTintSettingNotification.
+ A new installation does not. Setting it posts LWDidChangePlayerTintSettingNotification.
  */
-@property (nonatomic, assign) LWPlayerTintMode playerTintMode;
-
-/**
- Whether what the player draws on itself takes the colour too.
-
- The labels, the symbols, the buttons and the analyser are otherwise drawn in black or white, whichever
- reads on the colour behind them. Switched on, they take that colour instead, lifted to a brightness
- that stands on it. A new installation leaves them as they were. Setting it posts
- LWDidChangePlayerTintSettingNotification, because it changes the same thing.
- */
-@property (nonatomic, assign) BOOL tintsPlayerDecorations;
+@property (nonatomic, assign) BOOL tintsMenuBarPlayer;
 
 /// Whether AirPlay speaker volumes are restored by stable receiver ID on reconnect.
 @property (nonatomic, assign) BOOL remembersAirPlaySpeakerVolume;

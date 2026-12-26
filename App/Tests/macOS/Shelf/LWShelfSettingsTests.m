@@ -16,7 +16,6 @@
 #import "LWSettingsText.h"
 #import "LWShelfSettings.h"
 #import "LWShelfStage.h"
-#import "LWStatusMenuPlayerRow.h"
 #import "LWSwitchControl.h"
 #import "LWUserManager+Avatar.h"
 #import "Macros.h"
@@ -287,16 +286,11 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     [self press:@"Dark" of:@"Brightness"];
     XCTAssertEqual(self.system.look, LWApplicationAppearanceDark);
 
-    XCTAssertEqual([self chosenOf:@"Color of the player"], 0);
-    [self press:@"Neutral" of:@"Color of the player"];
-    XCTAssertEqualObjects([self.defaults objectForKey:@"PlayerTintMode"], @(LWPlayerTintModeNone));
-    [self press:@"From the cover" of:@"Color of the player"];
-    XCTAssertEqual([self.defaults integerForKey:@"PlayerTintMode"], LWPlayerTintModeDynamic);
-    [self press:@"From the Mac" of:@"Color of the player"];
-    XCTAssertEqual([self.defaults integerForKey:@"PlayerTintMode"], LWPlayerTintModeSystem);
+    [self turn:@"Tint player"];
+    XCTAssertTrue([self.defaults boolForKey:@"TintsMenuBarPlayer"]);
+    [self turn:@"Tint player"];
+    XCTAssertFalse([self.defaults boolForKey:@"TintsMenuBarPlayer"]);
 
-    [self turn:@"Color the text and buttons of the player"];
-    XCTAssertTrue([self.defaults boolForKey:@"TintsPlayerDecorations"]);
     [self press:@"Turn gray" of:@"Colors in the background"];
     XCTAssertTrue([self.defaults boolForKey:@"DesaturateWhenWindowIsInactive"]);
 
@@ -341,43 +335,6 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     }
 }
 
-- (void)testTheColorOfThePlayerIsShownOnTheCardOfTheMenuBar {
-    // The middle of the cover, the free room next to it and the middle of the button that stops.
-    let cover = NSMakePoint(0.2, 0.5), card = NSMakePoint(0.33, 0.5), button = NSMakePoint(0.834, 0.5);
-    let players = [self picturesOf:@"Color of the player"];
-    XCTAssertEqual(players.count, 3);
-    for (NSNumber *isDark in @[@NO, @YES]) {
-        NSColor *(^color)(NSUInteger, NSPoint) = ^(NSUInteger index, NSPoint point) { return [self colorOf:players[index] at:point dark:isDark.boolValue]; };
-        for (NSUInteger index = 0; index < 3; index++) {
-            XCTAssertGreaterThan(color(index, cover).saturationComponent, 0.3, @"The cover keeps its colors");
-            XCTAssertNotEqualWithAccuracy(color(index, button).brightnessComponent, color(index, card).brightnessComponent, 0.03);
-        }
-        let plain = color(2, card), tinted = color(0, card), source = color(0, cover);
-        XCTAssertLessThan(plain.saturationComponent, 0.05);
-        let wash = kLWStatusMenuPlayerWashOpacity;
-        XCTAssertEqualWithAccuracy(tinted.redComponent, plain.redComponent * (1 - wash) + source.redComponent * wash, 0.02);
-        XCTAssertEqualWithAccuracy(tinted.greenComponent, plain.greenComponent * (1 - wash) + source.greenComponent * wash, 0.02);
-    }
-}
-
-- (void)testThePicturesFollowANewAccentColorAtOnce {
-    [self openStageWithSize:NSMakeSize(1080, 680) dark:NO];
-    let choice = (LWChoiceControl *)[self viewOf:LWChoiceControl.class named:@"Color of the player"];
-    __block NSUInteger drawings = 0;
-    let picture = [NSImage imageWithSize:NSMakeSize(70, 42) flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        drawings++;
-        return YES;
-    }];
-    picture.cacheMode = NSImageCacheNever;
-    choice.pictures = @[picture, picture, picture];
-    [self.stage wait:0.5];
-    let before = drawings;
-    XCTAssertGreaterThan(before, 0);
-    [NSNotificationCenter.defaultCenter postNotificationName:NSSystemColorsDidChangeNotification object:nil];
-    [self.stage wait:0.5];
-    XCTAssertEqual(drawings, before + 3);
-}
-
 - (void)testAPictureChangesNeitherTheKeyboardNorVoiceOver {
     let choice = (LWChoiceControl *)[self viewOf:LWChoiceControl.class named:@"Brightness"];
     let plain = [[LWChoiceControl alloc] initWithName:@"Plain" options:@[@"One"]];
@@ -395,8 +352,7 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     NSDictionary<NSNumber *, NSDictionary<NSString *, NSString *> *> *notes = @{
         @(LWTestSectionAppearance): @{
             @"Brightness": @"“Like the Mac” follows the setting of macOS.",
-            @"Color of the player": @"“From the cover” takes the color of the cover that is playing, so the player in the menu bar changes with the podcast. “From the Mac” takes the accent color of System Settings.",
-            @"Color the text and buttons of the player": @"When the color comes from the cover, the buttons and sound bars of the player in the menu bar take it on as well. Otherwise they are black or white, whichever is easy to read.",
+            @"Tint player": @"The player in the menu bar takes on the color of the cover.",
             @"Colors in the background": @"While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen.",
             @"Show sound bars": @"They move with what you hear, in the player, in the menu bar and in the panel it opens. When they are off, nothing is measured."
         },
@@ -916,11 +872,11 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     [self openStageWithSize:CGSizeMake(1480, 900) dark:NO];
     let missing = [NSMutableSet<NSView *> new];
     let choices = [self viewsOf:LWChoiceControl.class in:self.view.page];
-    XCTAssertEqual(choices.count, 3);
+    XCTAssertEqual(choices.count, 2);
     [missing addObjectsFromArray:choices];
     [missing addObjectsFromArray:[self viewsOf:LWSwitchControl.class in:self.view.page]];
     for (NSView *spine in self.view.spines) if (!spine.isHidden) [missing addObject:spine];
-    XCTAssertEqual(missing.count, 10);
+    XCTAssertEqual(missing.count, 9);
 
     [self.stage.window makeFirstResponder:self.view.page.heading];
     for (NSUInteger i = 0; i < 80 && missing.count > 0; i++) {

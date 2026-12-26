@@ -38,16 +38,6 @@ static const CGFloat kLetterSize = 0.5, kLetterGround = 0.13;
 static const NSTimeInterval kSmallOut = 0.25, kLargeIn = 0.4, kLargeDelay = 0.1, kPageIn = 0.45, kPageDelay = 0.15, kPageOut = 0.25;
 static const NSTimeInterval kAppearanceTime = 0.5;
 
-/// A color as `0xRRGGBB` in the appearance it is asked for in, because layers do not follow the appearance.
-static uint32_t ValueOf(NSColor *color) {
-    let fixed = [[NSColor colorWithCGColor:color.CGColor] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    uint32_t value = 0;
-    for (NSNumber *part in @[@(fixed.redComponent), @(fixed.greenComponent), @(fixed.blueComponent)]) {
-        value = value << 8 | (uint32_t)lround(MIN(MAX(part.doubleValue, 0), 1) * 255);
-    }
-    return value;
-}
-
 @interface LWShelfPlayerView () <NSMenuItemValidation>
 @property (nonatomic, weak) LWShelfView *shelf;
 @property (nonatomic, strong) LWShelfPlayer *player;
@@ -61,7 +51,7 @@ static uint32_t ValueOf(NSColor *color) {
 @property (nonatomic) CGFloat askedWidth;
 @property (nonatomic, copy, nullable) NSString *shownPodcast;
 @property (nonatomic) BOOL hasCover;
-/// The colors of the cover, also whilst the player wears others.
+/// The colors of the cover.
 @property (nonatomic) LWCoverColors coverColors;
 @property (nonatomic) LWShelfPlayerSound shownSound;
 @property (nonatomic, strong, nullable) id levels;
@@ -133,9 +123,6 @@ static uint32_t ValueOf(NSColor *color) {
     }
     [center addObserver:self selector:@selector(watchedDidChange) name:LWDidChangeSpectrumSettingNotification object:nil];
     [center addObserver:self selector:@selector(styleDidChange) name:LWDidChangeSpectrumStyleNotification object:nil];
-    for (NSNotificationName name in @[LWDidChangePlayerTintSettingNotification, NSSystemColorsDidChangeNotification]) {
-        [center addObserver:self selector:@selector(paint) name:name object:nil];
-    }
     // The shelf hears of it first and already knows the answer.
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(watchedDidChange)
                                                            name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
@@ -282,25 +269,10 @@ static uint32_t ValueOf(NSColor *color) {
     [self paint];
 }
 
-/// Wears the cover, the accent color of the Mac or the colors of the shelf, as the settings say.
+/// Wears the colors of the cover.
 - (void)paint {
     if (!self.shownPodcast) return;
-    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{ [self paintInAppearance]; }];
-}
-
-- (void)paintInAppearance {
-    let mode = _defaults.playerTintMode;
     NSColor *ground = [NSColor colorWithShelfValue:self.coverColors.ground], *ink = [NSColor colorWithShelfValue:self.coverColors.ink];
-    if (mode == LWPlayerTintModeSystem) {
-        let accent = ValueOf(NSColor.controlAccentColor);
-        let readsWhite = LWCoverColorsContrast(accent, 0xffffff) >= LWCoverColorsContrast(accent, 0);
-        ground = [NSColor colorWithShelfValue:accent];
-        ink = [NSColor colorWithShelfValue:readsWhite ? 0xffffff : 0];
-    }
-    else if (mode == LWPlayerTintModeNone) {
-        ground = [NSColor colorWithShelfValue:ValueOf(NSColor.shelfSpineColor)];
-        ink = [NSColor colorWithShelfValue:ValueOf(NSColor.shelfTextColor)];
-    }
     LWShelfAtOnce(^{ self->_ground.backgroundColor = ground.CGColor; });
     for (LWShelfPlayerFace *face in @[self.small, self.large]) [face setGround:ground ink:ink];
     for (LWPlayerPage *page in @[self.soundPage, self.chaptersPage]) [page setGround:ground ink:ink];
@@ -514,7 +486,6 @@ static uint32_t ValueOf(NSColor *color) {
 
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
-    [self paint];
     if (_paintedHeight <= 0) return;
 
     LWShelfDissolve(self.layer, kAppearanceTime);

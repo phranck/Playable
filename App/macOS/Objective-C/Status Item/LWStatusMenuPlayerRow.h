@@ -29,18 +29,3 @@
 
 /// How tall the mini player stands, which is what the card it sits in is measured by.
 FOUNDATION_EXPORT const CGFloat kLWStatusMenuPlayerRowHeight;
-
-/// The edge of one of the two controls.
-FOUNDATION_EXPORT const CGFloat kLWStatusMenuPlayerControlEdgeLength;
-
-/// What stands between the cover, the sound and the controls. The two controls keep half of it.
-FOUNDATION_EXPORT const CGFloat kLWStatusMenuPlayerRowSpacing;
-
-/// How wide a bar of the sound is.
-FOUNDATION_EXPORT const CGFloat kLWStatusMenuPlayerBarWidth;
-
-/// How far the bars stay away from the top and the bottom of the row.
-FOUNDATION_EXPORT const CGFloat kLWStatusMenuPlayerBarInset;
-
-/// How firmly the color of the player lies on its card.
-FOUNDATION_EXPORT const CGFloat kLWStatusMenuPlayerWashOpacity;

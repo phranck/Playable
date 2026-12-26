@@ -201,23 +201,26 @@ static NSString *const kSuite = @"LWShelfPlayerViewTests";
     return (uint32_t)lround(color.redComponent * 255) << 16 | (uint32_t)lround(color.greenComponent * 255) << 8 | (uint32_t)lround(color.blueComponent * 255);
 }
 
-- (void)testItWearsWhatTheSettingsSayAtOnce {
+- (void)testItWearsTheCoverWhateverTheMenuBarDoes {
     [self open];
     [self hear];
     let cover = self.ground;
-    self.defaults.playerTintMode = LWPlayerTintModeNone;
-    XCTAssertEqual(self.ground, 0xdfe4e7U);
+    XCTAssertNotEqual(cover, 0xdfe4e7U);
+    self.defaults.tintsMenuBarPlayer = YES;
+    XCTAssertEqual(self.ground, cover);
+    self.defaults.tintsMenuBarPlayer = NO;
+    XCTAssertEqual(self.ground, cover);
+    [self.defaults setInteger:0 forKey:@"PlayerTintMode"];
     self.stage.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     [self settle];
-    XCTAssertEqual(self.ground, 0x2b3136U, @"It follows the appearance");
-    self.defaults.playerTintMode = LWPlayerTintModeSystem;
-    XCTAssertNotEqual(self.ground, 0x2b3136U);
-    XCTAssertNotEqual(self.ground, cover);
-    self.defaults.playerTintMode = LWPlayerTintModeDynamic;
-    XCTAssertEqual(self.ground, cover);
+    XCTAssertEqual(self.ground, cover, @"A value of the former setting changes nothing");
 }
 
 - (void)testTheMenuBarGetsTheColorOfTheCoverAlsoWithoutAWindow {
+    let standard = NSUserDefaults.standardUserDefaults;
+    let isTinted = standard.tintsMenuBarPlayer;
+    [self addTeardownBlock:^{ standard.tintsMenuBarPlayer = isTinted; }];
+    standard.tintsMenuBarPlayer = YES;
     // Another test may have left its podcast.
     [LWPlayerTint.sharedTint takeColor:nil];
     [self open];

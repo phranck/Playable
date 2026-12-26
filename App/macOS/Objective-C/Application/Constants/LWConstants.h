@@ -15,18 +15,6 @@ typedef NS_ENUM(NSInteger, LWApplicationPresence) {
     LWApplicationPresenceBoth = 2
 };
 
-/**
- Where the player takes its colour from.
-
- None leaves the bar the way it has always looked. Dynamic reads it off the cover of whatever is
- playing, and System takes the accent colour set in System Settings.
- */
-typedef NS_ENUM(NSInteger, LWPlayerTintMode) {
-    LWPlayerTintModeNone = 0,
-    LWPlayerTintModeDynamic = 1,
-    LWPlayerTintModeSystem = 2
-};
-
 /// Posted when Playable is asked to show itself somewhere else, which the application delegate answers.
 FOUNDATION_EXPORT NSString *const LWDidChangeApplicationPresenceNotification;
 
@@ -35,7 +23,7 @@ FOUNDATION_EXPORT NSString *const LWDidChangeDesaturationSettingNotification;
 
 #import "NSUserDefaults+Playback.h"
 
-/// Posted when the player is told to take its colour from somewhere else.
+/// Posted when the player in the menu bar is told to take on the colour of the cover, or no longer to.
 FOUNDATION_EXPORT NSString *const LWDidChangePlayerTintSettingNotification;
 
 /// The page in System Settings that lets Playable use the local network, which AirPlay needs.

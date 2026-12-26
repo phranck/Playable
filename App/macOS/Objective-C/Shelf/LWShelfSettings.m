@@ -129,20 +129,13 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     let system = _system;
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"Appearance")];
     NSArray<NSNumber *> *looks = @[@(LWApplicationAppearanceAuto), @(LWApplicationAppearanceLight), @(LWApplicationAppearanceDark)];
-    NSArray<NSNumber *> *tints = @[@(LWPlayerTintModeDynamic), @(LWPlayerTintModeSystem), @(LWPlayerTintModeNone)];
     page.rows = @[
         PictureChoice(LWSettingsText(@"Brightness"), LWSettingsText(@"“Like the Mac” follows the setting of macOS."),
                       @[LWSettingsText(@"Like the Mac"), LWSettingsText(@"Light"), LWSettingsText(@"Dark")],
                       Each(looks, ^(NSNumber *look) { return [LWSettingsPreview pictureOfLook:look.integerValue]; }),
                       ^{ return (NSInteger)[looks indexOfObject:@(system.appearance)]; }, ^(NSInteger index) { system.appearance = looks[index].integerValue; }),
-        PictureChoice(LWSettingsText(@"Color of the player"),
-                      LWSettingsText(@"“From the cover” takes the color of the cover that is playing, so the player in the menu bar changes with the podcast. “From the Mac” takes the accent color of System Settings."),
-                      @[LWSettingsText(@"From the cover"), LWSettingsText(@"From the Mac"), LWSettingsText(@"Neutral")],
-                      Each(tints, ^(NSNumber *tint) { return [LWSettingsPreview pictureOfPlayerTint:tint.integerValue]; }),
-                      ^{ return (NSInteger)[tints indexOfObject:@(defaults.playerTintMode)]; }, ^(NSInteger index) { defaults.playerTintMode = tints[index].integerValue; }),
-        Switch(LWSettingsText(@"Color the text and buttons of the player"),
-               LWSettingsText(@"When the color comes from the cover, the buttons and sound bars of the player in the menu bar take it on as well. Otherwise they are black or white, whichever is easy to read."),
-               ^{ return defaults.tintsPlayerDecorations; }, ^(BOOL isOn) { defaults.tintsPlayerDecorations = isOn; }),
+        Switch(LWSettingsText(@"Tint player"), LWSettingsText(@"The player in the menu bar takes on the color of the cover."),
+               ^{ return defaults.tintsMenuBarPlayer; }, ^(BOOL isOn) { defaults.tintsMenuBarPlayer = isOn; }),
         PictureChoice(LWSettingsText(@"Colors in the background"),
                       LWSettingsText(@"While another window is in front, the shelf keeps its colors or gives them up. Then whatever you are working on is the only thing with color on the screen."),
                       @[LWSettingsText(@"Stay colorful"), LWSettingsText(@"Turn gray")],

@@ -136,7 +136,6 @@ static const CGFloat kCardPadding = 7, kCardGap = 5, kCardWordHeight = 18, kCard
     }
     _pills = pills;
     [self setFrameSize:self.intrinsicContentSize];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(redrawPictures) name:NSSystemColorsDidChangeNotification object:nil];
     return self;
 }
 
@@ -173,11 +172,6 @@ static const CGFloat kCardPadding = 7, kCardGap = 5, kCardWordHeight = 18, kCard
         [pill redraw];
     }];
     [self setFrameSize:self.intrinsicContentSize];
-}
-
-/// A picture may show the accent color of the Mac, which can change whilst it is seen.
-- (void)redrawPictures {
-    for (LWChoicePill *pill in _pills) if (pill.picture) [pill redraw];
 }
 
 - (void)setHints:(NSArray<NSString *> *)hints {
