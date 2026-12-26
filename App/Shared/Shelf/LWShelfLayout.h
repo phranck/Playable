@@ -16,11 +16,8 @@ FOUNDATION_EXPORT const CGFloat LWShelfSpineWidth;
 /// The width of the closed player.
 FOUNDATION_EXPORT const CGFloat LWShelfPlayerWidth;
 
-/// The narrowest book that still shows what stands behind its name.
-FOUNDATION_EXPORT const CGFloat LWShelfNoteWidth;
-
-/// The narrowest book that shows more than its color.
-FOUNDATION_EXPORT const CGFloat LWShelfLetteringWidth;
+/// The height of the floor below the books, in points.
+FOUNDATION_EXPORT const CGFloat LWShelfFloorHeight;
 
 /// Where the second sheet of a podcast has room.
 typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
@@ -43,20 +40,20 @@ typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
 /**
  Computes all places.
 
- The fixed spines, the open sheet, the rails and the player come first. The books share the rest: a normal one
- counts once, a wide one 2.3 times. A sheet that would leave the books no color stripe becomes narrower.
+ The fixed spines, the open sheet, the rails and the player come first, and the books get the rest. A sheet that
+ would leave them less room than one book needs becomes narrower.
 
  @param size        The size of the window's content.
  @param page        The open sheet or `LWShelfPageNone`.
  @param playerWidth The width of the player, `0` as long as nothing was listened to.
- @param wide        One entry per book, `YES` for a wide one. Without any there are no rails.
- @param scale       Pixels per point. Books begin and end on whole pixels.
+ @param hasBooks    Whether any book stands there. Without one there are no rails.
+ @param scale       Pixels per point. Fronts begin on whole pixels.
  @return The layout.
  */
 - (instancetype)initWithSize:(CGSize)size
                         page:(LWShelfPage)page
                  playerWidth:(CGFloat)playerWidth
-                        wide:(NSArray<NSNumber *> *)wide
+                       books:(BOOL)hasBooks
                        scale:(CGFloat)scale;
 
 /**
@@ -68,7 +65,7 @@ typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
 - (instancetype)initWithSize:(CGSize)size
                         page:(LWShelfPage)page
                  playerWidth:(CGFloat)playerWidth
-                        wide:(NSArray<NSNumber *> *)wide
+                       books:(BOOL)hasBooks
                        scale:(CGFloat)scale
             hidesAllPodcasts:(BOOL)hidesAll NS_DESIGNATED_INITIALIZER;
 
@@ -81,8 +78,8 @@ typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
 /// The area between the rails, over the whole height.
 @property (nonatomic, readonly) CGRect shelf;
 
-/// The floor below the books.
-@property (nonatomic, readonly) CGRect floor;
+/// Where the books stand: between the rails, below the open top and on the floor.
+@property (nonatomic, readonly) CGRect books;
 
 /// The player at the right edge.
 @property (nonatomic, readonly) CGRect player;
@@ -96,29 +93,21 @@ typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
 - (CGRect)frameOfPage:(LWShelfPage)page;
 
 /**
- The place of a book.
-
- @param index The position from the left, below the number of books.
- @return Its frame in front of the floor.
- */
-- (CGRect)frameOfBookAtIndex:(NSUInteger)index;
-
-/**
  The place of the front after a book was pulled out: in the middle of its gap, but between the rails.
 
- @param index The position from the left, below the number of books.
+ @param middle Where the middle of the gap is, in points.
  @return The frame of the front.
  */
-- (CGRect)frontOfBookAtIndex:(NSUInteger)index;
+- (CGRect)frontAround:(CGFloat)middle;
 
 /**
  The same with room for the second sheet, which lets the front stand further left where it has to.
 
- @param index      The position from the left, below the number of books.
+ @param middle     Where the middle of the gap is, in points.
  @param hasEpisode Whether the second sheet is there.
  @return The frame of the front.
  */
-- (CGRect)frontOfBookAtIndex:(NSUInteger)index withEpisode:(BOOL)hasEpisode;
+- (CGRect)frontAround:(CGFloat)middle withEpisode:(BOOL)hasEpisode;
 
 /// Where the second sheet goes in a window of this size.
 @property (nonatomic, readonly) LWShelfEpisodePlace episodePlace;

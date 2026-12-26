@@ -96,6 +96,38 @@ static NSData *Pixels(id image) {
     XCTAssertEqual(CGImageGetHeight(image), 1120);
 }
 
+/// Core Animation converts every other picture on the main thread, whilst the shelf moves.
+- (void)testPicturesComeInTheColorsOfTheScreen {
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+    [LWBookRenderer.sharedRenderer useColorsOfScreen:space];
+    LWBookFront *front = [self frontOf:Book(8)];
+    id spine = [self spineOf:Book(8) size:kSpine];
+    [LWBookRenderer.sharedRenderer useColorsOfScreen:NULL];
+    for (id picture in @[front.image, front.textImage, front.buttons[0].labels[0], spine]) {
+        XCTAssertTrue(CFEqual(CGImageGetColorSpace((__bridge CGImageRef)picture), space));
+    }
+    CGColorSpaceRelease(space);
+
+    // Converted back, the picture looks as it was painted. Both ways round to whole values, so single pixels are a little off.
+    CGColorSpaceRef painted = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    NSData *expected = Pixels([self spineOf:Book(8) size:kSpine]);
+    NSMutableData *pixels = [NSMutableData dataWithLength:expected.length];
+    CGContextRef context = CGBitmapContextCreate(pixels.mutableBytes, 104, 1120, 8, 104 * 4, painted,
+                                                 (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    CGContextDrawImage(context, CGRectMake(0, 0, 104, 1120), (__bridge CGImageRef)spine);
+    CGContextRelease(context);
+    CGColorSpaceRelease(painted);
+    int largest = 0;
+    double sum = 0;
+    for (NSUInteger i = 0; i < pixels.length; i++) {
+        const int way = abs(((const uint8_t *)pixels.bytes)[i] - ((const uint8_t *)expected.bytes)[i]);
+        largest = MAX(largest, way);
+        sum += way;
+    }
+    XCTAssertLessThanOrEqual(largest, 10);
+    XCTAssertLessThan(sum / (double)pixels.length, 0.5);
+}
+
 - (void)testTheSameBookLooksTheSameEveryTime {
     XCTAssertEqualObjects(Pixels([self spineOf:Book(8) size:kSpine]), Pixels([self spineOf:Book(8) size:kSpine]));
 }
@@ -111,6 +143,27 @@ static NSData *Pixels(id image) {
 - (void)testThePermanentIDChoosesTheBindingForever {
     XCTAssertEqual(book_binding("1"), 25);
     XCTAssertEqual(book_binding("917393e3-1b1e-5cef-ace4-edaa54e1f810"), 11);
+}
+
+- (void)testThePermanentIDChoosesTheWidthForever {
+    XCTAssertEqual(book_width("1"), 49);
+    XCTAssertEqual(book_width("2"), 53);
+    XCTAssertEqual(book_width("917393e3-1b1e-5cef-ace4-edaa54e1f810"), 57);
+    XCTAssertEqual(book_width("9b024349-ccf0-5f69-a609-6b82873eab3c"), 55);
+}
+
+- (void)testEveryWidthFromTheNarrowestToTheWidestBookOccurs {
+    NSMutableIndexSet *widths = [NSMutableIndexSet indexSet];
+    for (int i = 0; i < 1000; i++) {
+        [widths addIndex:(NSUInteger)book_width([NSString stringWithFormat:@"podcast-%d", i].UTF8String)];
+    }
+    XCTAssertEqualObjects(widths, [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(BOOK_NARROWEST, BOOK_WIDEST - BOOK_NARROWEST + 1)]);
+    XCTAssertEqual(BOOK_NARROWEST, 46);
+    XCTAssertEqual(BOOK_WIDEST, 58);
+}
+
+- (void)testAMissingIDHasTheNarrowestBook {
+    XCTAssertEqual(book_width(NULL), BOOK_NARROWEST);
 }
 
 - (void)testABookWithoutACoverIsStillPainted {

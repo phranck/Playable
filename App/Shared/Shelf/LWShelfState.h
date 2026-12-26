@@ -30,8 +30,8 @@ FOUNDATION_EXPORT const int64_t LWShelfWholeText;
 /**
  The state of the shelf without any view.
 
- At most one sheet or one podcast is open. A podcast whose broadcast ends keeps its place and its width until
- the listener does something, so nothing disappears from under the pointer.
+ At most one sheet or one podcast is open. A podcast whose broadcast ends keeps its place until the
+ listener does something, so nothing disappears from under the pointer.
  */
 @interface LWShelfState : NSObject
 
@@ -53,8 +53,7 @@ FOUNDATION_EXPORT const int64_t LWShelfWholeText;
 /**
  The podcasts offered to a listener who has none yet, or `nil` once that is over.
 
- They stand in the shelf beside the first subscriptions. Meanwhile all books are equally wide, and closing leads
- back to today, because nothing else explains the shelf.
+ They stand in the shelf beside the first subscriptions. Meanwhile closing leads back to today, because nothing else explains the shelf.
  */
 @property (nonatomic, copy, nullable) NSArray<NSString *> *suggestions;
 
@@ -123,14 +122,6 @@ FOUNDATION_EXPORT const int64_t LWShelfWholeText;
 
 /// Notes that the listener did something else in the window. Podcasts whose broadcast ended may leave now.
 - (void)releaseEndedBroadcasts;
-
-/**
- Tells whether a book takes the width of a running broadcast.
-
- @param podcast A podcast from `books`.
- @return `YES` for an audible broadcast and for one that ended since the last action.
- */
-- (BOOL)isWide:(LWShelfPodcast *)podcast;
 
 @end
 

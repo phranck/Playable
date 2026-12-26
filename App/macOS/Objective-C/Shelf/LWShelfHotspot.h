@@ -24,6 +24,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called for the return key where it does something else than a click. `nil` lets it press like space.
 @property (nonatomic, copy, nullable) dispatch_block_t returnAction;
 
+/// Called when the area takes the focus, unless a click gave it.
+@property (nonatomic, copy, nullable) dispatch_block_t didFocus;
+
 /// Called when the look below has to change: whether the pointer is over the area and whether it presses.
 @property (nonatomic, copy, nullable) void (^look)(BOOL over, BOOL down);
 

@@ -92,7 +92,7 @@ static const CGFloat kSheetShadowRoom = 26;
 }
 
 - (instancetype)initWithSpine:(LWBookSpineView *)spine front:(LWBookFront *)front place:(CGRect)place {
-    if (!(self = [super initWithFrame:spine.superview.bounds])) return nil;
+    if (!(self = [super initWithFrame:spine.superview.superview.bounds])) return nil;
 
     _spine = spine;
     _front = front;
@@ -217,7 +217,7 @@ static const CGFloat kSheetShadowRoom = 26;
 /// Lays everything out for a place of the front and for the current place of the spine, and computes the path.
 - (void)takePlace:(CGRect)place {
     _place = place;
-    let home = self.spine.frame;
+    let home = self.spine.place;
     let width = CGRectGetWidth(place), height = CGRectGetHeight(place);
     _hinge = CGPointMake(CGRectGetMaxX(home), CGRectGetMidY(place));
     const book_rect from = {(float)home.origin.x, (float)home.origin.y, (float)home.size.width, (float)home.size.height};
@@ -374,7 +374,7 @@ static CATransform3D CastTransform(book_frame frame) {
 }
 
 - (void)followToPlace:(CGRect)place animated:(BOOL)isAnimated {
-    if (CGRectEqualToRect(place, _place) && CGRectGetMaxX(self.spine.frame) == _hinge.x && _spinePicture.contents == self.spine.picture) return;
+    if (CGRectEqualToRect(place, _place) && CGRectGetMaxX(self.spine.place) == _hinge.x && _spinePicture.contents == self.spine.picture) return;
 
     let seen = self.seenHinge + LWShelfSeenX(self.layer);
     LWShelfAtOnce(^{
@@ -384,6 +384,7 @@ static CATransform3D CastTransform(book_frame frame) {
         [self placePane];
     });
     if (isAnimated) LWShelfGlide(self.layer, seen - self.seenHinge);
+    else [self.layer removeAnimationForKey:@"glide"];
 }
 
 - (void)showFront:(LWBookFront *)front place:(CGRect)place {

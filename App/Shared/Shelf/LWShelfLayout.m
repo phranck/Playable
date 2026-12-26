@@ -8,20 +8,16 @@
 
 const CGFloat LWShelfSpineWidth = 58;
 const CGFloat LWShelfPlayerWidth = 104;
-const CGFloat LWShelfNoteWidth = 38;
-const CGFloat LWShelfLetteringWidth = 20;
+const CGFloat LWShelfFloorHeight = 7;
 
 static const CGFloat kRailWidth = 20;
-static const CGFloat kFloorHeight = 7;
-/// How much of the dark ground shows above the books.
+/// How much of the wall shows above the books.
 static const CGFloat kOpenTop = 6;
 static const CGFloat kFrontWidth = 580;
 /// How far a front stays away from the upper and the lower edge of the window.
 static const CGFloat kFrontMargin = 4;
-/// How often a wide book counts.
-static const CGFloat kWideShare = 2.3;
-/// The narrowest color stripe of a normal book beside an open sheet.
-static const CGFloat kSmallestShare = 3;
+/// The least room for the books beside an open sheet: the widest one and a part of its neighbor.
+static const CGFloat kLeastShelf = 80;
 /// The second sheet: its width and how much lower and shorter than the front it is.
 static const CGFloat kEpisodeWidth = 372, kEpisodeTop = 9, kEpisodeBottom = 7;
 /// How far it reaches beyond the front where it lies over the right half of the list.
@@ -51,23 +47,21 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
 @implementation LWShelfLayout {
     /// The left edges of all pages and, last, the right edge of the search.
     CGFloat _pages[LWShelfPageSearch + 1];
-    /// The left edges of all books and, last, the right edge of the shelf.
-    NSArray<NSNumber *> *_books;
     CGFloat _width, _height, _scale;
 }
 
 - (instancetype)initWithSize:(CGSize)size
                         page:(LWShelfPage)page
                  playerWidth:(CGFloat)playerWidth
-                        wide:(NSArray<NSNumber *> *)wide
+                       books:(BOOL)hasBooks
                        scale:(CGFloat)scale {
-    return [self initWithSize:size page:page playerWidth:playerWidth wide:wide scale:scale hidesAllPodcasts:NO];
+    return [self initWithSize:size page:page playerWidth:playerWidth books:hasBooks scale:scale hidesAllPodcasts:NO];
 }
 
 - (instancetype)initWithSize:(CGSize)size
                         page:(LWShelfPage)page
                  playerWidth:(CGFloat)playerWidth
-                        wide:(NSArray<NSNumber *> *)wide
+                       books:(BOOL)hasBooks
                        scale:(CGFloat)scale
             hidesAllPodcasts:(BOOL)hidesAll {
     if (!(self = [super init])) return nil;
@@ -75,12 +69,10 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     _width = size.width;
     _height = size.height;
     _scale = scale;
-    let railWidth = wide.count ? kRailWidth : 0;
+    let railWidth = hasBooks ? kRailWidth : 0;
     let rightRailWidth = playerWidth > 0 ? railWidth : 0;
-    var shares = 0.0;
-    for (NSNumber *isWide in wide) shares += isWide.boolValue ? kWideShare : 1;
 
-    var room = size.width - railWidth - rightRailWidth - playerWidth - shares * kSmallestShare;
+    var room = size.width - railWidth - rightRailWidth - playerWidth - (hasBooks ? kLeastShelf : 0);
     for (LWShelfPage p = LWShelfPageToday; p <= LWShelfPageSearch; p++) {
         if (p == page || IsAlwaysThere(p, hidesAll)) room -= LWShelfSpineWidth;
     }
@@ -98,15 +90,7 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     _player = CGRectMake(size.width - playerWidth, 0, playerWidth, size.height);
     _rightRail = CGRectMake(CGRectGetMinX(_player) - rightRailWidth, 0, rightRailWidth, size.height);
     _shelf = CGRectMake(CGRectGetMaxX(_leftRail), 0, CGRectGetMinX(_rightRail) - CGRectGetMaxX(_leftRail), size.height);
-    _floor = CGRectMake(_shelf.origin.x, size.height - kFloorHeight, _shelf.size.width, kFloorHeight);
-
-    let edges = [NSMutableArray<NSNumber *> arrayWithObject:@(_shelf.origin.x)];
-    var before = 0.0;
-    for (NSNumber *isWide in wide) {
-        before += isWide.boolValue ? kWideShare : 1;
-        [edges addObject:@([self aligned:_shelf.origin.x + _shelf.size.width * before / shares])];
-    }
-    _books = edges;
+    _books = CGRectMake(_shelf.origin.x, kOpenTop, _shelf.size.width, _height - kOpenTop - LWShelfFloorHeight);
 
     return self;
 }
@@ -122,12 +106,7 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     return CGRectMake(_pages[page - 1], 0, _pages[page] - _pages[page - 1], _height);
 }
 
-- (CGRect)frameOfBookAtIndex:(NSUInteger)index {
-    let left = _books[index].doubleValue;
-    return CGRectMake(left, kOpenTop, _books[index + 1].doubleValue - left, _height - kOpenTop - kFloorHeight);
-}
-
-- (CGRect)frontOfBookAtIndex:(NSUInteger)index { return [self frontOfBookAtIndex:index withEpisode:NO]; }
+- (CGRect)frontAround:(CGFloat)middle { return [self frontAround:middle withEpisode:NO]; }
 
 - (LWShelfEpisodePlace)episodePlace {
     let room = CGRectGetWidth(_shelf);
@@ -143,8 +122,7 @@ static BOOL IsAlwaysThere(LWShelfPage page, BOOL hidesAll) {
     }
 }
 
-- (CGRect)frontOfBookAtIndex:(NSUInteger)index withEpisode:(BOOL)hasEpisode {
-    let middle = CGRectGetMidX([self frameOfBookAtIndex:index]);
+- (CGRect)frontAround:(CGFloat)middle withEpisode:(BOOL)hasEpisode {
     let place = self.episodePlace;
     let beside = !hasEpisode || place == LWShelfEpisodePlaceInsteadOfList ? 0 : place == LWShelfEpisodePlaceBeside ? kEpisodeWidth : kEpisodeOverhang;
     let last = CGRectGetMaxX(_shelf) - kFrontWidth - beside;

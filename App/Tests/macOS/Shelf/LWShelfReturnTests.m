@@ -88,10 +88,8 @@
     let identifier = cell.podcast.identifier;
     [self.stage.window makeFirstResponder:cell.hotspot];
     [self.stage press:@" " modifiers:0];
-    [self.stage wait:0.6];
+    XCTAssertTrue([self.stage waitFor:^BOOL { return self.stage.booksOutside.lastObject.isStanding && !self.stage.sheet; }]);
     XCTAssertEqualObjects(self.shelf.state.openBook.identifier, identifier);
-    XCTAssertTrue(self.stage.booksOutside.lastObject.isStanding);
-    XCTAssertNil(self.stage.sheet);
     return identifier;
 }
 

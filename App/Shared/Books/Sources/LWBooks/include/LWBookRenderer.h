@@ -90,6 +90,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, nonatomic, readonly) LWBookRenderer *sharedRenderer;
 - (instancetype)init NS_UNAVAILABLE;
 
+/// Delivers all pictures asked for from now on in the colors of a screen. They look the same, but Core Animation can take them as
+/// they are, where it would otherwise convert them on the main thread.
+/// @param space The color space of the screen, or `NULL` to leave the pictures in sRGB, which is how they are painted.
+- (void)useColorsOfScreen:(nullable CGColorSpaceRef)space;
+
 /// Paints a spine.
 /// @param book The book.
 /// @param size Size in points.

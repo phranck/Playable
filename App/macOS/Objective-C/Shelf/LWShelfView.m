@@ -16,7 +16,8 @@
 #import "LWShelfMotion.h"
 #import "LWShelfNotice.h"
 #import "LWShelfPictures.h"
-#import "LWShelfTag.h"
+#import "LWShelfRow.h"
+#import "LWShelfRowView.h"
 #import "LWShelfWindow.h"
 #import "LWSpineView.h"
 #import "Macros.h"
@@ -24,8 +25,6 @@
 #import "NSView+ShelfOrder.h"
 #import "NSView+WindowDrag.h"
 
-/// How much of the shadow of the floor stands above it, in points.
-static const CGFloat kFloorShadow = 3;
 static const NSTimeInterval kAppearanceTime = 0.5;
 /// The shadows an open sheet throws to both sides and the player throws on the shelf: how wide and how dark.
 static const CGFloat kSheetShadowWidth = 24, kSheetShadowStrength = 0.28;
@@ -35,23 +34,19 @@ static const CGFloat kPlayerShadowWidth = 34, kPlayerShadowStrength = 0.33;
 static const double kPaperShare = 0.13;
 static const uint32_t kPaper = 0xffffff, kDarkPaper = 0x15181b;
 
-/// What lies above what. Everything further right covers its left neighbor, so gliding aside uncovers it.
+/// What lies above what. The books stand below everything that can glide aside, so it uncovers them.
 typedef NS_ENUM(NSInteger, LWShelfLevel) {
-    LWShelfLevelBack = -1,
+    LWShelfLevelWall = -1,
+    LWShelfLevelBooks,
     /// The pages lie between this and the next one, by their number.
     LWShelfLevelPages = 0,
     LWShelfLevelLeftRail = 10,
-    LWShelfLevelFloor,
-    LWShelfLevelBooks,
-    /// A book lies this much higher whilst its shadow falls on its right neighbor.
-    LWShelfLevelRaise = 2,
     LWShelfLevelSheetShadow = 90,
     LWShelfLevelRightRail = 100,
     LWShelfLevelPlayerShadow,
     /// Each book that is pulled out lies above the one before.
     LWShelfLevelOut,
     LWShelfLevelPlayer = 100000,
-    LWShelfLevelTag,
     LWShelfLevelNotice,
     LWShelfLevelBadges
 };
@@ -70,7 +65,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic, readwrite) BOOL isGliding;
 /// Whether the pictures for the next arrangement are still being painted, so nothing stands where it belongs yet.
 @property (nonatomic) BOOL isPreparing;
-/// Every spine on screen by the ID of its podcast, also those that are about to be covered.
+/// Every spine on screen by the ID of its podcast, also those that are about to fade.
 @property (nonatomic, strong) NSMutableDictionary<NSString *, LWBookSpineView *> *books;
 /// The IDs in the shelf from left to right, as they were arranged last.
 @property (nonatomic, copy) NSArray<NSString *> *order;
@@ -100,9 +95,9 @@ typedef NS_ENUM(NSUInteger, LWFrontButton) { LWFrontButtonListen, LWFrontButtonS
 static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { return one == other || [one isEqualToString:other]; }
 
 @implementation LWShelfView {
-    CALayer *_back, *_leftRail, *_rightRail, *_floor;
+    CALayer *_wall, *_leftRail, *_rightRail;
+    LWShelfRowView *_row;
     CALayer *_shadowBefore, *_shadowBehind, *_playerShadow;
-    LWShelfTag *_tag;
     CALayer *_badges;
     CGFloat _paintedHeight, _paintedScale;
     /// Whether the left button went down on the shelf itself and did not move the window since.
@@ -118,18 +113,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     self.wantsLayer = YES;
     self.layer.masksToBounds = YES;
 
-    _back = [self addLayerAtLevel:LWShelfLevelBack];
-    _back.backgroundColor = NSColor.shelfBackColor.CGColor;
+    _wall = [self addLayerAtLevel:LWShelfLevelWall];
+    _wall.backgroundColor = NSColor.shelfBackColor.CGColor;
     _leftRail = [self addLayerAtLevel:LWShelfLevelLeftRail];
     _rightRail = [self addLayerAtLevel:LWShelfLevelRightRail];
-    _floor = [self addLayerAtLevel:LWShelfLevelFloor];
     _shadowBefore = [self addLayerAtLevel:LWShelfLevelSheetShadow];
     _shadowBehind = [self addLayerAtLevel:LWShelfLevelSheetShadow];
     _shadowBefore.opacity = _shadowBehind.opacity = 0;
     _playerShadow = [self addLayerAtLevel:LWShelfLevelPlayerShadow];
-    _tag = LWShelfTag.layer;
-    _tag.zPosition = LWShelfLevelTag;
-    [self.layer addSublayer:_tag];
     _books = NSMutableDictionary.new;
     _outside = NSMutableDictionary.new;
     _episodes = NSMutableDictionary.new;
@@ -137,6 +128,12 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     _prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 
     @weakify(self);
+    // The first view is also the last one a click reaches, so nobody meets a book that is scrolled below a page.
+    _row = [[LWShelfRowView alloc] initWithFrame:NSZeroRect];
+    _row.prefersNoMotion = _prefersNoMotion;
+    _row.didScroll = ^(BOOL isGliding) { @strongify(self); [self followBooksAnimated:isGliding]; };
+    [self addSubview:_row];
+    _row.layer.zPosition = LWShelfLevelBooks;
     let pages = [NSMutableArray<LWSpineView *> new];
     for (LWShelfPage page = LWShelfPageToday; page <= LWShelfPageSearch; page++) {
         let spine = [[LWSpineView alloc] initWithPage:page];
@@ -441,6 +438,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 - (void)mouseDown:(NSEvent *)event { _isPressed = YES; }
 - (void)pressBecameWindowDrag { _isPressed = NO; }
 
+/// Between the books the pointer is over the wall, and there the row scrolls as well.
+- (void)scrollWheel:(NSEvent *)event {
+    let isInRow = _row.overflow > 0 && CGRectContainsPoint(_row.room, [self convertPoint:event.locationInWindow fromView:nil]);
+    if (isInRow) [_row scrollWheel:event];
+    else [super scrollWheel:event];
+}
+
 /// The end of a press that began on something else arrives here as well.
 - (void)mouseUp:(NSEvent *)event {
     if (!_isPressed) return;
@@ -465,11 +469,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)viewDidChangeBackingProperties {
     [super viewDidChangeBackingProperties];
+    [LWBookRenderer.sharedRenderer useColorsOfScreen:self.window.colorSpace.CGColorSpace];
     [self arrangeAnimated:NO];
 }
 
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
+    [LWBookRenderer.sharedRenderer useColorsOfScreen:self.window.colorSpace.CGColorSpace];
     let center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self name:NSWindowDidChangeOcclusionStateNotification object:nil];
     if (self.window) [center addObserver:self selector:@selector(watchedDidChange) name:NSWindowDidChangeOcclusionStateNotification object:self.window];
@@ -478,12 +484,10 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (LWShelfLayout *)currentArrangement {
-    let wide = [NSMutableArray<NSNumber *> new];
-    for (LWShelfPodcast *book in self.state.books) [wide addObject:@([self.state isWide:book])];
     return [[LWShelfLayout alloc] initWithSize:self.bounds.size
                                           page:self.state.openPage
                                    playerWidth:self.playerWidth
-                                          wide:wide
+                                          books:self.state.books.count > 0
                                          scale:self.window.backingScaleFactor ?: 1
                               hidesAllPodcasts:self.state.suggestions && ![[self.state.books valueForKey:@"isSubscribed"] containsObject:@YES]];
 }
@@ -515,23 +519,21 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     let now = NSDate.date;
     // The front comes first, because the listener waits for it.
     if ([self paintFrontThen:done]) open++;
-    [self.state.books enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
-        let size = [self.arrangement frameOfBookAtIndex:index].size;
-        if ([self.books[podcast.identifier] prepareSize:size scale:self.window.backingScaleFactor now:now completion:done]) open++;
-    }];
+    for (LWShelfPodcast *podcast in self.state.books) {
+        if ([self.books[podcast.identifier] prepareSize:[self sizeOfBook:podcast] scale:self.window.backingScaleFactor now:now completion:done]) open++;
+    }
     done();
 }
 
+- (CGSize)sizeOfBook:(LWShelfPodcast *)podcast { return CGSizeMake([LWShelfRow widthOfBook:podcast.bookID], CGRectGetHeight(self.arrangement.books)); }
+
 - (void)showAnimated:(BOOL)isAnimated {
     self.isPreparing = NO;
-    let motion = self.motion;
     let glides = isAnimated && !self.prefersNoMotion;
     self.isGliding = glides;
     if (isAnimated && !glides) LWShelfDissolve(self.layer, LWShelfFadeTime);
 
-    [_tag hide];
     LWShelfAtOnce(^{
-        // Books start from where the rail is seen, so it has to move after them.
         [self arrangeBooksAnimated:glides];
         [self arrangePagesAnimated:glides];
         for (LWSpineView *spine in self.pages) spine.keepsSheet = spine.page == self.state.pageBehind;
@@ -544,10 +546,19 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [self motionDidEnd];
         return;
     }
+    [self endMotionAfter:LWShelfMotionTime];
+}
+
+/// Waits until everything has glided to its place. A book that leans again at the end of its way home takes longer.
+- (void)endMotionAfter:(NSTimeInterval)time {
+    let motion = self.motion;
     @weakify(self);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(LWShelfMotionTime * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(time * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         @strongify(self);
-        if (motion == self.motion) [self motionDidEnd];
+        if (!self || motion != self.motion) return;
+        let left = self->_row.timeLeft;
+        if (left > 0) [self endMotionAfter:left];
+        else [self motionDidEnd];
     });
 }
 
@@ -566,11 +577,16 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         let spine = self.books[identifier];
         if ([self.order containsObject:identifier]) [spine settle];
         else if (!self.outside[identifier]) {
-            [spine removeFromSuperview];
+            [_row removeSpine:spine];
             [self.books removeObjectForKey:identifier];
         }
     }
-    for (LWBookView *book in self.outside.allValues) [book followToPlace:[self placeOfFront:book.spine.podcast.identifier] animated:NO];
+    [self followBooksAnimated:NO];
+}
+
+/// Takes the books that are outside along with the row.
+- (void)followBooksAnimated:(BOOL)isAnimated {
+    for (NSString *identifier in self.outside) [self.outside[identifier] followToPlace:[self placeOfFront:identifier] animated:isAnimated];
 }
 
 /// Gives a layer its place and lets it glide there from where it is seen.
@@ -643,13 +659,10 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (void)arrangeRailsAnimated:(BOOL)isAnimated {
     let height = NSHeight(self.bounds), scale = self.window.backingScaleFactor;
-    let shelf = self.arrangement.shelf;
-    let floor = self.arrangement.floor;
 
-    _back.frame = self.bounds;
+    _wall.frame = self.bounds;
     [self move:_leftRail to:self.arrangement.leftRail animated:isAnimated];
     [self move:_rightRail to:self.arrangement.rightRail animated:isAnimated];
-    _floor.frame = CGRectMake(shelf.origin.x, floor.origin.y - kFloorShadow, shelf.size.width, floor.size.height + kFloorShadow);
     let player = self.arrangement.player;
     if (self.player) [self moveView:self.player to:player animated:isAnimated];
     _playerShadow.hidden = !self.player;
@@ -667,7 +680,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         id rail = [LWShelfPictures railWithHeight:self->_paintedHeight scale:self->_paintedScale];
         self->_leftRail.contents = rail;
         self->_rightRail.contents = rail;
-        self->_floor.contents = [LWShelfPictures floorWithScale:self->_paintedScale];
+        [self->_row paintWithScale:self->_paintedScale];
         id sheet = [LWShelfPictures shadowWithWidth:kSheetShadowWidth strength:kSheetShadowStrength scale:self->_paintedScale];
         self->_shadowBefore.contents = self->_shadowBehind.contents = sheet;
         self->_playerShadow.contents = [LWShelfPictures shadowWithWidth:kPlayerShadowWidth strength:kPlayerShadowStrength scale:self->_paintedScale];
@@ -679,7 +692,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [super viewDidChangeEffectiveAppearance];
     if (_paintedHeight <= 0) return;
 
-    for (CALayer *layer in @[_leftRail, _rightRail, _floor]) LWShelfDissolve(layer, kAppearanceTime);
+    for (CALayer *layer in @[_leftRail, _rightRail]) LWShelfDissolve(layer, kAppearanceTime);
     LWShelfAtOnce(^{ [self paintRails]; });
     // Suggestions take their color from the fixed spines, and the sheet of the episodes lies on another paper.
     if (self.state.suggestions || self.state.openBook.hasEpisodes) [self paintBooks];
@@ -717,7 +730,6 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             @strongify(self, spine);
             return self && spine ? [LWShelfMenu menuForPodcast:spine.podcast source:self.source] : nil;
         };
-        spine.raise = ^(BOOL isRaised) { @strongify(self, spine); [self raise:spine by:isRaised]; };
         [self loadCoverOfPodcast:podcast];
     }
 }
@@ -758,13 +770,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     let now = NSDate.date;
     @weakify(self);
-    [self.state.books enumerateObjectsUsingBlock:^(LWShelfPodcast *podcast, NSUInteger index, BOOL *stop) {
-        @strongify(self);
+    for (LWShelfPodcast *podcast in self.state.books) {
         let spine = self.books[podcast.identifier];
         dispatch_block_t show = ^{ @strongify(self); if (!self.isGliding && !self.isPreparing) [spine settle]; };
-        let size = [self.arrangement frameOfBookAtIndex:index].size;
-        if (![spine prepareSize:size scale:self.window.backingScaleFactor now:now completion:show]) show();
-    }];
+        if (![spine prepareSize:[self sizeOfBook:podcast] scale:self.window.backingScaleFactor now:now completion:show]) show();
+    }
     dispatch_block_t show = ^{
         @strongify(self);
         let identifier = self.state.openBook.identifier;
@@ -776,78 +786,42 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self scheduleMinute];
 }
 
-/// Puts every spine to its new place, from left to right.
+/// Hands the books to the row. One that is outside, on its way or on air stands upright.
 - (void)arrangeBooksAnimated:(BOOL)isAnimated {
-    let books = self.state.books;
-    let start = self.arrangement.leftRail;
-    // What appears moves like its left neighbor, as if it had always stood behind the next one.
-    var way = CGRectGetWidth(_leftRail.frame) > 0 ? LWShelfSeenX(_leftRail) - _leftRail.anchorPoint.x * CGRectGetWidth(start) - CGRectGetMinX(start) : 0;
-
-    let old = self.order;
-    self.order = [books valueForKey:@"identifier"];
-    for (NSUInteger i = 0; i < books.count; i++) {
-        let spine = self.books[self.order[i]];
-        let place = [self.arrangement frameOfBookAtIndex:i];
-        spine.leaving = NO;
-        if (spine.superview) way = LWShelfSeenX(spine.layer) - CGRectGetMinX(place);
-        // The order of the views is the order for VoiceOver, for the tabulator key and for clicks.
-        else [self addSubview:spine positioned:NSWindowAbove relativeTo:i ? self.books[self.order[i - 1]] : self.pages.lastObject];
-        spine.frame = place;
-        spine.layer.zPosition = LWShelfLevelBooks + (CGFloat)i;
-        if (isAnimated) LWShelfGlide(spine.layer, CGRectGetMinX(place) + way);
-        else {
-            [spine.layer removeAnimationForKey:@"glide"];
-            [spine stretch];
-        }
-        [spine showPreparedWhilstGliding:isAnimated && !spine.isOut];
+    let spines = [NSMutableArray<LWBookSpineView *> new];
+    let upright = [NSMutableSet<NSString *> setWithArray:self.outside.allKeys];
+    let open = self.state.openBook.identifier;
+    if (open) [upright addObject:open];
+    for (LWShelfPodcast *podcast in self.state.books) {
+        [spines addObject:self.books[podcast.identifier]];
+        if (LWShelfBroadcastIsAudible(podcast.broadcast) && ![self.state isSuggestion:podcast]) [upright addObject:podcast.identifier];
     }
-
-    var edge = CGRectGetMinX(self.arrangement.shelf);
-    var level = (CGFloat)LWShelfLevelBooks;
-    for (NSString *identifier in old) {
-        let spine = self.books[identifier];
-        if ([self.order containsObject:identifier]) {
-            edge = NSMaxX(spine.frame);
-            level = spine.layer.zPosition;
-            continue;
-        }
-        // It stays as a picture until its right neighbor has covered it.
-        let from = LWShelfSeenX(spine.layer);
-        spine.leaving = YES;
-        [spine setFrameOrigin:NSMakePoint(edge, NSMinY(spine.frame))];
-        spine.layer.zPosition = level + 0.5;
-        if (isAnimated) LWShelfGlide(spine.layer, from);
+    self.order = [self.state.books valueForKey:@"identifier"];
+    _row.frame = self.bounds;
+    [_row arrangeSpines:spines upright:upright room:self.arrangement.shelf books:self.arrangement.books showing:open animated:isAnimated];
+    for (LWBookSpineView *spine in spines) {
+        if (!isAnimated) [spine stretch];
+        [spine settle];
     }
 }
 
-- (void)raise:(LWBookSpineView *)spine by:(BOOL)isRaised {
-    let index = [self.order indexOfObject:spine.podcast.identifier];
-    if (index == NSNotFound) return;
+/// A book that came home may lean again. An arrangement that is still being prepared does it anyway.
+- (void)leanAgain {
+    if (self.isPreparing) return;
 
-    let level = LWShelfLevelBooks + (CGFloat)index;
-    if (isRaised) LWShelfAtOnce(^{ spine.layer.zPosition = level + LWShelfLevelRaise - 0.5; });
-    else {
-        @weakify(self);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, BOOK_HOVER_MS * (int64_t)NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-            @strongify(self);
-            if (self && !spine.spine.isOver && !spine.listen.isOver && [self.order indexOfObject:spine.podcast.identifier] == index) {
-                LWShelfAtOnce(^{ spine.layer.zPosition = level; });
-            }
-        });
-    }
-    if (isRaised && NSWidth(spine.frame) < LWShelfLetteringWidth) {
-        [_tag showName:spine.podcast.name at:NSMidX(spine.frame) within:NSWidth(self.bounds) scale:self.window.backingScaleFactor ?: 1];
-    }
-    else [_tag hide];
+    [self arrangeBooksAnimated:!self.prefersNoMotion];
+    if (_row.timeLeft <= 0 || self.isGliding) return;
+    self.isGliding = YES;
+    [self endMotionAfter:_row.timeLeft];
 }
 
 // MARK: - Books outside
 
 - (CGRect)placeOfFront:(NSString *)identifier {
-    let index = [self.order indexOfObject:identifier];
-    let last = self.outside[identifier].place;
+    if (![self.order containsObject:identifier]) return self.outside[identifier].place;
+
     let hasEpisode = self.state.openEpisode != 0 && [identifier isEqualToString:self.state.openBook.identifier];
-    return index == NSNotFound ? last : [self.arrangement frontOfBookAtIndex:index withEpisode:hasEpisode];
+    return [self.arrangement frontAround:[_row middleOfBook:identifier] withEpisode:hasEpisode];
 }
 
 - (BOOL)choosesDigit { return self.choosingID && self.state.openBook.isPinned && [self.choosingID isEqualToString:self.state.openBook.identifier]; }
@@ -885,9 +859,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
  */
 - (BOOL)paintFrontThen:(dispatch_block_t)done {
     let podcast = self.state.openBook;
-    let index = podcast ? [self.state.books indexOfObject:podcast] : NSNotFound;
     let scale = self.window.backingScaleFactor;
-    if (index == NSNotFound || scale <= 0) {
+    if (!podcast || ![self.state.books containsObject:podcast] || scale <= 0) {
         self.front = nil;
         self.askedFrontLook = nil;
         self.choosingID = nil;
@@ -896,7 +869,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (!self.choosesDigit) self.choosingID = nil;
     let digit = [self.source digitOfPodcast:podcast.identifier];
     let buttons = [self buttonsForPodcast:podcast];
-    let size = [self.arrangement frontOfBookAtIndex:index].size;
+    let size = [self.arrangement frontAround:0].size;
     LWBook *book = [self.books[podcast.identifier].book copy];
     book.title = podcast.name;
     book.text = podcast.text;
@@ -1011,6 +984,16 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (!open) return;
 
     var book = self.outside[open];
+    let wait = isAnimated && !book ? [_row timeUntilUpright:open] : 0;
+    if (wait > 0) {
+        let motion = self.motion;
+        @weakify(self);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            @strongify(self);
+            if (motion == self.motion) [self arrangeOutsideAnimated:YES];
+        });
+        return;
+    }
     if (!book && self.front) {
         book = [[LWBookView alloc] initWithSpine:self.books[open] front:self.front place:[self placeOfFront:open]];
         [self frontWasTaken];
@@ -1020,7 +1003,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         [self addSubview:book];
         // The spine may still glide to its place. The book glides with it.
         let home = self.books[open];
-        if (isAnimated) LWShelfGlide(book.layer, LWShelfSeenX(home.layer) - NSMinX(home.frame));
+        if (isAnimated) LWShelfGlide(book.layer, [_row seenLeftOfSpine:home] - NSMinX(home.place));
     }
     else if (book && self.front) [self giveFrontTo:book];
     if (!book) return;
@@ -1071,9 +1054,10 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             [self.outside removeObjectForKey:identifier];
             [self.episodes removeObjectForKey:identifier];
             if (![self.order containsObject:identifier]) {
-                [self.books[identifier] removeFromSuperview];
+                [self->_row removeSpine:self.books[identifier]];
                 [self.books removeObjectForKey:identifier];
             }
+            [self leanAgain];
         }
         [self stirBooks];
     };
@@ -1098,7 +1082,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 // MARK: - What moves by itself
 
 - (void)setPrefersNoMotion:(BOOL)prefersNoMotion {
-    _prefersNoMotion = prefersNoMotion;
+    _prefersNoMotion = _row.prefersNoMotion = prefersNoMotion;
     for (LWBookSpineView *spine in self.books.allValues) spine.prefersNoMotion = prefersNoMotion;
     [self stirBooks];
 }

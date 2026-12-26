@@ -133,7 +133,7 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
 
 // MARK: - The end of a broadcast
 
-- (void)testAnEndedBroadcastKeepsItsPlaceAndWidthUntilTheNextAction {
+- (void)testAnEndedBroadcastKeepsItsPlaceUntilTheNextAction {
     let before = Many(30);
     before[25].broadcast = LWShelfBroadcastLive;
     [self.state updatePodcasts:before];
@@ -141,7 +141,6 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
 
     let index = [self.names indexOfObject:@"Show 125"];
     XCTAssertNotEqual(index, NSNotFound);
-    XCTAssertTrue([self.state isWide:self.state.books[index]]);
     XCTAssertEqual(self.state.books[index].broadcast, LWShelfBroadcastNone);
 
     [self.state togglePage:LWShelfPageToday];
@@ -156,20 +155,6 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     [self.state releaseEndedBroadcasts];
 
     XCTAssertFalse([self.names containsObject:@"Show 125"]);
-}
-
-- (void)testOnlyAudibleBroadcastsAreWide {
-    let podcasts = Many(4);
-    podcasts[0].broadcast = LWShelfBroadcastSoon;
-    podcasts[1].broadcast = LWShelfBroadcastLive;
-    podcasts[2].broadcast = LWShelfBroadcastBreak;
-    podcasts[3].broadcast = LWShelfBroadcastEnding;
-    [self.state updatePodcasts:podcasts];
-
-    XCTAssertFalse([self.state isWide:podcasts[0]]);
-    XCTAssertTrue([self.state isWide:podcasts[1]]);
-    XCTAssertFalse([self.state isWide:podcasts[2]]);
-    XCTAssertTrue([self.state isWide:podcasts[3]]);
 }
 
 // MARK: - What is open
@@ -270,14 +255,12 @@ static NSArray<LWShelfPodcast *> *Many(NSUInteger count) {
     self.state.suggestions = @[@"Quiet", @"Live", @"gone"];
     XCTAssertEqualObjects(self.names, (@[@"Live", @"Quiet"]));
     XCTAssertTrue([self.state isSuggestion:live]);
-    XCTAssertFalse([self.state isWide:live], @"All suggestions are equally wide");
 
     live.subscribed = YES;
     [self.state updatePodcasts:@[live, Unknown(@"Other"), Unknown(@"Quiet")]];
     XCTAssertFalse([self.state isSuggestion:live]);
     self.state.suggestions = nil;
     XCTAssertEqualObjects(self.names, @[@"Live"]);
-    XCTAssertTrue([self.state isWide:live]);
 }
 
 - (void)testWithSuggestionsClosingLeadsBackToToday {

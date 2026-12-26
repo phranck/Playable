@@ -17,8 +17,8 @@ const int64_t LWShelfWholeText = -1;
 @property (nonatomic) int64_t openEpisode;
 /// The podcast that was opened last. Outside the shelf it is the guest.
 @property (nonatomic, copy, nullable) NSString *guestID;
-/// Podcasts whose broadcast ended since the last action, each with whether its book was wide.
-@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *ended;
+/// The IDs of podcasts whose broadcast ended since the last action.
+@property (nonatomic, strong) NSMutableSet<NSString *> *ended;
 @end
 
 @implementation LWShelfState
@@ -28,7 +28,7 @@ const int64_t LWShelfWholeText = -1;
 
     _books = @[];
     _podcasts = @{};
-    _ended = NSMutableDictionary.new;
+    _ended = NSMutableSet.new;
 
     return self;
 }
@@ -41,11 +41,6 @@ const int64_t LWShelfWholeText = -1;
 - (void)setOpenID:(NSString *)openID {
     _openID = [openID copy];
     _openEpisode = 0;
-}
-
-- (BOOL)isWide:(LWShelfPodcast *)podcast {
-    if (self.suggestions) return NO;
-    return LWShelfBroadcastIsAudible(podcast.broadcast) || self.ended[podcast.identifier].boolValue;
 }
 
 // MARK: - Suggestions
@@ -67,10 +62,10 @@ const int64_t LWShelfWholeText = -1;
 
     for (LWShelfPodcast *book in self.books) {
         if (known[book.identifier].broadcast != LWShelfBroadcastNone) {
-            [self.ended removeObjectForKey:book.identifier];
+            [self.ended removeObject:book.identifier];
         }
         else if (book.broadcast != LWShelfBroadcastNone) {
-            self.ended[book.identifier] = @([self isWide:book]);
+            [self.ended addObject:book.identifier];
         }
     }
 
@@ -82,7 +77,7 @@ const int64_t LWShelfWholeText = -1;
 /// How early a podcast is chosen. Lower comes first, and `NSNotFound` is not chosen at all.
 - (NSInteger)rankOf:(LWShelfPodcast *)podcast {
     if (podcast.subscribed && podcast.broadcast != LWShelfBroadcastNone) return 0;
-    if (self.ended[podcast.identifier]) return 0;
+    if ([self.ended containsObject:podcast.identifier]) return 0;
     if (podcast.pinned || [self isSuggestion:podcast]) return 1;
     if (!podcast.subscribed) return NSNotFound;
     return podcast.newEpisodes ? 2 : 3;

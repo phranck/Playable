@@ -52,6 +52,12 @@ static const CGFloat kFocusFrame = 3;
     return menu != nil;
 }
 
+/// AppKit cuts off a part of a view that stands in a turned one.
+- (NSRect)accessibilityFrame {
+    if (self.superview.frameCenterRotation == 0 || !self.window) return [super accessibilityFrame];
+    return [self.window convertRectToScreen:[self convertRect:self.bounds toView:nil]];
+}
+
 // MARK: - Keyboard
 
 - (BOOL)acceptsFirstResponder { return !self.isHiddenOrHasHiddenAncestor; }
@@ -64,6 +70,8 @@ static const CGFloat kFocusFrame = 3;
 
 - (BOOL)becomeFirstResponder {
     [self showFocus];
+    // A click has to end where it began, so nothing may move below it.
+    if (self.didFocus && NSApp.currentEvent.type != NSEventTypeLeftMouseDown) self.didFocus();
     return [super becomeFirstResponder];
 }
 

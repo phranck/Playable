@@ -39,6 +39,10 @@
 #define BOOK_CROSS_LINE 2.0F
 /** Number of bindings; fixed forever, because it decides which book gets which. */
 #define BOOK_BINDINGS 42
+/** Width of the narrowest book in points; fixed forever like the bindings. */
+#define BOOK_NARROWEST 46
+/** Width of the widest book in points; fixed forever like the bindings. */
+#define BOOK_WIDEST 58
 
 /** Length of a permanent ID with its closing zero. */
 #define BOOK_ID_BYTES 37
@@ -177,6 +181,13 @@ bool book_permanent_id(const char *address, char id[BOOK_ID_BYTES]);
 
 /** Number of the binding, 1 to BOOK_BINDINGS, that belongs to an identifier. */
 int book_binding(const char *id);
+
+/**
+ * Width of the spine that belongs to an identifier. A host gives the book this width wherever and in whatever state it shows it.
+ * @param id permanent identifier, or NULL
+ * @return whole points from BOOK_NARROWEST to BOOK_WIDEST, and BOOK_NARROWEST for NULL
+ */
+int book_width(const char *id);
 
 /**
  * Paints a spine.

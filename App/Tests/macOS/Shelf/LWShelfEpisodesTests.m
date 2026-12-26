@@ -32,12 +32,6 @@
     self.stage.shelf.prefersNoMotion = NO;
 }
 
-/// Waits until something is so, at most three seconds.
-- (BOOL)waitFor:(BOOL (^)(void))condition {
-    for (NSUInteger i = 0; i < 300 && !condition(); i++) [self.stage wait:0.01];
-    return condition();
-}
-
 - (LWBookView *)book { return self.stage.booksOutside.lastObject; }
 - (LWEpisodesPage *)page { return (LWEpisodesPage *)self.book.contents; }
 - (LWEpisodeSheet *)sheet { return (LWEpisodeSheet *)self.book.sheet; }
@@ -46,13 +40,13 @@
 
 - (void)pullOut:(NSString *)identifier {
     [[self.stage spineOf:identifier].spine accessibilityPerformPress];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1 && self.book.isStanding && self.page.episodes; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1 && self.book.isStanding && self.page.episodes; }]);
 }
 
 - (void)openRow:(NSUInteger)index {
     let number = self.page.shownEpisodes[index].number;
     [self.rows[index] accessibilityPerformPress];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.sheet.episode.number == number; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.sheet.episode.number == number; }]);
     [self.stage wait:0.7];
 }
 
@@ -63,9 +57,9 @@
 
 - (void)testTheFrontCarriesTheEpisodesFromTheFirstMoment {
     [[self.stage spineOf:@"p4"].spine accessibilityPerformPress];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.page.episodes.count == 60; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.page.episodes.count == 60; }]);
     XCTAssertFalse(self.book.isStanding);
-    XCTAssertTrue([self waitFor:^BOOL{ return self.book.isStanding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.book.isStanding; }]);
     let place = [self placeOf:self.page];
     XCTAssertTrue(NSContainsRect(self.book.place, place));
     XCTAssertGreaterThanOrEqual(NSMinX(place), CGRectGetMinX(self.book.place) + 34);
@@ -75,7 +69,7 @@
 
 - (void)testAPodcastWithoutAFeedKeepsThePlainFront {
     [[self.stage spineOf:@"p5"].spine accessibilityPerformPress];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.book.isStanding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.book.isStanding; }]);
     XCTAssertNil(self.page);
     XCTAssertTrue(CGRectIsEmpty(self.book.contentsPlace));
 }
@@ -108,7 +102,7 @@
         page = self.page;
         [self openRow:0];
         [self.book.hotspots.lastObject accessibilityPerformPress];
-        XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
+        XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 0; }]);
         [self.stage wait:0.8];
     }
     XCTAssertNil(page);
@@ -120,7 +114,7 @@
 - (void)testAClickOnAnEpisodeBringsTheSecondSheetAndAnotherOneTakesItAway {
     [self pullOut:@"p4"];
     [self.stage clickAt:[self middleOf:self.rows[1]]];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.sheet != nil; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.sheet != nil; }]);
     [self.stage wait:0.7];
     let episode = self.stage.example.episodes[@"p4"][1];
     XCTAssertEqual(self.openEpisode, episode.number);
@@ -158,7 +152,7 @@
 - (void)testAPodcastAndItsEpisodeOpenTogether {
     let episode = self.stage.example.episodes[@"p7"][0];
     [self.stage.shelf openEpisode:episode.number ofPodcast:@"p7"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.sheet.episode.number == episode.number; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.sheet.episode.number == episode.number; }]);
     XCTAssertTrue(self.book.isStanding);
     XCTAssertEqualObjects(self.book.spine.podcast.identifier, @"p7");
 }
@@ -167,7 +161,7 @@
     [self pullOut:@"p4"];
     [self openRow:0];
     [[self.stage spineOf:@"p7"].spine accessibilityPerformPress];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.stage.booksOutside.count == 1 && [self.book.spine.podcast.identifier isEqualToString:@"p7"] && self.book.isStanding; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.stage.booksOutside.count == 1 && [self.book.spine.podcast.identifier isEqualToString:@"p7"] && self.book.isStanding; }]);
     XCTAssertNil(self.sheet);
     XCTAssertEqual(self.openEpisode, 0);
 }
@@ -175,7 +169,7 @@
 - (void)testAnEpisodeThatIsGoneClosesTheSheet {
     [self pullOut:@"p4"];
     [self.stage.shelf openEpisode:4711 ofPodcast:@"p4"];
-    XCTAssertTrue([self waitFor:^BOOL{ return self.openEpisode == 0; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return self.openEpisode == 0; }]);
     XCTAssertNil(self.sheet);
 }
 
@@ -196,7 +190,7 @@
 
     self.stage.example.listeningEpisode = number;
     [self.stage.example announceChange];
-    XCTAssertTrue([self waitFor:^BOOL{ return [listen.accessibilityLabel isEqualToString:NSLocalizedString(@"Pause", nil)]; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [listen.accessibilityLabel isEqualToString:NSLocalizedString(@"Pause", nil)]; }]);
     XCTAssertEqual(self.page.playing, number);
 }
 
@@ -246,7 +240,7 @@
     text.frame = NSMakeRect(0, 0, 500, first);
     let seen = [[self.stage viewsOfClass:LWShelfHotspot.class in:text] valueForKey:@"frame"];
 
-    XCTAssertTrue([self waitFor:^BOOL{ return text.isWhole; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return text.isWhole; }]);
     XCTAssertGreaterThan(grown, 1UL);
     let height = [text heightForWidth:500];
     text.frame = NSMakeRect(0, 0, 500, height);
@@ -291,7 +285,7 @@
     [sheet showChapters:self.stage.example.chapters];
     let rows = ^{ return [self.stage viewsOfClass:NSClassFromString(@"LWEpisodeChapterRow") in:sheet]; };
     XCTAssertEqual(rows().count, 0U);
-    XCTAssertTrue([self waitFor:^BOOL{ return rows().count == 2; }]);
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return rows().count == 2; }]);
     let text = [self.stage viewsOfClass:LWEpisodeText.class in:sheet].firstObject;
     XCTAssertGreaterThan(NSMinY(rows().firstObject.frame), NSMaxY(text.frame));
 }

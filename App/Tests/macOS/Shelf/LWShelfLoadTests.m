@@ -178,6 +178,63 @@ static double usedMegabytes(void) {
     [stage close];
 }
 
+/// Leaning, straightening, coming, leaving and going on air, whilst the main thread is watched.
+- (void)testNothingHoldsUpAMovingRow {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) subscriptions:14 dark:NO];
+    [stage wait:2];
+    let podcast = ^(NSString *identifier) {
+        for (LWShelfPodcast *each in stage.example.podcasts) if ([each.identifier isEqualToString:identifier]) return each;
+        return (LWShelfPodcast *)nil;
+    };
+    let leaning = [stage.bookSpines filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"frameCenterRotation != 0"]].firstObject.podcast.identifier;
+    NSArray<NSArray *> *steps = @[
+        @[@"leaning book out", ^{ [stage.shelf toggleBook:leaning]; }],
+        @[@"leaning book home", ^{ [stage.shelf toggleBook:leaning]; }],
+        @[@"on air", ^{ podcast(leaning).broadcast = LWShelfBroadcastLive; [stage.example announceChange]; }],
+        @[@"leaves", ^{ podcast(@"p6").subscribed = NO; [stage.example announceChange]; }],
+        @[@"comes", ^{ podcast(@"p6").subscribed = YES; [stage.example announceChange]; }],
+        @[@"page", ^{ [stage.shelf togglePage:LWShelfPageToday]; }],
+    ];
+    for (NSArray *step in steps) {
+        let used = usedSeconds();
+        __block CFTimeInterval last = CACurrentMediaTime(), longest = 0;
+        __block NSUInteger missed = 0;
+        let timer = [NSTimer scheduledTimerWithTimeInterval:0.002 repeats:YES block:^(NSTimer *timer) {
+            let now = CACurrentMediaTime();
+            longest = MAX(longest, now - last);
+            if (now - last > 1.0 / 60) missed++;
+            last = now;
+        }];
+        ((dispatch_block_t)step[1])();
+        [stage wait:2];
+        [timer invalidate];
+        [self note:[NSString stringWithFormat:@"row, %@: longest hold %.1f ms, holds over a frame %lu, processor %.0f ms", step[0], longest * 1000, missed, (usedSeconds() - used) * 1000]];
+        XCTAssertLessThan(longest, 1.0 / 60);
+    }
+    [stage close];
+}
+
+- (void)testARowScrollsWithinAFrame {
+    let stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1080, 680) subscriptions:20 dark:NO];
+    [stage wait:2];
+    let steps = [NSMutableArray<NSNumber *> new];
+    for (NSUInteger i = 0; i < 400; i++) {
+        let made = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 2, 0, i / 20 % 2 ? 12 : -12);
+        let event = [NSEvent eventWithCGEvent:made];
+        CFRelease(made);
+        let start = CACurrentMediaTime();
+        [stage.row scrollWheel:event];
+        [stage.window displayIfNeeded];
+        [CATransaction flush];
+        [steps addObject:@(1000 * (CACurrentMediaTime() - start))];
+        [stage wait:0.004];
+    }
+    [steps sortUsingSelector:@selector(compare:)];
+    [self note:[NSString stringWithFormat:@"row scroll: median %.2f ms, 99 %% below %.2f ms, longest %.2f ms", steps[200].doubleValue, steps[396].doubleValue, steps.lastObject.doubleValue]];
+    XCTAssertLessThan(steps[396].doubleValue, 1000.0 / 120);
+    [stage close];
+}
+
 /// Does something and watches the main thread meanwhile.
 - (void)watch:(NSString *)name on:(LWShelfStage *)stage for:(NSTimeInterval)duration action:(void (^)(void))action {
     let used = usedSeconds();
