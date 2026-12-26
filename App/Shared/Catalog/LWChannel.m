@@ -129,6 +129,12 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
     return [value isKindOfClass:NSString.class] ? value : nil;
 }
 
+// A number can be missing in the same ways, and then counts as zero.
+- (NSNumber *)numberForField:(NSString *)field {
+    id value = self.parseObject[field];
+    return [value isKindOfClass:NSNumber.class] ? value : nil;
+}
+
 - (NSURL *)urlForField:(NSString *)field {
     let trimmedValue = [[self textForField:field] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     if (trimmedValue.length == 0) {
@@ -213,7 +219,7 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 #if TARGET_OS_IOS
     if (self.announcedListeners) return self.announcedListeners.integerValue;
 #endif
-    return [self.parseObject[LWChannelFieldListenerCount] integerValue];
+    return [self numberForField:LWChannelFieldListenerCount].integerValue;
 }
 
 // While a broadcast state is provisional, later counts belong to that same broadcast.
@@ -232,7 +238,7 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 #if TARGET_OS_IOS
     if (self.announcedFollowers) return self.announcedFollowers.integerValue;
 #endif
-    return [self.parseObject[LWChannelFieldFollowerCount] integerValue];
+    return [self numberForField:LWChannelFieldFollowerCount].integerValue;
 }
 
 - (void)setFollowerCount:(NSInteger)followerCount {
@@ -246,7 +252,7 @@ BOOL LWChannelStateIsOnAir(LWChannelState state) {
 }
 
 - (BOOL)isEnabled {
-    return [self.parseObject[LWChannelFieldIsEnabled] boolValue];
+    return [self numberForField:LWChannelFieldIsEnabled].boolValue;
 }
 
 // MARK: - Activity

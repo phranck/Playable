@@ -119,7 +119,7 @@
         case LWShelfPageNone: return @"";
         case LWShelfPageToday: return NSLocalizedString(@"Today", @"Fixed spine");
         case LWShelfPageSettings: return NSLocalizedString(@"Settings", @"Fixed spine");
-        case LWShelfPageAllPodcasts: return NSLocalizedString(@"All Podcasts", @"Fixed spine");
+        case LWShelfPageAllPodcasts: return NSLocalizedString(@"My Podcasts", @"Fixed spine");
         case LWShelfPageBrowse: return NSLocalizedString(@"Browse", @"Fixed spine");
         case LWShelfPageSearch: return NSLocalizedString(@"Search", @"Fixed spine");
     }
