@@ -1155,6 +1155,11 @@ static double usedSeconds(void) {
     return usage.ru_utime.tv_sec + usage.ru_stime.tv_sec + (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
 }
 
+/// Processor seconds the calling thread has used so far.
+static double usedThreadSeconds(void) {
+    return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) / 1e9;
+}
+
 /// Something like speech: loud below, quiet above and never still. 64 bands, as from the stream.
 static NSArray<NSNumber *> *speech(double time) {
     let bands = [NSMutableArray<NSNumber *> new];
@@ -1193,15 +1198,16 @@ static double usedInstructions(void) {
         if ([state hasSuffix:@"paused"]) [self.player toggleSound];
         [self.stage wait:2];
         // Processor time, and the best of several runs: other programs only ever make a run look worse.
-        var percent = DBL_MAX, instructions = DBL_MAX;
+        var percent = DBL_MAX, main = DBL_MAX, instructions = DBL_MAX;
         for (NSUInteger run = 0; run < 4; run++) {
-            let used = usedSeconds(), done = usedInstructions();
+            let used = usedSeconds(), usedMain = usedThreadSeconds(), done = usedInstructions();
             let start = CACurrentMediaTime();
             [self.stage wait:6];
             percent = MIN(percent, 100 * (usedSeconds() - used) / (CACurrentMediaTime() - start));
+            main = MIN(main, 1000 * (usedThreadSeconds() - usedMain) / (CACurrentMediaTime() - start));
             instructions = MIN(instructions, (usedInstructions() - done) / (CACurrentMediaTime() - start));
         }
-        [notes appendFormat:@"player %@: %.2f %%, %.0f million instructions a second\n", state, percent, instructions];
+        [notes appendFormat:@"player %@: %.2f %%, main thread %.1f ms, %.0f million instructions a second\n", state, percent, main, instructions];
         XCTAssertLessThan(percent, 3);
     }
     [timer invalidate];

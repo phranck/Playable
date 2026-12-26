@@ -35,10 +35,18 @@ David Turner, Robert Wilhelm, Werner Lemberg · FreeType License
 [stb](https://github.com/nothings/stb)
 Sean Barrett · MIT
 
-## Typeface
+## Typefaces
 
 [Proxima Nova Soft](https://www.marksimonson.com)
 Mark Simonson · Commercial font licence
+
+The player is lettered in these two. Both licence texts lie beside the fonts in `App/macOS/Supporting Files/Fonts` and ship inside the app.
+
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)
+The JetBrains Mono Project Authors · SIL Open Font License 1.1
+
+[Zen Dots](https://github.com/googlefonts/zen-dots)
+The Dots Project Authors · SIL Open Font License 1.1
 
 ## Fonts of the books
 
