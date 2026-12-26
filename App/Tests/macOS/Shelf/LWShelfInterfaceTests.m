@@ -11,16 +11,15 @@
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWAppLanguage.h"
 #import "LWBrowseSheet.h"
-#import "LWLevelControl.h"
 #import "LWMarkedLabel.h"
 #import "LWPillButton.h"
 #import "LWSettingsView.h"
+#import "LWPlayerHost.h"
 #import "LWShelfInterface.h"
 #import "LWShelfLayout.h"
 #import "LWShelfNotice.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
-#import "LWShelfPlayerView.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
@@ -278,7 +277,7 @@
         @"a page opened and closed": ^{ [self.interface openSettings:nil]; [self.shelf close]; },
         @"a key": ^{ [window sendEvent:key()]; },
         @"a click": ^{ [window sendEvent:click()]; },
-        @"the large player": ^{ [self.interface.playerView togglePlayerSize:nil]; [self.interface.playerView togglePlayerSize:nil]; },
+        @"the large player": ^{ [self.interface.host togglePlayerSize:nil]; [self.interface.host togglePlayerSize:nil]; },
         @"the closed window": ^{ [window close]; },
     };
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
@@ -396,14 +395,12 @@
     [self show];
     [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
     [self.transport.lastStream arrive];
-    [self.player stopAfter:600];
     [self.interface openSettings:nil];
     [self wait:0.3];
     [(LWSettingsView *)self.shelf.openContent openSectionAtIndex:3];
     [self wait:0.3];
     let streams = self.transport.streams.count;
     let window = self.interface.window;
-    let delay = self.player.state.stopDelay;
     let english = [self everyText];
     XCTAssertTrue([english containsString:@"Language"]);
 
@@ -416,9 +413,7 @@
     XCTAssertEqual(self.interface.window, window);
     XCTAssertEqual(self.transport.streams.count, streams);
     XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPlaying);
-    XCTAssertEqual(delay, 600);
-    XCTAssertEqual(self.player.state.stopDelay, delay);
-    XCTAssertEqual(self.interface.playerView.superview, self.shelf);
+    XCTAssertEqual(self.interface.host.slot.superview, self.shelf);
 
     // Whatever has two versions stands there in the new one.
     let own = [NSSet setWithArray:[german componentsSeparatedByString:@"\n"]];
@@ -510,18 +505,18 @@
     @autoreleasepool {
         [self show];
         [self.transport setupPlayerWithChannel:LWQuietPodcast(@"Freak Show")];
-        [self.player togglePage:LWShelfPlayerPageSound];
+        [self.player toggleSpeakers];
         [self wait:0.3];
     }
     for (NSUInteger round = 0; round < 6; round++) @autoreleasepool {
         [views addObject:self.shelf];
-        [views addObject:self.interface.playerView];
+        [views addObject:self.interface.host.slot];
         [self speak:round % 2 ? @"en" : @"de"];
         [self wait:0.5];
     }
     // AppKit keeps what a window showed first until the test ends. None of the later ones may stay.
     XCTAssertLessThanOrEqual(views.allObjects.count, 2U);
-    XCTAssertEqual(self.browser.starts, self.browser.stops + 1, @"The search for speakers goes on in the new page");
+    XCTAssertEqual(self.browser.starts, self.browser.stops + 1, @"The search for speakers goes on in the new shelf");
 }
 
 - (void)testAnotherLanguageInAClosedWindowDoesNotOpenIt {
@@ -561,12 +556,9 @@
     let american = [NSLocale localeWithLocaleIdentifier:@"en_US"];
     let before = method_setImplementation(current, imp_implementationWithBlock(^(Class owner) { return american; }));
     [self addTeardownBlock:^{ method_setImplementation(current, before); }];
-    let level = [[LWLevelControl alloc] initWithName:@"A"];
-    level.level = 0.5;
-    for (NSArray<NSString *> *expected in @[@[@"en", @"12,345", @"50%"], @[@"de", @"12,345", @"50\u00a0%"]]) {
+    for (NSArray<NSString *> *expected in @[@[@"en", @"12,345"], @[@"de", @"12,345"]]) {
         [self speak:expected[0]];
         XCTAssertTrue([[LWShelfWords factsOfPodcast:podcast now:NSDate.date] containsString:expected[1]], @"%@", expected);
-        XCTAssertEqualObjects(level.accessibilityValueDescription, expected[2]);
     }
 }
 

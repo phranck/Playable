@@ -6,7 +6,7 @@
 #import <AppKit/AppKit.h>
 #import "LWShortcutBadge.h"
 
-@class LWShelfPlayerView, LWShelfView;
+@class LWPlayerHost, LWShelfView;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -28,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
  @param digits Tells the ID of the podcast at a digit, or `nil`.
  @return The finder.
  */
-- (instancetype)initWithShelf:(LWShelfView *)shelf player:(nullable LWShelfPlayerView *)player
+- (instancetype)initWithShelf:(LWShelfView *)shelf player:(nullable LWPlayerHost *)player
                        digits:(NSString *_Nullable (^)(NSInteger digit))digits NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

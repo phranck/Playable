@@ -101,16 +101,6 @@ static void PaintEnds(CGFloat width, CGFloat height) {
 
 + (NSColor *)grain { return Grain(); }
 
-+ (id)spineEdgeWithHeight:(CGFloat)height side:(NSRectEdge)side scale:(CGFloat)scale {
-    let isDark = self.isDark;
-    let isLeft = side == NSRectEdgeMinX;
-    return Painted(CGSizeMake(isLeft ? 13 : 12, height), scale, ^{ isLeft ? PaintLeftEdge(height, isDark) : PaintRightEdge(12, height, isDark); });
-}
-
-+ (id)spineEndsWithHeight:(CGFloat)height scale:(CGFloat)scale {
-    return Painted(CGSizeMake(4, height), scale, ^{ PaintEnds(4, height); });
-}
-
 + (BOOL)isDark {
     let match = [NSAppearance.currentDrawingAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
     return [match isEqualToString:NSAppearanceNameDarkAqua];

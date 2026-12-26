@@ -145,9 +145,6 @@
 "Show them all in the window" = "Show them all in the window";
 
 /* Status menu action */
-"Window" = "Window";
-
-/* Status menu action */
 "Settings" = "Settings";
 
 /* Status menu action */
@@ -164,8 +161,6 @@
 
 /* Playback error */
 "“%@” names no stream that can be played." = "“%@” names no stream that can be played.";
-
-"Live" = "Live";
 
 /* Prefs: Notification Sound Selector Label */
 "Sound" = "Sound";
@@ -396,13 +391,6 @@
 /* Shelf: button below the hits of a search */
 "Show more" = "Show more";
 
-
-/* Shelf: VoiceOver label of the cover */
-"Open player" = "Open player";
-
-/* Shelf: VoiceOver label of the cover */
-"Close player" = "Close player";
-
 /* Shelf: VoiceOver label of the whole player */
 "Player" = "Player";
 
@@ -430,9 +418,6 @@
 /* Shelf: VoiceOver value of the band in the player: heard, length, chapter */
 "%@ of %@, chapter %@" = "%@ of %@, chapter %@";
 
-/* Shelf: VoiceOver label of the band in the player */
-"Progress" = "Progress";
-
 /* Shelf: VoiceOver value of the chapter that is heard */
 "Playing Now" = "Playing now";
 
@@ -451,37 +436,16 @@
 /* Shelf: page of the player for speakers and volume */
 "Player Sound" = "Sound";
 
-/* Shelf: part of the sound page */
-"Where It Plays" = "Where It Plays";
+/* Shelf: takes the sound back from all speakers */
+"Only This Mac" = "Only This Mac";
 
-/* Shelf: part of the sound page */
-"Stop by Itself" = "Stop by Itself";
-
-/* Shelf: when the sound stops by itself */
-"Never" = "Never";
-
-/* Shelf: when the sound stops by itself */
-"In 15 min" = "In 15 min";
-
-/* Shelf: when the sound stops by itself */
-"In 30 min" = "In 30 min";
-
-/* Shelf: when the sound stops by itself */
-"In an Hour" = "In an Hour";
-
-/* Shelf: button beside a speaker on the sound page */
+/* Shelf: key of a speaker */
 "Off" = "Off";
 
-/* Shelf: VoiceOver label of a speaker */
-"Turn on %@" = "Turn on %@";
-
-/* Shelf: VoiceOver label of a speaker */
-"Turn off %@" = "Turn off %@";
-
-/* Shelf: note on the sound page */
+/* Shelf: note beside the speakers */
 "Playable can't look for AirPlay speakers right now." = "Playable can’t look for AirPlay speakers right now.";
 
-/* Shelf: note on the sound page */
+/* Shelf: note beside the speakers */
 "There is no AirPlay speaker around." = "There is no AirPlay speaker around.";
 
 /* Shelf: menu in the menu bar */
@@ -489,6 +453,12 @@
 
 /* Shelf: entry in the menu Playback */
 "Large Player" = "Large Player";
+
+/* Shelf: entry in the menu Playback */
+"Player Outside of the Shelf" = "Player Outside of the Shelf";
+
+/* Shelf: entry in the menu Playback */
+"Player Always in Front" = "Player Always in Front";
 
 /* Shelf: entry in the menu Podcasts */
 "One Spine to the Left" = "One Spine to the Left";
@@ -543,6 +513,165 @@
 
 /* Shelf: VoiceOver value of the analyzer in the player */
 "From the Middle" = "From the Middle";
+
+/* Player: VoiceOver value of a key */
+"On" = "On";
+
+/* Player: VoiceOver value of a speaker that is being switched */
+"One moment" = "One moment";
+
+/* Player: key */
+"Previous speakers" = "Previous speakers";
+
+/* Player: printed below a key, at most 6 letters */
+"BACK" = "BACK";
+
+/* Player: key */
+"More speakers" = "More speakers";
+
+/* Player: printed below a key, at most 6 letters */
+"MORE" = "MORE";
+
+/* Player: VoiceOver label of a fader, with the name of a speaker */
+"Volume %@" = "Volume %@";
+
+/* Player: printed below a key, at most 6 letters */
+"ON" = "ON";
+
+/* Player: VoiceOver label of a fader */
+"Overall volume" = "Overall volume";
+
+/* Player: below the overall volume */
+"All together" = "All together";
+
+/* Player: below the name of a speaker */
+"Disconnecting…" = "Disconnecting…";
+
+/* Player: printed below a key, at most 8 letters */
+"ALLOW" = "ALLOW";
+
+/* Player: how many speakers are out of sight, shorter */
+"%ld more" = "%ld more";
+
+/* Player: which speakers are in sight */
+"%ld-%ld of %ld" = "%ld-%ld of %ld";
+
+/* Player: one speaker out of sight */
+"%ld plays" = "%ld plays";
+
+/* Player: several speakers out of sight */
+"%ld play" = "%ld play";
+
+/* Player: VoiceOver */
+"%ld more speakers, showing %ld to %ld of %ld" = "%ld more speakers, showing %ld to %ld of %ld";
+
+/* Player: key */
+"Put the player back into the shelf" = "Put the player back into the shelf";
+
+/* Player: key */
+"Separate the player from the shelf" = "Separate the player from the shelf";
+
+/* Player: key */
+"Mute" = "Mute";
+
+/* Player: key */
+"Open the chat of the broadcast" = "Open the chat of the broadcast";
+
+/* Player: printed below a key, at most 8 letters */
+"CHAPTERS" = "CHAPTERS";
+
+/* Player: printed below a key, at most 5 letters */
+"STOP" = "STOP";
+
+/* Player: printed below a key, at most 5 letters */
+"MUTE" = "MUTE";
+
+/* Player: printed below a button, at most 8 letters */
+"SEPARATE" = "SEPARATE";
+
+/* Player: printed below a key, at most 5 letters */
+"BLUE" = "BLUE";
+
+/* Player: printed below a key, at most 5 letters */
+"WHITE" = "WHITE";
+
+/* Player: color of the displays */
+"Blue" = "Blue";
+
+/* Player: color of the displays */
+"White" = "White";
+
+/* Player: the three keys for it */
+"Display color" = "Display color";
+
+/* Player: VoiceOver label of its display */
+"Now playing" = "Now playing";
+
+/* Player: VoiceOver label */
+"Place in the episode" = "Place in the episode";
+
+/* Player: on its display */
+"Muted" = "Muted";
+
+/* Player: on its display */
+"Playing" = "Playing";
+
+/* Player: on its display */
+"Paused" = "Paused";
+
+/* Player: beside the speakers, at most 17 letters */
+"Access denied" = "Access denied";
+
+/* Player: beside the speakers, at most 17 letters */
+"Still connected" = "Still connected";
+
+/* Player: beside the speakers, at most 17 letters */
+"No network access" = "No network access";
+
+/* Player: beside the speakers, at most 17 letters */
+"Search failed" = "Search failed";
+
+/* Player: beside the speakers, at most 17 letters */
+"No speakers found" = "No speakers found";
+
+/* Player: of a speaker that does not say how loud it is, at most 17 letters */
+"Volume unknown" = "Volume unknown";
+
+/* Player: on its display */
+"No connection" = "No connection";
+
+/* Player: on its display */
+"Ended" = "Ended";
+
+/* Player: on its display */
+"The analyzer is off" = "The analyzer is off";
+
+/* Player: on its display */
+"Live broadcast" = "Live broadcast";
+
+/* Player: on its display */
+"Episode" = "Episode";
+
+/* Player: behind a count of 1 */
+"listener" = "listener";
+
+/* Player: behind a count */
+"listeners" = "listeners";
+
+/* Player: VoiceOver label of the cover */
+"Make the player smaller" = "Make the player smaller";
+
+/* Player: VoiceOver label of the cover */
+"Make the player larger" = "Make the player larger";
+
+/* Player: VoiceOver value of a key */
+"Open" = "Open";
+
+/* Player: VoiceOver value of a key */
+"Closed" = "Closed";
+
+/* Player: VoiceOver value of the AirPlay key */
+"speakers playing" = "speakers playing";
 
 /* Shelf: button in the search field */
 "Clear search" = "Clear search";

@@ -45,8 +45,8 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nonatomic, readonly) NSTimeInterval elapsed;
 /// Local mixer gain independent of any receiver levels.
 @property (nonatomic) float localVolume;
-/// How loud everything is compared with the chosen volumes, from 0 to 1. It fades the sound without moving a volume.
-@property (nonatomic) float loudness;
+/// Whether nothing is heard anywhere although it plays on. No volume changes.
+@property (nonatomic, getter=isMuted) BOOL muted;
 
 /**
  Whether somebody opens a lost connection again by itself. `NO` until they say so.

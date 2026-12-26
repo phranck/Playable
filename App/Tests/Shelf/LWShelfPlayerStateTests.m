@@ -41,11 +41,10 @@
 
 - (void)testNothingIsThereBeforeTheFirstPodcast {
     XCTAssertEqual(self.state.form, LWShelfPlayerFormHidden);
-    XCTAssertEqual(self.state.width, 0);
     XCTAssertEqual(self.state.nextMoment, INFINITY);
 
     [self.state toggleLarge];
-    [self.state togglePage:LWShelfPlayerPageSound];
+    [self.state toggleSpeakers];
     XCTAssertEqual(self.state.form, LWShelfPlayerFormHidden);
     XCTAssertFalse([self.state closeOneLevel]);
 }
@@ -54,31 +53,20 @@
     [self.state listenTo:@"a" at:100];
 
     XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
-    XCTAssertEqual(self.state.width, 104);
     XCTAssertEqual(self.state.sound, LWShelfPlayerSoundConnecting);
 }
 
-- (void)testTheFormsHaveTheirWidths {
+- (void)testTheSpeakersOpenStraightFromTheSmallForm {
     [self play];
-    [self.state toggleLarge];
-    XCTAssertEqual(self.state.width, 520);
-    [self.state togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.state.width, 1060);
-    [self.state togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.state.width, 520);
-}
-
-- (void)testTheSoundPageOpensStraightFromTheSmallForm {
-    [self play];
-    [self.state togglePage:LWShelfPlayerPageSound];
-    XCTAssertEqual(self.state.form, LWShelfPlayerFormPage);
+    [self.state toggleSpeakers];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
     [self.state toggleLarge];
     XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
 }
 
 - (void)testEscapeClosesOneLevelAfterTheOther {
     [self play];
-    [self.state togglePage:LWShelfPlayerPageSound];
+    [self.state toggleSpeakers];
 
     XCTAssertTrue([self.state closeOneLevel]);
     XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
@@ -94,6 +82,45 @@
 
     XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
     XCTAssertEqualObjects(self.state.podcastID, @"b");
+}
+
+- (void)testSpeakersAndChaptersStandSideBySideAndCloseOneAfterTheOther {
+    [self.state toggleSpeakers];
+    XCTAssertFalse(self.state.showsSpeakers, @"Nothing plays");
+    [self.state listenTo:@"a" episode:1 at:0];
+    [self.state toggleSpeakers];
+    [self.state toggleChapters];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    XCTAssertTrue(self.state.showsSpeakers && self.state.showsChapters);
+
+    XCTAssertTrue(self.state.closeOneLevel);
+    XCTAssertFalse(self.state.showsSpeakers);
+    XCTAssertTrue(self.state.closeOneLevel);
+    XCTAssertFalse(self.state.showsChapters);
+    XCTAssertTrue(self.state.closeOneLevel);
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormSmall);
+    XCTAssertFalse(self.state.closeOneLevel);
+}
+
+- (void)testAnotherEpisodeClosesOnlyTheChapters {
+    [self.state listenTo:@"a" episode:1 at:0];
+    [self.state toggleSpeakers];
+    [self.state toggleChapters];
+    [self.state listenTo:@"a" episode:1 at:1];
+    XCTAssertTrue(self.state.showsChapters, @"The same episode connects again");
+    [self.state listenTo:@"a" episode:2 at:2];
+    XCTAssertFalse(self.state.showsChapters);
+    XCTAssertTrue(self.state.showsSpeakers);
+}
+
+- (void)testTheSmallFormOpensWhatIsAskedFor {
+    [self.state listenTo:@"a" at:0];
+    [self.state toggleSpeakers];
+    [self.state toggleLarge];
+    XCTAssertTrue(self.state.showsSpeakers, @"Kept for the next time");
+    [self.state toggleSpeakers];
+    XCTAssertEqual(self.state.form, LWShelfPlayerFormLarge);
+    XCTAssertTrue(self.state.showsSpeakers);
 }
 
 - (void)testStoppingTakesThePlayerAway {
@@ -264,52 +291,6 @@
     [self.state setOnAir:YES];
     XCTAssertTrue(self.state.canPlay);
     XCTAssertEqual(self.state.sound, LWShelfPlayerSoundPaused, @"it waits for the listener and is no longer over");
-}
-
-// MARK: - Stopping by itself
-
-- (void)testItGetsQuieterForTwentySecondsAndThenPauses {
-    [self play];
-    [self.state stopAfter:900 from:100];
-    XCTAssertEqual([self.state loudnessAt:979], 1);
-    XCTAssertEqual(self.state.nextMoment, 980);
-    XCTAssertEqualWithAccuracy([self.state loudnessAt:990], 0.5, 1e-6);
-    XCTAssertFalse([self.state shouldStopAt:999]);
-    XCTAssertTrue([self.state shouldStopAt:1000]);
-
-    [self.state pauseAt:1000];
-    XCTAssertEqual([self.state loudnessAt:1001], 1);
-    XCTAssertEqual(self.state.stopDelay, 0);
-}
-
-- (void)testTheTimerGoesWithTheLastHopeForSound {
-    [self play];
-    [self.state stopAfter:900 from:100];
-    [self.state setOnAir:NO];
-    [self.state soundWasLostAt:200];
-    XCTAssertEqual(self.state.sound, LWShelfPlayerSoundEnded);
-    XCTAssertEqual(self.state.stopDelay, 0);
-    XCTAssertEqual(self.state.nextMoment, INFINITY);
-
-    [self.state listenTo:@"b" at:300];
-    [self.state stopAfter:900 from:300];
-    [self attemptsUntil:1000];
-    XCTAssertEqual(self.state.sound, LWShelfPlayerSoundMissing);
-    XCTAssertEqual(self.state.stopDelay, 0);
-
-    [self.state listenTo:@"c" at:1000];
-    [self.state stopAfter:900 from:1000];
-    [self.state setOnAir:NO];
-    XCTAssertEqual(self.state.stopDelay, 0);
-}
-
-- (void)testTheTimerCanBeTakenBack {
-    [self play];
-    [self.state stopAfter:900 from:100];
-    XCTAssertEqual(self.state.stopDelay, 900);
-    [self.state stopAfter:0 from:995];
-    XCTAssertEqual([self.state loudnessAt:995], 1);
-    XCTAssertFalse([self.state shouldStopAt:2000]);
 }
 
 @end

@@ -40,6 +40,16 @@ Sean Barrett · MIT
 [Proxima Nova Soft](https://www.marksimonson.com)
 Mark Simonson · Commercial font licence
 
+## Fonts of the player
+
+The player is lettered in these two. Both licence texts lie beside the fonts in `App/macOS/Supporting Files/Fonts` and ship inside the app.
+
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)
+The JetBrains Mono Project Authors · SIL Open Font License 1.1
+
+[Zen Dots](https://github.com/googlefonts/zen-dots)
+The Dots Project Authors · SIL Open Font License 1.1
+
 ## Fonts of the books
 
 The books of the shelf are set in these fonts. Each file in `App/Shared/Books/Sources/LWBooks/Resources` is one weight with fewer characters and a name of its own, because some of these licences reserve the original name. Copyright and licence stay inside every file. `App/Shared/Books/Fonts/build.py` makes them from the originals.

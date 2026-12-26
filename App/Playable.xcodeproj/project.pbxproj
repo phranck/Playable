@@ -132,6 +132,10 @@
 		FD4D695F305BF2CA00330847 /* LWLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* LWLiveQueryClient.m */; };
 		FD634D051EF1F76B006243A4 /* ProximaNovaSoft-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FD634CF81EF1F76B006243A4 /* ProximaNovaSoft-Regular.ttf */; };
 		FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FD634D061EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf */; };
+		280000000000000000000010 /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000020 /* JetBrainsMono-Regular.ttf */; };
+		280000000000000000000011 /* JetBrainsMono-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000021 /* JetBrainsMono-OFL.txt */; };
+		280000000000000000000012 /* ZenDots-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000022 /* ZenDots-Regular.ttf */; };
+		280000000000000000000013 /* ZenDots-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000023 /* ZenDots-OFL.txt */; };
 		FD6C8A8621D6452600EAF6DD /* NSString+Tools.m in Sources */ = {isa = PBXBuildFile; fileRef = FD6C8A8421D6452600EAF6DD /* NSString+Tools.m */; };
 		FD6C8A8A21D6477D00EAF6DD /* LWImageCache.m in Sources */ = {isa = PBXBuildFile; fileRef = FD6C8A8921D6477D00EAF6DD /* LWImageCache.m */; };
 		FD6C8A9021D649DE00EAF6DD /* NSTextField+Tools.m in Sources */ = {isa = PBXBuildFile; fileRef = FD6C8A8F21D649DE00EAF6DD /* NSTextField+Tools.m */; };
@@ -376,6 +380,10 @@
 		FD547D0D1ED40F4B00456184 /* Playable-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "Playable-Info.plist"; sourceTree = "<group>"; };
 		FD634CF81EF1F76B006243A4 /* ProximaNovaSoft-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ProximaNovaSoft-Regular.ttf"; sourceTree = "<group>"; };
 		FD634D061EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ProximaNovaSoft-Medium.ttf"; sourceTree = "<group>"; };
+		280000000000000000000020 /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
+		280000000000000000000021 /* JetBrainsMono-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "JetBrainsMono-OFL.txt"; sourceTree = "<group>"; };
+		280000000000000000000022 /* ZenDots-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZenDots-Regular.ttf"; sourceTree = "<group>"; };
+		280000000000000000000023 /* ZenDots-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ZenDots-OFL.txt"; sourceTree = "<group>"; };
 		FD6C8A8321D644A100EAF6DD /* Macros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Macros.h; sourceTree = "<group>"; };
 		FD6C8A8421D6452600EAF6DD /* NSString+Tools.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSString+Tools.m"; sourceTree = "<group>"; };
 		FD6C8A8521D6452600EAF6DD /* NSString+Tools.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSString+Tools.h"; sourceTree = "<group>"; };
@@ -644,6 +652,7 @@
 		218000000000000000000004 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		218000000000000000000005 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		217000000000000000000002 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
+		278000000000000000000001 /* Speakers */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Speakers; sourceTree = "<group>"; };
 		224000000000000000000001 /* Episodes */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Episodes; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -887,6 +896,10 @@
 			children = (
 				FD634D061EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf */,
 				FD634CF81EF1F76B006243A4 /* ProximaNovaSoft-Regular.ttf */,
+				280000000000000000000020 /* JetBrainsMono-Regular.ttf */,
+				280000000000000000000021 /* JetBrainsMono-OFL.txt */,
+				280000000000000000000022 /* ZenDots-Regular.ttf */,
+				280000000000000000000023 /* ZenDots-OFL.txt */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -1067,6 +1080,7 @@
 			isa = PBXGroup;
 			children = (
 				B7BE1B20E6FF3C14396A7E2C /* AirPlay */,
+				278000000000000000000001 /* Speakers */,
 				66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */,
 				225000000000000000000001 /* LWAudioStream_Private.h */,
 				FDECAEB830DA0ED30070E529 /* LWSpectrumLevels.h */,
@@ -1301,6 +1315,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				224000000000000000000001 /* Episodes */,
+				278000000000000000000001 /* Speakers */,
 				217000000000000000000001 /* Shelf */,
 				218000000000000000000004 /* Shelf */,
 			);
@@ -1331,6 +1346,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				224000000000000000000001 /* Episodes */,
+				278000000000000000000001 /* Speakers */,
 				FD888A6C30D9E662000F2225 /* iOS */,
 			);
 			name = Playable;
@@ -1356,6 +1372,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				224000000000000000000001 /* Episodes */,
+				278000000000000000000001 /* Speakers */,
 				DC7F8F06F8C3454084E54E65 /* iOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
@@ -1487,6 +1504,10 @@
 				FD4BF8141EDC1E9B00BC15E9 /* Localizable.strings in Resources */,
 				FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */,
 				FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */,
+				280000000000000000000010 /* JetBrainsMono-Regular.ttf in Resources */,
+				280000000000000000000011 /* JetBrainsMono-OFL.txt in Resources */,
+				280000000000000000000012 /* ZenDots-Regular.ttf in Resources */,
+				280000000000000000000013 /* ZenDots-OFL.txt in Resources */,
 				E27271226B4D9898BA4777FB /* LiveLight.icon in Resources */,
 				FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */,
 				5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */,
@@ -2559,7 +2580,7 @@
 			repositoryURL = "https://github.com/phranck/AirplayKit.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.3.0;
+				version = 0.4.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

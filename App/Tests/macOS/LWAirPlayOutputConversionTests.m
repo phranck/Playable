@@ -260,6 +260,21 @@
     XCTAssertEqualWithAccuracy((double)produced, expected, framesPerBuffer);
 }
 
+/// The first sample written next comes that much earlier in the sound than the buffer it is written for.
+- (void)testWhatTheConverterHoldsBackIsKnown {
+    XCTAssertTrue(isnan(self.output.latency), @"no group is open");
+    float (^silence)(AVAudioChannelCount, AVAudioFrameCount) = ^float(AVAudioChannelCount channel, AVAudioFrameCount frame) { return 0; };
+    AVAudioFrameCount produced = 0;
+    for (NSInteger index = 0; index < 20; index++) {
+        produced += [self.output convertBuffer:[self floatBufferAtRate:48000 channels:2 frames:4800 filler:silence]].frameLength;
+    }
+    XCTAssertEqualWithAccuracy(self.output.heldBack, 2 - (double)produced / PA_SAMPLE_RATE, 0.00001);
+    XCTAssertLessThan(fabs(self.output.heldBack), 0.02);
+
+    produced = [self.output convertBuffer:[self floatBufferAtRate:44100 channels:2 frames:4410 filler:silence]].frameLength;
+    XCTAssertEqualWithAccuracy(self.output.heldBack, 0.1 - (double)produced / PA_SAMPLE_RATE, 0.00001, @"another format starts anew");
+}
+
 - (void)testASingleCallAtTheRateAirPlayCarriesComesOutWhole {
     // No rate change, so there is nothing for the converter to hold back and a
     // buffer that comes out short is a buffer that lost samples.

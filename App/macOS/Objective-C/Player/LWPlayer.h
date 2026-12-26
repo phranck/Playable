@@ -78,8 +78,7 @@ FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolu
 /**
  Whether this Mac plays along while the audio goes to speakers. `NO` until somebody asks for it.
 
- The Mac then waits for the speakers, which play what they receive about two seconds later. Without speakers this
- Mac always plays, whatever stands here.
+ The Mac then waits for as long as the speakers were measured to be behind it. Without speakers this Mac always plays, whatever stands here.
  */
 @property (nonatomic) BOOL playsAlongSpeakers;
 /// Whether this Mac is among the places the audio goes to. Its own level is `localVolume`.

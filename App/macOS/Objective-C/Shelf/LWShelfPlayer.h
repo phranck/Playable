@@ -12,8 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Keeps the state of the shelf's player in step with the transport.
 
- It opens a lost connection again, gives up after two minutes and lets the sound stop by itself. Nothing here depends
- on a window, so all of it goes on whilst the window is closed. Main thread only.
+ It opens a lost connection again and gives up after two minutes. Nothing here depends on a window, so all of it goes
+ on whilst the window is closed. Main thread only.
  */
 @interface LWShelfPlayer : NSObject
 
@@ -54,6 +54,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the first connection takes long enough to show it.
 @property (nonatomic, readonly) BOOL showsLoading;
 
+/// Whether nothing is heard although it plays on. The next podcast and the next episode are heard again.
+@property (nonatomic, readonly, getter=isMuted) BOOL muted;
+
+/// Who makes the podcast of a broadcast, or `nil` for an episode and where nobody knows.
+@property (nonatomic, readonly, nullable) NSString *creator;
+
+/// The chat of the broadcast, or `nil` for an episode and where the podcast names none that can be opened.
+@property (nonatomic, readonly, nullable) NSURL *chatAddress;
+
 /// How many people listen to this broadcast, or `0` where nobody knows.
 @property (nonatomic, readonly) NSInteger listenerCount;
 
@@ -62,6 +71,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Pauses, or plays and tries again. Does nothing once the broadcast is over.
 - (void)toggleSound;
+
+/// Silences every output or lets it be heard again. No volume changes, and those who watch the levels go on receiving them.
+- (void)toggleMute;
 
 /// Discards what is played. The player disappears.
 - (void)stop;
@@ -77,22 +89,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)skipBack;
 - (void)skipAhead;
 
-/**
- Chooses when the sound stops by itself.
+/// Shows the speakers or closes them.
+- (void)toggleSpeakers;
 
- @param delay The seconds from now on, or `0` for never.
- */
-- (void)stopAfter:(NSTimeInterval)delay;
+/// Shows the chapters or closes them. Does nothing where there are none.
+- (void)toggleChapters;
 
 /// Changes between the small and the large form.
 - (void)toggleLarge;
-
-/**
- Opens a page or closes it.
-
- @param page The one with the chapters opens only where there are some.
- */
-- (void)togglePage:(LWShelfPlayerPage)page;
 
 /**
  Closes exactly one level.

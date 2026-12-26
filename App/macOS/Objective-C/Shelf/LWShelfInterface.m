@@ -10,12 +10,12 @@
 #import "LWChannelManager.h"
 #import "LWCoverPalette.h"
 #import "LWPlayer.h"
+#import "LWPlayerHost.h"
 #import "LWPodcastLibrary.h"
 #import "LWShelfCatalog.h"
 #import "LWShelfCommands.h"
 #import "LWShelfPages.h"
 #import "LWShelfPlayer.h"
-#import "LWShelfPlayerView.h"
 #import "LWShelfSettings.h"
 #import "LWShelfSound.h"
 #import "LWShelfView.h"
@@ -38,7 +38,6 @@ static NSString *const kWindowName = @"Shelf";
 @property (nonatomic, strong) LWShelfView *shelf;
 @property (nonatomic, strong) LWShelfPages *pages;
 @property (nonatomic, readwrite) LWShelfCommands *commands;
-@property (nonatomic, readwrite) LWShelfPlayerView *playerView;
 @property (nonatomic, strong, nullable) LWPodcastLibrary *library;
 /// The podcast that opens as soon as it is known.
 @property (nonatomic, copy, nullable) NSString *awaitedPodcast;
@@ -59,6 +58,9 @@ static NSString *const kWindowName = @"Shelf";
     _player = player;
     _sound = sound;
     _defaults = defaults;
+    _host = [[LWPlayerHost alloc] initWithPlayer:player sound:sound defaults:defaults];
+    @weakify(self);
+    _host.showsShelf = ^{ @strongify(self); [self show:nil]; };
     [self build];
 
     let center = NSNotificationCenter.defaultCenter;
@@ -67,7 +69,6 @@ static NSString *const kWindowName = @"Shelf";
     for (NSNotificationName name in @[NSWindowWillCloseNotification, NSWindowWillMiniaturizeNotification]) {
         [center addObserver:self selector:@selector(stopWaiting) name:name object:window];
     }
-    @weakify(self);
     window.listenerDidAct = ^{ @strongify(self); [self stopWaiting]; };
     return self;
 }
@@ -133,16 +134,16 @@ static NSString *const kWindowName = @"Shelf";
         [self open:last.state in:shelf];
     }
 
-    // The old player ends its search for speakers and its bars before the new one begins with them.
+    // The keyboard and VoiceOver leave the old shelf before it goes.
     self.window.contentView = NSView.new;
     self.shelf = shelf;
     self.pages = pages;
-    self.playerView = [[LWShelfPlayerView alloc] initWithShelf:shelf player:self.player sound:self.sound defaults:self.defaults];
+    [self.host enterShelf:shelf];
     self.window.contentView = shelf;
     [shelf desaturateWhilstWindowIsInactive];
     self.window.initialFirstResponder = shelf;
     self.commands = [[LWShelfCommands alloc] initWithWindow:self.window source:self.source];
-    self.commands.player = self.playerView;
+    self.commands.player = self.host;
     [NSApp populateMainMenuForShelf:self];
 }
 

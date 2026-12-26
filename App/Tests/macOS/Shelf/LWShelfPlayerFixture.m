@@ -11,6 +11,7 @@
 @interface LWQuietChannel : LWChannel
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic) BOOL isOver;
+@property (nonatomic, copy) NSString *chat;
 @end
 
 @implementation LWQuietChannel
@@ -18,6 +19,7 @@
 - (NSString *)channelId { return self.identifier; }
 - (NSString *)name { return self.identifier; }
 - (NSString *)creator { return @""; }
+- (NSString *)textForField:(NSString *)field { return [field isEqualToString:@"chatUrl"] ? self.chat : nil; }
 - (LWChannelState)state { return self.isOver ? LWChannelStateOffline : LWChannelStateLive; }
 - (NSURL *)streamURL { return [NSURL URLWithString:@"https://example.invalid/live.mp3"]; }
 - (NSURL *)feedURL { return nil; }
@@ -98,6 +100,7 @@
 }
 
 - (void)addReceiver:(LWAirPlayReceiver *)receiver completionHandler:(void (^)(NSError *))handler {
+    if (self.staysBusy) return;
     if (!self.refusal) _levels[receiver.identifier] = @(self.groupVolume.floatValue);
     handler(self.refusal);
 }
@@ -127,10 +130,18 @@
 
 - (void)setVolume:(float)volume { _level = volume; }
 - (float)volume { return _level; }
-- (NSDictionary<NSString *, NSNumber *> *)speakerVolumes { return _levels.copy ?: @{}; }
+- (NSDictionary<NSString *, NSNumber *> *)speakerVolumes {
+    let volumes = [NSMutableDictionary dictionaryWithDictionary:_levels ?: @{}];
+    [volumes removeObjectsForKeys:self.silentSpeakers.allObjects ?: @[]];
+    return volumes;
+}
 - (NSNumber *)groupVolume { return [_levels.allValues valueForKeyPath:@"@avg.self"]; }
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer {}
-- (NSUInteger)discardHeldAudio { return 0; }
+- (NSUInteger)discardHeldAudio {
+    if (!_discards) _discards = NSMutableArray.new;
+    [_discards addObject:@(self.isMuted)];
+    return 0;
+}
 - (void)close {}
 
 @end
@@ -166,6 +177,7 @@
     _output = [[LWQuietOutput alloc] initWithReceivers:receivers senderName:@"Tests"];
     _output.refusal = self.refusal;
     _output.staysBusy = self.connectsForever;
+    _output.silentSpeakers = self.silentSpeakers;
     return _output;
 }
 
@@ -190,6 +202,8 @@ LWChannel *LWQuietPodcast(NSString *identifier) {
     channel.identifier = identifier;
     return channel;
 }
+
+void LWQuietChat(LWChannel *podcast, NSString *address) { ((LWQuietChannel *)podcast).chat = address; }
 
 NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts) {
     let chapters = [NSMutableArray<LWEpisodeChapter *> new];
