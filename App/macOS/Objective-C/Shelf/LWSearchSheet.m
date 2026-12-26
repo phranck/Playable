@@ -307,9 +307,15 @@ static const CGFloat kClearHitSize = 24, kClearGap = 8;
     _hint.hidden = !isEmpty;
     _hint.stringValue = NSLocalizedString(@"Podcasts or people", @"What the search finds");
     [_hint placeAtLeft:left top:93 width:room];
+    NSArray<NSString *> *words = isEmpty || hasHits ? nil : self.wordsWhenCutOff;
+    if (!isEmpty && !hasHits && self.source.supply == LWShelfSupplyReady) {
+        words = @[@"magnifyingglass", NSLocalizedString(@"Nothing found", @"Search without a hit"),
+                  NSLocalizedString(@"The search looks for the names of podcasts and of the people who make them.", @"Search without a hit, explanation")];
+    }
+    [self showEmptyPage:words in:NSMakeRect(0, LWSpineSheetTop, size.width, size.height - LWSpineSheetTop)];
+    if (words) return;
     let missing = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot reach its server right now.", @"Sheet without the server")];
-    let isReady = self.source.supply == LWShelfSupplyReady;
-    NSString *notice = missing ?: isReady ? NSLocalizedString(@"Nothing found.", @"Search without a hit") : nil;
+    NSString *notice = missing;
     // Hits need a word only where others may be missing.
     if (isEmpty || (hasHits && !self.isCutOff)) notice = nil;
     let bottom = [self showNotice:notice top:LWSpineSheetTop in:self];

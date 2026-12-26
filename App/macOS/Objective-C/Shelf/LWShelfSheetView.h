@@ -63,6 +63,19 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
  */
 - (nullable NSString *)supplyTextWhenUnreachable:(NSString *)unreachable;
 
+/// The symbol, title and explanation for a page without anything on it because the server cannot be asked, or `nil` where it can.
+@property (nonatomic, readonly, nullable) NSArray<NSString *> *wordsWhenCutOff;
+
+/**
+ Fills a page that has nothing on it with a symbol, a title and an explanation, and with a button for another try where the source has failed.
+
+ It takes the place of the sentence of `showNotice:top:in:`.
+
+ @param words The name of the symbol, the title and the explanation, or `nil` to take everything away.
+ @param area  The empty part of the page, in the coordinates of the sheet. Everything stands in its middle.
+ */
+- (void)showEmptyPage:(nullable NSArray<NSString *> *)words in:(NSRect)area;
+
 /**
  Shows one sentence, with a button for another try where the source has failed.
 

@@ -93,7 +93,7 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
 
     // A template image tinted by the view, so the mark follows the appearance it is drawn in without
     // being built again.
-    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:title];
+    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:nil];
     if (!symbol) {
         LWLogError(@"no SF Symbol named '%@' on this system", symbolName);
     }
@@ -105,6 +105,8 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
                                                                         weight:NSFontWeightRegular]] ?: symbol;
     symbolView.image.template = YES;
     symbolView.contentTintColor = NSColor.secondaryLabelColor;
+    // The title says it already.
+    symbolView.cell.accessibilityElement = NO;
     self.symbolView = symbolView;
     [self addSubview:symbolView];
 

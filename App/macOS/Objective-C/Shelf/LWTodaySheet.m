@@ -391,7 +391,15 @@ static const NSTimeInterval kRoomTime = 0.25;
         // Without any episode the page would be empty.
         notice = NSLocalizedString(@"Nobody is live right now.", @"Today without a broadcast");
     }
-    y = [self showNotice:notice top:y in:_scroll.documentView];
+    // Beside episodes one sentence is enough. A page without anything on it says more.
+    let isEmpty = !_onAir.count && !isWelcome && !_rows.count && !self.hasNothingLeft;
+    NSArray<NSString *> *words = isEmpty ? self.wordsWhenCutOff : nil;
+    if (isEmpty && notice && self.source.supply == LWShelfSupplyReady) {
+        words = @[@"waveform.slash", NSLocalizedString(@"Nobody is live right now", @"Today without a broadcast"),
+                  NSLocalizedString(@"A podcast going on air shows up here.", @"Today without a broadcast, explanation")];
+    }
+    [self showEmptyPage:words in:NSMakeRect(0, y, NSWidth(self.bounds), NSHeight(self.bounds) - y)];
+    if (!words) y = [self showNotice:notice top:y in:_scroll.documentView];
 
     var isFirst = !_onAir.count && !notice;
     y = [self placeEpisodes:_started below:_startedTitle top:y isFirst:isFirst];

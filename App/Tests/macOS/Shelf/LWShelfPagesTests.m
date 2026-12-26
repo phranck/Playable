@@ -7,6 +7,7 @@
 
 #import <XCTest/XCTest.h>
 #import "LWAppLanguage.h"
+#import "LWContentUnavailableView.h"
 #import "LWChoiceControl.h"
 #import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
@@ -144,7 +145,7 @@
     for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
     [self.stage.example announceChange];
     XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 0);
-    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nobody is live right now.", nil)], @"%@", self.texts);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nobody is live right now", nil)], @"%@", self.texts);
 }
 
 /// Opens today with episodes of two podcasts, where nobody is on air.
@@ -292,14 +293,71 @@
     [self openWithSubscriptions:5 others:4 page:LWShelfPageToday];
     self.stage.example.supply = LWShelfSupplyOffline;
     [self.stage.example announceChange];
-    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline.", nil)], @"%@", self.texts);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline", nil)], @"%@", self.texts);
     XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 0);
 
     self.stage.example.supply = LWShelfSupplyUnreachable;
     [self.stage.example announceChange];
-    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Playable cannot tell right now whether anybody is live.", nil)], @"%@", self.texts);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Playable cannot reach its server", nil)], @"%@", self.texts);
     [[self pillWithTitle:NSLocalizedString(@"Try again", nil)] accessibilityPerformPress];
     XCTAssertEqualObjects(self.stage.example.requests.lastObject, @"reload");
+}
+
+/// The symbol, title and explanation in the middle of an empty page, or `nil`.
+- (LWContentUnavailableView *)emptyPage {
+    let found = [self.stage viewsOfClass:LWContentUnavailableView.class in:self.stage.sheet];
+    XCTAssertLessThan(found.count, 2U);
+    return (LWContentUnavailableView *)found.firstObject;
+}
+
+- (void)assertEmptyPageWithTitle:(NSString *)title message:(NSString *)message {
+    let empty = self.emptyPage;
+    XCTAssertNotNil(empty);
+    let labels = [[self.stage viewsOfClass:NSTextField.class in:empty] valueForKey:@"stringValue"];
+    XCTAssertEqualObjects(labels, (@[NSLocalizedString(title, nil), NSLocalizedString(message, nil)]));
+    XCTAssertNotNil(((NSImageView *)[self.stage viewsOfClass:NSImageView.class in:empty].firstObject).image);
+    let sheet = self.stage.sheet;
+    let frame = [sheet convertRect:empty.bounds fromView:empty];
+    XCTAssertEqualWithAccuracy(NSMidX(frame), NSMidX(sheet.bounds), 1);
+    XCTAssertTrue(NSContainsRect(sheet.bounds, frame));
+}
+
+- (void)testAnEmptyPageSaysWhatBelongsThere {
+    [self openWithSubscriptions:0 others:4 page:LWShelfPageAllPodcasts];
+    [self assertEmptyPageWithTitle:@"No subscriptions yet" message:@"Podcasts you mark with the thumb appear here, live or not."];
+    XCTAssertTrue([self pillWithTitle:NSLocalizedString(@"Try again", nil)].isHiddenOrHasHiddenAncestor || ![self pillWithTitle:NSLocalizedString(@"Try again", nil)]);
+
+    self.stage.example.podcasts.firstObject.subscribed = YES;
+    [self.stage.example announceChange];
+    XCTAssertNil(self.emptyPage);
+}
+
+- (void)testAnEmptyPageWithoutAServerOffersAnotherTry {
+    [self openWithSubscriptions:0 others:0 page:LWShelfPageBrowse];
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    [self assertEmptyPageWithTitle:@"You are offline" message:@"Your podcasts appear here as soon as there is a connection."];
+
+    self.stage.example.supply = LWShelfSupplyUnreachable;
+    [self.stage.example announceChange];
+    [self assertEmptyPageWithTitle:@"Playable cannot reach its server" message:@"Your podcasts appear here as soon as it answers."];
+    let retry = [self pillWithTitle:NSLocalizedString(@"Try again", nil)];
+    XCTAssertFalse(retry.isHidden);
+    XCTAssertEqualWithAccuracy(NSMidX(retry.frame), NSMidX(self.stage.sheet.bounds), 1);
+    XCTAssertFalse(NSIntersectsRect(retry.frame, NSInsetRect(self.emptyPage.frame, 0, 40)), @"It stands below the words");
+    [retry accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.example.requests.lastObject, @"reload");
+}
+
+- (void)testASearchWithoutAHitIsAnEmptyPage {
+    [self openWithSubscriptions:3 others:3 page:LWShelfPageSearch];
+    XCTAssertNil(self.emptyPage, @"Nobody has searched yet");
+    [self.stage.sheet searchFor:@"xyzxyz"];
+    [self.stage waitFor:^BOOL{ return self.emptyPage != nil; }];
+    [self assertEmptyPageWithTitle:@"Nothing found" message:@"The search looks for the names of podcasts and of the people who make them."];
+    [self.stage.sheet searchFor:@"p"];
+    [self.stage waitFor:^BOOL{ return !self.emptyPage; }];
+    XCTAssertNil(self.emptyPage);
 }
 
 - (void)testSpinesAndPagesAgreeWithoutAServer {
@@ -712,7 +770,7 @@
     self.stage.example.supply = LWShelfSupplyReady;
     self.stage.example.podcasts = [podcasts filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"creator != 'Miriam Feld'"]];
     [self.stage.example announceChange];
-    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nothing found.", nil)], @"%@", self.texts);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nothing found", nil)], @"%@", self.texts);
     XCTAssertEqual([self identifiersOf:LWPodcastTile.class].count, 0);
 
     self.stage.example.podcasts = podcasts;

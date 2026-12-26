@@ -164,6 +164,9 @@ static NSImage *LWViewSign(NSString *name) {
     _choice.frame = NSMakeRect(LWSpineSheetMargin - LWChoiceReach, kOrderTop, words, [_choice heightForWidth:words]);
     _switch.frame = NSMakeRect(NSMaxX(_choice.frame), kOrderTop, sign.width, sign.height);
     var top = hasList ? MAX(kListTop, NSMaxY(_choice.frame) + 6) : LWSpineSheetTop;
+    NSArray<NSString *> *missing = hasList ? nil : self.wordsWhenCutOff;
+    [self showEmptyPage:missing in:NSMakeRect(0, top, size.width, size.height - top)];
+    if (missing) return;
     let text = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot reach its server right now.", @"Sheet without the server")];
     // A list that is there needs no word about loading.
     let isWorthIt = !hasList || self.source.supply != LWShelfSupplyLoading;

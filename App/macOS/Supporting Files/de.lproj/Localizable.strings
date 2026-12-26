@@ -396,8 +396,6 @@
 /* Shelf: button below the hits of a search */
 "Show more" = "Mehr zeigen";
 
-/* Shelf: search without a hit */
-"Nothing found." = "Nichts gefunden.";
 
 /* Shelf: VoiceOver label of the cover */
 "Open player" = "Player öffnen";
@@ -581,3 +579,27 @@
 
 /* Shelf: tooltip of a filter of the episodes */
 "Only episodes you have started" = "Nur Folgen, die du angefangen hast";
+
+/* Shelf: an empty page without a connection */
+"You are offline" = "Du bist offline";
+
+/* Shelf: an empty page without a connection, explanation */
+"Your podcasts appear here as soon as there is a connection." = "Sobald eine Verbindung besteht, erscheinen deine Podcasts hier.";
+
+/* Shelf: an empty page without the server */
+"Playable cannot reach its server" = "Playable erreicht seinen Server nicht";
+
+/* Shelf: an empty page without the server, explanation */
+"Your podcasts appear here as soon as it answers." = "Sobald er antwortet, erscheinen deine Podcasts hier.";
+
+/* Shelf: all podcasts without any */
+"No subscriptions yet" = "Noch keine Abos";
+
+/* Shelf: all podcasts without any, explanation */
+"Podcasts you mark with the thumb appear here, live or not." = "Podcasts, die du mit dem Daumen markierst, stehen hier, ob sie senden oder nicht.";
+
+/* Shelf: search without a hit */
+"Nothing found" = "Nichts gefunden";
+
+/* Shelf: search without a hit, explanation */
+"The search looks for the names of podcasts and of the people who make them." = "Die Suche findet Podcasts und die Menschen, die sie machen.";

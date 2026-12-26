@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfSheetView.h"
+#import "LWContentUnavailableView.h"
 #import "LWEpisodeRow.h"
 #import "LWPillButton.h"
 #import "LWPodcastCell.h"
@@ -18,6 +19,9 @@ const CGFloat LWShelfSectionHead = 28, LWShelfSectionGap = 26;
 
 /// Answers that come faster than this are not announced, in seconds.
 static const NSTimeInterval kPatience = 0.4;
+
+/// How far the button for another try moves up into the empty edge below the words of an empty page, in points.
+static const CGFloat kEmptyPageFoot = 20;
 
 LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     while (view && ![view isKindOfClass:LWShelfSheetView.class]) view = view.superview;
@@ -34,6 +38,8 @@ static LWShelfHotspot *FocusOf(NSView *cell) {
     NSTextField *_headline, *_notice;
     LWShelfHeading *_heading;
     LWPillButton *_retry;
+    LWContentUnavailableView *_emptyPage;
+    NSArray<NSString *> *_emptyWords;
     BOOL _isLate;
     /// The podcast whose cell the book came out of, or `nil` where it came out of a text.
     NSString *_openedID;
@@ -137,22 +143,65 @@ static LWShelfHotspot *FocusOf(NSView *cell) {
     return nil;
 }
 
-- (CGFloat)showNotice:(NSString *)text top:(CGFloat)top in:(NSView *)view {
-    if (text && !_notice) {
-        _notice = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
-        _retry = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Try again", @"Button in a sheet after a failure") height:LWPillHeight];
-        @weakify(self);
-        _retry.action = ^{ @strongify(self); [self.source reload]; };
+- (NSArray<NSString *> *)wordsWhenCutOff {
+    if (self.source.supply == LWShelfSupplyOffline) {
+        return @[@"wifi.slash", NSLocalizedString(@"You are offline", @"Empty page without a connection"),
+                 NSLocalizedString(@"Your podcasts appear here as soon as there is a connection.", @"Empty page without a connection, explanation")];
     }
+    if (self.source.supply == LWShelfSupplyUnreachable) {
+        return @[@"wifi.exclamationmark", NSLocalizedString(@"Playable cannot reach its server", @"Empty page without the server"),
+                 NSLocalizedString(@"Your podcasts appear here as soon as it answers.", @"Empty page without the server, explanation")];
+    }
+    return nil;
+}
+
+- (LWPillButton *)retry {
+    if (_retry) return _retry;
+    _retry = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Try again", @"Button in a sheet after a failure") height:LWPillHeight];
+    @weakify(self);
+    _retry.action = ^{ @strongify(self); [self.source reload]; };
+    return _retry;
+}
+
+- (void)showEmptyPage:(NSArray<NSString *> *)words in:(NSRect)area {
+    if (![words isEqualToArray:_emptyWords]) {
+        [_emptyPage removeFromSuperview];
+        _emptyPage = nil;
+        _emptyWords = words;
+        if (words) {
+            _emptyPage = [LWContentUnavailableView viewWithSymbolNamed:words[0] title:words[1] message:words[2]];
+            _emptyPage.translatesAutoresizingMaskIntoConstraints = YES;
+            [self addSubview:_emptyPage];
+            LWShelfAnnounce([NSString stringWithFormat:@"%@. %@", words[1], words[2]], self);
+        }
+    }
+    if (!words) return;
+
+    [self showNotice:nil top:0 in:self];
+    let size = _emptyPage.fittingSize;
+    let button = self.isCutOff ? self.retry : nil;
+    let pill = button ? button.intrinsicContentSize : NSZeroSize;
+    let top = NSMinY(area) + MAX(0, round((NSHeight(area) - size.height - pill.height) / 2));
+    _emptyPage.frame = NSMakeRect(round(NSMidX(area) - size.width / 2), top, size.width, size.height);
+    if (!button) return;
+    if (button.superview != self) [self addSubview:button];
+    button.hidden = NO;
+    button.frame = NSMakeRect(round(NSMidX(area) - pill.width / 2), NSMaxY(_emptyPage.frame) - kEmptyPageFoot, pill.width, pill.height);
+}
+
+- (CGFloat)showNotice:(NSString *)text top:(CGFloat)top in:(NSView *)view {
+    if (text && !_notice) _notice = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
+    if (text) [self retry];
     _notice.hidden = !text;
     _retry.hidden = !text || !self.isCutOff;
     if (!text) return top;
 
-    if (_notice.superview != view) for (NSView *part in @[_notice, _retry]) [view addSubview:part];
+    for (NSView *part in @[_notice, _retry]) if (part.superview != view) [view addSubview:part];
     if (![_notice.stringValue isEqualToString:text]) {
         _notice.stringValue = text;
         LWShelfAnnounce(text, self);
     }
+    [_retry setFrameSize:_retry.intrinsicContentSize];
     var bottom = [_notice placeAtLeft:LWSpineSheetMargin top:top width:NSWidth(view.bounds) - 2 * LWSpineSheetMargin];
     if (!_retry.isHidden) {
         [_retry setFrameOrigin:NSMakePoint(LWSpineSheetMargin, bottom + 14)];
