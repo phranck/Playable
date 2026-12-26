@@ -13,6 +13,7 @@
 #import "LWLibraryPodcast.h"
 #import "LWPlayer.h"
 #import "LWPodcastLibrary.h"
+#import "LWWebAddress.h"
 #import "Macros.h"
 
 /// The shortest wait for what is due, so that a moment already past does not come around at once.
@@ -207,11 +208,8 @@ static const NSTimeInterval kShortestWait = 0.25;
 
 - (NSString *)creator { return self.broadcast.creator; }
 
-- (NSURL *)chatAddress {
-    let address = self.broadcast.chatURL;
-    let isUsable = address.host.length && [@[@"http", @"https", @"irc", @"ircs"] containsObject:address.scheme.lowercaseString ?: @""];
-    return isUsable ? address : nil;
-}
+// The rule of `LWShelfPodcast`: nothing but pages of the web is handed to the system.
+- (NSURL *)chatAddress { return LWWebAddress(self.broadcast.chatURL.absoluteString, nil); }
 
 - (void)loadCoverDrawnAt:(CGFloat)edge completion:(void (^)(id))completion {
     void (^deliver)(NSImage *) = ^(NSImage *image) {

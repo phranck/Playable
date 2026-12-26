@@ -30,9 +30,9 @@
 /** Height in points over which scrolling text runs out at both ends. */
 #define BOOK_FADE 14.0F
 /** Height of a button in points; its ends are half circles. */
-#define BOOK_BUTTON_HEIGHT 42.0F
+#define BOOK_BUTTON_HEIGHT 38.0F
 /** Size of the lettering on buttons, set in BOOK_BUTTON_FONT. */
-#define BOOK_BUTTON_TEXT 14.0F
+#define BOOK_BUTTON_TEXT 13.0F
 /** Edge length of the drawn close cross, whose lines end in half circles. */
 #define BOOK_CROSS 10.0F
 /** Thickness of its lines. */
@@ -90,6 +90,7 @@ typedef struct {
     const char *id;       /**< Permanent identifier; the look of the book follows from it. */
     const char *title;    /**< Title of the podcast. */
     const char *text;     /**< Description printed on the front. */
+    const char *creator;  /**< Who makes the podcast, on a line of its own above the description, or NULL. */
     uint32_t color;       /**< Color of the book as 0xRRGGBB. */
     uint32_t ink;         /**< Color of the lettering as 0xRRGGBB. */
     int binding;          /**< Assigned number of the binding, or 0 when the identifier decides. */
@@ -104,6 +105,14 @@ typedef struct {
     bool contents;        /**< The front has a compact head, and below it a glued-on sheet for the contents of the host. */
     uint32_t paper;       /**< Color of that sheet as 0xRRGGBB. */
 } book_info;
+
+/** How a front shows the cover. */
+typedef enum {
+    BOOK_PRINT_NONE,      /**< Framed or in the part of the front its binding has for it. */
+    BOOK_PRINT_FADING,    /**< Over the whole front in all its colors, running into the color of the book behind the words. */
+    BOOK_PRINT_TONED,     /**< Over the whole front in tones of the book's color. */
+    BOOK_PRINT_BANDED     /**< Over the whole front in all its colors, with a band of cloth or paper for the words. */
+} book_print;
 
 /** A rectangle in points. */
 typedef struct {
@@ -190,6 +199,21 @@ int book_binding(const char *id);
 int book_width(const char *id);
 
 /**
+ * True for the books that are light whatever color their cover has. It follows from the identifier alone and never changes.
+ * Who chooses the colors of a book uses it, the renderer itself does not.
+ */
+bool book_prefers_light(const char *id);
+
+/**
+ * How the front of a book shows its cover. It follows from identifier and binding alone and never changes. A book that has no
+ * cover is painted as with ::BOOK_PRINT_NONE.
+ */
+book_print book_print_of(const book_info *book);
+
+/** True when a cover printed over the whole front runs through the fold up to the hinge. Otherwise the fold shows cloth. */
+bool book_print_covers_fold(const book_info *book);
+
+/**
  * Paints a spine.
  * @param width  width in points, 1 to 4096
  * @param height height in points, 1 to 4096
@@ -235,7 +259,8 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
 
 /**
  * Places buttons in a row, and in further rows below it where the room is too narrow. Both labels of a button count, so
- * that its size stays the same when it is pressed.
+ * that its size stays the same when it is pressed. One with empty labels is round and has room for a sign. Round buttons
+ * that follow each other stay together: where they do not all fit behind the others, all of them go into the next row.
  * @param layout  from book_paint_front()
  * @param labels  two labels per button, before and after pressing
  * @param count   number of buttons

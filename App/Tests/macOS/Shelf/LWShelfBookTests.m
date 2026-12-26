@@ -4,6 +4,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWCoverPalette.h"
 #import "LWLiveBars.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
@@ -18,6 +19,8 @@
 - (void)setUp {
     self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) subscriptions:12 dark:NO];
     self.stage.shelf.prefersNoMotion = NO;
+    // Links bring buttons of their own.
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.website = nil;
 }
 
 - (void)tearDown { [self.stage close]; }
@@ -179,6 +182,58 @@
     XCTAssertEqualObjects(quiet[0].accessibilityLabel, NSLocalizedString(@"Subscribed", nil));
     [quiet[1] accessibilityPerformPress];
     XCTAssertEqualObjects(self.stage.example.requests.lastObject, @"pin p4");
+}
+
+/// The layers of a name below a layer.
+static NSArray<CALayer *> *LayersNamed(NSString *name, CALayer *layer) {
+    let found = [NSMutableArray<CALayer *> new];
+    for (CALayer *part in layer.sublayers) {
+        if ([part.name isEqualToString:name]) [found addObject:part];
+        [found addObjectsFromArray:LayersNamed(name, part)];
+    }
+    return found;
+}
+
+- (void)testTheFrontNamesWhoMakesThePodcastAndLeadsToItsPages {
+    let opened = [NSMutableArray<NSString *> new];
+    self.stage.shelf.openLink = ^(NSURL *address) { [opened addObject:address.absoluteString]; };
+    [self change:@"p4" with:^(LWShelfPodcast *podcast) {
+        podcast.creator = @"Miriam Feld";
+        podcast.website = [NSURL URLWithString:@"https://example.com/site"];
+        podcast.twitter = [NSURL URLWithString:@"https://example.com/social"];
+        podcast.chat = [NSURL URLWithString:@"https://example.com/chat"];
+    }];
+    [self press:@"p4"];
+    XCTAssertTrue([self waitForStanding]);
+    let book = self.stage.booksOutside.firstObject;
+    let titles = [book.hotspots valueForKey:@"accessibilityLabel"];
+    XCTAssertEqualObjects([titles subarrayWithRange:NSMakeRange(2, 3)],
+                          (@[NSLocalizedString(@"Website", nil), NSLocalizedString(@"Twitter", nil), NSLocalizedString(@"Chat", nil)]));
+    XCTAssertEqualObjects([[book.hotspots valueForKey:@"toolTip"] subarrayWithRange:NSMakeRange(2, 3)], [titles subarrayWithRange:NSMakeRange(2, 3)], @"A sign is explained");
+    for (NSUInteger i = 2; i < 5; i++) {
+        let hotspot = book.hotspots[i];
+        XCTAssertTrue(CGSizeEqualToSize(hotspot.frame.size, CGSizeMake(BOOK_BUTTON_HEIGHT, BOOK_BUTTON_HEIGHT)), @"A sign stands on a round button");
+        XCTAssertGreaterThanOrEqual(NSMinX(hotspot.frame), 34, @"Nothing covers the fold");
+        [hotspot accessibilityPerformPress];
+    }
+    XCTAssertEqualObjects(opened, (@[@"https://example.com/site", @"https://example.com/social", @"https://example.com/chat"]));
+    XCTAssertEqualObjects(self.stage.example.requests, @[]);
+    XCTAssertTrue(book.isOut);
+
+    let signs = LayersNamed(@"sign", book.layer);
+    XCTAssertEqual(signs.count, 3U);
+    for (CALayer *sign in signs) {
+        XCTAssertTrue(CGSizeEqualToSize(sign.bounds.size, CGSizeMake(24, 24)), @"%@", NSStringFromRect(sign.bounds));
+        XCTAssertEqual(CGRectGetMidX(sign.frame), CGRectGetMidX(sign.superlayer.bounds));
+        XCTAssertEqual(CGRectGetMidY(sign.frame), CGRectGetMidY(sign.superlayer.bounds));
+        XCTAssertGreaterThanOrEqual(CGImageGetWidth((__bridge CGImageRef)sign.contents), 24 * self.stage.shelf.window.backingScaleFactor, @"It is sharp");
+    }
+
+    let texts = [NSMutableArray<NSString *> new];
+    for (NSView *view in [self.stage viewsOfClass:NSView.class in:book]) {
+        if ([view.accessibilityRole isEqualToString:NSAccessibilityStaticTextRole] && [view.accessibilityValue isKindOfClass:NSString.class]) [texts addObject:view.accessibilityValue];
+    }
+    XCTAssertTrue([[texts componentsJoinedByString:@"|"] containsString:@"Miriam Feld"], @"%@", texts);
 }
 
 - (void)testAStandingFrontGetsItsButtonToListenWhenTheBroadcastStarts {
@@ -465,6 +520,38 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != before; }]);
 }
 
+/// Gives a podcast a book that is light where its present one is not, or the other way round, as the catalog does once it knows the feed.
+- (void)giveAnotherBookTo:(NSString *)identifier {
+    NSString *book;
+    for (NSUInteger i = 0; !book; i++) {
+        let other = [NSString stringWithFormat:@"book-%lu", i];
+        if (book_prefers_light(other.UTF8String) != book_prefers_light(identifier.UTF8String)) book = other;
+    }
+    [LWCoverPalette.sharedPalette useBook:book forPodcast:identifier];
+    [self addTeardownBlock:^{ [LWCoverPalette.sharedPalette useBook:identifier forPodcast:identifier]; }];
+    [self change:identifier with:^(LWShelfPodcast *podcast) { podcast.bookID = book; }];
+}
+
+- (void)testASpineTakesTheColorsOfItsNewBook {
+    let spine = [self.stage spineOf:@"p4"];
+    XCTAssertTrue(spine.book.cover != NULL);
+    let before = spine.book.groundColor;
+    let asked = [self.stage.example.coverRequests countForObject:@"p4"];
+    [self giveAnotherBookTo:@"p4"];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.book.groundColor != before; }]);
+    let expected = [LWCoverPalette.sharedPalette colorsForPodcast:@"p4" name:spine.podcast.name cover:spine.book.cover];
+    XCTAssertEqual(spine.book.groundColor, expected.ground);
+    XCTAssertEqual(spine.book.inkColor, expected.ink);
+    XCTAssertEqual([self.stage.example.coverRequests countForObject:@"p4"], asked, @"The cover is still the same");
+}
+
+- (void)testASpineWithoutACoverTakesTheColorsOfItsNewBook {
+    let spine = [self.stage spineOf:@"p3"];
+    XCTAssertTrue(spine.book.cover == NULL);
+    [self giveAnotherBookTo:@"p3"];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.book.groundColor == LWCoverColorsFromName(spine.podcast.bookID, spine.podcast.name).ground; }]);
+}
+
 - (void)testAnEnglishPodcastReadsFromTopToBottomFromTheFirstPictureOn {
     let podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"p900" name:@"Railway Stories"];
     podcast.text = @"Every week two friends talk about the history of railways and the people who built them.";
@@ -499,6 +586,7 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
 }
 
 - (void)testTheMenuOffersWhatIsPossible {
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) podcast.website = [NSURL URLWithString:@"https://example.com/site"];
     let live = [self.stage spineOf:@"p0"].spine.contextMenu();
     XCTAssertEqual(live.itemArray.count, 6U);
     let quiet = [self.stage spineOf:@"p4"].spine.contextMenu();

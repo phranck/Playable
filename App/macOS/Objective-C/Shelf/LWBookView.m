@@ -188,6 +188,16 @@ static const CGFloat kSheetShadowRoom = 26;
         let ground = [self addTo:_frontFace frame:button.frame];
         ground.cornerRadius = CGRectGetHeight(button.frame) / 2;
         for (id label in button.labels) [self addTo:ground frame:ground.bounds].contents = label;
+        NSImage *picture = button.picture;
+        if (picture) {
+            let size = picture.size;
+            let sign = [self addTo:ground frame:CGRectMake(CGRectGetMidX(ground.bounds) - size.width / 2, CGRectGetMidY(ground.bounds) - size.height / 2, size.width, size.height)];
+            sign.name = @"sign";
+            // A picture of its own scale, because a layer shows the pixels of an image one by one.
+            let scale = [NSAffineTransform transform];
+            [scale scaleBy:MAX(1, self.spine.window.backingScaleFactor)];
+            sign.contents = (__bridge id)[picture CGImageForProposedRect:NULL context:nil hints:@{NSImageHintCTM: scale}];
+        }
         [buttons addObject:ground];
     }
     _buttons = buttons;
@@ -547,7 +557,10 @@ static CATransform3D CastTransform(book_frame frame) {
     let text = [[LWBookPane alloc] initWithFrame:NSMakeRect(0, 0, layout.text.w, MAX(self.textHeight, 1))];
     text.accessibilityElement = YES;
     text.accessibilityRole = NSAccessibilityStaticTextRole;
-    text.accessibilityValue = self.spine.podcast.text;
+    // As printed: who makes the podcast, and below it what it is about.
+    let podcast = self.spine.podcast;
+    let words = !podcast.creator.length ? podcast.text : !podcast.text.length ? podcast.creator : [NSString stringWithFormat:@"%@\n%@", podcast.creator, podcast.text];
+    text.accessibilityValue = words;
     if (_fade) {
         let scroll = [[NSScrollView alloc] initWithFrame:window];
         scroll.drawsBackground = NO;
@@ -562,7 +575,7 @@ static CATransform3D CastTransform(book_frame frame) {
     }
     else {
         text.frame = window;
-        text.accessibilityElement = self.spine.podcast.text.length > 0;
+        text.accessibilityElement = words.length > 0;
         [_pane addSubview:text];
     }
 
@@ -609,7 +622,9 @@ static CATransform3D CastTransform(book_frame frame) {
             self->_buttons[i].sublayers[1].hidden = !isPressed;
         });
         let hotspot = i < _hotspots.count ? _hotspots[i] : nil;
-        hotspot.accessibilityLabel = _front.buttons[i].titles[isPressed];
+        let name = _front.buttons[i].name;
+        hotspot.accessibilityLabel = name ?: _front.buttons[i].titles[isPressed];
+        if (name) hotspot.toolTip = name;
         [self colorButton:i over:hotspot.isOver down:NO];
     }
 }

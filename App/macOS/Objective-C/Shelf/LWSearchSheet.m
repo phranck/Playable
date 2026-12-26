@@ -18,6 +18,9 @@ static const NSUInteger kTiles = 6, kPeople = 4, kRows = 3, kMoreTiles = 42, kMo
 static const CGFloat kPersonGap = 8;
 /// Room above the covers for their marks, which the scroll view would cut off.
 static const CGFloat kFirstTop = 4;
+/// The symbol the system's own search field clears itself with, and the area it can be clicked in, which is larger.
+static NSString *const kClearSymbolName = @"xmark.circle.fill";
+static const CGFloat kClearHitSize = 24, kClearGap = 8;
 
 /// Shows its text like a title and puts the caret behind it.
 @interface LWSearchField : NSTextField
@@ -40,6 +43,7 @@ static const CGFloat kFirstTop = 4;
 
 @implementation LWSearchSheet {
     LWShelfScrollView *_scroll;
+    NSButton *_clear;
     NSTextField *_hint, *_yoursTitle, *_peopleTitle, *_othersTitle;
     LWPillButton *_moreYours, *_moreOthers;
     NSMutableArray<LWPodcastTile *> *_tiles;
@@ -79,6 +83,7 @@ static const CGFloat kFirstTop = 4;
     _field.cell.accessibilityLabel = [LWShelfWords nameOfPage:LWShelfPageSearch];
     _field.delegate = self;
     [self addSubview:_field];
+    [self addClearButton];
 
     _scroll = [LWShelfScrollView new];
     [self addSubview:_scroll];
@@ -97,6 +102,26 @@ static const CGFloat kFirstTop = 4;
 
     [self searchFor:text];
     return self;
+}
+
+- (void)addClearButton {
+    let label = NSLocalizedString(@"Clear search", @"Search field clear button");
+    let symbol = [[NSImage imageWithSystemSymbolName:kClearSymbolName accessibilityDescription:label]
+                  imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:17 weight:NSFontWeightRegular]];
+    _clear = [NSButton buttonWithImage:symbol target:self action:@selector(clearText:)];
+    _clear.bordered = NO;
+    _clear.imagePosition = NSImageOnly;
+    _clear.imageScaling = NSImageScaleNone;
+    _clear.contentTintColor = NSColor.shelfSecondaryTextColor;
+    _clear.accessibilityLabel = _clear.toolTip = label;
+    // A click leaves the caret in the field.
+    _clear.refusesFirstResponder = YES;
+    [self addSubview:_clear];
+}
+
+- (void)clearText:(id)sender {
+    [self searchFor:@""];
+    if (!_field.currentEditor) [self focusField];
 }
 
 - (NSTextField *)addTitle:(NSString *)text {
@@ -270,16 +295,27 @@ static const CGFloat kFirstTop = 4;
     if (size.width <= 0) return;
 
     let left = LWSpineSheetMargin, room = size.width - 2 * left;
-    _field.frame = NSMakeRect(NSMinX(_field.frame), NSMinY(_field.frame), room + 4, NSHeight(_field.frame));
+    _clear.hidden = !_text.length;
+    // The mark ends where the covers end, and the text stops before it.
+    let mark = _clear.image.size.width;
+    let end = _clear.isHidden ? left + room : left + room - (mark + kClearHitSize) / 2 - kClearGap;
+    _clear.frame = NSMakeRect(left + room - (mark + kClearHitSize) / 2, NSMidY(_field.frame) - kClearHitSize / 2, kClearHitSize, kClearHitSize);
+    _field.frame = NSMakeRect(NSMinX(_field.frame), NSMinY(_field.frame), end - NSMinX(_field.frame), NSHeight(_field.frame));
     let hasHits = !_yoursTitle.isHidden || !_othersTitle.isHidden;
     let isEmpty = !_text.length;
     _scroll.hidden = !hasHits;
     _hint.hidden = !isEmpty;
     _hint.stringValue = NSLocalizedString(@"Podcasts or people", @"What the search finds");
     [_hint placeAtLeft:left top:93 width:room];
+    NSArray<NSString *> *words = isEmpty || hasHits ? nil : self.wordsWhenCutOff;
+    if (!isEmpty && !hasHits && self.source.supply == LWShelfSupplyReady) {
+        words = @[@"magnifyingglass", NSLocalizedString(@"Nothing found", @"Search without a hit"),
+                  NSLocalizedString(@"The search looks for the names of podcasts and of the people who make them.", @"Search without a hit, explanation")];
+    }
+    [self showEmptyPage:words in:NSMakeRect(0, LWSpineSheetTop, size.width, size.height - LWSpineSheetTop)];
+    if (words) return;
     let missing = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot reach its server right now.", @"Sheet without the server")];
-    let isReady = self.source.supply == LWShelfSupplyReady;
-    NSString *notice = missing ?: isReady ? NSLocalizedString(@"Nothing found.", @"Search without a hit") : nil;
+    NSString *notice = missing;
     // Hits need a word only where others may be missing.
     if (isEmpty || (hasHits && !self.isCutOff)) notice = nil;
     let bottom = [self showNotice:notice top:LWSpineSheetTop in:self];

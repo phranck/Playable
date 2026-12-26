@@ -56,6 +56,9 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// How many listeners follow the podcast.
 @property (nonatomic) NSInteger followers;
 
+/// How many hear the current broadcast. `0` whilst nothing is on or nobody knows.
+@property (nonatomic) NSInteger listeners;
+
 /// The language the catalog names, such as `en` or `de-AT`, or `nil` where it names none.
 @property (nonatomic, copy, nullable) NSString *language;
 
@@ -92,7 +95,7 @@ FOUNDATION_EXPORT BOOL LWShelfBroadcastIsAudible(LWShelfBroadcast broadcast);
 /// When its feed was read last, but only where that has failed for longer than a day. Else `nil`.
 @property (nonatomic, copy, nullable) NSDate *staleSince;
 
-/// The page of the podcast, or `nil` where it has none.
+/// The page of the podcast, or `nil` where it has none. Like the two below it only takes `http` and `https`, and any other address leaves `nil`.
 @property (nonatomic, copy, nullable) NSURL *website;
 
 /// Where its listeners write during a broadcast, or `nil` where it has no such place.

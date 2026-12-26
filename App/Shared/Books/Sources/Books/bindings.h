@@ -8,10 +8,17 @@
 #include "assets.h"
 #include "rules.h"
 
-/** Width of the fold of a front in points. Words and pictures start behind it. */
+/**
+ * Width of the fold of a front in points. Words, labels, buttons and pictures start behind it; only material and patterns
+ * cross it. The one exception is a cover printed over the whole front: where book_print_covers_fold() says so, it runs
+ * through the fold up to the hinge, and light and shade of the fold lie on top of it.
+ */
 #define FOLD 34.0F
 /** Fronts up to this height show no description and use smaller margins. */
 #define SMALL_FRONT 430.0F
+
+/** Row of the rules for fronts whose cover is printed over the whole area, behind those of the bindings. */
+#define PRINTED_COVER (BOOK_BINDINGS + 1)
 
 /** Tone of a printed area. */
 typedef enum { NOTHING, GROUND, FAINT, SOFT, FOIL, INK, WHITE, BLACK } tone;
@@ -73,6 +80,8 @@ arrangement book_arrange(const design *d, float w, float h, float actions);
 void book_paint_words_and_picture(target *t, const design *d, const arrangement *a);
 /** Glues the sheet for the contents onto a front that has one. It lies above the light of the front. */
 void book_paint_sheet(target *t, const design *d, const arrangement *a);
+/** Paints material and cover of a front whose cover is printed over the whole area, everything below its words. */
+void book_paint_print(target *t, const design *d, const arrangement *a);
 /** Area of the close button. */
 book_rect book_close_area(const design *d, float w, float h);
 

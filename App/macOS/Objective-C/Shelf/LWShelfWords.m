@@ -5,6 +5,7 @@
 
 #import "LWShelfWords.h"
 #import "LWAppLanguage.h"
+#import "LWShelfPlayerWords.h"
 #import "LWShelfState.h"
 #import "Macros.h"
 
@@ -63,15 +64,32 @@
     return [NSString stringWithFormat:NSLocalizedString(@"Last active %@", @"Fact about a podcast"), [distance localizedStringForDate:last relativeToDate:now]];
 }
 
++ (NSString *)actionOfSubscriptionTo:(LWShelfPodcast *)podcast {
+    return podcast.isSubscribed ? NSLocalizedString(@"Unsubscribe from this podcast", @"Grid item overlay symbol")
+                                : NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol");
+}
+
++ (NSString *)broadcastOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
+    if (podcast.broadcast == LWShelfBroadcastNone) return nil;
+
+    let state = [self stateOfPodcast:podcast now:now], listeners = [LWShelfPlayerWords textOfListeners:podcast.listeners];
+    return listeners.length ? [@[state, listeners] componentsJoinedByString:@", "] : state;
+}
+
++ (NSString *)followersOfPodcast:(LWShelfPodcast *)podcast {
+    if (podcast.followers < 1) return nil;
+    if (podcast.followers == 1) return NSLocalizedString(@"1 subscriber", @"Fact about a podcast");
+
+    let count = [LWAppLanguage textOfNumber:@(podcast.followers) style:NSNumberFormatterDecimalStyle];
+    return [NSString stringWithFormat:NSLocalizedString(@"%@ subscribers", @"Fact about a podcast"), count];
+}
+
 + (NSString *)factsOfPodcast:(LWShelfPodcast *)podcast now:(NSDate *)now {
     let facts = [NSMutableArray<NSString *> new];
-    let state = [self stateOfPodcast:podcast now:now];
+    let state = [self broadcastOfPodcast:podcast now:now] ?: [self stateOfPodcast:podcast now:now];
     if (state) [facts addObject:state];
-    if (podcast.followers == 1) [facts addObject:NSLocalizedString(@"1 subscriber", @"Fact about a podcast")];
-    else if (podcast.followers > 1) {
-        let count = [LWAppLanguage textOfNumber:@(podcast.followers) style:NSNumberFormatterDecimalStyle];
-        [facts addObject:[NSString stringWithFormat:NSLocalizedString(@"%@ subscribers", @"Fact about a podcast"), count]];
-    }
+    let followers = [self followersOfPodcast:podcast];
+    if (followers) [facts addObject:followers];
     return [facts componentsJoinedByString:@", "];
 }
 
@@ -80,6 +98,8 @@
     var note = [self noteOfPodcast:podcast now:now style:NSDateComponentsFormatterUnitsStyleFull];
     if (podcast.broadcast == LWShelfBroadcastLive && !note) note = NSLocalizedString(@"Live", @"State of a podcast");
     if (note) [parts addObject:note];
+    let listeners = [LWShelfPlayerWords textOfListeners:podcast.listeners];
+    if (note && listeners.length) [parts addObject:listeners];
     if (podcast.newEpisodes && podcast.broadcast == LWShelfBroadcastNone) {
         [parts addObject:podcast.newEpisodes == 1 ? NSLocalizedString(@"1 new episode", @"VoiceOver, state of a podcast")
                        : [NSString stringWithFormat:NSLocalizedString(@"%lu new episodes", @"VoiceOver, state of a podcast"), podcast.newEpisodes]];

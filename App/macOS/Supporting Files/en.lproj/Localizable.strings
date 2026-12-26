@@ -145,9 +145,6 @@
 "Show them all in the window" = "Show them all in the window";
 
 /* Status menu action */
-"Window" = "Window";
-
-/* Status menu action */
 "Settings" = "Settings";
 
 /* Status menu action */
@@ -164,8 +161,6 @@
 
 /* Playback error */
 "“%@” names no stream that can be played." = "“%@” names no stream that can be played.";
-
-"Live" = "Live";
 
 /* Prefs: Notification Sound Selector Label */
 "Sound" = "Sound";
@@ -309,7 +304,7 @@
 "Nobody is live right now." = "Nobody is live right now.";
 
 /* Shelf: section of today */
-"Live now" = "Live now";
+"%@ live now" = "%@ live now";
 
 /* Shelf: section of today, episodes that were started */
 "Continue Listening" = "Continue Listening";
@@ -396,9 +391,6 @@
 /* Shelf: button below the hits of a search */
 "Show more" = "Show more";
 
-/* Shelf: search without a hit */
-"Nothing found." = "Nothing found.";
-
 /* Shelf: VoiceOver label of the whole player */
 "Player" = "Player";
 
@@ -425,9 +417,6 @@
 
 /* Shelf: VoiceOver value of the band in the player: heard, length, chapter */
 "%@ of %@, chapter %@" = "%@ of %@, chapter %@";
-
-/* Shelf: VoiceOver label of the band in the player */
-"Progress" = "Progress";
 
 /* Shelf: VoiceOver value of the chapter that is heard */
 "Playing Now" = "Playing now";
@@ -686,3 +675,63 @@
 
 /* Player: VoiceOver value of the AirPlay key */
 "speakers playing" = "speakers playing";
+
+/* Shelf: button in the search field */
+"Clear search" = "Clear search";
+
+/* Shelf: tooltip of the button that subscribes */
+"Subscribe to this podcast" = "Subscribe to this podcast";
+
+/* Shelf: tooltip of the button that subscribes */
+"Unsubscribe from this podcast" = "Unsubscribe from this podcast";
+
+/* Shelf: tooltip of a filter in My Podcasts */
+"Every podcast you subscribed to" = "Every podcast you subscribed to";
+
+/* Shelf: tooltip of a filter in My Podcasts */
+"Only podcasts that are live now" = "Only podcasts that are live now";
+
+/* Shelf: tooltip of a filter in My Podcasts */
+"Only podcasts that stand in your shelf" = "Only podcasts that stand in your shelf";
+
+/* Shelf: tooltip of an order in Browse */
+"Whoever was live last comes first" = "Whoever was live last comes first";
+
+/* Shelf: tooltip of an order in Browse */
+"From A to Z" = "From A to Z";
+
+/* Shelf: tooltip of an order in Browse */
+"Whoever has the most subscribers comes first" = "Whoever has the most subscribers comes first";
+
+/* Shelf: tooltip of a filter of the episodes */
+"Every episode of this podcast" = "Every episode of this podcast";
+
+/* Shelf: tooltip of a filter of the episodes */
+"Only episodes you have not heard yet" = "Only episodes you have not heard yet";
+
+/* Shelf: tooltip of a filter of the episodes */
+"Only episodes you have started" = "Only episodes you have started";
+
+/* Shelf: an empty page without a connection */
+"You are offline" = "You are offline";
+
+/* Shelf: an empty page without a connection, explanation */
+"Your podcasts appear here as soon as there is a connection." = "Your podcasts appear here as soon as there is a connection.";
+
+/* Shelf: an empty page without the server */
+"Playable cannot reach its server" = "Playable cannot reach its server";
+
+/* Shelf: an empty page without the server, explanation */
+"Your podcasts appear here as soon as it answers." = "Your podcasts appear here as soon as it answers.";
+
+/* Shelf: all podcasts without any */
+"No subscriptions yet" = "No subscriptions yet";
+
+/* Shelf: all podcasts without any, explanation */
+"Podcasts you subscribe to appear here, live or not." = "Podcasts you subscribe to appear here, live or not.";
+
+/* Shelf: search without a hit */
+"Nothing found" = "Nothing found";
+
+/* Shelf: search without a hit, explanation */
+"The search looks for the names of podcasts and of the people who make them." = "The search looks for the names of podcasts and of the people who make them.";

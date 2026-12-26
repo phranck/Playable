@@ -16,7 +16,7 @@ FOUNDATION_EXPORT const NSSize LWPodcastTileLeastSize;
 /// How far a tile with a button reaches beyond its cover on the left and on the right.
 FOUNDATION_EXPORT const CGFloat LWPodcastTileReach;
 
-/// A cover with the name of the podcast below it and a red mark whilst it is on air.
+/// A cover with the name of the podcast and the number of its followers below it, and a red mark whilst it is on air.
 @interface LWPodcastTile : LWPodcastCell
 
 /**
@@ -28,7 +28,7 @@ FOUNDATION_EXPORT const CGFloat LWPodcastTileReach;
 - (instancetype)initWithSource:(id<LWShelfSource>)source;
 
 /**
- A larger tile without a podcast. Below the name it tells the state of the podcast, and it has a button to subscribe.
+ A larger tile without a podcast. Below the name it tells the state of the podcast and how many follow it, and it has a button to subscribe.
 
  @param source Delivers the cover and carries out the subscription.
  @return The tile in its smallest size.

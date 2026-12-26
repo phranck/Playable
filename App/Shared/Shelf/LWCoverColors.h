@@ -30,29 +30,36 @@ FOUNDATION_EXPORT const double LWCoverColorsMinimumContrast;
 /**
  Takes the colors of a book from the pixels of its cover.
 
- The pixels are gathered into five colors in OKLab. The largest becomes the ground. Near-white and
- near-black count only where they fill at least 70 % or no other color reaches 12 %. Otherwise the ground is
- the color that stands out most by area and colorfulness together.
+ The pixels are gathered into five colors in OKLab. Where at least 55 % of them are light, the book is light: white
+ with a breath of the cover's own color, or that color itself where it is a pale one. The books `book_prefers_light()`
+ picks are light as well, in a pale tint of their cover's color.
+
+ Everywhere else the largest color becomes the ground. Near-white and near-black count only where they fill at
+ least 70 % or no other color reaches 12 %. Otherwise the ground is the color that stands out most by area and
+ colorfulness together.
 
  The function keeps no state. It may run on any thread, and the same pixels always give the same colors.
 
+ @param book   The identifier the binding follows from, `LWBook.identifier`.
  @param pixels `LWCoverColorsBytesPerPixel` bytes for each pixel in sRGB, multiplied by alpha.
  @param count  The number of pixels, at least `0`.
  @param colors Receives the colors. Unchanged where the answer is `NO`.
  @return `NO` where no pixel is at least half opaque, so there is nothing to take a color from.
  */
-FOUNDATION_EXPORT BOOL LWCoverColorsFromPixels(const uint8_t *pixels, size_t count, LWCoverColors *colors);
+FOUNDATION_EXPORT BOOL LWCoverColorsFromPixels(NSString *book, const uint8_t *pixels, size_t count, LWCoverColors *colors);
 
 /**
  Derives the colors of a book without a cover from its name.
 
- Only the hue follows from the name, so all of these books are equally light and equally muted. A name gives
- the same colors on every launch and every device, however its accents are encoded.
+ Only the hue follows from the name, so these books are equally muted, and equally light except for those
+ `book_prefers_light()` picks. A name gives the same colors on every launch and every device, however its accents
+ are encoded.
 
+ @param book The identifier the binding follows from, `LWBook.identifier`.
  @param name The name of the podcast. An empty name has a color as well.
  @return The colors.
  */
-FOUNDATION_EXPORT LWCoverColors LWCoverColorsFromName(NSString *name);
+FOUNDATION_EXPORT LWCoverColors LWCoverColorsFromName(NSString *book, NSString *name);
 
 /**
  Mixes two colors in OKLab, as `color-mix(in oklab)` does on the web.

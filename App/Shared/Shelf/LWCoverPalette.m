@@ -7,6 +7,7 @@
 
 #import "LWCoverPalette.h"
 #import "Macros.h"
+@import LWBooks;
 
 /// The edge in pixels a cover is reduced to before its colors are gathered, as the design asks.
 enum { kReducedEdge = 48 };
@@ -47,6 +48,9 @@ typedef struct __attribute__((packed)) {
     uint8_t ink[kChannelCount];
     /// The mean color of each field of the cover, row by row.
     uint8_t sketch[kSketchLength];
+    /// `1` where the colors belong to a book `book_prefers_light()` picks. Entries from before there were light books
+    /// are shorter, so they are left out and their colors are computed again.
+    uint8_t prefersLight;
 } LWCoverEntry;
 
 /// Splits `0xRRGGBB` into its three bytes.
@@ -132,6 +136,9 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
 /// One `LWCoverEntry` per podcast by its permanent ID. Guarded by `@synchronized (self)`.
 @property (nonatomic, strong, readonly) NSMutableDictionary<NSString *, NSData *> *entries;
 
+/// The book of each podcast whose book has another identifier. Guarded by `@synchronized (self)`.
+@property (nonatomic, strong, readonly) NSMutableDictionary<NSString *, NSString *> *books;
+
 /// The highest `lastUse` of all entries, `0` without any. Guarded by `@synchronized (self)`.
 @property (nonatomic, assign) uint64_t useCount;
 
@@ -162,6 +169,7 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
 
     _storeURL = [storeURL copy];
     _entries = [self.class entriesAtURL:storeURL];
+    _books = [NSMutableDictionary<NSString *, NSString *> new];
     for (NSData *data in _entries.allValues) {
         _useCount = MAX(_useCount, LWLastUse(data));
     }
@@ -170,27 +178,39 @@ static BOOL LWIsSameCover(const uint8_t *first, const uint8_t *second) {
     return self;
 }
 
+- (void)useBook:(NSString *)book forPodcast:(NSString *)identifier {
+    @synchronized (self) {
+        self.books[identifier] = book;
+    }
+}
+
 - (LWCoverColors)colorsForPodcast:(NSString *)identifier name:(NSString *)name cover:(CGImageRef)cover {
     LWCoverEntry known;
     let isKnown = [self getEntry:&known forPodcast:identifier];
+    NSString *book;
+    @synchronized (self) {
+        book = self.books[identifier] ?: identifier;
+    }
+    let prefersLight = (uint8_t)book_prefers_light(book.UTF8String);
 
     uint8_t pixels[kReducedLength];
     if (cover != NULL && LWReduceCover(cover, pixels)) {
         LWCoverEntry entry;
         LWSketch(pixels, entry.sketch);
-        if (isKnown && LWIsSameCover(known.sketch, entry.sketch)) {
+        if (isKnown && known.prefersLight == prefersLight && LWIsSameCover(known.sketch, entry.sketch)) {
             return LWColorsOfEntry(&known);
         }
 
         LWCoverColors colors;
-        if (LWCoverColorsFromPixels(pixels, kReducedEdge * kReducedEdge, &colors)) {
+        if (LWCoverColorsFromPixels(book, pixels, kReducedEdge * kReducedEdge, &colors)) {
             LWPack(colors.ground, entry.ground);
             LWPack(colors.ink, entry.ink);
+            entry.prefersLight = prefersLight;
             [self keepEntry:&entry forPodcast:identifier];
             return colors;
         }
     }
-    return isKnown ? LWColorsOfEntry(&known) : LWCoverColorsFromName(name);
+    return isKnown ? LWColorsOfEntry(&known) : LWCoverColorsFromName(book, name);
 }
 
 // MARK: - Store

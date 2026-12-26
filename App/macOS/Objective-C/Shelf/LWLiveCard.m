@@ -24,6 +24,8 @@ static const CGFloat kLit = 0.06, kPressed = 0.13;
     LWLiveBars *_bars;
     NSTextField *_name, *_note;
     LWCoverColors _colors;
+    /// The podcast and the book the colors were chosen for.
+    NSString *_identifier, *_bookID;
     BOOL _isOver;
 }
 
@@ -61,11 +63,16 @@ static const CGFloat kLit = 0.06, kPressed = 0.13;
 }
 
 - (void)refresh {
-    let isOther = ![_name.stringValue isEqualToString:self.podcast.name];
-    if (isOther) [self showColors:[LWCoverPalette.sharedPalette colorsForPodcast:self.podcast.identifier name:self.podcast.name cover:NULL]];
+    let podcast = self.podcast;
+    let isOther = ![_name.stringValue isEqualToString:podcast.name] || ![_identifier isEqualToString:podcast.identifier];
+    let isOtherBook = ![_bookID isEqualToString:podcast.bookID];
+    _identifier = podcast.identifier;
+    _bookID = podcast.bookID;
+    if (!isOther && isOtherBook && self.cover.picture) [self takeColorsOfCover];
+    else if (isOther || isOtherBook) [self showColors:[LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL]];
     [super refresh];
     _name.stringValue = self.podcast.name;
-    _note.stringValue = [LWShelfWords noteOfPodcast:self.podcast now:NSDate.date] ?: NSLocalizedString(@"Live", @"State of a podcast");
+    _note.stringValue = [LWShelfWords broadcastOfPodcast:self.podcast now:NSDate.date] ?: @"";
     [self showState];
 }
 

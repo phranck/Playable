@@ -173,6 +173,12 @@
     XCTAssertEqualObjects([self.page.shownEpisodes valueForKey:@"number"], @[@14]);
 }
 
+- (void)testEveryFilterIsExplainedBelowTheRestingPointer {
+    LWChoiceControl *filters = [self viewsOf:LWChoiceControl.class in:self.page].firstObject;
+    XCTAssertEqual(filters.subviews.count, 3U);
+    for (NSView *pill in filters.subviews) XCTAssertGreaterThan(pill.toolTip.length, 0U, @"%@", pill.accessibilityLabel);
+}
+
 - (void)testAnEpisodeStaysUntilSomebodyFiltersAgain {
     self.page.episodes = [self episodes:15];
     self.page.filter = 1;

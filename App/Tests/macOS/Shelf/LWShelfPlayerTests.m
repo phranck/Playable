@@ -123,14 +123,12 @@
 - (void)testOnlyAChatThatCanBeOpenedCounts {
     let podcast = [self listenTo:@"a"];
     XCTAssertNil(self.player.chatAddress);
-    for (NSString *address in @[@"", @"  ", @"none", @"file:///etc/hosts", @"javascript:alert(1)", @"https://"]) {
+    for (NSString *address in @[@"", @"  ", @"none", @"file:///etc/hosts", @"javascript:alert(1)", @"https://", @"irc://irc.example.com/room", @"facetime://example.com"]) {
         LWQuietChat(podcast, address);
         XCTAssertNil(self.player.chatAddress, @"%@", address);
     }
-    for (NSString *address in @[@"https://chat.example.com/room", @"irc://irc.example.com/room"]) {
-        LWQuietChat(podcast, address);
-        XCTAssertEqualObjects(self.player.chatAddress.absoluteString, address);
-    }
+    LWQuietChat(podcast, @"https://chat.example.com/room");
+    XCTAssertEqualObjects(self.player.chatAddress.absoluteString, @"https://chat.example.com/room");
 }
 
 // MARK: - Listeners

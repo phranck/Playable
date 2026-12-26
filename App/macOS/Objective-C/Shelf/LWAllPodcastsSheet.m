@@ -29,6 +29,10 @@ static const CGFloat kTopInset = 8;
     _choice = [[LWChoiceControl alloc] initWithName:NSLocalizedString(@"Show", @"What the filters above the covers do, for VoiceOver") options:@[
         NSLocalizedString(@"All", @"Filter above the covers"), NSLocalizedString(@"Live", @"State of a podcast"), NSLocalizedString(@"In Shelf", @"Button on a front")
     ]];
+    _choice.hints = @[
+        NSLocalizedString(@"Every podcast you subscribed to", @"Tooltip of a filter"), NSLocalizedString(@"Only podcasts that are live now", @"Tooltip of a filter"),
+        NSLocalizedString(@"Only podcasts that stand in your shelf", @"Tooltip of a filter")
+    ];
     _choice.chosenIndex = filter;
     _choice.underlined = YES;
     [self addSubview:_choice];
@@ -73,12 +77,15 @@ static const CGFloat kTopInset = 8;
     _choice.frame = NSMakeRect(LWSpineSheetMargin - LWChoiceReach, kFilterTop, room + 2 * LWChoiceReach, [_choice heightForWidth:room + 2 * LWChoiceReach]);
     _grid.frame = NSMakeRect(0, kGridTop, size.width, size.height - kGridTop);
 
-    NSString *text = nil;
-    if (!_grid.podcasts.count) {
-        text = [self supplyTextWhenUnreachable:NSLocalizedString(@"Playable cannot reach its server right now.", @"Sheet without the server")];
-        if (self.source.supply == LWShelfSupplyReady) text = NSLocalizedString(@"You have not subscribed to anything yet.", @"All podcasts without any");
+    let isEmpty = !_grid.podcasts.count;
+    NSArray<NSString *> *words = isEmpty ? self.wordsWhenCutOff : nil;
+    if (isEmpty && self.source.supply == LWShelfSupplyReady) {
+        words = @[@"hand.thumbsup.slash", NSLocalizedString(@"No subscriptions yet", @"All podcasts without any"),
+                  NSLocalizedString(@"Podcasts you subscribe to appear here, live or not.", @"All podcasts without any, explanation")];
     }
-    [self showNotice:text top:LWSpineSheetTop in:self];
+    [self showEmptyPage:words in:NSMakeRect(0, LWSpineSheetTop, size.width, size.height - LWSpineSheetTop)];
+    // Only the first moments are left for a sentence.
+    if (!words) [self showNotice:isEmpty ? [self supplyTextWhenUnreachable:@""] : nil top:LWSpineSheetTop in:self];
 }
 
 @end

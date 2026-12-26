@@ -61,6 +61,25 @@ FOUNDATION_EXPORT void LWShelfGlide(CALayer *layer, CGFloat from);
 FOUNDATION_EXPORT void LWShelfGlideFor(CALayer *layer, CGFloat from, NSTimeInterval duration);
 
 /**
+ Lets a layer glide up or down to the place it already has.
+
+ @param layer The layer at its final place.
+ @param from  The vertical position it is seen at now, in points.
+ @param delay The time before it starts, in seconds. Until then it is seen where it was.
+ */
+FOUNDATION_EXPORT void LWShelfGlideUpright(CALayer *layer, CGFloat from, NSTimeInterval delay);
+
+/**
+ Lets a layer spring out of its own middle, or shrink back into it.
+
+ @param layer       The layer in its final size.
+ @param isAppearing Whether it comes. One that goes stays out of sight afterwards, until somebody removes it.
+ @param delay       The time before it starts, in seconds. One that comes is out of sight until then.
+ @return The time the motion itself takes, in seconds.
+ */
+FOUNDATION_EXPORT NSTimeInterval LWShelfPop(CALayer *layer, BOOL isAppearing, NSTimeInterval delay);
+
+/**
  Changes the opacity of a layer over time, starting from what is seen now.
 
  @param layer    The layer.

@@ -27,15 +27,17 @@ typedef enum { PLAIN, PLAIN_TOO, WOVEN, RIBBED, GRAINED } material;
 typedef struct {
     const book_info *info;
     char title[TITLE_BYTES];   /**< Title without characters nobody can draw. */
-    char text[TEXT_BYTES];     /**< Description, cleaned in the same way. */
+    char text[TEXT_BYTES];     /**< Description, cleaned in the same way, below a line for the creator that ends with a line feed. */
     int binding;               /**< One of ::binding. */
+    book_print print;          /**< How the front shows the cover. */
     book_asset face;           /**< Font of the title. */
     float size, spacing, title_top;
     material grain;
     float q[6];                /**< Measures of the binding, counted from 1 as in the table of rules.c. */
     color ground, ink;         /**< Colors of the podcast. */
     uint32_t label, label_ink; /**< Colors of the title where it stands on paper, otherwise those of the podcast. */
-    color faint, soft, foil;   /**< The lettering color in three strengths. */
+    color faint, soft, foil;   /**< The lettering color in three strengths, on a light book a deep tone of its own color. */
+    bool pale;                 /**< The book is light. */
 } design;
 
 /** Fixed number for an identifier and the name of a property, which starts with a hyphen in most cases. */
@@ -44,6 +46,8 @@ uint32_t book_number(const char *id, const char *name);
 int book_binding_of(const book_info *book);
 /** Collects everything that follows from the identifier. Title and description stay empty. */
 design book_describe(const book_info *book);
+/** True when the words of the front stand on paper instead of the color of the book. */
+bool book_is_on_paper(const design *d);
 /** True when the lettering of the spine reads from bottom to top. */
 bool book_reads_up(const book_info *book);
 /** True when the title is set in italics. */

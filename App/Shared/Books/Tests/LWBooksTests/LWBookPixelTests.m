@@ -11,6 +11,11 @@ typedef struct {
     uint64_t large, small;
 } LWChecksums;
 
+/// Checksums of one book on a medium and on a pale ground.
+typedef struct {
+    uint64_t medium, pale;
+} LWPrintChecksums;
+
 /// Recorded after all bindings had been compared with their design. A failing test prints the line that belongs here.
 static const LWChecksums kChecksums[BOOK_BINDINGS] = {
     {0x98458D406531FA8A, 0x6277A50C51A7C401}, // 1
@@ -57,9 +62,17 @@ static const LWChecksums kChecksums[BOOK_BINDINGS] = {
     {0xE3509E7BA98A5C90, 0x1D586CBEF08E01B5}, // 42
 };
 
+/// Recorded for one book of every `book_print`. A failing test prints the line that belongs here.
+static const LWPrintChecksums kPrintChecksums[] = {
+    {0xE9E0CF7C5E53DBC5, 0xF67FCE92E0537C0C}, // none
+    {0x13BAC2A879EF3F42, 0xDF8E3199F8E61BFE}, // fading
+    {0x3D2567C326B70EAC, 0x625AC84CDC51CFEF}, // toned
+    {0x161D85A388F5F57D, 0x058E271F83F4FA24}, // banded
+};
+
 /// Bytes behind a picture that nobody may touch.
 static const size_t kGuard = 64;
-/// Room for the buttons in the recorded pictures.
+/// Room for the buttons in the recorded pictures. It belongs to the recording, not to the buttons of today.
 static const float kButtons = 38;
 
 @interface LWBookPixelTests : XCTestCase
@@ -166,6 +179,24 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
     }
 }
 
+- (void)testEveryPrintConsistsOfTheRecordedPixels {
+    for (int print = BOOK_PRINT_NONE; print <= BOOK_PRINT_BANDED; print++) {
+        char identifier[BOOK_ID_BYTES];
+        book_info book = Info(0);
+        book.id = identifier;
+        int number = 0;
+        do {
+            book_permanent_id([NSString stringWithFormat:@"podcast.example/%d/feed", number++].UTF8String, identifier);
+        } while ((int)book_print_of(&book) != print);
+        const uint64_t medium = [self checksumOf:book spine:58 front:403 height:560];
+        book.color = 0xF3ECDA;
+        book.ink = 0x1A1712;
+        const uint64_t pale = [self checksumOf:book spine:58 front:403 height:560];
+        const LWPrintChecksums expected = kPrintChecksums[print];
+        XCTAssertTrue(medium == expected.medium && pale == expected.pale, @"print %d: {0x%016llX, 0x%016llX},", print, medium, pale);
+    }
+}
+
 - (void)testABindingChangesWithThePodcast {
     book_info other = Info(0);
     other.id = "9b024349-ccf0-5f69-a609-6b82873eab3c";
@@ -246,7 +277,7 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
 }
 
 - (void)testEverySizeIsPaintedOrRefused {
-    const float sizes[][2] = {{1, 42}, {1, 900}, {900, 42}, {35, 44}, {58, 892}, {134.3F, 892}, {580, 892}, {60, 84}, {2000, 60}};
+    const float sizes[][2] = {{1, BOOK_BUTTON_HEIGHT}, {1, 900}, {900, BOOK_BUTTON_HEIGHT}, {35, BOOK_BUTTON_HEIGHT + 2}, {58, 892}, {134.3F, 892}, {580, 892}, {60, 84}, {2000, 60}};
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
         for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) {
             const float w = sizes[i][0], h = sizes[i][1];
@@ -262,7 +293,7 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
         const book_info book = Info(1);
         uint8_t pixels[4] = {1, 2, 3, 4};
         XCTAssertFalse(book_paint_spine(&book, impossible[i][0], impossible[i][1], impossible[i][2], pixels));
-        XCTAssertFalse(book_paint_front(&book, impossible[i][0], impossible[i][1], impossible[i][2], 38, NULL, pixels));
+        XCTAssertFalse(book_paint_front(&book, impossible[i][0], impossible[i][1], impossible[i][2], BOOK_BUTTON_HEIGHT, NULL, pixels));
         XCTAssertEqual(pixels[0], 1);
     }
 }
@@ -294,7 +325,7 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
         for (int place = 0; place < 3; place++) {
             const float w = place == 0 ? s : 10, h = place == 1 ? s : 60, scale = place == 2 ? s : 1;
             XCTAssertFalse(book_paint_spine(&book, w, h, scale, pixels));
-            XCTAssertFalse(book_paint_front(&book, w, h, scale, 38, NULL, pixels));
+            XCTAssertFalse(book_paint_front(&book, w, h, scale, BOOK_BUTTON_HEIGHT, NULL, pixels));
             XCTAssertFalse(book_paint_text(&book, w, h, scale, pixels));
         }
         XCTAssertFalse(book_paint_front(&book, 10, 60, 1, s, NULL, pixels));
@@ -429,7 +460,7 @@ static double Milliseconds(void (^work)(void)) {
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
         const book_info book = Info(binding);
         const double spine = Milliseconds(^{ book_paint_spine(&book, 58, 560, 2, pixels.mutableBytes); });
-        const double front = Milliseconds(^{ book_paint_front(&book, 403, 560, 2, 38, NULL, pixels.mutableBytes); });
+        const double front = Milliseconds(^{ book_paint_front(&book, 403, 560, 2, BOOK_BUTTON_HEIGHT, NULL, pixels.mutableBytes); });
         XCTAssertLessThan(spine, 5 * slower, @"spine of binding %d", binding);
         XCTAssertLessThan(front, 40 * slower, @"front of binding %d", binding);
     }

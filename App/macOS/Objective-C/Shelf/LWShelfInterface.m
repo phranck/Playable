@@ -8,6 +8,7 @@
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWAppLanguage.h"
 #import "LWChannelManager.h"
+#import "LWCoverPalette.h"
 #import "LWPlayer.h"
 #import "LWPlayerHost.h"
 #import "LWPodcastLibrary.h"
@@ -77,7 +78,8 @@ static NSString *const kWindowName = @"Shelf";
     let transport = LWPlayer.sharedInstance;
     let users = LWUserManager.sharedManager;
     let library = LWPodcastLibrary.sharedLibrary;
-    let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:users player:transport library:library defaults:defaults];
+    let source = [[LWShelfCatalog alloc] initWithCatalog:LWChannelManager.sharedManager users:users player:transport library:library
+                                                     palette:LWCoverPalette.sharedPalette defaults:defaults];
     transport.library = library;
     [library start];
     [source watchConnection];

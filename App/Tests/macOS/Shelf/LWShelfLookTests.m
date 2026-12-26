@@ -5,7 +5,11 @@
 
 #import <XCTest/XCTest.h>
 #import "LWAppLanguage.h"
+#import "LWChoiceControl.h"
 #import "LWEpisode.h"
+#import "LWMarkedLabel.h"
+#import "LWPodcastTile.h"
+#import "LWShelfLists.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 
@@ -54,6 +58,80 @@
         [stage keep:[name stringByAppendingString:@"-open"]];
         [stage close];
     }
+}
+
+- (NSArray<NSString *> *)textsIn:(NSView *)view ofStage:(LWShelfStage *)stage {
+    let texts = [[stage viewsOfClass:NSTextField.class in:view] valueForKey:@"stringValue"];
+    return [texts arrayByAddingObjectsFromArray:[[stage viewsOfClass:LWMarkedLabel.class in:view] valueForKey:@"stringValue"]];
+}
+
+/// Checks that a page tells what its picture is kept for.
+- (void)assertPage:(LWShelfPage)page ofStage:(LWShelfStage *)stage {
+    if (page == LWShelfPageToday) {
+        let number = @([LWShelfLists podcastsOnAirAmong:stage.example.podcasts].count);
+        XCTAssertGreaterThan(number.integerValue, 0);
+        let heading = [NSString stringWithFormat:NSLocalizedString(@"%@ live now", nil), number];
+        XCTAssertTrue([[self textsIn:stage.sheet ofStage:stage] containsObject:heading], @"%@", heading);
+        return;
+    }
+    LWPodcastTile *tile = [stage viewsOfClass:LWPodcastTile.class in:stage.sheet].firstObject;
+    XCTAssertNotNil(tile);
+    XCTAssertEqual(tile.subscribe.layer.opacity, 1, @"The pointer is over it");
+    for (LWPodcastTile *each in [stage viewsOfClass:LWPodcastTile.class in:stage.sheet]) if (each.podcast.followers > tile.podcast.followers) tile = each;
+    XCTAssertGreaterThan(tile.podcast.followers, 0);
+    let followers = [LWAppLanguage textOfNumber:@(tile.podcast.followers) style:NSNumberFormatterDecimalStyle];
+    let texts = [self textsIn:tile ofStage:stage];
+    XCTAssertTrue([[texts componentsJoinedByString:@"\n"] containsString:followers], @"%@ in %@", followers, texts);
+}
+
+/// What the pages and the front of a book tell about podcasts, and the pages without any.
+- (void)testWhatIsToldAboutPodcasts {
+    [LWAppLanguage useLanguages:@[@"de"] inBundle:NSBundle.mainBundle];
+    for (NSNumber *isDark in @[@NO, @YES]) {
+        NSString *end = isDark.boolValue ? @"-dark" : @"-light";
+        let example = [LWShelfExample exampleWithSubscriptions:14 others:40];
+        [example addEpisodes:40 toPodcast:@"p5"];
+        for (LWShelfPodcast *podcast in example.podcasts) {
+            podcast.twitter = [NSURL URLWithString:@"https://example.com/social"];
+            podcast.chat = [NSURL URLWithString:@"https://example.com/chat"];
+        }
+        var stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:isDark.boolValue];
+        for (NSNumber *page in @[@(LWShelfPageToday), @(LWShelfPageAllPodcasts), @(LWShelfPageBrowse)]) {
+            [stage.shelf togglePage:page.integerValue];
+            [stage wait:1.2];
+            if (page.integerValue == LWShelfPageBrowse) {
+                ((LWChoiceControl *)[stage viewsOfClass:LWChoiceControl.class in:stage.sheet].lastObject).choose(1);
+                [stage wait:0.8];
+            }
+            [((LWPodcastTile *)[stage viewsOfClass:LWPodcastTile.class in:stage.sheet].firstObject).hotspot pointerIsOver:YES down:NO];
+            [stage wait:0.4];
+            [stage keep:[NSString stringWithFormat:@"podcasts-page-%@%@", page, end]];
+            [self assertPage:page.integerValue ofStage:stage];
+        }
+        for (NSString *podcast in @[@"p0", @"p4", @"p5"]) {
+            [stage.shelf toggleBook:podcast];
+            [stage wait:2];
+            [stage keep:[NSString stringWithFormat:@"podcasts-book-%@%@", podcast, end]];
+            let labels = [stage.booksOutside.lastObject.hotspots valueForKey:@"accessibilityLabel"];
+            for (NSString *link in @[@"Website", @"Twitter", @"Chat"]) XCTAssertTrue([labels containsObject:NSLocalizedString(link, nil)], @"%@ of %@: %@", link, podcast, labels);
+        }
+        [stage close];
+
+        let empty = [LWShelfExample exampleWithSubscriptions:0 others:3];
+        for (LWShelfPodcast *podcast in empty.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+        stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:empty dark:isDark.boolValue];
+        [stage.shelf togglePage:LWShelfPageAllPodcasts];
+        [stage wait:1.2];
+        [stage keep:[@"podcasts-empty" stringByAppendingString:end]];
+        XCTAssertTrue([[self textsIn:stage.sheet ofStage:stage] containsObject:NSLocalizedString(@"No subscriptions yet", nil)]);
+        empty.supply = LWShelfSupplyUnreachable;
+        [empty announceChange];
+        [stage wait:0.8];
+        [stage keep:[@"podcasts-empty-server" stringByAppendingString:end]];
+        XCTAssertTrue([[self textsIn:stage.sheet ofStage:stage] containsObject:NSLocalizedString(@"Playable cannot reach its server", nil)]);
+        [stage close];
+    }
+    [LWAppLanguage useLanguages:@[@"en"] inBundle:NSBundle.mainBundle];
 }
 
 - (void)testAScrolledRow {

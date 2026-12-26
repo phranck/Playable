@@ -7,7 +7,7 @@
 
 #import "LWShelfSource.h"
 
-@class LWChannelManager, LWPlayer, LWPodcastLibrary, LWUserManager;
+@class LWChannelManager, LWCoverPalette, LWPlayer, LWPodcastLibrary, LWUserManager;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -28,6 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
  @param users    Owner of the listener and the subscriptions.
  @param player   Plays the live broadcasts.
  @param library  Supplies the podcasts followed by their feeds, and learns which live ones the listener follows.
+ @param palette  Learns which book each live podcast has, so its colors match the book.
  @param defaults Keeps the pinned podcasts.
  @return The source for a shelf, with everything already known.
  */
@@ -35,6 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
                           users:(LWUserManager *)users
                          player:(LWPlayer *)player
                         library:(LWPodcastLibrary *)library
+                        palette:(LWCoverPalette *)palette
                        defaults:(NSUserDefaults *)defaults NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

@@ -126,9 +126,20 @@ static const CGFloat kIconWidth = 20;
     _icons = [icons copy];
     [_pills enumerateObjectsUsingBlock:^(LWChoicePill *pill, NSUInteger index, BOOL *stop) {
         pill.icon = index < icons.count ? icons[index] : nil;
-        pill.toolTip = pill.icon ? pill.title : nil;
     }];
     [self setFrameSize:self.intrinsicContentSize];
+    [self showHints];
+}
+
+- (void)setHints:(NSArray<NSString *> *)hints {
+    _hints = [hints copy];
+    [self showHints];
+}
+
+- (void)showHints {
+    [_pills enumerateObjectsUsingBlock:^(LWChoicePill *pill, NSUInteger index, BOOL *stop) {
+        pill.toolTip = index < self.hints.count ? self.hints[index] : pill.icon ? pill.title : nil;
+    }];
 }
 
 - (void)setEnabled:(BOOL)enabled {

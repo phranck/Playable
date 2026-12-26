@@ -8,6 +8,7 @@
 #import "LWChannel+Convenience.h"
 #import "LWChannel+PodcastText.h"
 #import "LWChannelManager.h"
+#import "LWCoverPalette.h"
 #import "LWImageCache.h"
 #import "LWLiveMatcher.h"
 #import "LWPlayer.h"
@@ -61,6 +62,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     LWUserManager *_users;
     LWPlayer *_player;
     LWPodcastLibrary *_library;
+    LWCoverPalette *_palette;
     LWLiveMatcher *_matcher;
     /// The live podcast of each one with a feed, as far as there is one.
     NSDictionary<NSString *, NSString *> *_liveIDs;
@@ -81,13 +83,14 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
 @synthesize didChange, didRefuse;
 
 - (instancetype)initWithCatalog:(LWChannelManager *)catalog users:(LWUserManager *)users player:(LWPlayer *)player
-                        library:(LWPodcastLibrary *)library defaults:(NSUserDefaults *)defaults {
+                        library:(LWPodcastLibrary *)library palette:(LWCoverPalette *)palette defaults:(NSUserDefaults *)defaults {
     if (!(self = [super init])) return nil;
 
     _catalog = catalog;
     _users = users;
     _player = player;
     _library = library;
+    _palette = palette;
     _matcher = LWLiveMatcher.new;
     _liveIDs = @{};
     _left = NSMutableDictionary.new;
@@ -107,10 +110,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPodcastLibraryDidChangeNotification object:library];
     [center addObserver:self selector:@selector(listeningWasNoted:) name:LWPodcastLibraryDidNoteListeningNotification object:library];
-    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification,
+    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification, LWPushNotificationChannelListenerCountUpdated,
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
     }
+    [center addObserver:self selector:@selector(reload) name:LWUserSessionRecoveredNotification object:nil];
     [center addObserver:self selector:@selector(subscriptionWasRefused:) name:LWChannelSubscriptionRefusedNotification object:nil];
     return self;
 }
@@ -250,6 +254,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
         let known = [self knownBookOfChannel:channel];
         podcast.bookID = known ?: feed.identifier ?: [self bookOfUnreadChannel:channel];
+        [_palette useBook:podcast.bookID forPodcast:podcast.identifier];
         podcast.text = channel.podcastSummary ?: @"";
         podcast.creator = channel.creator ?: @"";
         podcast.followers = channel.followerCount;
@@ -261,6 +266,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         podcast.pinned = [pins containsObject:channel.channelId];
         podcast.lastActivity = channel.lastActivityAt;
         if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
+        if (podcast.broadcast != LWShelfBroadcastNone) podcast.listeners = channel.listenerCount;
         podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
         [self addEpisodesOf:[_library podcastWithID:podcast.bookID] to:podcast];
         [podcasts addObject:podcast];

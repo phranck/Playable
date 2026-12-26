@@ -10,7 +10,7 @@
 /** Opacity of the picture on the spine, which looks printed that way. */
 #define PRINTED 0.94F
 /** Room between the lettering of a button and its ends, and between two buttons. */
-#define BUTTON_PADDING 12.0F
+#define BUTTON_PADDING 16.0F
 #define BUTTON_GAP 8.0F
 /** Size of the note behind the title and its distance from the title. */
 #define NOTE_SIZE 14.5F
@@ -30,7 +30,22 @@
 static design prepare(const book_info *book) {
     design d = book_describe(book);
     book_text_clean(book_asset_font(d.face), book->title, d.title, sizeof d.title);
-    book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->text, d.text, sizeof d.text);
+    size_t n = 0U;
+    if (book->creator != NULL) {
+        // One byte stays free for the line feed
+        book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->creator, d.text, sizeof d.text / 2U);
+        n = strlen(d.text);
+    }
+    if (n > 0U) {
+        d.text[n++] = '\n';
+    }
+    book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->text, &d.text[n], sizeof d.text - n);
+    if (n > 0U && d.text[n] == '\0') {
+        d.text[n - 1U] = '\0';
+    }
+    if (book_cover_picture() == NULL) {
+        d.print = BOOK_PRINT_NONE;
+    }
     return d;
 }
 
@@ -195,6 +210,7 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
     }
     const design d = prepare(book);
     const float foot = book_foot_height(&d);
+    t.pale = d.pale;
     book_fill(&t, book_whole(&t), d.ground);
     book_paint_ground(&t, &d, false);
     spine_title(&t, &d);
@@ -216,8 +232,14 @@ bool book_paint_front(const book_info *book, float width, float height, float sc
     }
     const design d = prepare(book);
     const arrangement a = book_arrange(&d, width, height, actions_height);
+    t.pale = d.pale;
     book_fill(&t, book_whole(&t), d.ground);
-    book_paint_ground(&t, &d, true);
+    if (d.print == BOOK_PRINT_NONE || book->contents) {
+        book_paint_ground(&t, &d, true);
+    }
+    if (d.print != BOOK_PRINT_NONE) {
+        book_paint_print(&t, &d, &a);
+    }
     book_paint_words_and_picture(&t, &d, &a);
     front_light(&t, &d);
     book_paint_sheet(&t, &d, &a);
@@ -243,7 +265,7 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
     const lettering l = book_text_lettering();
     const int lines = book->contents ? (int)fmaxf(1.0F, roundf(height / TEXT_LINE)) : TEXT_LINES;
     (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), lines);
-    book_pour(&t, d.binding == PAPER_BAND && !book->contents ? book_rgb(d.label_ink, 1.0F) : d.ink);
+    book_pour(&t, book_is_on_paper(&d) ? book_rgb(d.label_ink, 1.0F) : d.ink);
     book_target_close(&t);
     return true;
 }
@@ -257,6 +279,20 @@ static void place_row(const book_layout *layout, book_button *buttons, int count
     }
 }
 
+/** Whether a button has no lettering in either state and shows a sign instead. */
+static bool is_round(const char *const *labels, int button) {
+    return labels[button * 2][0] == '\0' && labels[button * 2 + 1][0] == '\0';
+}
+
+/** Width of what has to share a row from this button on: all round buttons in a row of them, otherwise the button alone. */
+static float width_together(const char *const *labels, const book_button *buttons, int count, int button) {
+    float width = buttons[button].box.w;
+    for (int i = button + 1; i < count && is_round(labels, i - 1) && is_round(labels, i); i++) {
+        width += BUTTON_GAP + buttons[i].box.w;
+    }
+    return width;
+}
+
 book_row book_place_buttons(const book_layout *layout, const char *const *labels, int count, book_button *buttons) {
     const lettering l = {book_asset_font(BOOK_BUTTON_FONT), BOOK_BUTTON_TEXT, 0.0F};
     if (l.face == NULL) {
@@ -264,30 +300,35 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
     }
     // Whole points keep every host from rounding in its own way. Rounding down lifts the lettering to its optical middle.
     const float baseline = floorf((BOOK_BUTTON_HEIGHT + book_text_capital(&l)) / 2.0F);
-    float x = 0.0F;
-    float y = 0.0F;
-    float widest = 0.0F;
-    int first = 0;
     for (int i = 0; i < count; i++) {
         float w[2];
         for (int k = 0; k < 2; k++) {
             const char *name = labels[i * 2 + k];
             w[k] = book_text_width(&l, name, strlen(name));
         }
-        const float width = ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING;
-        if (i > first && x + width > layout->actions.w) {
+        const float width = fmaxf(BOOK_BUTTON_HEIGHT, ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING);
+        buttons[i].box = (book_rect){0.0F, 0.0F, width, BOOK_BUTTON_HEIGHT};
+        buttons[i].baseline = baseline;
+        for (int k = 0; k < 2; k++) {
+            buttons[i].text_x[k] = roundf(width - w[k]) / 2.0F;
+        }
+    }
+    float x = 0.0F;
+    float y = 0.0F;
+    float widest = 0.0F;
+    int first = 0;
+    for (int i = 0; i < count; i++) {
+        const bool follows_round = i > 0 && is_round(labels, i - 1) && is_round(labels, i);
+        if (i > first && !follows_round && x + width_together(labels, buttons, count, i) > layout->actions.w) {
             place_row(layout, &buttons[first], i - first, x - BUTTON_GAP);
             first = i;
             x = 0.0F;
             y += BOOK_BUTTON_HEIGHT + BUTTON_GAP;
         }
-        buttons[i].box = (book_rect){x, roundf(layout->actions.y) + y, width, BOOK_BUTTON_HEIGHT};
-        buttons[i].baseline = baseline;
-        for (int k = 0; k < 2; k++) {
-            buttons[i].text_x[k] = roundf(width - w[k]) / 2.0F;
-        }
-        widest = fmaxf(widest, x + width);
-        x += width + BUTTON_GAP;
+        buttons[i].box.x = x;
+        buttons[i].box.y = roundf(layout->actions.y) + y;
+        widest = fmaxf(widest, x + buttons[i].box.w);
+        x += buttons[i].box.w + BUTTON_GAP;
     }
     place_row(layout, &buttons[first], count - first, x - BUTTON_GAP);
     return widest <= layout->actions.w && y + BOOK_BUTTON_HEIGHT <= layout->actions.h ? BOOK_ROW_FITS : BOOK_ROW_TOO_LARGE;
@@ -295,7 +336,7 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
 
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {
     const design d = book_describe(book);
-    const bool on_paper = d.binding == PAPER_BAND && !book->contents;
+    const bool on_paper = book_is_on_paper(&d);
     *ground = on_paper ? d.label : book->color;
     *ink = on_paper ? d.label_ink : book->ink;
 }

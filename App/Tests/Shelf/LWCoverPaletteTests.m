@@ -8,6 +8,7 @@
 #import <XCTest/XCTest.h>
 #import "LWCoverPalette.h"
 #import "Macros.h"
+@import LWBooks;
 
 /// White, as the lettering of a dark book.
 static const uint32_t kWhite = 0xFFFFFF;
@@ -117,8 +118,8 @@ typedef struct {
     [self assertColor:[self colorsOfBands:bands count:2].ground isCloseTo:0x22356B];
 }
 
-- (void)testWhiteGivesWayToAColorBelowSeventyPercent {
-    LWBand bands[] = {{0xFFFFFF, 65}, {0xEA7A30, 35}};
+- (void)testWhiteGivesWayToAColorWhereTheCoverIsNotMostlyLight {
+    LWBand bands[] = {{0xFFFFFF, 50}, {0xEA7A30, 50}};
     [self assertColor:[self colorsOfBands:bands count:2].ground isCloseTo:0xEA7A30];
 }
 
@@ -132,20 +133,79 @@ typedef struct {
     [self assertColor:[self colorsOfBands:bands count:2].ground isCloseTo:0x0F0F10];
 }
 
-/// The design gives a white cover the paper tone `#e3e2dc`, because a white book is lost on the white shelf.
-- (void)testAWhiteCoverGivesAPaperTone {
-    LWBand bands[] = {{0xFFFFFF, 75}, {0xEA7A30, 25}};
-    [self assertColor:[self colorsOfBands:bands count:2].ground isCloseTo:0xE1E1E1];
+/// Fails where a book is not light with dark lettering.
+- (void)assertLight:(LWCoverColors)colors {
+    XCTAssertGreaterThan(LWCoverColorsContrast(colors.ground, 0x000000), 14, @"#%06x", colors.ground);
+    XCTAssertGreaterThan(LWCoverColorsContrast(colors.ink, kWhite), 14, @"#%06x", colors.ink);
 }
 
-- (void)testWhiteStaysWhereNoOtherColorReachesTwelvePercent {
-    LWBand bands[] = {{0xFFFFFF, 68}, {0xEA7A30, 8}, {0x3266AD, 8}, {0x405E42, 8}, {0xF08ACB, 8}};
-    [self assertColor:[self colorsOfBands:bands count:5].ground isCloseTo:0xE1E1E1];
+- (void)testAMostlyWhiteCoverGivesAWhiteBookWithABreathOfItsColor {
+    LWBand bands[] = {{0xFFFFFF, 60}, {0xEA7A30, 40}};
+    let colors = [self colorsOfBands:bands count:2];
+    [self assertLight:colors];
+    XCTAssertGreaterThan(colors.ground >> 16, colors.ground & 0xFF, @"warm like the orange, #%06x", colors.ground);
+    XCTAssertLessThan((colors.ground >> 16) - (colors.ground & 0xFF), 0x14U, @"still white, #%06x", colors.ground);
+}
+
+/// Pure white would leave nothing of the light on the book, and nothing of the book on the white shelf.
+- (void)testAWhiteCoverDoesNotGiveAPureWhiteBook {
+    [self assertColor:[self colorsOfColor:0xFFFFFF].ground isCloseTo:0xF0F0F0];
+}
+
+/// White that is the largest color without covering enough for a light cover is no purer than on a white one.
+- (void)testAHalfWhiteAndHalfBlackCoverDoesNotGiveAPureWhiteBook {
+    for (int white = 51; white <= 56; white++) {
+        LWBand bands[] = {{0xFFFFFF, white}, {0x000000, 100 - white}};
+        [self assertColor:[self colorsOfBands:bands count:2].ground isCloseTo:0xF0F0F0];
+    }
+}
+
+- (void)testAPaleCoverKeepsItsColor {
+    let ground = [self colorsOfColor:0xCFE6F5].ground;
+    [self assertLight:[self colorsOfColor:0xCFE6F5]];
+    XCTAssertGreaterThan(ground & 0xFF, (ground >> 16) + 0x14, @"#%06x", ground);
+}
+
+/// The first identifier that is or is not light by itself.
+static NSString *Book(BOOL prefersLight) {
+    for (int number = 0;; number++) {
+        let book = [NSString stringWithFormat:@"book-%d", number];
+        if (book_prefers_light(book.UTF8String) == prefersLight) return book;
+    }
+}
+
+- (void)testSomeDarkCoversGiveALightBookInTheirColor {
+    let palette = [[LWCoverPalette alloc] initWithStoreURL:nil];
+    let cover = [self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge];
+    let colors = [palette colorsForPodcast:Book(YES) name:@"Podcast" cover:cover];
+    [self assertLight:colors];
+    XCTAssertGreaterThan(colors.ground & 0xFF, (colors.ground >> 16) + 0x10, @"blue like the cover, #%06x", colors.ground);
+    [self assertColor:[palette colorsForPodcast:Book(NO) name:@"Podcast" cover:cover].ground isCloseTo:0x22356B];
+}
+
+- (void)testAboutOneInSevenBooksIsLightByItself {
+    int light = 0;
+    for (int number = 0; number < 7000; number++) light += book_prefers_light([NSString stringWithFormat:@"%d", number].UTF8String);
+    XCTAssertEqualWithAccuracy(light, 1000, 150);
+    XCTAssertFalse(book_prefers_light(NULL));
+}
+
+/// A live podcast has an identifier of its own, but the book of its feed.
+- (void)testALivePodcastHasTheColorsOfItsBook {
+    let palette = [[LWCoverPalette alloc] initWithStoreURL:nil];
+    let cover = [self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge];
+    let live = Book(NO), book = Book(YES);
+    let own = [palette colorsForPodcast:live name:@"Podcast" cover:cover];
+    [palette useBook:book forPodcast:live];
+    let colors = [palette colorsForPodcast:live name:@"Podcast" cover:cover];
+    XCTAssertNotEqual(colors.ground, own.ground);
+    XCTAssertEqual(colors.ground, [palette colorsForPodcast:book name:@"Podcast" cover:cover].ground);
+    XCTAssertEqual([palette colorsForPodcast:live name:@"Podcast" cover:NULL].ground, colors.ground, @"kept");
 }
 
 /// Faces and shadows are often larger than the color a cover is recognized by.
 - (void)testAStrongColorBeatsALargerDullOneNextToWhite {
-    LWBand bands[] = {{0xFDFAEB, 60}, {0xCDC1AD, 20}, {0xE87631, 15}, {0x60533C, 5}};
+    LWBand bands[] = {{0xFDFAEB, 50}, {0xCDC1AD, 25}, {0xE87631, 20}, {0x60533C, 5}};
     [self assertColor:[self colorsOfBands:bands count:4].ground isCloseTo:0xE87631];
 }
 
@@ -179,10 +239,12 @@ typedef struct {
         for (uint32_t green = 0; green <= 0xFF; green += 0x11) {
             for (uint32_t blue = 0; blue <= 0xFF; blue += 0x11) {
                 uint8_t pixel[] = {(uint8_t)red, (uint8_t)green, (uint8_t)blue, 0xFF};
-                LWCoverColors colors = {0, 0};
-                XCTAssertTrue(LWCoverColorsFromPixels(pixel, 1, &colors));
-                XCTAssertGreaterThanOrEqual(LWCoverColorsContrast(colors.ground, colors.ink), 4.5,
-                                            @"#%02x%02x%02x", red, green, blue);
+                for (NSString *book in @[Book(NO), Book(YES)]) {
+                    LWCoverColors colors = {0, 0};
+                    XCTAssertTrue(LWCoverColorsFromPixels(book, pixel, 1, &colors));
+                    XCTAssertGreaterThanOrEqual(LWCoverColorsContrast(colors.ground, colors.ink), 4.5,
+                                                @"#%02x%02x%02x", red, green, blue);
+                }
             }
         }
     }
@@ -201,23 +263,23 @@ typedef struct {
 
 /// The two encodings of the same accent come from different feeds and look the same to a reader.
 - (void)testANameKeepsItsColorsHoweverItsAccentsAreEncoded {
-    XCTAssertEqual(LWCoverColorsFromName(@"H\u00F6rchaos").ground, LWCoverColorsFromName(@"Ho\u0308rchaos").ground);
+    XCTAssertEqual(LWCoverColorsFromName(@"podcast", @"H\u00F6rchaos").ground, LWCoverColorsFromName(@"podcast", @"Ho\u0308rchaos").ground);
 }
 
 - (void)testEveryNameReachesTheContrast {
     for (int index = 0; index < 2000; index++) {
-        let colors = LWCoverColorsFromName([NSString stringWithFormat:@"%d", index]);
+        let colors = LWCoverColorsFromName(@(index).stringValue, [NSString stringWithFormat:@"%d", index]);
         XCTAssertGreaterThanOrEqual(LWCoverColorsContrast(colors.ground, colors.ink), 4.5, @"%d", index);
     }
 
-    let empty = LWCoverColorsFromName(@"");
+    let empty = LWCoverColorsFromName(@"", @"");
     XCTAssertGreaterThanOrEqual(LWCoverColorsContrast(empty.ground, empty.ink), 4.5);
 }
 
 - (void)testACompletelyTransparentCoverCountsAsNone {
     let palette = [[LWCoverPalette alloc] initWithStoreURL:nil];
     let colors = [palette colorsForPodcast:@"1" name:@"Freak Show" cover:[self coverWithBands:NULL count:0 edge:kEdge]];
-    XCTAssertEqual(colors.ground, LWCoverColorsFromName(@"Freak Show").ground);
+    XCTAssertEqual(colors.ground, LWCoverColorsFromName(@"1", @"Freak Show").ground);
 }
 
 // MARK: - Store
@@ -263,7 +325,7 @@ typedef struct {
     [NSFileManager.defaultManager createDirectoryAtURL:self.folder withIntermediateDirectories:YES attributes:nil error:nil];
     [[@"bplist00 broken" dataUsingEncoding:NSUTF8StringEncoding] writeToURL:self.storeURL atomically:YES];
     let palette = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
-    XCTAssertEqual([palette colorsForPodcast:@"1" name:@"Podcast" cover:NULL].ground, LWCoverColorsFromName(@"Podcast").ground);
+    XCTAssertEqual([palette colorsForPodcast:@"1" name:@"Podcast" cover:NULL].ground, LWCoverColorsFromName(@"1", @"Podcast").ground);
     let colors = [palette colorsForPodcast:@"1" name:@"Podcast" cover:[self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge]];
     [self waitForStoredGround:colors.ground ofPodcast:@"1"];
 }
@@ -280,7 +342,7 @@ typedef struct {
     let palette = [[LWCoverPalette alloc] initWithStoreURL:self.storeURL];
     for (NSString *identifier in entries) {
         XCTAssertEqual([palette colorsForPodcast:identifier name:@"Podcast" cover:NULL].ground,
-                       LWCoverColorsFromName(@"Podcast").ground, @"%@", identifier);
+                       LWCoverColorsFromName(identifier, @"Podcast").ground, @"%@", identifier);
     }
 }
 
@@ -318,10 +380,10 @@ typedef struct {
     let cover = [self coverWithBands:&(LWBand){0x22356B, 100} count:1 edge:kEdge];
     let expected = [palette colorsForPodcast:@"0" name:@"Podcast" cover:cover];
     dispatch_apply(200, DISPATCH_APPLY_AUTO, ^(size_t index) {
-        let identifier = [NSString stringWithFormat:@"%zu", index % 20];
+        let identifier = [NSString stringWithFormat:@"%zu", index % 5];
         XCTAssertEqual([palette colorsForPodcast:identifier name:@"Podcast" cover:cover].ground, expected.ground);
     });
-    [self waitForStoredGround:expected.ground ofPodcast:@"19"];
+    [self waitForStoredGround:expected.ground ofPodcast:@"4"];
 }
 
 - (void)testMixingFollowsWhatTheEyeSees {
