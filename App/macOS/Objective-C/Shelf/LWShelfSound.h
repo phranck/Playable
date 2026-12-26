@@ -28,6 +28,8 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 @property (nonatomic, readonly) float level;
 /// Why it could not be switched the last time, or `nil`.
 @property (nonatomic, copy, readonly, nullable) NSString *failure;
+/// The same in at most 19 letters, for the display of the player.
+@property (nonatomic, copy, readonly, nullable) NSString *briefFailure;
 @end
 
 /**
@@ -68,6 +70,9 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 
 /// A sentence about what does not work, or `nil`.
 @property (nonatomic, readonly, nullable) NSString *note;
+
+/// The same in at most 19 letters, for the display of the player.
+@property (nonatomic, readonly, nullable) NSString *briefNote;
 
 /// Whether `LWLocalNetworkSettingsAddress` helps against what `note` says.
 @property (nonatomic, readonly) BOOL settingsHelp;

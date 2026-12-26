@@ -155,15 +155,15 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     }
     NSMutableArray<LWModule *> *modules = [NSMutableArray array];
     BOOL onlyHere = outputs.firstObject.on && !sound.reachesSpeakers;
-    [_all showName:NSLocalizedString(@"Volume", @"") detail:NSLocalizedString(@"All together", @"Player, below the overall volume") lit:YES];
+    [_all showName:NSLocalizedString(@"Volume", @"") detail:NSLocalizedString(@"All together", @"Player, below the overall volume") reason:nil lit:YES];
     [_all showOn:onlyHere busy:NO];
     _all.key.enabled = onlyHere || sound.canPlayOnlyHere;
     [_all.fader goTo:sound.level motor:YES];
     for (LWShelfOutput *output in outputs) {
         LWModule *module = [self moduleFor:output];
-        NSString *detail = output.failure ?: output.product ?: @"AirPlay";
+        NSString *detail = output.briefFailure ?: output.product ?: @"AirPlay";
         if (output.busy) detail = output.on ? NSLocalizedString(@"Disconnecting…", @"Player, below the name of a speaker") : NSLocalizedString(@"Connecting…", @"Player");
-        [module showName:output.name detail:detail lit:output.on || output.busy || output.failure != nil];
+        [module showName:output.name detail:detail reason:output.failure lit:output.on || output.busy || output.failure != nil];
         // Its owner may have renamed it.
         module.key.accessibilityLabel = output.name;
         module.fader.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"Volume %@", @"Player, VoiceOver label of a fader, with the name of a speaker"), output.name];
@@ -185,7 +185,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
             _notice = [[LWModule alloc] initWithLook:_look name:@"" caption:NSLocalizedString(@"ALLOW", @"Printed on the player, at most 8 letters") keyName:denied ? NSLocalizedString(@"Open System Settings", @"") : nil finish:LWKeyGray fader:NO lamp:LWWhiteLight];
             _notice.key.action = ^{ if (weak.opens) weak.opens([NSURL URLWithString:LWLocalNetworkSettingsAddress]); };
         }
-        [_notice showName:@"AirPlay" detail:sound.note lit:YES];
+        [_notice showName:@"AirPlay" detail:sound.briefNote ?: @"" reason:sound.note lit:YES];
         [modules addObject:_notice];
     }
     if ([modules isEqualToArray:_modules]) { [self showPager]; return; }

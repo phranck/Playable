@@ -633,6 +633,21 @@
 /* Player: on its display */
 "Paused" = "Pausiert";
 
+/* Player: beside the speakers, at most 19 letters */
+"Access denied" = "Kein Zugriff";
+
+/* Player: beside the speakers, at most 19 letters */
+"Still connected" = "Noch verbunden";
+
+/* Player: beside the speakers, at most 19 letters */
+"No network access" = "Netzwerk gesperrt";
+
+/* Player: beside the speakers, at most 19 letters */
+"Search failed" = "Suche gescheitert";
+
+/* Player: beside the speakers, at most 19 letters */
+"No speakers found" = "Keine Lautsprecher";
+
 /* Player: on its display */
 "No connection" = "Keine Verbindung";
 

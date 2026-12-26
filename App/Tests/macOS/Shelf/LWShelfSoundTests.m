@@ -162,6 +162,28 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertNil(self.sound.note);
 }
 
+- (void)testEveryFailureHasAFewWordsForTheDisplay {
+    [self findBoth];
+    XCTAssertNil(self.sound.briefNote);
+    let failure = ^(NSInteger code) { return [NSError errorWithDomain:LWAirPlayOutputErrorDomain code:code userInfo:nil]; };
+    self.transport.refusal = failure(LWAirPlayOutputErrorPairingRefused);
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.sound.outputs.lastObject.briefFailure, NSLocalizedString(@"Access denied", @""));
+    XCTAssertEqualObjects(self.sound.briefNote, NSLocalizedString(@"Access denied", @""));
+    self.transport.refusal = failure(LWAirPlayOutputErrorUnreachable);
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.sound.briefNote, NSLocalizedString(@"No connection", @""));
+    self.transport.refusal = nil;
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertNil(self.sound.briefNote);
+    XCTAssertNil(self.sound.outputs.lastObject.briefFailure);
+    [self.sound toggleOutput:@"study"];
+    self.transport.output.refusal = failure(LWAirPlayOutputErrorSenderFailed);
+    [self.sound toggleOutput:@"kitchen"];
+    XCTAssertEqualObjects(self.sound.note, self.kitchen.removalFailureMessage);
+    XCTAssertEqualObjects(self.sound.briefNote, NSLocalizedString(@"Still connected", @""));
+}
+
 - (void)testAWithheldNetworkLeadsToTheSettings {
     self.browser.refusal = LWAirPlayBrowserProblemDenied;
     [self.sound open];

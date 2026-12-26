@@ -41,6 +41,8 @@ static CGFloat CourseAt(CGFloat share) {
 @implementation LWPlayerHost {
     LWShelfPlayer *_player;
     LWShelfSound *_sound;
+    /// What VoiceOver said last about the speakers.
+    NSString *_saidNote;
     NSUserDefaults *_defaults;
     __weak LWShelfView *_shelf;
     /// The width asked of the shelf last.
@@ -83,7 +85,7 @@ static CGFloat CourseAt(CGFloat share) {
     _device.escapeAction = ^BOOL{ @strongify(self); return [self closeOneLevel]; };
     _device.opens = ^(NSURL *address) { [NSWorkspace.sharedWorkspace openURL:address]; };
     player.didChange = ^{ @strongify(self); [self playerDidChange]; };
-    sound.didChange = ^{ @strongify(self); [self.device showSound]; };
+    sound.didChange = ^{ @strongify(self); [self soundDidChange]; };
 
     let center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(look) name:NSWindowDidChangeOcclusionStateNotification object:nil];
@@ -125,6 +127,14 @@ static CGFloat CourseAt(CGFloat share) {
 
 - (BOOL)isShown { return _player.state.form != LWShelfPlayerFormHidden; }
 - (BOOL)isLarge { return _player.state.form > LWShelfPlayerFormSmall; }
+
+/// The display has room for a few words only. VoiceOver says the whole of it, once.
+- (void)soundDidChange {
+    [_device showSound];
+    let note = _sound.note;
+    if (note && ![note isEqualToString:_saidNote ?: @""]) LWShelfAnnounce(note, _device);
+    _saidNote = note;
+}
 
 - (void)playerDidChange {
     let state = _player.state;

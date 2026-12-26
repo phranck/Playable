@@ -42,8 +42,9 @@ static const CGFloat LWGlassCorner = 4;
 @property (nonatomic, readonly) NSArray<LWControl *> *controls;
 /// A module with a fader has a key as well. Without a key, the display takes the whole width.
 - (instancetype)initWithLook:(LWModuleLook *)look name:(NSString *)name caption:(nullable NSString *)caption keyName:(nullable NSString *)keyName finish:(LWKeyFinish)finish fader:(BOOL)fader lamp:(uint32_t)lamp;
-/// Shows the two lines. The display of a module without sound is dim.
-- (void)showName:(NSString *)name detail:(NSString *)detail lit:(BOOL)lit;
+/// Shows the two lines. The display of a module without sound is dim. A reason is what VoiceOver and a resting pointer read instead of a
+/// shortened detail.
+- (void)showName:(NSString *)name detail:(NSString *)detail reason:(nullable NSString *)reason lit:(BOOL)lit;
 /// Takes up the color of the look, softly.
 - (void)recolor;
 /// Shows the state of the key: down with a lit lamp, or a blinking lamp while something is under way.

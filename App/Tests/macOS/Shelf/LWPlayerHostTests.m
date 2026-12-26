@@ -324,6 +324,22 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertEqualObjects(self.stage.announcements.lastObject, [LWShelfPlayerWords messageOfPlayer:self.player]);
 }
 
+- (void)testARefusedSpeakerIsAnnouncedOnce {
+    [self open];
+    [self hear];
+    [self.host togglePlayerSpeakers:nil];
+    [self.browser report:@[LWQuietSpeaker(@"kitchen", @"Kitchen")]];
+    self.transport.refusal = [NSError errorWithDomain:LWAirPlayOutputErrorDomain code:LWAirPlayOutputErrorPairingRefused userInfo:nil];
+    let before = self.stage.announcements.count;
+    for (NSUInteger time = 1; time < 3; time++) {
+        [self.sound toggleOutput:@"kitchen"];
+        self.sound.level = 0.3F;
+        [self settle];
+        XCTAssertEqual(self.stage.announcements.count, before + time, @"Once for every try");
+        XCTAssertEqualObjects(self.stage.announcements.lastObject, self.sound.note);
+    }
+}
+
 // MARK: - Outside of the shelf
 
 - (void)testItLeavesTheShelfAndComesBackAtTheSamePlace {

@@ -502,13 +502,36 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqualObjects(opened.absoluteString, LWLocalNetworkSettingsAddress);
 }
 
+/// What a pointer resting on a control reads.
+- (NSString *)toolTipOf:(LWControl *)control {
+    CGPoint middle = {CGRectGetMidX(control.area) + self.device.plate.origin.x, CGRectGetMidY(control.area) + self.device.plate.origin.y};
+    middle.y = self.device.bounds.size.height - middle.y;
+    return [self.device view:self.device stringForToolTip:0 point:middle userData:NULL];
+}
+
+- (void)testReasonsAreReadAtAGlanceInEveryLanguage {
+    for (NSString *language in @[@"de", @"en"]) {
+        let texts = [NSBundle bundleWithPath:[NSBundle.mainBundle pathForResource:language ofType:@"lproj"]];
+        XCTAssertNotNil(texts);
+        for (NSString *key in @[@"Access denied", @"No connection", @"Still connected", @"No network access", @"Search failed", @"No speakers found"]) {
+            let text = [texts localizedStringForKey:key value:@"?" table:nil];
+            XCTAssertNotEqualObjects(text, @"?", @"%@", key);
+            XCTAssertLessThanOrEqual([LWDotPicture columnsOfText:text face:LWFaceSmall], 114, @"%@ would run", text);
+        }
+    }
+}
+
 - (void)testAFailureStaysWithItsSpeaker {
     self.transport.refusal = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorTimedOut userInfo:nil];
     [self openSpeakers:2];
     [self.device.modules[2].key accessibilityPerformPress];
     let failure = self.sound.outputs[1].failure;
     XCTAssertNotNil(failure);
-    XCTAssertTrue([self.device.modules[2].text.accessibilityLabel containsString:failure] || [[self.device.modules[2].text accessibilityValue] containsString:failure]);
+    LWRegion *text = self.device.modules[2].text;
+    XCTAssertEqualObjects(text.accessibilityValue, failure, @"VoiceOver reads the whole reason");
+    XCTAssertEqualObjects([self toolTipOf:text], failure);
+    XCTAssertEqualObjects([self toolTipOf:self.device.modules.lastObject.text], failure, @"The note tells the same");
+    XCTAssertEqualObjects([self toolTipOf:self.device.modules[3].text], @"");
     XCTAssertFalse([self.device.modules[3].text.accessibilityLabel containsString:failure]);
     XCTAssertFalse(self.device.modules[2].key.isLatched);
 }

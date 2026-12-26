@@ -1401,11 +1401,12 @@ enum { LWBoardRows = 34 };
     return children;
 }
 
-/// Every key says its name to a resting pointer.
+/// Every key says its name to a resting pointer, and a display of a speaker the whole of what it shortens.
 - (void)renewToolTips {
     [self removeAllToolTips];
     for (LWControl *control in self.controls) {
-        if (![control isKindOfClass:LWKey.class] && ![control isKindOfClass:LWPushButton.class]) continue;
+        BOOL isKey = [control isKindOfClass:LWKey.class] || [control isKindOfClass:LWPushButton.class];
+        if (!isKey && ![[_speakers.shown valueForKey:@"text"] containsObject:control]) continue;
         CGRect place = CGRectOffset(control.area, _plate.origin.x, _plate.origin.y);
         place.origin.y = self.bounds.size.height - CGRectGetMaxY(place);
         [self addToolTipRect:place owner:self userData:NULL];
@@ -1414,7 +1415,8 @@ enum { LWBoardRows = 34 };
 
 - (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data {
     (void)view; (void)tag; (void)data;
-    return [self controlAt:CGPointMake(point.x - _plate.origin.x, self.bounds.size.height - point.y - _plate.origin.y)].accessibilityLabel ?: @"";
+    LWControl *control = [self controlAt:CGPointMake(point.x - _plate.origin.x, self.bounds.size.height - point.y - _plate.origin.y)];
+    return control.hint ?: [control isKindOfClass:LWRegion.class] ? @"" : control.accessibilityLabel ?: @"";
 }
 
 - (id)accessibilityFocusedUIElement { return _focused ?: self; }

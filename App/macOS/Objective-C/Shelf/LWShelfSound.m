@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfSound.h"
+#import "LWAirPlayOutput.h"
 #import "LWAirPlayReceiver.h"
 #import "LWAirPlaySpeakerSearch.h"
 #import "LWChannel.h"
@@ -19,7 +20,7 @@ static const float kRounding = 0.04F;
 
 @interface LWShelfOutput ()
 @property (nonatomic, copy) NSString *identifier, *name;
-@property (nonatomic, copy, nullable) NSString *product, *failure;
+@property (nonatomic, copy, nullable) NSString *product, *failure, *briefFailure;
 @property (nonatomic, getter=isOn) BOOL on;
 @property (nonatomic, getter=isBusy) BOOL busy;
 @property (nonatomic) float level;
@@ -39,8 +40,8 @@ static const float kRounding = 0.04F;
     /// The speakers that have not confirmed the last volume yet.
     NSMutableSet<NSString *> *_unconfirmed;
     NSString *_busyOutput;
-    /// Why the last switching failed.
-    NSString *_failure;
+    /// Why the last switching failed, as a sentence and in a few words.
+    NSString *_failure, *_briefFailure;
     /// The output that failed.
     NSString *_failedOutput;
 }
@@ -120,6 +121,7 @@ static const float kRounding = 0.04F;
     output.busy = [identifier isEqualToString:_busyOutput];
     output.level = _levels[identifier].floatValue;
     output.failure = [identifier isEqualToString:_failedOutput] ? _failure : nil;
+    output.briefFailure = output.failure ? _briefFailure : nil;
     return output;
 }
 
@@ -171,7 +173,13 @@ static const float kRounding = 0.04F;
 - (void)didSwitchTo:(NSArray<LWAirPlayReceiver *> *)wanted error:(NSError *)error {
     _failedOutput = _busyOutput;
     _busyOutput = nil;
-    if (error) _failure = [_player messageForAirPlayError:error requestedReceivers:wanted];
+    if (error) {
+        _failure = [_player messageForAirPlayError:error requestedReceivers:wanted];
+        let joins = [[wanted valueForKey:@"identifier"] containsObject:_failedOutput];
+        _briefFailure = !joins ? NSLocalizedString(@"Still connected", @"Player, below a speaker that could not be switched off, at most 19 letters")
+                      : error.code == LWAirPlayOutputErrorPairingRefused ? NSLocalizedString(@"Access denied", @"Player, below a speaker that refused, at most 19 letters")
+                      : NSLocalizedString(@"No connection", @"Player, on its display");
+    }
     [self follow];
 }
 
@@ -188,6 +196,16 @@ static const float kRounding = 0.04F;
         case LWAirPlaySearchRunning:
         case LWAirPlaySearchFound:
             return nil;
+    }
+}
+
+- (NSString *)briefNote {
+    if (!self.note) return nil;
+    if (_failure) return _briefFailure;
+    switch (_search.state) {
+        case LWAirPlaySearchDenied: return NSLocalizedString(@"No network access", @"Player, beside the speakers, at most 19 letters");
+        case LWAirPlaySearchFailed: return NSLocalizedString(@"Search failed", @"Player, beside the speakers, at most 19 letters");
+        default: return NSLocalizedString(@"No speakers found", @"Player, beside the speakers, at most 19 letters");
     }
 }
 

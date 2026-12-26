@@ -173,7 +173,7 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
 - (void)testAModuleSaysWhatItsSpeakerDoes {
     let look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
     let module = [[LWModule alloc] initWithLook:look name:@"Volume Kitchen" caption:@"ON" keyName:@"Kitchen" finish:LWKeyYellow fader:YES lamp:LWYellowLight];
-    [module showName:@"Kitchen" detail:@"Sonos One" lit:YES];
+    [module showName:@"Kitchen" detail:@"Sonos One" reason:nil lit:YES];
     XCTAssertEqualObjects(module.text.accessibilityLabel, @"Kitchen");
     XCTAssertEqualObjects(module.text.accessibilityValue, @"Sonos One");
     [module showOn:NO busy:YES];

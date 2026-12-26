@@ -41,6 +41,7 @@ static const CGFloat LWFaderTop = 71;
     LWModuleLook *_look;
     LWDotField *_field;
     LWLine *_first, *_second;
+    NSString *_detail;
     BOOL _lit;
 }
 
@@ -118,17 +119,19 @@ static const CGFloat LWFaderTop = 71;
 - (void)recolor {
     LWGlowOver(_field);
     _field.phosphor = _look.phosphor;
-    [self showName:_text.accessibilityLabel detail:_text.accessibilityValue lit:_lit];
+    [self showName:_text.accessibilityLabel detail:_detail reason:_text.hint lit:_lit];
 }
 
-- (void)showName:(NSString *)name detail:(NSString *)detail lit:(BOOL)lit {
+- (void)showName:(NSString *)name detail:(NSString *)detail reason:(NSString *)reason lit:(BOOL)lit {
+    _detail = detail;
     _lit = lit;
     BOOL strong = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast, still = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
     LWTone quiet = strong ? LWToneNormal : LWToneDim;
     [_first show:name tone:lit ? LWToneBright : quiet phosphor:_look.phosphor alignment:LWTextLeft still:still];
     [_second show:detail tone:lit ? LWToneNormal : quiet phosphor:_look.phosphor alignment:LWTextLeft still:still];
     _text.accessibilityLabel = name;
-    _text.accessibilityValue = detail;
+    _text.accessibilityValue = reason ?: detail;
+    _text.hint = reason;
 }
 
 - (void)showOn:(BOOL)on busy:(BOOL)busy {
