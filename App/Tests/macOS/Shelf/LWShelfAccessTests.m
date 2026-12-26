@@ -369,7 +369,8 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
     [self.stage wait:0.4];
     XCTAssertEqualObjects([NSSet setWithArray:self.edges], [NSSet setWithObject:@1]);
     XCTAssertEqual([NSColor.shelfSecondaryTextColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace].alphaComponent, 1);
-    XCTAssertNotEqual([self.stage spineOf:@"p1"].picture, picture, @"The note on the spine gets stronger");
+    // The spine is painted in the background, which takes as long as the Mac needs.
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p1"].picture != picture; }], @"The note on the spine gets stronger");
     LWSettingsView *settings = [self.stage viewsOfClass:LWSettingsView.class in:self.stage.shelf].firstObject;
     for (LWShelfHotspot *spine in settings.spines) XCTAssertEqual([[spine.superview.layer.sublayers valueForKeyPath:@"@max.borderWidth"] doubleValue], 1);
     if (NSProcessInfo.processInfo.environment[@"SHELF_PICTURES"]) [self.stage keep:@"contrast-settings-1480-light"];
