@@ -1,0 +1,149 @@
+# Gives every active podcast outside German a book binding. It is started by hand only, and one run does not finish all
+# podcasts. The next run gets the number of the run before it and goes on there, also after a run that was cancelled.
+# "Re-run failed jobs" continues the lists of the jobs that failed.
+name: Book bindings of all podcasts
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Number of the run to continue, from its address. Empty for the first run.
+        type: string
+      jobs:
+        description: Lists to compute in this run, 256 at most
+        type: number
+        default: 256
+      size:
+        description: Podcasts per list
+        type: number
+        default: 2400
+      at-once:
+        description: Jobs at the same time. The others stay free for pull requests.
+        type: number
+        default: 15
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bindings-all
+env:
+  LLAMA: b13708
+  LLAMA_SHA256: a1c524cb5a5f6e70d11b1ef64b70d0ae8fe227b4e7214158999a3ec8c80ac78a
+  MODEL_REVISION: bfc15c382204943c3a8fff0c750b94ae2364d7a3
+  MODEL_SHA256: 85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87
+defaults:
+  run:
+    # Naming the shell turns on `pipefail`.
+    shell: bash
+jobs:
+  prepare:
+    name: Lists
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      numbers: ${{ steps.split.outputs.numbers }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the results of the previous run
+        if: inputs.previous != ''
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ inputs.previous }}
+          github-token: ${{ github.token }}
+          pattern: bindings-*
+          path: previous
+      - name: Unite them
+        run: |
+          shopt -s nullglob
+          python3 Catalog/bindings/shards.py merge known.json previous/bindings-known/*.json previous/bindings-all/*.json previous/bindings-[0-9]*/*.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bindings-known
+          path: known.json
+          overwrite: true
+      - name: Get the podcasts
+        run: |
+          mkdir "$RUNNER_TEMP/dump" lists
+          curl -fsSL --retry 3 -A "Mozilla/5.0" https://public.podcastindex.org/podcastindex_feeds.db.tgz | tar -xzO ./podcastindex_feeds.db > "$RUNNER_TEMP/dump/feeds.db"
+          python3 -I Catalog/bindings/select_podcasts.py "$RUNNER_TEMP/dump/feeds.db" lists --known known.json
+          # The German podcasts were computed before.
+          rm lists/de.json
+      - name: Divide them into jobs
+        id: split
+        env:
+          JOBS: ${{ inputs.jobs }}
+          SIZE: ${{ inputs.size }}
+        run: |
+          mkdir jobs
+          count=$(python3 Catalog/bindings/shards.py split jobs lists/*.json --size "$SIZE" --most "$((JOBS < 256 ? JOBS : 256))")
+          echo "$count lists"
+          echo "numbers=$(jq -nc --argjson count "$count" '[range($count)]')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lists
+          path: jobs
+          retention-days: 30
+          overwrite: true
+  assign:
+    name: List ${{ matrix.number }}
+    needs: prepare
+    if: needs.prepare.outputs.numbers != '[]'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.at-once) }}
+      matrix:
+        number: ${{ fromJSON(needs.prepare.outputs.numbers) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: lists
+          path: jobs
+      - name: Get what an earlier attempt computed
+        uses: actions/download-artifact@v8
+        with:
+          pattern: bindings-${{ matrix.number }}
+          merge-multiple: true
+      - name: Get llama.cpp and the model
+        run: |
+          mkdir "$RUNNER_TEMP/llama"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/llama.tar.gz" "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-ubuntu-arm64.tar.gz"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/model.gguf" "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/$MODEL_REVISION/gemma-4-E4B-it-Q4_K_M.gguf"
+          printf '%s  %s\n' "$LLAMA_SHA256" "$RUNNER_TEMP/llama.tar.gz" "$MODEL_SHA256" "$RUNNER_TEMP/model.gguf" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/llama.tar.gz" -C "$RUNNER_TEMP/llama"
+      - name: Assign bindings
+        env:
+          NUMBER: ${{ matrix.number }}
+        run: |
+          server=$(find "$RUNNER_TEMP/llama" -name llama-server -type f)
+          # A slow machine stops in time. What is missing then belongs to the next run.
+          timeout 330m python3 Catalog/bindings/assign.py "jobs/$NUMBER.json" "$NUMBER.json" --model "$RUNNER_TEMP/model.gguf" --server "$server" || [ $? = 124 ]
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bindings-${{ matrix.number }}
+          path: ${{ matrix.number }}.json
+          if-no-files-found: ignore
+          overwrite: true
+  merge:
+    name: Unite the results
+    needs: [prepare, assign]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bindings-*
+          path: results
+      - name: Unite the results
+        run: |
+          shopt -s nullglob
+          python3 Catalog/bindings/shards.py merge bindings.json results/bindings-known/*.json results/bindings-[0-9]*/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bindings-all
+          path: bindings.json
+          overwrite: true

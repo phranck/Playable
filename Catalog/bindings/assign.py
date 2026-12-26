@@ -9,6 +9,7 @@ import argparse
 import concurrent.futures
 import json
 import pathlib
+import re
 import signal
 import socket
 import subprocess
@@ -33,6 +34,8 @@ INSTRUCTION = (
     'Nenne wörtlich die ein bis drei Themen, die den Inhalt des Podcasts am genauesten treffen, das treffendste '
     'zuerst. Nimm das konkrete Fachgebiet vor allgemeinen Themen wie Plauderei. Passt nichts sicher oder sagt der '
     'Text zu wenig, antworte mit einer leeren Liste.')
+#: The model begins every answer like this. Giving it the beginning saves more than half of the time.
+ANSWER_START = '```json\n{\n  "themen":'
 
 
 def fixed_number(text):
@@ -69,37 +72,55 @@ def choose_binding(podcast_id, subjects, numbers, broad):
     return named[fixed_number(podcast_id + '-thema') % len(named)]
 
 
-def request_body(podcast, numbers):
-    """Returns the chat request for one podcast. The schema lets the model answer only with listed subjects."""
-    schema = {'type': 'object', 'required': ['themen'], 'properties': {
-        'themen': {'type': 'array', 'maxItems': 3, 'items': {'type': 'string', 'enum': list(numbers)}}}}
+def answer_grammar(numbers, broad):
+    """Returns the grammar that continues ANSWER_START with listed subjects only.
+
+    It ends the answer after a clear first subject, because `choose_binding` uses further ones only after a broad one.
+    """
+    clear = ' | '.join(json.dumps(subject, ensure_ascii=False) for subject in numbers if subject not in broad)
+    wide = ' | '.join(json.dumps(subject, ensure_ascii=False) for subject in numbers if subject in broad)
+    following = r'"\",\n    \""'
+    return '\n'.join([
+        rf'root ::= " []" | " [\n    \"" (clear "\"" | broad ({following} any ({following} any)?)? "\"\n")',
+        f'clear ::= {clear}', f'broad ::= {wide}', 'any ::= clear | broad'])
+
+
+def request_body(podcast, numbers, broad):
+    """Returns the chat request for one podcast. The model continues the given beginning of its answer."""
     text = 'Titel: {}\nKategorien: {}\nBeschreibung: {}'.format(
         podcast['title'][:TITLE_LIMIT], ', '.join(podcast['categories']) or 'keine',
         podcast['description'][:DESCRIPTION_LIMIT] or 'keine')
     return {
         'messages': [
             {'role': 'system', 'content': INSTRUCTION.format(subjects='\n'.join('- ' + s for s in numbers))},
-            {'role': 'user', 'content': text}],
+            {'role': 'user', 'content': text},
+            {'role': 'assistant', 'content': ANSWER_START}],
         'temperature': 0, 'max_tokens': 120, 'chat_template_kwargs': {'enable_thinking': False},
-        'response_format': {'type': 'json_schema', 'json_schema': {'name': 'themen', 'schema': schema}}}
+        'grammar': answer_grammar(numbers, broad)}
 
 
-def ask(base, podcast, numbers):
+def named_subjects(text):
+    """Returns the subjects in the answer of the model, without repetitions."""
+    return list(dict.fromkeys(re.findall('"([^"]+)"', text[text.index('['):])))
+
+
+def ask(base, podcast, numbers, broad):
     """Returns the subjects the model names for a podcast, best first and without repetitions.
 
     Raises urllib.error.HTTPError when the server refuses the question.
     """
-    request = urllib.request.Request(base + '/v1/chat/completions', json.dumps(request_body(podcast, numbers)).encode(),
+    request = urllib.request.Request(base + '/v1/chat/completions',
+                                     json.dumps(request_body(podcast, numbers, broad)).encode(),
                                      {'Content-Type': 'application/json'})
     with urllib.request.urlopen(request, timeout=300) as response:
         answer = json.load(response)
-    return list(dict.fromkeys(json.loads(answer['choices'][0]['message']['content'])['themen']))
+    return named_subjects(answer['choices'][0]['message']['content'])
 
 
-def ask_or_skip(base, podcast, numbers):
+def ask_or_skip(base, podcast, numbers, broad):
     """Returns the subjects like `ask`, or None when the server refuses this one podcast."""
     try:
-        return ask(base, podcast, numbers)
+        return ask(base, podcast, numbers, broad)
     except urllib.error.HTTPError as error:
         print(f"{podcast['id']} is left for the next run: {error}", file=sys.stderr)
         return None
@@ -162,7 +183,7 @@ def main():
         started = time.monotonic()
         wait_until_ready(base, server)
         loaded = time.monotonic()
-        answers = pool.map(lambda podcast: ask_or_skip(base, podcast, numbers), podcasts)
+        answers = pool.map(lambda podcast: ask_or_skip(base, podcast, numbers, broad), podcasts)
         for count, (podcast, subjects) in enumerate(zip(podcasts, answers), 1):
             if subjects is None:
                 continue

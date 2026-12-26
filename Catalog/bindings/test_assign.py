@@ -44,8 +44,27 @@ class AssignTests(unittest.TestCase):
     def test_long_texts_are_cut(self):
         """No podcast can ask a question that is larger than the model reads."""
         podcast = {'title': 'x' * 100_000, 'categories': [], 'description': 'y' * 100_000}
-        question = assign.request_body(podcast, self.numbers)['messages'][1]['content']
+        question = assign.request_body(podcast, self.numbers, self.broad)['messages'][1]['content']
         self.assertLess(len(question), assign.TITLE_LIMIT + assign.DESCRIPTION_LIMIT + 100)
+
+    def test_answer_ends_after_a_clear_subject(self):
+        """Further subjects count only after a broad one, and naming them would take most of the time."""
+        grammar = assign.answer_grammar({'Clear': [1], 'Broad': [2], 'Other': [3]}, {'Broad'})
+        self.assertEqual(grammar.splitlines(), [
+            r'root ::= " []" | " [\n    \"" (clear "\"" | broad ("\",\n    \"" any ("\",\n    \"" any)?)? "\"\n")',
+            'clear ::= "Clear" | "Other"', 'broad ::= "Broad"', 'any ::= clear | broad'])
+
+    def test_question_carries_the_beginning_of_the_answer(self):
+        """The model writes only the subjects. The frame around them would take most of the time."""
+        *_, last = assign.request_body({'title': '', 'categories': [], 'description': ''}, self.numbers, self.broad)['messages']
+        self.assertEqual(last, {'role': 'assistant', 'content': assign.ANSWER_START})
+
+    def test_subjects_of_an_answer(self):
+        """The server returns the answer with or without its given beginning."""
+        for text, subjects in {' []': [], ' [\n    "A, b"': ['A, b'], ' [\n    "A",\n    "B",\n    "A"\n': ['A', 'B'],
+                               assign.ANSWER_START + ' [\n    "A"': ['A']}.items():
+            with self.subTest(text=text):
+                self.assertEqual(assign.named_subjects(text), subjects)
 
 
 class RunTests(unittest.TestCase):
@@ -66,7 +85,7 @@ class RunTests(unittest.TestCase):
 
     def test_refused_podcast_stays_open(self):
         """A podcast the server refuses gets no binding, so the next run tries it again. The others go on."""
-        def ask(_, podcast, __):
+        def ask(_, podcast, *__):
             if podcast['id'] == 'b':
                 raise urllib.error.HTTPError('', 400, 'too long', None, None)
             return ['Fotografie und Kameras']
