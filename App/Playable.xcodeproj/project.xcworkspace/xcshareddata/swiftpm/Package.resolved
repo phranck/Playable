@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/phranck/AirplayKit.git",
       "state" : {
-        "revision" : "855bc0e3d3c7ef923639a3221e9c3a3b20203147",
-        "version" : "0.4.0"
+        "revision" : "68d93243e71c5d922af3dc9aefa2994a34cc2071",
+        "version" : "0.4.1"
       }
     },
     {
