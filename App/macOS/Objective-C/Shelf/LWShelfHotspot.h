@@ -30,9 +30,6 @@ NS_ASSUME_NONNULL_BEGIN
 /// Whether the pointer is over the area.
 @property (nonatomic, readonly, getter=isOver) BOOL over;
 
-/// Whether a drag moves the window. A click without movement still counts as a click. `NO` by default.
-@property (nonatomic) BOOL movesWindow;
-
 /// Creates the menu for a right click and for the matching action of VoiceOver.
 @property (nonatomic, copy, nullable) NSMenu *_Nullable (^contextMenu)(void);
 

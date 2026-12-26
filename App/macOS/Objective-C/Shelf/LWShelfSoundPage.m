@@ -186,9 +186,6 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
 
 - (BOOL)isFlipped { return YES; }
 
-/// Nothing here belongs to the shelf below.
-- (void)mouseDown:(NSEvent *)event {}
-
 - (NSArray<NSView *> *)contents { return _sheet.subviews; }
 
 /// Puts everything on the sheet in the order VoiceOver and the tabulator key follow.

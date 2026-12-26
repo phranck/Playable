@@ -5,26 +5,56 @@
 
 #import <Carbon/Carbon.h>
 #import <dlfcn.h>
+#import <objc/runtime.h>
 #import "LWShelfStage.h"
 #import "Macros.h"
 
 /// Stays where it is put, even where no screen is.
 @interface LWShelfStageWindow : LWShelfWindow
 @property (nonatomic) BOOL pretendsToBeWatched;
+@property (nonatomic) BOOL pretendsToFillTheScreen;
+/// Whether the system treats it as a window that could become key and is not, as in an app behind another one. It never becomes key.
+@property (nonatomic) BOOL pretendsToWaitBehind;
 @property (nonatomic, readonly) NSMutableArray<NSString *> *announcements;
+@property (nonatomic, readonly) NSMutableArray<NSEvent *> *drags;
 @end
 
 @implementation LWShelfStageWindow
 - (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen { return frame; }
 - (BOOL)isWatched { return self.pretendsToBeWatched; }
 - (BOOL)isSeen { return self.pretendsToBeWatched; }
-- (BOOL)canBecomeKeyWindow { return NO; }
+- (BOOL)canBecomeKeyWindow { return self.pretendsToWaitBehind; }
+- (void)makeKeyWindow { if (!self.pretendsToWaitBehind) [super makeKeyWindow]; }
+- (void)makeKeyAndOrderFront:(id)sender { if (!self.pretendsToWaitBehind) [super makeKeyAndOrderFront:sender]; }
+- (NSWindowStyleMask)styleMask { return super.styleMask | (self.pretendsToFillTheScreen ? NSWindowStyleMaskFullScreen : 0); }
 
 - (void)announce:(NSString *)text {
     if (!_announcements) _announcements = NSMutableArray.new;
     [_announcements addObject:text];
 }
 - (BOOL)canBecomeMainWindow { return NO; }
+
+/// A press brings a window to the front, even one that nobody sees, and that ends any drag at this Mac. The views delay it, and here it is called off.
++ (void)initialize {
+    if (self != LWShelfStageWindow.class) return;
+
+    let method = class_getInstanceMethod(NSView.class, @selector(shouldDelayWindowOrderingForEvent:));
+    let original = (BOOL (*)(NSView *, SEL, NSEvent *))method_getImplementation(method);
+    method_setImplementation(method, imp_implementationWithBlock(^BOOL(NSView *view, NSEvent *event) {
+        return [view.window isKindOfClass:LWShelfStageWindow.class] || original(view, @selector(shouldDelayWindowOrderingForEvent:), event);
+    }));
+}
+
+- (void)sendEvent:(NSEvent *)event {
+    [super sendEvent:event];
+    if (event.type == NSEventTypeLeftMouseDown) [NSApp preventWindowOrdering];
+}
+
+/// The real one would follow the pointer of whoever sits at this Mac.
+- (void)performWindowDragWithEvent:(NSEvent *)event {
+    if (!_drags) _drags = NSMutableArray.new;
+    [_drags addObject:event];
+}
 @end
 
 @implementation LWShelfStage
@@ -90,6 +120,35 @@
                                      keyCode:[@[@"\t", @"\x19"] containsObject:characters] ? kVK_Tab : 0];
     // The order in which the system asks.
     if (![self.window performKeyEquivalent:event]) [self.window sendEvent:event];
+}
+
+- (NSArray<NSEvent *> *)drags { return ((LWShelfStageWindow *)self.window).drags ?: @[]; }
+
+- (NSEvent *)event:(NSEventType)type at:(NSPoint)point {
+    return [NSEvent mouseEventWithType:type location:point modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                          windowNumber:self.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+}
+
+- (void)send:(NSEventType)type at:(NSPoint)point { [self.window sendEvent:[self event:type at:point]]; }
+
+- (void)clickAt:(NSPoint)point {
+    [self send:NSEventTypeLeftMouseDown at:point];
+    [self send:NSEventTypeLeftMouseUp at:point];
+}
+
+- (NSPoint)freePoint {
+    let size = self.window.contentView.bounds.size;
+    for (CGFloat y = 4; y < size.height; y += 8) for (CGFloat x = 4; x < size.width; x += 8) {
+        if ([self.shelf.superview hitTest:NSMakePoint(x, y)] == self.shelf) return NSMakePoint(x, y);
+    }
+    [NSException raise:NSInternalInconsistencyException format:@"The shelf has no free point"];
+    return NSZeroPoint;
+}
+
+- (void)dragFrom:(NSPoint)point {
+    [self send:NSEventTypeLeftMouseDown at:point];
+    for (NSNumber *way in @[@2, @5, @9]) [self send:NSEventTypeLeftMouseDragged at:NSMakePoint(point.x + way.doubleValue, point.y)];
+    [self send:NSEventTypeLeftMouseUp at:NSMakePoint(point.x + 9, point.y)];
 }
 
 - (instancetype)initWithSize:(CGSize)size subscriptions:(NSUInteger)count dark:(BOOL)isDark {

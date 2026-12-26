@@ -8,6 +8,7 @@
 #import "LWShelfLettering.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSView+WindowDrag.h"
 
 const CGFloat LWLevelHeight = 52;
 
@@ -78,6 +79,8 @@ static const double kStep = 0.05;
     let x = [self convertPoint:event.locationInWindow fromView:nil].x;
     if (NSWidth(self.bounds) > 0) [self take:(double)lround(x / NSWidth(self.bounds) * 100) / 100];
 }
+
+- (BOOL)keepsDragOfPress:(NSEvent *)press { return self.isEnabled; }
 
 - (void)mouseDown:(NSEvent *)event {
     if (!self.isEnabled) return;
