@@ -285,15 +285,15 @@ typedef NS_ENUM(NSUInteger, LWTestSection) {
     [self press:@"Dark" of:@"Brightness"];
     XCTAssertEqual(self.system.look, LWApplicationAppearanceDark);
 
-    XCTAssertEqual([self chosenOf:@"Color of the player"], 0);
-    [self press:@"Neutral" of:@"Color of the player"];
+    XCTAssertEqual([self chosenOf:@"Color of the player in the menu bar"], 0);
+    [self press:@"Neutral" of:@"Color of the player in the menu bar"];
     XCTAssertEqualObjects([self.defaults objectForKey:@"PlayerTintMode"], @(LWPlayerTintModeNone));
-    [self press:@"From the cover" of:@"Color of the player"];
+    [self press:@"From the cover" of:@"Color of the player in the menu bar"];
     XCTAssertEqual([self.defaults integerForKey:@"PlayerTintMode"], LWPlayerTintModeDynamic);
-    [self press:@"From the Mac" of:@"Color of the player"];
+    [self press:@"From the Mac" of:@"Color of the player in the menu bar"];
     XCTAssertEqual([self.defaults integerForKey:@"PlayerTintMode"], LWPlayerTintModeSystem);
 
-    [self turn:@"Color the text and buttons of the player"];
+    [self turn:@"Tint text and buttons of the player in the menu bar"];
     XCTAssertTrue([self.defaults boolForKey:@"TintsPlayerDecorations"]);
     [self press:@"Turn gray" of:@"Colors in the background"];
     XCTAssertTrue([self.defaults boolForKey:@"DesaturateWhenWindowIsInactive"]);

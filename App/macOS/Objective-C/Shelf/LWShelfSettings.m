@@ -117,10 +117,10 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     page.rows = @[
         Choice(LWSettingsText(@"Brightness"), nil, @[LWSettingsText(@"Like the Mac"), LWSettingsText(@"Light"), LWSettingsText(@"Dark")],
                ^{ return (NSInteger)[looks indexOfObject:@(system.appearance)]; }, ^(NSInteger index) { system.appearance = looks[index].integerValue; }),
-        Choice(LWSettingsText(@"Color of the player"), nil,
+        Choice(LWSettingsText(@"Color of the player in the menu bar"), nil,
                @[LWSettingsText(@"From the cover"), LWSettingsText(@"From the Mac"), LWSettingsText(@"Neutral")],
                ^{ return (NSInteger)[tints indexOfObject:@(defaults.playerTintMode)]; }, ^(NSInteger index) { defaults.playerTintMode = tints[index].integerValue; }),
-        Switch(LWSettingsText(@"Color the text and buttons of the player"), LWSettingsText(@"Otherwise they are black or white."),
+        Switch(LWSettingsText(@"Tint text and buttons of the player in the menu bar"), LWSettingsText(@"Otherwise they are black or white."),
                ^{ return defaults.tintsPlayerDecorations; }, ^(BOOL isOn) { defaults.tintsPlayerDecorations = isOn; }),
         Choice(LWSettingsText(@"Colors in the background"), LWSettingsText(@"When you work in another app."),
                @[LWSettingsText(@"Stay colorful"), LWSettingsText(@"Turn gray")], ^NSInteger { return defaults.desaturatesWhenWindowIsInactive; },

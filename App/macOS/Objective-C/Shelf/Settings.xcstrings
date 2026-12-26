@@ -321,36 +321,36 @@
         }
       }
     },
-    "Color of the player" : {
+    "Color of the player in the menu bar" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Farbe des Players"
+            "value" : "Farbe des Players in der Menüleiste"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Color of the player"
+            "value" : "Color of the player in the menu bar"
           }
         }
       }
     },
-    "Color the text and buttons of the player" : {
+    "Tint text and buttons of the player in the menu bar" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schrift und Buttons des Players färben"
+            "value" : "Text und Tasten des Players in der Menüleiste färben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Color the text and buttons of the player"
+            "value" : "Tint text and buttons of the player in the menu bar"
           }
         }
       }
