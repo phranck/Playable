@@ -256,11 +256,14 @@ static const float kRounding = 0.04F;
 
 - (float)level { return [[_levels.allValues valueForKeyPath:@"@max.self"] floatValue]; }
 
+- (float)shareOf:(NSString *)identifier { return (_shares[identifier] ?: @1).floatValue; }
+
 - (void)setLevel:(float)level {
     let wanted = MIN(MAX(level, 0), 1);
-    for (NSString *identifier in _levels.allKeys) {
-        [self apply:wanted * (_shares[identifier] ?: @1).floatValue to:identifier];
-    }
+    BOOL isHeard = NO;
+    for (NSString *identifier in _levels) isHeard |= [self shareOf:identifier] > 0;
+    // Where only outputs turned down to silence are left, the ratio to a louder one that is gone would keep them there.
+    for (NSString *identifier in _levels.allKeys) [self apply:isHeard ? wanted * [self shareOf:identifier] : wanted to:identifier];
     [self publish];
 }
 

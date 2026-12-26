@@ -262,6 +262,16 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.4, 0.001);
 }
 
+- (void)testTheUpperVolumeRaisesAMacThatWasTheOnlySilentOne {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound setLevel:0 ofOutput:LWShelfThisMac];
+    [self.sound playOnlyHere];
+    XCTAssertEqualWithAccuracy(self.sound.level, 0, 0.001);
+    self.sound.level = 0.3F;
+    XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.3, 0.001);
+}
+
 - (void)testALostSpeakerLeavesTheMacAsLoudAsItWas {
     [self playInTheKitchen];
     self.sound.level = 0.05F;
