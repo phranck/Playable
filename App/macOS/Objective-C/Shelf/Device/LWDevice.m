@@ -220,9 +220,9 @@ static const CGFloat LWLiveRise = LWScaled(19);
     [self showPlace];
 }
 
-/// The lamp above the push button is lit as long as the device stands outside the shelf.
+/// The round button rests tipped and the lamp above it is lit as long as the device stands outside the shelf.
 - (void)showPlace {
-    _shelfLamp.lit = _released;
+    _shelfLamp.lit = _shelfButton.tipped = _released;
     [self keepFocus];
     _shelfButton.accessibilityLabel = _released ? NSLocalizedString(@"Put the player back into the shelf", @"Player, key") : NSLocalizedString(@"Separate the player from the shelf", @"Player, key");
     [self renewToolTips];
@@ -330,7 +330,8 @@ static const CGFloat LWLiveRise = LWScaled(19);
     CALayer *word = LWCaption(@"LIVE", [self ink]);
     _live = LWLayer(CGRectMake(0, 0, word.bounds.size.width, LWLiveBaseline - LWCaptionBase + word.bounds.size.height));
     word.frame = CGRectOffset(word.bounds, 0, LWLiveBaseline - LWCaptionBase);
-    _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - LWLiveRise) color:LWAccentShade];
+    _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - LWLiveRise) color:LWRedLight];
+    _liveLamp.brightCore = YES;
     [_live addSublayer:_liveLamp];
     [_live addSublayer:word];
     [_body addSublayer:_live];
@@ -393,7 +394,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
     _chapters = key(LWKeyGray, LWShelfPlayerWords.chaptersPage, ^{ [weak.player toggleChapters]; });
     _chat = key(LWKeyGray, NSLocalizedString(@"Open the chat of the broadcast", @"Player, key"), ^{ [weak openChat]; });
     _airPlay = key(LWKeyGray, @"AirPlay", ^{ [weak.player toggleSpeakers]; });
-    _shelfButton = [LWPushButton buttonAt:CGPointZero name:@""];
+    _shelfButton = [LWRockerButton buttonAt:CGPointZero name:@""];
     _shelfButton.action = ^{ if (weak.shelfAction) weak.shelfAction(); };
 
     // What only a broadcast or only an episode needs lies in a layer of its own, below the keys both have.
@@ -1420,7 +1421,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
 - (void)renewToolTips {
     [self removeAllToolTips];
     for (LWControl *control in self.controls) {
-        BOOL isKey = [control isKindOfClass:LWKey.class] || [control isKindOfClass:LWPushButton.class];
+        BOOL isKey = [control isKindOfClass:LWKey.class] || [control isKindOfClass:LWRockerButton.class];
         if (!isKey && ![[_speakers.shown valueForKey:@"text"] containsObject:control]) continue;
         CGRect place = CGRectOffset(control.area, _plate.origin.x, _plate.origin.y);
         place.origin.y = self.bounds.size.height - CGRectGetMaxY(place);

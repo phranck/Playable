@@ -679,6 +679,38 @@ static NSUInteger LWFading(CALayer *layer) {
     }
 }
 
+/// The round button rests in one of two positions. A press alone tips nothing, only the change of place does.
+- (void)testTheRoundButtonTipsWithThePlace {
+    LWRockerButton *button = [self.device valueForKey:@"shelfButton"];
+    XCTAssertFalse(button.tipped);
+    CGPoint middle = {CGRectGetMidX(button.area), CGRectGetMidY(button.area)};
+    [button pressAt:middle];
+    XCTAssertFalse(button.tipped);
+    [button releaseAt:middle];
+    self.device.released = YES;
+    XCTAssertTrue(button.tipped);
+    self.device.released = NO;
+    XCTAssertFalse(button.tipped);
+}
+
+/// The lamp LIVE tells a broadcast from an episode, in the small player and in the large one.
+- (void)testTheLiveLampIsLitForABroadcastOnly {
+    for (NSUInteger large = 0; large < 2; large++) {
+        CALayer *(^glow)(void) = ^{ return (CALayer *)[[self.device valueForKey:@"liveLamp"] valueForKey:@"glow"]; };
+        let podcast = LWQuietPodcast(NSUUID.UUID.UUIDString);
+        [self.transport setupPlayerWithChannel:podcast];
+        XCTAssertEqual(glow().opacity, 0, @"while it connects");
+        [self.transport.lastStream arrive];
+        XCTAssertEqual(glow().opacity, 1, @"while it plays");
+        [self.transport pause];
+        XCTAssertEqual(glow().opacity, 1, @"while it is paused");
+        [self playEpisode:7 + large];
+        XCTAssertEqual(glow().opacity, 0, @"for an episode");
+        [self.player.state toggleLarge];
+        [self.device refresh:NO];
+    }
+}
+
 - (void)testManySpeakersHavePages {
     [self openSpeakers:12];
     let seen = self.device.modules.count;

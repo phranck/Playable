@@ -238,12 +238,12 @@ CALayer *LWKeyBank(NSInteger count) {
     return bank;
 }
 
-/// Lays the shade of its slot over a key that is down.
+/// Darkens a key that is down. The light comes from the upper left, so the plate or the key beside it casts its shadow from above and from the left.
 static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
     CALayer *shade = LWLayer(bounds);
     LWDrawLayer(shade, ^(CGContextRef context) {
-        LWFill(context, face, LWBlack(0.1));
-        LWInnerShadow(context, face, LWBlack(0.5), 0, 3, 3);
+        LWFill(context, face, LWBlack(0.18));
+        LWInnerShadow(context, face, LWBlack(0.55), 2.5, 3, 3);
     });
     shade.opacity = 0;
     return shade;
@@ -310,50 +310,57 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
 
 @end
 
-#pragma mark - Push button
+#pragma mark - Rocker switch
 
 /// The size of the cap.
-static const CGFloat LWPushCap = 2 * LWScaled(22);
+static const CGFloat LWRockerCap = 2 * LWScaled(22);
 
-@implementation LWPushButton {
-    CALayer *_shade;
+/// The face of the round switch in one of its positions. The half that is tipped towards the light from above is the bright one.
+static CALayer *LWRockerFace(CGRect bounds, uint32_t top, uint32_t bottom, uint32_t upperEdge, uint32_t lowerEdge) {
+    CGPathRef cap = LWCircle(CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds)), LWRockerCap / 2);
+    CALayer *face = LWLayer(bounds);
+    LWDrawLayer(face, ^(CGContextRef context) {
+        LWGradientDown(context, cap, @[LWHex(top, 1), LWHex(bottom, 1)], nil);
+        LWInnerShadow(context, cap, LWHex(upperEdge, 1), 0, 2, 0);
+        LWInnerShadow(context, cap, LWHex(lowerEdge, 1), 0, -2, 0);
+    });
+    return face;
+}
+
+@implementation LWRockerButton {
+    CALayer *_other;
     BOOL _pressed;
 }
 
 + (instancetype)buttonAt:(CGPoint)origin name:(NSString *)name {
-    LWPushButton *button = [self new];
+    LWRockerButton *button = [self new];
     button.area = (CGRect){origin, {LWPushSize, LWPushSize}};
     button.accessibilityRole = NSAccessibilityButtonRole;
     button.accessibilityLabel = name;
     CGRect bounds = CGRectMake(0, 0, LWPushSize, LWPushSize);
-    CGPoint middle = {LWPushSize / 2, LWPushSize / 2};
-    CGPathRef cap = LWCircle(middle, LWPushCap / 2);
-    CALayer *face = LWLayer(bounds);
-    LWDrawLayer(face, ^(CGContextRef context) {
-        LWDrawSlot(context, CGRectInset(bounds, (LWPushSize - LWPushCap) / 2, (LWPushSize - LWPushCap) / 2), LWPushCap / 2);
-        LWGradientDown(context, cap, @[LWHex(0x666666, 1), LWHex(0xE6E6E6, 1)], nil);
-        LWInnerShadow(context, cap, LWHex(0xEBEBEB, 1), 0, 2, 0);
-        LWInnerShadow(context, cap, LWHex(0x747474, 1), 0, -2, 0);
+    CALayer *slot = LWLayer(bounds);
+    LWDrawLayer(slot, ^(CGContextRef context) {
+        LWDrawSlot(context, CGRectInset(bounds, (LWPushSize - LWRockerCap) / 2, (LWPushSize - LWRockerCap) / 2), LWRockerCap / 2);
     });
-    button->_shade = LWPressedShade(bounds, cap);
-    for (CALayer *part in @[face, button->_shade]) [button.layer addSublayer:part];
+    button->_other = LWRockerFace(bounds, 0xE6E6E6, 0x666666, 0xFAFAFA, 0x484848);
+    button->_other.opacity = 0;
+    for (CALayer *part in @[slot, LWRockerFace(bounds, 0x666666, 0xE6E6E6, 0xEBEBEB, 0x747474), button->_other]) [button.layer addSublayer:part];
     return button;
 }
 
-/// Shows whether the button is down.
-- (void)showPressed:(BOOL)pressed {
-    if (_pressed == pressed) return;
-    _pressed = pressed;
-    LWAnimateState(^{ self->_shade.opacity = pressed; });
+- (void)setTipped:(BOOL)tipped {
+    if (_tipped == tipped) return;
+    _tipped = tipped;
+    LWAnimateState(^{ self->_other.opacity = tipped; });
 }
 
-- (void)pressAt:(CGPoint)point { [self showPressed:CGRectContainsPoint(self.area, point)]; }
-- (void)dragTo:(CGPoint)point { [self showPressed:CGRectContainsPoint(self.area, point)]; }
+- (void)pressAt:(CGPoint)point { [self dragTo:point]; }
+- (void)dragTo:(CGPoint)point { _pressed = CGRectContainsPoint(self.area, point); }
 
 - (void)releaseAt:(CGPoint)point {
     (void)point;
     BOOL hit = _pressed;
-    [self showPressed:NO];
+    _pressed = NO;
     if (hit && self.action) self.action();
 }
 

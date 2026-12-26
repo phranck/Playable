@@ -9,7 +9,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The colors of the panel, 0xRRGGBB.
-static const uint32_t LWWhiteLight = 0xF1F4FF, LWAccentShade = 0xC23928, LWYellowShade = 0xEFB051;
+static const uint32_t LWWhiteLight = 0xF1F4FF, LWRedLight = 0xFF3B2B, LWYellowShade = 0xEFB051;
 /// The light of a yellow and of a green LED. The yellow stays clear of the orange of the play key.
 static const uint32_t LWYellowLight = 0xEFDD58, LWGreenLight = 0x7FD164;
 
@@ -111,8 +111,10 @@ CALayer *LWKeyBank(NSInteger count);
 /// The size of the area in which the round button takes the pointer.
 static const CGFloat LWPushSize = 2 * LWScaled(26);
 
-/// The round push button of the panel. It lies in the same slot as a key.
-@interface LWPushButton : LWControl
+/// The round rocker switch of the panel. It lies in the same slot as a key, never goes down, and rests tipped to one side or the other.
+@interface LWRockerButton : LWControl
+/// Whether it rests tipped to its other side. It follows the state it switches, not the pointer.
+@property (nonatomic) BOOL tipped;
 /// What pressing it does.
 @property (nonatomic, copy, nullable) void (^action)(void);
 /// A button whose area begins at a point of the device. VoiceOver reads its name.
