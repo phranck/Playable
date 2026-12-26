@@ -130,7 +130,11 @@
 
 - (void)setVolume:(float)volume { _level = volume; }
 - (float)volume { return _level; }
-- (NSDictionary<NSString *, NSNumber *> *)speakerVolumes { return _levels.copy ?: @{}; }
+- (NSDictionary<NSString *, NSNumber *> *)speakerVolumes {
+    let volumes = [NSMutableDictionary dictionaryWithDictionary:_levels ?: @{}];
+    [volumes removeObjectsForKeys:self.silentSpeakers.allObjects ?: @[]];
+    return volumes;
+}
 - (NSNumber *)groupVolume { return [_levels.allValues valueForKeyPath:@"@avg.self"]; }
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer {}
 - (NSUInteger)discardHeldAudio { return 0; }

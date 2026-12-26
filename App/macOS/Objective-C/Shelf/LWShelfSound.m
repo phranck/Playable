@@ -299,7 +299,11 @@ static const float kRounding = 0.04F;
         if (error) LWLogError(@"the AirPlay volume could not be changed: %@", error.localizedDescription);
         [self->_unconfirmed removeObject:identifier];
         // A newer volume follows even if this one failed.
-        if (![self->_levels[identifier] ?: level isEqualToNumber:level]) [self sendLevelTo:identifier];
+        if (![self->_levels[identifier] ?: level isEqualToNumber:level]) return [self sendLevelTo:identifier];
+        if (!error) return;
+        // What the speaker did not take gives way to what it said last. It says nothing now, because nothing changed there.
+        [self->_levels removeObjectForKey:identifier];
+        [self follow];
     }];
 }
 

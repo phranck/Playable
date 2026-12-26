@@ -63,6 +63,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) NSError *refusal;
 /// Whether opening never comes to an end.
 @property (nonatomic) BOOL staysBusy;
+/// Speakers that have not said how loud they are.
+@property (nonatomic, copy, nullable) NSSet<NSString *> *silentSpeakers;
 /// Whether requests for a volume wait for `-answer:`.
 @property (nonatomic) BOOL holdsVolumes;
 /// Carries out the oldest waiting request, or fails it.

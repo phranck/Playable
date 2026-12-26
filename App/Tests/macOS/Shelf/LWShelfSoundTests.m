@@ -300,6 +300,26 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqualWithAccuracy(output.speakerVolumes[@"kitchen"].floatValue, 0.4, 0.001);
 }
 
+- (void)testAVolumeTheSpeakerDidNotTakeGoesBack {
+    [self findBoth];
+    [self.sound toggleOutput:@"kitchen"];
+    [self.sound setLevel:0.5F ofOutput:@"kitchen"];
+    let output = self.transport.output;
+    output.holdsVolumes = YES;
+    __block NSUInteger changes = 0;
+    self.sound.didChange = ^{ changes++; };
+    for (NSNumber *level in @[@0.9F, @0.52F]) {
+        [self.sound setLevel:level.floatValue ofOutput:@"kitchen"];
+        XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], level.floatValue, 0.001);
+        changes = 0;
+        [output answer:[NSError errorWithDomain:LWAirPlayOutputErrorDomain code:LWAirPlayOutputErrorSenderFailed userInfo:nil]];
+        XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.5, 0.001);
+        XCTAssertEqual(changes, 1U);
+    }
+    self.sound.level = 0.4F;
+    XCTAssertEqualWithAccuracy([self levelOf:@"kitchen"], 0.25, 0.001, @"The ratio is the real one again");
+}
+
 - (void)testAVolumeChangedElsewhereIsShown {
     [self findBoth];
     [self.sound toggleOutput:@"kitchen"];
