@@ -305,6 +305,40 @@
     XCTAssertEqualObjects(self.order, order);
 }
 
+/// What the shelf told the player last, or `nil`.
+- (NSNumber *(^)(void))watchPlayer {
+    __block NSNumber *told;
+    self.stage.shelf.willPlay = ^(BOOL plays) { told = @(plays); };
+    return ^{ return told; };
+}
+
+- (void)testThePlayerKnowsWhetherItWouldPlay {
+    let told = [self watchPlayer];
+    let spine = [self bookAt:3];
+    [self.stage.example addEpisodes:5 toPodcast:spine.podcast.identifier];
+    let over = [self carryToPlayer:spine];
+    XCTAssertEqualObjects(told(), @YES);
+    [self.stage send:NSEventTypeLeftMouseDragged at:NSMakePoint(over.x - 300, over.y)];
+    XCTAssertEqualObjects(told(), @NO, @"The book left the player");
+    [self.stage send:NSEventTypeLeftMouseDragged at:over];
+    XCTAssertEqualObjects(told(), @YES);
+    [self press:@"\x1b" modifiers:0];
+    XCTAssertEqualObjects(told(), @NO, @"Escape brings the book back");
+    [self letGoAt:over];
+
+    let again = [self carryToPlayer:spine];
+    XCTAssertEqualObjects(told(), @YES);
+    [self letGoAt:again];
+    XCTAssertEqualObjects(told(), @NO, @"The book was let go");
+}
+
+- (void)testThePlayerKnowsThatThereIsNothingToHear {
+    let told = [self watchPlayer];
+    let point = [self carryToPlayer:[self bookAt:3]];
+    XCTAssertEqualObjects(told(), @NO);
+    [self letGoAt:point];
+}
+
 - (void)testEscapeOverThePlayerPlaysNothing {
     let spine = [self bookAt:3];
     [self.stage.example addEpisodes:5 toPodcast:spine.podcast.identifier];

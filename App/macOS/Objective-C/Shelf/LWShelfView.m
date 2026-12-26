@@ -143,6 +143,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     /// Both groups as they stood when the book was lifted, and whether they are arranged in another way by now.
     NSArray<NSArray<NSString *> *> *_groupsBefore;
     BOOL _isRearranged;
+    /// Whether the podcast of the carried book has an episode to play.
+    BOOL _hasEpisodes;
     /// Runs as long as the hand is at the end of a scrolled row.
     CADisplayLink *_scroller;
 }
@@ -931,6 +933,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self glideBooks];
 
     @weakify(self);
+    _hasEpisodes = NO;
+    [self.source loadEpisodesOfPodcast:identifier completion:^(NSArray<LWEpisode *> *episodes) {
+        @strongify(self);
+        if (!self || ![self.carried.spine.podcast.identifier isEqualToString:identifier]) return;
+        self->_hasEpisodes = episodes.count > 0;
+        [self tellPlayer];
+    }];
     [window givePressTo:^(NSEvent *event) {
         @strongify(self);
         if (!event) [self returnCarriedBook];
@@ -944,6 +953,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     self.carried.middle = hand.x - _grip;
     [self makeRoom];
     [self scrollAtEnd];
+    [self tellPlayer];
+}
+
+/// Tells the player whether it would play the carried book now.
+- (void)tellPlayer {
+    let isAudible = _hasEpisodes || LWShelfBroadcastIsAudible(self.carried.spine.podcast.broadcast);
+    if (self.willPlay) self.willPlay(self.carried && isAudible && self.isCarriedOverPlayer);
 }
 
 /// Whether the book would stand in the row if it were let go now.
@@ -1020,6 +1036,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     let book = self.carried;
     self.carried = nil;
     [self scrollAtEnd];
+    [self tellPlayer];
     [(LWShelfWindow *)self.window givePressTo:nil];
     return book;
 }

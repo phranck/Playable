@@ -83,6 +83,8 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 @interface LWKey : LWControl
 /// Whether the key stays down on its own, as the chosen key of a bank does.
 @property (nonatomic, getter=isLatched) BOOL latched;
+/// Whether the key is down without a finger on it, to show what would press it. It lights no lamp and does not act.
+@property (nonatomic, getter=isSunk) BOOL sunk;
 /// Whether the key acts as soon as it goes down, as a station key does that releases its neighbor.
 @property (nonatomic) BOOL actsAtOnce;
 /// What pressing it does.

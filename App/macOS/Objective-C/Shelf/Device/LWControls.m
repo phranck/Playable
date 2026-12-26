@@ -272,7 +272,7 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
 
 /// Shows the key where it stands. Down, it lies in the shade of its frame.
 - (void)showState {
-    BOOL down = _pressed || self.latched;
+    BOOL down = _pressed || self.sunk || self.latched;
     LWAnimateState(^{ self->_shade.opacity = down; });
 }
 
@@ -280,6 +280,12 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
     self.lamp.lit = latched;
     if (_latched == latched) return;
     _latched = latched;
+    [self showState];
+}
+
+- (void)setSunk:(BOOL)sunk {
+    if (_sunk == sunk) return;
+    _sunk = sunk;
     [self showState];
 }
 

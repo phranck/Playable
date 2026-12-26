@@ -96,6 +96,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  */
 - (void)setPlayer:(nullable NSView *)player width:(CGFloat)width;
 
+/// Called whilst a book is carried, with whether the player would play it if it were let go now, and with `NO` once the hand is empty.
+@property (nonatomic, copy, nullable) void (^willPlay)(BOOL plays);
+
 /// Called with a letter or digit typed outside of every text field, and with an empty text when the search is asked for by ⌘F.
 @property (nonatomic, copy, nullable) void (^search)(NSString *letters);
 

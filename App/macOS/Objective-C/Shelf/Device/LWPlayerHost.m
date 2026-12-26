@@ -111,6 +111,7 @@ static CGFloat CourseAt(CGFloat share) {
     _slot.roomDidChange = ^(CGRect room, BOOL isAnimated) { @strongify(self); [self takeRoom:room animated:isAnimated]; };
     _slot.windowDidChange = ^{ @strongify(self); [self look]; };
     shelf.didOpen = ^{ @strongify(self); [self giveWay]; };
+    shelf.willPlay = ^(BOOL plays) { @strongify(self); self.device.playKey.sunk = plays; };
     if (!_isReleased) {
         _device.frame = _slot.bounds;
         [_slot addSubview:_device];

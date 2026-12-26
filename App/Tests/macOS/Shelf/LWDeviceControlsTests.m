@@ -63,6 +63,24 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
     XCTAssertFalse(key.lamp.isLit);
 }
 
+/// A book over the player holds the play key down and never presses it.
+- (void)testASunkKeyIsDownWithoutActing {
+    let key = [LWKey keyAt:CGRectMake(0, 0, 46, 40) finish:LWKeyYellow name:@"Play"];
+    key.lamp = [LWLamp lampAt:CGPointZero color:LWWhiteLight];
+    key.action = ^{ XCTFail(@"It must not act."); };
+    CALayer *shade = [key valueForKey:@"shade"];
+    key.sunk = YES;
+    XCTAssertEqual(shade.opacity, 1);
+    XCTAssertFalse(key.lamp.isLit);
+    key.sunk = NO;
+    XCTAssertEqual(shade.opacity, 0);
+
+    key.latched = YES;
+    key.sunk = YES;
+    key.sunk = NO;
+    XCTAssertEqual(shade.opacity, 1, @"A key that is down stays down");
+}
+
 // MARK: - Faders
 
 - (void)testAHandSetsTheLevelAndTellsIt {
