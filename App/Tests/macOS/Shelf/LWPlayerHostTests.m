@@ -551,8 +551,18 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 /// Beats like a display where the only one is asleep and gives no beat. The device decides as usual whether it needs any.
 - (NSTimer *)clockWithoutDisplay {
     if (!CGDisplayIsAsleep(CGMainDisplayID())) return nil;
-    let timer = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) {
-        if ([self.host.device valueForKey:@"clock"]) [self.host.device tickAt:CACurrentMediaTime()];
+    __block NSTimer *beats;
+    // Looks only four times a second whether there is anything to beat for, so a resting player is measured as such.
+    let timer = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
+        let isNeeded = [self.host.device valueForKey:@"clock"] != nil;
+        if (isNeeded == beats.isValid) return;
+        [beats invalidate];
+        if (!isNeeded) return;
+        beats = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *beat) {
+            if (timer.isValid && [self.host.device valueForKey:@"clock"]) [self.host.device tickAt:CACurrentMediaTime()];
+            else [beat invalidate];
+        }];
+        [NSRunLoop.mainRunLoop addTimer:beats forMode:NSRunLoopCommonModes];
     }];
     [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
     return timer;
@@ -605,6 +615,8 @@ static double usedInstructions(void) {
         if ([state isEqual:@"episode, small"]) [self.host togglePlayerSize:nil];
         if ([state isEqual:@"large"]) [self.host togglePlayerSize:nil];
         if ([state isEqual:@"free, large"]) {
+            [self.player toggleSound];
+            [self.transport.lastEpisodeStream arrive];
             [self.host togglePlayerSize:nil];
             [self takeOut];
         }
@@ -624,7 +636,8 @@ static double usedInstructions(void) {
             instructions = MIN(instructions, (usedInstructions() - done) / (CACurrentMediaTime() - start));
         }
         [notes appendFormat:@"player %@: %.2f %%, main thread %.1f ms, %.0f million instructions a second\n", state, percent, main, instructions];
-        XCTAssertLessThan(percent, 3);
+        // The share of the time also depends on the core and on other programs, the instructions do not.
+        XCTAssertLessThan(instructions, 120, @"%@", state);
     }
     [timer invalidate];
     [clock invalidate];
