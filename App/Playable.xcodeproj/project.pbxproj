@@ -2563,8 +2563,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/phranck/AirplayKit.git";
 			requirement = {
-				kind = revision;
-				revision = fb32dd69f830e7804dd12167dbdd2f2ad2af0d75;
+				kind = exactVersion;
+				version = 0.3.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

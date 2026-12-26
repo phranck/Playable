@@ -13,6 +13,7 @@
 #import "LWPlayer+NowPlaying.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
+#import "XCTestCase+Playable.h"
 
 /// Stands in for Control Center.
 @interface LWQuietCenter : NSObject <LWNowPlayingOutput>
@@ -82,7 +83,7 @@
     let before = self.changes;
     podcast.listenerCount = 214;
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil];
-    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    [self runQueuedWork];
     XCTAssertEqual(self.player.listenerCount, 214);
     XCTAssertGreaterThan(self.changes, before);
 }
