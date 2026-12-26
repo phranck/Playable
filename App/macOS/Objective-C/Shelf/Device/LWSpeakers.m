@@ -22,6 +22,8 @@ static const CGFloat LWDrawerWall = 8;
 enum { LWPagerColumns = 86, LWPagerRows = 20, LWPagerInset = 3, LWPagerTop = 1, LWBarColumn = LWPagerColumns - LWPagerInset - 3, LWBarRows = LWPagerRows - 2 * LWPagerTop, LWArrowColumn = LWBarColumn - 5 - 12 };
 /// After an opening the column runs on by half a module, once most of the plate is out, and settles.
 static const CFTimeInterval LWHintDelay = 0.35, LWHintTime = 0.55;
+/// The room below a module for the lower edge of its cap and the shadow of that.
+static const CGFloat LWCapRoom = 9;
 
 /// How the modules stand on a plate.
 typedef struct { NSInteger rows, seen; CGFloat gap; } LWColumn;
@@ -260,7 +262,8 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     // The opening begins in the middle of a gap. It ends in the middle of the one above the page keys, their lamps and their display, or
     // without them so far below the last module that the shadow of its cap has room.
     CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2, end = LWMetalEdge + _column.seen * pitch - _column.gap;
-    end = pages ? (end + MIN(CGRectGetMinY(display) - LWRecessWall, lamps - LWLampRadius)) / 2 : end + _column.gap - LWRecessWall;
+    CGFloat block = MIN(CGRectGetMinY(display) - LWRecessWall, lamps - LWLampRadius);
+    end = pages ? MAX((end + block) / 2, end + LWCapRoom) : end + _column.gap - LWRecessWall;
     CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, end - top);
     LWWithoutAnimation(^{
         self->_opening.frame = opening;

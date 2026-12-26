@@ -22,8 +22,6 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)faderAt:(CGRect)area inset:(CGFloat)inset name:(NSString *)name;
 /// Sends the cap to a level, with the motor or at once. A held cap stays in the hand.
 - (void)goTo:(double)level motor:(BOOL)motor;
-/// Changes the level by hundredths.
-- (void)turnBy:(NSInteger)hundredths;
 @end
 
 /// The height of the area that takes the pointer. It is larger than the cap, so the cap is easy to take hold of. Like the cap it is odd,
