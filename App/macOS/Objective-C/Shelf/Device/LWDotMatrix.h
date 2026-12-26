@@ -5,7 +5,7 @@
 
 /// The dot matrix: dots of 1.5 pt with gaps of 0.5 pt, characters of 5 x 7 dots.
 ///
-/// Scripts without such characters come from the fonts of the system, as wide as they need to be. Their dots differ in brightness,
+/// Other scripts and marks come from the fonts of the system, as wide as they need to be. Their dots differ in brightness,
 /// which keeps even the many strokes of a Japanese character apart in nine rows.
 ///
 /// A picture on the matrix is a bitmap with one pixel per dot. The layer enlarges it without smoothing and lays a lattice

@@ -54,7 +54,7 @@ static LWDotPicture *written(NSString *text, LWFace face) {
 
 /// Names from all over the world, as the podcast directory has them.
 static NSArray<NSString *> *namesOfTheWorld(void) {
-    return @[@"Привет, мир! Живой эфир", @"Ελληνική Ραδιοφωνία Ψυχή", @"東京ポッドキャスト 日本語", @"한국어 팟캐스트 라디오", @"中文播客节目 第12回", @"بودكاست عربي", @"פודקאסט ישראל", @"हिन्दी पॉडकास्ट", @"พอดแคสต์ไทย", @"Radio 東京 Live 🎙"];
+    return @[@"Привет, мир! Живой эфир", @"Ελληνική Ραδιοφωνία Ψυχή", @"東京ポッドキャスト 日本語", @"한국어 팟캐스트 라디오", @"中文播客节目 第12回", @"بودكاست عربي", @"פודקאסט ישראל", @"हिन्दी पॉडकास्ट", @"พอดแคสต์ไทย", @"Radio 東京 Live 🎙", @"FM שלום 12 עולם", @"Tiếng Việt mỗi ngày", @"Chuyện của người Hà Nội"];
 }
 
 - (void)testNoScriptTurnsIntoQuestionMarks {
@@ -75,6 +75,16 @@ static double LWLight(NSString *text, double from, double to) {
     double light = 0;
     for (NSInteger row = 0; row < LWLineRows; row++) for (NSInteger column = (NSInteger)(from * columns); column < (NSInteger)(to * columns); column++) light += all[(row * columns + column) * 4];
     return light;
+}
+
+- (void)testNoLetterLosesItsMarks {
+    for (NSString *letters in @[@"e ê ế ề ể ễ ệ é è ẻ ẽ ẹ", @"o ô ố ồ ổ ỗ ộ ơ ớ ờ ở ỡ ợ", @"u ư ứ ừ ử ữ ự ủ ũ ụ", @"E Ê Ế Ề Ể Ễ Ệ", @"g ĝ", @"x x̂"]) {
+        let all = [letters componentsSeparatedByString:@" "];
+        let seen = [NSMutableSet<NSData *> new];
+        for (NSString *letter in all) [seen addObject:bytes(written(letter, LWFaceSmall))];
+        XCTAssertEqual(seen.count, all.count, @"%@", letters);
+    }
+    XCTAssertEqualObjects(bytes(written(@"e\u0302", LWFaceSmall)), bytes(written(@"ê", LWFaceSmall)), @"The same letter, written in two parts");
 }
 
 - (void)testWordsFromTheRightKeepTheirOrderAfterLatinLetters {

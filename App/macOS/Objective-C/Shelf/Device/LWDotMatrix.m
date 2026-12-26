@@ -28,14 +28,13 @@ static const uint8_t *LWFindGlyph(unichar unit) {
 
 static BOOL LWIsBlank(NSString *character) { return [character stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length == 0; }
 
-/// The pattern of one character: itself, without its marks, then as a capital. Whitespace and other scripts have none.
+/// The pattern of one character: itself, then as a capital. Whitespace, other scripts and letters with other marks have none.
 static const uint8_t *LWPattern(NSString *character) {
     if (LWIsBlank(character)) return NULL;
     for (NSString *form in @[character, character.uppercaseString]) {
-        for (NSString *candidate in @[form.precomposedStringWithCanonicalMapping, form.decomposedStringWithCanonicalMapping]) {
-            const uint8_t *rows = LWFindGlyph([candidate characterAtIndex:0]);
-            if (rows) return rows;
-        }
+        NSString *whole = form.precomposedStringWithCanonicalMapping;
+        const uint8_t *rows = whole.length == 1 ? LWFindGlyph([whole characterAtIndex:0]) : NULL;
+        if (rows) return rows;
     }
     return NULL;
 }
@@ -84,8 +83,17 @@ static BOOL LWMatches(NSString *text, NSString *pattern) { return [text rangeOfS
 
 BOOL LWRunsFromTheRight(NSString *text) { return LWMatches(text, @"^\\P{L}*" LWFromTheRight); }
 
-/// Whether a whole text has to come from the fonts of the system. Only they know the order of words that run in both directions.
-static BOOL LWNeedsOnePiece(NSString *text) { return LWMatches(text, LWFromTheRight); }
+/// Whether a whole text has to come from the fonts of the system. Only they know the order of words that run in both directions, and
+/// Latin letters whose marks no pattern has, as in Vietnamese, would stand out between the others.
+static BOOL LWNeedsOnePiece(NSString *text) {
+    if (LWMatches(text, LWFromTheRight)) return YES;
+    __block BOOL needs = NO;
+    [text enumerateSubstringsInRange:NSMakeRange(0, text.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *character, NSRange range, NSRange enclosing, BOOL *stop) {
+        (void)range; (void)enclosing;
+        needs = *stop = !LWPattern(character) && LWMatches(character.decomposedStringWithCanonicalMapping, @"^\\p{Latin}\\p{M}");
+    }];
+    return needs;
+}
 
 /// A stretch of a text in the small face: characters with a pattern, or a stretch of another script. The latter stays in one piece,
 /// because its letters may join or run from right to left.
