@@ -39,6 +39,7 @@ typedef struct {
     uint32_t *px;
     int pw, ph;           /**< Size in pixels. */
     float w, h, scale;    /**< Size in points and pixels per point. */
+    bool pale;            /**< The book is light, so its threads cast only thin shadows. */
 } target;
 
 /** Style of a ruled line, with the meaning CSS gives these names. */
@@ -110,6 +111,8 @@ picture *book_picture_open(plutovg_surface_t *surface);
 void book_picture_close(picture *p);
 /** Height of a picture divided by its width. */
 float book_picture_ratio(const picture *p);
+/** How much a picture changes along its rows around a height from 0 to 1. The result lies between 0 and 1, where 0 is one color. */
+float book_picture_unrest(const picture *p, float height);
 
 /** Fills the current path of the canvas with an image covering a rectangle, in the canvas coordinates. */
 void book_fill_image(target *t, const picture *image, book_rect r, float opacity);
@@ -121,6 +124,8 @@ typedef struct {
 } fade;
 /** The same as book_place_image(), fading across from the left or the right as well as downwards. */
 void book_blend_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down);
+/** The same in the tones between two colors, from the darkest to the lightest place of the image. */
+void book_tone_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down, color dark, color pale);
 /** Repeats an image over a rectangle; tile is the place and size of one repetition. */
 void book_fill_texture(target *t, const picture *image, book_rect r, book_rect tile);
 /** Strip of a repeating texture along the upper or lower edge. As a mask it removes what the texture leaves free. */

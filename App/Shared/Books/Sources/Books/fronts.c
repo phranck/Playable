@@ -14,6 +14,8 @@
 #define TITLE_LINE 1.06F
 /** No long word makes a title smaller than this. */
 #define TITLE_LEAST 13.0F
+/** Share of a front that shows nothing but the cover printed on it. */
+#define PRINT_SHARE 0.42F
 /** Room between title and picture where the title stands upright. */
 #define UPRIGHT_GAP 20.0F
 
@@ -63,7 +65,7 @@ typedef struct {
 /** The picture starts at the upper edge of the front. */
 #define FLUSH (-1000.0F)
 
-static const front FRONTS[BOOK_BINDINGS + 1] = {
+static const front FRONTS[PRINTED_COVER + 1] = {
     [LINEN] = {.margin = {58, 44, 40, 70}, .small_margin = {36, 28, 26, 50}, .fill = SPREAD, .title_first = true,
                .centered = true, .size = FRAMED, .place = MIDDLE, .w = 0.56F, .h = 0.40F, GLUED},
     [HALF_LINEN] = {.place = FULL_WIDTH, .h = 0.54F, .around = {FLUSH, 0, 4, 0}},
@@ -136,6 +138,7 @@ static const front FRONTS[BOOK_BINDINGS + 1] = {
     [AIRMAIL] = {.margin = {46, 34, 40, 62}, .fill = ABOVE_TITLE, .place = END, .w = 0.50F, .h = 0.38F, .shape = STAMP},
     [CONFETTI] = {.fill = ABOVE_TITLE, .place = START, .w = 0.66F, .h = 0.46F, .around = {10, 0, 0, 10}, .shape = OVAL,
                   .turn = -5, .rings = {{8, GROUND}, {11, FOIL}}},
+    [PRINTED_COVER] = {.fill = ABOVE_TITLE, .place = NO_PICTURE},
 };
 
 /**
@@ -157,6 +160,9 @@ static const float INSETS[][4] = {
     [CLOTH] = {9, 16, 11, 16}, [STRIP] = {9, 15, 11, 15},  [TAG] = {16, 14, 12, 14},
 };
 
+/** Row of the rules a front follows. */
+static int row_of(const design *d) { return d->print == BOOK_PRINT_NONE ? d->binding : PRINTED_COVER; }
+
 lettering book_text_lettering(void) { return (lettering){book_asset_font(BOOK_ASSET_TEXT), TEXT_SIZE, 0.0F}; }
 
 bool book_is_centered(const design *d) { return FRONTS[d->binding].centered && !d->info->contents; }
@@ -169,7 +175,7 @@ static lettering title_lettering(const design *d, float size) {
 /** Room inside the margins of a front. */
 static book_rect area_of(const design *d, float w, float h, bool small) {
     static const float usual[2][4] = {{40, 30, 30, 56}, {26, 16, 16, 42}};
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     float m[4];
     for (int i = 0; i < 4; i++) {
         m[i] = f->margin[i] > 0.0F && !(small && i == 2) ? f->margin[i] : usual[small ? 1 : 0][i];
@@ -179,12 +185,16 @@ static book_rect area_of(const design *d, float w, float h, bool small) {
             m[i] += w * f->wide[i / 2];
         }
     }
-    if (d->binding == NOTEBOOK) {
+    if (d->print != BOOK_PRINT_NONE) {
+        // The upper part belongs to the cover
+        m[0] = PRINT_SHARE * h;
+    } else if (d->binding == NOTEBOOK) {
         m[1] = d->q[1] + d->q[2] + (small ? 8.0F : 20.0F);
     } else if (d->binding == PLAYING_FIELD) {
         // The picture lies in the center circle of the field
         m[0] = 0.36F * h - fminf(0.23F * w, 0.18F * h);
-    } else if (d->binding == HALF_LINEN && small) {
+    }
+    if (d->binding == HALF_LINEN && small) {
         m[3] = fmaxf(m[3], d->q[1] + 12.0F);
     }
     return (book_rect){m[3], m[0], fmaxf(w - m[1] - m[3], 1.0F), fmaxf(h - m[0] - m[2], 1.0F)};
@@ -193,8 +203,11 @@ static book_rect area_of(const design *d, float w, float h, bool small) {
 /** Room around the lettering of the title: top, right, bottom, left. */
 static void insets_of(const design *d, bool small, float out[4]) {
     static const float ruled[4] = {10, 10, 12, 10};
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     memcpy(out, small && f->label == RULED ? ruled : INSETS[f->label], 4U * sizeof *out);
+    if (d->print != BOOK_PRINT_NONE) {
+        return;
+    }
     if (small && (d->binding == LEATHER || d->binding == WAVES || d->binding == RAYS)) {
         out[1] = 14.0F;
         out[3] = 14.0F;
@@ -221,7 +234,7 @@ static int count_chars(const char *text, int *longest) {
 
 /** Height of a picture of a width. */
 static float picture_height(const design *d, float w, float h) {
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     if (f->place == FULL_WIDTH) {
         return h * f->h;
     }
@@ -242,10 +255,10 @@ static float column_height(const column *c) {
 
 /** Measures the column at the current sizes. */
 static column measure(const design *d, const arrangement *a, bool small, const float in[4], float actions, float shown) {
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     column c;
     memset(&c, 0, sizeof c);
-    c.gap = d->binding == PAPER_BAND ? (small ? 8.0F : 11.0F) : small ? 9.0F : 16.0F;
+    c.gap = row_of(d) == PAPER_BAND ? (small ? 8.0F : 11.0F) : small ? 9.0F : 16.0F;
     c.actions = actions;
     c.parts = 1;
     if (f->size != UPRIGHT) {
@@ -267,7 +280,7 @@ static column measure(const design *d, const arrangement *a, bool small, const f
 
 /** Places everything from top to bottom. */
 static void stack(const design *d, arrangement *a, const column *c, const float in[4], float width) {
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     const float room = fmaxf(0.0F, a->area.h - column_height(c));
     const float between = c->gap + (f->fill == SPREAD && c->parts > 1 ? room / (float)(c->parts - 1) : 0.0F);
     float y = a->area.y + (f->fill == IN_MIDDLE ? room / 2.0F : 0.0F);
@@ -312,7 +325,7 @@ static void stack(const design *d, arrangement *a, const column *c, const float 
 
 /** Places a picture that does not belong to the column, out of the way of the words. */
 static void place_apart(const design *d, arrangement *a, float w, float h, float below) {
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     const float ratio = f->ratio > 0.0F ? f->ratio : 1.0F;
     float s = fminf(f->w * w, f->h * h);
     if (f->place == SUN) {
@@ -354,7 +367,7 @@ static const front MOUNTS[] = {
 static const struct {
     mount mount;
     bool right;
-} HEADS[BOOK_BINDINGS + 1] = {
+} HEADS[PRINTED_COVER + 1] = {
     [HALF_LINEN] = {MOUNT_FADING, false},   [LEATHER] = {MOUNT_ROUND, false},       [COLOR_FIELDS] = {MOUNT_PLAIN, true},
     [PAPER_BAND] = {MOUNT_FADING, true},    [CIRCLES] = {MOUNT_ROUND, true},        [STRIPES] = {MOUNT_SLANTED, true},
     [WRAPAROUND] = {MOUNT_FADING, false},   [NOTEBOOK] = {MOUNT_SLANTED, true},     [INITIAL] = {MOUNT_FADING, false},
@@ -365,6 +378,7 @@ static const struct {
     [PLAYING_FIELD] = {MOUNT_ROUND, false}, [RACING_STRIPES] = {MOUNT_ROUND, true}, [HALFTONE] = {MOUNT_PLAIN, true},
     [MOUNTAINS] = {MOUNT_FADING, false},    [FILE_FOLDER] = {MOUNT_SLANTED, false}, [SKYLINE] = {MOUNT_PLAIN, true},
     [AIRMAIL] = {MOUNT_PLAIN, true},        [CONFETTI] = {MOUNT_ROUND, false},
+    [PRINTED_COVER] = {MOUNT_FADING, false},
 };
 
 /** Most lines of the creator that make room for themselves; more would push title and picture off the front. */
@@ -411,8 +425,8 @@ static int creator_lines(const design *d, float width) {
 
 /** Arranges a front with a compact head and a sheet below it. */
 static arrangement arrange_contents(const design *d, float w, float h, float actions) {
-    const mount m = HEADS[d->binding].mount;
-    const bool right = HEADS[d->binding].right;
+    const mount m = HEADS[row_of(d)].mount;
+    const bool right = HEADS[row_of(d)].right;
     const float k = fminf(1.0F, w / HEAD_WIDTH);
     const float side = k * (m == MOUNT_FADING ? HEAD_WIDE_COVER : HEAD_COVER);
     const float beside = k * (m == MOUNT_FADING ? HEAD_WIDE_ROOM : HEAD_COVER + HEAD_GAP);
@@ -420,7 +434,11 @@ static arrangement arrange_contents(const design *d, float w, float h, float act
     const int chars = count_chars(d->title, &longest);
     arrangement a;
     memset(&a, 0, sizeof a);
-    if (m == MOUNT_FADING) {
+    if (d->print != BOOK_PRINT_NONE) {
+        const float edge = book_print_covers_fold(d->info) ? 0.0F : FOLD;
+        // It ends where the words begin
+        a.picture = (book_rect){edge, 0.0F, FOLD + beside - edge, FOLD + beside - edge};
+    } else if (m == MOUNT_FADING) {
         a.picture = (book_rect){right ? w - side : FOLD, 0.0F, side, side};
     } else {
         a.picture = (book_rect){right ? w - k * HEAD_CROSS - side : HEAD_LEFT, HEAD_TOP, side, side};
@@ -471,7 +489,7 @@ arrangement book_arrange(const design *d, float w, float h, float actions) {
     if (d->info->contents) {
         return arrange_contents(d, w, h, actions);
     }
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     const bool small = h <= SMALL_FRONT;
     const float *size = SIZES[f->size][small ? 1 : 0];
     int longest = 1;
@@ -517,7 +535,7 @@ arrangement book_arrange(const design *d, float w, float h, float actions) {
         shown = lines > whole ? TEXT_LINE * ((float)whole + 0.5F) : a.text_full;
     }
     column c = measure(d, &a, small, in, actions, shown);
-    const float frame = d->binding == PAPER_BAND ? (small ? 26.0F : 38.0F) : 0.0F;
+    const float frame = row_of(d) == PAPER_BAND ? (small ? 26.0F : 38.0F) : 0.0F;
     // First picture and title give way in turn, as designed. What is still too high after that loses lines
     for (int i = 0; i < 80 && column_height(&c) + frame > a.area.h + 1.0F; i++) {
         const bool shrinks = f->place < NO_PICTURE && a.picture.h > 24.0F;
@@ -533,7 +551,7 @@ arrangement book_arrange(const design *d, float w, float h, float actions) {
         }
         c = measure(d, &a, small, in, actions, shown);
     }
-    if (d->binding == PAPER_BAND) {
+    if (row_of(d) == PAPER_BAND) {
         a.band = column_height(&c) + frame;
         a.area.y += fmaxf(0.0F, a.area.h - a.band) + (small ? 12.0F : 18.0F);
         a.area.h = column_height(&c);
@@ -544,7 +562,7 @@ arrangement book_arrange(const design *d, float w, float h, float actions) {
         const bool wraps = f->label == NO_LABEL || f->label == RULED || f->label == MASTHEAD;
         const float text = wraps ? a.title_w : fminf(book_text_width(&l, d->title, strlen(d->title)) + 0.5F, a.title_w);
         a.title.w = text + in[1] + in[3];
-        a.title.x = f->centered ? a.area.x + (a.area.w - a.title.w) / 2.0F : a.area.x;
+        a.title.x = book_is_centered(d) ? a.area.x + (a.area.w - a.title.w) / 2.0F : a.area.x;
         a.title_x = a.title.x + in[3];
         a.title_w = text;
     }
@@ -575,7 +593,7 @@ static void paint_mount(target *t, const design *d, const front *f, book_rect r,
 
 /** The picture with its shadow and the lines around it. */
 static void paint_picture(target *t, const design *d, book_rect r) {
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     const picture *cover = book_cover_picture();
     const float radius = d->binding == LEATHER ? book_medal_radius(d, r.w) : f->radius;
     if (r.w <= 1.0F || r.h <= 1.0F) {
@@ -675,7 +693,7 @@ static void paint_initial(target *t, const design *d, float title_y) {
 
 /** The label below the title. */
 static void paint_label(target *t, const design *d, book_rect r) {
-    const label k = FRONTS[d->binding].label;
+    const label k = FRONTS[row_of(d)].label;
     const color ground = k == MASTHEAD || k == CLOTH ? d->ground : book_rgb(d->label, 1.0F);
     const color seam = k == CLOTH ? d->foil : book_rgb(d->label_ink, 0.5F);
     const float radius = k == PLATE ? d->q[5] : k == RULED ? 6.0F : 0.0F;
@@ -716,18 +734,22 @@ static void paint_card(target *t, const design *d) {
 
 /** Cover and title of a compact head. */
 static void paint_head(target *t, const design *d, const arrangement *a) {
-    const mount m = HEADS[d->binding].mount;
+    const mount m = HEADS[row_of(d)].mount;
     const front *f = &MOUNTS[m];
     const book_rect r = a->picture;
     const picture *cover = book_cover_picture();
     // Any pattern becomes quiet behind the words
-    if (d->binding == MARBLED) {
+    if (d->print != BOOK_PRINT_NONE) {
+        // book_paint_print() has done so already
+    } else if (d->binding == MARBLED) {
         book_fill(t, (book_rect){FOLD, 0.0F, t->w - FOLD, t->h}, book_faded(d->ground, 0.7F));
     } else if (d->binding >= CONTOURS || d->binding == WAVES || d->binding == PINSTRIPES || d->binding == STAVES) {
         book_fill_shadow(t, (book_rect){a->title.x, a->title.y, a->title.w, a->text.y + a->text.h - a->title.y}, 12.0F, 0.0F, 10.0F, book_faded(d->ground, 0.7F));
     }
-    if (m == MOUNT_FADING) {
-        const bool right = HEADS[d->binding].right;
+    if (d->print != BOOK_PRINT_NONE) {
+        // The cover is already there
+    } else if (m == MOUNT_FADING) {
+        const bool right = HEADS[row_of(d)].right;
         const fade across = {r.x + (right ? 0.04F : 0.96F) * r.w, r.x + (right ? 0.55F : 0.45F) * r.w};
         const float end = fminf(r.h, a->sheet.y);
         book_blend_image(t, cover, r, 1.0F, across, (fade){end, 0.7F * end});
@@ -766,11 +788,13 @@ void book_paint_words_and_picture(target *t, const design *d, const arrangement 
         paint_head(t, d, a);
         return;
     }
-    const front *f = &FRONTS[d->binding];
+    const front *f = &FRONTS[row_of(d)];
     if (d->binding == MARBLED) {
         paint_card(t, d);
     }
-    if (d->binding == INITIAL) {
+    if (d->print != BOOK_PRINT_NONE) {
+        // The cover is already there
+    } else if (d->binding == INITIAL) {
         paint_initial(t, d, a->title_y);
     } else {
         paint_picture(t, d, a->picture);
@@ -798,8 +822,9 @@ void book_paint_words_and_picture(target *t, const design *d, const arrangement 
         return;
     }
     paint_label(t, d, a->title);
-    (void)book_text_block(t, &l, high, d->title, (book_rect){a->title_x, a->title_y, a->title_w, 0.0F}, f->centered, a->title_lines);
-    book_pour(t, f->label == CLOTH || f->label == MASTHEAD ? d->ink : book_rgb(d->label_ink, 1.0F));
+    (void)book_text_block(t, &l, high, d->title, (book_rect){a->title_x, a->title_y, a->title_w, 0.0F}, book_is_centered(d), a->title_lines);
+    const bool own = f->label == CLOTH || f->label == MASTHEAD || (d->print != BOOK_PRINT_NONE && !book_is_on_paper(d));
+    book_pour(t, own ? d->ink : book_rgb(d->label_ink, 1.0F));
 }
 
 book_rect book_close_area(const design *d, float w, float h) {

@@ -766,11 +766,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self.source loadCoverOfPodcast:podcast.identifier completion:^(id cover) { @strongify(self); [self takeCover:cover ofPodcast:podcast]; }];
 }
 
-/// Asks once more for every cover that failed or changed. This happens only when the source has news, so nothing repeats by itself.
+/// Asks once more for every cover that failed or changed. This happens only when the source has news, so nothing repeats by itself. A cover that stays gives its colors once more where the podcast got another book.
 - (void)loadMissingCovers {
     for (LWShelfPodcast *podcast in self.state.books) {
         let spine = self.books[podcast.identifier];
-        if (spine && !(spine.book.cover && LWIsSameKey(spine.coverKey, podcast.coverKey))) [self loadCoverOfPodcast:podcast];
+        if (!spine) continue;
+
+        if (!spine.book.cover || !LWIsSameKey(spine.coverKey, podcast.coverKey)) [self loadCoverOfPodcast:podcast];
+        else if (![spine.book.identifier isEqualToString:podcast.bookID]) [self takeCover:(__bridge id)spine.book.cover ofPodcast:podcast];
     }
 }
 

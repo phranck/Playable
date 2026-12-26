@@ -43,6 +43,9 @@ static design prepare(const book_info *book) {
     if (n > 0U && d.text[n] == '\0') {
         d.text[n - 1U] = '\0';
     }
+    if (book_cover_picture() == NULL) {
+        d.print = BOOK_PRINT_NONE;
+    }
     return d;
 }
 
@@ -207,6 +210,7 @@ bool book_paint_spine(const book_info *book, float width, float height, float sc
     }
     const design d = prepare(book);
     const float foot = book_foot_height(&d);
+    t.pale = d.pale;
     book_fill(&t, book_whole(&t), d.ground);
     book_paint_ground(&t, &d, false);
     spine_title(&t, &d);
@@ -228,8 +232,14 @@ bool book_paint_front(const book_info *book, float width, float height, float sc
     }
     const design d = prepare(book);
     const arrangement a = book_arrange(&d, width, height, actions_height);
+    t.pale = d.pale;
     book_fill(&t, book_whole(&t), d.ground);
-    book_paint_ground(&t, &d, true);
+    if (d.print == BOOK_PRINT_NONE || book->contents) {
+        book_paint_ground(&t, &d, true);
+    }
+    if (d.print != BOOK_PRINT_NONE) {
+        book_paint_print(&t, &d, &a);
+    }
     book_paint_words_and_picture(&t, &d, &a);
     front_light(&t, &d);
     book_paint_sheet(&t, &d, &a);
@@ -255,7 +265,7 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
     const lettering l = book_text_lettering();
     const int lines = book->contents ? (int)fmaxf(1.0F, roundf(height / TEXT_LINE)) : TEXT_LINES;
     (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), lines);
-    book_pour(&t, d.binding == PAPER_BAND && !book->contents ? book_rgb(d.label_ink, 1.0F) : d.ink);
+    book_pour(&t, book_is_on_paper(&d) ? book_rgb(d.label_ink, 1.0F) : d.ink);
     book_target_close(&t);
     return true;
 }
@@ -326,7 +336,7 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
 
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {
     const design d = book_describe(book);
-    const bool on_paper = d.binding == PAPER_BAND && !book->contents;
+    const bool on_paper = book_is_on_paper(&d);
     *ground = on_paper ? d.label : book->color;
     *ink = on_paper ? d.label_ink : book->ink;
 }

@@ -4,6 +4,7 @@
 //
 
 #import <XCTest/XCTest.h>
+#import "LWCoverPalette.h"
 #import "LWLiveBars.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
@@ -517,6 +518,38 @@ static NSArray<NSString *> *AllDigits(void) { return @[@"⌘4", @"⌘5", @"⌘6"
     XCTAssertTrue(before != NULL);
     [self change:@"p4" with:^(LWShelfPodcast *podcast) { podcast.coverKey = @"another"; }];
     XCTAssertTrue([self.stage waitFor:^BOOL{ return [self.stage spineOf:@"p4"].book.cover != before; }]);
+}
+
+/// Gives a podcast a book that is light where its present one is not, or the other way round, as the catalog does once it knows the feed.
+- (void)giveAnotherBookTo:(NSString *)identifier {
+    NSString *book;
+    for (NSUInteger i = 0; !book; i++) {
+        let other = [NSString stringWithFormat:@"book-%lu", i];
+        if (book_prefers_light(other.UTF8String) != book_prefers_light(identifier.UTF8String)) book = other;
+    }
+    [LWCoverPalette.sharedPalette useBook:book forPodcast:identifier];
+    [self addTeardownBlock:^{ [LWCoverPalette.sharedPalette useBook:identifier forPodcast:identifier]; }];
+    [self change:identifier with:^(LWShelfPodcast *podcast) { podcast.bookID = book; }];
+}
+
+- (void)testASpineTakesTheColorsOfItsNewBook {
+    let spine = [self.stage spineOf:@"p4"];
+    XCTAssertTrue(spine.book.cover != NULL);
+    let before = spine.book.groundColor;
+    let asked = [self.stage.example.coverRequests countForObject:@"p4"];
+    [self giveAnotherBookTo:@"p4"];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.book.groundColor != before; }]);
+    let expected = [LWCoverPalette.sharedPalette colorsForPodcast:@"p4" name:spine.podcast.name cover:spine.book.cover];
+    XCTAssertEqual(spine.book.groundColor, expected.ground);
+    XCTAssertEqual(spine.book.inkColor, expected.ink);
+    XCTAssertEqual([self.stage.example.coverRequests countForObject:@"p4"], asked, @"The cover is still the same");
+}
+
+- (void)testASpineWithoutACoverTakesTheColorsOfItsNewBook {
+    let spine = [self.stage spineOf:@"p3"];
+    XCTAssertTrue(spine.book.cover == NULL);
+    [self giveAnotherBookTo:@"p3"];
+    XCTAssertTrue([self.stage waitFor:^BOOL{ return spine.book.groundColor == LWCoverColorsFromName(spine.podcast.bookID, spine.podcast.name).ground; }]);
 }
 
 - (void)testAnEnglishPodcastReadsFromTopToBottomFromTheFirstPictureOn {
