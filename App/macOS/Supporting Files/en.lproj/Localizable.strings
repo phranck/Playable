@@ -207,7 +207,7 @@
 "Today" = "Today";
 
 /* Shelf: name of a fixed spine */
-"All Podcasts" = "All Podcasts";
+"My Podcasts" = "My Podcasts";
 
 /* Shelf: name of a fixed spine */
 "Browse" = "Browse";
@@ -350,7 +350,7 @@
 /* Shelf: title above the covers */
 "%@ Podcasts" = "%@ Podcasts";
 
-/* Shelf: all podcasts without any */
+/* Shelf: My Podcasts without any */
 "You have not subscribed to anything yet." = "You have not subscribed to anything yet.";
 
 /* Shelf: order of the podcasts */
