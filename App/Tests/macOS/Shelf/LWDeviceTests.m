@@ -702,8 +702,13 @@ static NSUInteger LWFading(CALayer *layer) {
         XCTAssertEqual(glow().opacity, 0, @"while it connects");
         [self.transport.lastStream arrive];
         XCTAssertEqual(glow().opacity, 1, @"while it plays");
+        XCTAssertEqual([glow() animationForKey:@"blink"] != nil, !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion, @"it blinks while it plays");
         [self.transport pause];
         XCTAssertEqual(glow().opacity, 1, @"while it is paused");
+        XCTAssertNil([glow() animationForKey:@"blink"], @"it is steady while it is paused");
+        [self.transport resume];
+        [self.transport.lastStream arrive];
+        XCTAssertEqual([glow() animationForKey:@"blink"] != nil, !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion, @"it blinks again");
         [self playEpisode:7 + large];
         XCTAssertEqual(glow().opacity, 0, @"for an episode");
         [self.player.state toggleLarge];

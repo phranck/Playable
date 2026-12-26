@@ -331,7 +331,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
     _live = LWLayer(CGRectMake(0, 0, word.bounds.size.width, LWLiveBaseline - LWCaptionBase + word.bounds.size.height));
     word.frame = CGRectOffset(word.bounds, 0, LWLiveBaseline - LWCaptionBase);
     _liveLamp = [LWLamp lampAt:CGPointMake(word.bounds.size.width / 2, LWLiveBaseline - LWLiveRise) color:LWRedLight];
-    _liveLamp.brightCore = YES;
+    _liveLamp.brightCore = _liveLamp.calm = YES;
     [_live addSublayer:_liveLamp];
     [_live addSublayer:word];
     [_body addSublayer:_live];
@@ -881,6 +881,8 @@ static const CGFloat LWLiveRise = LWScaled(19);
         [_word show:word tone:quiet phosphor:phosphor alignment:LWTextRight still:YES];
         [_rest show:listeners > 0 ? @(listeners).stringValue : @"" tone:LWToneNormal phosphor:phosphor alignment:LWTextRight still:YES];
     }
+    // On air it blinks calmly. A paused player is quiet to the eye.
+    _liveLamp.blinks = playing;
     _liveLamp.lit = live && (playing || paused);
     _playKey.latched = _player.offersPause;
     _playKey.accessibilityLabel = [LWShelfPlayerWords labelOfButton:_player];

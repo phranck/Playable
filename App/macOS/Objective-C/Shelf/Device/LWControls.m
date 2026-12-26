@@ -116,12 +116,26 @@ void LWPlaceCaption(CALayer *caption, CGFloat center, CGFloat baseline) {
     if (_lit == lit) return;
     _lit = lit;
     LWAnimateState(^{ self->_glow.opacity = lit; });
-    if (!lit) [_glow removeAnimationForKey:@"blink"];
-    if (!lit || !_blinks || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+    [self showBlinking];
+}
+
+- (void)setBlinks:(BOOL)blinks {
+    if (_blinks == blinks) return;
+    _blinks = blinks;
+    [self showBlinking];
+}
+
+- (void)showBlinking {
+    [_glow removeAnimationForKey:@"blink"];
+    if (!_lit || !_blinks || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
     CAKeyframeAnimation *blink = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
     blink.values = @[@1, @1, @0, @0, @1];
-    blink.keyTimes = @[@0, @0.5, @0.56, @0.94, @1];
-    blink.duration = 1;
+    blink.keyTimes = _calm ? @[@0, @0.5, @0.68, @0.8, @1] : @[@0, @0.5, @0.56, @0.94, @1];
+    if (_calm) {
+        CAMediaTimingFunction *soft = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        blink.timingFunctions = @[soft, soft, soft, soft];
+    }
+    blink.duration = _calm ? 3 : 1;
     blink.repeatCount = HUGE_VALF;
     blink.removedOnCompletion = NO;
     [_glow addAnimation:blink forKey:@"blink"];

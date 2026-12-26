@@ -31,6 +31,8 @@ static const CGFloat LWLampRadius = LWScaled(4), LWLampRise = LWScaled(12);
 @property (nonatomic, getter=isLit) BOOL lit;
 /// Whether the lamp blinks while it is lit. With reduced motion it stays lit instead.
 @property (nonatomic) BOOL blinks;
+/// Whether it blinks calmly, with a light that comes and goes softly once in three seconds.
+@property (nonatomic) BOOL calm;
 /// The color of its light, 0xRRGGBB.
 @property (nonatomic) uint32_t color;
 /// Whether the light is nearly white in its middle, so that a lamp beside a key of its own color is clearly lit.
