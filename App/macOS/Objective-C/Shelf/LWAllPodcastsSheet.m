@@ -81,7 +81,7 @@ static const CGFloat kTopInset = 8;
     NSArray<NSString *> *words = isEmpty ? self.wordsWhenCutOff : nil;
     if (isEmpty && self.source.supply == LWShelfSupplyReady) {
         words = @[@"hand.thumbsup.slash", NSLocalizedString(@"No subscriptions yet", @"All podcasts without any"),
-                  NSLocalizedString(@"Podcasts you mark with the thumb appear here, live or not.", @"All podcasts without any, explanation")];
+                  NSLocalizedString(@"Podcasts you subscribe to appear here, live or not.", @"All podcasts without any, explanation")];
     }
     [self showEmptyPage:words in:NSMakeRect(0, LWSpineSheetTop, size.width, size.height - LWSpineSheetTop)];
     // Only the first moments are left for a sentence.

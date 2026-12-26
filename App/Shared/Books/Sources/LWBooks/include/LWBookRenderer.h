@@ -68,7 +68,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray *labels;
 /// The same two titles as text, for VoiceOver.
 @property (nonatomic, copy, readonly) NSArray<NSString *> *titles;
-/// A picture in the middle of a button without lettering, in anything a layer can show and in its own size. The host sets it.
+/// A picture in the middle of a button without lettering, in its own size, as an image of the host, which sets and shows it.
 @property (nonatomic, nullable) id picture;
 /// What a button without lettering is called, for VoiceOver and for its tooltip. The host sets it.
 @property (nonatomic, copy, nullable) NSString *name;

@@ -596,7 +596,7 @@
 "No subscriptions yet" = "No subscriptions yet";
 
 /* Shelf: all podcasts without any, explanation */
-"Podcasts you mark with the thumb appear here, live or not." = "Podcasts you mark with the thumb appear here, live or not.";
+"Podcasts you subscribe to appear here, live or not." = "Podcasts you subscribe to appear here, live or not.";
 
 /* Shelf: search without a hit */
 "Nothing found" = "Nothing found";

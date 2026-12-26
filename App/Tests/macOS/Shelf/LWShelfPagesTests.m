@@ -324,7 +324,7 @@
 
 - (void)testAnEmptyPageSaysWhatBelongsThere {
     [self openWithSubscriptions:0 others:4 page:LWShelfPageAllPodcasts];
-    [self assertEmptyPageWithTitle:@"No subscriptions yet" message:@"Podcasts you mark with the thumb appear here, live or not."];
+    [self assertEmptyPageWithTitle:@"No subscriptions yet" message:@"Podcasts you subscribe to appear here, live or not."];
     XCTAssertTrue([self pillWithTitle:NSLocalizedString(@"Try again", nil)].isHiddenOrHasHiddenAncestor || ![self pillWithTitle:NSLocalizedString(@"Try again", nil)]);
 
     self.stage.example.podcasts.firstObject.subscribed = YES;

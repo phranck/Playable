@@ -183,6 +183,16 @@
     XCTAssertEqualObjects(self.stage.example.requests.lastObject, @"pin p4");
 }
 
+/// The layers of a name below a layer.
+static NSArray<CALayer *> *LayersNamed(NSString *name, CALayer *layer) {
+    let found = [NSMutableArray<CALayer *> new];
+    for (CALayer *part in layer.sublayers) {
+        if ([part.name isEqualToString:name]) [found addObject:part];
+        [found addObjectsFromArray:LayersNamed(name, part)];
+    }
+    return found;
+}
+
 - (void)testTheFrontNamesWhoMakesThePodcastAndLeadsToItsPages {
     let opened = [NSMutableArray<NSString *> new];
     self.stage.shelf.openLink = ^(NSURL *address) { [opened addObject:address.absoluteString]; };
@@ -208,6 +218,15 @@
     XCTAssertEqualObjects(opened, (@[@"https://example.com/site", @"https://example.com/social", @"https://example.com/chat"]));
     XCTAssertEqualObjects(self.stage.example.requests, @[]);
     XCTAssertTrue(book.isOut);
+
+    let signs = LayersNamed(@"sign", book.layer);
+    XCTAssertEqual(signs.count, 3U);
+    for (CALayer *sign in signs) {
+        XCTAssertTrue(CGSizeEqualToSize(sign.bounds.size, CGSizeMake(24, 24)), @"%@", NSStringFromRect(sign.bounds));
+        XCTAssertEqual(CGRectGetMidX(sign.frame), CGRectGetMidX(sign.superlayer.bounds));
+        XCTAssertEqual(CGRectGetMidY(sign.frame), CGRectGetMidY(sign.superlayer.bounds));
+        XCTAssertGreaterThanOrEqual(CGImageGetWidth((__bridge CGImageRef)sign.contents), 24 * self.stage.shelf.window.backingScaleFactor, @"It is sharp");
+    }
 
     let texts = [NSMutableArray<NSString *> new];
     for (NSView *view in [self.stage viewsOfClass:NSView.class in:book]) {

@@ -188,10 +188,15 @@ static const CGFloat kSheetShadowRoom = 26;
         let ground = [self addTo:_frontFace frame:button.frame];
         ground.cornerRadius = CGRectGetHeight(button.frame) / 2;
         for (id label in button.labels) [self addTo:ground frame:ground.bounds].contents = label;
-        if (button.picture) {
-            let sign = [self addTo:ground frame:ground.bounds];
-            sign.contentsGravity = kCAGravityCenter;
-            sign.contents = button.picture;
+        NSImage *picture = button.picture;
+        if (picture) {
+            let size = picture.size;
+            let sign = [self addTo:ground frame:CGRectMake(CGRectGetMidX(ground.bounds) - size.width / 2, CGRectGetMidY(ground.bounds) - size.height / 2, size.width, size.height)];
+            sign.name = @"sign";
+            // A picture of its own scale, because a layer shows the pixels of an image one by one.
+            let scale = [NSAffineTransform transform];
+            [scale scaleBy:MAX(1, self.spine.window.backingScaleFactor)];
+            sign.contents = (__bridge id)[picture CGImageForProposedRect:NULL context:nil hints:@{NSImageHintCTM: scale}];
         }
         [buttons addObject:ground];
     }
