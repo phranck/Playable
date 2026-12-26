@@ -12,6 +12,7 @@
 #import "LWBookEpisodes.h"
 #import "LWApplicationDelegate.h"
 #import "LWCatalogNotifications.h"
+#import "LWCoverPalette.h"
 @import LWBooks;
 #import "LWBookSpineView.h"
 #import "LWFeed.h"
@@ -135,6 +136,7 @@
 @property (nonatomic, strong) LWShelfTestPlayer *player;
 @property (nonatomic, strong) NSUserDefaults *defaults;
 @property (nonatomic, strong) LWPodcastLibrary *library;
+@property (nonatomic, strong) LWCoverPalette *palette;
 @property (nonatomic, strong) LWShelfCatalog *source;
 @property (nonatomic) NSUInteger changes;
 @end
@@ -150,6 +152,7 @@
     self.catalog = [[LWShelfTestCatalog alloc] initSingleton];
     self.users = [[LWShelfTestUsers alloc] initSingleton];
     self.users.listener = [[LWShelfTestListener alloc] initWithClassName:PFUser.parseClassName];
+    self.palette = [[LWCoverPalette alloc] initWithStoreURL:nil];
     self.player = LWShelfTestPlayer.new;
     self.player.status = LWPlayerStatusUndefined;
     NSURL *folder = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:suite];
@@ -168,7 +171,7 @@
 
 - (LWShelfCatalog *)newSource {
     LWShelfCatalog *source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:(LWPlayer *)self.player library:self.library
-                                                           defaults:self.defaults];
+                                                            palette:self.palette defaults:self.defaults];
     __weak typeof(self) me = self;
     source.didChange = ^{ me.changes++; };
     return source;
@@ -333,12 +336,12 @@
     self.changes = 0;
     // A push carries no sender, and the live connection names the catalog.
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
     XCTAssertEqual(self.source.podcasts.firstObject.listeners, 23);
 
     [self.source connectionDidChange:NO];
-    [self settle];
+    [self runQueuedWork];
     XCTAssertEqual(self.source.podcasts.firstObject.listeners, 0, @"Without a server nobody knows");
 }
 
@@ -672,8 +675,9 @@
     [self follow:@"https://example.org/feed" name:@"Nachtlicht" head:@""];
     let player = LWQuietPlayer.new;
     player.library = self.library;
-    let source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:player library:self.library defaults:self.defaults];
-    [self settle];
+    let source = [[LWShelfCatalog alloc] initWithCatalog:self.catalog users:self.users player:player library:self.library
+                                                       palette:self.palette defaults:self.defaults];
+    [self runQueuedWork];
     LWShelfPodcast *podcast = nil;
     for (LWShelfPodcast *known in source.podcasts) if ([known.name isEqualToString:@"Nachtlicht"]) podcast = known;
     let book = [[LWBookEpisodes alloc] initWithPodcast:podcast source:source];
@@ -849,6 +853,23 @@
     [self waitUntil:^BOOL { return ![self.library podcastWithID:@"guid-own"].isSubscribed; }];
     for (NSUInteger i = 0; i < 30; i++) [self runQueuedWork];
     XCTAssertEqualObjects(self.source.podcasts.firstObject.bookID, @"guid-own");
+}
+
+/// A live podcast is asked for by its channel, but whether its book is light follows from its feed.
+- (void)testALivePodcastIsAsLightAsTheBookOfItsFeed {
+    XCTAssertFalse(book_prefers_light("a"));
+    NSString *feed;
+    for (NSUInteger i = 0; !feed; i++) {
+        NSString *address = [NSString stringWithFormat:@"https://example.org/%lu", i];
+        if (book_prefers_light(LWPodcastID(nil, address).UTF8String)) feed = address;
+    }
+    [self publish:@"a" withFeed:feed];
+    NSString *book = self.source.podcasts.firstObject.bookID;
+    XCTAssertEqualObjects(book, LWPodcastID(nil, feed));
+
+    uint32_t ground = [self.palette colorsForPodcast:@"a" name:@"Evening Talk" cover:NULL].ground;
+    XCTAssertEqual(ground, LWCoverColorsFromName(book, @"Evening Talk").ground);
+    XCTAssertNotEqual(ground, LWCoverColorsFromName(@"a", @"Evening Talk").ground);
 }
 
 - (void)testAnotherPodcastOfTheSameNameIsABookOfItsOwn {
