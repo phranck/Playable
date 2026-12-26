@@ -78,9 +78,13 @@ static size_t LastDifferentRow(CGImageRef one, CGImageRef other) {
 }
 
 - (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size titles:(NSArray<NSArray<NSString *> *> *)titles filled:(NSUInteger)filled {
+    return [self frontOf:book size:size scale:2 titles:titles filled:filled];
+}
+
+- (LWBookFront *)frontOf:(LWBook *)book size:(CGSize)size scale:(CGFloat)scale titles:(NSArray<NSArray<NSString *> *> *)titles filled:(NSUInteger)filled {
     XCTestExpectation *painted = [self expectationWithDescription:@"front"];
     __block LWBookFront *result = nil;
-    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:2 buttonTitles:titles filled:filled
+    [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:scale buttonTitles:titles filled:filled
                                          completion:^(LWBookFront *front) { result = front; [painted fulfill]; }];
     [self waitForExpectations:@[painted] timeout:10];
     return result;
@@ -269,6 +273,94 @@ static CGRect Ink(id image) {
             XCTAssertEqual(CGRectGetHeight(button.frame), BOOK_BUTTON_HEIGHT);
         }
     }
+}
+
+/// A square cover in one color.
+static id PlainCover(CGFloat red, CGFloat green) {
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = CGBitmapContextCreate(NULL, 300, 300, 8, 0, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGContextSetRGBFillColor(context, red, green, 0, 1);
+    CGContextFillRect(context, CGRectMake(0, 0, 300, 300));
+    id image = CFBridgingRelease(CGBitmapContextCreateImage(context));
+    CGContextRelease(context);
+    CGColorSpaceRelease(space);
+    return image;
+}
+
+/// How many pixels differ between two pictures painted at their own size, within a rectangle.
+static NSUInteger Differences(NSData *a, NSData *b, size_t row, CGRect place) {
+    NSUInteger different = 0;
+    for (size_t y = (size_t)(CGRectGetMinY(place)); y < (size_t)(CGRectGetMaxY(place)); y++) {
+        for (size_t x = (size_t)(CGRectGetMinX(place)); x < (size_t)(CGRectGetMaxX(place)); x++) {
+            different += memcmp((const uint8_t *)a.bytes + y * row + x * 4, (const uint8_t *)b.bytes + y * row + x * 4, 4) != 0;
+        }
+    }
+    return different;
+}
+
+- (void)testRoundButtonsStayTogetherAndCoverNothing {
+    NSArray *signs = @[@[@"", @""], @[@"", @""], @[@"", @""]];
+    NSArray *languages = @[@[@[@"Listen live", @"Pause"], @[@"Subscribe", @"Subscribed"], @[@"Put in Shelf", @"In Shelf"]],
+                           @[@[@"Live hören", @"Pause"], @[@"Abonnieren", @"Abonniert"], @[@"Ins Regal", @"Im Regal"]]];
+    id red = PlainCover(1, 0), green = PlainCover(0, 1);
+    for (NSArray *words in languages) for (int live = 0; live < 2; live++) {
+        NSArray *lettered = [words subarrayWithRange:NSMakeRange(live ? 0 : 1, live ? 3 : 2)];
+        for (int contents = 0; contents < 2; contents++) for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+            NSString *what = [NSString stringWithFormat:@"binding %d, contents %d, %@", binding, contents, [lettered.firstObject firstObject]];
+            LWBook *book = Book(binding);
+            book.hasContents = contents;
+            book.creator = @"Miriam Feld";
+            book.cover = (__bridge CGImageRef)red;
+            NSArray *titles = [lettered arrayByAddingObjectsFromArray:signs];
+            LWBookFront *front = [self frontOf:book size:CGSizeMake(580, 892) scale:1 titles:titles filled:0];
+            book.cover = (__bridge CGImageRef)green;
+            NSData *first = Pixels(front.image), *second = Pixels([self frontOf:book size:CGSizeMake(580, 892) scale:1 titles:titles filled:0].image);
+            const size_t row = CGImageGetBytesPerRow((__bridge CGImageRef)front.image);
+
+            XCTAssertTrue(front.buttonsFit, @"%@", what);
+            const book_layout l = front.layout;
+            const CGRect places[] = {CGRectMake(l.text.x, l.text.y, l.text.w, l.text.h), CGRectMake(l.sheet.x, l.sheet.y, l.sheet.w, l.sheet.h),
+                                     CGRectMake(l.close.x, l.close.y, l.close.w, l.close.h)};
+            // A cover that fades into the material runs out below the words. The buttons may stand there as well, but no further.
+            const BOOL wordsOnCover = contents && Differences(first, second, row, places[0]) > 0;
+            for (NSUInteger i = 0; i < front.buttons.count; i++) {
+                const CGRect frame = front.buttons[i].frame;
+                if (i > lettered.count) XCTAssertEqual(CGRectGetMinY(frame), CGRectGetMinY(front.buttons[i - 1].frame), @"%@", what);
+                XCTAssertGreaterThanOrEqual(CGRectGetMinX(frame), 34, @"%@", what);
+                for (size_t k = 0; k < sizeof places / sizeof *places; k++) XCTAssertFalse(CGRectIntersectsRect(frame, places[k]), @"%@, place %zu", what, k);
+                for (NSUInteger k = 0; k < i; k++) XCTAssertFalse(CGRectIntersectsRect(frame, front.buttons[k].frame), @"%@", what);
+                if (wordsOnCover) {
+                    XCTAssertGreaterThanOrEqual(CGRectGetMinX(frame), l.text.x, @"%@", what);
+                    XCTAssertLessThanOrEqual(CGRectGetMaxX(frame), l.text.x + l.text.w, @"%@", what);
+                } else {
+                    XCTAssertEqual(Differences(first, second, row, frame), 0U, @"%@: button %lu lies on the cover", what, (unsigned long)i);
+                }
+            }
+        }
+    }
+}
+
+- (void)testRoundButtonsFollowInTheRowOfTheOthersWhereAllOfThemFit {
+    [self frontOf:Book(8)]; // The renderer brings the font of the buttons along
+    const char *labels[] = {"Abonnieren", "Abonniert", "", "", "", "", "", ""};
+    const float group = 3 * BOOK_BUTTON_HEIGHT + 2 * 8;
+    book_layout layout = {.actions = {40, 200, 1000, 200}};
+    book_button wide[4], exact[4], narrow[4];
+    book_place_buttons(&layout, labels, 4, wide);
+    layout.actions.w = wide[0].box.w + 8 + group;
+    XCTAssertEqual(book_place_buttons(&layout, labels, 4, exact), BOOK_ROW_FITS);
+    XCTAssertEqual(exact[3].box.y, exact[0].box.y);
+    layout.actions.w -= 1;
+    XCTAssertEqual(book_place_buttons(&layout, labels, 4, narrow), BOOK_ROW_FITS);
+    for (int i = 1; i < 4; i++) XCTAssertEqual(narrow[i].box.y, narrow[0].box.y + BOOK_BUTTON_HEIGHT + 8);
+    XCTAssertEqual(narrow[1].box.x, 40);
+
+    const char *more[] = {"Abonnieren", "Abonniert", "Ins Regal", "Im Regal", "", "", "", "", "", ""};
+    book_button wrapped[5];
+    layout.actions.w = group;
+    XCTAssertEqual(book_place_buttons(&layout, more, 5, wrapped), BOOK_ROW_FITS);
+    XCTAssertEqual(wrapped[1].box.y, wrapped[0].box.y + BOOK_BUTTON_HEIGHT + 8);
+    for (int i = 2; i < 5; i++) XCTAssertEqual(wrapped[i].box.y, wrapped[1].box.y + BOOK_BUTTON_HEIGHT + 8);
 }
 
 - (void)testAButtonWithoutLetteringIsRound {
