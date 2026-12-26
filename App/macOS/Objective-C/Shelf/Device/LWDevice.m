@@ -1332,11 +1332,12 @@ static const CGFloat LWLiveRise = LWScaled(19);
     }]];
 }
 
-/// The ring follows a control that moved. One that is gone hands the focus to the AirPlay key, which is its neighbor and always there.
+/// The ring follows a control that moved. One that is gone hands the focus to a key that is always there: the cover, which is no
+/// control outside the shelf, to the one that puts the player back, any other to its neighbor, the AirPlay key.
 - (void)keepFocus {
     if (!_focused) return;
     BOOL gone = ![self.controls containsObject:_focused];
-    if (gone) [self focus:_large ? _airPlay : _playKey]; else [self placeRing];
+    if (gone) [self focus:_focused == _cover ? _shelfButton : _large ? _airPlay : _playKey]; else [self placeRing];
 }
 
 /// Puts the focus and the ring on a control, or takes both away.

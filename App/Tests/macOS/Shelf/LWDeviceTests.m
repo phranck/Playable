@@ -186,6 +186,12 @@ static NSUInteger LWEndless(CALayer *layer) {
     [self clickAt:CGPointMake(CGRectGetMidX(area), CGRectGetMidY(area))];
 }
 
+- (void)testTheCoverHandsItsFocusToTheKeyThatPutsThePlayerBack {
+    [self focus:[self.device valueForKey:@"cover"]];
+    self.device.released = YES;
+    XCTAssertEqual(self.device.accessibilityFocusedUIElement, self.device.shelfButton);
+}
+
 - (void)testAKeyThatGoesHandsItsFocusToItsNeighbor {
     self.player.staged = LWQuietChapters(@[@0, @100]);
     [self playEpisode:1];
