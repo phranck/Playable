@@ -16,6 +16,7 @@
 #import "LWPodcastGrid.h"
 #import "LWPodcastRow.h"
 #import "LWPodcastTile.h"
+#import "LWShelfWords.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 #import "NSUserDefaults+Playable.h"
@@ -287,6 +288,8 @@ static NSString *Key(unichar key) { return [NSString stringWithCharacters:&key l
         XCTAssertEqualObjects(texts[0], tile.podcast.name);
         XCTAssertTrue([texts[1] length] > 0 && ![texts[1] containsString:@","], @"%@", texts);
         XCTAssertEqual(tile.subscribe.isChosen, tile.podcast.isSubscribed);
+        let lines = [[self.stage viewsOfClass:LWMarkedLabel.class in:tile] valueForKey:@"stringValue"];
+        if (tile.podcast.followers) XCTAssertTrue([lines containsObject:[LWShelfWords followersOfPodcast:tile.podcast]], @"%@", lines);
         XCTAssertEqualObjects(NSStringFromPoint(tile.subscribe.frame.origin), NSStringFromPoint(((LWPodcastTile *)tiles[0]).subscribe.frame.origin));
     }
 

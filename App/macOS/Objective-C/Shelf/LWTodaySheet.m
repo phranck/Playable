@@ -4,11 +4,13 @@
 //
 
 #import "LWTodaySheet.h"
+#import "LWAppLanguage.h"
 #import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
 #import "LWPillButton.h"
 #import "LWPodcastRow.h"
 #import "LWShelfLists.h"
+#import "LWShelfMotion.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -23,6 +25,9 @@ static const NSTimeInterval kPulse = 10;
 static const NSUInteger kSuggestions = 3;
 /// A row has room above its letters already, so the first one moves closer to the title of its section.
 static const CGFloat kRowLift = 4;
+
+/// How long the page makes room before a card grows into it. The rest of the glide is too slow to be in the way, in seconds.
+static const NSTimeInterval kRoomTime = 0.25;
 
 @implementation LWTodaySheet {
     LWShelfScrollView *_scroll;
@@ -103,7 +108,6 @@ static const CGFloat kRowLift = 4;
 - (void)refresh {
     let isWelcome = self.isWelcome;
     self.title = isWelcome ? NSLocalizedString(@"What do you enjoy?", @"First start") : [LWShelfWords nameOfPage:LWShelfPageToday];
-    _section.stringValue = isWelcome ? NSLocalizedString(@"Or listen right away, this is live now", @"First start") : NSLocalizedString(@"Live now", @"Section of today");
 
     let count = [LWShelfLists subscriptionsAmong:self.source.podcasts].count;
     _done.title = [NSString stringWithFormat:NSLocalizedString(@"Done, %ld in the shelf", @"First start"), (long)count];
@@ -113,9 +117,16 @@ static const CGFloat kRowLift = 4;
     _import.hidden = _browse.hidden = _words.hidden = _question.hidden = _signIn.hidden = !isWelcome;
 
     _onAir = [LWShelfLists podcastsOnAirAmong:self.source.podcasts];
+    let number = [LWAppLanguage textOfNumber:@(_onAir.count) style:NSNumberFormatterDecimalStyle];
+    _section.stringValue = isWelcome ? NSLocalizedString(@"Or listen right away, this is live now", @"First start")
+                                     : [NSString stringWithFormat:NSLocalizedString(@"%@ live now", @"Section of today"), number];
     let identifiers = [NSSet setWithArray:[_onAir valueForKey:@"identifier"]];
+    let isMoving = self.window && !self.prefersNoMotion;
+    let places = isMoving ? [self seenPlaces] : nil;
+    let partsBefore = self.partsOfEmptyPage;
+    let leaving = [NSMutableArray<LWLiveCard *> new], arriving = [NSMutableArray<LWLiveCard *> new];
     for (NSString *identifier in _cards.allKeys) if (![identifiers containsObject:identifier]) {
-        [_cards[identifier] removeFromSuperview];
+        [leaving addObject:_cards[identifier]];
         [_cards removeObjectForKey:identifier];
     }
     let listeningID = self.source.listeningID;
@@ -130,6 +141,7 @@ static const CGFloat kRowLift = 4;
                 else [self openBook:identifier];
             };
             [_scroll.documentView addSubview:card];
+            [arriving addObject:card];
         }
         card.listening = [podcast.identifier isEqualToString:listeningID];
         card.awake = self.isAwake;
@@ -140,6 +152,65 @@ static const CGFloat kRowLift = 4;
     [self loadEpisodes];
     [self showEpisodes];
     [self place];
+    if (!isMoving) for (LWLiveCard *card in leaving) [card removeFromSuperview];
+    else if (leaving.count || arriving.count) {
+        let parts = [self.partsOfEmptyPage filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF IN %@", partsBefore]];
+        [self moveFrom:places leaving:leaving arriving:arriving emptyPage:parts];
+    }
+}
+
+// MARK: - Motion
+
+/// Where everything on the page is seen right now, also in the middle of a motion.
+- (NSMapTable<NSView *, NSNumber *> *)seenPlaces {
+    let places = [NSMapTable<NSView *, NSNumber *> strongToStrongObjectsMapTable];
+    for (NSView *view in _scroll.documentView.subviews) {
+        if (!view.isHidden && view.layer) [places setObject:@((view.layer.presentationLayer ?: view.layer).position.y) forKey:view];
+    }
+    return places;
+}
+
+/**
+ Lets cards come and go, in three steps: those that go shrink away, everything else closes up or makes room, and those that come grow out of their places.
+
+ Everything stands in its final place already, so whatever happens meanwhile finds it there.
+
+ @param places   Where everything was seen before.
+ @param leaving  Cards that are not on air any more and still stand on the page.
+ @param arriving Cards that are new.
+ @param parts    What is new of an empty page. It stands where the cards were and waits until they are gone.
+ */
+- (void)moveFrom:(NSMapTable<NSView *, NSNumber *> *)places leaving:(NSArray<LWLiveCard *> *)leaving arriving:(NSArray<LWLiveCard *> *)arriving
+       emptyPage:(NSArray<NSView *> *)parts {
+    var delay = 0.0;
+    for (LWLiveCard *card in leaving) {
+        card.hotspot.hidden = YES;
+        card.awake = NO;
+        delay = MAX(delay, LWShelfPop(card.layer, NO, 0));
+        [places removeObjectForKey:card];
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        for (LWLiveCard *card in leaving) [card removeFromSuperview];
+    });
+
+    var hasMoved = NO;
+    for (NSView *view in _scroll.documentView.subviews) {
+        let from = [places objectForKey:view];
+        if (from) {
+            hasMoved |= fabs(from.doubleValue - view.layer.position.y) > 0.01;
+            LWShelfGlideUpright(view.layer, from.doubleValue, delay);
+        }
+        else if (!view.isHidden && view.layer && ![view isKindOfClass:LWLiveCard.class]) {
+            [self fadeIn:view after:delay];
+        }
+    }
+    for (NSView *part in parts) [self fadeIn:part after:delay];
+    for (LWLiveCard *card in arriving) LWShelfPop(card.layer, YES, delay + (hasMoved ? kRoomTime : 0));
+}
+
+- (void)fadeIn:(NSView *)view after:(NSTimeInterval)delay {
+    LWShelfAtOnce(^{ view.layer.opacity = 0; });
+    LWShelfFade(view.layer, 1, LWShelfFadeTime, delay);
 }
 
 // MARK: - Episodes
@@ -331,7 +402,15 @@ static const CGFloat kRowLift = 4;
         // Without any episode the page would be empty.
         notice = NSLocalizedString(@"Nobody is live right now.", @"Today without a broadcast");
     }
-    y = [self showNotice:notice top:y in:_scroll.documentView];
+    // Beside episodes one sentence is enough. A page without anything on it says more.
+    let isEmpty = !_onAir.count && !isWelcome && !_rows.count && !self.hasNothingLeft;
+    NSArray<NSString *> *words = isEmpty ? self.wordsWhenCutOff : nil;
+    if (isEmpty && notice && self.source.supply == LWShelfSupplyReady) {
+        words = @[@"waveform.slash", NSLocalizedString(@"Nobody is live right now", @"Today without a broadcast"),
+                  NSLocalizedString(@"A podcast going on air shows up here.", @"Today without a broadcast, explanation")];
+    }
+    [self showEmptyPage:words in:NSMakeRect(0, top + y, width, NSHeight(self.bounds) - top - y)];
+    if (!words) y = [self showNotice:notice top:y in:_scroll.documentView];
 
     var isFirst = !_onAir.count && !notice;
     y = [self placeEpisodes:_started below:_startedTitle top:y isFirst:isFirst];

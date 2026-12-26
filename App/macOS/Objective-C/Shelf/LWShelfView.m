@@ -22,6 +22,7 @@
 #import "LWSpineView.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
+#import "NSImage+Tools.h"
 #import "NSView+ShelfOrder.h"
 #import "NSView+WindowDrag.h"
 
@@ -89,7 +90,32 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @end
 
 /// The buttons on a front. From `LWShelfFirstDigit` on, the digit itself is the button.
-typedef NS_ENUM(NSUInteger, LWFrontButton) { LWFrontButtonListen, LWFrontButtonSubscribe, LWFrontButtonPin, LWFrontButtonDigit };
+typedef NS_ENUM(NSUInteger, LWFrontButton) {
+    LWFrontButtonListen, LWFrontButtonSubscribe, LWFrontButtonPin, LWFrontButtonDigit,
+    LWFrontButtonWebsite = 100, LWFrontButtonTwitter, LWFrontButtonChat
+};
+
+/// The picture on a button that leads to a page of the podcast, or `nil` for any other button.
+static NSString *LWLinkSign(NSUInteger button) {
+    switch (button) {
+        case LWFrontButtonWebsite: return @"detail-website";
+        case LWFrontButtonTwitter: return @"detail-twitter";
+        case LWFrontButtonChat: return @"detail-chat";
+        default: return nil;
+    }
+}
+
+/// What such a button leads to, for its tooltip and for VoiceOver.
+static NSString *LWLinkName(NSUInteger button) {
+    switch (button) {
+        case LWFrontButtonWebsite: return NSLocalizedString(@"Website", @"Button on a front");
+        case LWFrontButtonTwitter: return NSLocalizedString(@"Twitter", @"Button on a front");
+        default: return NSLocalizedString(@"Chat", @"Button on a front");
+    }
+}
+
+/// Edge length of such a picture, which leaves 7 points to every side of its button.
+static const CGFloat kLinkSign = BOOK_BUTTON_HEIGHT - 2 * 7;
 
 /// Whether two keys name the same cover, also where nobody knows either.
 static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { return one == other || [one isEqualToString:other]; }
@@ -110,6 +136,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     _source = source;
     _state = LWShelfState.new;
     _providers = NSMutableDictionary.new;
+    _openLink = ^(NSURL *address) { [NSWorkspace.sharedWorkspace openURL:address]; };
     self.wantsLayer = YES;
     self.layer.masksToBounds = YES;
 
@@ -835,10 +862,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (LWShelfBroadcastIsAudible(podcast.broadcast)) [buttons addObject:@(LWFrontButtonListen)];
     [buttons addObjectsFromArray:@[@(LWFrontButtonSubscribe), @(LWFrontButtonPin)]];
     if (podcast.isPinned) [buttons addObject:@(LWFrontButtonDigit)];
+    if (podcast.website) [buttons addObject:@(LWFrontButtonWebsite)];
+    if (podcast.twitter) [buttons addObject:@(LWFrontButtonTwitter)];
+    if (podcast.chat) [buttons addObject:@(LWFrontButtonChat)];
     return buttons;
 }
 
-/// The titles of a button on a front, before and after pressing.
+/// The titles of a button on a front, before and after pressing. One with a sign has empty ones.
 - (NSArray<NSString *> *)titlesOfButton:(NSUInteger)button digit:(NSUInteger)digit {
     switch (button) {
         case LWFrontButtonListen: return @[NSLocalizedString(@"Listen live", @"Button on a front"), NSLocalizedString(@"Pause", @"Button on a front")];
@@ -846,6 +876,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         case LWFrontButtonPin: return @[NSLocalizedString(@"Put in Shelf", @"Button on a front"), NSLocalizedString(@"In Shelf", @"Button on a front")];
         default: break;
     }
+    if (LWLinkSign(button)) return @[@"", @""];
     let number = button == LWFrontButtonDigit ? digit : button;
     NSString *title = number ? [NSString stringWithFormat:@"⌘%lu", number] : @"⌘…";
     return @[title, title];
@@ -873,10 +904,11 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     LWBook *book = [self.books[podcast.identifier].book copy];
     book.title = podcast.name;
     book.text = podcast.text;
+    book.creator = podcast.creator;
     book.hasContents = podcast.hasEpisodes;
     let isDark = [self.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] == NSAppearanceNameDarkAqua;
     if (book.hasContents) book.paperColor = LWCoverColorsMix(book.groundColor, isDark ? kDarkPaper : kPaper, kPaperShare);
-    let look = [NSString stringWithFormat:@"%@|%@|%@|%@|%lu|%x|%x|%d%x|%p|%g|%g|%g", podcast.identifier, podcast.name, podcast.text,
+    let look = [NSString stringWithFormat:@"%@|%@|%@|%@|%@|%lu|%x|%x|%d%x|%p|%g|%g|%g", podcast.identifier, podcast.name, podcast.creator, podcast.text,
                 [buttons componentsJoinedByString:@" "], digit, book.groundColor, book.inkColor, book.hasContents, book.paperColor, book.cover, size.width, size.height, scale];
     let isShown = self.outside[podcast.identifier] && [look isEqualToString:self.frontLook];
     if (isShown || (self.front && [look isEqualToString:self.askedFrontLook])) return NO;
@@ -890,6 +922,15 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     @weakify(self);
     [LWBookRenderer.sharedRenderer paintFrontOfBook:book size:size scale:scale buttonTitles:titles filled:filled completion:^(LWBookFront *front) {
         @strongify(self);
+        [front.buttons enumerateObjectsUsingBlock:^(LWBookButton *button, NSUInteger index, BOOL *stop) {
+            let kind = buttons[index].unsignedIntegerValue;
+            let sign = LWLinkSign(kind);
+            if (!sign) return;
+            NSImage *picture = [[NSImage imageNamed:sign] copy];
+            picture.size = NSMakeSize(kLinkSign, kLinkSign);
+            button.picture = [picture imageTintedWithColor:[NSColor colorWithShelfValue:[book buttonColorFilled:YES state:BOOK_BUTTON_IDLE]]];
+            button.name = LWLinkName(kind);
+        }];
         if ([look isEqualToString:self.askedFrontLook]) self.front = front;
         done();
     }];
@@ -1030,6 +1071,13 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         @strongify(self);
         if (index >= self.frontButtons.count) return;
         let button = self.frontButtons[index].unsignedIntegerValue;
+        // What the address is now counts, not what it was when the book came out.
+        let podcast = self.state.openBook;
+        let address = button == LWFrontButtonWebsite ? podcast.website : button == LWFrontButtonTwitter ? podcast.twitter : button == LWFrontButtonChat ? podcast.chat : nil;
+        if (button >= LWFrontButtonWebsite) {
+            if (address) self.openLink(address);
+            return;
+        }
         [self request:^{
             switch (button) {
                 case LWFrontButtonListen: [self.source toggleListening:identifier]; break;
@@ -1148,7 +1196,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
     [self.frontButtons enumerateObjectsUsingBlock:^(NSNumber *button, NSUInteger index, BOOL *stop) {
         let digit = button.unsignedIntegerValue;
-        if (digit < LWFrontButtonDigit) return;
+        if (digit < LWFrontButtonDigit || digit >= LWFrontButtonWebsite) return;
         let hotspot = book.hotspots[index];
         NSString *choose = NSLocalizedString(@"Choose a digit", @"Button on a front, for the shortcut of the podcast");
         if (digit == LWFrontButtonDigit) {

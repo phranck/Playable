@@ -54,6 +54,7 @@
         podcast.creator = creators[index % creators.count];
         podcast.followers = (NSInteger)(index * 379 % 1000);
         podcast.subscribed = index < count;
+        podcast.listeners = podcast.broadcast || index - count < 2 ? (NSInteger)(index * 37 + 12) : 0;
         if (index < count) return;
         podcast.broadcast = index - count < 2 && others > 1 ? LWShelfBroadcastLive : LWShelfBroadcastNone;
         podcast.liveSince = podcast.broadcast ? [NSDate dateWithTimeIntervalSinceNow:-60.0 * 21 - 5] : nil;

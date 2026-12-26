@@ -367,6 +367,23 @@ static const struct {
     [AIRMAIL] = {MOUNT_PLAIN, true},        [CONFETTI] = {MOUNT_ROUND, false},
 };
 
+/** Most lines of the creator that make room for themselves; more would push title and picture off the front. */
+#define CREATOR_LINES 4
+
+/** Lines the creator takes above the description at a width, so that no less of the description is seen. */
+static int creator_lines(const design *d, float width) {
+    const char *end = strchr(d->text, '\n');
+    if (end == NULL) {
+        return 0;
+    }
+    char creator[TEXT_BYTES];
+    const size_t length = (size_t)(end - d->text);
+    memcpy(creator, d->text, length);
+    creator[length] = '\0';
+    const lettering l = book_text_lettering();
+    return book_text_block(NULL, &l, 0.0F, creator, (book_rect){0.0F, 0.0F, width, 0.0F}, false, CREATOR_LINES);
+}
+
 /** Width a compact head was designed for; narrower ones shrink with the front. */
 #define HEAD_WIDTH 580.0F
 /** Upper edge of a compact head, and its left edge behind the fold. */
@@ -421,11 +438,12 @@ static arrangement arrange_contents(const design *d, float w, float h, float act
     }
     const lettering words = book_text_lettering();
     const int all = book_text_block(NULL, &words, 0.0F, d->text, a.area, false, TEXT_LINES);
-    int shown = all < HEAD_LINES ? all : HEAD_LINES;
+    const int most = HEAD_LINES + creator_lines(d, a.area.w);
+    int shown = all < most ? all : most;
     a.text_full = TEXT_LINE * (float)all;
     float high = 0.0F;
     // A front that is too low for everything first loses lines of the description, then those of the title
-    for (int i = 0; i < 2 * HEAD_LINES; i++) {
+    for (int i = 0; i < HEAD_LINES + most; i++) {
         const int lines = book_text_block(NULL, &l, 0.0F, d->title, a.area, false, a.title_lines);
         const float text = shown > 0 ? HEAD_ABOVE_TEXT + TEXT_LINE * (float)shown : 0.0F;
         a.title = (book_rect){from, HEAD_TOP, a.title_w, TITLE_LINE * a.size * (float)lines};
@@ -495,7 +513,8 @@ arrangement book_arrange(const design *d, float w, float h, float actions) {
         const lettering l = book_text_lettering();
         const int lines = book_text_block(NULL, &l, 0.0F, d->text, a.area, false, TEXT_LINES);
         a.text_full = TEXT_LINE * (float)lines;
-        shown = lines > TEXT_SHOWN ? TEXT_LINE * ((float)TEXT_SHOWN + 0.5F) : a.text_full;
+        const int whole = TEXT_SHOWN + creator_lines(d, a.area.w);
+        shown = lines > whole ? TEXT_LINE * ((float)whole + 0.5F) : a.text_full;
     }
     column c = measure(d, &a, small, in, actions, shown);
     const float frame = d->binding == PAPER_BAND ? (small ? 26.0F : 38.0F) : 0.0F;

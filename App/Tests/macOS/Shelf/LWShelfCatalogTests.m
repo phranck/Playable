@@ -73,6 +73,14 @@
 }
 @end
 
+/// The real catalog, except that its requests are counted instead of sent and never answered.
+@interface LWShelfCountedCatalog : LWChannelManager
+@property (nonatomic) NSUInteger requests;
+@end
+@implementation LWShelfCountedCatalog
+- (void)fetchChannels:(PFQueryArrayResultBlock)completion { self.requests++; }
+@end
+
 /// A registration whose cover lies in a file.
 @interface LWShelfTestChannel : LWChannel
 @property (nonatomic, copy) NSURL *thumbnail;
@@ -285,6 +293,29 @@
     XCTAssertEqualObjects(offered([[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"Without pages"]), @[]);
 }
 
+/// Whatever stands in the catalog would be handed to the system, which opens files and other apps as well.
+- (void)testOnlyPagesOfTheWebAreOffered {
+    for (NSString *address in @[@"file:///Applications/Calculator.app", @"facetime://example.com", @"irc://example.com/room", @"https:", @"/etc/hosts"]) {
+        LWChannel *channel = [self registration:@"a" state:@"offline"];
+        channel.parseObject[LWChannelFieldWebsiteUrl] = address;
+        channel.parseObject[LWChannelFieldChatUrl] = address;
+        self.catalog.offline = @[channel];
+        [NSNotificationCenter.defaultCenter postNotificationName:LWCatalogDidFinishLoadingNotification object:self.catalog];
+        [self runQueuedWork];
+        LWShelfPodcast *podcast = self.source.podcasts.firstObject;
+        XCTAssertNil(podcast.website, @"%@", address);
+        XCTAssertNil(podcast.chat, @"%@", address);
+        NSArray<NSString *> *titles = [[LWShelfMenu menuForPodcast:podcast source:self.source].itemArray valueForKey:@"title"];
+        XCTAssertFalse([titles containsObject:NSLocalizedString(@"Website", nil)], @"%@", address);
+        XCTAssertFalse([titles containsObject:NSLocalizedString(@"Chat", nil)], @"%@", address);
+    }
+    LWShelfPodcast *podcast = [[LWShelfPodcast alloc] initWithIdentifier:@"b" name:@"B"];
+    podcast.website = [NSURL URLWithString:@"HTTP://example.com"];
+    podcast.twitter = [NSURL URLWithString:@"file:///etc/hosts"];
+    XCTAssertNotNil(podcast.website);
+    XCTAssertNil(podcast.twitter);
+}
+
 /// The server sends null for a creator nobody filled in, and the search reads every creator.
 - (void)testAPodcastWithoutACreatorCanBeSearched {
     LWChannel *channel = [self registration:@"a" state:@"offline"];
@@ -325,6 +356,21 @@
     }
     [self runQueuedWork];
     XCTAssertEqual(self.changes, 1);
+}
+
+- (void)testALivePodcastTellsHowManyListen {
+    [self publish:@"a" state:@"live"];
+    self.catalog.live.firstObject.listenerCount = 23;
+    self.changes = 0;
+    // A push carries no sender, and the live connection names the catalog.
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelListenerCountUpdated object:nil];
+    [self runQueuedWork];
+    XCTAssertEqual(self.changes, 1);
+    XCTAssertEqual(self.source.podcasts.firstObject.listeners, 23);
+
+    [self.source connectionDidChange:NO];
+    [self runQueuedWork];
+    XCTAssertEqual(self.source.podcasts.firstObject.listeners, 0, @"Without a server nobody knows");
 }
 
 - (void)testANewNumberOfFollowersIsTold {
@@ -371,6 +417,25 @@
     self.catalog.failure = nil;
     [self publish:@"a" state:@"offline"];
     XCTAssertNil([self.source valueForKey:@"retry"]);
+}
+
+- (void)testARecoveredSessionLoadsAgain {
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
+    XCTAssertEqual(self.catalog.refreshes, 1);
+}
+
+/// The shelf and the icon in the menu bar both ask for the list then, and share one request.
+- (void)testARecoveredSessionSendsOneRequestForEverybody {
+    LWShelfCountedCatalog *catalog = [[LWShelfCountedCatalog alloc] initSingleton];
+    id icon = [NSNotificationCenter.defaultCenter addObserverForName:LWUserSessionRecoveredNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        [catalog updateWithCompletion:^{}];
+    }];
+    LWShelfCatalog *source = [[LWShelfCatalog alloc] initWithCatalog:catalog users:self.users player:(LWPlayer *)self.player library:self.library defaults:self.defaults];
+    XCTAssertNotNil(source);
+    [NSNotificationCenter.defaultCenter postNotificationName:LWUserSessionRecoveredNotification object:nil];
+    [self runQueuedWork];
+    [NSNotificationCenter.defaultCenter removeObserver:icon];
+    XCTAssertEqual(catalog.requests, 1);
 }
 
 - (void)testALostConnectionIsToldAndItsReturnLoadsAgain {

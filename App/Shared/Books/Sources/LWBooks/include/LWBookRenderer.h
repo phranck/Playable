@@ -17,6 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *title;
 /// Description printed on the front.
 @property (nonatomic, copy) NSString *text;
+/// Who makes the podcast, on a line of its own above the description, or `nil`.
+@property (nonatomic, copy, nullable) NSString *creator;
 /// Color of the book as `0xRRGGBB`.
 @property (nonatomic) uint32_t groundColor;
 /// Color of the lettering as `0xRRGGBB`.
@@ -66,6 +68,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray *labels;
 /// The same two titles as text, for VoiceOver.
 @property (nonatomic, copy, readonly) NSArray<NSString *> *titles;
+/// A picture in the middle of a button without lettering, in its own size, as an image of the host, which sets and shows it.
+@property (nonatomic, nullable) id picture;
+/// What a button without lettering is called, for VoiceOver and for its tooltip. The host sets it.
+@property (nonatomic, copy, nullable) NSString *name;
 @end
 
 /// A painted front and the places on it that can be operated.
@@ -107,7 +113,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param book The book.
 /// @param size Size in points.
 /// @param scale Pixels per point.
-/// @param titles Two titles per button, before and after pressing. Buttons without room in the row go into the next one.
+/// @param titles Two titles per button, before and after pressing. A button with empty ones is round. Buttons without room in the row go into the next one.
 /// @param filled The index of the button that stands out, or `NSNotFound`.
 /// @param completion Receives the front on the main thread, or `nil` for an impossible size.
 - (void)paintFrontOfBook:(LWBook *)book

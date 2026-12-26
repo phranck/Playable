@@ -54,6 +54,80 @@ void LWShelfGlideFor(CALayer *layer, CGFloat from, NSTimeInterval duration) {
     [layer addAnimation:glide forKey:@"glide"];
 }
 
+void LWShelfGlideUpright(CALayer *layer, CGFloat from, NSTimeInterval delay) {
+    [layer removeAnimationForKey:@"glide upright"];
+    let way = from - layer.position.y;
+    if (fabs(way) < 0.01) return;
+
+    let glide = [CABasicAnimation animationWithKeyPath:@"position.y"];
+    glide.additive = YES;
+    glide.fromValue = @(way);
+    glide.toValue = @0;
+    glide.duration = LWShelfMotionTime;
+    glide.beginTime = [layer convertTime:CACurrentMediaTime() fromLayer:nil] + delay;
+    glide.fillMode = kCAFillModeBackwards;
+    glide.timingFunction = LWShelfCurve();
+    [layer addAnimation:glide forKey:@"glide upright"];
+}
+
+// MARK: - Popping
+
+/// A layer scaled to zero has nothing to grow out of and would arrive without the first part of its way.
+static const CGFloat kPopHiddenScale = 0.01;
+
+/// The spring is lightly damped, so it carries a little past the final size and drops back.
+static const CGFloat kPopMass = 1, kPopStiffness = 420, kPopDamping = 17, kPopVelocity = 6;
+
+/// How finely the spring is sampled, and how many steps are worked out for each sample.
+static const NSUInteger kPopSamples = 120, kPopSteps = 40;
+
+/// It has arrived once it is this close to its size, in points. Played backwards, the rest would be a layer that stands still.
+static const CGFloat kPopTolerance = 0.5;
+
+/// The scales of the spring at even intervals, up to where it has arrived. Core Animation tells nobody its way, and without it nothing can be played backwards.
+static NSArray<NSNumber *> *LWPopScales(NSTimeInterval duration, CGFloat edge) {
+    let samples = [NSMutableArray<NSNumber *> arrayWithCapacity:kPopSamples];
+    let step = duration / (kPopSamples * kPopSteps);
+    CGFloat position = kPopHiddenScale, velocity = kPopVelocity * (1 - kPopHiddenScale);
+    NSUInteger lastMoving = 0;
+    for (NSUInteger i = 0; i <= kPopSamples * kPopSteps; i++) {
+        if (i % kPopSteps == 0) {
+            if (fabs(position - 1) * edge >= kPopTolerance) lastMoving = samples.count;
+            [samples addObject:@(position)];
+        }
+        velocity += (-kPopStiffness * (position - 1) - kPopDamping * velocity) / kPopMass * step;
+        position += velocity * step;
+    }
+    return [samples subarrayWithRange:NSMakeRange(0, MIN(lastMoving + 2, samples.count))];
+}
+
+NSTimeInterval LWShelfPop(CALayer *layer, BOOL isAppearing, NSTimeInterval delay) {
+    let spring = [CASpringAnimation animationWithKeyPath:@"transform"];
+    spring.mass = kPopMass;
+    spring.stiffness = kPopStiffness;
+    spring.damping = kPopDamping;
+    spring.initialVelocity = kPopVelocity;
+
+    let size = layer.bounds.size;
+    // AppKit anchors the layer of a view in its corner.
+    let x = (0.5 - layer.anchorPoint.x) * size.width, y = (0.5 - layer.anchorPoint.y) * size.height;
+    let scales = LWPopScales(spring.settlingDuration, size.width);
+    let transforms = [NSMutableArray<NSValue *> arrayWithCapacity:scales.count];
+    for (NSNumber *scale in scales) {
+        let grown = CATransform3DScale(CATransform3DMakeTranslation(x, y, 0), scale.doubleValue, scale.doubleValue, 1);
+        [transforms addObject:[NSValue valueWithCATransform3D:CATransform3DTranslate(grown, -x, -y, 0)]];
+    }
+    let pop = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+    pop.values = isAppearing ? transforms : transforms.reverseObjectEnumerator.allObjects;
+    pop.duration = spring.settlingDuration * (scales.count - 1) / kPopSamples;
+    pop.calculationMode = kCAAnimationLinear;
+    pop.beginTime = [layer convertTime:CACurrentMediaTime() fromLayer:nil] + delay;
+    pop.fillMode = isAppearing ? kCAFillModeBackwards : kCAFillModeForwards;
+    pop.removedOnCompletion = isAppearing;
+    [layer addAnimation:pop forKey:@"pop"];
+    return pop.duration;
+}
+
 void LWShelfFade(CALayer *layer, float opacity, NSTimeInterval duration, NSTimeInterval delay) {
     let seen = (layer.presentationLayer ?: layer).opacity;
     LWShelfAtOnce(^{

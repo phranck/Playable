@@ -38,6 +38,12 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @property (nonatomic, readonly) NSRect inkBounds;
 
+/// The model identifier of this Mac, such as `Mac16,11`.
+@property (class, nullable, nonatomic, readonly) NSString *currentDeviceModel;
+
+/// The system image for this Mac's hardware model, or nil when macOS has no image for it.
+@property (class, nullable, nonatomic, readonly) NSImage *currentDeviceImage;
+
 @end
 
 NS_ASSUME_NONNULL_END

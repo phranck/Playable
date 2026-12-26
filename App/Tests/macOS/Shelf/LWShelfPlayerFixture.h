@@ -61,6 +61,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWQuietOutput : LWAirPlayOutput
 /// What opening, adding and removing answer, normally `nil`.
 @property (nonatomic, strong, nullable) NSError *refusal;
+/// Whether opening never comes to an end.
+@property (nonatomic) BOOL staysBusy;
 /// Whether requests for a volume wait for `-answer:`.
 @property (nonatomic) BOOL holdsVolumes;
 /// Carries out the oldest waiting request, or fails it.
@@ -79,6 +81,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSUInteger episodeStreams;
 /// Given to every new group of speakers.
 @property (nonatomic, strong, nullable) NSError *refusal;
+/// Whether every new group of speakers goes on connecting.
+@property (nonatomic) BOOL connectsForever;
 /// The group that was opened last.
 @property (nonatomic, readonly, nullable) LWQuietOutput *output;
 @end
@@ -89,6 +93,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSUInteger starts, stops;
 /// Why nothing can be found, normally no reason.
 @property (nonatomic) LWAirPlayBrowserProblem refusal;
+/// The product names the network told later.
+@property (nonatomic, copy, nullable) NSDictionary<NSString *, NSString *> *resolvedNames;
 /// Delivers a complete set of speakers.
 - (void)report:(NSArray<LWAirPlayReceiver *> *)receivers;
 @end

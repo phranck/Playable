@@ -29,6 +29,10 @@ FOUNDATION_EXPORT const CGFloat LWLevelHeight;
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
+/// What kind of device the bar belongs to, and its picture. Both `nil` at first, which leaves the name alone.
+@property (nonatomic, copy, nullable) NSString *product;
+@property (nonatomic, strong, nullable) NSImage *image;
+
 /// The level from 0 to 1. Setting it calls nothing. Values outside are brought inside.
 @property (nonatomic) double level;
 

@@ -107,10 +107,11 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPlaybackDidChangeNotification object:player];
     [center addObserver:self selector:@selector(setNeedsUpdate) name:LWPodcastLibraryDidChangeNotification object:library];
     [center addObserver:self selector:@selector(listeningWasNoted:) name:LWPodcastLibraryDidNoteListeningNotification object:library];
-    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification,
+    for (NSNotificationName name in @[LWChannelSubscriptionUpdatedNotification, LWChannelFollowerCountUpdatedNotification, LWUserUpdatedNotification, LWPushNotificationChannelListenerCountUpdated,
                                       LWLogInSuccessNotification, LWLogOutNotification]) {
         [center addObserver:self selector:@selector(setNeedsUpdate) name:name object:nil];
     }
+    [center addObserver:self selector:@selector(reload) name:LWUserSessionRecoveredNotification object:nil];
     [center addObserver:self selector:@selector(subscriptionWasRefused:) name:LWChannelSubscriptionRefusedNotification object:nil];
     return self;
 }
@@ -261,6 +262,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         podcast.pinned = [pins containsObject:channel.channelId];
         podcast.lastActivity = channel.lastActivityAt;
         if (isKnown || [podcast.identifier isEqualToString:listeningID]) podcast.broadcast = LWShelfBroadcastOfState(channel.state);
+        if (podcast.broadcast != LWShelfBroadcastNone) podcast.listeners = channel.listenerCount;
         podcast.liveSince = LWShelfHasStarted(podcast.broadcast) ? _starts[channel.playbackChannel.channelId] : nil;
         [self addEpisodesOf:[_library podcastWithID:podcast.bookID] to:podcast];
         [podcasts addObject:podcast];

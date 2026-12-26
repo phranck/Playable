@@ -8,7 +8,7 @@
 #import "LWConstants.h"
 #import "LWLevelControl.h"
 #import "LWPillButton.h"
-#import "LWShelfLettering.h"
+#import "LWShelfDevice.h"
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerWords.h"
 #import "LWShelfSound.h"
@@ -19,29 +19,57 @@ static const CGFloat kFirstBar = 18, kGap = 8, kOffGap = 10, kNoteGap = 14;
 static const CGFloat kPartTop = 26, kPartBottom = 8;
 /// The weight 700 of San Francisco.
 static const NSFontWeight kPartWeight = 0.4;
-static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
+static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5, kSpinnerSide = 16;
 
 /// A speaker that is off. Pressing it anywhere switches it on.
 @interface LWShelfSilentOutput : LWShelfControl
 @property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy, nullable) NSString *product;
+@property (nonatomic, strong, nullable) NSImage *image;
 @property (nonatomic, getter=isBusy) BOOL busy;
 @end
 
-@implementation LWShelfSilentOutput
+@implementation LWShelfSilentOutput {
+    NSProgressIndicator *_spinner;
+}
 
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
     self.layer.cornerRadius = kOutputRadius;
+    [self placeSpinner];
+}
+
+- (void)setProduct:(NSString *)product {
+    _product = [product copy];
+    let device = product ? [NSString stringWithFormat:@"%@, %@", self.name, product] : self.name;
+    self.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"Turn on %@", @"VoiceOver label of an output"), device];
+    self.needsDisplay = YES;
 }
 
 - (void)setBusy:(BOOL)busy {
     if (busy == _busy) return;
     _busy = busy;
-    self.accessibilityValueDescription = busy ? self.note : nil;
+    self.accessibilityValueDescription = busy ? NSLocalizedString(@"Connecting…", @"Player") : nil;
+    [_spinner removeFromSuperview];
+    _spinner = busy ? self.newSpinner : nil;
+    if (_spinner) [self addSubview:_spinner];
+    [self placeSpinner];
     [self redraw];
 }
 
-- (NSString *)note { return NSLocalizedString(@"Connecting…", @"Player"); }
+- (NSProgressIndicator *)newSpinner {
+    let spinner = NSProgressIndicator.new;
+    spinner.style = NSProgressIndicatorStyleSpinning;
+    spinner.controlSize = NSControlSizeSmall;
+    spinner.indeterminate = YES;
+    spinner.accessibilityElement = NO;
+    [spinner startAnimation:nil];
+    return spinner;
+}
+
+- (void)placeSpinner {
+    _spinner.frame = NSMakeRect(NSWidth(self.bounds) - kOutputPadding - kSpinnerSide, (NSHeight(self.bounds) - kSpinnerSide) / 2, kSpinnerSide, kSpinnerSide);
+}
 
 - (void)drawRect:(NSRect)dirtyRect {
     let shape = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, kOutputLine / 2, kOutputLine / 2)
@@ -53,15 +81,9 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     [[text colorWithAlphaComponent:NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.6 : 0.11] setStroke];
     [shape stroke];
 
-    let middle = NSMidY(self.bounds);
-    var room = NSWidth(self.bounds) - 2 * kOutputPadding;
-    if (self.isBusy) {
-        let note = [[LWShelfLettering alloc] initWithText:self.note font:[NSFont systemFontOfSize:15] limit:room / 2];
-        [note drawAtLeft:NSWidth(self.bounds) - kOutputPadding - note.width middle:middle color:text];
-        room -= note.width + kOutputPadding;
-    }
-    let name = [[LWShelfLettering alloc] initWithText:self.name font:[NSFont systemFontOfSize:16 weight:LWShelfStrongWeight] limit:room];
-    [name drawAtLeft:kOutputPadding middle:middle color:text];
+    var room = NSInsetRect(self.bounds, kOutputPadding, 0);
+    if (self.isBusy) room.size.width -= kSpinnerSide + kOutputPadding;
+    LWShelfDrawDevice(self.name, self.product, self.image, room, text);
 }
 
 @end
@@ -162,6 +184,8 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
         row.bar.enabled = !output.isBusy;
         row.off.enabled = _sound.canSwitchOff && !output.isBusy;
         row.silent.busy = output.isBusy;
+        // The network tells the full name later than the speaker itself.
+        row.bar.product = row.silent.product = output.product;
         [rows addObject:row];
     }
     _rows = rows;
@@ -183,11 +207,12 @@ static const CGFloat kOutputRadius = 16, kOutputPadding = 18, kOutputLine = 1.5;
     if (!output.isOn) {
         row.silent = LWShelfSilentOutput.new;
         row.silent.name = output.name;
-        row.silent.accessibilityLabel = [NSString stringWithFormat:NSLocalizedString(@"Turn on %@", @"VoiceOver label of an output"), output.name];
+        row.silent.image = output.image;
         row.silent.action = toggle;
         return row;
     }
     row.bar = [[LWLevelControl alloc] initWithName:output.name];
+    row.bar.image = output.image;
     row.bar.change = ^(double level) { @strongify(self); [self->_sound setLevel:(float)level ofOutput:identifier]; };
     [self colorBar:row.bar];
     row.off = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Off", @"Sound page, turns an output off") height:LWPillHeight];

@@ -71,6 +71,24 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     XCTAssertEqual(self.browser.stops, 1U);
 }
 
+/// As Podlive showed it: what stands in the room, not only what its owner calls it.
+- (void)testEveryOutputSaysWhichDeviceItIs {
+    [self findBoth];
+    let outputs = self.sound.outputs;
+    XCTAssertGreaterThan(outputs[0].product.length, 0U);
+    XCTAssertNotNil(outputs[0].image);
+    XCTAssertEqualObjects(outputs[1].product, @"Sonos One");
+    XCTAssertNotNil(outputs[1].image);
+    XCTAssertTrue(outputs[1].image.isTemplate, @"A symbol takes the color of the text");
+}
+
+- (void)testTheFullProductNameFollowsFromTheNetwork {
+    [self findBoth];
+    self.browser.resolvedNames = @{@"study": @"SYMFONISK Bookshelf"};
+    XCTAssertEqualObjects(self.sound.outputs[1].product, @"SYMFONISK Bookshelf");
+    XCTAssertEqualObjects(self.sound.outputs[2].product, @"Sonos One");
+}
+
 - (void)testTheMacAndSpeakersSoundTogether {
     [self findBoth];
     [self.sound toggleOutput:@"kitchen"];

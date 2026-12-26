@@ -4,6 +4,7 @@
 //
 
 #import "LWPodcastTile.h"
+#import "LWAppLanguage.h"
 #import "LWMarkedLabel.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
@@ -13,16 +14,19 @@
 #import "NSColor+Shelf.h"
 #import "NSTextField+Shelf.h"
 
-const CGFloat LWPodcastTileWidth = 92, LWPodcastTileHeight = 118;
-const NSSize LWPodcastTileLeastSize = {176, 272};
+const CGFloat LWPodcastTileWidth = 92, LWPodcastTileHeight = 136;
+const NSSize LWPodcastTileLeastSize = {176, 290};
 const CGFloat LWPodcastTileReach = 8;
 
 static const CGFloat kCoverRadius = 13;
-static const CGFloat kNameTop = 95;
+static const CGFloat kNameTop = 95, kFollowersTop = 113, kFollowersSign = 11, kFollowersGap = 5;
+/// The buttons on the smaller cover: their edges and how far down they begin, below the mark in the corner.
+static const CGFloat kPlayEdge = 36, kPlayTop = 19, kSubscribeEdge = 26, kSubscribeTop = 61;
 /// How far the mark reaches over the corner, how high it is and how much of the sheet surrounds it.
 static const CGFloat kBadgeReach = 4, kBadgeHeight = 19, kBadgePadding = 7, kBadgeEdge = 2;
-/// The larger tile: the radius of its cover, the room above it, and how far below it the name, the state and the button begin.
-static const CGFloat kLargeRadius = 16, kLargeTop = 10, kLargeName = 9, kLargeState = 28, kLargeButton = 53;
+/// The larger tile: the radius of its cover, the room above it, and how far below it the name, the state, the followers and the button begin.
+static const CGFloat kLargeRadius = 16, kLargeTop = 10, kLargeName = 9, kLargeState = 28, kLargeFollowers = 46, kLargeButton = 71;
+static const CGFloat kLargePlayEdge = 52;
 static const float kFaded = 0.1F;
 static const NSTimeInterval kFilterTime = 0.3;
 
@@ -60,7 +64,10 @@ static const NSTimeInterval kFilterTime = 0.3;
 @implementation LWPodcastTile {
     LWMarkedLabel *_name;
     /// Only the larger tile has it, and it has no mark.
-    LWMarkedLabel *_state;
+    LWMarkedLabel *_state, *_followers;
+    /// The smaller tile has no room for the word, so a sign stands in for it.
+    NSTextField *_number;
+    NSImageView *_people;
     LWLiveBadge *_badge;
 }
 
@@ -71,7 +78,26 @@ static const NSTimeInterval kFilterTime = 0.3;
     _name = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfTextColor];
     [_name placeAtLeft:0 top:kNameTop width:LWPodcastTileWidth];
     [self addSubview:_name positioned:NSWindowBelow relativeTo:self.hotspot];
+    [self addNumberOfFollowers];
+    [self addPlayButtonWithEdge:kPlayEdge];
+    self.play.frame = NSMakeRect((LWPodcastTileWidth - kPlayEdge) / 2, kPlayTop, kPlayEdge, kPlayEdge);
+    [self addSubscribeButtonOnCoverWithEdge:kSubscribeEdge];
+    self.subscribe.frame = NSMakeRect((LWPodcastTileWidth - kSubscribeEdge) / 2, kSubscribeTop, kSubscribeEdge, kSubscribeEdge);
     return self;
+}
+
+- (void)addNumberOfFollowers {
+    let size = [NSImageSymbolConfiguration configurationWithPointSize:kFollowersSign weight:NSFontWeightRegular];
+    _people = [NSImageView imageViewWithImage:[[NSImage imageWithSystemSymbolName:@"person.2.fill" accessibilityDescription:nil] imageWithSymbolConfiguration:size]];
+    _people.contentTintColor = NSColor.shelfSecondaryTextColor;
+    _number = [NSTextField shelfLabelWithSize:12 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    let width = ceil(_people.image.size.width), left = width + kFollowersGap;
+    [_number placeAtLeft:left top:kFollowersTop width:LWPodcastTileWidth - left];
+    _people.frame = NSMakeRect(0, NSMidY(_number.frame) - kFollowersSign, width, 2 * kFollowersSign);
+    for (NSView *view in @[_people, _number]) {
+        view.accessibilityElement = NO;
+        [self addSubview:view positioned:NSWindowBelow relativeTo:self.hotspot];
+    }
 }
 
 - (instancetype)initWithButtonAndSource:(id<LWShelfSource>)source {
@@ -81,8 +107,10 @@ static const NSTimeInterval kFilterTime = 0.3;
     self.hotspot.layer.cornerRadius = kLargeRadius + LWPodcastTileReach;
     _name = [LWMarkedLabel shelfLabelWithSize:15 weight:LWShelfStrongWeight color:NSColor.shelfTextColor];
     _state = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
-    for (LWMarkedLabel *line in @[_name, _state]) [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
+    _followers = [LWMarkedLabel shelfLabelWithSize:13 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
+    for (LWMarkedLabel *line in @[_name, _state, _followers]) [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
     [self addSubscribeButton];
+    [self addPlayButtonWithEdge:kLargePlayEdge];
     [self place];
     return self;
 }
@@ -98,23 +126,32 @@ static const NSTimeInterval kFilterTime = 0.3;
     self.cover.frame = NSMakeRect(LWPodcastTileReach, kLargeTop, edge, edge);
     [_name placeAtLeft:LWPodcastTileReach top:below + kLargeName width:edge];
     [_state placeAtLeft:LWPodcastTileReach top:below + kLargeState width:edge];
+    [_followers placeAtLeft:LWPodcastTileReach top:below + kLargeFollowers width:edge];
+    let cover = self.cover.frame;
+    self.play.frame = NSMakeRect(NSMidX(cover) - kLargePlayEdge / 2, NSMidY(cover) - kLargePlayEdge / 2, kLargePlayEdge, kLargePlayEdge);
     let button = self.subscribe.intrinsicContentSize;
     self.subscribe.frame = NSMakeRect(LWPodcastTileReach, below + kLargeButton, MIN(button.width, edge), button.height);
 }
 
 - (void)refresh {
     [super refresh];
+    if (self.isFaded) self.play.hidden = YES;
     if (![_name.stringValue isEqualToString:self.podcast.name]) _name.stringValue = self.podcast.name;
     _name.markedRange = [LWShelfSearch rangeOfText:self.searchedText ?: @"" inName:self.podcast.name];
     if (_state) {
         let now = NSDate.date;
         _state.stringValue = [LWShelfWords stateOfPodcast:self.podcast now:now] ?: @"";
+        _followers.stringValue = [LWShelfWords followersOfPodcast:self.podcast] ?: @"";
         self.hotspot.accessibilityHelp = [LWShelfWords factsOfPodcast:self.podcast now:now];
         self.subscribe.chosen = self.podcast.isSubscribed;
         [self place];
         return;
     }
 
+    let followers = self.podcast.followers;
+    _number.stringValue = followers > 0 ? [LWAppLanguage textOfNumber:@(followers) style:NSNumberFormatterDecimalStyle] : @"";
+    _number.hidden = _people.hidden = followers <= 0;
+    self.hotspot.accessibilityHelp = [LWShelfWords factsOfPodcast:self.podcast now:NSDate.date];
     let isLive = LWShelfBroadcastIsAudible(self.podcast.broadcast);
     if (isLive && !_badge) {
         _badge = [LWLiveBadge new];
@@ -130,7 +167,8 @@ static const NSTimeInterval kFilterTime = 0.3;
     if (faded == _faded) return;
 
     _faded = faded;
-    self.hotspot.hidden = faded;
+    self.hotspot.hidden = self.subscribe.hidden = faded;
+    self.play.hidden = faded || !LWShelfBroadcastIsAudible(self.podcast.broadcast);
     LWShelfFade(self.layer, faded ? kFaded : 1, self.window && !self.isHidden ? kFilterTime : 0, 0);
 }
 

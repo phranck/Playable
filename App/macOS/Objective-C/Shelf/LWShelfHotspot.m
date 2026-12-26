@@ -66,6 +66,7 @@ static const CGFloat kFocusFrame = 3;
     let window = [self.window isKindOfClass:LWShelfWindow.class] ? (LWShelfWindow *)self.window : nil;
     self.layer.borderColor = NSColor.shelfFocusColor.CGColor;
     self.layer.borderWidth = window.isKeyboardInUse ? kFocusFrame : 0;
+    if (self.frameDidChange) self.frameDidChange(window.isKeyboardInUse);
 }
 
 - (BOOL)becomeFirstResponder {
@@ -77,6 +78,7 @@ static const CGFloat kFocusFrame = 3;
 
 - (BOOL)resignFirstResponder {
     self.layer.borderWidth = 0;
+    if (self.frameDidChange) self.frameDidChange(NO);
     return [super resignFirstResponder];
 }
 

@@ -5,6 +5,7 @@
 
 #import "LWLevelControl.h"
 #import "LWAppLanguage.h"
+#import "LWShelfDevice.h"
 #import "LWShelfLettering.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -43,6 +44,14 @@ static const double kStep = 0.05;
     self.layer.cornerRadius = kRadius;
 }
 
+- (void)setProduct:(NSString *)product {
+    if (product == _product || [product isEqualToString:_product]) return;
+    _product = [product copy];
+    self.accessibilityLabel = product ? [NSString stringWithFormat:@"%@, %@", _name, product] : _name;
+    self.needsDisplay = YES;
+}
+
+- (void)setImage:(NSImage *)image { _image = image; self.needsDisplay = YES; }
 - (void)setFillColor:(NSColor *)color { _fillColor = color; [self redraw]; }
 - (void)setLetteringColor:(NSColor *)color { _letteringColor = color; [self redraw]; }
 
@@ -117,10 +126,9 @@ static const double kStep = 0.05;
     let middle = NSMidY(bounds);
     let number = [[LWShelfLettering alloc] initWithText:@(self.percent).stringValue
                                                    font:[NSFont monospacedDigitSystemFontOfSize:15 weight:NSFontWeightRegular] limit:CGFLOAT_MAX];
-    let room = NSWidth(bounds) - 2 * kPadding - number.width - kGap;
-    let name = [[LWShelfLettering alloc] initWithText:_name font:[NSFont systemFontOfSize:16 weight:LWShelfStrongWeight] limit:MAX(0, room)];
+    let room = NSMakeRect(kPadding, 0, NSWidth(bounds) - 2 * kPadding - number.width - kGap, NSHeight(bounds));
     void (^write)(NSColor *) = ^(NSColor *color) {
-        [name drawAtLeft:kPadding middle:middle color:color];
+        LWShelfDrawDevice(self->_name, self.product, self.image, room, color);
         [number drawAtLeft:NSWidth(bounds) - kPadding - number.width middle:middle color:color];
     };
 

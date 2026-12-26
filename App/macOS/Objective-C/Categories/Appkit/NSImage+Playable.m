@@ -3,6 +3,8 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <sys/sysctl.h>
 #import "NSImage+Playable.h"
 #import "NSImage+Tools.h"
 
@@ -69,6 +71,24 @@
                       representation.pixelsHigh - bottom - 1,
                       right - left + 1,
                       bottom - top + 1);
+}
+
++ (NSString *)currentDeviceModel {
+    size_t length = 0;
+    if (sysctlbyname("hw.model", NULL, &length, NULL, 0) != 0 || length == 0) return nil;
+
+    char model[length];
+    if (sysctlbyname("hw.model", model, &length, NULL, 0) != 0) return nil;
+    return @(model);
+}
+
++ (NSImage *)currentDeviceImage {
+    let model = self.currentDeviceModel;
+    if (!model) return nil;
+
+    // Undeclared model tags otherwise produce a generic document icon.
+    let type = [UTType typeWithTag:model tagClass:@"com.apple.device-model-code" conformingToType:nil];
+    return type.isDeclared ? [NSWorkspace.sharedWorkspace iconForContentType:type] : nil;
 }
 
 @end

@@ -7,6 +7,7 @@
 #import "LWMarkedLabel.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
+#import "LWShelfPlayerWords.h"
 #import "LWShelfSearch.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
@@ -17,6 +18,7 @@ const CGFloat LWPodcastRowHeight = 90, LWPodcastRowHeightCompact = 62;
 const CGFloat LWPodcastRowReach = 12;
 
 static const CGFloat kEdge = 68, kEdgeCompact = 46;
+static const CGFloat kPlayEdge = 40, kPlayEdgeCompact = 30;
 static const CGFloat kGap = 16;
 static const CGFloat kGroundRadius = 16;
 static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
@@ -46,6 +48,8 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     for (LWMarkedLabel *line in @[_name, _text, _facts]) [self addSubview:line positioned:NSWindowBelow relativeTo:self.hotspot];
 
     [self addSubscribeButton];
+    [self addPlayButtonWithEdge:isCompact ? kPlayEdgeCompact : kPlayEdge];
+    [self place];
     return self;
 }
 
@@ -60,6 +64,9 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
 
     let height = NSHeight(self.bounds), edge = NSHeight(self.cover.frame);
     [self.cover setFrameOrigin:NSMakePoint(LWPodcastRowReach, (height - edge) / 2)];
+    let cover = self.cover.frame;
+    let play = NSHeight(self.play.frame);
+    self.play.frame = NSMakeRect(NSMidX(cover) - play / 2, NSMidY(cover) - play / 2, play, play);
     let button = self.subscribe.intrinsicContentSize;
     let right = NSWidth(self.bounds) - LWPodcastRowReach - button.width;
     self.subscribe.frame = NSMakeRect(right, (height - button.height) / 2, button.width, button.height);
@@ -82,7 +89,7 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     let words = [podcast.text substringToIndex:[podcast.text rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, MIN(podcast.text.length, 200U))].length];
     let text = [[words componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@" "];
     let facts = [LWShelfWords factsOfPodcast:podcast now:NSDate.date];
-    _text.stringValue = _isCompact ? podcast.creator : text;
+    _text.stringValue = _isCompact ? [self creatorAndListeners] : text;
     _facts.stringValue = _isCompact ? @"" : facts;
     if (!_isCompact && !text.length) {
         _text.stringValue = facts;
@@ -99,6 +106,13 @@ static const CGFloat kGroundRest = 0.05, kGroundPressed = 0.09;
     }
     else self.subscribe.chosen = podcast.isSubscribed;
     [self place];
+}
+
+/// The little that fits into a compact row. Whoever is on air also tells how many listen.
+- (NSString *)creatorAndListeners {
+    let listeners = [LWShelfPlayerWords textOfListeners:self.podcast.listeners];
+    if (!listeners.length) return self.podcast.creator;
+    return self.podcast.creator.length ? [@[self.podcast.creator, listeners] componentsJoinedByString:@", "] : listeners;
 }
 
 - (void)pointerIsOver:(BOOL)isOver down:(BOOL)isDown {

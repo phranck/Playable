@@ -30,9 +30,9 @@
 /** Height in points over which scrolling text runs out at both ends. */
 #define BOOK_FADE 14.0F
 /** Height of a button in points; its ends are half circles. */
-#define BOOK_BUTTON_HEIGHT 42.0F
+#define BOOK_BUTTON_HEIGHT 38.0F
 /** Size of the lettering on buttons, set in BOOK_BUTTON_FONT. */
-#define BOOK_BUTTON_TEXT 14.0F
+#define BOOK_BUTTON_TEXT 13.0F
 /** Edge length of the drawn close cross, whose lines end in half circles. */
 #define BOOK_CROSS 10.0F
 /** Thickness of its lines. */
@@ -90,6 +90,7 @@ typedef struct {
     const char *id;       /**< Permanent identifier; the look of the book follows from it. */
     const char *title;    /**< Title of the podcast. */
     const char *text;     /**< Description printed on the front. */
+    const char *creator;  /**< Who makes the podcast, on a line of its own above the description, or NULL. */
     uint32_t color;       /**< Color of the book as 0xRRGGBB. */
     uint32_t ink;         /**< Color of the lettering as 0xRRGGBB. */
     int binding;          /**< Assigned number of the binding, or 0 when the identifier decides. */
@@ -235,7 +236,8 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
 
 /**
  * Places buttons in a row, and in further rows below it where the room is too narrow. Both labels of a button count, so
- * that its size stays the same when it is pressed.
+ * that its size stays the same when it is pressed. One with empty labels is round and has room for a sign. Round buttons
+ * that follow each other stay together: where they do not all fit behind the others, all of them go into the next row.
  * @param layout  from book_paint_front()
  * @param labels  two labels per button, before and after pressing
  * @param count   number of buttons

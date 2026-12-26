@@ -65,7 +65,7 @@ static const CGFloat kLit = 0.06, kPressed = 0.13;
     if (isOther) [self showColors:[LWCoverPalette.sharedPalette colorsForPodcast:self.podcast.identifier name:self.podcast.name cover:NULL]];
     [super refresh];
     _name.stringValue = self.podcast.name;
-    _note.stringValue = [LWShelfWords noteOfPodcast:self.podcast now:NSDate.date] ?: NSLocalizedString(@"Live", @"State of a podcast");
+    _note.stringValue = [LWShelfWords broadcastOfPodcast:self.podcast now:NSDate.date] ?: @"";
     [self showState];
 }
 
