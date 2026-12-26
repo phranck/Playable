@@ -1,0 +1,279 @@
+//
+//  LWShelfCarryTests.m
+//  A book that is held lifts and is carried to another place, and only then.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <XCTest/XCTest.h>
+#import "LWCarriedBook.h"
+#import "LWShelfMotion.h"
+#import "LWShelfStage.h"
+#import "Macros.h"
+
+@interface LWShelfCarryTests : XCTestCase
+@property (nonatomic, strong) LWShelfStage *stage;
+@property (nonatomic, strong) NSUserDefaults *defaults;
+@end
+
+@implementation LWShelfCarryTests
+
+- (void)setUp { [self standWithSubscriptions:14 width:1480]; }
+
+- (void)standWithSubscriptions:(NSUInteger)count width:(CGFloat)width {
+    [self.stage close];
+    let example = [LWShelfExample exampleWithSubscriptions:count];
+    for (LWShelfPodcast *podcast in example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(width, 900) example:example dark:NO];
+    self.stage.shelf.prefersNoMotion = NO;
+    self.defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
+    [self.defaults removePersistentDomainForName:self.className];
+    self.stage.shelf.sorting = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
+    [self.stage wait:0.8];
+}
+
+- (void)tearDown {
+    [self.stage close];
+    self.stage = nil;
+    [self.defaults removePersistentDomainForName:self.className];
+}
+
+// MARK: - What a hand does
+
+- (NSArray<NSString *> *)order { return [self.stage.shelf.state.books valueForKey:@"identifier"]; }
+
+- (LWBookSpineView *)bookAt:(NSUInteger)index { return [self.stage spineOf:self.order[index]]; }
+
+- (NSPoint)middleOf:(NSView *)view { return [view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil]; }
+
+- (LWCarriedBook *)carried { return [self.stage.shelf valueForKey:@"carried"]; }
+
+/// Presses a book and waits until it lifts.
+- (NSPoint)lift:(LWBookSpineView *)spine {
+    let point = [self middleOf:spine];
+    [self.stage send:NSEventTypeLeftMouseDown at:point];
+    [self.stage wait:0.45];
+    return point;
+}
+
+/// Carries whatever is held over a way, in steps like those of a hand.
+- (NSPoint)carryFrom:(NSPoint)point by:(CGFloat)way {
+    for (NSUInteger step = 1; step <= 10; step++) {
+        [self.stage send:NSEventTypeLeftMouseDragged at:NSMakePoint(point.x + way * step / 10, point.y)];
+        [self.stage wait:0.01];
+    }
+    return NSMakePoint(point.x + way, point.y);
+}
+
+- (void)letGoAt:(NSPoint)point {
+    [self.stage send:NSEventTypeLeftMouseUp at:point];
+    XCTAssertTrue([self.stage waitFor:^{ return (BOOL)(self.carried == nil && !self.stage.shelf.isGliding); }]);
+}
+
+- (void)press:(NSString *)key modifiers:(NSEventModifierFlags)modifiers { [self.stage press:key modifiers:modifiers]; }
+
+/// The order without one book, and with it at another place.
+- (NSArray<NSString *> *)orderWith:(NSString *)book at:(NSUInteger)index {
+    let order = [self.order mutableCopy];
+    [order removeObject:book];
+    [order insertObject:book atIndex:index];
+    return order;
+}
+
+// MARK: - Holding
+
+- (void)testABookLiftsAfterItWasHeld {
+    let spine = [self bookAt:3];
+    let place = spine.place;
+    let point = [self middleOf:spine];
+    [self.stage send:NSEventTypeLeftMouseDown at:point];
+    [self.stage wait:0.1];
+    XCTAssertNil(self.carried);
+    [self.stage wait:0.4];
+
+    XCTAssertEqual(self.carried.spine, spine);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(self.carried.layer.frame), CGRectGetMinY(place) - 7, 0.01);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(self.carried.layer.frame), CGRectGetMinX(place), 0.01);
+    [self letGoAt:point];
+
+    XCTAssertTrue(CGRectEqualToRect(spine.place, place));
+    XCTAssertNil(self.stage.shelf.state.openBook);
+    XCTAssertEqual(self.stage.drags.count, 0U);
+    XCTAssertEqual(self.stage.shelf.sorting.kind, LWShelfOrderKindAlphabet);
+}
+
+- (void)testDraggingAtOnceMovesTheWindowAndNoBook {
+    let order = self.order;
+    let point = [self middleOf:[self bookAt:3]];
+    [self.stage dragFrom:point];
+    [self.stage wait:0.5];
+    XCTAssertEqual(self.stage.drags.count, 1U);
+    XCTAssertNil(self.carried);
+    XCTAssertEqualObjects(self.order, order);
+}
+
+- (void)testAClickStillOpensTheBook {
+    let spine = [self bookAt:3];
+    [self.stage clickAt:[self middleOf:spine]];
+    [self.stage wait:0.6];
+    XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, spine.podcast.identifier);
+    XCTAssertNil(self.carried);
+}
+
+- (void)testABookThatIsOutIsNotLifted {
+    let spine = [self bookAt:3];
+    let point = [self middleOf:spine];
+    [self.stage.shelf toggleBook:spine.podcast.identifier];
+    [self.stage wait:1.5];
+    [self.stage send:NSEventTypeLeftMouseDown at:point];
+    [self.stage wait:0.5];
+    XCTAssertNil(self.carried);
+    [self.stage send:NSEventTypeLeftMouseUp at:point];
+}
+
+// MARK: - Carrying
+
+- (void)testNeighborsMakeRoomWhilstABookIsCarried {
+    let spine = [self bookAt:3];
+    let book = spine.podcast.identifier;
+    let wanted = [self orderWith:book at:5];
+    let way = CGRectGetMidX([self bookAt:5].place) - CGRectGetMidX(spine.place);
+    let point = [self carryFrom:[self lift:spine] by:way];
+
+    XCTAssertEqualObjects(self.order, wanted);
+    XCTAssertEqual(self.stage.drags.count, 0U);
+    // Nobody but the listener keeps an order.
+    XCTAssertEqualObjects([[LWShelfSorting alloc] initWithDefaults:self.defaults].ownOrder[@"left"], @[]);
+    [self letGoAt:point];
+
+    XCTAssertEqualObjects(self.order, wanted);
+    XCTAssertEqual(self.stage.shelf.sorting.kind, LWShelfOrderKindOwn);
+    let kept = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
+    XCTAssertEqualObjects([kept.ownOrder[@"left"] arrayByAddingObjectsFromArray:kept.ownOrder[@"right"]], wanted);
+    XCTAssertNil(self.stage.shelf.state.openBook);
+}
+
+- (void)testABookGoesToTheOtherGroup {
+    let spine = [self bookAt:3];
+    let book = spine.podcast.identifier;
+    let last = [self bookAt:self.order.count - 1];
+    [self letGoAt:[self carryFrom:[self lift:spine] by:CGRectGetMidX(last.place) - CGRectGetMidX(spine.place)]];
+    XCTAssertEqualObjects(self.order.lastObject, book);
+    XCTAssertEqualObjects([self.stage.shelf.sorting sidesOfBooks:self.order][book], @(LWShelfSideRight));
+}
+
+- (void)testTheLastBookOfAGroupLeansAfterwards {
+    let spine = [self bookAt:0];
+    var last = 0U;
+    while ([self bookAt:last].frameCenterRotation == 0) last++;
+    let leaning = [self bookAt:last];
+    let way = CGRectGetMidX(leaning.place) + 5 - CGRectGetMidX(spine.place);
+    let point = [self carryFrom:[self lift:spine] by:way];
+    [self.stage wait:1];
+    XCTAssertEqualObjects(self.order[last], spine.podcast.identifier);
+    XCTAssertEqual(spine.frameCenterRotation, 0);
+    XCTAssertEqual(leaning.frameCenterRotation, 0);
+    [self letGoAt:point];
+    XCTAssertNotEqual(spine.frameCenterRotation, 0);
+}
+
+- (void)testABookLetGoOutsideOfTheRowReturns {
+    let order = self.order;
+    let spine = [self bookAt:3];
+    let place = spine.place;
+    let point = [self lift:spine];
+    let far = [self carryFrom:point by:-point.x + 20];
+    XCTAssertEqualObjects(self.order, order);
+    [self letGoAt:far];
+    XCTAssertEqualObjects(self.order, order);
+    XCTAssertTrue(CGRectEqualToRect(spine.place, place));
+    XCTAssertEqual(self.stage.shelf.sorting.kind, LWShelfOrderKindAlphabet);
+}
+
+- (void)testEscapePutsTheBookBack {
+    let order = self.order;
+    let spine = [self bookAt:3];
+    let point = [self carryFrom:[self lift:spine] by:300];
+    XCTAssertNotEqualObjects(self.order, order);
+    [self press:@"\x1b" modifiers:0];
+    XCTAssertEqualObjects(self.order, order);
+    [self letGoAt:point];
+    XCTAssertEqualObjects(self.order, order);
+    XCTAssertNil(self.stage.shelf.state.openBook);
+}
+
+- (void)testAPressThatIsLostPutsTheBookBack {
+    let order = self.order;
+    [self carryFrom:[self lift:[self bookAt:3]] by:300];
+    let free = self.stage.freePoint;
+    [self.stage send:NSEventTypeLeftMouseDown at:free];
+    XCTAssertEqualObjects(self.order, order);
+    [self letGoAt:free];
+}
+
+- (void)testNewsLeaveTheBookInTheHand {
+    let spine = [self bookAt:3];
+    let point = [self carryFrom:[self lift:spine] by:300];
+    let order = self.order;
+    [self.stage.example announceChange];
+    [self.stage wait:0.8];
+    XCTAssertEqualObjects(self.order, order);
+    XCTAssertEqual(self.carried.spine, spine);
+
+    let others = [NSMutableArray<LWShelfPodcast *> new];
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) if (![podcast.identifier isEqualToString:spine.podcast.identifier]) [others addObject:podcast];
+    self.stage.example.podcasts = others;
+    [self.stage.example announceChange];
+    XCTAssertNil(self.carried);
+    [self letGoAt:point];
+    XCTAssertEqual(self.order.count, others.count);
+}
+
+- (void)testAFullRowScrollsAtItsEdge {
+    [self standWithSubscriptions:20 width:1080];
+    let row = self.stage.row;
+    XCTAssertGreaterThan(row.overflow, 0);
+    let spine = [self bookAt:1];
+    let book = spine.podcast.identifier;
+    let way = CGRectGetMaxX(row.room) - 10 - CGRectGetMidX(spine.place);
+    let point = [self carryFrom:[self lift:spine] by:way];
+    XCTAssertTrue([self.stage waitFor:^{ return (BOOL)(row.scroll == row.overflow); }]);
+    [self letGoAt:point];
+    XCTAssertGreaterThanOrEqual([self.order indexOfObject:book], self.order.count - 2);
+}
+
+// MARK: - Motion
+
+- (void)testNothingJumpsWhilstABookIsCarried {
+    let spine = [self bookAt:3];
+    var point = [self lift:spine];
+    let last = [NSMutableDictionary<NSString *, NSNumber *> new];
+    for (NSUInteger step = 0; step < 60; step++) {
+        point.x += 8;
+        [self.stage send:NSEventTypeLeftMouseDragged at:point];
+        [self.stage wait:0.008];
+        for (LWBookSpineView *other in self.stage.bookSpines) {
+            if (other == spine) continue;
+            let layer = other.layer.presentationLayer;
+            let place = layer.position.x;
+            let before = last[other.podcast.identifier];
+            if (before) XCTAssertLessThan(fabs(place - before.doubleValue), 30, @"%@", other.podcast.name);
+            last[other.podcast.identifier] = @(place);
+        }
+    }
+    [self letGoAt:point];
+}
+
+- (void)testWithReducedMotionEverythingStandsAtOnce {
+    self.stage.shelf.prefersNoMotion = YES;
+    let spine = [self bookAt:3];
+    let way = CGRectGetMidX([self bookAt:5].place) - CGRectGetMidX(spine.place);
+    let point = [self carryFrom:[self lift:spine] by:way];
+    for (LWBookSpineView *other in self.stage.bookSpines) XCTAssertFalse(LWShelfMoves(other.layer));
+    XCTAssertFalse(LWShelfMoves(self.carried.layer));
+    [self.stage send:NSEventTypeLeftMouseUp at:point];
+    XCTAssertNil(self.carried);
+    XCTAssertFalse(LWShelfMoves(spine.layer));
+}
+
+@end

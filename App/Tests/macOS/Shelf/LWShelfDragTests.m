@@ -27,7 +27,7 @@
 
 @implementation LWPressedView
 - (void)mouseDown:(NSEvent *)event { self.presses++; }
-- (void)pressBecameWindowDrag { self.releases++; }
+- (void)pressWasTaken { self.releases++; }
 @end
 
 @interface LWShelfDragTests : XCTestCase

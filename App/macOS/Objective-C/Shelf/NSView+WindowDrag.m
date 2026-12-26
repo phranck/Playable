@@ -7,7 +7,7 @@
 
 @implementation NSView (WindowDrag)
 - (BOOL)keepsDragOfPress:(NSEvent *)press { return NO; }
-- (void)pressBecameWindowDrag {}
+- (void)pressWasTaken {}
 @end
 
 @implementation NSScroller (WindowDrag)

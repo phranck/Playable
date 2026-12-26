@@ -67,6 +67,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// Told of every press of a button of the mouse, before anything gets it.
 @property (nonatomic, copy, nullable) dispatch_block_t mouseWasPressed;
 
+/**
+ Hands the press that is held to somebody who carries a book with it. The window stays where it is then, and whatever was pressed
+ hears that the press was taken.
+
+ @param taker Gets every movement and the end of the press. `nil` in place of an event tells that the end got lost. Without a taker
+              nobody hears of the rest.
+ */
+- (void)givePressTo:(nullable void (^)(NSEvent *_Nullable event))taker;
+
 /// Told of everything the listener does: every key, every press of the mouse, and what VoiceOver or the menu bar carries out.
 @property (nonatomic, copy, nullable) dispatch_block_t listenerDidAct;
 

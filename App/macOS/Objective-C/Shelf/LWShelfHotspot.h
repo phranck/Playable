@@ -21,6 +21,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called for a click and for the press action of VoiceOver.
 @property (nonatomic, copy, nullable) dispatch_block_t action;
 
+/// Called when the button is held on the area and the pointer stays, with the press. Whoever has a use for it takes the press from the window.
+@property (nonatomic, copy, nullable) void (^hold)(NSEvent *press);
+
 /// Called for the return key where it does something else than a click. `nil` lets it press like space.
 @property (nonatomic, copy, nullable) dispatch_block_t returnAction;
 

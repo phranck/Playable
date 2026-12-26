@@ -1260,7 +1260,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
 }
 
 /// The shelf moves its window with this press, so it opens nothing any more, wherever it ends.
-- (void)pressBecameWindowDrag { _moved = YES; }
+- (void)pressWasTaken { _moved = YES; }
 
 - (void)mouseDown:(NSEvent *)event {
     CGPoint place = [self placeOf:event];

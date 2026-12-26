@@ -162,7 +162,7 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 
 /**
  What Escape closes next: the player where it is open, else the open spine, else `nil`.
- Before an open spine has its place, it is the shelf itself.
+ Before an open spine has its place, and whilst a book is carried, it is the shelf itself.
 
  Keys and badges both ask here, so a badge never stands at anything else.
  */

@@ -23,11 +23,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)keepsDragOfPress:(NSEvent *)press;
 
 /**
- Tells the view that a press became a drag of the window. It goes back to its resting look and does nothing when the button comes up.
+ Tells the view that a press became a drag of the window or lifted a book. It goes back to its resting look and does nothing when the button comes up.
 
  The view below the pointer hears it and everything it lies in. Does nothing by default.
  */
-- (void)pressBecameWindowDrag;
+- (void)pressWasTaken;
 
 @end
 

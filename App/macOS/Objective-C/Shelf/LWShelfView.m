@@ -8,6 +8,7 @@
 #import "LWBookEpisodes.h"
 #import "LWBookSpineView.h"
 #import "LWBookView.h"
+#import "LWCarriedBook.h"
 #import "LWCoverColors.h"
 #import "LWCoverPalette.h"
 #import "LWShelfDigits.h"
@@ -16,6 +17,7 @@
 #import "LWShelfMotion.h"
 #import "LWShelfNotice.h"
 #import "LWShelfPictures.h"
+#import "LWShelfPlaces.h"
 #import "LWShelfRow.h"
 #import "LWShelfRowView.h"
 #import "LWShelfWindow.h"
@@ -29,6 +31,10 @@
 static const NSTimeInterval kAppearanceTime = 0.5;
 /// The shadows an open sheet throws to both sides: how wide and how dark.
 static const CGFloat kSheetShadowWidth = 24, kSheetShadowStrength = 0.28;
+
+/// How close to the end of a scrolled row a hand has to come until the row moves on, in points,
+/// and how fast it moves there and right at the end, in points per second.
+static const CGFloat kReach = 70, kSlowScroll = 150, kFastScroll = 900;
 
 /// How much of the color of a book is in the sheet with its episodes, and the paper it is added to.
 static const double kPaperShare = 0.13;
@@ -46,6 +52,7 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
     /// Each book that is pulled out lies above the one before.
     LWShelfLevelOut,
     LWShelfLevelPlayer = 100000,
+    LWShelfLevelCarried,
     LWShelfLevelNotice,
     LWShelfLevelBadges
 };
@@ -83,6 +90,10 @@ typedef NS_ENUM(NSInteger, LWShelfLevel) {
 @property (nonatomic, strong, nullable) id levels;
 @property (nonatomic, strong, nullable) NSTimer *minute;
 @property (nonatomic, weak, nullable) LWShelfNotice *notice;
+/// The book in the hand of somebody who arranges the shelf.
+@property (nonatomic, strong, nullable) LWCarriedBook *carried;
+/// Books that were let go and glide to their places.
+@property (nonatomic, strong) NSMutableArray<LWCarriedBook *> *landing;
 /// Who was live when the server was asked last, by ID, or `nil` before its first answer.
 @property (nonatomic, copy, nullable) NSSet<NSString *> *onAir;
 @end
@@ -126,6 +137,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     CGFloat _paintedHeight, _paintedScale;
     /// Whether the left button went down on the shelf itself and did not move the window since.
     BOOL _isPressed;
+    /// Where the hand is, in points of the shelf, and how far to the right of the middle it holds the book.
+    CGPoint _hand;
+    CGFloat _grip;
+    /// Both groups as they stood when the book was lifted, and whether they are arranged in another way by now.
+    NSArray<NSArray<NSString *> *> *_groupsBefore;
+    BOOL _isRearranged;
+    /// Runs as long as the hand is at the end of a scrolled row.
+    CADisplayLink *_scroller;
 }
 
 - (instancetype)initWithSource:(id<LWShelfSource>)source {
@@ -149,6 +168,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     _outside = NSMutableDictionary.new;
     _episodes = NSMutableDictionary.new;
     _order = @[];
+    _landing = NSMutableArray.new;
     _prefersNoMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
 
     @weakify(self);
@@ -205,6 +225,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)sortBooks {
+    [self returnCarriedBook];
     [self.state sortBooks];
     [self arrangeAnimated:YES];
 }
@@ -290,6 +311,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)showWhatIsOpen {
+    [self returnCarriedBook];
     if (self.didOpen && (self.state.openPage != LWShelfPageNone || self.state.openBook)) self.didOpen();
     [self arrangeAnimated:YES];
 }
@@ -344,6 +366,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (NSView *)topmostLevel {
+    if (self.carried) return self;
     if (self.playerLevels.isOpen) return self.player;
     let open = self.openSpineIndex;
     if (open != NSNotFound) return self.spines[open];
@@ -353,6 +376,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 - (BOOL)goBack {
     LWShelfNoteAction(self);
+    if ([self returnCarriedBook]) return YES;
     let level = self.topmostLevel;
     return level && level == self.player ? [self.playerLevels closeOneLevel] : [self closeOneLevel];
 }
@@ -479,7 +503,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 }
 
 - (void)mouseDown:(NSEvent *)event { _isPressed = YES; }
-- (void)pressBecameWindowDrag { _isPressed = NO; }
+- (void)pressWasTaken { _isPressed = NO; }
 
 /// Between the books the pointer is over the wall, and there the row scrolls as well.
 - (void)scrollWheel:(NSEvent *)event {
@@ -582,6 +606,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         for (LWSpineView *spine in self.pages) spine.keepsSheet = spine.page == self.state.pageBehind;
         [self arrangeRailsAnimated:glides];
         [self arrangeOutsideAnimated:glides];
+        for (LWCarriedBook *book in self.landing) [book followSpineAnimated:glides];
     });
     [self stirBooks];
     [self scheduleMinute];
@@ -625,10 +650,16 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         }
     }
     [self followBooksAnimated:NO];
+    if (!self.carried) _row.remembersSides = NO;
+    if (!self.landing.count) return;
+    for (LWCarriedBook *book in self.landing) [book giveBack];
+    [self.landing removeAllObjects];
+    [self glideBooks];
 }
 
 /// Takes the books that are outside along with the row.
 - (void)followBooksAnimated:(BOOL)isAnimated {
+    for (LWCarriedBook *book in self.landing) [book followSpineAnimated:isAnimated];
     for (NSString *identifier in self.outside) [self.outside[identifier] followToPlace:[self placeOfFront:identifier] animated:isAnimated];
 }
 
@@ -762,6 +793,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
         @weakify(self, spine);
         spine.spine.action = ^{ @strongify(self); [self toggleBook:identifier]; };
+        spine.spine.hold = ^(NSEvent *press) { @strongify(self); [self liftBook:identifier press:press]; };
         spine.listen.action = ^{
             @strongify(self, spine);
             let isSuggestion = spine.isSuggestion;
@@ -834,12 +866,14 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self scheduleMinute];
 }
 
-/// Hands the books to the row. One that is outside, on its way or on air stands upright.
+/// Hands the books to the row. One that is outside, on its way, in a hand or on air stands upright.
 - (void)arrangeBooksAnimated:(BOOL)isAnimated {
+    [self letGoOfLostBooks];
     let spines = [NSMutableArray<LWBookSpineView *> new];
     let upright = [NSMutableSet<NSString *> setWithArray:self.outside.allKeys];
     let open = self.state.openBook.identifier;
     if (open) [upright addObject:open];
+    for (LWCarriedBook *book in self.booksInAir) [upright addObject:book.spine.podcast.identifier];
     for (LWShelfPodcast *podcast in self.state.books) {
         [spines addObject:self.books[podcast.identifier]];
         if (LWShelfBroadcastIsAudible(podcast.broadcast) && ![self.state isSuggestion:podcast]) [upright addObject:podcast.identifier];
@@ -853,14 +887,164 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     }
 }
 
-/// A book that came home may lean again. An arrangement that is still being prepared does it anyway.
-- (void)leanAgain {
+/// Lets the books make room or lean again. An arrangement that is still being prepared does it anyway.
+- (void)glideBooks {
     if (self.isPreparing) return;
 
+    if (self.prefersNoMotion) LWShelfDissolve(_row.layer, LWShelfFadeTime);
     [self arrangeBooksAnimated:!self.prefersNoMotion];
     if (_row.timeLeft <= 0 || self.isGliding) return;
     self.isGliding = YES;
     [self endMotionAfter:_row.timeLeft];
+}
+
+// MARK: - Arranging by hand
+
+/// Every book that is in the hand or on its way down.
+- (NSArray<LWCarriedBook *> *)booksInAir { return self.carried ? [self.landing arrayByAddingObject:self.carried] : [self.landing copy]; }
+
+- (LWCarriedBook *)landingBook:(NSString *)identifier {
+    for (LWCarriedBook *book in self.landing) if ([book.spine.podcast.identifier isEqualToString:identifier]) return book;
+    return nil;
+}
+
+/// Takes a book into the hand that holds the button down on it.
+- (void)liftBook:(NSString *)identifier press:(NSEvent *)press {
+    let spine = self.books[identifier];
+    let window = [self.window isKindOfClass:LWShelfWindow.class] ? (LWShelfWindow *)self.window : nil;
+    if (!window || self.carried || self.outside[identifier] || ![self.order containsObject:identifier] || self.state.suggestions) return;
+
+    LWShelfNoteAction(self);
+    let landing = [self landingBook:identifier];
+    if (landing) {
+        [self.landing removeObject:landing];
+        [landing lift];
+    }
+    self.carried = landing ?: [[LWCarriedBook alloc] initWithSpine:spine shelf:self level:LWShelfLevelCarried];
+    _row.remembersSides = YES;
+    _hand = [self convertPoint:press.locationInWindow fromView:nil];
+    _grip = _hand.x - self.carried.middle;
+    _isRearranged = NO;
+    let places = [[LWShelfPlaces alloc] initWithRow:_row.row book:identifier];
+    _groupsBefore = [places groupsAtPlace:places.present];
+    [self glideBooks];
+
+    @weakify(self);
+    [window givePressTo:^(NSEvent *event) {
+        @strongify(self);
+        if (!event) [self returnCarriedBook];
+        else if (event.type == NSEventTypeLeftMouseUp) [self putCarriedBookDown];
+        else [self carryTo:[self convertPoint:event.locationInWindow fromView:nil]];
+    }];
+}
+
+- (void)carryTo:(CGPoint)hand {
+    _hand = hand;
+    self.carried.middle = hand.x - _grip;
+    [self makeRoom];
+    [self scrollAtEnd];
+}
+
+/// Whether the book would stand in the row if it were let go now.
+- (BOOL)isCarriedInRow {
+    let middle = self.carried.middle;
+    return NSPointInRect(_hand, self.bounds) && middle >= CGRectGetMinX(_row.room) && middle <= CGRectGetMaxX(_row.room);
+}
+
+/// Opens the gap where the book is carried, or gives it back its own one where there is no place.
+- (void)makeRoom {
+    let identifier = self.carried.spine.podcast.identifier;
+    let places = [[LWShelfPlaces alloc] initWithRow:_row.row book:identifier];
+    var groups = _groupsBefore;
+    if (self.isCarriedInRow) {
+        let place = [places placeNearestTo:self.carried.middle - CGRectGetMinX(_row.room) + _row.scroll after:places.present];
+        if (place == places.present) return;
+        groups = [places groupsAtPlace:place];
+    }
+    let isRearranged = ![groups isEqual:_groupsBefore];
+    if (!isRearranged && !_isRearranged) return;
+
+    _isRearranged = isRearranged;
+    if (isRearranged) [self.sorting arrangeLeft:groups.firstObject right:groups.lastObject moved:identifier];
+    else [self.sorting revert];
+    [self.state sortBooks];
+    [self glideBooks];
+}
+
+/// Points per second the row moves on, because the hand is at one of its ends.
+- (CGFloat)scrollSpeed {
+    if (!self.carried || !self.isCarriedInRow) return 0;
+
+    let before = kReach - (_hand.x - CGRectGetMinX(_row.room)), behind = kReach - (CGRectGetMaxX(_row.room) - _hand.x);
+    let depth = MAX(before, behind);
+    let hasMore = before > behind ? _row.scroll > 0 : _row.scroll < _row.overflow;
+    if (depth <= 0 || !hasMore) return 0;
+    return (before > behind ? -1 : 1) * (kSlowScroll + (kFastScroll - kSlowScroll) * MIN(1, depth / kReach));
+}
+
+- (void)scrollAtEnd {
+    if (self.scrollSpeed == 0) {
+        [_scroller invalidate];
+        _scroller = nil;
+    }
+    else if (!_scroller) {
+        _scroller = [(self.window.screen ?: NSScreen.mainScreen) displayLinkWithTarget:self selector:@selector(scrollOn:)];
+        [_scroller addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    }
+}
+
+- (void)scrollOn:(CADisplayLink *)link {
+    [_row scrollBy:self.scrollSpeed * (link.targetTimestamp - link.timestamp)];
+    [self makeRoom];
+    [self scrollAtEnd];
+}
+
+/// Takes the book out of the hand, which has nothing to hold from then on.
+- (LWCarriedBook *)emptyHand {
+    let book = self.carried;
+    self.carried = nil;
+    [self scrollAtEnd];
+    [(LWShelfWindow *)self.window givePressTo:nil];
+    return book;
+}
+
+/// Lets the book glide into the gap that waits for it and keeps the order.
+- (void)putCarriedBookDown {
+    let book = [self emptyHand];
+    if (!book) return;
+
+    [self.landing addObject:book];
+    [book putDown];
+    if (_isRearranged) [self.sorting commit];
+    else [self arrangeAnimated:YES];
+}
+
+/// Brings the book back to where it was lifted and tells whether there was one.
+- (BOOL)returnCarriedBook {
+    if (!self.carried) return NO;
+
+    if (_isRearranged) {
+        [self.sorting revert];
+        [self.state sortBooks];
+        _isRearranged = NO;
+    }
+    [self putCarriedBookDown];
+    return YES;
+}
+
+/// A podcast may leave the shelf whilst somebody holds its book. Its spine fades like any other one.
+- (void)letGoOfLostBooks {
+    let books = [self.state.books valueForKey:@"identifier"];
+    for (LWCarriedBook *book in self.booksInAir) {
+        if ([books containsObject:book.spine.podcast.identifier]) continue;
+        if (book == self.carried) {
+            [self emptyHand];
+            [self.sorting revert];
+            [self.state sortBooks];
+        }
+        [book giveBack];
+        [self.landing removeObject:book];
+    }
 }
 
 // MARK: - Books outside
@@ -1046,7 +1230,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     if (!open) return;
 
     var book = self.outside[open];
-    let wait = isAnimated && !book ? [_row timeUntilUpright:open] : 0;
+    let landing = book ? nil : [self landingBook:open];
+    let wait = isAnimated && !book ? MAX([_row timeUntilUpright:open], landing.timeLeft) : 0;
     if (wait > 0) {
         let motion = self.motion;
         @weakify(self);
@@ -1055,6 +1240,10 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             if (motion == self.motion) [self arrangeOutsideAnimated:YES];
         });
         return;
+    }
+    if (landing) {
+        [landing giveBack];
+        [self.landing removeObject:landing];
     }
     if (!book && self.front) {
         book = [[LWBookView alloc] initWithSpine:self.books[open] front:self.front place:[self placeOfFront:open]];
@@ -1126,7 +1315,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
                 [self->_row removeSpine:self.books[identifier]];
                 [self.books removeObjectForKey:identifier];
             }
-            [self leanAgain];
+            [self glideBooks];
         }
         [self stirBooks];
     };
