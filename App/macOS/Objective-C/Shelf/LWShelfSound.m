@@ -278,7 +278,8 @@ static const float kRounding = 0.04F;
 }
 
 - (void)setLevel:(float)level ofOutput:(NSString *)identifier {
-    if (!_levels[identifier]) return;
+    // A fader that a hand has just let go still has to hear that its volume is unknown.
+    if (!_levels[identifier]) return [self publish];
 
     [self apply:MIN(MAX(level, 0), 1) to:identifier];
     [self compareLevels];

@@ -519,6 +519,31 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertNotEqualObjects(module.text.accessibilityValue, unknown);
 }
 
+- (void)testAFaderInTheHandRestsOnceItsVolumeIsUnknown {
+    [self openSpeakers:1];
+    let module = self.device.modules[2], all = self.device.modules[0];
+    [module.key accessibilityPerformPress];
+    [self.device.modules[1].key accessibilityPerformPress];
+    let output = self.transport.output;
+    for (LWFader *fader in @[module.fader, all.fader]) {
+        output.silentSpeakers = nil;
+        [self.transport setAirPlayVolume:0.6F forReceiverIdentifier:@"Speaker 01" completionHandler:nil];
+        XCTAssertTrue(self.sound.knowsLevel);
+        let place = CGPointMake(CGRectGetMidX(fader.area), CGRectGetMidY(fader.area));
+        output.holdsVolumes = YES;
+        [fader pressAt:place];
+        XCTAssertGreaterThan(fader.level, 0);
+        output.silentSpeakers = [NSSet setWithObject:@"Speaker 01"];
+        output.holdsVolumes = NO;
+        // The next report leaves the speaker out, and then the volume from the hand is refused.
+        [output setVolume:0.6F forReceiverIdentifier:@"Speaker 01" completionHandler:nil];
+        [output answer:[NSError errorWithDomain:LWAirPlayOutputErrorDomain code:LWAirPlayOutputErrorSenderFailed userInfo:nil]];
+        XCTAssertFalse(self.sound.knowsLevel);
+        [fader releaseAt:place];
+        XCTAssertEqual(fader.level, 0, @"The cap goes to its lower end");
+    }
+}
+
 - (void)testAFaderFollowsAChangeFromOutside {
     [self openSpeakers:1];
     [self.device.modules[2].key accessibilityPerformPress];
