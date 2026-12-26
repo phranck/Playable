@@ -488,6 +488,8 @@ static CGFloat CourseAt(CGFloat share) {
 - (void)togglePlayerSpeakers:(id)sender {
     LWShelfNoteAction(_device);
     [_player toggleSpeakers];
+    // The next key has to reach the speakers, wherever this one was pressed.
+    if (_isReleased && self.isShown && _player.state.showsSpeakers && !_window.isKeyWindow) [_window makeKeyAndOrderFront:nil];
 }
 
 - (void)togglePlayerChapters:(id)sender {
@@ -560,7 +562,7 @@ static CGFloat CourseAt(CGFloat share) {
     [menu addItem:NSMenuItem.separatorItem];
     add(NSLocalizedString(@"Large Player", @"Main Menu Item Title"), @selector(togglePlayerSize:), shortcut(LWShortcutCommandTogglePlayer));
     add(LWShelfPlayerWords.chaptersPage, @selector(togglePlayerChapters:), nil);
-    add(LWShelfPlayerWords.soundPage, @selector(togglePlayerSpeakers:), nil);
+    add(LWShelfPlayerWords.soundPage, @selector(togglePlayerSpeakers:), shortcut(LWShortcutCommandToggleSpeakers));
     [menu addItem:NSMenuItem.separatorItem];
     add(NSLocalizedString(@"Player Outside of the Shelf", @"Main Menu Item Title"), @selector(togglePlayerPlace:), nil);
     add(NSLocalizedString(@"Player Always in Front", @"Main Menu Item Title"), @selector(togglePlayerInFront:), nil);

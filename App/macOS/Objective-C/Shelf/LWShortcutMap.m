@@ -95,6 +95,7 @@ static NSString *DigitOnKey(unsigned short key) {
         add(LWShortcutCommandPreviousSection, 0, left, 0, LWShortcutPlaceSections);
         add(LWShortcutCommandNextSection, 0, right, 0, LWShortcutPlaceSections);
         add(LWShortcutCommandTogglePlayer, 0, @"p", NSEventModifierFlagCommand, LWShortcutPlaceEverywhere);
+        add(LWShortcutCommandToggleSpeakers, 0, @"a", NSEventModifierFlagShift | NSEventModifierFlagCommand, LWShortcutPlaceEverywhere);
         add(LWShortcutCommandToggleSound, 0, kSpace, 0, LWShortcutPlaceEverywhere);
         add(LWShortcutCommandSkipBack, 0, left, NSEventModifierFlagOption, LWShortcutPlaceEverywhere);
         add(LWShortcutCommandSkipAhead, 0, right, NSEventModifierFlagOption, LWShortcutPlaceEverywhere);

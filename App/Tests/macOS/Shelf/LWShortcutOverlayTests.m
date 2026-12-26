@@ -69,13 +69,15 @@
     [self.stage wait:0.4];
 }
 
-/// The cover of the player, in points of the shelf from the top left.
-- (CGRect)coverPlace {
+/// A part of the player, in points of the shelf from the top left.
+- (CGRect)placeOfPart:(LWDevicePart)part {
     let device = self.host.device;
-    var cover = [device areaOfPart:LWDevicePartCover];
-    cover.origin.y = NSHeight(device.bounds) - CGRectGetMaxY(cover);
-    return [self.stage.shelf convertRect:cover fromView:device];
+    var area = [device areaOfPart:part];
+    area.origin.y = NSHeight(device.bounds) - CGRectGetMaxY(area);
+    return [self.stage.shelf convertRect:area fromView:device];
 }
+
+- (CGRect)coverPlace { return [self placeOfPart:LWDevicePartCover]; }
 
 - (LWShortcutOverlay *)overlay { return self.stage.commands.overlay; }
 - (NSArray<NSString *> *)texts { return [self.overlay.shown valueForKeyPath:@"shortcut.text"]; }
@@ -338,11 +340,16 @@
         look(@"player");
         XCTAssertGreaterThanOrEqual(CGRectGetMinY([self frameOf:@"⌘P"]), CGRectGetMaxY([self coverPlace]));
         XCTAssertEqualWithAccuracy(CGRectGetMidX([self frameOf:@"⌘P"]), CGRectGetMidX([self coverPlace]), 1);
+        XCTAssertGreaterThan(CGRectGetMinY([self frameOf:@"⇧⌘A"]), CGRectGetMaxY([self frameOf:@"⌘P"]));
+        XCTAssertEqualWithAccuracy(CGRectGetMidX([self frameOf:@"⇧⌘A"]), CGRectGetMidX([self coverPlace]), 1);
         [self letGo];
 
         [self.host togglePlayerSize:nil];
         look(@"large");
         XCTAssertTrue(CGRectContainsRect([self coverPlace], [self frameOf:@"⌘P"]));
+        let key = [self placeOfPart:LWDevicePartAirPlay];
+        XCTAssertEqualWithAccuracy(CGRectGetMidX([self frameOf:@"⇧⌘A"]), CGRectGetMidX(key), 1);
+        XCTAssertEqualWithAccuracy(CGRectGetMidY([self frameOf:@"⇧⌘A"]), CGRectGetMaxY(key), 1);
         [self letGo];
     }
 }

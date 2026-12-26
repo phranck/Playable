@@ -481,6 +481,20 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
 }
 
+- (void)testTheShortcutForTheSpeakersBringsTheWindowForwardOnlyToOpenThem {
+    [self open];
+    [self hear];
+    [self takeOut];
+    let calls = self.free.calls;
+    [self.host togglePlayerSpeakers:nil];
+    XCTAssertEqual(self.free.calls, calls + 1, @"The next key has to reach them");
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+    XCTAssertTrue(self.player.state.showsSpeakers);
+    [self.host togglePlayerSpeakers:nil];
+    XCTAssertEqual(self.free.calls, calls + 1);
+    XCTAssertFalse(self.player.state.showsSpeakers);
+}
+
 - (void)testItStaysInFrontWhereTheListenerWantsIt {
     [self open];
     [self hear];

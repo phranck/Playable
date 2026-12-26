@@ -23,7 +23,7 @@ static const float LWMoveCurve[4] = {0.2f, 0.85f, 0.2f, 1};
 void LWMove(CFTimeInterval duration, void (^changes)(void));
 
 /// What a shortcut acts on.
-typedef NS_ENUM(NSInteger, LWDevicePart) { LWDevicePartCover, LWDevicePartPlay, LWDevicePartBack, LWDevicePartAhead };
+typedef NS_ENUM(NSInteger, LWDevicePart) { LWDevicePartCover, LWDevicePartPlay, LWDevicePartBack, LWDevicePartAhead, LWDevicePartAirPlay };
 
 /// Shows the state of a player and its outputs and hands on what is pressed. Whoever holds it calls `-refresh:` after every change.
 @interface LWDevice : NSView

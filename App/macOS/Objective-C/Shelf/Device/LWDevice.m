@@ -1272,7 +1272,7 @@ enum { LWBoardRows = 34 };
 - (BOOL)pressesFocus { return _focused != nil && self.window.firstResponder == self; }
 
 - (CGRect)areaOfPart:(LWDevicePart)part {
-    LWControl *control = part == LWDevicePartCover ? _cover : part == LWDevicePartPlay ? _playKey : part == LWDevicePartBack ? _back : _ahead;
+    LWControl *control = part == LWDevicePartCover ? _cover : part == LWDevicePartPlay ? _playKey : part == LWDevicePartBack ? _back : part == LWDevicePartAhead ? _ahead : _airPlay;
     return [self.controls containsObject:control] ? CGRectOffset(control.area, _plate.origin.x, _plate.origin.y) : CGRectNull;
 }
 

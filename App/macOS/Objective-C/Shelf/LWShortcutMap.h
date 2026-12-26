@@ -28,6 +28,8 @@ typedef NS_ENUM(NSInteger, LWShortcutCommand) {
     LWShortcutCommandNextSection,
     /// Makes the player large or small.
     LWShortcutCommandTogglePlayer,
+    /// Opens the speakers beside the large player or closes them. From the small one it opens both.
+    LWShortcutCommandToggleSpeakers,
     /// Pauses or plays.
     LWShortcutCommandToggleSound,
     /// Go one step back or ahead in an episode.

@@ -89,6 +89,10 @@ static NSEvent *Press(NSString *text, unsigned short key, NSEventModifierFlags f
     XCTAssertNil([self.map shortcutForEvent:Press(@"4", kVK_ANSI_4, 0) place:LWShortcutPlaceShelf]);
     let locked = Press(@"P", kVK_ANSI_P, NSEventModifierFlagCommand | NSEventModifierFlagCapsLock);
     XCTAssertEqual([self.map shortcutForEvent:locked place:LWShortcutPlaceShelf].command, LWShortcutCommandTogglePlayer);
+    // With shift held, a layout delivers the capital letter.
+    let speakers = Press(@"A", kVK_ANSI_A, NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    XCTAssertEqual([self.map shortcutForEvent:speakers place:LWShortcutPlaceSections].command, LWShortcutCommandToggleSpeakers);
+    XCTAssertNil([self.map shortcutForEvent:Press(@"a", kVK_ANSI_A, NSEventModifierFlagCommand) place:LWShortcutPlaceShelf], @"Select All");
     let arrow = [NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey];
     let right = Press(arrow, kVK_RightArrow, NSEventModifierFlagCommand | NSEventModifierFlagFunction | NSEventModifierFlagNumericPad);
     XCTAssertEqual([self.map shortcutForEvent:right place:LWShortcutPlaceShelf].command, LWShortcutCommandNextSpine);
@@ -96,7 +100,7 @@ static NSEvent *Press(NSString *text, unsigned short key, NSEventModifierFlags f
 
 - (void)testShortcutsReadAsOnTheKeyboard {
     let texts = [NSMutableSet<NSString *> setWithArray:[self.map.shortcuts valueForKey:@"text"]];
-    for (NSString *text in @[@"⌘1", @"⌘3", @"⌘F", @"⌘4", @"⌘9", @"⌘P", @"⌘,", @"⌘←", @"⌘→", @"Esc"]) XCTAssertTrue([texts containsObject:text], @"%@", text);
+    for (NSString *text in @[@"⌘1", @"⌘3", @"⌘F", @"⌘4", @"⌘9", @"⌘P", @"⇧⌘A", @"⌘,", @"⌘←", @"⌘→", @"Esc"]) XCTAssertTrue([texts containsObject:text], @"%@", text);
 }
 
 - (void)testWhatDoesNotExistYetIsMissing {

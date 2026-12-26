@@ -285,6 +285,20 @@ static NSString *Arrow(unichar key) { return [NSString stringWithCharacters:&key
     XCTAssertEqual(self.state.openPage, LWShelfPageToday);
 }
 
+- (void)testShiftCommandAOpensTheSpeakersAndClosesThem {
+    let speakers = NSEventModifierFlagShift | NSEventModifierFlagCommand;
+    [self.stage press:@"A" modifiers:speakers];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormHidden);
+    [self listen];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall);
+    [self.stage press:@"A" modifiers:speakers];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge, @"The small one has no place for them");
+    XCTAssertTrue(self.player.state.showsSpeakers);
+    [self.stage press:@"A" modifiers:speakers];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+    XCTAssertFalse(self.player.state.showsSpeakers);
+}
+
 - (void)testAHeldKeyCountsOnce {
     [self listen];
     let held = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:0

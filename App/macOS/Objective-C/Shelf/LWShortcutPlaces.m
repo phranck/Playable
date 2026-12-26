@@ -79,6 +79,7 @@ static const CGFloat kBelowCover = 6;
             if (open != NSNotFound && open + 1 < spines.count) [self place:shortcut onSpine:spines[open + 1]];
             break;
         case LWShortcutCommandTogglePlayer:
+        case LWShortcutCommandToggleSpeakers:
         case LWShortcutCommandSkipBack:
         case LWShortcutCommandSkipAhead:
         case LWShortcutCommandToggleSound: [self placeAtPlayer:shortcut]; break;
@@ -224,9 +225,10 @@ static const CGFloat kBelowCover = 6;
     let device = _player.device;
     let size = [LWShortcutBadge sizeForShortcut:shortcut upright:NO];
     let isBack = shortcut.command == LWShortcutCommandSkipBack, isAhead = shortcut.command == LWShortcutCommandSkipAhead;
-    if (isBack || isAhead || shortcut.command == LWShortcutCommandToggleSound) {
-        // It lies over the lower edge of the key. Only an episode has keys for the other two.
-        let key = [device areaOfPart:isBack ? LWDevicePartBack : isAhead ? LWDevicePartAhead : LWDevicePartPlay];
+    let isSpeakers = shortcut.command == LWShortcutCommandToggleSpeakers;
+    if (isBack || isAhead || shortcut.command == LWShortcutCommandToggleSound || (isSpeakers && _player.isOpen)) {
+        // It lies over the lower edge of the key. Only an episode has keys to go back and ahead.
+        let key = [device areaOfPart:isBack ? LWDevicePartBack : isAhead ? LWDevicePartAhead : isSpeakers ? LWDevicePartAirPlay : LWDevicePartPlay];
         if (CGRectIsNull(key)) return;
         let place = [self seenOnPlayer:key];
         [self add:shortcut frame:CGRectMake(CGRectGetMidX(place) - size.width / 2, CGRectGetMaxY(place) - size.height / 2, size.width, size.height) upright:NO];
@@ -234,7 +236,9 @@ static const CGFloat kBelowCover = 6;
     }
     let cover = [self seenOnPlayer:[device areaOfPart:LWDevicePartCover]];
     if (!_player.isOpen) {
-        [self add:shortcut frame:CGRectMake(CGRectGetMidX(cover) - size.width / 2, CGRectGetMaxY(cover) + kBelowCover, size.width, size.height) upright:NO];
+        // The small one has no key for the speakers, so both ways to the large one stand below each other.
+        let top = CGRectGetMaxY(cover) + kBelowCover + (isSpeakers ? size.height + kGap : 0);
+        [self add:shortcut frame:CGRectMake(CGRectGetMidX(cover) - size.width / 2, top, size.width, size.height) upright:NO];
         return;
     }
     // Both ways to make it small stand in the upper right corner of the cover, which is what a click makes small.

@@ -129,7 +129,8 @@
         case LWShortcutCommandFocusNext: return shelf.spines.count > 0;
         case LWShortcutCommandPreviousSection:
         case LWShortcutCommandNextSection: return sections != nil;
-        case LWShortcutCommandTogglePlayer: return self.player.isShown;
+        case LWShortcutCommandTogglePlayer:
+        case LWShortcutCommandToggleSpeakers: return self.player.isShown;
         case LWShortcutCommandToggleSound: return self.player.canToggleSound;
         case LWShortcutCommandSkipBack:
         case LWShortcutCommandSkipAhead: return self.player.canSkip;
@@ -160,6 +161,7 @@
         case LWShortcutCommandPreviousSection: if (sections.openIndex > 0) [sections openSectionAtIndex:sections.openIndex - 1]; break;
         case LWShortcutCommandNextSection: if (sections.openIndex + 1 < sections.spines.count) [sections openSectionAtIndex:sections.openIndex + 1]; break;
         case LWShortcutCommandTogglePlayer: [self.player togglePlayerSize:nil]; break;
+        case LWShortcutCommandToggleSpeakers: [self.player togglePlayerSpeakers:nil]; break;
         case LWShortcutCommandToggleSound: [self.player togglePlayerSound:nil]; break;
         case LWShortcutCommandSkipBack: [self.player skipPlayerBack:nil]; break;
         case LWShortcutCommandSkipAhead: [self.player skipPlayerAhead:nil]; break;
