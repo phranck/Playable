@@ -189,6 +189,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Closes exactly one level of whatever is topmost, and tells whether there was one.
 - (BOOL)goBack;
 
+/// Brings a carried book back to where it was lifted and tells whether there was one.
+- (BOOL)returnCarriedBook;
+
 /// Lies above everything and takes the badges of the shortcuts. It has no size of its own.
 @property (nonatomic, readonly) CALayer *badges;
 

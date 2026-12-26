@@ -17,6 +17,7 @@
 #import "Macros.h"
 #import "NSUserDefaults+Device.h"
 #import "NSUserDefaults+Playback.h"
+#import "XCTestCase+Playable.h"
 
 static NSString *const kSuite = @"LWDeviceTests";
 
@@ -433,6 +434,40 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual(self.endless, title + 1);
 }
 
+/// The LIVE lamp and the MUTE lamp both blink during a broadcast.
+- (void)testTheLampsOfABroadcastRestWhereNobodySeesThem {
+    [self reduceMotion:NO];
+    self.device.awake = YES;
+    [self broadcast:nil];
+    [self.player toggleMute];
+    let seen = self.endless;
+    XCTAssertGreaterThanOrEqual(seen, 2U);
+    self.device.awake = NO;
+    XCTAssertEqual(self.endless, 0U);
+    [self.device refresh:YES];
+    XCTAssertEqual(self.endless, 0U);
+    self.device.awake = YES;
+    XCTAssertEqual(self.endless, seen);
+}
+
+- (void)testReducedMotionStopsLampsThatBlinkAlready {
+    [self reduceMotion:NO];
+    self.device.awake = YES;
+    [self broadcast:nil];
+    [self.player toggleMute];
+    let seen = self.endless;
+    for (NSNumber *reduced in @[@YES, @NO]) {
+        [self reduceMotion:reduced.boolValue];
+        [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification object:nil];
+        XCTAssertEqual(self.endless, reduced.boolValue ? 0 : seen);
+        // The device is built anew, so these are other lamps each time.
+        for (LWLamp *lamp in @[[self.device valueForKey:@"liveLamp"], [self.device valueForKeyPath:@"mute.lamp"]]) {
+            XCTAssertTrue(lamp.isLit);
+            XCTAssertEqual([[lamp valueForKey:@"glow"] animationForKey:@"blink"] == nil, reduced.boolValue);
+        }
+    }
+}
+
 - (void)testLongTextsRestWhilePaused {
     XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
     self.device.awake = YES;
@@ -701,6 +736,7 @@ static NSUInteger LWFading(CALayer *layer) {
 
 /// The lamp LIVE tells a broadcast from an episode, in the small player and in the large one.
 - (void)testTheLiveLampIsLitForABroadcastOnly {
+    self.device.awake = YES;
     for (NSUInteger large = 0; large < 2; large++) {
         CALayer *(^glow)(void) = ^{ return (CALayer *)[[self.device valueForKey:@"liveLamp"] valueForKey:@"glow"]; };
         let podcast = LWQuietPodcast(NSUUID.UUID.UUIDString);

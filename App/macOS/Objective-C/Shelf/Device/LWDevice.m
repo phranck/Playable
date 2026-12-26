@@ -880,7 +880,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
         [_rest show:listeners > 0 ? @(listeners).stringValue : @"" tone:LWToneNormal phosphor:phosphor alignment:LWTextRight still:YES];
     }
     // On air it blinks calmly. A paused player is quiet to the eye.
-    _liveLamp.blinks = playing;
+    _liveLamp.blinks = playing && _awake;
     _liveLamp.lit = live && (playing || paused);
     _playKey.latched = _player.offersPause;
     _playKey.accessibilityLabel = [LWShelfPlayerWords labelOfButton:_player];
@@ -1084,6 +1084,7 @@ static const CGFloat LWLiveRise = LWScaled(19);
 - (void)setAwake:(BOOL)awake {
     if (_awake == awake) return;
     _awake = awake;
+    _liveLamp.blinks = awake && self.isPlaying;
     [self hideUnseen];
     [self runClock];
 }

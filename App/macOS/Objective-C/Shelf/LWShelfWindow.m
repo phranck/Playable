@@ -109,7 +109,12 @@ void LWShelfNoteAction(NSView *view) {
 
 - (void)endFade { self.alphaValue = 1; }
 
-- (void)endHolding { if (self.modifiersDidChange) self.modifiersDidChange(nil); }
+/// Without the focus the end of a key or a press may never arrive.
+- (void)endHolding {
+    if (self.modifiersDidChange) self.modifiersDidChange(nil);
+    [self losePress];
+    [self givePressTo:nil];
+}
 
 /// The system puts its buttons back whenever it arranges the title bar, so this runs after each of those moments.
 - (void)placeButtons {

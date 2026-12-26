@@ -56,6 +56,17 @@ static NSComparisonResult CompareNames(LWShelfPodcast *a, LWShelfPodcast *b) {
     return [a.name localizedStandardCompare:b.name] ?: [a.identifier compare:b.identifier];
 }
 
+- (NSDictionary<NSString *, NSString *> *)namesOfBooks:(NSArray<LWShelfPodcast *> *)podcasts {
+    let names = [NSMutableDictionary<NSString *, NSString *> new];
+    let taken = [NSMutableSet<NSString *> new];
+    for (LWShelfPodcast *podcast in [podcasts sortedArrayUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"identifier" ascending:YES]]]) {
+        let isShared = [taken containsObject:podcast.bookID];
+        names[podcast.identifier] = isShared ? [NSString stringWithFormat:@"%@ %@", podcast.bookID, podcast.identifier] : podcast.bookID;
+        [taken addObject:podcast.bookID];
+    }
+    return names;
+}
+
 - (NSArray<LWShelfPodcast *> *)sort:(NSArray<LWShelfPodcast *> *)podcasts {
     let colors = [NSMutableDictionary<NSString *, NSNumber *> new];
     let places = [NSMutableDictionary<NSString *, NSNumber *> new];
@@ -65,8 +76,9 @@ static NSComparisonResult CompareNames(LWShelfPodcast *a, LWShelfPodcast *b) {
     if (self.kind == LWShelfOrderKindOwn) {
         for (NSString *book in [self.ownOrder[kLeft] arrayByAddingObjectsFromArray:self.ownOrder[kRight]]) places[book] = @(places.count);
     }
+    let names = places.count ? [self namesOfBooks:podcasts] : nil;
     return [podcasts sortedArrayUsingComparator:^NSComparisonResult(LWShelfPodcast *a, LWShelfPodcast *b) {
-        let place = [places[a.bookID] ?: @(NSIntegerMax) compare:places[b.bookID] ?: @(NSIntegerMax)];
+        let place = [places[names[a.identifier]] ?: @(NSIntegerMax) compare:places[names[b.identifier]] ?: @(NSIntegerMax)];
         let color = LWCoverColorsCompare(colors[a.bookID].unsignedIntValue, colors[b.bookID].unsignedIntValue);
         return place ?: color ?: CompareNames(a, b);
     }];
@@ -76,8 +88,9 @@ static NSComparisonResult CompareNames(LWShelfPodcast *a, LWShelfPodcast *b) {
     if (self.kind != LWShelfOrderKindOwn) return nil;
 
     let sides = [NSMutableDictionary<NSString *, NSNumber *> new];
+    let names = [self namesOfBooks:podcasts];
     for (LWShelfPodcast *podcast in podcasts) {
-        let isLeft = !self.ownOrder[kRight].count || [self.ownOrder[kLeft] containsObject:podcast.bookID];
+        let isLeft = !self.ownOrder[kRight].count || [self.ownOrder[kLeft] containsObject:names[podcast.identifier]];
         sides[podcast.identifier] = @(isLeft ? LWShelfSideLeft : LWShelfSideRight);
     }
     return sides;

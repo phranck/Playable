@@ -1004,6 +1004,7 @@
 
     let spine = [self.stage spineOf:self.stage.shelf.state.books.firstObject.identifier];
     XCTAssertTrue(spine.isSuggestion);
+    XCTAssertEqual(spine.spine.accessibilityCustomActions.count, 0U, @"A suggestion has no place of its own");
     XCTAssertFalse(spine.listen.isHidden);
     [spine.listen accessibilityPerformPress];
     [self.stage wait:0.4];

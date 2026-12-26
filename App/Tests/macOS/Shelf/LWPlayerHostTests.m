@@ -146,7 +146,6 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
 
 - (void)hear { [self hear:NSUUID.UUID.UUIDString]; }
 
-/// Plays a broadcast. The same one again would pause.
 /// A book over the player holds the play key down, which stays so where something plays.
 - (void)testABookOverThePlayerSinksThePlayKey {
     [self open];
@@ -165,6 +164,7 @@ static const NSRect kScreen = {{-9000, 0}, {2560, 1400}};
     XCTAssertEqual(shade(), 0);
 }
 
+/// Plays a broadcast. The same one again would pause.
 - (void)hear:(NSString *)name {
     let podcast = LWQuietPodcast(name);
     LWQuietChat(podcast, self.chat);

@@ -116,6 +116,28 @@
     XCTAssertEqualObjects([[LWShelfSorting alloc] initWithDefaults:defaults].ownOrder, sorting.ownOrder);
 }
 
+/// The shelf in another language takes the place of one whose book is in the hand.
+- (void)testAShelfThatGoesPutsItsBookBack {
+    [self show];
+    let last = self.shelf;
+    let order = [self.state.books valueForKey:@"identifier"];
+    let window = self.interface.window;
+    let spine = ((NSDictionary<NSString *, LWBookSpineView *> *)[last valueForKey:@"books"])[order[2]];
+    NSPoint point = [spine convertPoint:NSMakePoint(NSMidX(spine.bounds), NSMidY(spine.bounds)) toView:nil];
+    NSEvent *(^event)(NSEventType, CGFloat) = ^(NSEventType type, CGFloat way) {
+        return [NSEvent mouseEventWithType:type location:NSMakePoint(point.x + way, point.y) modifierFlags:0 timestamp:0 windowNumber:window.windowNumber
+                                   context:nil eventNumber:0 clickCount:1 pressure:1];
+    };
+    [window sendEvent:event(NSEventTypeLeftMouseDown, 0)];
+    XCTAssertTrue([self waitFor:^{ return (BOOL)([last valueForKey:@"carried"] != nil); }]);
+    [window sendEvent:event(NSEventTypeLeftMouseDragged, 150)];
+    XCTAssertNotEqualObjects([self.state.books valueForKey:@"identifier"], order);
+    [self speak:@"de"];
+    XCTAssertNotEqual(self.shelf, last);
+    XCTAssertNil([last valueForKey:@"carried"]);
+    XCTAssertEqualObjects([self.state.books valueForKey:@"identifier"], order);
+}
+
 - (void)show {
     [self.interface show:nil];
     self.shelf.prefersNoMotion = YES;

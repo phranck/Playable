@@ -211,6 +211,93 @@
     [self letGoAt:free];
 }
 
+- (void)testABookReturnsOnceTheWindowOrTheAppLosesTheFocus {
+    let order = self.order;
+    for (NSNotificationName name in @[NSWindowDidResignKeyNotification, NSApplicationDidResignActiveNotification]) {
+        let sender = [name isEqualToString:NSWindowDidResignKeyNotification] ? self.stage.window : NSApp;
+        let point = [self carryFrom:[self lift:[self bookAt:3]] by:300];
+        XCTAssertNotEqualObjects(self.order, order);
+        [NSNotificationCenter.defaultCenter postNotificationName:name object:sender];
+        XCTAssertNil(self.carried);
+        XCTAssertEqualObjects(self.order, order);
+        [self letGoAt:point];
+        XCTAssertEqual(self.stage.shelf.sorting.kind, LWShelfOrderKindAlphabet);
+
+        // Nor does a press lift a book that lost the focus before.
+        let press = [self middleOf:[self bookAt:3]];
+        [self.stage send:NSEventTypeLeftMouseDown at:press];
+        [NSNotificationCenter.defaultCenter postNotificationName:name object:sender];
+        [self.stage wait:0.45];
+        XCTAssertNil(self.carried);
+        [self.stage send:NSEventTypeLeftMouseUp at:press];
+        XCTAssertNil(self.stage.shelf.state.openBook);
+    }
+}
+
+/// Lets a podcast join or leave whilst a book is carried, and brings the book back to its place.
+- (void)testNewsDuringACarryAreNoOwnOrder {
+    let example = self.stage.example;
+    let all = example.podcasts;
+    let guest = [self bookAt:6].podcast.identifier;
+    let less = [all filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"identifier != %@", guest]];
+    for (NSArray<LWShelfPodcast *> *podcasts in @[less, all]) {
+        let spine = [self bookAt:3];
+        let start = [self lift:spine];
+        let point = [self carryFrom:start by:100];
+        example.podcasts = podcasts;
+        [example announceChange];
+        [self.stage wait:0.8];
+        [self letGoAt:[self carryFrom:point by:start.x - point.x]];
+        XCTAssertEqual(self.stage.shelf.sorting.kind, LWShelfOrderKindAlphabet);
+        XCTAssertEqual([self.order indexOfObject:spine.podcast.identifier], 3U);
+    }
+}
+
+- (void)testABookThatSharesItsIDMovesAlone {
+    let spine = [self bookAt:3];
+    let book = spine.podcast.identifier, twin = [self bookAt:6].podcast.identifier;
+    for (LWShelfPodcast *podcast in self.stage.example.podcasts) if ([@[book, twin] containsObject:podcast.identifier]) podcast.bookID = @"shared";
+    [self.stage.example announceChange];
+    [self.stage wait:0.8];
+    let last = [self bookAt:self.order.count - 1];
+    let wanted = [self orderWith:book at:self.order.count - 1];
+    [self letGoAt:[self carryFrom:[self lift:spine] by:CGRectGetMidX(last.place) - CGRectGetMidX(spine.place)]];
+    XCTAssertEqualObjects(self.order, wanted);
+    let next = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
+    XCTAssertEqualObjects([[next sort:self.stage.example.podcasts] valueForKey:@"identifier"], wanted, @"after a restart");
+}
+
+- (void)testALateCoverLeavesTheBookInTheHand {
+    let example = self.stage.example;
+    example.withholdsCovers = YES;
+    [self.stage close];
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
+    self.stage.shelf.prefersNoMotion = NO;
+    let sorting = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
+    sorting.kind = LWShelfOrderKindColor;
+    self.stage.shelf.sorting = sorting;
+    __block BOOL hasCovers = NO;
+    sorting.colorOfBook = ^uint32_t(LWShelfPodcast *podcast) { return hasCovers && [podcast.identifier hasSuffix:@"1"] ? 0xc02020 : 0x2040c0; };
+    [example announceChange];
+    [self.stage wait:0.8];
+
+    let order = self.order;
+    let point = [self lift:[self bookAt:3]];
+    example.withholdsCovers = NO;
+    [example announceChange];
+    hasCovers = YES;
+    [self.stage wait:1];
+    XCTAssertNotNil(self.carried);
+    // Now news sort the books around it.
+    [example announceChange];
+    [self.stage wait:0.8];
+    let place = [self bookAt:[self.order indexOfObject:order[3]]].place;
+    [self letGoAt:[self carryFrom:point by:CGRectGetMidX(place) - self.carried.middle]];
+    XCTAssertEqual(sorting.kind, LWShelfOrderKindColor);
+    XCTAssertNotEqualObjects(self.order, order, @"The colors of the covers count afterwards");
+    XCTAssertEqualObjects(self.order, [[sorting sort:self.stage.shelf.state.books] valueForKey:@"identifier"]);
+}
+
 - (void)testNewsLeaveTheBookInTheHand {
     let spine = [self bookAt:3];
     let point = [self carryFrom:[self lift:spine] by:300];
@@ -330,6 +417,20 @@
     XCTAssertEqualObjects(told(), @YES);
     [self letGoAt:again];
     XCTAssertEqualObjects(told(), @NO, @"The book was let go");
+}
+
+- (void)testThePlayerHearsThatABroadcastEnded {
+    let told = [self watchPlayer];
+    let spine = [self bookAt:3];
+    let podcast = self.stage.example.podcasts[[[self.stage.example.podcasts valueForKey:@"identifier"] indexOfObject:spine.podcast.identifier]];
+    podcast.broadcast = LWShelfBroadcastLive;
+    [self.stage.example announceChange];
+    let point = [self carryToPlayer:spine];
+    XCTAssertEqualObjects(told(), @YES);
+    podcast.broadcast = LWShelfBroadcastNone;
+    [self.stage.example announceChange];
+    XCTAssertEqualObjects(told(), @NO);
+    [self letGoAt:point];
 }
 
 - (void)testThePlayerKnowsThatThereIsNothingToHear {

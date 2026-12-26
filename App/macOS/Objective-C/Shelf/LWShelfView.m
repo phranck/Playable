@@ -415,6 +415,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     // An open podcast that is gone leads back to its page.
     if (self.state.openPage != page) [self showWhatIsOpen];
     else [self arrangeAnimated:YES];
+    [self tellPlayer];
 }
 
 - (void)tell:(NSString *)text {
@@ -781,7 +782,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     for (LWShelfPodcast *podcast in self.state.books) {
         let identifier = podcast.identifier;
         let known = self.books[identifier];
+        let actions = self.state.suggestions ? nil : [self actionsOfBook:identifier];
         if (known) {
+            known.spine.accessibilityCustomActions = actions;
             known.podcast = podcast;
             known.suggestion = [self.state isSuggestion:podcast];
             known.hasDigit = [self.source digitOfPodcast:identifier] > 0;
@@ -795,7 +798,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
         @weakify(self, spine);
         spine.spine.action = ^{ @strongify(self); [self toggleBook:identifier]; };
-        spine.spine.accessibilityCustomActions = [self actionsOfBook:identifier];
+        spine.spine.accessibilityCustomActions = actions;
         spine.spine.hold = ^(NSEvent *press) { @strongify(self); [self liftBook:identifier press:press]; };
         spine.listen.action = ^{
             @strongify(self, spine);
@@ -842,7 +845,8 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             [spine setCover:cover ground:colors.ground ink:colors.ink];
             spine.coverKey = podcast.coverKey;
             [self paintBooks];
-            if (self.sorting.kind == LWShelfOrderKindColor) [self sortBooks];
+            // A book in the hand stays there. Once it is down, its color counts.
+            if (self.sorting.kind == LWShelfOrderKindColor && !self.carried) [self sortBooks];
         });
     });
 }
@@ -968,18 +972,27 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     return NSPointInRect(_hand, self.bounds) && middle >= CGRectGetMinX(_row.room) && middle <= CGRectGetMaxX(_row.room);
 }
 
+/// Both groups with only the books that others have as well.
+static NSArray<NSArray<NSString *> *> *Known(NSArray<NSArray<NSString *> *> *groups, NSArray<NSArray<NSString *> *> *others) {
+    let isKnown = [NSPredicate predicateWithFormat:@"SELF IN %@", [others.firstObject arrayByAddingObjectsFromArray:others.lastObject]];
+    return @[[groups.firstObject filteredArrayUsingPredicate:isKnown], [groups.lastObject filteredArrayUsingPredicate:isKnown]];
+}
+
 /// Opens the gap where the book is carried, or gives it back its own one where there is no place.
 - (void)makeRoom {
     let identifier = self.carried.spine.podcast.identifier;
     let places = [[LWShelfPlaces alloc] initWithRow:_row.row book:identifier];
+    // News may have sorted the others meanwhile.
+    if (!_isRearranged && !self.isPreparing) _groupsBefore = [places groupsAtPlace:places.present];
+    var place = places.present;
     var groups = _groupsBefore;
     if (self.isCarriedInRow) {
-        let place = [places placeNearestTo:self.carried.middle - CGRectGetMinX(_row.room) + _row.scroll after:places.present];
-        if (place == places.present) return;
+        place = [places placeNearestTo:self.carried.middle - CGRectGetMinX(_row.room) + _row.scroll after:place];
         groups = [places groupsAtPlace:place];
     }
-    let isRearranged = ![groups isEqual:_groupsBefore];
-    if (!isRearranged && !_isRearranged) return;
+    // Podcasts that came or went meanwhile say nothing about the place of the book.
+    let isRearranged = ![Known(groups, _groupsBefore) isEqual:Known(_groupsBefore, groups)];
+    if (isRearranged ? place == places.present : !_isRearranged) return;
 
     _isRearranged = isRearranged;
     if (isRearranged) [self arrangeGroups:groups moved:identifier];
@@ -992,13 +1005,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 /// Shows both groups in another order, which nobody keeps yet.
 - (void)arrangeGroups:(NSArray<NSArray<NSString *> *> *)groups moved:(NSString *)identifier {
-    let books = [NSMutableArray<NSArray<NSString *> *> new];
-    for (NSArray<NSString *> *group in groups) {
-        let ids = [NSMutableArray<NSString *> new];
-        for (NSString *book in group) [ids addObject:self.books[book].podcast.bookID];
-        [books addObject:ids];
-    }
-    [self.sorting arrangeLeft:books.firstObject right:books.lastObject moved:self.books[identifier].podcast.bookID];
+    let names = [self.sorting namesOfBooks:self.state.books];
+    [self.sorting arrangeLeft:[names objectsForKeys:groups.firstObject notFoundMarker:@""] right:[names objectsForKeys:groups.lastObject notFoundMarker:@""]
+                        moved:names[identifier]];
     [self.state sortBooks];
     [self glideBooks];
 }
@@ -1048,6 +1057,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
 
 /// Over the player the book is played and returns. Anywhere else it goes to the gap that waits for it.
 - (void)letCarriedBookGo {
+    [self makeRoom];
     let identifier = self.isCarriedOverPlayer ? self.carried.spine.podcast.identifier : nil;
     [self putCarriedBookDown];
     if (identifier) [self playBook:identifier];
@@ -1075,10 +1085,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     [self.landing addObject:book];
     [book putDown];
     if (_isRearranged) [self.sorting commit];
-    else [self arrangeAnimated:YES];
+    else [self sortBooks];
 }
 
-/// Brings the book back to where it was lifted and tells whether there was one.
 - (BOOL)returnCarriedBook {
     if (!self.carried) return NO;
 

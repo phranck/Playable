@@ -71,9 +71,17 @@ FOUNDATION_EXPORT NSNotificationName const LWShelfSortingDidChangeNotification;
 - (nullable NSDictionary<NSString *, NSNumber *> *)sidesOfBooks:(NSArray<LWShelfPodcast *> *)podcasts;
 
 /**
+ What the own order calls each book: its `bookID`. Where podcasts share one, all but the first get a name of their own, so that each keeps its place.
+
+ @param podcasts The podcasts in the shelf.
+ @return A name for the `identifier` of each.
+ */
+- (NSDictionary<NSString *, NSString *> *)namesOfBooks:(NSArray<LWShelfPodcast *> *)podcasts;
+
+/**
  Arranges the books by hand, which makes the order the own one. Podcasts outside the shelf stay beside their left neighbor.
 
- Every ID is the `bookID` of a podcast. Its `identifier` becomes another one once the server knows the podcast, or no longer does.
+ Every ID comes from `-namesOfBooks:`. The `identifier` of a podcast becomes another one once the server knows the podcast, or no longer does.
 
  @param left  The books in the left group, from left to right.
  @param right Those in the right group. Together they are all books in the shelf.
