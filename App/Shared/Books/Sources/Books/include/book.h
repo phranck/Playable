@@ -30,9 +30,9 @@
 /** Height in points over which scrolling text runs out at both ends. */
 #define BOOK_FADE 14.0F
 /** Height of a button in points; its ends are half circles. */
-#define BOOK_BUTTON_HEIGHT 42.0F
+#define BOOK_BUTTON_HEIGHT 38.0F
 /** Size of the lettering on buttons, set in BOOK_BUTTON_FONT. */
-#define BOOK_BUTTON_TEXT 14.0F
+#define BOOK_BUTTON_TEXT 13.0F
 /** Edge length of the drawn close cross, whose lines end in half circles. */
 #define BOOK_CROSS 10.0F
 /** Thickness of its lines. */

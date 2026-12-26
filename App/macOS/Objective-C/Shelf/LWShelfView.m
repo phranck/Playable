@@ -114,8 +114,8 @@ static NSString *LWLinkName(NSUInteger button) {
     }
 }
 
-/// Edge length of such a picture, in points.
-static const CGFloat kLinkSign = 24;
+/// Edge length of such a picture, which leaves 7 points to every side of its button.
+static const CGFloat kLinkSign = BOOK_BUTTON_HEIGHT - 2 * 7;
 
 /// Whether two keys name the same cover, also where nobody knows either.
 static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { return one == other || [one isEqualToString:other]; }

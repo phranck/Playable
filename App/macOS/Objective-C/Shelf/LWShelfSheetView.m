@@ -9,6 +9,7 @@
 #import "LWPillButton.h"
 #import "LWPodcastCell.h"
 #import "LWShelfHeading.h"
+#import "LWShelfLettering.h"
 #import "LWShelfWindow.h"
 #import "Macros.h"
 #import "NSColor+Shelf.h"
@@ -169,7 +170,9 @@ static LWShelfHotspot *FocusOf(NSView *cell) {
         _emptyPage = nil;
         _emptyWords = words;
         if (words) {
-            _emptyPage = [LWContentUnavailableView viewWithSymbolNamed:words[0] title:words[1] message:words[2]];
+            _emptyPage = [LWContentUnavailableView viewWithSymbolNamed:words[0] title:words[1] message:words[2]
+                                                              titleFont:[NSFont systemFontOfSize:17 weight:LWShelfStrongWeight]
+                                                            messageFont:[NSFont systemFontOfSize:13]];
             _emptyPage.translatesAutoresizingMaskIntoConstraints = YES;
             [self addSubview:_emptyPage];
             LWShelfAnnounce([NSString stringWithFormat:@"%@. %@", words[1], words[2]], self);

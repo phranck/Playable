@@ -29,6 +29,22 @@ NS_ASSUME_NONNULL_BEGIN
                             message:(nullable NSString *)message;
 
 /**
+ The full size in fonts of the caller, for a place whose other texts are not set in the font of the app.
+
+ @param symbolName  The SF Symbol shown above the title.
+ @param title       What is missing, in a few words, already localized.
+ @param message     A sentence saying what would be here, already localized. May be nil.
+ @param titleFont   The font of the title.
+ @param messageFont The font of the sentence.
+ @return The view, ready to be laid out over whatever is empty.
+ */
++ (instancetype)viewWithSymbolNamed:(NSString *)symbolName
+                              title:(NSString *)title
+                            message:(nullable NSString *)message
+                          titleFont:(NSFont *)titleFont
+                        messageFont:(NSFont *)messageFont;
+
+/**
  The same thing small enough for a card in the menu bar panel.
 
  @param symbolName The SF Symbol shown above the title.

@@ -8,6 +8,8 @@
 #import <XCTest/XCTest.h>
 #import "LWAppLanguage.h"
 #import "LWContentUnavailableView.h"
+#import "LWShelfLettering.h"
+#import "NSFont+Playable.h"
 #import "LWChoiceControl.h"
 #import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
@@ -27,6 +29,7 @@
 #import "Macros.h"
 #import "NSString+Playable.h"
 #import "NSTextField+Shelf.h"
+#import "NSTextField+Tools.h"
 
 @interface LWShelfPagesTests : XCTestCase
 @property (nonatomic, strong) LWShelfStage *stage;
@@ -315,11 +318,21 @@
     XCTAssertNotNil(empty);
     let labels = [[self.stage viewsOfClass:NSTextField.class in:empty] valueForKey:@"stringValue"];
     XCTAssertEqualObjects(labels, (@[NSLocalizedString(title, nil), NSLocalizedString(message, nil)]));
+    let fonts = [[self.stage viewsOfClass:NSTextField.class in:empty] valueForKey:@"font"];
+    XCTAssertEqualObjects(fonts, (@[[NSFont systemFontOfSize:17 weight:LWShelfStrongWeight], [NSFont systemFontOfSize:13]]), @"The font of the headline above");
     XCTAssertNotNil(((NSImageView *)[self.stage viewsOfClass:NSImageView.class in:empty].firstObject).image);
     let sheet = self.stage.sheet;
     let frame = [sheet convertRect:empty.bounds fromView:empty];
     XCTAssertEqualWithAccuracy(NSMidX(frame), NSMidX(sheet.bounds), 1);
     XCTAssertTrue(NSContainsRect(sheet.bounds, frame));
+}
+
+- (void)testTheEmptyPageOfTheOldInterfaceKeepsItsFont {
+    for (NSView *view in @[[LWContentUnavailableView viewWithSymbolNamed:@"magnifyingglass" title:@"A" message:@"B"],
+                           [LWContentUnavailableView compactViewWithSymbolNamed:@"magnifyingglass" title:@"A" message:@"B"]]) {
+        let names = [[view.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"class == %@", LWPlainLabel.class]] valueForKeyPath:@"font.fontName"];
+        XCTAssertEqualObjects(names, (@[NSFont.playableMediumFontName, NSFont.playableRegularFontName]));
+    }
 }
 
 - (void)testAnEmptyPageSaysWhatBelongsThere {

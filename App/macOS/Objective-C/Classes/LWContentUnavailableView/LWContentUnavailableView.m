@@ -70,6 +70,14 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
     return [self viewWithSymbolNamed:symbolName title:title message:message metrics:kRegularMetrics];
 }
 
++ (instancetype)viewWithSymbolNamed:(NSString *)symbolName
+                              title:(NSString *)title
+                            message:(NSString *)message
+                          titleFont:(NSFont *)titleFont
+                        messageFont:(NSFont *)messageFont {
+    return [self viewWithSymbolNamed:symbolName title:title message:message metrics:kRegularMetrics titleFont:titleFont messageFont:messageFont];
+}
+
 + (instancetype)compactViewWithSymbolNamed:(NSString *)symbolName title:(NSString *)title message:(NSString *)message {
     return [self viewWithSymbolNamed:symbolName title:title message:message metrics:kCompactMetrics];
 }
@@ -78,17 +86,35 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
                               title:(NSString *)title
                             message:(NSString *)message
                             metrics:(LWContentUnavailableMetrics)metrics {
+    return [self viewWithSymbolNamed:symbolName
+                               title:title
+                             message:message
+                             metrics:metrics
+                           titleFont:[NSFont fontWithName:NSFont.playableMediumFontName size:metrics.titleFontSize]
+                         messageFont:[NSFont fontWithName:NSFont.playableRegularFontName size:metrics.messageFontSize]];
+}
+
++ (instancetype)viewWithSymbolNamed:(NSString *)symbolName
+                              title:(NSString *)title
+                            message:(NSString *)message
+                            metrics:(LWContentUnavailableMetrics)metrics
+                          titleFont:(NSFont *)titleFont
+                        messageFont:(NSFont *)messageFont {
     LWContentUnavailableView *view = [[self alloc] initWithFrame:NSZeroRect];
     view.translatesAutoresizingMaskIntoConstraints = NO;
     view.metrics = metrics;
-    [view setupWithSymbolNamed:symbolName title:title message:message];
+    [view setupWithSymbolNamed:symbolName title:title message:message titleFont:titleFont messageFont:messageFont];
 
     return view;
 }
 
 // MARK: - Setup
 
-- (void)setupWithSymbolNamed:(NSString *)symbolName title:(NSString *)title message:(NSString *)message {
+- (void)setupWithSymbolNamed:(NSString *)symbolName
+                       title:(NSString *)title
+                     message:(NSString *)message
+                   titleFont:(NSFont *)titleFont
+                 messageFont:(NSFont *)messageFont {
     let metrics = self.metrics;
 
     // A template image tinted by the view, so the mark follows the appearance it is drawn in without
@@ -111,7 +137,7 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
     [self addSubview:symbolView];
 
     let titleLabel = LWPlainLabel.playableLabel;
-    titleLabel.font = [NSFont fontWithName:NSFont.playableMediumFontName size:metrics.titleFontSize];
+    titleLabel.font = titleFont;
     titleLabel.textColor = NSColor.labelColor;
     titleLabel.alignment = NSTextAlignmentCenter;
     titleLabel.stringValue = title;
@@ -138,7 +164,7 @@ static const LWContentUnavailableMetrics kCompactMetrics = {
     // Wrapped at a width of its own rather than at whatever room it is given, because a sentence run
     // across a whole window is a sentence nobody reads to the end of.
     let messageLabel = LWPlainLabel.playableLabel;
-    messageLabel.font = [NSFont fontWithName:NSFont.playableRegularFontName size:metrics.messageFontSize];
+    messageLabel.font = messageFont;
     messageLabel.textColor = NSColor.secondaryLabelColor;
     messageLabel.alignment = NSTextAlignmentCenter;
     messageLabel.stringValue = message;

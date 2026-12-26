@@ -229,6 +229,48 @@ static NSUInteger InkedRows(id image) {
     XCTAssertGreaterThan([self frontOf:book].layout.text_height, 0);
 }
 
+/// The smallest rectangle around the ink of a picture painted at twice its size, in points.
+static CGRect Ink(id image) {
+    NSData *pixels = Pixels(image);
+    const size_t row = CGImageGetBytesPerRow((__bridge CGImageRef)image), width = CGImageGetWidth((__bridge CGImageRef)image);
+    CGRect ink = CGRectNull;
+    for (size_t y = 0; y < pixels.length / row; y++) {
+        for (size_t x = 0; x < width; x++) {
+            if (((const uint8_t *)pixels.bytes)[y * row + x * 4 + 3] > 127) ink = CGRectUnion(ink, CGRectMake(x / 2.0, y / 2.0, 0.5, 0.5));
+        }
+    }
+    return ink;
+}
+
+- (void)testTheLetteringOfAButtonStandsInItsMiddleWithRoomBesideIt {
+    LWBookFront *front = [self frontOf:Book(8) size:CGSizeMake(580, 800) titles:@[@[@"HIH", @"HIH"]] filled:0];
+    const CGSize size = front.buttons[0].frame.size;
+    const CGRect ink = Ink(front.buttons[0].labels[0]);
+    XCTAssertGreaterThanOrEqual(CGRectGetMinX(ink), 16);
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(ink), size.width / 2, 0.75);
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(ink), size.height / 2, 0.75);
+}
+
+/// With everything a podcast can have, the row takes one line wherever a front gives it 450 points, and never more than two.
+- (void)testAllButtonsOfAPodcastFitOnItsFront {
+    NSArray *signs = @[@[@"", @""], @[@"", @""], @[@"", @""]];
+    NSArray *rows = @[@[@[@"Listen live", @"Pause"], @[@"Subscribe", @"Subscribed"], @[@"Put in Shelf", @"In Shelf"]],
+                      @[@[@"Live hören", @"Pause"], @[@"Abonnieren", @"Abonniert"], @[@"Ins Regal", @"Im Regal"]]];
+    for (NSArray *words in rows) for (int contents = 0; contents < 2; contents++) for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        LWBook *book = Book(binding);
+        book.hasContents = contents;
+        LWBookFront *front = [self frontOf:book size:CGSizeMake(580, 892) titles:[words arrayByAddingObjectsFromArray:signs] filled:0];
+        NSMutableSet<NSNumber *> *lines = [NSMutableSet set];
+        for (LWBookButton *button in front.buttons) [lines addObject:@(CGRectGetMinY(button.frame))];
+        XCTAssertTrue(front.buttonsFit, @"binding %d", binding);
+        XCTAssertLessThanOrEqual(lines.count, front.layout.actions.w >= 450 ? 1U : 2U, @"binding %d, %g", binding, front.layout.actions.w);
+        for (LWBookButton *button in front.buttons) {
+            XCTAssertGreaterThanOrEqual(CGRectGetMinX(button.frame), 34, @"binding %d", binding);
+            XCTAssertEqual(CGRectGetHeight(button.frame), BOOK_BUTTON_HEIGHT);
+        }
+    }
+}
+
 - (void)testAButtonWithoutLetteringIsRound {
     LWBookFront *front = [self frontOf:Book(8) size:CGSizeMake(620, 800) titles:@[@[@"Listen live", @"Pause"], @[@"", @""]] filled:0];
     XCTAssertEqualWithAccuracy(CGRectGetWidth(front.buttons[1].frame), BOOK_BUTTON_HEIGHT, 0.01);

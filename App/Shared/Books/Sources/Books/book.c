@@ -10,7 +10,7 @@
 /** Opacity of the picture on the spine, which looks printed that way. */
 #define PRINTED 0.94F
 /** Room between the lettering of a button and its ends, and between two buttons. */
-#define BUTTON_PADDING 12.0F
+#define BUTTON_PADDING 16.0F
 #define BUTTON_GAP 8.0F
 /** Size of the note behind the title and its distance from the title. */
 #define NOTE_SIZE 14.5F

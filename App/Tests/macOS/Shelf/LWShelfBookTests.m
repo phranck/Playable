@@ -211,7 +211,7 @@ static NSArray<CALayer *> *LayersNamed(NSString *name, CALayer *layer) {
     XCTAssertEqualObjects([[book.hotspots valueForKey:@"toolTip"] subarrayWithRange:NSMakeRange(2, 3)], [titles subarrayWithRange:NSMakeRange(2, 3)], @"A sign is explained");
     for (NSUInteger i = 2; i < 5; i++) {
         let hotspot = book.hotspots[i];
-        XCTAssertEqual(NSWidth(hotspot.frame), NSHeight(hotspot.frame), @"A sign stands on a round button");
+        XCTAssertTrue(CGSizeEqualToSize(hotspot.frame.size, CGSizeMake(BOOK_BUTTON_HEIGHT, BOOK_BUTTON_HEIGHT)), @"A sign stands on a round button");
         XCTAssertGreaterThanOrEqual(NSMinX(hotspot.frame), 34, @"Nothing covers the fold");
         [hotspot accessibilityPerformPress];
     }
