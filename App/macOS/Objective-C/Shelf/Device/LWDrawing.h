@@ -64,7 +64,7 @@ void LWText(CGContextRef context, NSString *text, NSFont *font, CGFloat tracking
 
 /// JetBrains Mono, the face of the captions.
 NSFont *LWCaptionFont(CGFloat size);
-/// Zen Dots, the face the project writes its name in.
+/// Barlow Condensed, the narrow face of the podcast's name.
 NSFont *LWNameFont(CGFloat size);
 
 NS_ASSUME_NONNULL_END

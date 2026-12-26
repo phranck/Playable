@@ -9,15 +9,17 @@
 #import "Macros.h"
 
 /// The least and the most space between two modules. Around them is as much metal as around the displays and keys of the device.
-static const CGFloat LWLeastGap = LWScaled(7), LWMostGap = LWScaled(14);
+static const CGFloat LWLeastGap = LWScaled(14), LWMostGap = LWScaled(28);
 /// From the lower edge of the plate to the lamps of the keys, with some air over them.
 static const CGFloat LWKeysRoom = LWScaled(108);
 static const CFTimeInterval LWPageTime = 0.35;
+/// The metal between the player and its speakers, beside the edge the player has anyway.
+static const CGFloat LWSpeakersGap = LWScaled(16);
 /// The least distance of what opens from the edge of the plate.
 static const CGFloat LWDrawerWall = 8;
 
 /// The dots of the display beside the keys, which leaves as much metal before their slot as in a module, its inset, and the place of its scroll bar and its arrows.
-enum { LWPagerColumns = 93, LWPagerRows = 20, LWPagerInset = 3, LWPagerTop = 1, LWBarColumn = LWPagerColumns - LWPagerInset - 3, LWBarRows = LWPagerRows - 2 * LWPagerTop, LWArrowColumn = LWBarColumn - 5 - 12 };
+enum { LWPagerColumns = 86, LWPagerRows = 20, LWPagerInset = 3, LWPagerTop = 1, LWBarColumn = LWPagerColumns - LWPagerInset - 3, LWBarRows = LWPagerRows - 2 * LWPagerTop, LWArrowColumn = LWBarColumn - 5 - 12 };
 /// After an opening the column runs on by half a module, once most of the plate is out, and settles.
 static const CFTimeInterval LWHintDelay = 0.35, LWHintTime = 0.55;
 
@@ -63,14 +65,14 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     LWFader *_turned;
 }
 
-+ (CGFloat)width { return LWModuleSize.width + LWMetalEdge; }
++ (CGFloat)width { return LWSpeakersGap + LWModuleSize.width + LWMetalEdge; }
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player sound:(LWShelfSound *)sound look:(LWModuleLook *)look left:(CGFloat)left {
     if (!(self = [super init])) return nil;
     _player = player;
     _sound = sound;
     _look = look;
-    _left = left;
+    _left = left + LWSpeakersGap;
     _moduleOf = [NSMutableDictionary dictionary];
     _layer = LWLayer(CGRectZero);
     CGRect metal = CGRectMake(left, 0, LWSpeakers.width, 1500);
@@ -128,8 +130,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     if (module) return module;
     LWShelfSound *sound = _sound;
     NSString *identifier = output.identifier;
-    module = [[LWModule alloc] initWithLook:_look name:@""
-                                    caption:NSLocalizedString(@"ON", @"Printed on the player, at most 6 letters") keyName:output.name finish:LWKeyYellow fader:YES lamp:LWYellowLight];
+    module = [[LWModule alloc] initWithLook:_look name:@"" caption:nil keyName:output.name finish:LWKeyYellow fader:YES lamp:LWYellowLight];
     module.key.action = ^{ [sound toggleOutput:identifier]; };
     module.fader.changed = ^(double level) { [sound setLevel:(float)level ofOutput:identifier]; };
     [module.fader goTo:output.on ? output.level : 0 motor:NO];
@@ -211,7 +212,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
 }
 
 - (void)openTo:(CGFloat)width duration:(CFTimeInterval)duration {
-    CGRect area = CGRectMake(_left - LWDrawerWall, 0, MAX(width - _left, 0), 1500);
+    // It begins at the edge of the player, so it ends within the plate all the way.
+    CGFloat start = _left - LWSpeakersGap;
+    CGRect area = CGRectMake(start - LWDrawerWall, 0, MAX(width - start, 0), 1500);
     LWMove(duration, ^{
         self->_drawer.frame = area;
         self->_drawer.bounds = area;
@@ -251,9 +254,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _column = LWColumnOf((NSInteger)_modules.count, _plate.height);
     _row = MIN(MAX(_row, 0), self.lastRow);
     CGFloat pitch = LWModuleSize.height + _column.gap, right = _left + LWModuleSize.width;
-    // The opening reaches to the middle of the gaps around its modules.
+    // The opening begins in the middle of a gap and ends shortly before the next module, which leaves room for the shadow of the lowest cap.
     CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2;
-    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch);
+    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch + _column.gap / 2 - LWRecessWall);
     BOOL pages = self.lastRow > 0;
     LWWithoutAnimation(^{
         self->_opening.frame = opening;
@@ -302,9 +305,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     NSInteger count = (NSInteger)outputs.count, first = _row + 1, last = MIN(_row + _column.seen - 1, count), more = count - (last - first + 1), playing = 0;
     for (NSInteger place = 1; place <= count; place++) playing += (place < first || place > last) && outputs[(NSUInteger)place - 1].on;
     LWDotPicture *picture = [[LWDotPicture alloc] initWithColumns:LWPagerColumns rows:LWPagerRows phosphor:_look.phosphor];
-    NSString *others = [NSString stringWithFormat:NSLocalizedString(@"%ld more", @"Player, how many speakers are out of sight, at most 13 letters"), (long)more];
+    NSString *others = [NSString stringWithFormat:NSLocalizedString(@"%ld more", @"Player, how many speakers are out of sight, at most 12 letters"), (long)more];
     [picture write:others column:LWPagerInset row:LWPagerTop face:LWFaceSmall tone:LWToneBright];
-    NSString *range = [NSString stringWithFormat:NSLocalizedString(@"%ld-%ld of %ld", @"Player, which speakers are in sight"), (long)first, (long)last, (long)count];
+    NSString *range = [NSString stringWithFormat:@"%ld-%ld/%ld", (long)first, (long)last, (long)count];
     NSString *heard = [NSString stringWithFormat:playing == 1 ? NSLocalizedString(@"%ld plays", @"Player, one speaker out of sight") : NSLocalizedString(@"%ld play", @"Player, several speakers out of sight"), (long)playing];
     [picture write:playing ? heard : range column:LWPagerInset row:LWPagerTop + 10 face:LWFaceSmall tone:playing ? LWToneBright : LWToneNormal];
     static const uint8_t up[] = {0x04, 0x0E, 0x1F, 0x04, 0x04, 0x04, 0x04}, down[] = {0x04, 0x04, 0x04, 0x04, 0x1F, 0x0E, 0x04};

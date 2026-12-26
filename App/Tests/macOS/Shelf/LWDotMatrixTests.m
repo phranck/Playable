@@ -27,8 +27,8 @@ static LWDotPicture *written(NSString *text, LWFace face) {
 
 - (void)testTheAppBringsTheFacesOfTheDevice {
     XCTAssertEqualObjects(LWCaptionFont(8).familyName, @"JetBrains Mono");
-    XCTAssertEqualObjects(LWNameFont(8).familyName, @"Zen Dots");
-    for (NSString *licence in @[@"JetBrainsMono-OFL", @"ZenDots-OFL"]) {
+    XCTAssertEqualObjects(LWNameFont(8).fontName, @"BarlowCondensed-SemiBold");
+    for (NSString *licence in @[@"JetBrainsMono-OFL", @"BarlowCondensed-OFL"]) {
         XCTAssertNotNil([NSBundle.mainBundle URLForResource:licence withExtension:@"txt"], @"%@", licence);
     }
 }
@@ -50,6 +50,49 @@ static LWDotPicture *written(NSString *text, LWFace face) {
     for (NSArray<NSString *> *pair in @[@[@"Ä", @"A"], @[@"ö", @"o"], @[@"Ü", @"U"], @[@"ß", @"s"]]) {
         XCTAssertNotEqualObjects(bytes(written(pair[0], LWFaceSmall)), bytes(written(pair[1], LWFaceSmall)), @"%@", pair[0]);
     }
+}
+
+/// The lowest row in which a name lights a dot.
+static NSInteger lowestRow(NSString *name) {
+    let picture = written(name, LWFaceName);
+    NSData *data = bytes(picture);
+    const uint32_t *dots = data.bytes;
+    for (NSInteger place = picture.columns * picture.rows - 1; place >= 0; place--) if (dots[place]) return place / picture.columns;
+    return -1;
+}
+
+/// Outlines without smoothing can slip by a row. Below the line a colon reads as a semicolon.
+- (void)testAColonInANameStandsOnTheLineOfItsLetters {
+    XCTAssertEqual(lowestRow(@":"), lowestRow(@"H"));
+    XCTAssertGreaterThan(lowestRow(@";"), lowestRow(@"H"));
+}
+
+/// The first column in which a name lights a dot.
+static NSInteger firstColumn(NSString *name) {
+    let picture = written(name, LWFaceName);
+    NSData *data = bytes(picture);
+    const uint32_t *dots = data.bytes;
+    for (NSInteger column = 0; column < picture.columns; column++) for (NSInteger row = 0; row < picture.rows; row++) if (dots[row * picture.columns + column]) return column;
+    return -1;
+}
+
+/// The last column in which a name lights a dot.
+static NSInteger lastColumn(NSString *name) {
+    let picture = written(name, LWFaceName);
+    NSData *data = bytes(picture);
+    const uint32_t *dots = data.bytes;
+    for (NSInteger column = picture.columns - 1; column >= 0; column--) for (NSInteger row = 0; row < picture.rows; row++) if (dots[row * picture.columns + column]) return column;
+    return -1;
+}
+
+- (void)testANameBeginsOnTheLineOfTheTextBelow {
+    for (NSString *name in @[@"CRE", @"Logbuch", @"Technik", @"Jung", @"Wrint", @"Äpfel", @"1984", @"iPod"]) XCTAssertEqual(firstColumn(name), 0, @"%@", name);
+}
+
+/// Its first letter reaches before its place and its last one beyond its own.
+- (void)testANameKeepsItsLastDots {
+    let name = @"jaï", wide = [name stringByAppendingString:@" "];
+    XCTAssertGreaterThanOrEqual([LWDotPicture columnsOfText:name face:LWFaceName], lastColumn(wide) + 1);
 }
 
 /// Names from all over the world, as the podcast directory has them.

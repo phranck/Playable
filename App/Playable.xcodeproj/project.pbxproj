@@ -133,8 +133,8 @@
 		FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FD634D061EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf */; };
 		280000000000000000000010 /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000020 /* JetBrainsMono-Regular.ttf */; };
 		280000000000000000000011 /* JetBrainsMono-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000021 /* JetBrainsMono-OFL.txt */; };
-		280000000000000000000012 /* ZenDots-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000022 /* ZenDots-Regular.ttf */; };
-		280000000000000000000013 /* ZenDots-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000023 /* ZenDots-OFL.txt */; };
+		280000000000000000000012 /* BarlowCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000022 /* BarlowCondensed-SemiBold.ttf */; };
+		280000000000000000000013 /* BarlowCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 280000000000000000000023 /* BarlowCondensed-OFL.txt */; };
 		FD6C8A8621D6452600EAF6DD /* NSString+Tools.m in Sources */ = {isa = PBXBuildFile; fileRef = FD6C8A8421D6452600EAF6DD /* NSString+Tools.m */; };
 		FD6C8A8A21D6477D00EAF6DD /* LWImageCache.m in Sources */ = {isa = PBXBuildFile; fileRef = FD6C8A8921D6477D00EAF6DD /* LWImageCache.m */; };
 		FD6C8A9021D649DE00EAF6DD /* NSTextField+Tools.m in Sources */ = {isa = PBXBuildFile; fileRef = FD6C8A8F21D649DE00EAF6DD /* NSTextField+Tools.m */; };
@@ -381,8 +381,8 @@
 		FD634D061EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ProximaNovaSoft-Medium.ttf"; sourceTree = "<group>"; };
 		280000000000000000000020 /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
 		280000000000000000000021 /* JetBrainsMono-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "JetBrainsMono-OFL.txt"; sourceTree = "<group>"; };
-		280000000000000000000022 /* ZenDots-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZenDots-Regular.ttf"; sourceTree = "<group>"; };
-		280000000000000000000023 /* ZenDots-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ZenDots-OFL.txt"; sourceTree = "<group>"; };
+		280000000000000000000022 /* BarlowCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowCondensed-SemiBold.ttf"; sourceTree = "<group>"; };
+		280000000000000000000023 /* BarlowCondensed-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "BarlowCondensed-OFL.txt"; sourceTree = "<group>"; };
 		FD6C8A8321D644A100EAF6DD /* Macros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Macros.h; sourceTree = "<group>"; };
 		FD6C8A8421D6452600EAF6DD /* NSString+Tools.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSString+Tools.m"; sourceTree = "<group>"; };
 		FD6C8A8521D6452600EAF6DD /* NSString+Tools.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSString+Tools.h"; sourceTree = "<group>"; };
@@ -895,8 +895,8 @@
 				FD634CF81EF1F76B006243A4 /* ProximaNovaSoft-Regular.ttf */,
 				280000000000000000000020 /* JetBrainsMono-Regular.ttf */,
 				280000000000000000000021 /* JetBrainsMono-OFL.txt */,
-				280000000000000000000022 /* ZenDots-Regular.ttf */,
-				280000000000000000000023 /* ZenDots-OFL.txt */,
+				280000000000000000000022 /* BarlowCondensed-SemiBold.ttf */,
+				280000000000000000000023 /* BarlowCondensed-OFL.txt */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -1501,8 +1501,8 @@
 				FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */,
 				280000000000000000000010 /* JetBrainsMono-Regular.ttf in Resources */,
 				280000000000000000000011 /* JetBrainsMono-OFL.txt in Resources */,
-				280000000000000000000012 /* ZenDots-Regular.ttf in Resources */,
-				280000000000000000000013 /* ZenDots-OFL.txt in Resources */,
+				280000000000000000000012 /* BarlowCondensed-SemiBold.ttf in Resources */,
+				280000000000000000000013 /* BarlowCondensed-OFL.txt in Resources */,
 				E27271226B4D9898BA4777FB /* LiveLight.icon in Resources */,
 				FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */,
 				5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */,

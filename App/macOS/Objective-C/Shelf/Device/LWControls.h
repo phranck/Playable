@@ -9,9 +9,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// The colors of the panel, 0xRRGGBB.
-static const uint32_t LWWhiteLight = 0xF1F4FF, LWAccentShade = 0xD3231F, LWYellowShade = 0xFBAC3E;
+static const uint32_t LWWhiteLight = 0xF1F4FF, LWAccentShade = 0xC23928, LWYellowShade = 0xEFB051;
 /// The light of a yellow and of a green LED. The yellow stays clear of the orange of the play key.
-static const uint32_t LWYellowLight = 0xF4DC3C, LWGreenLight = 0x66D455;
+static const uint32_t LWYellowLight = 0xEFDD58, LWGreenLight = 0x7FD164;
 
 /// Lays the fine grain of painted metal over a path.
 void LWDrawGrain(CGContextRef context, CGPathRef path);
@@ -99,7 +99,7 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 + (instancetype)keyAt:(CGRect)area finish:(LWKeyFinish)finish name:(NSString *)name;
 @end
 
-/// How wide the dark slot shows around a key, the round button and a module.
+/// How wide the dark slot shows around a key and the round button.
 static const CGFloat LWSlotWall = 2;
 /// The slot a part lies in, drawn `LWSlotWall` larger than the part on every side. `corner` is that of the part.
 void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);

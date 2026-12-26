@@ -170,6 +170,15 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
     XCTAssertEqual(module.controls.count, 3u);
 }
 
+/// Its recess and its slot lie on the lines of the large plate, without a rim around them.
+- (void)testNoFrameSurroundsAModule {
+    let look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
+    let module = [[LWModule alloc] initWithLook:look name:@"Volume Kitchen" caption:@"ON" keyName:@"Kitchen" finish:LWKeyYellow fader:YES lamp:LWYellowLight];
+    XCTAssertEqual(CGRectGetMinX(module.text.area), LWRecessWall);
+    XCTAssertEqual(CGRectGetMinY(module.text.area), LWRecessWall);
+    XCTAssertEqual(CGRectGetMaxX(module.key.area), LWModuleSize.width - LWSlotWall);
+}
+
 - (void)testAModuleSaysWhatItsSpeakerDoes {
     let look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
     let module = [[LWModule alloc] initWithLook:look name:@"Volume Kitchen" caption:@"ON" keyName:@"Kitchen" finish:LWKeyYellow fader:YES lamp:LWYellowLight];
@@ -184,6 +193,15 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
     XCTAssertTrue(module.key.lamp.isLit);
     XCTAssertFalse(module.key.lamp.blinks);
     XCTAssertTrue(module.key.isLatched);
+}
+
+/// The lamp says enough about a speaker, so its key goes without a caption.
+- (void)testAKeyNeedsNoCaption {
+    let look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
+    let module = [[LWModule alloc] initWithLook:look name:@"Volume Kitchen" caption:nil keyName:@"Kitchen" finish:LWKeyYellow fader:YES lamp:LWYellowLight];
+    XCTAssertNil(module.key.caption);
+    XCTAssertEqualObjects(module.key.accessibilityLabel, @"Kitchen");
+    XCTAssertEqual(module.controls.count, 3u);
 }
 
 - (void)testANoticeWithoutAKeyIsOnlyADisplay {
