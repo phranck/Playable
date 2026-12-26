@@ -785,6 +785,21 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertEqual(CGRectGetMinX(back.area) - CGRectGetMaxX(display.area), CGRectGetMinX(module.key.area) - CGRectGetMaxX(module.text.area));
 }
 
+/// The modules disappear before the keys that turn the pages, their lamps and their display.
+- (void)testMovingModulesNeverReachThePageKeys {
+    [self openSpeakers:12];
+    for (NSNumber *height in @[@(LWLargeHeight), @(LWLargeHeight + 60), @(LWLargeHeight + 170)]) {
+        [self.device setPlate:CGRectMake(0, 0, [self.device widthForLarge:YES], height.doubleValue) large:YES duration:0];
+        LWKey *more = [self controlNamed:NSLocalizedString(@"More speakers", @"")];
+        let controls = self.device.controls;
+        let display = controls[[controls indexOfObjectIdenticalTo:more] - 2];
+        let end = MIN(CGRectGetMinY(display.area) - LWRecessWall, more.lamp.position.y - LWLampRadius);
+        LWModule *last = self.device.modules.lastObject;
+        XCTAssertLessThan(CGRectGetMaxY(last.layer.superlayer.frame), end, @"%@", height);
+        XCTAssertGreaterThan(CGRectGetMaxY(last.layer.superlayer.frame), CGRectGetMaxY(last.layer.frame), @"The lowest one is whole at %@", height);
+    }
+}
+
 /// Whoever scrolls the list with the pointer over a fader wants to see other speakers, not to change a volume.
 - (void)testScrollingOverAFaderPagesAndKeepsEveryVolume {
     [self openSpeakers:12];

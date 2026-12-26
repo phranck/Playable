@@ -252,10 +252,16 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _column = LWColumnOf((NSInteger)_modules.count, _plate.height);
     _row = MIN(MAX(_row, 0), self.lastRow);
     CGFloat pitch = LWModuleSize.height + _column.gap, right = _left + LWModuleSize.width;
-    // The opening begins in the middle of a gap and ends shortly before the next module, which leaves room for the shadow of the lowest cap.
-    CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2;
-    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch + _column.gap / 2 - LWRecessWall);
     BOOL pages = self.lastRow > 0;
+    CGSize size = [LWDotField displaySizeWithColumns:LWPagerColumns rows:LWPagerRows];
+    // Its recess begins with the modules and ends on the line where the slot of the keys ends.
+    CGRect display = {{_left + LWRecessWall, _keyTop + LWKey.deckSize.height + LWSlotWall - LWRecessWall - size.height}, size};
+    CGFloat lamps = _keyTop - LWSlotWall - LWLampRise;
+    // The opening begins in the middle of a gap. It ends in the middle of the one above the page keys, their lamps and their display, or
+    // without them so far below the last module that the shadow of its cap has room.
+    CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2, end = LWMetalEdge + _column.seen * pitch - _column.gap;
+    end = pages ? (end + MIN(CGRectGetMinY(display) - LWRecessWall, lamps - LWLampRadius)) / 2 : end + _column.gap - LWRecessWall;
+    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, end - top);
     LWWithoutAnimation(^{
         self->_opening.frame = opening;
         self->_opening.bounds = opening;
@@ -270,11 +276,8 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
             (void)stop;
             key.area = (CGRect){{bank.origin.x + LWSlotWall + place * LWBankStep, self->_keyTop}, LWKey.deckSize};
             LWPlaceCaption(key.caption, CGRectGetMidX(key.area), self->_captionLine);
-            key.lamp.position = CGPointMake(CGRectGetMidX(key.area), self->_keyTop - LWSlotWall - LWLampRise);
+            key.lamp.position = CGPointMake(CGRectGetMidX(key.area), lamps);
         }];
-        // Its recess begins with the modules and ends on the line where the slot of the keys ends.
-        CGSize size = [LWDotField displaySizeWithColumns:LWPagerColumns rows:LWPagerRows];
-        CGRect display = {{self->_left + LWRecessWall, CGRectGetMaxY(self->_before.area) + LWSlotWall - LWRecessWall - size.height}, size};
         self->_pagerFrame.frame = CGRectInset(display, -LWFrameRoom, -LWFrameRoom);
         self->_pagerField.position = [LWDotField areaInDisplay:display].origin;
         self->_pagerShade.frame = display;
