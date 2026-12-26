@@ -5,10 +5,12 @@
 
 #import "LWFader.h"
 
-/// The cap, and the slot it rides in.
-static const CGFloat LWCapWidth = LWScaled(17), LWCapHeight = LWScaled(10), LWSlotHeight = 3;
+/// The round cap, and the slot it rides in.
+static const CGFloat LWCapSize = 17, LWSlotHeight = 4;
+/// The length of a tick. The scale stands on the slot, and the cap rides over it.
+static const CGFloat LWTickHeight = 4;
 /// The room around the cap for its shadow.
-static const CGFloat LWCapRoom = 4;
+static const CGFloat LWCapRoom = 10;
 /// How far beside its middle a hand still takes hold of the cap.
 static const CGFloat LWReach = 12;
 /// The time the motor takes from one end to the other. It runs at one speed.
@@ -21,28 +23,35 @@ static const NSInteger LWScaleParts = 10;
 
 /// The way of the cap's middle in an area of a width: the longest that keeps the cap within the slot and puts all ticks on whole pixels, equally far apart.
 static CGFloat LWCapTravel(CGFloat width, CGFloat inset) {
-    return floor((width - 2 * inset - LWCapWidth) / LWScaleParts * 2) / 2 * LWScaleParts;
+    return floor((width - 2 * inset - LWCapSize) / LWScaleParts * 2) / 2 * LWScaleParts;
 }
 
 void LWDrawFaderSlot(CGContextRef context, CGRect area, CGFloat inset, NSColor *ink) {
     CGFloat middle = CGRectGetMidY(area), travel = LWCapTravel(area.size.width, inset), left = CGRectGetMidX(area) - travel / 2;
     for (NSInteger tick = 0; tick <= LWScaleParts; tick++) {
         CGFloat x = left + tick * travel / LWScaleParts - 0.5;
-        LWFill(context, LWRounded(CGRectMake(x, middle - LWCapHeight / 2 - 4, 0.5, 3), 0), [ink colorWithAlphaComponent:0.9]);
+        LWFill(context, LWRounded(CGRectMake(x, middle - LWSlotHeight / 2 - LWTickHeight, 0.5, LWTickHeight), 0), [ink colorWithAlphaComponent:0.9]);
     }
     CGRect slot = CGRectMake(area.origin.x + inset, middle - LWSlotHeight / 2, area.size.width - 2 * inset, LWSlotHeight);
-    LWFill(context, LWCapsule(CGRectOffset(slot, 0, 0.5)), LWWhite(LWGlint));
-    LWFill(context, LWCapsule(slot), LWHex(0x0C0D0E, 1));
+    // One point deep: a light edge below it, and the dark of its upper wall on the ground.
+    LWFill(context, LWCapsule(CGRectOffset(slot, 0, 1)), LWWhite(0.2));
+    LWFill(context, LWCapsule(slot), LWHex(0x050506, 1));
+    CGContextSaveGState(context);
+    CGContextAddPath(context, LWCapsule(slot));
+    CGContextClip(context);
+    LWFill(context, LWCapsule(CGRectOffset(slot, 0, 1)), LWHex(0x1D1E20, 1));
+    CGContextRestoreGState(context);
 }
 
-/// A small flat cap in matte white with a fine chamfer, and an orange line that marks the level.
+/// A small round cap in matte white with a fine chamfer, and an orange line that marks the level. It stands above the plate, so its shadow falls softly to the lower right.
 static void LWDrawCap(CGContextRef context) {
-    CGRect rect = CGRectMake(LWCapRoom, LWCapRoom, LWCapWidth, LWCapHeight);
-    CGPathRef cap = LWRounded(rect, 2);
+    CGRect rect = CGRectMake(LWCapRoom, LWCapRoom, LWCapSize, LWCapSize);
+    CGPathRef cap = LWCapsule(rect);
+    LWDropShadow(context, cap, LWBlack(0.4), 1.5, 3, 2.25);
     LWDropShadow(context, cap, LWBlack(0.45), 0.5, 0.75, 0.75);
     LWGradient(context, cap, @[LWHex(0xFFFFFF, 1), LWHex(0xC9CBCD, 1), LWHex(0x7C7F82, 1)], @[@0.1, @0.5, @0.9], rect.origin, CGPointMake(CGRectGetMaxX(rect), CGRectGetMaxY(rect)));
-    LWFill(context, LWRounded(CGRectInset(rect, 1, 1), 1), LWHex(0xEDECE8, 1));
-    LWFill(context, LWRounded(CGRectMake(CGRectGetMidX(rect) - 0.5, rect.origin.y + 1, 1, LWCapHeight - 2), 0), LWHex(0xF0501E, 1));
+    LWFill(context, LWCapsule(CGRectInset(rect, 1, 1)), LWHex(0xEDECE8, 1));
+    LWFill(context, LWRounded(CGRectMake(CGRectGetMidX(rect) - 0.5, rect.origin.y + 3, 1, LWCapSize - 6), 0), LWHex(0xDE5D2E, 1));
 }
 
 @implementation LWFader {
@@ -62,7 +71,7 @@ static void LWDrawCap(CGContextRef context) {
     fader.accessibilityOrientation = NSAccessibilityOrientationHorizontal;
     fader.accessibilityMinValue = @0;
     fader.accessibilityMaxValue = @100;
-    fader->_cap = LWLayer(CGRectMake(0, 0, LWCapWidth + 2 * LWCapRoom, LWCapHeight + 2 * LWCapRoom));
+    fader->_cap = LWLayer(CGRectMake(0, 0, LWCapSize + 2 * LWCapRoom, LWCapSize + 2 * LWCapRoom));
     LWDrawLayer(fader->_cap, ^(CGContextRef context) { LWDrawCap(context); });
     [fader.layer addSublayer:fader->_cap];
     LWWithoutAnimation(^{ fader->_cap.position = CGPointMake([fader placeOf:0], area.size.height / 2); });

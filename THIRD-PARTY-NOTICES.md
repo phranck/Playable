@@ -47,8 +47,8 @@ The player is lettered in these two. Both licence texts lie beside the fonts in 
 [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)
 The JetBrains Mono Project Authors · SIL Open Font License 1.1
 
-[Zen Dots](https://github.com/googlefonts/zen-dots)
-The Dots Project Authors · SIL Open Font License 1.1
+[Barlow Condensed](https://github.com/jpt/barlow)
+The Barlow Project Authors · SIL Open Font License 1.1
 
 ## Fonts of the books
 

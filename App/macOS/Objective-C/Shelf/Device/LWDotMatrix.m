@@ -74,6 +74,10 @@ static NSUInteger LWUnitsBeforeEllipsis(NSString *text, NSFont *font, CGFloat wi
     return (NSUInteger)units;
 }
 
+/// Where a name starts so that its first letter lights the first column. The space a font keeps before that letter, or the part that
+/// reaches before its place, would move the name off the line of the text below.
+static CGFloat LWNameStart(CTLineRef line) { return -round(CGRectGetMinX(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds))); }
+
 static double LWWidth(CTLineRef line) { return CTLineGetTypographicBounds(line, NULL, NULL, NULL); }
 
 /// The letters of the scripts that run from right to left.
@@ -210,9 +214,9 @@ static BOOL LWNeedsOnePiece(NSString *text) {
 
 /// The colors of the tones, 0xRRGGBB, for each phosphor: ghost, normal, bright.
 static const uint32_t LWShades[3][3] = {
-    {0x1B3438, 0x5FB7C7, 0x7AEBFF},
+    {0x213338, 0x75B5C5, 0x96E8FD},
     {0x2A2E38, 0xCDD6E6, 0xF4F8FF},
-    {0x3A2A0E, 0xE0A53A, 0xFFCF6B},
+    {0x372B12, 0xD7A84C, 0xF7D178},
 };
 
 /// The color of a tone. Dim lies three quarters from ghost to normal, peak three fifths from bright to white.
@@ -247,7 +251,7 @@ static uint8_t LWSegments(unichar character) {
 }
 
 /// The font of a name, and the row its letters stand on. Its outlines become dots without smoothing.
-static const CGFloat LWNameSize = 16;
+static const CGFloat LWNameSize = 18;
 enum { LWNameRows = 20, LWNameBase = 15 };
 
 @implementation LWDotPicture {
@@ -326,12 +330,13 @@ enum { LWNameRows = 20, LWNameBase = 15 };
     NSFont *face = LWNameFont(LWNameSize);
     NSData *coverage = LWCoverage(width, LWNameRows, ^(CGContextRef context) {
         CTLineRef line = LWCreateLine(text, face);
+        CGFloat start = LWNameStart(line);
         for (id part in (__bridge NSArray *)CTLineGetGlyphRuns(line)) {
             CTRunRef run = (__bridge CTRunRef)part;
             NSFont *font = ((__bridge NSDictionary *)CTRunGetAttributes(run))[NSFontAttributeName];
             // The face of the names has hard dots. What it lacks comes from the system and needs shades.
             CGContextSetShouldAntialias(context, ![font.familyName isEqualToString:face.familyName]);
-            CGContextSetTextPosition(context, 0, LWNameRows - LWNameBase);
+            CGContextSetTextPosition(context, start, LWNameRows - LWNameBase);
             CTRunDraw(run, context, CFRangeMake(0, 0));
         }
         CFRelease(line);
@@ -402,7 +407,8 @@ enum { LWNameRows = 20, LWNameBase = 15 };
     if (face == LWFaceSmall) return [self columnsOfText:text size:1];
     if (face == LWFaceName) {
         CTLineRef line = LWCreateLine(text, LWNameFont(LWNameSize));
-        double width = LWWidth(line);
+        // The last letter may reach beyond its place.
+        double width = MAX(LWWidth(line), CGRectGetMaxX(CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds)) + LWNameStart(line));
         CFRelease(line);
         return (NSInteger)ceil(width);
     }
