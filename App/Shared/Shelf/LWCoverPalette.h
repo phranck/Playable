@@ -39,6 +39,18 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)init NS_UNAVAILABLE;
 
 /**
+ Tells the palette which book a podcast has where the two identifiers differ, as they do for a live podcast.
+
+ Whether a book is light follows from the identifier of the book, and many who ask for colors only know the podcast.
+ The palette remembers it for as long as it lives. Colors kept for another kind of book are computed again as soon as
+ a cover is there.
+
+ @param book       The identifier the binding follows from, `LWBook.identifier`.
+ @param identifier The identifier the colors are asked for with.
+ */
+- (void)useBook:(NSString *)book forPodcast:(NSString *)identifier;
+
+/**
  The colors of a podcast's book.
 
  @param identifier The permanent ID of the podcast. Its colors are kept under it.

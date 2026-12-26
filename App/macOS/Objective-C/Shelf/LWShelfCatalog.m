@@ -8,6 +8,7 @@
 #import "LWChannel+Convenience.h"
 #import "LWChannel+PodcastText.h"
 #import "LWChannelManager.h"
+#import "LWCoverPalette.h"
 #import "LWImageCache.h"
 #import "LWLiveMatcher.h"
 #import "LWPlayer.h"
@@ -251,6 +252,7 @@ static BOOL LWShelfHasStarted(LWShelfBroadcast broadcast) {
         let podcast = [[LWShelfPodcast alloc] initWithIdentifier:channel.channelId name:channel.podcastTitle];
         let known = [self knownBookOfChannel:channel];
         podcast.bookID = known ?: feed.identifier ?: [self bookOfUnreadChannel:channel];
+        [LWCoverPalette.sharedPalette useBook:podcast.bookID forPodcast:podcast.identifier];
         podcast.text = channel.podcastSummary ?: @"";
         podcast.creator = channel.creator ?: @"";
         podcast.followers = channel.followerCount;
