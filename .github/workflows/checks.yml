@@ -1,3 +1,4 @@
+# The app tests need a Mac, so Scripts/check-pull-request.sh runs them elsewhere and reports them as a commit status.
 name: Checks
 on:
   pull_request:
@@ -18,22 +19,8 @@ jobs:
     name: Scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      tests: ${{ steps.select.outputs.tests }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The merge commit and its parents, for the changed paths.
-          fetch-depth: 2
-      - name: Select the tests for the changed paths
-        id: select
-        run: |
-          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
-              tests=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD | Scripts/changed-tests.sh)
-          else
-              tests='["mac","iphone"]'
-          fi
-          echo "tests=$tests" | tee -a "$GITHUB_OUTPUT"
       - name: Get actionlint and ShellCheck
         env:
           ACTIONLINT: 1.7.12
@@ -53,65 +40,3 @@ jobs:
           actionlint
           shellcheck -x Scripts/*.sh
           Scripts/check-test-status.sh
-
-  tests:
-    name: Tests (${{ matrix.app }})
-    needs: scripts
-    if: needs.scripts.outputs.tests != '[]'
-    strategy:
-      # A failure in one app must not hide the result of the other.
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.scripts.outputs.tests) }}
-    runs-on: xcode-27
-    timeout-minutes: 12
-    env:
-      # The runner has no developer certificate, so it signs the Mac test host ad hoc.
-      CODE_SIGN_IDENTITY: '-'
-    steps:
-      - uses: actions/checkout@v7
-      - name: Select the Xcode release of the project
-        run: |
-          IFS=+ read -r version _ < .xcode-version
-          echo "DEVELOPER_DIR=/Applications/Xcode_$version.app" >> "$GITHUB_ENV"
-      - name: Reuse the packages
-        uses: actions/cache@v6
-        with:
-          path: .build/tests/SourcePackages
-          key: packages-${{ hashFiles('.xcode-version', 'App/Playable.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-      - name: Test the book renderer
-        if: matrix.app == 'mac' && hashFiles('App/Shared/Books/Package.swift') != ''
-        run: |
-          Scripts/check-xcode.sh
-          swift test --package-path App/Shared/Books
-          Scripts/check-book-symbols.sh App/Shared/Books/.build
-      - name: Test the Mac app
-        if: matrix.app == 'mac'
-        run: Scripts/run-tests.sh
-      - name: Test the iPhone app
-        if: matrix.app == 'iphone'
-        run: Scripts/run-iphone-tests.sh
-      - name: Keep the test report of a failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: report-${{ matrix.app }}
-          path: .build/tests/Logs/Test
-          retention-days: 7
-
-  # A skipped job counts as passed, even when a failure skipped it. This one always reports.
-  result:
-    name: Result
-    needs: [scripts, tests]
-    if: always()
-    runs-on: ubuntu-slim
-    timeout-minutes: 2
-    permissions: {}
-    env:
-      SCRIPTS: ${{ needs.scripts.result }}
-      TESTS: ${{ needs.tests.result }}
-    steps:
-      - name: Require the scripts and every started test
-        run: |
-          echo "Scripts: $SCRIPTS, tests: $TESTS"
-          [[ $SCRIPTS == success && ( $TESTS == success || $TESTS == skipped ) ]]

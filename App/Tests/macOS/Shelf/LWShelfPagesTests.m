@@ -30,6 +30,7 @@
 #import "NSString+Playable.h"
 #import "NSTextField+Shelf.h"
 #import "NSTextField+Tools.h"
+#import "XCTestCase+Playable.h"
 
 @interface LWShelfPagesTests : XCTestCase
 @property (nonatomic, strong) LWShelfStage *stage;
@@ -548,7 +549,7 @@
     }
     let perStep = (CFAbsoluteTimeGetCurrent() - start) / steps;
     NSLog(@"One jump over two screens: %.2f ms", perStep * 1000);
-    XCTAssertLessThan(perStep, 0.008, @"A whole new screen has to fit into one frame");
+    XCTAssertLessThan(perStep, [self timeLimit:0.008], @"A whole new screen has to fit into one frame");
     XCTAssertLessThan([self.stage viewsOfClass:LWPodcastTile.class in:self.stage.sheet].count, 90);
     XCTAssertTrue([[self identifiersOf:LWPodcastTile.class] containsObject:[LWShelfLists subscriptionsAmong:self.stage.example.podcasts].lastObject.identifier]);
 }
@@ -876,7 +877,7 @@
     [self.stage.sheet searchFor:@"podcast 2"];
     let duration = CFAbsoluteTimeGetCurrent() - start;
     NSLog(@"A search over 3000 podcasts: %.1f ms", duration * 1000);
-    XCTAssertLessThan(duration, 0.1);
+    XCTAssertLessThan(duration, [self timeLimit:0.1]);
 }
 
 // MARK: - First start
