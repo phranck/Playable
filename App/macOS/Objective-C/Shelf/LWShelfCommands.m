@@ -171,8 +171,7 @@
 
 /// Carries out something from the menu bar, which is there also whilst the window is not.
 - (void)open:(LWShortcut *)shortcut {
-    if (self.window.isMiniaturized) [self.window deminiaturize:nil];
-    else if (!self.window.isVisible) [self.window makeKeyAndOrderFront:nil];
+    if (!self.window.isVisible) [self.window comeForward];
     if ([self canCarryOut:shortcut]) [self carryOut:shortcut];
 }
 

@@ -7,6 +7,7 @@
 #import "LWShelfWindow.h"
 #import "LWShelfHotspot.h"
 #import "LWShelfLayout.h"
+#import "LWShelfMotion.h"
 #import "Macros.h"
 #import "NSApplication+Tools.h"
 #import "NSView+ShelfOrder.h"
@@ -19,6 +20,8 @@ static const CGFloat kButtonsTop = 18;
 static const CGFloat kButtonsMargin = 12;
 /// How far the pointer may wander before a click becomes a drag, in points.
 static const CGFloat kClickTolerance = 3;
+/// The time in which the window fades in, in seconds.
+static const NSTimeInterval kOpeningTime = 0.42;
 
 @interface LWShelfWindow ()
 @property (nonatomic, getter=isKeyboardInUse) BOOL keyboardInUse;
@@ -73,6 +76,29 @@ void LWShelfNoteAction(NSView *view) {
 
     return self;
 }
+
+- (void)comeForward {
+    if (self.isMiniaturized) {
+        [self deminiaturize:nil];
+        return;
+    }
+    let opens = !self.isVisible;
+    if (opens) self.alphaValue = 0;
+    [self makeKeyAndOrderFront:nil];
+    if (!opens) return;
+
+    let duration = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? LWShelfFadeTime : kOpeningTime;
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = duration;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        self.animator.alphaValue = 1;
+    }];
+    // Whilst the display sleeps macOS animates nothing, and the window would stay out of sight.
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(endFade) object:nil];
+    [self performSelector:@selector(endFade) withObject:nil afterDelay:duration + 0.1 inModes:@[NSRunLoopCommonModes]];
+}
+
+- (void)endFade { self.alphaValue = 1; }
 
 - (void)endHolding { if (self.modifiersDidChange) self.modifiersDidChange(nil); }
 

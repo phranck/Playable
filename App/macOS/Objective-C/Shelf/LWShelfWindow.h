@@ -28,6 +28,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (instancetype)initWithShelf:(NSView *)shelf autosaveName:(NSString *)autosave;
 
+/// Shows the window in front of all others. A closed one fades in, one in the Dock comes back from there.
+- (void)comeForward;
+
 /// Lets VoiceOver say something that nobody has the focus on.
 - (void)announce:(NSString *)text;
 
