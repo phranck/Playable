@@ -144,7 +144,7 @@ GitHub itself runs no app tests. For a pull request it only checks the scripts a
 | `App/NotificationService` | Notification extension of both apps. Adds the cover to push notifications, on iPhone also the number for the app icon, and applies the language and sound chosen in the app |
 | `App/macOS` | Playable for the Mac |
 | `App/Tests` | Tests for iPhone, Mac and shared code |
-| `Catalog/bindings` | Chooses a book binding for every podcast by its subject. `select_podcasts.py` picks the podcasts of a language from the Podcast Index database, `assign.py` asks a local language model |
+| `Catalog/bindings` | Chooses a book binding for every podcast by its subject. `select_podcasts.py` picks the active podcasts of every language from the Podcast Index database, `assign.py` asks a local language model, and `shards.py` divides the podcasts into the jobs of `bindings-all.yml` and unites their results |
 | `Scripts` | Build, test and check scripts |
 | `Ressources` | Sources of the app icons |
 | `ReleaseNotes` | Release notes of Podlive, the former Mac app |

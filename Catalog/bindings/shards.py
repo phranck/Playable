@@ -54,7 +54,8 @@ def main():
     command = commands.add_parser('split', help='write 0.json, 1.json and so on, and print how many there are')
     command.add_argument('folder', type=pathlib.Path, help='existing folder for the lists of the jobs')
     command.add_argument('lists', type=pathlib.Path, nargs='+', help='lists of select_podcasts.py')
-    command.add_argument('--known', type=pathlib.Path, nargs='*', default=[], help='results that are already there')
+    command.add_argument('--known', type=pathlib.Path, nargs='+', required=True,
+                         help='results that are already there')
     command.add_argument('--size', type=int, required=True, help='at most this many podcasts per job')
     command.add_argument('--most', type=int, required=True, help='at most this many jobs')
     command = commands.add_parser('merge', help='add results to a file without changing what is there')

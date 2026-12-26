@@ -1,6 +1,11 @@
 # Gives every active podcast outside German a book binding. It is started by hand only, and one run does not finish all
 # podcasts. The next run gets the number of the run before it and goes on there, also after a run that was cancelled.
 # "Re-run failed jobs" continues the lists of the jobs that failed.
+#
+# The lists of select_podcasts.py come from podcasts.tar.xz in the draft release "bindings-lists", because the Podcast
+# Index refuses downloads from GitHub's machines. A draft is visible only to those who may write to the repository:
+#   tar -cJf podcasts.tar.xz -C <folder of the lists> <the lists without German>
+#   gh release create bindings-lists podcasts.tar.xz --draft --title "Podcasts for the book bindings"
 name: Book bindings of all podcasts
 on:
   workflow_dispatch:
@@ -38,7 +43,11 @@ jobs:
   prepare:
     name: Lists
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      # Reading a draft release needs the right to write.
+      contents: write
     outputs:
       numbers: ${{ steps.split.outputs.numbers }}
     steps:
@@ -61,12 +70,12 @@ jobs:
           path: known.json
           overwrite: true
       - name: Get the podcasts
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir "$RUNNER_TEMP/dump" lists
-          curl -fsSL --retry 3 -A "Mozilla/5.0" https://public.podcastindex.org/podcastindex_feeds.db.tgz | tar -xzO ./podcastindex_feeds.db > "$RUNNER_TEMP/dump/feeds.db"
-          python3 -I Catalog/bindings/select_podcasts.py "$RUNNER_TEMP/dump/feeds.db" lists --known known.json
-          # The German podcasts were computed before.
-          rm lists/de.json
+          gh release download bindings-lists --repo "$GITHUB_REPOSITORY" --pattern podcasts.tar.xz
+          mkdir lists
+          tar -xJf podcasts.tar.xz -C lists
       - name: Divide them into jobs
         id: split
         env:
@@ -74,7 +83,7 @@ jobs:
           SIZE: ${{ inputs.size }}
         run: |
           mkdir jobs
-          count=$(python3 Catalog/bindings/shards.py split jobs lists/*.json --size "$SIZE" --most "$((JOBS < 256 ? JOBS : 256))")
+          count=$(python3 Catalog/bindings/shards.py split jobs lists/*.json --known known.json --size "$SIZE" --most "$((JOBS < 256 ? JOBS : 256))")
           echo "$count lists"
           echo "numbers=$(jq -nc --argjson count "$count" '[range($count)]')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
