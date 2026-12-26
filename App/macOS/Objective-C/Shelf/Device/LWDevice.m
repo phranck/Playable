@@ -819,6 +819,10 @@ enum { LWBoardRows = 34 };
 - (BOOL)showsList { return _player.state.showsChapters && _player.chapters.count > 0; }
 
 - (BOOL)isPlaying { return _player.state.sound == LWShelfPlayerSoundPlaying; }
+- (BOOL)isPaused { return _player.state.sound == LWShelfPlayerSoundPaused; }
+
+/// Whether long texts end in an ellipsis. A paused player is quiet to the eye as well.
+- (BOOL)keepsStill { return self.class.still || self.isPaused; }
 
 /// What VoiceOver reads of the first display.
 - (NSString *)spokenText {
@@ -842,7 +846,7 @@ enum { LWBoardRows = 34 };
 
 /// Shows everything that changes only with the player's state.
 - (void)showAll {
-    BOOL still = self.class.still, live = _broadcast, playing = self.isPlaying, paused = _player.state.sound == LWShelfPlayerSoundPaused;
+    BOOL still = self.keepsStill, live = _broadcast, playing = self.isPlaying, paused = self.isPaused;
     LWPhosphor phosphor = _phosphor;
     LWTone quiet = self.class.strong ? LWToneNormal : LWToneDim;
     NSString *name = _player.name ?: @"";
@@ -962,7 +966,7 @@ enum { LWBoardRows = 34 };
     LWTone quiet = self.class.strong ? LWToneNormal : LWToneDim;
     NSString *time = [LWShelfPlayerWords textOfTime:position];
     [_elapsed show:time tone:LWToneBright phosphor:phosphor alignment:LWTextLeft still:YES];
-    BOOL counts = self.isPlaying || _player.state.sound == LWShelfPlayerSoundPaused;
+    BOOL counts = self.isPlaying || self.isPaused;
     [_stripTime show:counts ? time : @"" tone:LWToneBright phosphor:phosphor alignment:LWTextLeft still:YES];
     [_stripWord show:counts ? @"" : self.stateText tone:LWToneBright phosphor:phosphor alignment:LWTextLeft still:self.class.still];
     if (_broadcast) {
@@ -974,7 +978,7 @@ enum { LWBoardRows = 34 };
     // A jump to the start of a chapter may land just before it.
     for (LWEpisodeChapter *chapter in chapters) number += chapter.start <= position + 0.5;
     NSString *line = number ? [NSString stringWithFormat:@"%lu/%lu %@", number, chapters.count, chapters[number - 1].title] : @"";
-    [_chapterLine show:line tone:quiet phosphor:phosphor alignment:LWTextLeft still:self.class.still];
+    [_chapterLine show:line tone:quiet phosphor:phosphor alignment:LWTextLeft still:self.keepsStill];
     // Nobody may know how long the episode is.
     NSString *rest = length > 0 ? [@"-" stringByAppendingString:[LWShelfPlayerWords textOfTime:length - position]] : @"";
     [_rest show:rest tone:LWToneNormal phosphor:phosphor alignment:LWTextRight still:YES];

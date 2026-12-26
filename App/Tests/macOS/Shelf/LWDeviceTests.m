@@ -342,6 +342,18 @@ static NSUInteger LWEndless(CALayer *layer) {
     XCTAssertEqual(self.endless, title + 1);
 }
 
+- (void)testLongTextsRestWhilePaused {
+    XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    self.device.awake = YES;
+    [self playLongEpisode];
+    let playing = self.endless;
+    [self.player toggleSound];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundPaused);
+    XCTAssertEqual(self.endless, 0U);
+    [self.player toggleSound];
+    XCTAssertEqual(self.endless, playing);
+}
+
 - (void)testTheOtherSizeRestsAfterTheChange {
     XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
     self.device.awake = YES;
