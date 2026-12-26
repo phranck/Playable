@@ -27,6 +27,15 @@ static NSString *const kSuite = @"LWDeviceTests";
 - (NSArray<LWEpisodeChapter *> *)chapters { return self.staged ?: @[]; }
 @end
 
+/// How many layers move without an end, apart from those in a hidden part. A part without opacity still moves.
+static NSUInteger LWEndless(CALayer *layer) {
+    if (layer.hidden) return 0;
+    NSUInteger count = 0;
+    for (NSString *key in layer.animationKeys) count += [layer animationForKey:key].repeatCount == HUGE_VALF;
+    for (CALayer *part in layer.sublayers) count += LWEndless(part);
+    return count;
+}
+
 @interface LWDeviceTests : XCTestCase
 @property (nonatomic, strong) LWQuietPlayer *transport;
 @property (nonatomic, strong) LWQuietBrowser *browser;
@@ -301,6 +310,71 @@ static NSString *const kSuite = @"LWDeviceTests";
     let frames = self.device.frames;
     [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
     XCTAssertEqual(self.device.frames, frames);
+}
+
+/// Plays an episode whose title runs through its line.
+- (void)playLongEpisode {
+    let episode = LWQuietEpisode(1);
+    episode.title = [@"" stringByPaddingToLength:120 withString:@"A long title " startingAtIndex:0];
+    [self.transport playEpisode:episode];
+    [self.transport.lastEpisodeStream arrive];
+}
+
+- (NSUInteger)endless { return LWEndless(self.device.layer); }
+
+- (void)changeSize:(BOOL)large duration:(NSTimeInterval)duration {
+    [self.device setPlate:CGRectMake(0, 0, [self.device widthForLarge:large], LWLargeHeight) large:large duration:duration];
+}
+
+- (void)testNothingBlinksOrRunsWhereNobodySeesIt {
+    XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    self.device.awake = YES;
+    [self playLongEpisode];
+    let title = self.endless;
+    XCTAssertGreaterThan(title, 0U);
+    [self.player toggleMute];
+    XCTAssertEqual(self.endless, title + 1, @"The lamp blinks");
+    self.device.awake = NO;
+    XCTAssertEqual(self.endless, 0U);
+    [self.device refresh:YES];
+    XCTAssertEqual(self.endless, 0U, @"New parts rest as well");
+    self.device.awake = YES;
+    XCTAssertEqual(self.endless, title + 1);
+}
+
+- (void)testTheOtherSizeRestsAfterTheChange {
+    XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    self.device.awake = YES;
+    [self playLongEpisode];
+    [self.player toggleMute];
+    let large = self.endless;
+    [self changeSize:NO duration:0];
+    XCTAssertEqual(self.endless, 0U, @"The narrow display has only the short name");
+    [self changeSize:YES duration:0];
+    XCTAssertEqual(self.endless, large);
+    [self changeSize:NO duration:0.1];
+    XCTAssertEqual(self.endless, large, @"It is seen until it has faded");
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    XCTAssertEqual(self.endless, 0U);
+    // Whoever changes their mind on the way finds everything there.
+    [self changeSize:YES duration:0];
+    [self changeSize:NO duration:0.1];
+    [self changeSize:YES duration:0.1];
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    XCTAssertEqual(self.endless, large);
+}
+
+- (void)testClosedSpeakersRest {
+    XCTSkipIf(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    self.device.awake = YES;
+    [self openSpeakers:0];
+    let before = self.endless;
+    let name = [@"" stringByPaddingToLength:80 withString:@"Living room " startingAtIndex:0];
+    [self.browser report:@[LWQuietSpeaker(@"long", name)]];
+    XCTAssertGreaterThan(self.endless, before);
+    [self.airPlay accessibilityPerformPress];
+    [self changeSize:YES duration:0];
+    XCTAssertLessThanOrEqual(self.endless, before);
 }
 
 // MARK: - Speakers

@@ -133,6 +133,9 @@ enum { LWBoardRows = 34 };
     LWSpeakers *_speakers;
     /// Whether the plate has its extension.
     BOOL _extended;
+    /// Whether parts of the other form may still be fading, and the number of the last move, which alone may end that.
+    BOOL _fades;
+    NSUInteger _move;
     /// Draws the bars, and counts the seconds where there are none.
     CADisplayLink *_clock;
     NSTimer *_secondHand;
@@ -653,6 +656,33 @@ enum { LWBoardRows = 34 };
     LWFade(_info, large, duration);
     LWFade(_narrow, !large, duration);
     if (_strip) LWFade(_strip, !large, duration);
+    [self restAfter:duration];
+}
+
+/// Lets what the present form does not show rest as soon as it has faded.
+- (void)restAfter:(CFTimeInterval)duration {
+    NSUInteger move = ++_move;
+    _fades = duration > 0;
+    [self hideUnseen];
+    if (!_fades) return;
+    __weak typeof(self) weak = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(duration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [weak endMove:move]; });
+}
+
+- (void)endMove:(NSUInteger)move {
+    if (move != _move) return;
+    _fades = NO;
+    [self hideUnseen];
+}
+
+/// Hides whatever moves without an end and is not seen: long texts and the blinking lamp. Without opacity alone they would go on.
+- (void)hideUnseen {
+    BOOL large = _awake && (_large || _fades), small = _awake && (!_large || _fades);
+    LWWithoutAnimation(^{
+        self->_info.hidden = self->_mute.lamp.hidden = !large;
+        self->_strip.hidden = !small;
+        self->_speakers.layer.hidden = !(large && (self->_extended || self->_fades));
+    });
 }
 
 /// Makes the two fields anew whose rows depend on the height of the plate.
@@ -674,7 +704,6 @@ enum { LWBoardRows = 34 };
         _strip = [LWDotField fieldWithColumns:LWNarrowColumns rows:stripRows];
         _strip.phosphor = _phosphor;
         _strip.opacity = shown;
-        _strip.hidden = !_awake;
         NSInteger length = stripRows - self.stripBars - 3 * LWNarrowInset;
         // Turned lettering has its feet to the left, so the name stands at the right and the time at the left.
         _stripName = [LWLine lineAtColumn:LWNarrowColumns - 3 - LWLineRows row:LWNarrowInset length:length face:LWFaceSmall down:YES];
@@ -1039,8 +1068,7 @@ enum { LWBoardRows = 34 };
 - (void)setAwake:(BOOL)awake {
     if (_awake == awake) return;
     _awake = awake;
-    // A display nobody sees does not run its long texts either.
-    LWWithoutAnimation(^{ self->_info.hidden = self->_strip.hidden = self->_speakers.layer.hidden = !awake; });
+    [self hideUnseen];
     [self runClock];
 }
 
