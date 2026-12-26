@@ -105,6 +105,11 @@ static CGFloat Lean(NSString *bookID, CGFloat width, CGFloat height) {
         if (side.integerValue == LWShelfSideLeft) known = i + 1;
         else right = MIN(right, i);
     }
+    // Another order mixed them, so they say nothing any more.
+    if (known > right) {
+        known = 0;
+        right = count;
+    }
     let usual = count - MAX(2U, (NSUInteger)lround(count * kRightPart));
     let kept = MAX(known, MIN(MAX(known, right), usual));
     let most = count - MAX(1U, (NSUInteger)ceil(count * kLeastRightPart));

@@ -188,6 +188,24 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     return self;
 }
 
+- (LWShelfSorting *)sorting { return self.state.sorting; }
+
+- (void)setSorting:(LWShelfSorting *)sorting {
+    @weakify(self);
+    sorting.colorOfBook = ^uint32_t(LWShelfPodcast *podcast) {
+        @strongify(self);
+        let spine = self.books[podcast.identifier];
+        return spine ? spine.book.groundColor : [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL].ground;
+    };
+    self.state.sorting = sorting;
+    [self arrangeAnimated:YES];
+}
+
+- (void)sortBooks {
+    [self.state sortBooks];
+    [self arrangeAnimated:YES];
+}
+
 - (CALayer *)badges {
     if (!_badges) _badges = [self addLayerAtLevel:LWShelfLevelBadges];
     return _badges;
@@ -786,6 +804,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
             [spine setCover:cover ground:colors.ground ink:colors.ink];
             spine.coverKey = podcast.coverKey;
             [self paintBooks];
+            if (self.sorting.kind == LWShelfOrderKindColor) [self sortBooks];
         });
     });
 }
@@ -824,7 +843,7 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
     }
     self.order = [self.state.books valueForKey:@"identifier"];
     _row.frame = self.bounds;
-    [_row arrangeSpines:spines upright:upright room:self.arrangement.shelf books:self.arrangement.books showing:open animated:isAnimated];
+    [_row arrangeSpines:spines upright:upright sides:[self.sorting sidesOfBooks:self.order] room:self.arrangement.shelf books:self.arrangement.books showing:open animated:isAnimated];
     for (LWBookSpineView *spine in spines) {
         if (!isAnimated) [spine stretch];
         [spine settle];

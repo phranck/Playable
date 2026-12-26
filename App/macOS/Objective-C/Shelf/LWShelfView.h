@@ -74,6 +74,12 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// What stands in the shelf and what is open. Only the methods below change it.
 @property (nonatomic, readonly) LWShelfState *state;
 
+/// Decides in which order and in which groups the books stand. The shelf tells it their colors. The first one is the alphabet.
+@property (nonatomic, strong) LWShelfSorting *sorting;
+
+/// Lets the books glide to their places after `sorting` changed.
+- (void)sortBooks;
+
 /**
  Decides what stands in a sheet. Without a provider the sheet shows only its heading.
 

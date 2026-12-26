@@ -180,4 +180,18 @@ static LWShelfRow *OwnRow(NSUInteger count, NSUInteger left) {
     }
 }
 
+/// Another order mixes the groups. Then they say nothing, and the row divides the books as if it saw them for the first time.
+- (void)testGroupsThatAnotherOrderMixedAreForgotten {
+    let books = [NSMutableArray<NSString *> new];
+    let sides = [NSMutableDictionary<NSString *, NSNumber *> new];
+    for (NSUInteger i = 0; i < 12; i++) {
+        [books addObject:[NSString stringWithFormat:@"p%lu", i]];
+        sides[books[i]] = @(i % 3 == 2 ? LWShelfSideLeft : LWShelfSideRight);
+    }
+    let size = CGSizeMake(1200, 500);
+    let fresh = [[LWShelfRow alloc] initWithBooks:books bookIDs:books upright:NSSet.set sides:@{} size:size];
+    let mixed = [[LWShelfRow alloc] initWithBooks:books bookIDs:books upright:NSSet.set sides:sides size:size];
+    XCTAssertEqualObjects(mixed.sides, fresh.sides);
+}
+
 @end

@@ -123,6 +123,7 @@ static NSString *const kWindowName = @"Shelf";
 - (void)build {
     let last = self.shelf;
     let shelf = [[LWShelfView alloc] initWithSource:self.source];
+    shelf.sorting = [[LWShelfSorting alloc] initWithDefaults:self.defaults];
     shelf.frame = self.window.contentView.bounds;
     let pages = [LWShelfPages fillShelf:shelf source:self.source defaults:self.defaults after:self.pages];
     let settings = self.settings;

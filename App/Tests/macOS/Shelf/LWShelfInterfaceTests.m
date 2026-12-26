@@ -21,6 +21,7 @@
 #import "LWShelfPlayer.h"
 #import "LWShelfPlayerFixture.h"
 #import "LWShelfSettings.h"
+#import "LWShelfSorting.h"
 #import "LWShelfSound.h"
 #import "LWShelfStage.h"
 #import "LWShelfWords.h"
@@ -100,6 +101,18 @@
         [self wait:0.01];
     }
     return YES;
+}
+
+/// The order lies in the defaults of the app, and a shelf in another language has it as well.
+- (void)testTheShelfStandsInTheOrderThatWasKept {
+    let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
+    let books = [NSMutableArray<NSString *> arrayWithArray:[self.state.books valueForKey:@"identifier"]];
+    let wanted = books.reverseObjectEnumerator.allObjects;
+    let sorting = [[LWShelfSorting alloc] initWithDefaults:defaults];
+    [sorting arrangeLeft:[wanted subarrayWithRange:NSMakeRange(0, 3)] right:[wanted subarrayWithRange:NSMakeRange(3, wanted.count - 3)] moved:wanted[0]];
+    [sorting commit];
+    [self speak:@"de"];
+    XCTAssertEqualObjects([self.state.books valueForKey:@"identifier"], wanted);
 }
 
 - (void)show {

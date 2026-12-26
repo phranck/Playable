@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 
  @param spines     The spines from left to right. A new one is added, and one that is missing fades where it stands.
  @param upright    The IDs of the books that must not lean.
+ @param sides      The group of every book, each an `LWShelfSide`, where somebody arranged them. With `nil` the row divides
+                   them itself.
  @param room       The area between the rails, in points of the shelf.
  @param books      Where the books stand in it, in points of the shelf.
  @param shown      The ID of a book that has to be seen completely, or `nil`. It is scrolled into view once, not again
@@ -34,6 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)arrangeSpines:(NSArray<LWBookSpineView *> *)spines
               upright:(NSSet<NSString *> *)upright
+                sides:(nullable NSDictionary<NSString *, NSNumber *> *)sides
                  room:(CGRect)room
                 books:(CGRect)books
               showing:(nullable NSString *)shown
