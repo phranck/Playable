@@ -81,7 +81,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _opening = LWLayer(CGRectZero);
     _opening.masksToBounds = YES;
     [_layer addSublayer:grains];
-    _drawer = LWLayer(CGRectMake(_left - LWDrawerWall, 0, 0, 1500));
+    _drawer = LWLayer(CGRectMake(left - LWDrawerWall, 0, 0, 1500));
     _drawer.masksToBounds = YES;
     _drawer.bounds = _drawer.frame;
     [_layer addSublayer:_drawer];
@@ -212,7 +212,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
 }
 
 - (void)openTo:(CGFloat)width duration:(CFTimeInterval)duration {
-    CGRect area = CGRectMake(_left - LWDrawerWall, 0, MAX(width - _left, 0), 1500);
+    // It begins at the edge of the player, so it ends within the plate all the way.
+    CGFloat start = _left - LWSpeakersGap;
+    CGRect area = CGRectMake(start - LWDrawerWall, 0, MAX(width - start, 0), 1500);
     LWMove(duration, ^{
         self->_drawer.frame = area;
         self->_drawer.bounds = area;
@@ -252,9 +254,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _column = LWColumnOf((NSInteger)_modules.count, _plate.height);
     _row = MIN(MAX(_row, 0), self.lastRow);
     CGFloat pitch = LWModuleSize.height + _column.gap, right = _left + LWModuleSize.width;
-    // The opening reaches to the middle of the gaps around its modules.
+    // The opening begins in the middle of a gap and ends shortly before the next module, which leaves room for the shadow of the lowest cap.
     CGFloat top = LWMetalEdge + LWModuleSize.height + _column.gap / 2;
-    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch);
+    CGRect opening = CGRectMake(_left - LWMetalEdge / 2, top, right - _left + LWMetalEdge, (_column.seen - 1) * pitch + _column.gap / 2 - LWRecessWall);
     BOOL pages = self.lastRow > 0;
     LWWithoutAnimation(^{
         self->_opening.frame = opening;

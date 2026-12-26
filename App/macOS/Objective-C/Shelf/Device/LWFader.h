@@ -26,7 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)turnBy:(NSInteger)hundredths;
 @end
 
-/// The height of the area that takes the pointer. The cap is much smaller, so this is no smaller than designed. Like the cap it is odd,
+/// The height of the area that takes the pointer. It is larger than the cap, so the cap is easy to take hold of. Like the cap it is odd,
 /// which puts both on whole points.
 static const CGFloat LWFaderHeight = 25;
 /// Draws slot and scale into the plate below a fader with the same area and inset.

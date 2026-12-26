@@ -99,7 +99,7 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 + (instancetype)keyAt:(CGRect)area finish:(LWKeyFinish)finish name:(NSString *)name;
 @end
 
-/// How wide the dark slot shows around a key, the round button and a module.
+/// How wide the dark slot shows around a key and the round button.
 static const CGFloat LWSlotWall = 2;
 /// The slot a part lies in, drawn `LWSlotWall` larger than the part on every side. `corner` is that of the part.
 void LWDrawSlot(CGContextRef context, CGRect keys, CGFloat corner);

@@ -644,6 +644,41 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertEqualWithAccuracy(self.transport.output.speakerVolumes[@"Speaker 01"].floatValue, 0.5, 0.01);
 }
 
+/// The speakers of a plate, and the layer that ends them at its edge.
+- (LWSpeakers *)speakersOfHeight:(CGFloat)height {
+    LWModuleLook *look = [[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue];
+    LWSpeakers *speakers = [[LWSpeakers alloc] initWithPlayer:self.player sound:self.sound look:look left:LWLargeWidth];
+    [speakers show];
+    [speakers layOut:CGSizeMake(LWLargeWidth + LWSpeakers.width, height) keyTop:height - 60 captionLine:height - 18 duration:0];
+    return speakers;
+}
+
+- (CALayer *)clipIn:(CALayer *)layer {
+    for (CALayer *part in layer.sublayers) if (part.masksToBounds) return part;
+    return nil;
+}
+
+- (void)testTheSpeakersStayWithinThePlateWhileItOpens {
+    [self openSpeakers:4];
+    LWSpeakers *speakers = [self speakersOfHeight:LWLargeHeight];
+    for (CGFloat width = LWLargeWidth; width <= LWLargeWidth + LWSpeakers.width; width += 10) {
+        [speakers openTo:width duration:0];
+        XCTAssertLessThan(CGRectGetMaxX([self clipIn:speakers.layer].frame), width);
+    }
+}
+
+/// The shadow of a cap reaches about seven points below it.
+- (void)testTheLowestCapKeepsItsShadow {
+    [self openSpeakers:12];
+    for (CGFloat height = LWLargeHeight; height < 1000; height += 5) {
+        LWSpeakers *speakers = [self speakersOfHeight:height];
+        [speakers openTo:LWLargeWidth + LWSpeakers.width duration:0];
+        CGFloat lowest = 0;
+        for (LWModule *module in speakers.shown) lowest = MAX(lowest, CGRectGetMidY(module.fader.area));
+        XCTAssertGreaterThanOrEqual(CGRectGetMaxY([self clipIn:[self clipIn:speakers.layer]].frame), lowest + 8.5 + 7, @"at %g", height);
+    }
+}
+
 - (void)testManySpeakersHavePages {
     [self openSpeakers:12];
     let seen = self.device.modules.count;
