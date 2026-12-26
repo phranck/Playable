@@ -72,6 +72,7 @@ static const size_t kLargestCover = 1200;
     copy.identifier = self.identifier;
     copy.title = self.title;
     copy.text = self.text;
+    copy.creator = self.creator;
     copy.groundColor = self.groundColor;
     copy.inkColor = self.inkColor;
     copy.binding = self.binding;
@@ -232,6 +233,7 @@ typedef bool (^LWPaint)(float width, float height, float scale, uint8_t *pixels)
         .id = book.identifier.UTF8String ?: "",
         .title = book.title.UTF8String ?: "",
         .text = book.text.UTF8String ?: "",
+        .creator = book.creator.UTF8String,
         .color = book.groundColor,
         .ink = book.inkColor,
         .binding = book.binding,

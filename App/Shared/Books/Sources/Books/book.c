@@ -30,7 +30,19 @@
 static design prepare(const book_info *book) {
     design d = book_describe(book);
     book_text_clean(book_asset_font(d.face), book->title, d.title, sizeof d.title);
-    book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->text, d.text, sizeof d.text);
+    size_t n = 0U;
+    if (book->creator != NULL) {
+        // One byte stays free for the line feed
+        book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->creator, d.text, sizeof d.text / 2U);
+        n = strlen(d.text);
+    }
+    if (n > 0U) {
+        d.text[n++] = '\n';
+    }
+    book_text_clean(book_asset_font(BOOK_ASSET_TEXT), book->text, &d.text[n], sizeof d.text - n);
+    if (n > 0U && d.text[n] == '\0') {
+        d.text[n - 1U] = '\0';
+    }
     return d;
 }
 
@@ -274,7 +286,7 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
             const char *name = labels[i * 2 + k];
             w[k] = book_text_width(&l, name, strlen(name));
         }
-        const float width = ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING;
+        const float width = fmaxf(BOOK_BUTTON_HEIGHT, ceilf(fmaxf(w[0], w[1])) + 2.0F * BUTTON_PADDING);
         if (i > first && x + width > layout->actions.w) {
             place_row(layout, &buttons[first], i - first, x - BUTTON_GAP);
             first = i;

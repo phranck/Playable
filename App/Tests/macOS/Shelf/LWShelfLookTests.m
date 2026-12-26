@@ -5,7 +5,9 @@
 
 #import <XCTest/XCTest.h>
 #import "LWAppLanguage.h"
+#import "LWChoiceControl.h"
 #import "LWEpisode.h"
+#import "LWPodcastTile.h"
 #import "LWShelfStage.h"
 #import "Macros.h"
 
@@ -54,6 +56,51 @@
         [stage keep:[name stringByAppendingString:@"-open"]];
         [stage close];
     }
+}
+
+/// What the pages and the front of a book tell about podcasts, and the pages without any.
+- (void)testWhatIsToldAboutPodcasts {
+    [LWAppLanguage useLanguages:@[@"de"] inBundle:NSBundle.mainBundle];
+    for (NSNumber *isDark in @[@NO, @YES]) {
+        NSString *end = isDark.boolValue ? @"-dark" : @"-light";
+        let example = [LWShelfExample exampleWithSubscriptions:14 others:40];
+        [example addEpisodes:40 toPodcast:@"p5"];
+        for (LWShelfPodcast *podcast in example.podcasts) {
+            podcast.twitter = [NSURL URLWithString:@"https://example.com/social"];
+            podcast.chat = [NSURL URLWithString:@"https://example.com/chat"];
+        }
+        var stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:isDark.boolValue];
+        for (NSNumber *page in @[@(LWShelfPageToday), @(LWShelfPageAllPodcasts), @(LWShelfPageBrowse)]) {
+            [stage.shelf togglePage:page.integerValue];
+            [stage wait:1.2];
+            if (page.integerValue == LWShelfPageBrowse) {
+                ((LWChoiceControl *)[stage viewsOfClass:LWChoiceControl.class in:stage.sheet].lastObject).choose(1);
+                [stage wait:0.8];
+            }
+            [((LWPodcastTile *)[stage viewsOfClass:LWPodcastTile.class in:stage.sheet].firstObject).hotspot pointerIsOver:YES down:NO];
+            [stage wait:0.4];
+            [stage keep:[NSString stringWithFormat:@"podcasts-page-%@%@", page, end]];
+        }
+        for (NSString *podcast in @[@"p0", @"p4", @"p5"]) {
+            [stage.shelf toggleBook:podcast];
+            [stage wait:2];
+            [stage keep:[NSString stringWithFormat:@"podcasts-book-%@%@", podcast, end]];
+        }
+        [stage close];
+
+        let empty = [LWShelfExample exampleWithSubscriptions:0 others:3];
+        for (LWShelfPodcast *podcast in empty.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+        stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:empty dark:isDark.boolValue];
+        [stage.shelf togglePage:LWShelfPageAllPodcasts];
+        [stage wait:1.2];
+        [stage keep:[@"podcasts-empty" stringByAppendingString:end]];
+        empty.supply = LWShelfSupplyUnreachable;
+        [empty announceChange];
+        [stage wait:0.8];
+        [stage keep:[@"podcasts-empty-server" stringByAppendingString:end]];
+        [stage close];
+    }
+    [LWAppLanguage useLanguages:@[@"en"] inBundle:NSBundle.mainBundle];
 }
 
 - (void)testAScrolledRow {

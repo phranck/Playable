@@ -27,7 +27,7 @@ typedef enum { PLAIN, PLAIN_TOO, WOVEN, RIBBED, GRAINED } material;
 typedef struct {
     const book_info *info;
     char title[TITLE_BYTES];   /**< Title without characters nobody can draw. */
-    char text[TEXT_BYTES];     /**< Description, cleaned in the same way. */
+    char text[TEXT_BYTES];     /**< Description, cleaned in the same way, below a line for the creator that ends with a line feed. */
     int binding;               /**< One of ::binding. */
     book_asset face;           /**< Font of the title. */
     float size, spacing, title_top;

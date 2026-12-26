@@ -191,6 +191,49 @@ static NSData *Pixels(id image) {
     XCTAssertGreaterThanOrEqual(front.layout.text.x, 34);
 }
 
+/// Where the first line of the description has ink, in pixels from its upper edge.
+static NSUInteger InkedRows(id image) {
+    NSData *pixels = Pixels(image);
+    const size_t row = CGImageGetBytesPerRow((__bridge CGImageRef)image);
+    NSUInteger inked = 0;
+    for (size_t y = 0; y < pixels.length / row; y++) {
+        for (size_t x = 3; x < row; x += 4) {
+            if (((const uint8_t *)pixels.bytes)[y * row + x] != 0) { inked++; break; }
+        }
+    }
+    return inked;
+}
+
+- (void)testWhoMakesThePodcastHasALineAboveItsDescription {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        for (int contents = 0; contents < 2; contents++) {
+            LWBook *book = Book(binding);
+            book.hasContents = contents;
+            book.text = @"Kurz.";
+            LWBookFront *without = [self frontOf:book size:CGSizeMake(620, 800)];
+            book.creator = @"Miriam Feld";
+            LWBookFront *with = [self frontOf:book size:CGSizeMake(620, 800)];
+            XCTAssertEqualWithAccuracy(with.layout.text_height, 2 * without.layout.text_height, 0.1, @"binding %d", binding);
+            XCTAssertGreaterThan(with.layout.text.h, without.layout.text.h, @"binding %d", binding);
+            XCTAssertGreaterThanOrEqual(with.layout.text.x, 34);
+            XCTAssertGreaterThan(InkedRows(with.textImage), InkedRows(without.textImage));
+        }
+    }
+}
+
+- (void)testWhoMakesAPodcastWithoutADescriptionIsPrintedAsWell {
+    LWBook *book = Book(8);
+    book.text = @"";
+    XCTAssertEqual([self frontOf:book].layout.text_height, 0);
+    book.creator = @"Miriam Feld";
+    XCTAssertGreaterThan([self frontOf:book].layout.text_height, 0);
+}
+
+- (void)testAButtonWithoutLetteringIsRound {
+    LWBookFront *front = [self frontOf:Book(8) size:CGSizeMake(620, 800) titles:@[@[@"Listen live", @"Pause"], @[@"", @""]] filled:0];
+    XCTAssertEqualWithAccuracy(CGRectGetWidth(front.buttons[1].frame), BOOK_BUTTON_HEIGHT, 0.01);
+}
+
 - (void)testAFrontTellsWhetherItsButtonsFit {
     XCTAssertTrue([self frontOf:Book(8)].buttonsFit);
     LWBookFront *small = [self frontOf:Book(8) size:CGSizeMake(110, 250)];

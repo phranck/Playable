@@ -51,6 +51,9 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
 /// Whether nothing moves. Follows "Reduce motion" of macOS and can be set for tests.
 @property (nonatomic) BOOL prefersNoMotion;
 
+/// Shows a page of a podcast. The browser of the system does it, unless a test looks at the address instead.
+@property (nonatomic, copy) void (^openLink)(NSURL *address);
+
 /// Called after the listener opened a sheet or a book or went back to one, before anything moves. The player makes room then.
 @property (nonatomic, copy, nullable) dispatch_block_t didOpen;
 

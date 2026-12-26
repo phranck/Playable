@@ -236,6 +236,9 @@ static bool is_closing(int c) {
     return false;
 }
 
+/** True for what stands between two words and is not printed itself. */
+static bool is_break(char c) { return c == ' ' || c == '\n'; }
+
 /** End of the word starting at a position; a hyphen ends its word. */
 static size_t word_end(const char *text, size_t length, size_t from) {
     size_t at = from;
@@ -243,7 +246,7 @@ static size_t word_end(const char *text, size_t length, size_t from) {
     while (at < length) {
         size_t next = at;
         const int c = book_next_char(text, length, &next);
-        if (c == ' ' || (at > from && (wide || is_wide(c)) && !is_closing(c))) {
+        if (c == ' ' || c == '\n' || (at > from && (wide || is_wide(c)) && !is_closing(c))) {
             return at;
         }
         if (c == '-') {
@@ -261,7 +264,7 @@ float book_widest_word(const lettering *l, const char *text) {
     for (size_t at = 0U; at < length;) {
         const size_t end = word_end(text, length, at);
         widest = fmaxf(widest, book_text_width(l, &text[at], end - at));
-        at = text[end] == ' ' ? end + 1U : end;
+        at = is_break(text[end]) ? end + 1U : end;
     }
     return widest;
 }
@@ -279,14 +282,14 @@ int book_text_block(target *t, const lettering *l, float line, const char *text,
             (void)book_next_char(text, length, &one);
             end = fits > 0U ? at + fits : one;
         }
-        while (end < length && w <= r.w) {
+        while (end < length && w <= r.w && text[end] != '\n') {
             const size_t next = word_end(text, length, text[end] == ' ' ? end + 1U : end);
             w += book_text_width(l, &text[end], next - end);
             end = w <= r.w ? next : end;
         }
         if (t != NULL) {
             const float y = r.y + (float)lines * line;
-            const bool cut = lines + 1 == max_lines && end < length;
+            const bool cut = lines + 1 == max_lines && end < length && text[end] != '\n';
             w = cut ? book_text_line_width(l, &text[at], r.w) : book_text_width(l, &text[at], end - at);
             const float x = centered ? r.x + (r.w - w) / 2.0F : r.x;
             if (cut) {
@@ -295,7 +298,7 @@ int book_text_block(target *t, const lettering *l, float line, const char *text,
                 book_text_path(t, l, line, &text[at], end - at, x, y);
             }
         }
-        at = end < length && text[end] == ' ' ? end + 1U : end;
+        at = end < length && is_break(text[end]) ? end + 1U : end;
     }
     return lines;
 }
