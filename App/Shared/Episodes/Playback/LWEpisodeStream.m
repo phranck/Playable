@@ -11,12 +11,6 @@
 #import "LWWebLoader.h"
 #import "Macros.h"
 
-/// The most this Mac waits for speakers, in seconds. An iPhone never does.
-#if TARGET_OS_OSX
-static const NSTimeInterval kLongestDelay = 2;
-#else
-static const NSTimeInterval kLongestDelay = 0;
-#endif
 static const int32_t kTimescale = 1000;
 /// The distance a jump keeps from the end of a guess, in seconds.
 static const NSTimeInterval kReachMargin = 1;
@@ -101,9 +95,9 @@ static const NSTimeInterval kReachMargin = 1;
 
 - (void)playTrack:(AVAssetTrack *)track {
     let item = [AVPlayerItem playerItemWithAsset:_file.asset];
-    _tap = [[LWEpisodeTap alloc] initWithLongestDelay:kLongestDelay];
+    _tap = [[LWEpisodeTap alloc] initWithDelayLine:[self newDelayLine]];
     @weakify(self);
-    _tap.handler = ^(AVAudioPCMBuffer *buffer, NSTimeInterval ahead) { @strongify(self); [self take:buffer ahead:ahead]; };
+    _tap.handler = ^(AVAudioPCMBuffer *buffer, NSTimeInterval heard, BOOL isCertain) { @strongify(self); [self take:buffer heard:heard isCertain:isCertain]; };
     [_tap attachToItem:item track:track];
     [self updateTap];
 
@@ -173,7 +167,7 @@ static const NSTimeInterval kReachMargin = 1;
     let jump = _jump;
     @weakify(self);
     // Speakers still play what was handed out last.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(self.latency * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(self.speakerDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         @strongify(self);
         if (self && self->_isAtEnd && !self->_isPaused && jump == self->_jump && self.finishedHandler) self.finishedHandler();
     });
@@ -192,7 +186,7 @@ static const NSTimeInterval kReachMargin = 1;
     _isPaused = YES;
     [_player pause];
     // What speakers had not played yet is thrown away and has to come again.
-    if (self.latency > 0 && !wasAtEnd) [self jumpTo:heard];
+    if (self.speakerDelay > 0 && !wasAtEnd) [self jumpTo:heard];
     [self setStatus:LWAudioStreamStatusIdle error:nil];
 }
 
@@ -219,7 +213,7 @@ static const NSTimeInterval kReachMargin = 1;
     if (_target >= 0) return _target;
     if (_isAtEnd && _length > 0) return _length;
     let position = CMTimeGetSeconds(_player.currentTime);
-    return isfinite(position) ? MAX(position - self.latency, _start) : _start;
+    return isfinite(position) ? MAX(position - self.speakerDelay, _start) : _start;
 }
 
 - (void)jumpTo:(NSTimeInterval)position {
@@ -258,11 +252,6 @@ static const NSTimeInterval kReachMargin = 1;
     [self applyVolume];
 }
 
-- (void)setLocalOutputDelay:(NSTimeInterval)localOutputDelay {
-    [super setLocalOutputDelay:localOutputDelay];
-    [self updateTap];
-}
-
 - (void)setSpectrumHandler:(void (^)(NSArray<NSNumber *> *))spectrumHandler {
     [super setSpectrumHandler:spectrumHandler];
     [self updateTap];
@@ -273,18 +262,19 @@ static const NSTimeInterval kReachMargin = 1;
     [self updateTap];
 }
 
-- (void)updateTap {
-    _tap.delay = self.localOutputDelay;
-    _tap.isWatched = self.spectrumHandler || self.audioHandler;
-}
+- (void)updateTap { _tap.isWatched = self.spectrumHandler || self.audioHandler; }
 
 /// On the queue of the tap. Speakers have their own delay, the bars wait until the samples are heard.
-- (void)take:(AVAudioPCMBuffer *)buffer ahead:(NSTimeInterval)ahead {
+- (void)take:(AVAudioPCMBuffer *)buffer heard:(NSTimeInterval)heard isCertain:(BOOL)isCertain {
     let audioHandler = self.audioHandler;
-    if (audioHandler) audioHandler(buffer);
+    if (audioHandler) {
+        if (isCertain) [self noteSamplesHeardAt:heard lasting:buffer.frameLength / buffer.format.sampleRate];
+        audioHandler(buffer);
+    }
     if (!self.spectrumHandler) return;
     let queue = _tap.queue;
     if (!queue) return;
+    let ahead = MAX(heard - NSProcessInfo.processInfo.systemUptime, 0);
     @weakify(self);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(ahead * NSEC_PER_SEC)), queue, ^{
         @strongify(self);

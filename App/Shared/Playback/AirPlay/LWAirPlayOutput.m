@@ -31,6 +31,8 @@ static const float kAirPlayQuietestDecibels = -30.0f;
 // Built from the first buffer that arrives, because the stream's format is not known before then.
 @property (nonatomic, strong, nullable) AVAudioConverter *converter;
 @property (nonatomic, strong) AVAudioFormat *airPlayFormat;
+/// What the converter took and has not handed out yet, in seconds. Belongs to the thread that writes.
+@property (nonatomic, assign) NSTimeInterval heldBack;
 
 // Opening blocks for as long as the pairing takes, and closing waits for the sender's thread, so
 // both happen here rather than on whichever thread asked.
@@ -402,6 +404,14 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     }
 }
 
+- (NSTimeInterval)latency {
+    double seconds = 0;
+    [self.sessionLock lock];
+    let isKnown = !self.closed && self.group && pa_group_get_latency(self.group, &seconds);
+    [self.sessionLock unlock];
+    return isKnown ? seconds + self.heldBack : NAN;
+}
+
 /**
  Makes 16 bit samples quieter in place.
 
@@ -435,6 +445,7 @@ static const float kAirPlayQuietestDecibels = -30.0f;
 - (nullable AVAudioPCMBuffer *)convertBuffer:(AVAudioPCMBuffer *)buffer {
     if (!self.converter || ![self.converter.inputFormat isEqual:buffer.format]) {
         self.converter = [[AVAudioConverter alloc] initFromFormat:buffer.format toFormat:self.airPlayFormat];
+        self.heldBack = 0;
         if (!self.converter) return nil;
     }
 
@@ -458,7 +469,9 @@ static const float kAirPlayQuietestDecibels = -30.0f;
         return buffer;
     }];
 
-    return outcome == AVAudioConverterOutputStatus_Error ? nil : converted;
+    if (outcome == AVAudioConverterOutputStatus_Error) return nil;
+    self.heldBack += buffer.frameLength / buffer.format.sampleRate - converted.frameLength / self.airPlayFormat.sampleRate;
+    return converted;
 }
 
 // MARK: - Private

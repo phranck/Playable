@@ -58,6 +58,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Turns whatever the tap produced into what goes over the wire.
 - (nullable AVAudioPCMBuffer *)convertBuffer:(AVAudioPCMBuffer *)buffer;
 
+/// What the converter took and has not handed out yet, in seconds.
+@property (nonatomic, readonly) NSTimeInterval heldBack;
+
 /// The loudest sample in a buffer, as a fraction of full scale.
 + (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer;
 

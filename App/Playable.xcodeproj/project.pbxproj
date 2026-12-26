@@ -644,6 +644,7 @@
 		218000000000000000000004 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		218000000000000000000005 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
 		217000000000000000000002 /* Shelf */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Shelf; sourceTree = "<group>"; };
+		278000000000000000000001 /* Speakers */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Speakers; sourceTree = "<group>"; };
 		224000000000000000000001 /* Episodes */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Episodes; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -1067,6 +1068,7 @@
 			isa = PBXGroup;
 			children = (
 				B7BE1B20E6FF3C14396A7E2C /* AirPlay */,
+				278000000000000000000001 /* Speakers */,
 				66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */,
 				225000000000000000000001 /* LWAudioStream_Private.h */,
 				FDECAEB830DA0ED30070E529 /* LWSpectrumLevels.h */,
@@ -1301,6 +1303,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				224000000000000000000001 /* Episodes */,
+				278000000000000000000001 /* Speakers */,
 				217000000000000000000001 /* Shelf */,
 				218000000000000000000004 /* Shelf */,
 			);
@@ -1331,6 +1334,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				224000000000000000000001 /* Episodes */,
+				278000000000000000000001 /* Speakers */,
 				FD888A6C30D9E662000F2225 /* iOS */,
 			);
 			name = Playable;
@@ -1356,6 +1360,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				224000000000000000000001 /* Episodes */,
+				278000000000000000000001 /* Speakers */,
 				DC7F8F06F8C3454084E54E65 /* iOS */,
 				FD888AA830D9EFF1000F2225 /* Shared */,
 			);
@@ -2559,7 +2564,7 @@
 			repositoryURL = "https://github.com/phranck/AirplayKit.git";
 			requirement = {
 				kind = revision;
-				revision = 67034487d53cfe46291f11daf6bde0d66854cd7e;
+				revision = cbd5178a82b8fefd545922e1a187ea157a1a04b3;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

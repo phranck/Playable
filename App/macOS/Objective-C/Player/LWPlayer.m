@@ -17,8 +17,6 @@
 #import "NSApplication+Tools.h"
 
 const CGFloat kLWPlayerViewHeight = 73.0;
-/// AirplayKit anchors the first frame this many seconds ahead, so speakers are that far behind the stream.
-static const NSTimeInterval kSpeakerLead = 2.0;
 NSNotificationName const LWPlayerDidChangeAirPlayVolumeNotification = @"LWPlayerDidChangeAirPlayVolumeNotification";
 
 @interface LWPlayer ()
@@ -394,16 +392,17 @@ LW_SINGLETON(sharedInstance)
     output.loudness = self.loudness;
 
     if (output) {
+        self.stream.speakerLatency = ^{ return output.latency; };
         self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
             [output writeBuffer:buffer];
         };
     }
     else {
         self.stream.audioHandler = nil;
+        self.stream.speakerLatency = nil;
     }
     self.stream.localOutputSilenced = !self.soundsHere;
-    if (self.currentEpisode) ((LWEpisodeStream *)self.stream).latency = output ? kSpeakerLead : 0;
-    self.stream.localOutputDelay = output && self.soundsHere ? kSpeakerLead : 0;
+    self.stream.waitsForSpeakers = output && self.soundsHere;
 
     // Whether there is a stream to route at all is the thing that is easy to miss: the destination
     // is chosen against the player, and the stream is made afresh for each podcast.

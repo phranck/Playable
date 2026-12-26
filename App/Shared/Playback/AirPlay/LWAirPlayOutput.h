@@ -109,6 +109,13 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer;
 
 /**
+ In how many seconds the speakers play the first sample of the next `-writeBuffer:`, or NAN while the group cannot tell.
+
+ Asked on the thread that writes. It waits no longer than writing does.
+ */
+@property (nonatomic, readonly) NSTimeInterval latency;
+
+/**
  Throws away audio buffered locally for the group but not yet sent.
 
  For a change of podcast, where the previous one is holding a couple of seconds that would otherwise
