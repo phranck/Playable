@@ -7,12 +7,14 @@
 #import "Macros.h"
 
 const NSUInteger LWShelfCapacity = 20;
+const int64_t LWShelfWholeText = -1;
 
 @interface LWShelfState ()
 @property (nonatomic, copy) NSArray<LWShelfPodcast *> *books;
 @property (nonatomic, copy) NSDictionary<NSString *, LWShelfPodcast *> *podcasts;
 @property (nonatomic) LWShelfPage openPage, pageBehind;
 @property (nonatomic, copy, nullable) NSString *openID;
+@property (nonatomic) int64_t openEpisode;
 /// The podcast that was opened last. Outside the shelf it is the guest.
 @property (nonatomic, copy, nullable) NSString *guestID;
 /// Podcasts whose broadcast ended since the last action, each with whether its book was wide.
@@ -33,6 +35,12 @@ const NSUInteger LWShelfCapacity = 20;
 
 - (LWShelfPodcast *)openBook {
     return self.openID ? self.podcasts[self.openID] : nil;
+}
+
+/// Whatever opens or closes a podcast takes the second sheet with it.
+- (void)setOpenID:(NSString *)openID {
+    _openID = [openID copy];
+    _openEpisode = 0;
 }
 
 - (BOOL)isWide:(LWShelfPodcast *)podcast {
@@ -76,7 +84,14 @@ const NSUInteger LWShelfCapacity = 20;
     if (podcast.subscribed && podcast.broadcast != LWShelfBroadcastNone) return 0;
     if (self.ended[podcast.identifier]) return 0;
     if (podcast.pinned || [self isSuggestion:podcast]) return 1;
-    return podcast.subscribed ? 2 : NSNotFound;
+    if (!podcast.subscribed) return NSNotFound;
+    return podcast.newEpisodes ? 2 : 3;
+}
+
+/// The last time something happened in a podcast. Among those with new episodes only these count.
+- (NSDate *)momentOf:(LWShelfPodcast *)podcast {
+    let episode = podcast.latestEpisode ?: NSDate.distantPast;
+    return [self rankOf:podcast] == 2 ? episode : [episode laterDate:podcast.lastActivity ?: NSDate.distantPast];
 }
 
 - (void)fill {
@@ -87,7 +102,7 @@ const NSUInteger LWShelfCapacity = 20;
     [candidates sortUsingComparator:^NSComparisonResult(LWShelfPodcast *a, LWShelfPodcast *b) {
         let first = [self rankOf:a], second = [self rankOf:b];
         if (first != second) return first < second ? NSOrderedAscending : NSOrderedDescending;
-        let latest = [(b.lastActivity ?: NSDate.distantPast) compare:(a.lastActivity ?: NSDate.distantPast)];
+        let latest = [[self momentOf:b] compare:[self momentOf:a]];
         return latest ?: [a.identifier compare:b.identifier];
     }];
 
@@ -125,6 +140,18 @@ const NSUInteger LWShelfCapacity = 20;
     [self releaseEndedBroadcasts];
 }
 
+- (void)toggleEpisode:(int64_t)number {
+    if (self.openID) self.openEpisode = number == self.openEpisode ? 0 : number;
+    [self releaseEndedBroadcasts];
+}
+
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier {
+    if (!self.podcasts[identifier]) return;
+
+    if (![identifier isEqualToString:self.openID]) [self openBookFromPage:identifier];
+    self.openEpisode = number;
+}
+
 - (void)openBookFromPage:(NSString *)identifier {
     // A page that fades out already still takes a press.
     let page = self.openPage ?: self.pageBehind;
@@ -139,6 +166,10 @@ const NSUInteger LWShelfCapacity = 20;
 }
 
 - (BOOL)closeOneLevel {
+    if (self.openEpisode) {
+        [self toggleEpisode:0];
+        return YES;
+    }
     if (self.openPage == self.lowestPage && !self.openID) return NO;
 
     if (self.openID) [self toggleBook:self.openID];

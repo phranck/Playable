@@ -22,6 +22,16 @@ FOUNDATION_EXPORT const CGFloat LWShelfNoteWidth;
 /// The narrowest book that shows more than its color.
 FOUNDATION_EXPORT const CGFloat LWShelfLetteringWidth;
 
+/// Where the second sheet of a podcast has room.
+typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
+    /// It comes out from behind the front, at its right.
+    LWShelfEpisodePlaceBeside,
+    /// It lies over the right half of the list.
+    LWShelfEpisodePlaceOverList,
+    /// It lies where the list is, until it is closed.
+    LWShelfEpisodePlaceInsteadOfList
+};
+
 /**
  The places of everything in the window, computed from its size and its state.
 
@@ -52,7 +62,7 @@ FOUNDATION_EXPORT const CGFloat LWShelfLetteringWidth;
 /**
  Computes all places for a listener who may have no podcasts of their own yet.
 
- @param hidesAll Whether the spine of all podcasts is missing as long as its page is closed, because it would be empty.
+ @param hidesAll Whether the spine of My Podcasts is missing as long as its page is closed, because it would be empty.
  @return The layout, otherwise as above.
  */
 - (instancetype)initWithSize:(CGSize)size
@@ -100,6 +110,27 @@ FOUNDATION_EXPORT const CGFloat LWShelfLetteringWidth;
  @return The frame of the front.
  */
 - (CGRect)frontOfBookAtIndex:(NSUInteger)index;
+
+/**
+ The same with room for the second sheet, which lets the front stand further left where it has to.
+
+ @param index      The position from the left, below the number of books.
+ @param hasEpisode Whether the second sheet is there.
+ @return The frame of the front.
+ */
+- (CGRect)frontOfBookAtIndex:(NSUInteger)index withEpisode:(BOOL)hasEpisode;
+
+/// Where the second sheet goes in a window of this size.
+@property (nonatomic, readonly) LWShelfEpisodePlace episodePlace;
+
+/**
+ The place of the second sheet, counted from the upper left corner of the front.
+
+ @param front The size of the front.
+ @param list  Where the list lies on the front.
+ @return Its frame.
+ */
+- (CGRect)frameOfEpisodeOnFront:(CGSize)front list:(CGRect)list;
 
 @end
 

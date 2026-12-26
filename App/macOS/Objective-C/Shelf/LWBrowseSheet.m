@@ -104,7 +104,7 @@ static NSImage *LWViewSign(NSString *name) {
 
     let last = self.seen;
     NSString *first = _sorted.count ? _sorted[last.topIndex] : nil;
-    let owner = last.focusedCell;
+    LWPodcastCell *owner = last.focusedCell;
     let isOnButton = owner.subscribe && self.window.firstResponder == owner.subscribe;
 
     // Both views fade into each other as finished pictures, so nothing is painted on the way.
@@ -115,7 +115,7 @@ static NSImage *LWViewSign(NSString *name) {
     let next = self.seen;
     let focused = owner ? [_sorted indexOfObject:owner.podcast.identifier] : NSNotFound;
     if (focused != NSNotFound) {
-        let heir = [next cellAtIndex:focused];
+        LWPodcastCell *heir = [next cellAtIndex:focused];
         [self.window makeFirstResponder:isOnButton ? heir.subscribe : heir.hotspot];
     }
     let place = first ? [_sorted indexOfObject:first] : NSNotFound;

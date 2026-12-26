@@ -17,8 +17,16 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerForm) {
     /// A spine at the right edge.
     LWShelfPlayerFormSmall,
     LWShelfPlayerFormLarge,
-    /// The large form with the page for speakers and volume beside it.
-    LWShelfPlayerFormSoundPage
+    /// The large form with a page beside it.
+    LWShelfPlayerFormPage
+};
+
+/// What the page beside the large form shows.
+typedef NS_ENUM(NSInteger, LWShelfPlayerPage) {
+    /// Speakers and volume.
+    LWShelfPlayerPageSound,
+    /// The chapters of the episode.
+    LWShelfPlayerPageChapters
 };
 
 /// What is heard.
@@ -47,8 +55,14 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// The permanent ID of the podcast, or `nil` for a hidden player.
 @property (nonatomic, copy, readonly, nullable) NSString *podcastID;
 
+/// The number of the episode, or `0` for a broadcast and a hidden player.
+@property (nonatomic, readonly) int64_t episode;
+
 /// The form it has now.
 @property (nonatomic, readonly) LWShelfPlayerForm form;
+
+/// The page that is open, or was the last time.
+@property (nonatomic, readonly) LWShelfPlayerPage page;
 
 /// What is heard now.
 @property (nonatomic, readonly) LWShelfPlayerSound sound;
@@ -70,8 +84,12 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
 /// Changes between the small and the large form. A hidden player stays hidden.
 - (void)toggleLarge;
 
-/// Opens the page for the sound, from the small form as well, or closes it. A hidden player stays hidden.
-- (void)toggleSoundPage;
+/**
+ Opens a page, from the small form as well, or closes it where it is open. A hidden player stays hidden.
+
+ @param page Takes the place of another one that is open.
+ */
+- (void)togglePage:(LWShelfPlayerPage)page;
 
 /**
  Closes exactly one level, as Escape does.
@@ -91,6 +109,15 @@ typedef NS_ENUM(NSInteger, LWShelfPlayerSound) {
  @param now       The time in seconds.
  */
 - (void)listenTo:(NSString *)podcastID at:(NSTimeInterval)now;
+
+/**
+ Notes that a connection to an episode begins. Another one closes the page with the chapters of the one before.
+
+ @param podcastID The permanent ID of its podcast.
+ @param episode   The number of the episode, or `0` for a broadcast.
+ @param now       The time in seconds.
+ */
+- (void)listenTo:(NSString *)podcastID episode:(int64_t)episode at:(NSTimeInterval)now;
 
 /**
  Notes that sound is heard.

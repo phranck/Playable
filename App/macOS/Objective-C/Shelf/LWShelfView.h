@@ -113,6 +113,14 @@ typedef NSView *_Nonnull (^LWShelfContentProvider)(void);
  */
 - (void)openBookFromPage:(NSString *)identifier;
 
+/**
+ Pulls a podcast out, unless it is out already, with one of its episodes on the second sheet. Out of an open page this does the same as `-openBookFromPage:`.
+
+ @param number     The number of the episode.
+ @param identifier The permanent ID of the podcast. An unknown one changes nothing.
+ */
+- (void)openEpisode:(int64_t)number ofPodcast:(NSString *)identifier;
+
 /// Closes whatever is open, also the page behind a book.
 - (void)close;
 

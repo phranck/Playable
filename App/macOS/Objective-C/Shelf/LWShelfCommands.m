@@ -57,8 +57,9 @@
     let shortcut = [LWShortcutMap.shelfMap shortcutForEvent:event place:self.place];
     if (!shortcut || !(isLeft || [self isFree:shortcut]) || ![self canCarryOut:shortcut]) return NO;
 
-    // Held down, only walking along the shelf goes on.
-    let walks = shortcut.command == LWShortcutCommandFocusPrevious || shortcut.command == LWShortcutCommandFocusNext;
+    // Held down, only walking along the shelf and through an episode goes on.
+    let walks = shortcut.command == LWShortcutCommandFocusPrevious || shortcut.command == LWShortcutCommandFocusNext
+        || shortcut.command == LWShortcutCommandSkipBack || shortcut.command == LWShortcutCommandSkipAhead;
     if (!event.isARepeat || walks) [self carryOut:shortcut];
     return YES;
 }
@@ -130,6 +131,8 @@
         case LWShortcutCommandNextSection: return sections != nil;
         case LWShortcutCommandTogglePlayer: return self.player.superview != nil;
         case LWShortcutCommandToggleSound: return self.player.canToggleSound;
+        case LWShortcutCommandSkipBack:
+        case LWShortcutCommandSkipAhead: return self.player.canSkip;
         case LWShortcutCommandGoBack: return shelf.topmostLevel != nil;
     }
 }
@@ -158,6 +161,8 @@
         case LWShortcutCommandNextSection: if (sections.openIndex + 1 < sections.spines.count) [sections openSectionAtIndex:sections.openIndex + 1]; break;
         case LWShortcutCommandTogglePlayer: [self.player togglePlayerSize:nil]; break;
         case LWShortcutCommandToggleSound: [self.player togglePlayerSound:nil]; break;
+        case LWShortcutCommandSkipBack: [self.player skipPlayerBack:nil]; break;
+        case LWShortcutCommandSkipAhead: [self.player skipPlayerAhead:nil]; break;
         case LWShortcutCommandGoBack: [shelf goBack]; break;
     }
 }

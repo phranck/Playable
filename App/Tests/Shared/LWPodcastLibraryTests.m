@@ -143,6 +143,46 @@
     XCTAssertEqual([self episodesOf:self.library.podcasts.firstObject.identifier].count, 3u);
 }
 
+- (void)testAPositionIsToldAtOnceAndStillKnownAfterTheNextStart {
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"" episodes:2]]}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    NSString *podcast = self.library.podcasts.firstObject.identifier;
+    LWEpisode *episode = [self episodesOf:podcast].firstObject;
+    __block LWEpisode *told = nil;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:LWPodcastLibraryDidNoteListeningNotification object:self.library queue:nil
+                                                              usingBlock:^(NSNotification *note) { told = note.userInfo[LWPodcastLibraryEpisodeKey]; }];
+    [self.library notePosition:700 length:3600 ofEpisode:episode];
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    XCTAssertEqual(told.number, episode.number);
+    XCTAssertEqual(told.position, 700);
+    XCTAssertEqual(episode.position, 700, @"whoever holds the episode sees it as well");
+
+    __block NSArray<LWEpisode *> *started = nil;
+    [self.library loadStartedEpisodesWithLimit:3 completion:^(NSArray<LWEpisode *> *answer) { started = answer; }];
+    [self waitUntil:^BOOL { return started != nil; }];
+    XCTAssertEqualObjects([started valueForKey:@"number"], @[@(episode.number)]);
+
+    // Nothing is waited for, as at the end of the app.
+    [self.library notePosition:900 length:3600 ofEpisode:episode];
+    [self.library finishStoring];
+    LWEpisodeStore *store = [[LWEpisodeStore alloc] initWithFolder:self.folder];
+    XCTAssertEqual([store episodeWithNumber:episode.number].position, 900);
+    [store close];
+}
+
+- (void)testAHeardEpisodeIsNoLongerCountedAsNew {
+    NSDateFormatter *formatter = NSDateFormatter.new;
+    formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    formatter.dateFormat = @"dd MMM yyyy HH:mm:ss Z";
+    NSString *body = [NSString stringWithFormat:@"<rss><channel><title>A</title><item><guid>1</guid><title>Eins</title><enclosure url='https://cdn.example.com/1.mp3'/><pubDate>%@</pubDate></item></channel></rss>",
+                      [formatter stringFromDate:[NSDate dateWithTimeIntervalSinceNow:-3600]]];
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:body]}];
+    [self subscribe:@[@"https://a.example/feed"]];
+    XCTAssertEqual(self.library.podcasts.firstObject.unheard, 1u);
+    [self.library notePosition:3600 length:3600 ofEpisode:[self episodesOf:self.library.podcasts.firstObject.identifier].firstObject];
+    [self waitUntil:^BOOL { return self.library.podcasts.firstObject.unheard == 0; }];
+}
+
 - (void)testABrokenFeedKeepsItsEpisodesAndIsLeftAloneForLonger {
     [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"" episodes:3]]}];
     [self subscribe:@[@"https://a.example/feed"]];
@@ -317,7 +357,9 @@
 }
 
 - (void)testARepairKeepsTheLivePodcasts {
-    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:[self.class feed:@"A" head:@"" episodes:3000]]}];
+    // Old ones, because the start reads the rows of the new ones.
+    NSString *body = [[self.class feed:@"A" head:@"" episodes:3000] stringByReplacingOccurrencesOfString:@"<description>" withString:@"<pubDate>01 Jun 2020 08:00:00 GMT</pubDate><description>"];
+    [self serve:@{@"https://a.example/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:body]}];
     [self subscribe:@[@"https://a.example/feed"]];
     [self closeLibrary];
     // Only the rows of the episodes, so nothing is noticed before somebody reads them.
@@ -443,6 +485,44 @@
         [self waitUntil:^BOOL { return [self.library.podcasts.firstObject.name isEqualToString:name]; }];
         XCTAssertEqualObjects(self.library.podcasts.firstObject.identifier, @"g0");
     }
+}
+
+// MARK: - Chapters
+
+- (NSArray<LWEpisodeChapter *> *)chaptersOf:(LWEpisode *)episode {
+    __block NSArray *chapters = nil;
+    [self.library loadChaptersOfEpisode:episode.number completion:^(NSArray<LWEpisodeChapter *> *answer) {
+        XCTAssertTrue(NSThread.isMainThread);
+        chapters = answer;
+    }];
+    [self waitUntil:^BOOL { return chapters != nil; }];
+    return chapters;
+}
+
+- (void)testChaptersComeFromTheFeedOrFromTheirFile {
+    NSString *(^item)(NSString *, NSString *) = ^(NSString *guid, NSString *more) {
+        return [NSString stringWithFormat:@"<item><guid>%@</guid><title>%@</title><enclosure url='https://cdn.example.com/%@.mp3'/>%@</item>", guid, guid, guid, more];
+    };
+    NSString *feed = [NSString stringWithFormat:@"<rss xmlns:podcast='https://podcastindex.org/namespace/1.0' xmlns:psc='http://podlove.org/simple-chapters'><channel><title>A</title>%@%@%@%@</channel></rss>",
+                      item(@"feed", @"<psc:chapters><psc:chapter start='0' title='Aus dem Feed'/></psc:chapters>"),
+                      item(@"file", @"<podcast:chapters url='https://a.example.com/chapters.json' type='application/json+chapters'/>"),
+                      item(@"gone", @"<podcast:chapters url='https://a.example.com/gone.json' type='application/json+chapters'/>"), item(@"none", @"")];
+    [self serve:@{
+        @"https://a.example.com/feed": [LWTestAnswer answerWithStatus:200 headers:nil body:feed],
+        @"https://a.example.com/chapters.json": [LWTestAnswer answerWithStatus:200 headers:nil body:@"{\"chapters\":[{\"startTime\":3,\"title\":\"Aus der Datei\"}]}"]
+    }];
+    [self subscribe:@[@"https://a.example.com/feed"]];
+    NSMutableDictionary<NSString *, LWEpisode *> *episodes = NSMutableDictionary.new;
+    for (LWEpisode *episode in [self episodesOf:self.library.podcasts.firstObject.identifier]) episodes[episode.guid] = episode;
+
+    XCTAssertEqualObjects([[self chaptersOf:episodes[@"feed"]] valueForKey:@"title"], @[@"Aus dem Feed"]);
+    XCTAssertEqualObjects([[self chaptersOf:episodes[@"file"]] valueForKey:@"title"], @[@"Aus der Datei"]);
+    XCTAssertEqualObjects([self chaptersOf:episodes[@"gone"]], @[]);
+    XCTAssertEqualObjects([self chaptersOf:episodes[@"none"]], @[]);
+
+    NSUInteger before = LWTestServer.requests.count;
+    XCTAssertEqual([self chaptersOf:episodes[@"file"]].count, 1);
+    XCTAssertEqual(LWTestServer.requests.count, before);
 }
 
 @end

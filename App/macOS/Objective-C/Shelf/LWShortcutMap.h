@@ -30,6 +30,9 @@ typedef NS_ENUM(NSInteger, LWShortcutCommand) {
     LWShortcutCommandTogglePlayer,
     /// Pauses or plays.
     LWShortcutCommandToggleSound,
+    /// Go one step back or ahead in an episode.
+    LWShortcutCommandSkipBack,
+    LWShortcutCommandSkipAhead,
     /// Closes exactly one level.
     LWShortcutCommandGoBack
 };

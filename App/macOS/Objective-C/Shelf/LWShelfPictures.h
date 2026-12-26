@@ -138,7 +138,7 @@ typedef NS_ENUM(NSInteger, LWShelfSign) {
  @param sign  The sign.
  @param color Its color.
  @param scale Pixels per point.
- @return The picture, 22 points wide and high.
+ @return The picture, 22 points wide and high, or 30 for the two that skip.
  */
 + (id)sign:(LWShelfSign)sign color:(NSColor *)color scale:(CGFloat)scale;
 

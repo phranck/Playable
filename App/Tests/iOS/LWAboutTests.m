@@ -96,14 +96,15 @@
     }
 }
 
-/// Every localization must offer the same five projects without the Mac descriptions.
+/// Every localization must offer the same projects without the Mac descriptions.
 - (void)testLocalizedProjectDestinations {
     /// The English document defines the order and spelling of the project names.
     NSArray<LWAboutLink *> *english = [LWAboutContent projectsInBundle:[self resourcesForLanguage:@"en"]];
     /// Each mockup row is an external link and has no library license.
-    NSSet *names = [NSSet setWithArray:@[@"TUIkit", @"AirplayKit", @"musiccloud", @"Previously", @"Velvet"]];
-    XCTAssertEqualObjects([NSSet setWithArray:[english valueForKey:@"name"]], names);
-    XCTAssertEqual(english.count, names.count);
+    NSArray *names = @[@"LMAA", @"AirplayKit", @"musiccloud", @"Previously"];
+    NSArray *addresses = @[@"https://lmaa.space", @"https://airplaykit.layered.work", @"https://musiccloud.io", @"https://previous.li"];
+    XCTAssertEqualObjects([english valueForKey:@"name"], names);
+    XCTAssertEqualObjects([english valueForKeyPath:@"URL.absoluteString"], addresses);
     for (NSString *language in self.storyOpenings) {
         if ([language isEqualToString:@"en"]) continue;
         /// Resolve the file inside each language directory to prevent English fallback.
@@ -111,7 +112,6 @@
         XCTAssertEqualObjects([english valueForKey:@"name"], [projects valueForKey:@"name"], @"%@", language);
         XCTAssertEqualObjects([english valueForKey:@"URL"], [projects valueForKey:@"URL"], @"%@", language);
     }
-    XCTAssertEqual([NSSet setWithArray:[english valueForKey:@"URL"]].count, names.count);
     for (LWAboutLink *project in english) {
         XCTAssertEqualObjects(project.URL.scheme, @"https");
         XCTAssertTrue(project.URL.host.length > 0);

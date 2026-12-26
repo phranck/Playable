@@ -6,3 +6,5 @@
 #import "LWShelfSource.h"
 
 NSNotificationName const LWShelfSourceDidChangeNotification = @"LWShelfSourceDidChange";
+NSNotificationName const LWShelfSourceDidNoteListeningNotification = @"LWShelfSourceDidNoteListening";
+NSString *const LWShelfSourceEpisodeKey = @"episode";

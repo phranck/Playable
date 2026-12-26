@@ -1,6 +1,8 @@
 #import "LWNowPlayingCoverLoader.h"
 #import "LWChannel.h"
+#import "LWEpisode.h"
 #import "LWImageCache.h"
+#import "LWLibraryPodcast.h"
 #import <MediaPlayer/MPMediaItem.h>
 
 /// Edge in points. Control Center draws the cover smaller than this, also when expanded.
@@ -59,15 +61,29 @@ static MPMediaItemArtwork *LWMediaArtwork(NSImage *image) {
     return @[[[LWNowPlayingCoverSource alloc] initWithChannel:channel]];
 }
 
+/// Its own cover before that of its podcast, each as an address the feed names.
+- (NSArray *)coverSourcesForEpisode:(LWEpisode *)episode ofPodcast:(LWLibraryPodcast *)podcast {
+    NSMutableOrderedSet<NSURL *> *sources = NSMutableOrderedSet.new;
+    if (episode.cover) [sources addObject:episode.cover];
+    if (podcast.cover) [sources addObject:podcast.cover];
+    return sources.array;
+}
+
 /// The image cache answers from memory through its load call only.
-- (MPMediaItemArtwork *)cachedArtworkForSource:(LWNowPlayingCoverSource *)source { return nil; }
+- (MPMediaItemArtwork *)cachedArtworkForSource:(id)source { return nil; }
 
 /// The image cache stays silent when every address fails. The item then keeps no artwork.
-- (id<LWNowPlayingCoverRequest>)loadArtworkForSource:(LWNowPlayingCoverSource *)source revision:(NSUInteger)revision
+- (id<LWNowPlayingCoverRequest>)loadArtworkForSource:(id)source revision:(NSUInteger)revision
                                           completion:(void (^)(MPMediaItemArtwork *))completion {
+    if ([source isKindOfClass:NSURL.class]) {
+        [LWImageCache.sharedInstance loadFeedCover:source drawnAt:LWNowPlayingCoverEdge completion:^(NSImage *cover) {
+            completion(cover ? LWMediaArtwork(cover) : nil);
+        }];
+        return nil;
+    }
     /// Recognized by identity, because the system must not show a stand-in as the podcast's cover.
     NSImage *placeholder = NSImage.new;
-    [NSImage loadCoverOfChannel:source.channel drawnAt:LWNowPlayingCoverEdge placeholderImage:placeholder
+    [NSImage loadCoverOfChannel:((LWNowPlayingCoverSource *)source).channel drawnAt:LWNowPlayingCoverEdge placeholderImage:placeholder
                 prefetchHandler:^(NSImage *cached) {
         if (cached && cached != placeholder) completion(LWMediaArtwork(cached));
     } fetchCompletion:^(NSImage *fetched, BOOL isCached) {

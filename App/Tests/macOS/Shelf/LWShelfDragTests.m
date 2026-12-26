@@ -346,7 +346,7 @@
     [transport.lastStream arrive];
     [self.stage wait:0.6];
 
-    let situation = ^{ return [NSString stringWithFormat:@"%ld %.0f", (long)player.state.sound, NSWidth(view.frame)]; };
+    let situation = ^{ return [NSString stringWithFormat:@"%ld %.0f", (long)player.state.page, NSWidth(view.frame)]; };
     for (NSUInteger form = 0; form < 3; form++) {
         let before = situation();
         XCTAssertGreaterThan(NSWidth(view.frame), 100);

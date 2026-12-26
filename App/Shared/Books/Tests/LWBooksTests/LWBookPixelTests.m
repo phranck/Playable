@@ -59,6 +59,8 @@ static const LWChecksums kChecksums[BOOK_BINDINGS] = {
 
 /// Bytes behind a picture that nobody may touch.
 static const size_t kGuard = 64;
+/// Room for the buttons in the recorded pictures.
+static const float kButtons = 38;
 
 @interface LWBookPixelTests : XCTestCase
 @end
@@ -133,15 +135,20 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
 }
 
 - (NSData *)frontOf:(book_info)book width:(float)width height:(float)height scale:(float)scale layout:(book_layout *)layout {
+    return [self frontOf:book width:width height:height scale:scale buttons:BOOK_BUTTON_HEIGHT layout:layout];
+}
+
+- (NSData *)frontOf:(book_info)book width:(float)width height:(float)height scale:(float)scale buttons:(float)buttons
+             layout:(book_layout *)layout {
     return [self pixelsOfWidth:width height:height scale:scale paint:^(uint8_t *pixels) {
-        return book_paint_front(&book, width, height, scale, BOOK_BUTTON_HEIGHT, layout, pixels);
+        return book_paint_front(&book, width, height, scale, buttons, layout, pixels);
     }];
 }
 
 - (uint64_t)checksumOf:(book_info)book spine:(float)spine front:(float)front height:(float)height {
     book_layout layout = {0};
     uint64_t sum = Checksum(14695981039346656037U, [self spineOf:book width:spine height:height scale:2]);
-    sum = Checksum(sum, [self frontOf:book width:front height:height scale:2 layout:&layout]);
+    sum = Checksum(sum, [self frontOf:book width:front height:height scale:2 buttons:kButtons layout:&layout]);
     if (layout.text.h > 0) {
         sum = Checksum(sum, [self pixelsOfWidth:layout.text.w height:layout.text_height scale:2 paint:^(uint8_t *pixels) {
             return book_paint_text(&book, layout.text.w, layout.text_height, 2, pixels);
@@ -194,6 +201,39 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
     }
 }
 
+- (void)testASheetLiesBelowACompactHeadOnEveryBinding {
+    for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
+        book_info book = Info(binding);
+        book.contents = true;
+        book.paper = 0xF4EFE6;
+        for (NSString *text in @[@"", @"Kurz.", [@"" stringByPaddingToLength:900 withString:@"Eine lange Beschreibung. " startingAtIndex:0]]) {
+            book.text = text.UTF8String;
+            book_layout layout = {0};
+            NSData *pixels = [self frontOf:book width:580 height:892 scale:1 layout:&layout];
+            const book_rect sheet = layout.sheet;
+            XCTAssertEqual(sheet.x, 42, @"binding %d", binding);
+            XCTAssertEqual(sheet.x + sheet.w, 558, @"binding %d", binding);
+            XCTAssertEqual(sheet.y + sheet.h, 868, @"binding %d", binding);
+            XCTAssertGreaterThanOrEqual(sheet.y, layout.actions.y + layout.actions.h + 20, @"binding %d", binding);
+            XCTAssertLessThanOrEqual(layout.text.h, 67, @"at most three lines, binding %d", binding);
+            XCTAssertGreaterThanOrEqual(layout.text.x, 34, @"binding %d", binding);
+            XCTAssertLessThanOrEqual(layout.text.x + layout.text.w, layout.close.x + 1, @"binding %d", binding);
+            const uint32_t *pixel = pixels.bytes;
+            for (int y = (int)sheet.y + 1; y < 866; y += 40) {
+                XCTAssertEqual(pixel[y * 580 + 44], 0xFFF4EFE6, @"binding %d", binding);
+                XCTAssertEqual(pixel[y * 580 + 556], 0xFFF4EFE6, @"binding %d", binding);
+            }
+        }
+    }
+}
+
+- (void)testAFrontWithoutContentsHasNoSheet {
+    book_layout layout = {0};
+    [self frontOf:Info(4) width:580 height:892 scale:1 layout:&layout];
+    XCTAssertEqual(layout.sheet.w, 0);
+    XCTAssertEqual(layout.sheet.h, 0);
+}
+
 - (void)testABookWithoutItsStringsIsRefused {
     book_info books[] = {Info(1), Info(1), Info(1)};
     books[0].id = NULL;
@@ -206,7 +246,7 @@ static uint64_t Checksum(uint64_t sum, NSData *pixels) {
 }
 
 - (void)testEverySizeIsPaintedOrRefused {
-    const float sizes[][2] = {{1, 38}, {1, 900}, {900, 38}, {35, 40}, {58, 892}, {134.3F, 892}, {580, 892}, {60, 84}, {2000, 60}};
+    const float sizes[][2] = {{1, 42}, {1, 900}, {900, 42}, {35, 44}, {58, 892}, {134.3F, 892}, {580, 892}, {60, 84}, {2000, 60}};
     for (int binding = 1; binding <= BOOK_BINDINGS; binding++) {
         for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) {
             const float w = sizes[i][0], h = sizes[i][1];

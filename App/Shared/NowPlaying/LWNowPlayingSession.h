@@ -1,7 +1,7 @@
 #import "LWPlaybackSession.h"
 
 NS_ASSUME_NONNULL_BEGIN
-@class MPMediaItemArtwork;
+@class LWLibraryPodcast, MPMediaItemArtwork;
 
 /// A single event selects one bit. The enabled set is empty while stopped.
 typedef NS_OPTIONS(NSUInteger, LWRemoteCommands) {
@@ -16,7 +16,13 @@ typedef NS_OPTIONS(NSUInteger, LWRemoteCommands) {
     /// Change to the following podcast. Only the iPhone offers this and `LWRemotePrevious`.
     LWRemoteNext = 1 << 4,
     /// Change to the preceding podcast.
-    LWRemotePrevious = 1 << 5
+    LWRemotePrevious = 1 << 5,
+    /// Hear the last `LWSkipBackTime` of an episode again. A broadcast offers none of these three.
+    LWRemoteSkipBack = 1 << 6,
+    /// Leave out the next `LWSkipAheadTime` of an episode.
+    LWRemoteSkipAhead = 1 << 7,
+    /// Go on elsewhere in an episode.
+    LWRemoteSeek = 1 << 8
 };
 
 /// What a platform's player adds to the shared session so the system can control it. Main thread only.
@@ -72,5 +78,12 @@ typedef NS_OPTIONS(NSUInteger, LWRemoteCommands) {
  */
 - (nullable id<LWNowPlayingCoverRequest>)loadArtworkForSource:(id)source revision:(NSUInteger)revision
                                                   completion:(void (^)(MPMediaItemArtwork *_Nullable artwork))completion;
+@optional
+/**
+ The sources for an episode, under the same rules. Without this method an episode has no artwork.
+ @param episode What plays.
+ @param podcast Its podcast, or `nil` where nobody follows it any more.
+ */
+- (NSArray *)coverSourcesForEpisode:(LWEpisode *)episode ofPodcast:(nullable LWLibraryPodcast *)podcast;
 @end
 NS_ASSUME_NONNULL_END

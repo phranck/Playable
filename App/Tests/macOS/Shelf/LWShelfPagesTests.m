@@ -7,6 +7,7 @@
 
 #import <XCTest/XCTest.h>
 #import "LWChoiceControl.h"
+#import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
 #import "LWMarkedLabel.h"
 #import "LWPillButton.h"
@@ -80,6 +81,147 @@
     [self.stage.example announceChange];
     XCTAssertEqual([self identifiersOf:LWLiveCard.class].count, 0);
     XCTAssertTrue([self.texts containsString:NSLocalizedString(@"Nobody is live right now.", nil)], @"%@", self.texts);
+}
+
+/// Opens today with episodes of two podcasts, where nobody is on air.
+- (void)openWithEpisodes {
+    let example = [LWShelfExample exampleWithSubscriptions:5 others:6];
+    example.obeys = YES;
+    for (LWShelfPodcast *podcast in example.podcasts) podcast.broadcast = LWShelfBroadcastNone;
+    [example addEpisodes:20 toPodcast:@"p3"];
+    [example addEpisodes:20 toPodcast:@"p4"];
+    self.stage = [[LWShelfStage alloc] initWithSize:CGSizeMake(1480, 900) example:example dark:NO];
+    self.stage.shelf.prefersNoMotion = YES;
+    [self.stage.shelf togglePage:LWShelfPageToday];
+    [self.stage wait:0.5];
+}
+
+/// The rows of the episodes from the top down.
+- (NSArray<LWEpisodeRow *> *)episodeRows {
+    return [[self.stage viewsOfClass:LWEpisodeRow.class in:self.stage.sheet] sortedArrayUsingComparator:^NSComparisonResult(NSView *one, NSView *other) {
+        return [@(NSMinY(one.frame)) compare:@(NSMinY(other.frame))];
+    }];
+}
+
+- (void)testTodayListsStartedAndNewEpisodes {
+    [self openWithEpisodes];
+    let rows = self.episodeRows;
+    // The second episode of each was started, and only the first one is new beside it.
+    XCTAssertEqualObjects([rows valueForKeyPath:@"episode.number"], (@[@300019, @400019, @300020, @400020]));
+    XCTAssertEqualObjects(rows[1].line, self.stage.example.podcasts[4].name);
+    XCTAssertGreaterThan(rows[0].episode.position, 0);
+    XCTAssertTrue([rows[1].accessibilityLabel containsString:rows[1].line]);
+    for (NSTextField *text in [self.stage viewsOfClass:NSTextField.class in:self.stage.sheet]) {
+        if ([text.stringValue isEqualToString:NSLocalizedString(@"Live now", nil)]) XCTAssertTrue(text.isHidden);
+        if ([text.stringValue isEqualToString:NSLocalizedString(@"New", nil)]) {
+            XCTAssertGreaterThan(NSMinY(text.frame), NSMaxY(rows[1].frame));
+            XCTAssertLessThan(NSMinY(text.frame), NSMinY(rows[2].frame));
+        }
+    }
+
+    [rows[2] accessibilityPerformPress];
+    XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, @"p3");
+    XCTAssertEqual(self.stage.shelf.state.openEpisode, 300020);
+}
+
+- (void)testAnEpisodeLeadsBackToItsRowInToday {
+    [self openWithEpisodes];
+    let sheet = self.stage.sheet;
+    let row = self.episodeRows[2];
+    __block NSUInteger openings = 0;
+    [row accessibilityPerformPress];
+    [self.stage wait:0.6];
+    self.stage.shelf.didOpen = ^{ openings++; };
+    [self.stage.shelf goBack];
+    [self.stage wait:0.6];
+    XCTAssertEqualObjects(self.stage.shelf.state.openBook.identifier, @"p3", @"The second sheet is a level of its own");
+    XCTAssertEqual(openings, 0, @"Nothing opened, so the large player may stay");
+    [self.stage.shelf goBack];
+    [self.stage wait:0.6];
+    XCTAssertEqual(self.stage.sheet, sheet);
+    XCTAssertEqual(openings, 1);
+    XCTAssertEqual(self.stage.window.firstResponder, row);
+
+    [row accessibilityPerformPress];
+    [self.stage wait:0.6];
+    self.stage.booksOutside.lastObject.putBack();
+    [self.stage wait:0.6];
+    XCTAssertEqual(self.stage.sheet, sheet, @"The cross takes the second sheet along");
+}
+
+- (void)testAnEpisodeFillsItsBarInToday {
+    [self openWithEpisodes];
+    let row = self.episodeRows[2];
+    let heard = LWEpisode.new;
+    heard.number = 300020;
+    heard.position = 600;
+    heard.duration = row.episode.duration;
+    [self.stage.example noteListeningTo:heard];
+    XCTAssertEqual(row.episode.position, 600);
+    XCTAssertEqual(self.episodeRows[2], row, @"It stays where it is whilst somebody looks at it");
+}
+
+- (void)testTheArrowsWalkThroughToday {
+    [self openWithEpisodes];
+    let rows = self.episodeRows;
+    let down = [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey];
+    [self.stage.window makeFirstResponder:rows[0]];
+    [self.stage press:down modifiers:0];
+    [self.stage press:down modifiers:0];
+    XCTAssertEqual(self.stage.window.firstResponder, rows[2]);
+    [self.stage press:@"\r" modifiers:0];
+    XCTAssertEqual(self.stage.shelf.state.openEpisode, 300020);
+}
+
+- (void)testEpisodesArePaleWithoutAConnection {
+    [self openWithEpisodes];
+    self.stage.example.supply = LWShelfSupplyOffline;
+    [self.stage.example announceChange];
+    for (LWEpisodeRow *row in self.episodeRows) XCTAssertTrue(row.isPale);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You are offline.", nil)]);
+}
+
+- (void)testWhoeverHeardEverythingGetsThreeSuggestions {
+    [self openWithEpisodes];
+    for (NSArray<LWEpisode *> *episodes in self.stage.example.episodes.allValues) for (LWEpisode *episode in episodes) {
+        episode.heard = YES;
+        episode.position = 0;
+    }
+    [self.stage.example announceChange];
+    [self.stage wait:0.1];
+    XCTAssertEqual(self.episodeRows.count, 0);
+    XCTAssertTrue([self.texts containsString:NSLocalizedString(@"You've heard everything.", nil)]);
+    NSArray<LWPodcastRow *> *rows = [self.stage viewsOfClass:LWPodcastRow.class in:self.stage.sheet];
+    XCTAssertEqual(rows.count, 3);
+    [rows[0].subscribe accessibilityPerformPress];
+    [self.stage wait:0.1];
+    XCTAssertTrue(rows[0].podcast.isSubscribed);
+    XCTAssertEqualObjects([self.stage viewsOfClass:LWPodcastRow.class in:self.stage.sheet], rows, @"Nothing leaves from under the pointer");
+}
+
+- (void)testASpineTellsOfNewEpisodes {
+    [self openWithEpisodes];
+    let spine = [self.stage spineOf:@"p3"];
+    XCTAssertEqualObjects(spine.book.note, spine.podcast.latestTitle);
+    XCTAssertTrue(spine.book.isShortNote);
+    NSString *count = [NSString stringWithFormat:NSLocalizedString(@"%lu new episodes", nil), 2UL];
+    XCTAssertTrue([spine.spine.accessibilityLabel containsString:count], @"%@", spine.spine.accessibilityLabel);
+    CALayer *circle = [spine valueForKey:@"circle"];
+    XCTAssertEqual(circle.opacity, 1);
+    XCTAssertEqual(CGRectGetHeight(circle.bounds), 20);
+    XCTAssertTrue(spine.listen.isHidden);
+
+    let picture = spine.picture;
+    [self.stage.example announceChange];
+    [self.stage wait:0.2];
+    XCTAssertEqual(spine.picture, picture, @"Nothing is painted again without a reason");
+
+    spine.podcast.newEpisodes = 0;
+    spine.podcast.latestTitle = nil;
+    [self.stage.example announceChange];
+    [self.stage wait:0.4];
+    XCTAssertEqual(circle.opacity, 0);
+    XCTAssertNil(spine.book.note);
 }
 
 - (void)testAFailureSaysWhatIsMissingAndOffersAnotherTry {

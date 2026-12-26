@@ -139,4 +139,71 @@
     XCTAssertNil([self load:@"https://example.com/b" etag:nil]);
 }
 
+// MARK: - Parts of a file
+
+/// Streams a part and returns what arrived.
+- (NSString *)stream:(NSString *)address from:(int64_t)first to:(int64_t)last status:(NSInteger *)status {
+    NSMutableData *all = NSMutableData.new;
+    __block NSInteger answered = 0;
+    XCTestExpectation *done = [self expectationWithDescription:address];
+    [self.loader streamAddress:[NSURL URLWithString:address] from:first to:last answer:^(NSHTTPURLResponse *response) {
+        XCTAssertEqual(all.length, 0);
+        answered = response.statusCode;
+    } data:^(NSData *data) {
+        [all appendData:data];
+    } completion:^(NSError *error) {
+        self.error = error;
+        [done fulfill];
+    }];
+    [self waitForExpectations:@[done] timeout:10];
+    if (status) *status = answered;
+    return [[NSString alloc] initWithData:all encoding:NSUTF8StringEncoding];
+}
+
+- (void)testAPartIsAskedForAndHandedOn {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        return [LWTestAnswer answerWithStatus:206 headers:@{@"Content-Range": @"bytes 2-4/10"} body:[request valueForHTTPHeaderField:@"Range"]];
+    };
+    NSInteger status = 0;
+    XCTAssertEqualObjects([self stream:@"https://example.com/a.mp3" from:2 to:4 status:&status], @"bytes=2-4");
+    XCTAssertEqual(status, 206);
+    XCTAssertNil(self.error);
+    XCTAssertEqualObjects([self stream:@"https://example.com/a.mp3" from:7 to:-1 status:nil], @"bytes=7-");
+}
+
+- (void)testAPartNeverComesFromTheLocalNetwork {
+    LWTestServer.handler = ^LWTestAnswer *(NSURLRequest *request) {
+        if ([request.URL.path isEqualToString:@"/away"]) return [LWTestAnswer answerWithStatus:302 headers:@{@"Location": @"http://192.168.1.1/a.mp3"} body:nil];
+        return [LWTestAnswer answerWithStatus:200 headers:nil body:@"secret"];
+    };
+    for (NSString *address in @[@"http://127.0.0.1/a.mp3", @"https://rebound.example.com/a.mp3", @"file:///etc/hosts", @"https://example.com/away"]) {
+        NSInteger status = 0;
+        XCTAssertEqualObjects([self stream:address from:0 to:-1 status:&status], @"", @"%@", address);
+        XCTAssertEqual(status, 0, @"%@", address);
+        XCTAssertEqualObjects(self.error.domain, LWFeedErrorDomain, @"%@", address);
+        XCTAssertEqual(self.error.code, LWFeedErrorForbiddenAddress, @"%@", address);
+    }
+}
+
+- (void)testAMissingFileHandsOnNothing {
+    LWTestServer.handler = ^(NSURLRequest *request) { return [LWTestAnswer answerWithStatus:404 headers:nil body:@"not here"]; };
+    XCTAssertEqualObjects([self stream:@"https://example.com/a.mp3" from:0 to:-1 status:nil], @"");
+    XCTAssertEqual(self.error.code, LWFeedErrorRefused);
+    XCTAssertEqualObjects(self.error.userInfo[LWFeedErrorStatusKey], @404);
+}
+
+- (void)testAPartCanBeCalledOff {
+    LWTestServer.handler = ^(NSURLRequest *request) {
+        LWTestAnswer *answer = [LWTestAnswer answerWithStatus:200 headers:nil body:@"late"];
+        answer.delay = 5;
+        return answer;
+    };
+    XCTestExpectation *done = [self expectationWithDescription:@"called off"];
+    dispatch_block_t callOff = [self.loader streamAddress:[NSURL URLWithString:@"https://example.com/a.mp3"] from:0 to:-1
+                                                   answer:^(NSHTTPURLResponse *response) { XCTFail(); } data:^(NSData *data) { XCTFail(); }
+                                               completion:^(NSError *error) { XCTAssertNotNil(error); [done fulfill]; }];
+    callOff();
+    [self waitForExpectations:@[done] timeout:3];
+}
+
 @end

@@ -10,11 +10,13 @@
 /** Opacity of the picture on the spine, which looks printed that way. */
 #define PRINTED 0.94F
 /** Room between the lettering of a button and its ends, and between two buttons. */
-#define BUTTON_PADDING 18.0F
+#define BUTTON_PADDING 12.0F
 #define BUTTON_GAP 8.0F
 /** Size of the note behind the title and its distance from the title. */
 #define NOTE_SIZE 14.5F
 #define NOTE_GAP 16.0F
+/** The least that has to be left for a note that may be shortened, as a multiple of its size. */
+#define NOTE_LEAST 5.0F
 /** Longest note in bytes. */
 #define NOTE_BYTES 200
 /** Size of the title of a live book. */
@@ -76,9 +78,12 @@ static bool plan_title(title_plan *p, const design *d, float width, float height
     if (p->text[0] != '\0') {
         // Half a note could say something wrong, such as a time without its minutes.
         p->note_length = book_text_line_width(&p->note, p->text, FLT_MAX);
-        const float whole = p->title_length + NOTE_GAP + p->note_length;
-        if (whole <= p->room + d->info->reserve) {
-            p->length = whole;
+        const float left = p->room + d->info->reserve - p->title_length - NOTE_GAP;
+        if (d->info->short_note && p->note_length > left && left >= NOTE_LEAST * p->note.size) {
+            p->note_length = book_text_line_width(&p->note, p->text, left);
+        }
+        if (p->note_length <= left) {
+            p->length = p->title_length + NOTE_GAP + p->note_length;
         } else {
             p->text[0] = '\0';
         }
@@ -86,7 +91,8 @@ static bool plan_title(title_plan *p, const design *d, float width, float height
     return true;
 }
 
-/** Title and note along the spine with their label. A title that is too long ends in an ellipsis, a note without room is left out. */
+/** Title and note along the spine with their label. A title that is too long ends in an ellipsis, a note without room is left out or
+ * shortened. */
 static void spine_title(target *t, const design *d) {
     title_plan p;
     if (!plan_title(&p, d, t->w, t->h)) {
@@ -214,12 +220,14 @@ bool book_paint_front(const book_info *book, float width, float height, float sc
     book_paint_ground(&t, &d, true);
     book_paint_words_and_picture(&t, &d, &a);
     front_light(&t, &d);
+    book_paint_sheet(&t, &d, &a);
     break_edges(&t, book->wear);
     if (layout != NULL) {
         layout->text = a.text;
         layout->text_height = a.text_full;
         layout->actions = (book_rect){a.area.x, a.actions_y, a.area.w, actions_height};
         layout->centered = book_is_centered(&d) ? 1.0F : 0.0F;
+        layout->sheet = a.sheet;
         layout->close = book_close_area(&d, width, height);
     }
     book_target_close(&t);
@@ -233,8 +241,9 @@ bool book_paint_text(const book_info *book, float width, float height, float sca
     }
     const design d = prepare(book);
     const lettering l = book_text_lettering();
-    (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), TEXT_LINES);
-    book_pour(&t, d.binding == PAPER_BAND ? book_rgb(d.label_ink, 1.0F) : d.ink);
+    const int lines = book->contents ? (int)fmaxf(1.0F, roundf(height / TEXT_LINE)) : TEXT_LINES;
+    (void)book_text_block(&t, &l, TEXT_LINE, d.text, book_whole(&t), book_is_centered(&d), lines);
+    book_pour(&t, d.binding == PAPER_BAND && !book->contents ? book_rgb(d.label_ink, 1.0F) : d.ink);
     book_target_close(&t);
     return true;
 }
@@ -286,7 +295,7 @@ book_row book_place_buttons(const book_layout *layout, const char *const *labels
 
 void book_text_colors(const book_info *book, uint32_t *ground, uint32_t *ink) {
     const design d = book_describe(book);
-    const bool on_paper = d.binding == PAPER_BAND;
+    const bool on_paper = d.binding == PAPER_BAND && !book->contents;
     *ground = on_paper ? d.label : book->color;
     *ink = on_paper ? d.label_ink : book->ink;
 }

@@ -11,6 +11,7 @@
 #import "LWPlaybackSession_Private.h"
 #import "LWChannel.h"
 #import "LWChannelManager.h"
+#import "LWEpisode.h"
 #import "NSUserDefaults+Playable.h"
 
 #import "NSApplication+Tools.h"
@@ -73,6 +74,7 @@ LW_SINGLETON(sharedInstance)
 
 /// Name and cover come from here, so the bar and Control Center show what the grid shows.
 - (LWChannel *)currentPodcast {
+    if (!self.currentChannel) return nil;
     return [LWChannelManager.sharedManager podcastWithId:self.currentChannel.channelId] ?: self.currentChannel;
 }
 
@@ -130,7 +132,7 @@ LW_SINGLETON(sharedInstance)
 
             // Another channel whilst one is playing: the one that was on says so before the new one
             // starts, because the grid follows both.
-            [notificationCenter postNotificationName:LWPlayerDidChangedChannelNotification
+            if (self.currentChannel) [notificationCenter postNotificationName:LWPlayerDidChangedChannelNotification
                                               object:nil
                                             userInfo:@{ kUserInfoReplacedChannelKey: self.currentChannel,
                                                         kUserInfoPlayingChannelKey: channel }];
@@ -143,6 +145,7 @@ LW_SINGLETON(sharedInstance)
 // MARK: - Audio Control
 
 - (void)play {
+    if (self.currentEpisode) return [self startEpisode:self.currentEpisode at:self.position];
     if (!self.currentChannel) {
         LWLogError(@"Before playing, please set a channel using 'setupPlayerWithChannel:'");
         return;
@@ -152,6 +155,7 @@ LW_SINGLETON(sharedInstance)
 }
 
 - (void)resume {
+    if (self.currentEpisode) return [self resumeEpisode];
     if (!self.currentChannel) {
         LWLogError(@"Before playing, please set a channel using 'setupPlayerWithChannel:'");
         return;
@@ -170,6 +174,11 @@ LW_SINGLETON(sharedInstance)
 // not is a mute: a connection that stays open goes on using the line and goes on counting as a listener
 // for a broadcast nobody is listening to. -resume opens it again, wherever the broadcast has got to.
 - (void)pause {
+    if (self.currentEpisode) {
+        [super pause];
+        [self.airPlayOutput discardHeldAudio];
+        return;
+    }
     if (!self.currentChannel) {
         LWLogInfo(@"Nothing to pause. The player isn't playing.");
         return;
@@ -183,6 +192,7 @@ LW_SINGLETON(sharedInstance)
 }
 
 - (void)stop {
+    if (self.currentEpisode) return [super stop];
     if (!self.currentChannel) {
         LWLogInfo(@"Nothing to stop. The player isn't playing.");
         return;
@@ -392,6 +402,7 @@ LW_SINGLETON(sharedInstance)
         self.stream.audioHandler = nil;
     }
     self.stream.localOutputSilenced = !self.soundsHere;
+    if (self.currentEpisode) ((LWEpisodeStream *)self.stream).latency = output ? kSpeakerLead : 0;
     self.stream.localOutputDelay = output && self.soundsHere ? kSpeakerLead : 0;
 
     // Whether there is a stream to route at all is the thing that is easy to miss: the destination
@@ -439,6 +450,25 @@ LW_SINGLETON(sharedInstance)
 - (LWAudioStream *)streamForURL:(NSURL *)url {
     [self.airPlayOutput discardHeldAudio];
     return [super streamForURL:url];
+}
+
+- (LWEpisodeStream *)streamForEpisode:(LWEpisode *)episode position:(NSTimeInterval)position {
+    [self.airPlayOutput discardHeldAudio];
+    return [super streamForEpisode:episode position:position];
+}
+
+- (void)startEpisode:(LWEpisode *)episode at:(NSTimeInterval)position {
+    let channel = self.currentChannel;
+    self.artworkRevision++;
+    [super startEpisode:episode at:position];
+    // Whoever follows broadcasts knows no episodes. For them the live playback is over.
+    if (channel) [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStopPlayingNotification object:nil
+                                                                 userInfo:@{ kUserInfoPlayingChannelKey: channel }];
+}
+
+- (void)jumpTo:(NSTimeInterval)position {
+    [super jumpTo:position];
+    if (self.currentEpisode) [self.airPlayOutput discardHeldAudio];
 }
 
 /// Preserve the existing Mac observer order and the destination across stream changes.

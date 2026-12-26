@@ -4,8 +4,10 @@
 //
 
 #import "LWTodaySheet.h"
+#import "LWEpisodeRow.h"
 #import "LWLiveCard.h"
 #import "LWPillButton.h"
+#import "LWPodcastRow.h"
 #import "LWShelfLists.h"
 #import "LWShelfWords.h"
 #import "Macros.h"
@@ -17,6 +19,10 @@ static const CGFloat kCardGap = 10;
 static const CGFloat kWelcomeTop = 93;
 /// How often the lengths of the broadcasts are counted anew, in seconds.
 static const NSTimeInterval kPulse = 10;
+/// How many podcasts are suggested where nothing is left to hear.
+static const NSUInteger kSuggestions = 3;
+/// A row has room above its letters already, so the first one moves closer to the title of its section.
+static const CGFloat kRowLift = 4;
 
 @implementation LWTodaySheet {
     LWShelfScrollView *_scroll;
@@ -24,6 +30,16 @@ static const NSTimeInterval kPulse = 10;
     LWPillButton *_done, *_import, *_browse, *_signIn;
     NSMutableDictionary<NSString *, LWLiveCard *> *_cards;
     NSArray<LWShelfPodcast *> *_onAir;
+    NSTextField *_startedTitle, *_latestTitle, *_nothingLeft;
+    /// The episodes that are seen, `nil` until they were read for the first time.
+    NSArray<LWEpisode *> *_started, *_latest;
+    /// A row for each of them. A row stays with its episode, so the keyboard focus does too.
+    NSMutableDictionary<NSNumber *, LWEpisodeRow *> *_rows;
+    /// What is suggested, chosen once, so subscribing takes nothing away from under the pointer.
+    NSArray<LWPodcastRow *> *_suggestions;
+    BOOL _isLoading, _isOutdated;
+    /// The episode whose row the book came out of, or `0`.
+    int64_t _openedEpisode;
     id _levels;
     NSTimer *_pulse;
 }
@@ -33,6 +49,8 @@ static const NSTimeInterval kPulse = 10;
 
     _cards = NSMutableDictionary.new;
     _onAir = @[];
+    _rows = NSMutableDictionary.new;
+    _suggestions = @[];
     _scroll = [LWShelfScrollView new];
     [self addSubview:_scroll];
     let page = _scroll.documentView;
@@ -41,7 +59,13 @@ static const NSTimeInterval kPulse = 10;
     _words.stringValue = NSLocalizedString(@"A few suggestions stand on the right. The plus takes them into your shelf. Or simply type a name.", @"First start");
     _question = [NSTextField shelfLabelWithSize:15 weight:NSFontWeightRegular color:NSColor.shelfSecondaryTextColor];
     _question.stringValue = NSLocalizedString(@"Do you have an account already?", @"First start");
-    for (NSView *view in @[_words, _section, _question]) [page addSubview:view];
+    _startedTitle = [NSTextField shelfLabelWithSize:17 weight:NSFontWeightSemibold color:NSColor.shelfTextColor];
+    _startedTitle.stringValue = NSLocalizedString(@"Continue Listening", @"Section of today");
+    _latestTitle = [NSTextField shelfLabelWithSize:17 weight:NSFontWeightSemibold color:NSColor.shelfTextColor];
+    _latestTitle.stringValue = NSLocalizedString(@"New", @"Section of today");
+    _nothingLeft = [NSTextField shelfTextWithSize:17 color:NSColor.shelfTextColor];
+    _nothingLeft.stringValue = NSLocalizedString(@"You've heard everything.", @"In place of the episodes");
+    for (NSView *view in @[_words, _section, _startedTitle, _latestTitle, _nothingLeft, _question]) [page addSubview:view];
 
     @weakify(self);
     _done = [[LWPillButton alloc] initWithTitle:@"" height:LWPillHeightLarge];
@@ -64,6 +88,7 @@ static const NSTimeInterval kPulse = 10;
     };
     for (NSView *view in @[_done, _import, _browse, _signIn]) [page addSubview:view];
 
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sourceDidNoteListening:) name:LWShelfSourceDidNoteListeningNotification object:source];
     [self refresh];
     return self;
 }
@@ -112,7 +137,151 @@ static const NSTimeInterval kPulse = 10;
     }
     [self watchLevels:self.isAwake && listeningID && _cards[listeningID]];
     [self watchTime];
+    [self loadEpisodes];
+    [self showEpisodes];
     [self place];
+}
+
+// MARK: - Episodes
+
+/// Reads both lists. Whoever asks again meanwhile gets one more reading afterwards.
+- (void)loadEpisodes {
+    if (self.isWelcome) return;
+    if (_isLoading) {
+        _isOutdated = YES;
+        return;
+    }
+    _isLoading = YES;
+    _isOutdated = NO;
+    @weakify(self);
+    [self.source loadStartedEpisodes:^(NSArray<LWEpisode *> *started) {
+        @strongify(self);
+        [self.source loadNewEpisodes:^(NSArray<LWEpisode *> *latest) {
+            @strongify(self);
+            if (!self) return;
+            self->_isLoading = NO;
+            [self takeStarted:started latest:latest];
+            if (self->_isOutdated) [self loadEpisodes];
+        }];
+    }];
+}
+
+- (void)takeStarted:(NSArray<LWEpisode *> *)started latest:(NSArray<LWEpisode *> *)latest {
+    _started = started;
+    let known = [NSSet setWithArray:[started valueForKey:@"number"]];
+    // A new episode that was started stands above already.
+    _latest = [latest filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(LWEpisode *episode, NSDictionary *bindings) {
+        return ![known containsObject:@(episode.number)];
+    }]];
+    [self showEpisodes];
+    [self place];
+}
+
+/// Gives every episode its row. One whose podcast the source does not know yet waits for the next change.
+- (void)showEpisodes {
+    let names = [NSMutableDictionary<NSString *, NSString *> new];
+    if (!self.isWelcome && _started.count + _latest.count) for (LWShelfPodcast *podcast in self.source.podcasts) names[podcast.identifier] = podcast.name;
+    let left = [NSMutableSet<NSNumber *> setWithArray:_rows.allKeys];
+    for (LWEpisode *episode in [_started ?: @[] arrayByAddingObjectsFromArray:_latest ?: @[]]) {
+        NSString *podcast = [self.source podcastOfRegistration:episode.podcastID];
+        NSString *name = podcast ? names[podcast] : nil;
+        if (!name) continue;
+
+        let number = @(episode.number);
+        [left removeObject:number];
+        var row = _rows[number];
+        if (!row) {
+            row = _rows[number] = [[LWEpisodeRow alloc] initWithFrame:NSZeroRect];
+            [_scroll.documentView addSubview:row];
+        }
+        row.episode = episode;
+        row.line = name;
+        row.playing = episode.number == self.source.listeningEpisode;
+        row.pale = self.source.supply == LWShelfSupplyOffline;
+        @weakify(self);
+        row.action = ^{
+            @strongify(self);
+            if (!self) return;
+            self->_openedEpisode = episode.number;
+            [self.shelf openEpisode:episode.number ofPodcast:podcast];
+        };
+    }
+    for (NSNumber *number in left) {
+        [_rows[number] removeFromSuperview];
+        [_rows removeObjectForKey:number];
+    }
+    [self showSuggestions];
+}
+
+- (void)openBook:(NSString *)identifier {
+    _openedEpisode = 0;
+    [super openBook:identifier];
+}
+
+/// An episode that was heard to its end meanwhile has no row any more.
+- (NSView *)placeOfReturn { return _openedEpisode ? _rows[@(_openedEpisode)] : super.placeOfReturn; }
+
+/// Whether every episode was heard. Whoever follows only live podcasts has none that could be.
+- (BOOL)hasNothingLeft {
+    if (self.isWelcome || !_latest || _rows.count) return NO;
+    for (LWShelfPodcast *podcast in self.source.podcasts) if (podcast.isSubscribed && podcast.hasEpisodes) return YES;
+    return NO;
+}
+
+- (void)showSuggestions {
+    if (!self.hasNothingLeft) {
+        for (LWPodcastRow *row in _suggestions) [row removeFromSuperview];
+        _suggestions = @[];
+        return;
+    }
+    let podcasts = [NSMutableDictionary<NSString *, LWShelfPodcast *> new];
+    let others = [NSMutableArray<LWShelfPodcast *> new];
+    for (LWShelfPodcast *podcast in self.source.podcasts) {
+        podcasts[podcast.identifier] = podcast;
+        // Whoever is on air has a card already.
+        if (!podcast.isSubscribed && podcast.broadcast == LWShelfBroadcastNone) [others addObject:podcast];
+    }
+    for (LWPodcastRow *row in _suggestions) row.podcast = podcasts[row.podcast.identifier] ?: row.podcast;
+    if (_suggestions.count) return;
+
+    let rows = [NSMutableArray<LWPodcastRow *> new];
+    for (LWShelfPodcast *podcast in [LWShelfLists suggestionsAmong:others limit:kSuggestions]) {
+        let row = [[LWPodcastRow alloc] initWithWidth:0 source:self.source compact:NO];
+        row.podcast = podcast;
+        @weakify(self);
+        row.open = ^(NSString *identifier) { @strongify(self); [self openBook:identifier]; };
+        [_scroll.documentView addSubview:row];
+        [rows addObject:row];
+    }
+    _suggestions = rows;
+}
+
+- (void)sourceDidNoteListening:(NSNotification *)notification {
+    LWEpisode *heard = notification.userInfo[LWShelfSourceEpisodeKey];
+    let row = heard ? _rows[@(heard.number)] : nil;
+    if (!row) return;
+
+    let episode = row.episode;
+    [episode takeListeningOf:heard];
+    row.episode = episode;
+}
+
+/// Places a section of episodes and returns its lower edge.
+- (CGFloat)placeEpisodes:(NSArray<LWEpisode *> *)episodes below:(NSTextField *)title top:(CGFloat)top isFirst:(BOOL)isFirst {
+    let width = NSWidth(self.bounds) - 2 * LWSpineSheetMargin;
+    var y = top + (isFirst ? 0 : LWShelfSectionGap);
+    let start = y;
+    for (LWEpisode *episode in episodes) {
+        let row = _rows[@(episode.number)];
+        if (!row) continue;
+        if (y == start) y += LWShelfSectionHead - kRowLift;
+        row.frame = NSMakeRect(LWSpineSheetMargin - LWEpisodeRowPadding, y, width + 2 * LWEpisodeRowPadding, LWEpisodeRowHeight);
+        y += LWEpisodeRowHeight;
+    }
+    title.hidden = y == start;
+    if (title.isHidden) return top;
+    [title placeAtLeft:LWSpineSheetMargin top:start width:width];
+    return y;
 }
 
 - (void)place {
@@ -158,8 +327,26 @@ static const NSTimeInterval kPulse = 10;
         notice = self.isCutOff ? missing : nil;
         if (notice) y += LWShelfSectionGap;
     }
-    else if (self.source.supply == LWShelfSupplyReady) notice = NSLocalizedString(@"Nobody is live right now.", @"Today without a broadcast");
+    else if (self.source.supply == LWShelfSupplyReady && (isWelcome || (_latest && !_rows.count && !self.hasNothingLeft))) {
+        // Without any episode the page would be empty.
+        notice = NSLocalizedString(@"Nobody is live right now.", @"Today without a broadcast");
+    }
     y = [self showNotice:notice top:y in:_scroll.documentView];
+
+    var isFirst = !_onAir.count && !notice;
+    y = [self placeEpisodes:_started below:_startedTitle top:y isFirst:isFirst];
+    isFirst = isFirst && _startedTitle.isHidden;
+    y = [self placeEpisodes:_latest below:_latestTitle top:y isFirst:isFirst];
+    _nothingLeft.hidden = !self.hasNothingLeft;
+    if (!_nothingLeft.isHidden) {
+        if (!isFirst) y += LWShelfSectionGap;
+        y = [_nothingLeft placeAtLeft:LWSpineSheetMargin top:y width:room];
+        if (_suggestions.count) y += 14;
+        for (LWPodcastRow *row in _suggestions) {
+            row.frame = NSMakeRect(LWSpineSheetMargin - LWPodcastRowReach, y, room + 2 * LWPodcastRowReach, LWPodcastRowHeight);
+            y += LWPodcastRowHeight;
+        }
+    }
 
     if (isWelcome) {
         y += LWShelfSectionGap;

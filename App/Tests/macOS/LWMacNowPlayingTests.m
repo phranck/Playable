@@ -16,6 +16,7 @@
 #import "LWNowPlayingOutput.h"
 #import "LWPlaybackSession_Private.h"
 #import "LWPlayer+NowPlaying.h"
+#import "LWShelfPlayerFixture.h"
 
 /// Never resolved, because the stream double opens no connection.
 static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
@@ -23,11 +24,18 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
 /// Takes the place of the system centers, so a test never becomes the Mac's playing app.
 @interface LWRecordingOutput : NSObject <LWNowPlayingOutput>
 @property (nonatomic, copy) LWRemoteHandler commandHandler;
+@property (nonatomic, copy) LWSeekHandler seekHandler;
+/// How often an item was handed over.
+@property (nonatomic) NSUInteger publications;
 @property (nonatomic) LWRemoteCommands enabledCommands;
 @property (nonatomic, copy) NSDictionary<NSString *, id> *nowPlayingInfo;
 @property (nonatomic) MPNowPlayingPlaybackState playbackState;
 @end
 @implementation LWRecordingOutput
+- (void)setNowPlayingInfo:(NSDictionary<NSString *, id> *)info {
+    _nowPlayingInfo = info.copy;
+    self.publications++;
+}
 @end
 
 /// A podcast without a Parse object or any cover address.
@@ -69,6 +77,11 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
 }
 #pragma clang diagnostic pop
 - (LWAudioStream *)streamForURL:(NSURL *)url { return [[LWSilentStream alloc] initWithURL:url]; }
+- (LWEpisodeStream *)streamForEpisode:(LWEpisode *)episode position:(NSTimeInterval)position {
+    LWQuietEpisodeStream *stream = [[LWQuietEpisodeStream alloc] initWithURL:episode.audio position:position loader:LWEpisodeStream.sharedLoader];
+    stream.measured = 1000;
+    return stream;
+}
 @end
 
 /// Closes the player on a failure, as the window's player controller does.
@@ -91,6 +104,7 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
     return self;
 }
 - (NSArray *)coverSourcesForChannel:(LWChannel *)channel { return @[channel.channelId]; }
+- (NSArray *)coverSourcesForEpisode:(LWEpisode *)episode ofPodcast:(LWLibraryPodcast *)podcast { return @[episode.guid]; }
 - (MPMediaItemArtwork *)cachedArtworkForSource:(id)source { return nil; }
 - (id<LWNowPlayingCoverRequest>)loadArtworkForSource:(id)source revision:(NSUInteger)revision
                                           completion:(void (^)(MPMediaItemArtwork *))completion {
@@ -269,6 +283,75 @@ static NSString *const LWFixtureStream = @"https://example.invalid/live.mp3";
     LWFixtureChannel *next = [self playPodcast];
     XCTAssertEqual(late(LWRemoteStop), MPRemoteCommandHandlerStatusNoActionableNowPlayingItem);
     XCTAssertEqual(self.player.currentChannel, next);
+}
+
+// MARK: - Episodes
+
+- (LWQuietEpisodeStream *)playEpisode:(int64_t)number from:(NSTimeInterval)position {
+    LWEpisode *episode = LWQuietEpisode(number);
+    episode.position = position;
+    [self.player playEpisode:episode];
+    [self report:LWAudioStreamStatusPlaying];
+    return (LWQuietEpisodeStream *)self.player.stream;
+}
+
+- (void)testAnEpisodeHasATimelineAndIsNotLive {
+    [self playEpisode:7 from:120];
+    [self assertState:MPNowPlayingPlaybackStatePlaying rate:1
+             commands:LWRemoteStop | LWRemotePause | LWRemoteToggle | LWRemoteSkipBack | LWRemoteSkipAhead | LWRemoteSeek];
+    NSDictionary *info = self.output.nowPlayingInfo;
+    XCTAssertEqualObjects(info[MPMediaItemPropertyTitle], @"Episode 7");
+    XCTAssertEqualObjects(info[MPMediaItemPropertyPlaybackDuration], @1000);
+    XCTAssertEqualObjects(info[MPNowPlayingInfoPropertyElapsedPlaybackTime], @120);
+    XCTAssertEqualObjects(info[MPNowPlayingInfoPropertyIsLiveStream], @NO);
+}
+
+- (void)testABroadcastHasNoTimeline {
+    [self playEpisode:7 from:120];
+    [self playPodcast];
+    [self assertState:MPNowPlayingPlaybackStatePlaying rate:1 commands:LWRemoteStop | LWRemotePause | LWRemoteToggle];
+    XCTAssertNil(self.output.nowPlayingInfo[MPMediaItemPropertyPlaybackDuration]);
+    XCTAssertNil(self.output.nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime]);
+    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPNowPlayingInfoPropertyIsLiveStream], @YES);
+    XCTAssertEqual(self.output.seekHandler(10), MPRemoteCommandHandlerStatusCommandFailed);
+    XCTAssertEqual(self.output.commandHandler(LWRemoteSkipAhead), MPRemoteCommandHandlerStatusCommandFailed);
+}
+
+- (void)testTheKeysMoveAnEpisode {
+    LWQuietEpisodeStream *stream = [self playEpisode:7 from:120];
+    XCTAssertEqual(self.output.commandHandler(LWRemoteSkipBack), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(stream.place, 105);
+    XCTAssertEqualObjects(self.output.nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime], @105);
+    XCTAssertEqual(self.output.commandHandler(LWRemoteSkipAhead), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(stream.place, 135);
+    XCTAssertEqual(self.output.seekHandler(600), MPRemoteCommandHandlerStatusSuccess);
+    XCTAssertEqual(stream.place, 600);
+    XCTAssertEqual(self.output.commandHandler(LWRemoteToggle), MPRemoteCommandHandlerStatusSuccess);
+    [self assertState:MPNowPlayingPlaybackStatePaused rate:0
+             commands:LWRemoteStop | LWRemotePlay | LWRemoteToggle | LWRemoteSkipBack | LWRemoteSkipAhead | LWRemoteSeek];
+    LWSeekHandler late = self.output.seekHandler;
+    [self playEpisode:8 from:0];
+    XCTAssertEqual(late(500), MPRemoteCommandHandlerStatusNoActionableNowPlayingItem);
+}
+
+/// The system counts on by itself, so only a jump is told again.
+- (void)testTheTimelineIsNotRepeated {
+    LWQuietEpisodeStream *stream = [self playEpisode:7 from:120];
+    NSUInteger publications = self.output.publications;
+    stream.place = 120.3;
+    self.player.localVolume = 0.4F;
+    XCTAssertEqual(self.output.publications, publications);
+    [self.player jumpTo:300];
+    XCTAssertEqual(self.output.publications, publications + 1);
+}
+
+- (void)testAnotherEpisodeBringsItsOwnCover {
+    [self playEpisode:7 from:0];
+    self.covers.deliveries.lastObject([self artwork]);
+    XCTAssertNotNil(self.output.nowPlayingInfo[MPMediaItemPropertyArtwork]);
+    [self playEpisode:8 from:0];
+    XCTAssertNil(self.output.nowPlayingInfo[MPMediaItemPropertyArtwork]);
+    XCTAssertEqual(self.covers.deliveries.count, 2);
 }
 
 // MARK: - Covers

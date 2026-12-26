@@ -8,7 +8,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /**
- Everything on air as cards.
+ Everything on air as cards, then the episodes that were started and the new ones.
+
+ Where nothing is left to hear, three podcasts are suggested.
 
  For a listener without podcasts it asks what they like instead, whilst the shelf shows suggestions.
  */

@@ -324,4 +324,11 @@ typedef struct {
     [self waitForStoredGround:expected.ground ofPodcast:@"19"];
 }
 
+- (void)testMixingFollowsWhatTheEyeSees {
+    XCTAssertEqual(LWCoverColorsMix(0x123456, 0xFFFFFF, 0), 0xFFFFFFU);
+    XCTAssertEqual(LWCoverColorsMix(0x123456, 0xFFFFFF, 1), 0x123456U);
+    // The middle between black and white in OKLab is darker than in sRGB.
+    XCTAssertEqual(LWCoverColorsMix(0x000000, 0xFFFFFF, 0.5), 0x636363U);
+}
+
 @end

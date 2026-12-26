@@ -32,7 +32,7 @@
     return self;
 }
 
-- (NSString *)accessibilityLabel { return LWShelfSheetOf(self).heading.accessibilityLabel; }
+- (NSString *)accessibilityLabel { return LWShelfSheetOf(self).heading.accessibilityLabel ?: super.accessibilityLabel; }
 
 /// A mouse with a wheel would otherwise bring the wide scrollers back.
 - (void)setScrollerStyle:(NSScrollerStyle)style { [super setScrollerStyle:NSScrollerStyleOverlay]; }

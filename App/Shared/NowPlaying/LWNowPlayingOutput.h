@@ -11,6 +11,11 @@ NS_ASSUME_NONNULL_BEGIN
  */
 typedef MPRemoteCommandHandlerStatus (^LWRemoteHandler)(LWRemoteCommands command);
 
+/// Goes on elsewhere in the bound episode.
+/// @param position The target in seconds.
+/// @returns The result, a failure where there is no timeline.
+typedef MPRemoteCommandHandlerStatus (^LWSeekHandler)(NSTimeInterval position);
+
 /// Main-thread destination for a single player's metadata and transport commands.
 @protocol LWNowPlayingOutput <NSObject>
 /**
@@ -33,6 +38,12 @@ typedef MPRemoteCommandHandlerStatus (^LWRemoteHandler)(LWRemoteCommands command
  @param state Playing while the visible button offers Pause, or stopped once the item is gone.
  */
 - (void)setPlaybackState:(MPNowPlayingPlaybackState)state;
+@optional
+/**
+ Takes the target of `LWRemoteSeek`, just as `setCommandHandler:` takes everything else and always before it.
+ @param handler Receives positions for one selection. Passing `nil` removes it.
+ */
+- (void)setSeekHandler:(nullable LWSeekHandler)handler;
 @end
 
 /// The observer needs no global media center or network client of its own.

@@ -74,18 +74,18 @@ FOUNDATION_EXPORT const CGFloat LWShelfSectionHead, LWShelfSectionGap;
 - (CGFloat)showNotice:(nullable NSString *)text top:(CGFloat)top in:(NSView *)view;
 
 /**
- Moves the keyboard focus to the next podcast in the direction of an arrow key.
+ Moves the keyboard focus to the next podcast or episode in the direction of an arrow key.
 
  @param event The key press.
- @return `NO` for another key and where no podcast follows.
+ @return `NO` for another key and where nothing follows.
  */
 - (BOOL)moveFocusWithEvent:(NSEvent *)event;
 
 /**
- Moves the keyboard focus to the next podcast in a direction.
+ Moves the keyboard focus to the next podcast or episode in a direction.
 
  @param key The function key of an arrow, such as `NSDownArrowFunctionKey`.
- @return `NO` where no podcast follows.
+ @return `NO` where nothing follows.
  */
 - (BOOL)moveFocusWithArrow:(unichar)key;
 

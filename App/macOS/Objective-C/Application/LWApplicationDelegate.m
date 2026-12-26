@@ -16,6 +16,7 @@
 #import "LWNowPlaying.h"
 #import "LWNowPlayingCoverLoader.h"
 #import "LWPlayer+NowPlaying.h"
+#import "LWPodcastLibrary.h"
 #import "LWPushRegistration.h"
 #import "LWStatusItemController.h"
 #import "LWChannel.h"
@@ -171,6 +172,9 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     // Read from the window rather than noted as it is closed and opened, because this is the one moment
     // the answer is wanted and the window itself knows it.
     NSUserDefaults.standardUserDefaults.mainWindowWasOpen = self.shelf.window.isVisible;
+
+    [LWPlayer.sharedInstance noteListening];
+    [LWPlayer.sharedInstance.library finishStoring];
 
     [LWUserManager.sharedManager stopListening];
     [LWChannelManager.sharedManager stopListening];

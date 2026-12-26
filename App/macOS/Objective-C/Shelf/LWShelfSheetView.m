@@ -4,6 +4,7 @@
 //
 
 #import "LWShelfSheetView.h"
+#import "LWEpisodeRow.h"
 #import "LWPillButton.h"
 #import "LWPodcastCell.h"
 #import "LWShelfHeading.h"
@@ -21,6 +22,12 @@ static const NSTimeInterval kPatience = 0.4;
 LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     while (view && ![view isKindOfClass:LWShelfSheetView.class]) view = view.superview;
     return (LWShelfSheetView *)view;
+}
+
+/// What takes the keyboard focus for a podcast or an episode in the sheet, or `nil` for any other view.
+static LWShelfHotspot *FocusOf(NSView *cell) {
+    if ([cell isKindOfClass:LWEpisodeRow.class]) return (LWEpisodeRow *)cell;
+    return [cell isKindOfClass:LWPodcastCell.class] ? ((LWPodcastCell *)cell).hotspot : nil;
 }
 
 @implementation LWShelfSheetView {
@@ -86,7 +93,7 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     [center removeObserver:self name:NSWindowDidChangeOcclusionStateNotification object:nil];
     if (!self.window) {
         // No cell hears of the pointer leaving it any more.
-        for (LWPodcastCell *cell in self.cells) [cell.hotspot pointerIsOver:NO down:NO];
+        for (NSView *cell in self.cells) [FocusOf(cell) pointerIsOver:NO down:NO];
         return;
     }
 
@@ -110,7 +117,9 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
 - (void)forgetOpenedBook { _openedID = nil; }
 
 - (NSView *)placeOfReturn {
-    for (LWPodcastCell *cell in self.cells) if ([cell.podcast.identifier isEqualToString:_openedID]) return cell.hotspot;
+    for (LWPodcastCell *cell in self.cells) {
+        if ([cell isKindOfClass:LWPodcastCell.class] && [cell.podcast.identifier isEqualToString:_openedID]) return cell.hotspot;
+    }
     return nil;
 }
 
@@ -158,28 +167,28 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     if (![self moveFocusWithEvent:event]) [super keyDown:event];
 }
 
-- (void)gatherCellsIn:(NSView *)view into:(NSMutableArray<LWPodcastCell *> *)cells {
+- (void)gatherCellsIn:(NSView *)view into:(NSMutableArray<NSView *> *)cells {
     for (NSView *child in view.subviews) {
         if (child.isHidden) continue;
-        if (![child isKindOfClass:LWPodcastCell.class]) [self gatherCellsIn:child into:cells];
-        else if (!((LWPodcastCell *)child).hotspot.isHidden) [cells addObject:(LWPodcastCell *)child];
+        NSView *focus = FocusOf(child);
+        if (!focus) [self gatherCellsIn:child into:cells];
+        else if (!focus.isHidden) [cells addObject:child];
     }
 }
 
 /// Every cell that can be reached.
-- (NSArray<LWPodcastCell *> *)cells {
-    let cells = [NSMutableArray<LWPodcastCell *> new];
+- (NSArray<NSView *> *)cells {
+    let cells = [NSMutableArray<NSView *> new];
     [self gatherCellsIn:self into:cells];
     return cells;
 }
 
 /// The nearest cell beside, above or below a view. The nearest row wins, and within it the nearest column.
-- (LWPodcastCell *)cellFrom:(NSView *)start key:(unichar)key {
+- (NSView *)cellFrom:(NSView *)start key:(unichar)key {
     let from = [self convertRect:start.bounds fromView:start];
-    let cells = self.cells;
-    LWPodcastCell *best = nil;
+    NSView *best = nil;
     var least = HUGE_VAL;
-    for (LWPodcastCell *cell in cells) {
+    for (NSView *cell in self.cells) {
         let to = [self convertRect:cell.bounds fromView:cell];
         let isSideways = key == NSLeftArrowFunctionKey || key == NSRightArrowFunctionKey;
         let sameRow = MIN(NSMaxY(from), NSMaxY(to)) - MAX(NSMinY(from), NSMinY(to)) > 1;
@@ -217,7 +226,7 @@ LWShelfSheetView *LWShelfSheetOf(NSView *view) {
     while (!next && isVertical && [scroll isKindOfClass:LWShelfScrollView.class] && [scroll turnPageDown:key == NSDownArrowFunctionKey]) next = [self cellFrom:start key:key];
     if (!next) return NO;
 
-    [self.window makeFirstResponder:next.hotspot];
+    [self.window makeFirstResponder:FocusOf(next)];
     [next scrollRectToVisible:NSInsetRect(next.bounds, 0, -14)];
     return YES;
 }

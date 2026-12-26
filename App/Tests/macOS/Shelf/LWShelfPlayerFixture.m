@@ -4,6 +4,8 @@
 //
 
 #import "LWShelfPlayerFixture.h"
+#import "LWTestServer.h"
+#import "LWWebLoader.h"
 #import <objc/message.h>
 
 @interface LWQuietChannel : LWChannel
@@ -31,6 +33,50 @@
 - (void)breakOff {
     let error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost userInfo:nil];
     if (self.statusHandler) self.statusHandler(LWAudioStreamStatusFailed, error);
+}
+@end
+
+@implementation LWQuietEpisodeStream
+- (instancetype)initWithURL:(NSURL *)url position:(NSTimeInterval)position loader:(LWWebLoader *)loader {
+    if (!(self = [super initWithURL:url position:position loader:loader])) return nil;
+    _calls = NSMutableArray.new;
+    _place = position;
+    return self;
+}
+- (void)play { [self.calls addObject:@"play"]; }
+- (void)pause { [self.calls addObject:@"pause"]; }
+- (void)stop { [self.calls addObject:@"stop"]; }
+- (void)jumpTo:(NSTimeInterval)position {
+    [self.calls addObject:@(position).stringValue];
+    self.place = position;
+}
+- (NSTimeInterval)position { return self.place; }
+- (NSTimeInterval)length { return self.measured; }
+- (NSTimeInterval)guessedLength { return self.guessed; }
+- (void)arrive { if (self.statusHandler) self.statusHandler(LWAudioStreamStatusPlaying, nil); }
+- (void)breakOff {
+    let error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNetworkConnectionLost userInfo:nil];
+    if (self.statusHandler) self.statusHandler(LWAudioStreamStatusFailed, error);
+}
+- (void)finish {
+    self.place = self.measured;
+    if (self.finishedHandler) self.finishedHandler();
+}
+@end
+
+@implementation LWQuietLibrary
+- (instancetype)init {
+    let loader = [[LWWebLoader alloc] initWithConfiguration:LWTestServer.configuration isLocal:^BOOL(NSString *host) { return NO; }];
+    let folder = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    if (!(self = [super initWithFolder:folder loader:loader])) return nil;
+    _noted = NSMutableArray.new;
+    return self;
+}
+- (LWLibraryPodcast *)podcastWithID:(NSString *)identifier { return self.podcast; }
+- (void)loadChaptersOfEpisode:(int64_t)number completion:(void (^)(NSArray<LWEpisodeChapter *> *))completion { completion(self.chapters ?: @[]); }
+- (void)notePosition:(NSTimeInterval)position length:(NSTimeInterval)length ofEpisode:(LWEpisode *)episode {
+    [self.noted addObject:@(position)];
+    [episode takePosition:position length:length];
 }
 @end
 
@@ -108,6 +154,13 @@
     return _streams.lastObject;
 }
 
+- (LWEpisodeStream *)streamForEpisode:(LWEpisode *)episode position:(NSTimeInterval)position {
+    _lastEpisodeStream = [[LWQuietEpisodeStream alloc] initWithURL:episode.audio position:position loader:LWEpisodeStream.sharedLoader];
+    _lastEpisodeStream.measured = 1000;
+    _episodeStreams++;
+    return _lastEpisodeStream;
+}
+
 - (LWAirPlayOutput *)outputForReceivers:(NSArray<LWAirPlayReceiver *> *)receivers {
     _output = [[LWQuietOutput alloc] initWithReceivers:receivers senderName:@"Tests"];
     _output.refusal = self.refusal;
@@ -133,6 +186,28 @@ LWChannel *LWQuietPodcast(NSString *identifier) {
     let channel = LWQuietChannel.new;
     channel.identifier = identifier;
     return channel;
+}
+
+NSArray<LWEpisodeChapter *> *LWQuietChapters(NSArray<NSNumber *> *starts) {
+    let chapters = [NSMutableArray<LWEpisodeChapter *> new];
+    for (NSNumber *start in starts) {
+        let title = [NSString stringWithFormat:@"Chapter %lu", chapters.count + 1];
+        [chapters addObject:[[LWEpisodeChapter alloc] initWithStart:start.doubleValue title:title address:nil]];
+    }
+    return chapters;
+}
+
+LWEpisode *LWQuietEpisode(int64_t number) {
+    let episode = LWEpisode.new;
+    episode.number = number;
+    episode.podcastID = @"podcast";
+    episode.guid = @(number).stringValue;
+    episode.title = [NSString stringWithFormat:@"Episode %lld", number];
+    episode.audio = [NSURL URLWithString:[NSString stringWithFormat:@"https://example.invalid/%lld.mp3", number]];
+    episode.persons = @[];
+    episode.listed = YES;
+    episode.duration = 1000;
+    return episode;
 }
 
 void LWQuietEnd(LWChannel *podcast) { ((LWQuietChannel *)podcast).isOver = YES; }

@@ -4,26 +4,34 @@
 //
 
 #import "LWShelfPlayerFace.h"
-#import "LWLiveBars.h"
+#import "LWEpisode.h"
 #import "LWPillButton.h"
+#import "LWPlayerAnalyzer.h"
+#import "LWPlayerBand.h"
+#import "LWPlayerKey.h"
 #import "LWShelfLayout.h"
 #import "LWShelfLettering.h"
 #import "LWShelfMotion.h"
-#import "LWShelfPictures.h"
 #import "LWShelfPlayerWords.h"
 #import "Macros.h"
 
 const CGFloat LWSmallCoverEdge = 76;
-const CGFloat LWLargeControlsHeight = 326;
 
 static const CGFloat kButtonEdge = 64;
-static const CGFloat kBand = 12;
+/// How far beside the band a click still counts.
+static const CGFloat kBandReach = 11;
+/// The size of the signs, and how high the buttons of the large player are.
+static const CGFloat kSign = 23, kKeyHeight = 52;
 static const CGFloat kSmallMargin = 14, kSmallBandGap = 16, kSmallTextMargin = 3;
 static const CGFloat kLargeMargin = 34, kGreatestCover = 452;
-static const CGFloat kRowTop = 24, kRowGap = 18, kBandTop = 22, kBandBottom = 8, kPagesTop = 24, kPagesGap = 6;
+/// The room for the controls below the large cover and their margins, without the analyzer.
+static const CGFloat kControlsHeight = 330;
+/// The analyzer, the room above it and the little that is left between its bars and the band.
+static const CGFloat kAnalyzerHeight = 48, kAnalyzerTop = 18, kAnalyzerBottom = 4;
+static const CGFloat kRowTop = 24, kRowGap = 18, kBandTop = 22, kBandBottom = 8, kKeysTop = 24, kKeyGap = 6;
 /// The weight 720 of San Francisco.
 static const NSFontWeight kTitleWeight = 0.43;
-static const CGFloat kFaint = 0.13, kEmptyBand = 0.3;
+static const CGFloat kFaint = 0.13;
 
 /// Text that is only shown. It gets its color with the podcast.
 static NSTextField *Label(NSFont *font, NSInteger lines) {
@@ -33,6 +41,13 @@ static NSTextField *Label(NSFont *font, NSInteger lines) {
     label.maximumNumberOfLines = lines;
     label.cell.truncatesLastVisibleLine = YES;
     return label;
+}
+
+/// A symbol whose lesser parts are paler. The button gives it its color.
+static NSImage *LWPlayerSign(NSString *name) {
+    let look = [[NSImageSymbolConfiguration configurationWithPointSize:kSign weight:NSFontWeightSemibold]
+        configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithHierarchicalColor:NSColor.blackColor]];
+    return [[NSImage imageWithSystemSymbolName:name accessibilityDescription:nil] imageWithSymbolConfiguration:look];
 }
 
 /// The height a label needs. A label keeps 2 points on both sides of its text.
@@ -55,37 +70,36 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
 @implementation LWShelfPlayerFace {
     @protected
-    CALayer *_band;
     NSTextField *_live;
 }
 
-- (instancetype)initWithPlayer:(LWShelfPlayer *)player {
+- (instancetype)initWithPlayer:(LWShelfPlayer *)player { return [self initWithPlayer:player verticalBand:NO]; }
+
+- (instancetype)initWithPlayer:(LWShelfPlayer *)player verticalBand:(BOOL)isVertical {
     if (!(self = [super initWithFrame:NSZeroRect])) return nil;
 
     _player = player;
     _ground = NSColor.blackColor;
     _ink = NSColor.whiteColor;
     self.wantsLayer = YES;
-    _band = CALayer.layer;
-    _band.cornerRadius = kBand / 2;
-    [self.layer addSublayer:_band];
 
     @weakify(self);
     _cover = LWShelfHotspot.new;
     [self addSubview:_cover];
 
     _live = Label([NSFont systemFontOfSize:14 weight:LWShelfStrongWeight], 1);
-    _live.stringValue = NSLocalizedString(@"Live", @"");
     [self addSubview:_live];
     _status = Label([NSFont monospacedDigitSystemFontOfSize:15 weight:NSFontWeightRegular], 0);
     [self addSubview:_status];
 
-    _button = [[LWPillButton alloc] initWithTitle:@"" height:kButtonEdge];
+    _button = [(isVertical ? LWPillButton.class : LWPlayerKey.class).alloc initWithTitle:@"" height:isVertical ? kButtonEdge : kKeyHeight];
     _button.action = ^{ @strongify(self); [self.player toggleSound]; };
     [self addSubview:_button];
     _retry = [[LWPillButton alloc] initWithTitle:LWShelfPlayerWords.tryAgain height:LWPillHeight];
     _retry.action = _button.action;
     [self addSubview:_retry];
+    _band = [[LWPlayerBand alloc] initWithPlayer:player vertical:isVertical];
+    [self addSubview:_band];
     return self;
 }
 
@@ -104,31 +118,21 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
         button.letteringColor = ground;
     }
     _live.textColor = _status.textColor = ink;
-    [self colorBand];
-}
-
-/// A broadcast has no end to count to, so the band is full as long as something is heard.
-- (void)colorBand {
-    let isFull = self.player.state.sound == LWShelfPlayerSoundPlaying || self.player.state.sound == LWShelfPlayerSoundPaused;
-    LWShelfAtOnce(^{ self->_band.backgroundColor = [self.ink colorWithAlphaComponent:isFull ? 1 : kEmptyBand].CGColor; });
+    _band.ink = ink;
 }
 
 - (void)refresh {
     let state = self.player.state;
     let offersPause = self.player.offersPause;
-    id sign = [LWShelfPictures sign:offersPause ? LWShelfSignPause : LWShelfSignPlay color:NSColor.blackColor scale:self.window.backingScaleFactor ?: 2];
-    _button.icon = [[NSImage alloc] initWithCGImage:(__bridge CGImageRef)sign size:[LWShelfPictures sizeOfPicture:sign scale:self.window.backingScaleFactor ?: 2]];
+    _button.icon = LWPlayerSign(offersPause ? @"pause.fill" : @"play.fill");
     _button.accessibilityLabel = [LWShelfPlayerWords labelOfButton:self.player];
     _button.enabled = state.canPlay;
     _retry.hidden = state.sound != LWShelfPlayerSoundMissing;
-    [self colorBand];
     [self refreshTime];
     self.needsLayout = YES;
 }
 
-- (void)refreshTime {
-    self.status.stringValue = [LWShelfPlayerWords messageOfPlayer:self.player] ?: [LWShelfPlayerWords textOfTime:self.player.heardTime];
-}
+- (void)refreshTime { [self.band refresh]; }
 
 @end
 
@@ -137,9 +141,10 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 @implementation LWSmallPlayer
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player {
-    if (!(self = [super initWithPlayer:player])) return nil;
+    if (!(self = [super initWithPlayer:player verticalBand:YES])) return nil;
 
     self.cover.accessibilityLabel = NSLocalizedString(@"Open player", @"VoiceOver label of the cover in the player");
+    _live.stringValue = NSLocalizedString(@"Live", @"");
     _live.alignment = self.status.alignment = NSTextAlignmentCenter;
     self.status.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightMedium];
     return self;
@@ -149,8 +154,13 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     [super refresh];
     // Where something is wrong, that is all there is to say.
     let isBroken = self.player.state.sound >= LWShelfPlayerSoundReconnecting;
-    _live.hidden = isBroken;
+    _live.hidden = isBroken || self.player.episode;
     self.button.hidden = !self.retry.isHidden;
+}
+
+- (void)refreshTime {
+    [super refreshTime];
+    self.status.stringValue = [LWShelfPlayerWords messageOfPlayer:self.player] ?: [LWShelfPlayerWords textOfTime:self.player.heardTime];
 }
 
 - (void)layout {
@@ -168,7 +178,8 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     let balanced = BalancedWidthOf(self.status, text);
     self.status.frame = NSMakeRect((width - balanced) / 2, top + live, balanced, status);
     let band = kSmallMargin + LWSmallCoverEdge + kSmallBandGap;
-    LWShelfAtOnce(^{ self->_band.frame = CGRectMake((width - kBand) / 2, band, kBand, MAX(0, top - kSmallBandGap - band)); });
+    let reach = LWPlayerBandThickness + 2 * kBandReach;
+    self.band.frame = NSMakeRect((width - reach) / 2, band, reach, MAX(0, top - kSmallBandGap - band));
 }
 
 @end
@@ -176,13 +187,12 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 // MARK: -
 
 @implementation LWLargePlayer {
-    LWLiveBars *_bars;
-    NSTextField *_title, *_listeners;
+    NSTextField *_title;
 }
 
 - (CGFloat)controlsTop {
     [self layoutSubtreeIfNeeded];
-    return MIN(NSMinY(self.button.frame), NSMinY(_title.frame)) - kRowTop;
+    return NSMinY(_title.frame) - kRowTop;
 }
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player {
@@ -190,41 +200,67 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
     self.cover.accessibilityLabel = NSLocalizedString(@"Close player", @"VoiceOver label of the cover in the player");
     _showsBars = YES;
-    _bars = LWLiveBars.layer;
-    [self.layer addSublayer:_bars];
     _title = Label([NSFont systemFontOfSize:27 weight:kTitleWeight], 2);
     [self addSubview:_title positioned:NSWindowBelow relativeTo:_live];
-    _live.font = [NSFont systemFontOfSize:13.5 weight:NSFontWeightMedium];
-    _listeners = Label([NSFont monospacedDigitSystemFontOfSize:13.5 weight:NSFontWeightMedium], 1);
-    _listeners.alignment = NSTextAlignmentRight;
-    [self addSubview:_listeners];
+    let note = [NSFont monospacedDigitSystemFontOfSize:13.5 weight:NSFontWeightMedium];
+    _leftNote = _live;
+    _leftNote.font = note;
+    _middleNote = Label(note, 1);
+    _middleNote.alignment = NSTextAlignmentCenter;
+    [self addSubview:_middleNote];
+    _rightNote = Label(note, 1);
+    _rightNote.alignment = NSTextAlignmentRight;
+    [self addSubview:_rightNote];
+
+    // Where both can be pressed, the band wins.
+    _analyzer = LWPlayerAnalyzer.new;
+    [self addSubview:_analyzer positioned:NSWindowBelow relativeTo:self.band];
 
     @weakify(self);
-    _soundButton = [[LWPillButton alloc] initWithTitle:LWShelfPlayerWords.soundPage height:LWPillHeightLarge];
-    _soundButton.action = ^{ @strongify(self); [self.player toggleSoundPage]; };
-    [self addSubview:_soundButton];
-    _stopButton = [[LWPillButton alloc] initWithTitle:NSLocalizedString(@"Stop", @"") height:LWPillHeightLarge];
-    _stopButton.action = ^{ @strongify(self); [self.player stop]; };
-    [self addSubview:_stopButton];
+    _backButton = [self keyWithSign:[NSString stringWithFormat:@"gobackward.%ld", (long)LWSkipBackTime] label:LWShelfPlayerWords.skipBack
+                             action:^{ @strongify(self); [self.player skipBack]; }];
+    // The keyboard goes from left to right.
+    [self addSubview:self.button];
+    _aheadButton = [self keyWithSign:[NSString stringWithFormat:@"goforward.%ld", (long)LWSkipAheadTime] label:LWShelfPlayerWords.skipAhead
+                              action:^{ @strongify(self); [self.player skipAhead]; }];
+    _stopButton = [self keyWithSign:@"stop.fill" label:NSLocalizedString(@"Stop", @"") action:^{ @strongify(self); [self.player stop]; }];
+    _chaptersButton = [self keyWithSign:@"list.bullet" label:LWShelfPlayerWords.chaptersPage
+                                 action:^{ @strongify(self); [self.player togglePage:LWShelfPlayerPageChapters]; }];
+    _soundButton = [self keyWithSign:@"airplay.audio" label:NSLocalizedString(@"AirPlay", @"")
+                              action:^{ @strongify(self); [self.player togglePage:LWShelfPlayerPageSound]; }];
     return self;
 }
 
-- (void)setGround:(NSColor *)ground ink:(NSColor *)ink {
-    [super setGround:ground ink:ink];
-    _title.textColor = _listeners.textColor = ink;
-    _bars.color = ink.CGColor;
-    [self colorPages];
+/// A button of the row at the lower edge. It has only a sign, so its label is also shown below the pointer.
+- (LWPillButton *)keyWithSign:(NSString *)sign label:(NSString *)label action:(dispatch_block_t)action {
+    let key = [[LWPlayerKey alloc] initWithTitle:@"" height:kKeyHeight];
+    key.icon = LWPlayerSign(sign);
+    key.accessibilityLabel = key.toolTip = label;
+    key.action = action;
+    [self addSubview:key];
+    return key;
 }
 
-/// The open page is filled, all others are pale.
-- (void)colorPages {
-    let isOpen = self.player.state.form == LWShelfPlayerFormSoundPage;
+/// The buttons at the lower edge from left to right, also those that are hidden right now.
+- (NSArray<LWPillButton *> *)keys { return @[_backButton, self.button, _aheadButton, _stopButton, _chaptersButton, _soundButton]; }
+
+- (void)setGround:(NSColor *)ground ink:(NSColor *)ink {
+    [super setGround:ground ink:ink];
+    _title.textColor = _middleNote.textColor = _rightNote.textColor = ink;
+    _analyzer.ink = ink;
+    [self colorKeys];
+}
+
+/// The button of the open page is filled, all others are pale.
+- (void)colorKeys {
+    let state = self.player.state;
     let pale = [self.ink colorWithAlphaComponent:kFaint];
-    _soundButton.fillColor = isOpen ? self.ink : pale;
-    _soundButton.letteringColor = isOpen ? self.ground : self.ink;
-    _soundButton.accessibilityExpanded = isOpen;
-    _stopButton.fillColor = pale;
-    _stopButton.letteringColor = self.ink;
+    let open = state.form != LWShelfPlayerFormPage ? nil : state.page == LWShelfPlayerPageSound ? _soundButton : _chaptersButton;
+    for (LWPillButton *button in self.keys) {
+        button.fillColor = button == open ? self.ink : pale;
+        button.letteringColor = button == open ? self.ground : self.ink;
+    }
+    for (LWPillButton *button in @[_chaptersButton, _soundButton]) button.accessibilityExpanded = button == open;
 }
 
 - (void)refresh {
@@ -232,21 +268,31 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     let title = NSMutableParagraphStyle.new;
     title.lineHeightMultiple = 0.92;
     title.lineBreakMode = NSLineBreakByWordWrapping;
-    _title.attributedStringValue = [[NSAttributedString alloc] initWithString:self.player.name ?: @"" attributes:@{
+    _title.attributedStringValue = [[NSAttributedString alloc] initWithString:self.player.episode.title ?: self.player.name ?: @"" attributes:@{
         NSFontAttributeName: _title.font, NSKernAttributeName: @(-0.7), NSForegroundColorAttributeName: self.ink, NSParagraphStyleAttributeName: title
     }];
-    _live.hidden = self.player.state.sound == LWShelfPlayerSoundEnded;
-    _listeners.stringValue = _live.isHidden ? @"" : [LWShelfPlayerWords textOfListeners:self.player.listenerCount];
-    [self hideBars];
-    [self colorPages];
+    let isEpisode = self.player.episode != nil;
+    _backButton.hidden = _aheadButton.hidden = !isEpisode || !self.retry.isHidden;
+    self.button.toolTip = self.button.accessibilityLabel;
+    _chaptersButton.hidden = !self.player.chapters.count;
+    [self colorKeys];
 }
 
-- (void)hideBars { LWShelfAtOnce(^{ self->_bars.hidden = !self.showsBars || !self.retry.isHidden || !self.player.state.canPlay; }); }
+- (void)refreshTime {
+    [super refreshTime];
+    let player = self.player;
+    self.status.stringValue = [LWShelfPlayerWords lineOfPlayer:player];
+    let chapter = player.chapterIndex;
+    let isOver = player.state.sound == LWShelfPlayerSoundEnded;
+    _leftNote.stringValue = player.episode ? [LWShelfPlayerWords textOfTime:player.heardTime] : isOver ? @"" : NSLocalizedString(@"Live", @"");
+    _middleNote.stringValue = chapter == NSNotFound ? @"" : player.chapters[chapter].title;
+    _rightNote.stringValue = player.episode ? [LWShelfPlayerWords restOfPlayer:player] : isOver ? @"" : [LWShelfPlayerWords textOfListeners:player.listenerCount];
+}
 
 - (void)setShowsBars:(BOOL)showsBars {
     if (showsBars == _showsBars) return;
     _showsBars = showsBars;
-    [self hideBars];
+    _analyzer.hidden = !showsBars;
     self.needsLayout = YES;
 }
 
@@ -259,12 +305,16 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 - (CGRect)coverPlace {
     if (self.givesCoverPlaceAway) return CGRectZero;
 
-    let width = NSWidth(self.bounds);
-    let edge = MAX(LWSmallCoverEdge, MIN(MIN(kGreatestCover, width - 2 * kLargeMargin), NSHeight(self.bounds) - LWLargeControlsHeight - kLargeMargin));
-    return CGRectMake(round((width - edge) / 2), kLargeMargin, edge, edge);
+    let edge = [self coverEdgeInHeight:NSHeight(self.bounds)];
+    return CGRectMake(round((NSWidth(self.bounds) - edge) / 2), kLargeMargin, edge, edge);
 }
 
-- (void)showLevels:(NSArray<NSNumber *> *)bands { [_bars showLevels:bands]; }
+- (CGFloat)coverEdgeInHeight:(CGFloat)height {
+    return MAX(LWSmallCoverEdge, MIN(kGreatestCover, height - kControlsHeight - (self.bandTop - kBandTop) - kLargeMargin));
+}
+
+/// The room between the row with the title and the band. The analyzer stands in it.
+- (CGFloat)bandTop { return self.showsBars ? kAnalyzerTop + kAnalyzerHeight + kAnalyzerBottom : kBandTop; }
 
 - (void)layout {
     [super layout];
@@ -272,35 +322,41 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
     let place = self.coverPlace;
     self.cover.frame = place;
 
-    let bars = LWLiveBars.size;
     let retry = self.retry.intrinsicContentSize.width;
-    let left = kLargeMargin + kButtonEdge + kRowGap;
-    let beside = !self.retry.isHidden ? retry : self.showsBars ? bars.width : 0;
     // A label begins 2 points before its text.
-    let room = right - left - (beside > 0 ? beside + kRowGap : 0) + 4;
+    let room = width - (self.retry.isHidden ? 0 : retry + kRowGap) + 4;
     let title = HeightOf(_title, room), status = HeightOf(self.status, room);
-    let row = MAX(kButtonEdge, title + 2 + status);
-    let below = row + kBandTop + kBand + kBandBottom + HeightOf(_live, width) + kPagesTop + LWPillHeightLarge;
+    let row = title + 2 + status;
+    let notes = ceil(_leftNote.font.ascender - _leftNote.font.descender + _leftNote.font.leading);
+    let below = row + self.bandTop + LWPlayerBandThickness + kBandBottom + notes + kKeysTop + kKeyHeight;
     let top = self.givesCoverPlaceAway ? NSHeight(self.bounds) - kLargeMargin - below : CGRectGetMaxY(place) + kRowTop;
-    let middle = top + row / 2;
 
-    self.button.frame = NSMakeRect(kLargeMargin, round(middle - kButtonEdge / 2), kButtonEdge, kButtonEdge);
-    let text = round(middle - (title + 2 + status) / 2);
-    _title.frame = NSMakeRect(left - 2, text, room, title);
-    self.status.frame = NSMakeRect(left - 2, text + title + 2, room, status);
-    self.retry.frame = NSMakeRect(right - retry, round(middle - LWPillHeight / 2), retry, LWPillHeight);
+    _title.frame = NSMakeRect(kLargeMargin - 2, round(top), room, title);
+    self.status.frame = NSMakeRect(kLargeMargin - 2, round(top) + title + 2, room, status);
+    self.retry.frame = NSMakeRect(right - retry, round(top + (row - LWPillHeight) / 2), retry, LWPillHeight);
+    let band = top + row + self.bandTop;
+    self.band.frame = NSMakeRect(kLargeMargin, band - kBandReach, width, LWPlayerBandThickness + 2 * kBandReach);
+    _analyzer.frame = NSMakeRect(kLargeMargin, band - kAnalyzerBottom - kAnalyzerHeight, width, kAnalyzerHeight);
+    let words = band + LWPlayerBandThickness + kBandBottom;
+    [self layoutNotes:NSMakeRect(kLargeMargin - 2, words, width + 4, notes)];
+    [self layoutKeysAt:words + notes + kKeysTop];
+}
 
-    let band = top + row + kBandTop;
-    LWShelfAtOnce(^{
-        self->_bars.position = CGPointMake(right - bars.width / 2, round(middle));
-        self->_band.frame = CGRectMake(kLargeMargin, band, width, kBand);
-    });
-    let words = band + kBand + kBandBottom;
-    _live.frame = NSMakeRect(kLargeMargin - 2, words, width / 2, HeightOf(_live, width));
-    _listeners.frame = NSMakeRect(kLargeMargin + width / 2, words, width / 2 + 2, NSHeight(_live.frame));
-    let pages = NSMaxY(_live.frame) + kPagesTop, page = (width - kPagesGap) / 2;
-    _soundButton.frame = NSMakeRect(kLargeMargin, pages, page, LWPillHeightLarge);
-    _stopButton.frame = NSMakeRect(right - page, pages, page, LWPillHeightLarge);
+/// Each has its own share, so the time that goes on moves nothing.
+- (void)layoutNotes:(NSRect)line {
+    let share = round(NSWidth(line) / 4);
+    _leftNote.frame = NSMakeRect(NSMinX(line), NSMinY(line), share, NSHeight(line));
+    _middleNote.frame = NSMakeRect(NSMinX(line) + share, NSMinY(line), NSWidth(line) - 2 * share, NSHeight(line));
+    // A broadcast has nothing in the middle, and its listeners need more room.
+    let right = self.player.episode ? share : NSWidth(line) - share;
+    _rightNote.frame = NSMakeRect(NSMaxX(line) - right, NSMinY(line), right, NSHeight(line));
+}
+
+/// All buttons that there are, equally wide.
+- (void)layoutKeysAt:(CGFloat)top {
+    let keys = [self.keys filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"hidden == NO"]];
+    let width = (NSWidth(self.bounds) - 2 * kLargeMargin - kKeyGap * (keys.count - 1)) / keys.count;
+    for (NSUInteger i = 0; i < keys.count; i++) keys[i].frame = NSMakeRect(kLargeMargin + i * (width + kKeyGap), top, width, kKeyHeight);
 }
 
 @end
