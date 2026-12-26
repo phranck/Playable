@@ -7,6 +7,8 @@
 #import "LWCoverColors.h"
 #import "Macros.h"
 
+NSNotificationName const LWShelfSortingDidChangeNotification = @"LWShelfSortingDidChangeNotification";
+
 static NSString *const kKindKey = @"LWShelfOrderKind", *const kOwnKey = @"LWShelfOwnOrder";
 static NSString *const kLeft = @"left", *const kRight = @"right";
 
@@ -106,6 +108,7 @@ static NSComparisonResult CompareNames(LWShelfPodcast *a, LWShelfPodcast *b) {
     _keptOrder = _ownOrder;
     [_defaults setInteger:_kind forKey:kKindKey];
     [_defaults setObject:_ownOrder forKey:kOwnKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWShelfSortingDidChangeNotification object:self];
 }
 
 - (void)revert {

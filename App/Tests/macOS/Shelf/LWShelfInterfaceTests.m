@@ -108,11 +108,12 @@
     let defaults = [[NSUserDefaults alloc] initWithSuiteName:self.className];
     let books = [NSMutableArray<NSString *> arrayWithArray:[self.state.books valueForKey:@"identifier"]];
     let wanted = books.reverseObjectEnumerator.allObjects;
-    let sorting = [[LWShelfSorting alloc] initWithDefaults:defaults];
+    let sorting = self.shelf.sorting;
     [sorting arrangeLeft:[wanted subarrayWithRange:NSMakeRange(0, 3)] right:[wanted subarrayWithRange:NSMakeRange(3, wanted.count - 3)] moved:wanted[0]];
     [sorting commit];
     [self speak:@"de"];
     XCTAssertEqualObjects([self.state.books valueForKey:@"identifier"], wanted);
+    XCTAssertEqualObjects([[LWShelfSorting alloc] initWithDefaults:defaults].ownOrder, sorting.ownOrder);
 }
 
 - (void)show {
@@ -476,6 +477,20 @@
     XCTAssertNotEqualObjects(LWAboutTexts.story.firstObject.string, story);
     XCTAssertNotEqualObjects(LWAboutTexts.projects.firstObject.detail, project);
     XCTAssertNotEqualObjects(LWAboutTexts.thanks.lastObject.detail, typeface);
+}
+
+- (void)testTheRowOfTheOrderSortsTheOpenShelf {
+    [self speak:@"en"];
+    [self show];
+    [self.interface openSettings:nil];
+    [self wait:0.3];
+    let alphabet = [self.shelf.state.books valueForKey:@"identifier"];
+    XCTAssertTrue([self press:@"Color" in:self.shelf]);
+    XCTAssertNotEqualObjects([self.shelf.state.books valueForKey:@"identifier"], alphabet);
+    [self speak:@"de"];
+    XCTAssertEqual(self.shelf.sorting.kind, LWShelfOrderKindColor);
+    XCTAssertTrue([self press:@"Alphabet" in:self.shelf]);
+    XCTAssertEqualObjects([self.shelf.state.books valueForKey:@"identifier"], alphabet);
 }
 
 - (void)testTheRowOfTheLanguageChangesTheOpenShelf {

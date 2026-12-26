@@ -197,6 +197,9 @@ static BOOL LWIsSameKey(NSString *_Nullable one, NSString *_Nullable other) { re
         let spine = self.books[podcast.identifier];
         return spine ? spine.book.groundColor : [LWCoverPalette.sharedPalette colorsForPodcast:podcast.identifier name:podcast.name cover:NULL].ground;
     };
+    let center = NSNotificationCenter.defaultCenter;
+    [center removeObserver:self name:LWShelfSortingDidChangeNotification object:nil];
+    if (sorting) [center addObserver:self selector:@selector(sortBooks) name:LWShelfSortingDidChangeNotification object:sorting];
     self.state.sorting = sorting;
     [self arrangeAnimated:YES];
 }

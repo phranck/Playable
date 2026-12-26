@@ -5,10 +5,15 @@
 
 #import "LWSettingsPreview.h"
 #import "Macros.h"
+#import "NSColor+Shelf.h"
 
 static const NSSize kSize = {70, 42};
 static const CGFloat kRadius = 6;
 static const NSUInteger kCovers = 3;
+/// The books of an order: where the first one stands, how large each is, and how far one of them is lifted.
+static const NSRect kFirstBook = {{11, 6}, {7, 26}};
+static const CGFloat kBookStep = 8, kBookLift = 5;
+static const NSUInteger kLiftedBook = 3;
 
 static NSColor *LWGray(CGFloat white) { return [NSColor colorWithWhite:white alpha:1]; }
 
@@ -76,6 +81,19 @@ static void LWDrawHalf(NSRect rect, NSRect half, BOOL isDark) {
             NSColor *color = colors[index];
             if (isGray) color = [color colorUsingColorSpace:NSColorSpace.genericGrayColorSpace] ?: color;
             LWFill(NSMakeRect(left + index * step, bottom, edge, edge), 2, color);
+        }
+    }];
+}
+
++ (NSImage *)pictureOfOrder:(LWShelfOrderKind)kind {
+    NSArray<NSNumber *> *hues = kind == LWShelfOrderKindColor ? @[@0, @0.1, @0.17, @0.35, @0.6, @0.8]
+        : kind == LWShelfOrderKindOwn ? @[@0.35, @0.6, @0.05, @0.5, @0.8, @0.15] : @[@0.6, @0.05, @0.35, @0.8, @0.15, @0.5];
+    return [self pictureDrawnBy:^(NSRect rect) {
+        LWFill(rect, kRadius, NSColor.shelfBackColor);
+        for (NSUInteger index = 0; index < hues.count; index++) {
+            let isLifted = kind == LWShelfOrderKindOwn && index == kLiftedBook;
+            LWFill(NSOffsetRect(kFirstBook, kBookStep * index, isLifted ? kBookLift : 0), 0,
+                   [NSColor colorWithHue:hues[index].doubleValue saturation:0.6 brightness:0.8 alpha:1]);
         }
     }];
 }

@@ -6,6 +6,7 @@
 //
 
 #import <AppKit/AppKit.h>
+#import "LWShelfSorting.h"
 #import "NSAppearance+Playable.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -28,6 +29,14 @@ NS_ASSUME_NONNULL_BEGIN
  @return The picture.
  */
 + (NSImage *)pictureOfBackgroundInGray:(BOOL)isGray;
+
+/**
+ Books side by side on the wall of the shelf.
+
+ @param kind What they are sorted by. In the own order one of them is lifted.
+ @return The picture.
+ */
++ (NSImage *)pictureOfOrder:(LWShelfOrderKind)kind;
 
 @end
 

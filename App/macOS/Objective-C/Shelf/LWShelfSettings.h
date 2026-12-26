@@ -7,6 +7,7 @@
 
 #import "LWSettingsSystem.h"
 #import "LWSettingsView.h"
+#import "LWShelfSorting.h"
 #import "LWSubscriptionTransfer.h"
 #import "LWUserManager.h"
 
@@ -35,6 +36,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Takes subscriptions along. Without it, as at first, the account does not offer that.
 @property (nonatomic, strong, nullable) LWSubscriptionTransfer *transfer;
+
+/// In which order the books stand. Without it, as at first, the appearance does not offer a choice.
+@property (nonatomic, strong, nullable) LWShelfSorting *sorting;
 
 /// Lets the next view open with the account.
 - (void)chooseAccount;

@@ -19,6 +19,9 @@ typedef NS_ENUM(NSInteger, LWShelfOrderKind) {
     LWShelfOrderKindOwn
 };
 
+/// Posted by an order on the main thread after it kept something: another kind or another place.
+FOUNDATION_EXPORT NSNotificationName const LWShelfSortingDidChangeNotification;
+
 /**
  Sorts the books of a shelf and remembers how somebody arranged them.
 

@@ -65,6 +65,7 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     NSUInteger _openIndex;
     BOOL _asksForFile;
     __weak LWSettingsView *_view;
+    __weak LWSettingsRow *_orderRow;
 }
 
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults system:(LWSettingsSystem *)system users:(LWUserManager *)users {
@@ -75,6 +76,16 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     _users = users;
     return self;
 }
+
+- (void)setSorting:(LWShelfSorting *)sorting {
+    let center = NSNotificationCenter.defaultCenter;
+    [center removeObserver:self name:LWShelfSortingDidChangeNotification object:nil];
+    if (sorting) [center addObserver:self selector:@selector(orderDidChange) name:LWShelfSortingDidChangeNotification object:sorting];
+    _sorting = sorting;
+}
+
+/// A book that was carried chooses the own order.
+- (void)orderDidChange { if (_orderRow.update) _orderRow.update(); }
 
 - (void)chooseAccount { _openIndex = kAccountIndex; }
 
@@ -129,7 +140,7 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
     let system = _system;
     let page = [[LWSettingsPage alloc] initWithTitle:LWSettingsText(@"Appearance")];
     NSArray<NSNumber *> *looks = @[@(LWApplicationAppearanceAuto), @(LWApplicationAppearanceLight), @(LWApplicationAppearanceDark)];
-    page.rows = @[
+    let rows = [@[
         PictureChoice(LWSettingsText(@"Brightness"), LWSettingsText(@"“Like the Mac” follows the setting of macOS."),
                       @[LWSettingsText(@"Like the Mac"), LWSettingsText(@"Light"), LWSettingsText(@"Dark")],
                       Each(looks, ^(NSNumber *look) { return [LWSettingsPreview pictureOfLook:look.integerValue]; }),
@@ -145,8 +156,23 @@ static const NSUInteger kAccountIndex = 4, kAboutIndex = 5;
         Switch(LWSettingsText(@"Show sound bars"),
                LWSettingsText(@"They move with what you hear, in the player, in the menu bar and in the panel it opens. When they are off, nothing is measured."),
                ^{ return defaults.showsSpectrumAnalyzer; }, ^(BOOL isOn) { defaults.showsSpectrumAnalyzer = isOn; })
-    ];
+    ] mutableCopy];
+    if (self.sorting) [rows insertObject:[self orderRow] atIndex:1];
+    page.rows = rows;
     return page;
+}
+
+/// What the books are sorted by.
+- (LWSettingsRow *)orderRow {
+    let sorting = self.sorting;
+    NSArray<NSNumber *> *kinds = @[@(LWShelfOrderKindAlphabet), @(LWShelfOrderKindColor), @(LWShelfOrderKindOwn)];
+    let row = PictureChoice(LWSettingsText(@"Order of the books"),
+                            LWSettingsText(@"Hold a book until it lifts, then carry it to its place. From then on your own order counts."),
+                            @[LWSettingsText(@"Alphabet"), LWSettingsText(@"Color"), LWSettingsText(@"Your own")],
+                            Each(kinds, ^(NSNumber *kind) { return [LWSettingsPreview pictureOfOrder:kind.integerValue]; }),
+                            ^{ return (NSInteger)[kinds indexOfObject:@(sorting.kind)]; }, ^(NSInteger index) { sorting.kind = kinds[index].integerValue; });
+    _orderRow = row;
+    return row;
 }
 
 - (LWSettingsPage *)listeningPage {
