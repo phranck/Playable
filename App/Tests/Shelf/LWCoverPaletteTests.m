@@ -152,6 +152,14 @@ typedef struct {
     [self assertColor:[self colorsOfColor:0xFFFFFF].ground isCloseTo:0xF0F0F0];
 }
 
+/// White that is the largest color without covering enough for a light cover is no purer than on a white one.
+- (void)testAHalfWhiteAndHalfBlackCoverDoesNotGiveAPureWhiteBook {
+    for (int white = 51; white <= 56; white++) {
+        LWBand bands[] = {{0xFFFFFF, white}, {0x000000, 100 - white}};
+        [self assertColor:[self colorsOfBands:bands count:2].ground isCloseTo:0xF0F0F0];
+    }
+}
+
 - (void)testAPaleCoverKeepsItsColor {
     let ground = [self colorsOfColor:0xCFE6F5].ground;
     [self assertLight:[self colorsOfColor:0xCFE6F5]];

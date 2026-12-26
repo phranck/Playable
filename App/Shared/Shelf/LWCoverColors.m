@@ -326,7 +326,7 @@ static BOOL LWChooseLightGround(NSString *book, const LWCluster *clusters, LWLab
  Chooses the ground among the clusters of a cover.
 
  Next to white or black, the largest remaining cluster is often skin or a shadow. There the colorfulness counts
- as well, which finds the color a cover is recognized by.
+ as well, which finds the color a cover is recognized by. White becomes paper, as in a light book.
  */
 static LWLab LWChooseGround(const LWCluster *clusters) {
     var largest = clusters[0];
@@ -356,7 +356,7 @@ static LWLab LWChooseGround(const LWCluster *clusters) {
     if (isExtreme && (isWhite ? white : black) < kExtremeShare && alternative >= kAlternativeShare) {
         return standout.color;
     }
-    return largest.color;
+    return isWhite ? LWMuted(largest.color, kPaperLightness, kPaperChroma) : largest.color;
 }
 
 // MARK: - Results
