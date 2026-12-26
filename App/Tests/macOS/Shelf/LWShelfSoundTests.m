@@ -77,10 +77,7 @@ static NSString *const kSuite = @"LWShelfSoundTests";
     [self findBoth];
     let outputs = self.sound.outputs;
     XCTAssertGreaterThan(outputs[0].product.length, 0U);
-    XCTAssertNotNil(outputs[0].image);
     XCTAssertEqualObjects(outputs[1].product, @"Sonos One");
-    XCTAssertNotNil(outputs[1].image);
-    XCTAssertTrue(outputs[1].image.isTemplate, @"A symbol takes the color of the text");
 }
 
 - (void)testTheFullProductNameFollowsFromTheNetwork {
@@ -140,21 +137,6 @@ static NSString *const kSuite = @"LWShelfSoundTests";
         XCTAssertEqualWithAccuracy(self.transport.localVolume, 0.3, 0.001, @"It is as loud as before");
         XCTAssertFalse(self.sound.canPlayOnlyHere);
     }
-}
-
-- (void)testOnlyTheKeptVolumeOfAPodcastGlides {
-    self.defaults.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
-    [self.defaults setPlayerVolume:0.6F forChannelId:@"b"];
-    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"a")];
-    let glides = [NSMutableArray<NSNumber *> new];
-    @weakify(self);
-    self.sound.didChange = ^{ @strongify(self); if (self.sound.takesKeptLevel) [glides addObject:@(self.sound.level)]; };
-    self.sound.level = 0.2F;
-    XCTAssertEqual(glides.count, 0U);
-    [self.transport setupPlayerWithChannel:LWQuietPodcast(@"b")];
-    XCTAssertGreaterThan(glides.count, 0U);
-    XCTAssertEqualWithAccuracy(glides.firstObject.floatValue, 0.6, 0.001);
-    XCTAssertFalse(self.sound.takesKeptLevel);
 }
 
 - (void)testASpeakerInUseStaysWhenTheSearchEnds {

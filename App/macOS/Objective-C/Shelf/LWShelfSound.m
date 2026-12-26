@@ -20,7 +20,6 @@ static const float kRounding = 0.04F;
 @interface LWShelfOutput ()
 @property (nonatomic, copy) NSString *identifier, *name;
 @property (nonatomic, copy, nullable) NSString *product, *failure;
-@property (nonatomic, strong, nullable) NSImage *image;
 @property (nonatomic, getter=isOn) BOOL on;
 @property (nonatomic, getter=isBusy) BOOL busy;
 @property (nonatomic) float level;
@@ -102,21 +101,16 @@ static const float kRounding = 0.04F;
 
 - (NSArray<LWShelfOutput *> *)outputs {
     let mac = [self outputWithIdentifier:LWShelfThisMac name:NSLocalizedString(@"This Mac", @"AirPlay destination")];
-    let model = NSImage.currentDeviceModel ?: @"";
-    mac.product = [LWAirPlayReceiver productNameForManufacturer:@"" model:model];
-    mac.image = NSImage.currentDeviceImage ?: [self symbolNamed:[LWAirPlayReceiver symbolNameForManufacturer:@"" model:model]];
+    mac.product = [LWAirPlayReceiver productNameForManufacturer:@"" model:NSImage.currentDeviceModel ?: @""];
 
     let outputs = [NSMutableArray<LWShelfOutput *> arrayWithObject:mac];
     for (LWAirPlayReceiver *speaker in self.speakers) {
         let output = [self outputWithIdentifier:speaker.identifier name:speaker.name];
         output.product = [speaker productNameFromResolvedNames:_search.productNames];
-        output.image = [self symbolNamed:speaker.symbolName];
         [outputs addObject:output];
     }
     return outputs;
 }
-
-- (NSImage *)symbolNamed:(NSString *)name { return [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil]; }
 
 - (LWShelfOutput *)outputWithIdentifier:(NSString *)identifier name:(NSString *)name {
     let output = LWShelfOutput.new;
@@ -304,10 +298,8 @@ static const float kRounding = 0.04F;
     // Whoever listens elsewhere keeps the volume of this moment.
     if (!_player.soundsHere) return;
 
-    _takesKeptLevel = YES;
     _player.localVolume = [_defaults playerVolumeForChannelId:channel.channelId];
     [self follow];
-    _takesKeptLevel = NO;
 }
 
 @end

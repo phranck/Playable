@@ -20,8 +20,6 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 @property (nonatomic, copy, readonly) NSString *name;
 /// What kind of device it is, such as "Sonos One". `nil` where nothing says so.
 @property (nonatomic, copy, readonly, nullable) NSString *product;
-/// The system's picture of this Mac, or a symbol of the device as a template.
-@property (nonatomic, strong, readonly, nullable) NSImage *image;
 /// Whether the sound goes there.
 @property (nonatomic, readonly, getter=isOn) BOOL on;
 /// Whether it is being switched right now.
@@ -64,9 +62,6 @@ FOUNDATION_EXPORT NSString *const LWShelfThisMac;
 
 /// Whether the sound goes to a speaker.
 @property (nonatomic, readonly) BOOL reachesSpeakers;
-
-/// Whether the volume changes right now because another podcast brings its own. Holds only during `didChange`.
-@property (nonatomic, readonly) BOOL takesKeptLevel;
 
 /// The volume of the loudest output. Setting it moves all of them and keeps their ratio.
 @property (nonatomic) float level;
