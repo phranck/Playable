@@ -832,6 +832,33 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertNotEqualObjects(self.device.modules, before, @"The list goes on");
 }
 
+- (void)testCommandHoldsAFaderOnTheMarks {
+    [self openSpeakers:1];
+    LWFader *fader = self.device.modules[1].fader;
+    let middle = [self placeInWindow:fader];
+    NSEvent *(^event)(NSEventType, CGFloat, NSEventModifierFlags) = ^(NSEventType type, CGFloat x, NSEventModifierFlags flags) {
+        return [NSEvent mouseEventWithType:type location:NSMakePoint(middle.x + x, middle.y) modifierFlags:flags timestamp:0
+                              windowNumber:self.device.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+    };
+    void (^command)(BOOL) = ^(BOOL down) {
+        [self.device flagsChanged:[NSEvent keyEventWithType:NSEventTypeFlagsChanged location:NSZeroPoint modifierFlags:down ? NSEventModifierFlagCommand : 0
+                                                  timestamp:0 windowNumber:self.device.window.windowNumber context:nil characters:@""
+                                charactersIgnoringModifiers:@"" isARepeat:NO keyCode:55]];
+    };
+    BOOL (^marked)(void) = ^{ return (BOOL)(fabs(fader.level * 10 - round(fader.level * 10)) < 1e-9); };
+    [self.device mouseDown:event(NSEventTypeLeftMouseDown, 27, NSEventModifierFlagCommand)];
+    XCTAssertTrue(marked(), @"%g", fader.level);
+    [self.device mouseDragged:event(NSEventTypeLeftMouseDragged, 46, NSEventModifierFlagCommand)];
+    XCTAssertTrue(marked(), @"%g", fader.level);
+    [self.device mouseDragged:event(NSEventTypeLeftMouseDragged, 27, 0)];
+    XCTAssertFalse(marked(), @"%g", fader.level);
+    command(YES);
+    XCTAssertTrue(marked(), @"%g", fader.level);
+    command(NO);
+    XCTAssertTrue(marked(), @"%g", fader.level);
+    [self.device mouseUp:event(NSEventTypeLeftMouseUp, 27, 0)];
+}
+
 - (void)testScrollingLeavesAHeldFaderInSight {
     [self openSpeakers:12];
     LWModule *module = self.device.modules[2];

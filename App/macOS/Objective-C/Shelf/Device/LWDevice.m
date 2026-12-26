@@ -1275,11 +1275,24 @@ static const CGFloat LWLiveRise = LWScaled(19);
     _pressed = YES;
     _moved = NO;
     _held = [self controlAt:place];
+    [self snapFor:event];
     if (_held.enabled) [_held pressAt:place];
 }
 
+/// While ⌘ is down, a held fader rests on the marks of its scale.
+- (void)snapFor:(NSEvent *)event { _held.snaps = (event.modifierFlags & NSEventModifierFlagCommand) != 0; }
+
+- (void)flagsChanged:(NSEvent *)event {
+    [self snapFor:event];
+    [super flagsChanged:event];
+}
+
 - (void)mouseDragged:(NSEvent *)event {
-    if (_held) { if (_held.enabled) [_held dragTo:[self placeOf:event]]; return; }
+    if (_held) {
+        [self snapFor:event];
+        if (_held.enabled) [_held dragTo:[self placeOf:event]];
+        return;
+    }
     if (!_pressed || !_released || _moved) return;
     // The displays of the large device are no handle.
     CGPoint place = [self placeOf:event];

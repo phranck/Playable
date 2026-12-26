@@ -32,9 +32,10 @@ static const CFIndex kBeforeFrame = 1000000;
     _spots = [spots copy];
     _badges = NSMutableDictionary.new;
     _shown = @[];
+    // With the mouse down ⌘ means something else, such as the marks of a fader.
     _isUndisturbed = ^BOOL(NSTimeInterval duration) {
         let isHeld = (NSEvent.modifierFlags & kModifiers) == NSEventModifierFlagCommand;
-        return isHeld && CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState, kCGEventKeyDown) >= duration;
+        return isHeld && !NSEvent.pressedMouseButtons && CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState, kCGEventKeyDown) >= duration;
     };
     [self displayOptionsDidChange];
     [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(displayOptionsDidChange)
