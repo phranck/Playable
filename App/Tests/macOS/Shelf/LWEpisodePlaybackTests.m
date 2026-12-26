@@ -228,10 +228,10 @@
 - (void)testSpeakersMoveThePositionToWhatIsHeard {
     [self play:1 from:100];
     [self.player setAirPlayReceivers:@[LWQuietSpeaker(@"a", @"A")] completionHandler:nil];
-    XCTAssertEqual(self.player.lastEpisodeStream.latency, 2);
+    XCTAssertGreaterThan(self.player.lastEpisodeStream.speakerDelay, 2);
     XCTAssertTrue(self.player.lastEpisodeStream.isLocalOutputSilenced);
     [self.player setAirPlayReceivers:@[] completionHandler:nil];
-    XCTAssertEqual(self.player.lastEpisodeStream.latency, 0);
+    XCTAssertEqual(self.player.lastEpisodeStream.speakerDelay, 0);
     XCTAssertFalse(self.player.lastEpisodeStream.isLocalOutputSilenced);
 }
 

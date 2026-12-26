@@ -67,7 +67,7 @@ typedef NS_ENUM(NSInteger, LWShelfEpisodePlace) {
 /**
  Computes all places for a listener who may have no podcasts of their own yet.
 
- @param hidesAll Whether the spine of all podcasts is missing as long as its page is closed, because it would be empty.
+ @param hidesAll Whether the spine of My Podcasts is missing as long as its page is closed, because it would be empty.
  @return The layout, otherwise as above.
  */
 - (instancetype)initWithSize:(CGSize)size

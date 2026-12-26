@@ -113,12 +113,21 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
 @property (nonatomic, assign, getter=isLocalOutputSilenced) BOOL localOutputSilenced;
 
 /**
- How much later this Mac plays than `audioHandler` hands out the same samples, in seconds.
+ Tells in how many seconds AirPlay speakers play what `audioHandler` receives next. `nil` while there are no speakers.
 
- AirPlay speakers play what they receive about two seconds later. The Mac waits for them where both are heard.
- From 0 to 2, and without effect on the iPhone.
+ It is asked before each call of `audioHandler`, on the same thread, and answers NAN where it cannot tell.
  */
-@property (nonatomic, assign) NSTimeInterval localOutputDelay;
+@property (atomic, copy, nullable) NSTimeInterval (^speakerLatency)(void);
+
+/**
+ How much later the speakers play than this Mac would without waiting, in seconds.
+
+ Measured whenever samples are handed out. Until then it is what a group normally needs, and 0 without speakers.
+ */
+@property (nonatomic, readonly) NSTimeInterval speakerDelay;
+
+/// Whether this Mac plays later by `speakerDelay`, so both are heard together. It has no effect on the iPhone.
+@property (nonatomic, assign) BOOL waitsForSpeakers;
 
 /// Opens the connection and starts playing as soon as enough has arrived.
 - (void)play;

@@ -7,6 +7,8 @@
 
 #import <XCTest/XCTest.h>
 
+#import <mach/mach_time.h>
+
 #import "LWAudioStream_Private.h"
 #import "LWPrivateInterfaces.h"
 #import "LWPlaybackSession.h"
@@ -81,6 +83,8 @@
 @property (nonatomic) NSUInteger plays;
 @property (nonatomic) NSUInteger pauses;
 @property (nonatomic, copy) AVAudioNodeTapBlock tap;
+/// How long the device takes from its clock to the sound.
+@property (nonatomic) NSTimeInterval outputPresentationLatency;
 @property (nonatomic) float outputVolume;
 @property (nonatomic) float initialVolume;
 @end
@@ -133,7 +137,7 @@
 - (void)buildPlaybackGraph {
     [self startEngine:(id)self.graph playerNode:(id)self.graph];
 }
-- (AVAudioUnitDelay *)newDelayUnit { return nil; }
+- (AVAudioUnit *)newDelayUnit { return nil; }
 - (void)analyseWindow:(const float *)samples handler:(void (^)(NSArray<NSNumber *> *))handler {
     self.transforms++;
     [super analyseWindow:samples handler:handler];
@@ -335,37 +339,80 @@ static AudioStreamBasicDescription LWTestStreamDescription(void) {
     XCTAssertEqual(reports.count, count, @"a closed stream reports nothing more");
 }
 
-/// The speakers get the samples at once, and this Mac plays them later by the delay.
-- (void)testThisMacWaitsForTheSpeakers {
-    let stream = [[LWRenderedStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream"]];
-    stream.localOutputDelay = 0.5;
-    [stream adoptStreamDescription:LWTestStreamDescription()];
-    XCTAssertNil(stream.decoderError);
-    if (stream.decoderError) return;
+/// The first frame of a click that leaves the engine, or -1 within the first five seconds.
+- (NSInteger)frameHeardFrom:(LWRenderedStream *)stream {
+    let output = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:4096];
+    // Lets out what an earlier click left behind.
+    for (NSInteger start = 0; start < 7 * 44100; start += 4096) [stream.rendering renderOffline:4096 toBuffer:output error:NULL];
     let click = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:100];
     click.frameLength = 100;
     for (AVAudioFrameCount frame = 0; frame < 100; frame++) {
         click.floatChannelData[0][frame] = click.floatChannelData[1][frame] = 0.5f;
     }
-
-    // The first frame that is heard, or -1 within the first second.
-    NSInteger (^heard)(void) = ^NSInteger {
-        [stream.playerNode stop];
-        [stream.playerNode scheduleBuffer:click completionHandler:nil];
-        [stream.playerNode play];
-        let output = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:4096];
-        NSInteger first = -1;
-        for (NSInteger start = 0; start < 44100; start += output.frameLength) {
-            if ([stream.rendering renderOffline:4096 toBuffer:output error:NULL] != AVAudioEngineManualRenderingStatusSuccess) return -1;
-            for (AVAudioFrameCount frame = 0; frame < output.frameLength && first < 0; frame++) {
-                if (fabsf(output.floatChannelData[0][frame]) > 0.1f) first = start + frame;
-            }
+    [stream.playerNode stop];
+    [stream.playerNode scheduleBuffer:click completionHandler:nil];
+    [stream.playerNode play];
+    for (NSInteger start = 0; start < 5 * 44100; start += output.frameLength) {
+        if ([stream.rendering renderOffline:4096 toBuffer:output error:NULL] != AVAudioEngineManualRenderingStatusSuccess) return -1;
+        for (AVAudioFrameCount frame = 0; frame < output.frameLength; frame++) {
+            if (fabsf(output.floatChannelData[0][frame]) > 0.1f) return start + frame;
         }
-        return first;
+    }
+    return -1;
+}
+
+/// The speakers get the samples at once, and this Mac plays them later by what was measured.
+- (void)testThisMacWaitsForTheSpeakersEvenLongerThanTwoSeconds {
+    let stream = [[LWRenderedStream alloc] initWithURL:[NSURL URLWithString:@"https://example.invalid/stream"]];
+    stream.speakerLatency = ^{ return 4.2; };
+    stream.waitsForSpeakers = YES;
+    [stream adoptStreamDescription:LWTestStreamDescription()];
+    XCTAssertNil(stream.decoderError);
+    if (stream.decoderError) return;
+    XCTAssertEqualWithAccuracy([self frameHeardFrom:stream], 2.5 * 44100, 20, @"the guess holds until something is measured");
+    [stream noteSamplesHeardAt:[AVAudioTime secondsForHostTime:mach_absolute_time()] lasting:0.1];
+    XCTAssertEqualWithAccuracy([self frameHeardFrom:stream], 4.2 * 44100, 200);
+    stream.waitsForSpeakers = NO;
+    XCTAssertEqualWithAccuracy([self frameHeardFrom:stream], 0, 20);
+    [stream stop];
+}
+
+/// A tap hands out samples that were rendered a while ago and says when they are heard.
+- (void)testTheDelayIsTheTimeBetweenThisMacAndTheSpeakers {
+    let stream = [self offlineStream];
+    let graph = stream.graph;
+    graph.outputPresentationLatency = 0.15;
+    __block NSTimeInterval latency = NAN;
+    let calls = NSMutableString.string;
+    stream.speakerLatency = ^{
+        [calls appendString:@"asked "];
+        return latency;
     };
-    XCTAssertEqualWithAccuracy(heard(), 22050, 200);
-    stream.localOutputDelay = 0;
-    XCTAssertEqualWithAccuracy(heard(), 0, 200);
+    stream.audioHandler = ^(AVAudioPCMBuffer *buffer) { [calls appendString:@"written "]; };
+    [stream adoptStreamDescription:LWTestStreamDescription()];
+    let buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stream.playbackFormat frameCapacity:4410];
+    buffer.frameLength = 4410;
+    // Heard by the device this many seconds from now.
+    void (^deliver)(NSTimeInterval) = ^(NSTimeInterval ahead) {
+        let when = [AVAudioTime hostTimeForSeconds:[AVAudioTime secondsForHostTime:mach_absolute_time()] + ahead];
+        graph.tap(buffer, [AVAudioTime timeWithHostTime:when]);
+    };
+    deliver(-0.08);
+    XCTAssertEqual(stream.speakerDelay, 2.5);
+    latency = 2.58;
+    graph.tap(buffer, [AVAudioTime timeWithSampleTime:0 atRate:44100]);
+    XCTAssertEqual(stream.speakerDelay, 2.5, @"without a host time nothing is known");
+    deliver(-0.08);
+    XCTAssertEqualWithAccuracy(stream.speakerDelay, 2.58 + 0.08 - 0.15, 0.005);
+    XCTAssertEqualObjects(calls, @"asked written written asked written ");
+
+    // The reserve has grown. A route that is set again starts nothing anew.
+    latency = 3.1;
+    stream.speakerLatency = ^{ return latency; };
+    for (NSUInteger i = 0; i < 10; i++) deliver(-0.08);
+    XCTAssertEqualWithAccuracy(stream.speakerDelay, 3.1 + 0.08 - 0.15, 0.005);
+    stream.speakerLatency = nil;
+    XCTAssertEqual(stream.speakerDelay, 0);
     [stream stop];
 }
 

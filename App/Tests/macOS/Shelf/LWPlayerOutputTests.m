@@ -25,7 +25,7 @@
     [self.player setupPlayerWithChannel:LWQuietPodcast(@"a")];
     XCTAssertTrue(self.player.soundsHere);
     XCTAssertFalse(self.player.lastStream.localOutputSilenced);
-    XCTAssertEqual(self.player.lastStream.localOutputDelay, 0);
+    XCTAssertEqual(self.player.lastStream.speakerDelay, 0);
 }
 
 - (void)testASpeakerReplacesThisMacUnlessBothAreWanted {
@@ -33,11 +33,13 @@
     [self.player setAirPlayReceivers:@[self.kitchen] completionHandler:nil];
     XCTAssertFalse(self.player.soundsHere);
     XCTAssertTrue(self.player.lastStream.localOutputSilenced);
+    XCTAssertFalse(self.player.lastStream.waitsForSpeakers);
 
     self.player.playsAlongSpeakers = YES;
     XCTAssertTrue(self.player.soundsHere);
     XCTAssertFalse(self.player.lastStream.localOutputSilenced);
-    XCTAssertEqual(self.player.lastStream.localOutputDelay, 2, @"the speakers play about two seconds later");
+    XCTAssertTrue(self.player.lastStream.waitsForSpeakers);
+    XCTAssertGreaterThan(self.player.lastStream.speakerDelay, 2);
 }
 
 - (void)testANewStreamKeepsBothOutputs {
@@ -45,7 +47,8 @@
     [self.player setAirPlayReceivers:@[self.kitchen] completionHandler:nil];
     [self.player setupPlayerWithChannel:LWQuietPodcast(@"a")];
     XCTAssertFalse(self.player.lastStream.localOutputSilenced);
-    XCTAssertEqual(self.player.lastStream.localOutputDelay, 2);
+    XCTAssertTrue(self.player.lastStream.waitsForSpeakers);
+    XCTAssertTrue(isnan(self.player.lastStream.speakerLatency()), @"a group that is not open knows nothing");
     XCTAssertNotNil(self.player.lastStream.audioHandler);
 }
 
@@ -55,7 +58,7 @@
     [self.player setAirPlayReceivers:@[self.kitchen] completionHandler:nil];
     [self.player setAirPlayReceivers:@[] completionHandler:nil];
     XCTAssertTrue(self.player.soundsHere);
-    XCTAssertEqual(self.player.lastStream.localOutputDelay, 0);
+    XCTAssertEqual(self.player.lastStream.speakerDelay, 0);
     XCTAssertNil(self.player.lastStream.audioHandler);
 }
 

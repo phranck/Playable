@@ -30,10 +30,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Loads all audio of the app.
 @property (class, nonatomic, readonly) LWWebLoader *sharedLoader;
 
-/// How much later the listener hears what is handed out, in seconds. Speakers play about two seconds behind.
-@property (nonatomic) NSTimeInterval latency;
-
-/// What is heard, or where it will go on, in seconds. While it jumps, this is already the target.
+/// What is heard, from the speakers if there are any, or where it will go on, in seconds. While it jumps, this is already the target.
 @property (nonatomic, readonly) NSTimeInterval position;
 
 /// The measured length in seconds, or 0 until it is known. A file that only allows a guess tells it at its end.
