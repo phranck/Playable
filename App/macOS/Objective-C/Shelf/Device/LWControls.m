@@ -329,20 +329,23 @@ static CALayer *LWPressedShade(CGRect bounds, CGPathRef face) {
 /// The size of the cap.
 static const CGFloat LWRockerCap = 2 * LWScaled(22);
 
-/// The face of the round switch in one of its positions. The half that is tipped towards the light from above is the bright one.
-static CALayer *LWRockerFace(CGRect bounds, uint32_t top, uint32_t bottom, uint32_t upperEdge, uint32_t lowerEdge) {
+/// The face of the round switch in one of its positions. It is a hollow in both, dark at the top and bright at the bottom.
+/// Tipped, its upper edge lies deeper, in the shadow of the plate, and its lower edge stands out further.
+static CALayer *LWRockerFace(CGRect bounds, BOOL tipped) {
     CGPathRef cap = LWCircle(CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds)), LWRockerCap / 2);
     CALayer *face = LWLayer(bounds);
     LWDrawLayer(face, ^(CGContextRef context) {
-        LWGradientDown(context, cap, @[LWHex(top, 1), LWHex(bottom, 1)], nil);
-        LWInnerShadow(context, cap, LWHex(upperEdge, 1), 0, 2, 0);
-        LWInnerShadow(context, cap, LWHex(lowerEdge, 1), 0, -2, 0);
+        LWGradientDown(context, cap, @[LWHex(0x666666, 1), LWHex(0xE6E6E6, 1)], nil);
+        if (!tipped) LWInnerShadow(context, cap, LWHex(0xEBEBEB, 1), 0, 2, 0);
+        LWInnerShadow(context, cap, LWHex(0x747474, 1), 0, tipped ? -3.5 : -2, 0);
+        if (tipped) LWInnerShadow(context, cap, LWBlack(0.75), 1, 4, 4);
     });
     return face;
 }
 
 @implementation LWRockerButton {
-    CALayer *_other;
+    /// The two positions. Only one of them shows, or the bright edge of the one below would shine through.
+    CALayer *_level, *_other;
     BOOL _pressed;
 }
 
@@ -356,16 +359,20 @@ static CALayer *LWRockerFace(CGRect bounds, uint32_t top, uint32_t bottom, uint3
     LWDrawLayer(slot, ^(CGContextRef context) {
         LWDrawSlot(context, CGRectInset(bounds, (LWPushSize - LWRockerCap) / 2, (LWPushSize - LWRockerCap) / 2), LWRockerCap / 2);
     });
-    button->_other = LWRockerFace(bounds, 0xE6E6E6, 0x666666, 0xFAFAFA, 0x484848);
+    button->_level = LWRockerFace(bounds, NO);
+    button->_other = LWRockerFace(bounds, YES);
     button->_other.opacity = 0;
-    for (CALayer *part in @[slot, LWRockerFace(bounds, 0x666666, 0xE6E6E6, 0xEBEBEB, 0x747474), button->_other]) [button.layer addSublayer:part];
+    for (CALayer *part in @[slot, button->_level, button->_other]) [button.layer addSublayer:part];
     return button;
 }
 
 - (void)setTipped:(BOOL)tipped {
     if (_tipped == tipped) return;
     _tipped = tipped;
-    LWAnimateState(^{ self->_other.opacity = tipped; });
+    LWAnimateState(^{
+        self->_level.opacity = !tipped;
+        self->_other.opacity = tipped;
+    });
 }
 
 - (void)pressAt:(CGPoint)point { [self dragTo:point]; }
