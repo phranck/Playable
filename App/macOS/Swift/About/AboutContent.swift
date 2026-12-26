@@ -265,7 +265,7 @@ private extension AboutContent {
     static let projectsName = "AboutProjects"
 
     /// A project block starts with its name as a Markdown link on a line of its own, and what follows
-    /// is the description. `[TUIkit](https://tuikit.dev)` on one line, the sentences on the next.
+    /// is the description. `[LMAA](https://lmaa.space)` on one line, the sentences on the next.
     static let projectHeadingPattern = /^\[(.+)\]\((.+)\)$/
 
     /**
