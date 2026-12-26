@@ -60,9 +60,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     LWRegion *_pagerText;
     BOOL _open;
     NSInteger _row;
-    CGFloat _wheel, _turn;
-    /// The fader the wheel turned last. A rest of a turn belongs to no other one.
-    LWFader *_turned;
+    CGFloat _wheel;
 }
 
 + (CGFloat)width { return LWSpeakersGap + LWModuleSize.width + LWMetalEdge; }
@@ -346,23 +344,9 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     [self place:NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 0 : LWPageTime];
 }
 
-- (void)scroll:(NSEvent *)event at:(CGPoint)place {
-    if (event.phase == NSEventPhaseBegan) _wheel = _turn = 0;
-    CGFloat dy = event.scrollingDeltaY, dx = event.scrollingDeltaX;
-    BOOL precise = event.hasPreciseScrollingDeltas;
-    for (LWModule *module in self.shown) {
-        if (!module.fader || !CGRectContainsPoint(module.fader.area, place)) continue;
-        // A roll on after the fingers have left would carry the volume too far.
-        if (event.momentumPhase != NSEventPhaseNone) return;
-        if (_turned != module.fader) _turn = 0;
-        _turned = module.fader;
-        _turn += (fabs(dx) > fabs(dy) ? -dx : dy) * (precise ? 0.5 : 2);
-        NSInteger steps = (NSInteger)trunc(_turn);
-        _turn -= steps;
-        if (steps) [module.fader turnBy:steps];
-        return;
-    }
-    _wheel -= dy / (precise ? LWModuleSize.height / 2 : 1);
+- (void)scroll:(NSEvent *)event {
+    if (event.phase == NSEventPhaseBegan) _wheel = 0;
+    _wheel -= event.scrollingDeltaY / (event.hasPreciseScrollingDeltas ? LWModuleSize.height / 2 : 1);
     NSInteger rows = (NSInteger)trunc(_wheel);
     _wheel -= rows;
     if (rows) [self turnBy:rows];

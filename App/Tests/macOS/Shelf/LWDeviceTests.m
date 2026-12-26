@@ -785,29 +785,28 @@ static NSUInteger LWFading(CALayer *layer) {
     XCTAssertEqual(CGRectGetMinX(back.area) - CGRectGetMaxX(display.area), CGRectGetMinX(module.key.area) - CGRectGetMaxX(module.text.area));
 }
 
-/// Half a step left over from one fader never moves the next one.
-- (void)testARestOfATurnBelongsToItsFader {
-    [self openSpeakers:2];
-    for (NSUInteger index = 2; index < 4; index++) [self.device.modules[index].key accessibilityPerformPress];
-    let speakers = [[LWSpeakers alloc] initWithPlayer:self.player sound:self.sound look:[[LWModuleLook alloc] initWithInk:NSColor.whiteColor phosphor:LWPhosphorBlue] left:LWLargeWidth];
-    [speakers show];
-    [speakers layOut:CGSizeMake(LWLargeWidth + LWSpeakers.width, LWLargeHeight) keyTop:600 captionLine:660 duration:0];
-    LWFader *first = speakers.shown[2].fader, *second = speakers.shown[3].fader;
-    void (^turn)(LWFader *) = ^(LWFader *fader) {
-        CGEventRef event = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 1, 1);
-        [speakers scroll:[NSEvent eventWithCGEvent:event] at:CGPointMake(CGRectGetMidX(fader.area), CGRectGetMidY(fader.area))];
-        CFRelease(event);
-    };
-    let one = first.level, two = second.level;
-    turn(first);
-    turn(second);
-    XCTAssertEqual(first.level, one);
-    XCTAssertEqual(second.level, two);
-    turn(second);
-    XCTAssertNotEqual(second.level, two, @"The wheel works on every fader and again and again");
-    turn(first);
-    turn(first);
-    XCTAssertNotEqual(first.level, one);
+/// Whoever scrolls the list with the pointer over a fader wants to see other speakers, not to change a volume.
+- (void)testScrollingOverAFaderPagesAndKeepsEveryVolume {
+    [self openSpeakers:12];
+    LWModule *module = self.device.modules[2];
+    [module.key accessibilityPerformPress];
+    let fader = module.fader;
+    XCTAssertNotNil(fader);
+    let level = fader.level;
+    let before = self.device.modules;
+    // The device counts from its top, the screen as well, and a window from its foot.
+    let plate = self.device.plate.origin;
+    let inside = CGPointMake(plate.x + CGRectGetMidX(fader.area), NSHeight(self.device.bounds) - plate.y - CGRectGetMidY(fader.area));
+    let place = [self.device convertPoint:inside toView:nil];
+    let made = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 1, -2);
+    CGEventSetLocation(made, CGPointMake(place.x, NSMaxY(NSScreen.screens.firstObject.frame) - place.y));
+    let event = [NSEvent eventWithCGEvent:made];
+    CFRelease(made);
+    XCTAssertEqualWithAccuracy(event.locationInWindow.x, place.x, 1);
+    XCTAssertEqualWithAccuracy(event.locationInWindow.y, place.y, 1);
+    [self.device scrollWheel:event];
+    XCTAssertEqual(fader.level, level);
+    XCTAssertNotEqualObjects(self.device.modules, before, @"The list goes on");
 }
 
 - (void)testAMissingPermissionOffersTheSettings {

@@ -8,7 +8,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// A volume from 0 to 1 that a hand, the keys, the wheel, VoiceOver and a motor move.
+/// A volume from 0 to 1 that a hand, the keys, VoiceOver and a motor move.
 @interface LWFader : LWControl
 /// Where the fader stands or is going to, from 0 to 1.
 @property (nonatomic, readonly) double level;
@@ -16,7 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL held;
 /// Whether nobody knows the level. The cap then rests at the lower end, which VoiceOver does not take for silence.
 @property (nonatomic) BOOL unknown;
-/// Called with each level a hand, a key, the wheel or VoiceOver sets, and once more when a hand lets go.
+/// Called with each level a hand, a key or VoiceOver sets, and once more when a hand lets go.
 @property (nonatomic, copy, nullable) void (^changed)(double level);
 /// A fader that takes the pointer in an area. Its slot begins and ends the inset inside of it.
 + (instancetype)faderAt:(CGRect)area inset:(CGFloat)inset name:(NSString *)name;

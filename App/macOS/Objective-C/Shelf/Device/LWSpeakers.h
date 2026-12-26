@@ -34,8 +34,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)show;
 /// Gives all displays of the extension another color, softly.
 - (void)recolor:(LWPhosphor)phosphor;
-/// Turns the fader under the pointer, or moves the modules by whole rows.
-- (void)scroll:(NSEvent *)event at:(CGPoint)place;
+/// Moves the modules by whole rows, wherever the pointer is. A fader below it keeps its volume.
+- (void)scroll:(NSEvent *)event;
 @end
 
 NS_ASSUME_NONNULL_END
