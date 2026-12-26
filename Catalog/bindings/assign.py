@@ -34,8 +34,14 @@ INSTRUCTION = (
     'Nenne wörtlich die ein bis drei Themen, die den Inhalt des Podcasts am genauesten treffen, das treffendste '
     'zuerst. Nimm das konkrete Fachgebiet vor allgemeinen Themen wie Plauderei. Passt nichts sicher oder sagt der '
     'Text zu wenig, antworte mit einer leeren Liste.')
-#: The model begins every answer like this. Giving it the beginning saves more than half of the time.
+#: The model begins every answer like this. Giving it the beginning saves time.
 ANSWER_START = '```json\n{\n  "themen":'
+#: Other names of subjects for the model. It begins with "Wirtschaft" for every podcast about business or money, and the
+#: grammar then allowed only the history of the economy.
+MODEL_NAMES = {
+    'Unternehmen, Geld und Börse': 'Wirtschaft, Unternehmen, Geld und Börse',
+    'Wirtschaftsgeschichte und Militär': 'Militär und Wirtschaftsgeschichte'}
+SUBJECTS_BY_MODEL_NAME = {name: subject for subject, name in MODEL_NAMES.items()}
 
 
 def fixed_number(text):
@@ -72,13 +78,18 @@ def choose_binding(podcast_id, subjects, numbers, broad):
     return named[fixed_number(podcast_id + '-thema') % len(named)]
 
 
+def model_name(subject):
+    """Returns the name under which the model knows a subject."""
+    return MODEL_NAMES.get(subject, subject)
+
+
 def answer_grammar(numbers, broad):
     """Returns the grammar that continues ANSWER_START with listed subjects only.
 
     It ends the answer after a clear first subject, because `choose_binding` uses further ones only after a broad one.
     """
-    clear = ' | '.join(json.dumps(subject, ensure_ascii=False) for subject in numbers if subject not in broad)
-    wide = ' | '.join(json.dumps(subject, ensure_ascii=False) for subject in numbers if subject in broad)
+    clear = ' | '.join(json.dumps(model_name(s), ensure_ascii=False) for s in numbers if s not in broad)
+    wide = ' | '.join(json.dumps(model_name(s), ensure_ascii=False) for s in numbers if s in broad)
     following = r'"\",\n    \""'
     return '\n'.join([
         rf'root ::= " []" | " [\n    \"" (clear "\"" | broad ({following} any ({following} any)?)? "\"\n")',
@@ -92,7 +103,7 @@ def request_body(podcast, numbers, broad):
         podcast['description'][:DESCRIPTION_LIMIT] or 'keine')
     return {
         'messages': [
-            {'role': 'system', 'content': INSTRUCTION.format(subjects='\n'.join('- ' + s for s in numbers))},
+            {'role': 'system', 'content': INSTRUCTION.format(subjects='\n'.join('- ' + model_name(s) for s in numbers))},
             {'role': 'user', 'content': text},
             {'role': 'assistant', 'content': ANSWER_START}],
         'temperature': 0, 'max_tokens': 120, 'chat_template_kwargs': {'enable_thinking': False},
@@ -101,7 +112,8 @@ def request_body(podcast, numbers, broad):
 
 def named_subjects(text):
     """Returns the subjects in the answer of the model, without repetitions."""
-    return list(dict.fromkeys(re.findall('"([^"]+)"', text[text.index('['):])))
+    names = re.findall('"([^"]+)"', text[text.index('['):])
+    return list(dict.fromkeys(SUBJECTS_BY_MODEL_NAME.get(name, name) for name in names))
 
 
 def ask(base, podcast, numbers, broad):

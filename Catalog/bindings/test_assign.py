@@ -59,6 +59,17 @@ class AssignTests(unittest.TestCase):
         *_, last = assign.request_body({'title': '', 'categories': [], 'description': ''}, self.numbers, self.broad)['messages']
         self.assertEqual(last, {'role': 'assistant', 'content': assign.ANSWER_START})
 
+    def test_model_names_lead_back_to_the_subjects(self):
+        """The model reads clearer names, and the result holds the names of the list."""
+        question = assign.request_body({'title': '', 'categories': [], 'description': ''}, self.numbers, self.broad)
+        for subject, name in assign.MODEL_NAMES.items():
+            with self.subTest(subject=subject):
+                self.assertIn(subject, self.numbers)
+                self.assertIn(f'- {name}\n', question['messages'][0]['content'])
+                self.assertIn(f'"{name}"', question['grammar'])
+                self.assertNotIn(f'"{subject}"', question['grammar'])
+                self.assertEqual(assign.named_subjects(f' ["{name}"]'), [subject])
+
     def test_subjects_of_an_answer(self):
         """The server returns the answer with or without its given beginning."""
         for text, subjects in {' []': [], ' [\n    "A, b"': ['A, b'], ' [\n    "A",\n    "B",\n    "A"\n': ['A', 'B'],
