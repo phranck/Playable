@@ -30,6 +30,8 @@ color book_tone_color(const design *d, tone k) {
 
 /** Threads of one point, a dark, a light and a free one. */
 static void threads(target *t, book_rect r, float degrees, int shade, int shine, float period) {
+    // The bright threads do not show on a light ground, so full shadows would only turn it gray
+    shade = t->pale ? shade * 5 / 9 : shade;
     gradient g = {.count = 0, .repeats = true};
     book_add_stop(&g, 0.0F, book_dark(shade));
     book_add_stop(&g, 1.0F, book_dark(shade));

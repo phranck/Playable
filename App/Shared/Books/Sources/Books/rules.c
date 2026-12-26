@@ -119,6 +119,47 @@ int book_binding_of(const book_info *book) {
     return book->binding >= 1 && book->binding <= BOOK_BINDINGS ? book->binding : book_binding(book->id);
 }
 
+/** One of so many books is light without a light cover. */
+#define LIGHT_ONE_IN 7U
+
+bool book_prefers_light(const char *id) { return id != NULL && book_number(id, "-light") % LIGHT_ONE_IN == 0U; }
+
+/** One of two books of a suitable binding prints its cover over the whole front. */
+#define PRINTED_ONE_IN 2U
+
+book_print book_print_of(const book_info *book) {
+    switch (book_binding_of(book)) {
+    case LINEN: case LEATHER: case MARBLED: case ORNAMENTAL_FRAME: case NOTEBOOK: case INITIAL: case LEATHER_CORNERS:
+    case FILM_STRIP: case BLUEPRINT: case NEWSPAPER: case VINES: case FILE_FOLDER: case AIRMAIL:
+        // Frames, leather, stamps and tapes are what these books are recognized by
+        return BOOK_PRINT_NONE;
+    default:
+        break;
+    }
+    if (book_number(book->id, "-printed") % PRINTED_ONE_IN != 0U) {
+        return BOOK_PRINT_NONE;
+    }
+    switch (book_binding_of(book)) {
+    case TITLE_PLATE: case PAPER_BAND: case HERRINGBONE: case THREAD_SEWN:
+        return BOOK_PRINT_BANDED;
+    case DOTS: case HALFTONE:
+        return BOOK_PRINT_TONED;
+    case WRAPAROUND: case MOUNTAINS:
+        return BOOK_PRINT_FADING;
+    default:
+        return (book_print)(BOOK_PRINT_FADING + (int)(book_number(book->id, "-print-kind") % 3U));
+    }
+}
+
+bool book_print_covers_fold(const book_info *book) {
+    const book_print print = book_print_of(book);
+    if (print == BOOK_PRINT_NONE || book_binding_of(book) == HALF_LINEN) {
+        return false;
+    }
+    // One color on cloth is printed in a single pass, over everything
+    return print == BOOK_PRINT_TONED || book_number(book->id, "-print-fold") % 2U == 0U;
+}
+
 /** Finds the colors of labels and paper bands. */
 static void choose_label(design *d) {
     static const uint32_t papers[] = {0xF6F1E4U, 0xFFFFFFU, 0xE4D2AEU, 0xFFE887U, 0xD8E6EEU, 0xF4D9D4U, 0xDFE8D2U};
@@ -142,12 +183,45 @@ static void choose_label(design *d) {
     }
 }
 
+/** From this strength of its weakest channel and from this luminance on a ground is light. */
+#define PALE_CHANNEL 0.62F
+#define PALE_LUMINANCE 0.58F
+
+/** Lightness of the tone the patterns of a light book are printed in. */
+#define PALE_TONE 0.42F
+
+/**
+ * Gives a light book patterns in a deep tone of its own color. In the color of its lettering, which is almost black, they
+ * would look like dirt on it.
+ */
+static void choose_pale_tones(design *d) {
+    const float g[] = {d->ground.r, d->ground.g, d->ground.b};
+    const float least = fminf(g[0], fminf(g[1], g[2]));
+    const float most = fmaxf(g[0], fmaxf(g[1], g[2]));
+    // Squares instead of a power curve, close enough to tell light from middling
+    const float light = 0.2126F * g[0] * g[0] + 0.7152F * g[1] * g[1] + 0.0722F * g[2] * g[2];
+    d->pale = least >= PALE_CHANNEL && light >= PALE_LUMINANCE;
+    if (!d->pale) {
+        return;
+    }
+    float deep[3];
+    for (int i = 0; i < 3; i++) {
+        const float k = g[i] / most;
+        deep[i] = PALE_TONE * k * k * k * k * k * k;
+    }
+    const color tone = {deep[0], deep[1], deep[2], 1.0F};
+    d->faint = book_faded(tone, 0.12F);
+    d->soft = book_faded(tone, 0.27F);
+    d->foil = book_faded(tone, 0.85F);
+}
+
 design book_describe(const book_info *book) {
     static const char *const names[] = {"", "-q1", "-q2", "-q3", "-q4", "-q5"};
     design d;
     memset(&d, 0, sizeof d);
     d.info = book;
     d.binding = book_binding_of(book);
+    d.print = book_print_of(book);
     const rule *r = &RULES[d.binding];
     d.face = FAMILIES[r->fonts].fonts[book_number(book->id, "-schrift") % (uint32_t)FAMILIES[r->fonts].count];
     d.size = choose(book->id, "-groesse", (span){17.0F, 22.0F, 0.5F});
@@ -168,9 +242,12 @@ design book_describe(const book_info *book) {
     d.faint = book_rgb(book->ink, 0.09F);
     d.soft = book_rgb(book->ink, 0.20F);
     d.foil = book_rgb(book->ink, 0.72F);
+    choose_pale_tones(&d);
     choose_label(&d);
     return d;
 }
+
+bool book_is_on_paper(const design *d) { return d->binding == PAPER_BAND && !d->info->contents; }
 
 bool book_is_italic(const design *d) { return d->binding == MARBLED && d->q[4] < 0.5F; }
 

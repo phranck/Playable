@@ -83,6 +83,32 @@ float book_picture_ratio(const picture *p) {
     return p != NULL ? (float)plutovg_surface_get_height(p->level[0]) / (float)plutovg_surface_get_width(p->level[0]) : 1.0F;
 }
 
+/** Places that are compared along a row, and rows that count around a height, as a share of the picture's height. */
+#define UNREST_PLACES 96
+#define UNREST_ROWS 5
+#define UNREST_REACH 0.02F
+
+float book_picture_unrest(const picture *p, float height) {
+    if (p == NULL) {
+        return 0.0F;
+    }
+    const view v = view_of(p->level[0]);
+    int sum = 0;
+    for (int k = 0; k < UNREST_ROWS; k++) {
+        const float share = height + ((float)k / (float)(UNREST_ROWS - 1) - 0.5F) * UNREST_REACH;
+        const int y = (int)(fmaxf(0.0F, fminf(1.0F, share)) * (float)(v.h - 1));
+        const uint8_t *row = &v.px[(size_t)y * v.row];
+        for (int i = 1; i < UNREST_PLACES; i++) {
+            const uint8_t *one = &row[(size_t)((i - 1) * (v.w - 1) / (UNREST_PLACES - 1)) * 4U];
+            const uint8_t *next = &row[(size_t)(i * (v.w - 1) / (UNREST_PLACES - 1)) * 4U];
+            for (int c = 0; c < 3; c++) {
+                sum += abs((int)one[c] - (int)next[c]);
+            }
+        }
+    }
+    return (float)sum / (float)(UNREST_ROWS * (UNREST_PLACES - 1) * 3 * 255);
+}
+
 /** Shares every source pixel has in one target pixel along one axis. */
 static int shares(int source, float start, float ratio, int to, float *out, int *first) {
     const float reach = fmaxf(ratio, 1.0F);
@@ -230,7 +256,51 @@ void book_place_image(target *t, const picture *image, book_rect r, float opacit
     book_blend_image(t, image, r, opacity, (fade){r.x - 2.0F, r.x - 1.0F}, (fade){clear, full});
 }
 
-void book_blend_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down) {
+/** Share of the pixels at either end of the brightness that become fully dark or fully pale. */
+#define TONE_ENDS 0.02F
+
+/** Brightness of a pixel, 0 to 255. */
+static inline int brightness(premul c) { return (int)(0.0722F * c.x + 0.7152F * c.y + 0.2126F * c.z + 0.5F); }
+
+/** Turns an image into tones between two colors. Clear places become pale, like bare paper. */
+static void tone_surface(plutovg_surface_t *s, color dark, color pale) {
+    const int w = plutovg_surface_get_width(s);
+    const int h = plutovg_surface_get_height(s);
+    int counts[256] = {0};
+    for (int y = 0; y < h; y++) {
+        const uint8_t *px = at(s, 0, y);
+        for (int x = 0; x < w; x++) {
+            const premul c = load(&px[x * 4]);
+            counts[brightness(c + 255.0F - c.w)]++;
+        }
+    }
+    // A pale cover still gets the whole range of tones
+    const int spare = (int)(TONE_ENDS * (float)w * (float)h);
+    int low = 0;
+    int high = 255;
+    for (int n = counts[0]; low < 255 && n <= spare; n += counts[low]) {
+        low++;
+    }
+    for (int n = counts[255]; high > 0 && n <= spare; n += counts[high]) {
+        high--;
+    }
+    premul tones[256];
+    for (int i = 0; i < 256; i++) {
+        const float share = high > low ? fmaxf(0.0F, fminf(1.0F, (float)(i - low) / (float)(high - low))) : (float)i / 255.0F;
+        const color c = book_mixed(pale, dark, share);
+        tones[i] = (premul){255.0F * c.b, 255.0F * c.g, 255.0F * c.r, 255.0F};
+    }
+    for (int y = 0; y < h; y++) {
+        uint8_t *px = at(s, 0, y);
+        for (int x = 0; x < w; x++) {
+            const premul c = load(&px[x * 4]);
+            store(&px[x * 4], tones[brightness(c + 255.0F - c.w)]);
+        }
+    }
+}
+
+/** The part of an image that lies on the target, blended in. With two tones the image is reduced to those. */
+static void blend_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down, const color tones[2]) {
     const int left = (int)ceilf(r.x * t->scale - 0.5F);
     const int top = (int)ceilf(r.y * t->scale - 0.5F);
     int x0 = 0;
@@ -241,6 +311,9 @@ void book_blend_image(target *t, const picture *image, book_rect r, float opacit
     book_pixel_range(r.y, r.h, t->scale, t->ph, &y0, &y1);
     plutovg_surface_t *fit = scaled(image, (int)ceilf((r.x + r.w) * t->scale - 0.5F) - left,
                                     (int)ceilf((r.y + r.h) * t->scale - 0.5F) - top, (cut){x0 - left, y0 - top, x1 - x0, y1 - y0});
+    if (fit != NULL && tones != NULL) {
+        tone_surface(fit, tones[0], tones[1]);
+    }
     for (int y = y0; fit != NULL && y < y1; y++) {
         const float o = opacity * share_at(down, y, t->scale);
         for (int x = x0; x < x1; x++) {
@@ -248,6 +321,14 @@ void book_blend_image(target *t, const picture *image, book_rect r, float opacit
         }
     }
     plutovg_surface_destroy(fit);
+}
+
+void book_blend_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down) {
+    blend_image(t, image, r, opacity, across, down, NULL);
+}
+
+void book_tone_image(target *t, const picture *image, book_rect r, float opacity, fade across, fade down, color dark, color pale) {
+    blend_image(t, image, r, opacity, across, down, (const color[]){dark, pale});
 }
 
 void book_fill_texture(target *t, const picture *image, book_rect r, book_rect tile) {

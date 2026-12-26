@@ -14,4 +14,4 @@ A book has to look and move the same in the Mac app, the browser and later on iP
 - The C code is compiled with `-ffp-contract=off`, so that both builds compute the same values.
 - Fonts on books are bundled and freely licensed. Fonts that exist only on Apple devices never appear on a book.
 - Reference checksums for all 42 bindings guard both builds.
-- Picture and lettering never enter the fold, which is 34 points wide on a cover 400 points wide. Material, patterns and a paper band may cross it.
+- Picture and lettering never enter the fold, which is 34 points wide on a cover 400 points wide. Material, patterns and a paper band may cross it. The one exception is a cover printed over the whole front: it may run through the fold to the hinge, under its light and shade, or begin beside it.

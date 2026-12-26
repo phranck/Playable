@@ -106,6 +106,14 @@ typedef struct {
     uint32_t paper;       /**< Color of that sheet as 0xRRGGBB. */
 } book_info;
 
+/** How a front shows the cover. */
+typedef enum {
+    BOOK_PRINT_NONE,      /**< Framed or in the part of the front its binding has for it. */
+    BOOK_PRINT_FADING,    /**< Over the whole front in all its colors, running into the color of the book behind the words. */
+    BOOK_PRINT_TONED,     /**< Over the whole front in tones of the book's color. */
+    BOOK_PRINT_BANDED     /**< Over the whole front in all its colors, with a band of cloth or paper for the words. */
+} book_print;
+
 /** A rectangle in points. */
 typedef struct {
     float x, y, w, h;
@@ -189,6 +197,21 @@ int book_binding(const char *id);
  * @return whole points from BOOK_NARROWEST to BOOK_WIDEST, and BOOK_NARROWEST for NULL
  */
 int book_width(const char *id);
+
+/**
+ * True for the books that are light whatever color their cover has. It follows from the identifier alone and never changes.
+ * Who chooses the colors of a book uses it, the renderer itself does not.
+ */
+bool book_prefers_light(const char *id);
+
+/**
+ * How the front of a book shows its cover. It follows from identifier and binding alone and never changes. A book that has no
+ * cover is painted as with ::BOOK_PRINT_NONE.
+ */
+book_print book_print_of(const book_info *book);
+
+/** True when a cover printed over the whole front runs through the fold up to the hinge. Otherwise the fold shows cloth. */
+bool book_print_covers_fold(const book_info *book);
 
 /**
  * Paints a spine.
