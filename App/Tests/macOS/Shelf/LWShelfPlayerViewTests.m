@@ -284,6 +284,109 @@ static uint32_t LWValueOf(NSColor *color) {
     XCTAssertTrue(self.view.large.isHidden);
 }
 
+/// The middle of a view in the window.
+- (NSPoint)middleOf:(NSView *)view { return [view convertPoint:NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds)) toView:nil]; }
+
+/// Clicks and says whether the large player opened. It is small again afterwards.
+- (BOOL)opensByClickAt:(NSPoint)point {
+    [self.stage clickAt:point];
+    let isLarge = self.player.state.form == LWShelfPlayerFormLarge;
+    if (isLarge) [self.view togglePlayerSize:nil];
+    [self settle];
+    return isLarge;
+}
+
+- (void)testAClickAnywhereOnTheSmallPlayerOpensTheLargeOne {
+    [self open];
+    [self hear];
+    let small = self.view.small;
+    NSTextField *live = nil;
+    for (NSTextField *text in [self.stage viewsOfClass:NSTextField.class in:small]) if (text != small.status) live = text;
+    XCTAssertNotNil(live);
+    for (NSView *part in @[small.cover, live, small.status, small.band]) XCTAssertTrue([self opensByClickAt:[self middleOf:part]], @"%@", part);
+    // Beside the band and beside the round button.
+    for (NSView *part in @[small.band, small.button]) {
+        XCTAssertTrue([self opensByClickAt:[small convertPoint:NSMakePoint(8, NSMidY(part.frame)) toView:nil]], @"beside %@", part);
+    }
+
+    XCTAssertTrue(self.player.offersPause);
+    XCTAssertFalse([self opensByClickAt:[self middleOf:small.button]]);
+    XCTAssertFalse(self.player.offersPause, @"The button keeps its own action");
+}
+
+- (void)testTheBandOfAnEpisodeJumpsAndOpensNothing {
+    [self open];
+    [self hearEpisode];
+    let small = self.view.small;
+    XCTAssertFalse([self opensByClickAt:[self middleOf:small.band]]);
+    XCTAssertEqualWithAccuracy(self.player.heardTime, 500, 3);
+    XCTAssertTrue([self opensByClickAt:[self middleOf:small.status]]);
+}
+
+- (void)testTryAgainOpensNothing {
+    [self open];
+    [self hear];
+    [self.transport.lastStream breakOff];
+    [self giveUp];
+    let small = self.view.small;
+    XCTAssertFalse(small.retry.isHidden);
+    XCTAssertFalse([self opensByClickAt:[self middleOf:small.retry]]);
+}
+
+- (void)testADragOnTheSmallPlayerMovesTheWindowAndOpensNothing {
+    [self open];
+    [self hear];
+    let small = self.view.small;
+    NSUInteger drags = 0;
+    for (NSView *part in @[small.cover, small.status, small.band, small.button]) {
+        [self.stage dragFrom:[self middleOf:part]];
+        XCTAssertEqual(self.stage.drags.count, ++drags, @"%@", part);
+        XCTAssertEqual(self.player.state.form, LWShelfPlayerFormSmall, @"%@", part);
+    }
+    XCTAssertTrue(self.player.offersPause);
+
+    // A hand that trembles still clicks.
+    let point = [self middleOf:small.status];
+    [self.stage send:NSEventTypeLeftMouseDown at:point];
+    [self.stage send:NSEventTypeLeftMouseDragged at:NSMakePoint(point.x + 2, point.y)];
+    [self.stage send:NSEventTypeLeftMouseUp at:NSMakePoint(point.x + 2, point.y)];
+    XCTAssertEqual(self.player.state.form, LWShelfPlayerFormLarge);
+}
+
+- (void)testTheWholeSmallPlayerLightsUpAndIsOneElement {
+    [self open];
+    [self hear];
+    let small = self.view.small;
+    let light = small.surface.layer.sublayers.firstObject;
+    XCTAssertEqual(light.opacity, 0);
+    XCTAssertTrue(CGRectEqualToRect(light.frame, small.bounds));
+    [small.surface pointerIsOver:YES down:NO];
+    let over = light.opacity;
+    XCTAssertGreaterThan(over, 0);
+    [small.surface pointerIsOver:YES down:YES];
+    XCTAssertGreaterThan(light.opacity, over);
+    [small.surface pointerIsOver:NO down:NO];
+    XCTAssertEqual(light.opacity, 0);
+
+    // It must not stay lit whilst the pointer goes away over the large player.
+    [small.surface pointerIsOver:YES down:NO];
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    [self.view togglePlayerSize:nil];
+    [self settle];
+    XCTAssertEqual(light.opacity, 0);
+
+    XCTAssertFalse(small.surface.isAccessibilityElement);
+    XCTAssertFalse(small.surface.canBecomeKeyView);
+    let label = small.cover.accessibilityLabel;
+    NSUInteger named = 0;
+    for (id<NSAccessibility> element in self.stage.elements) if ([element.accessibilityLabel isEqual:label]) named++;
+    XCTAssertEqual(named, 1U);
+
+    [self.stage clickAt:[self middleOf:small.status]];
+    XCTAssertEqual(self.stage.window.firstResponder, self.view.large.cover);
+}
+
 - (void)testThePageForTheSoundOpensBesideThePlayer {
     [self open];
     [self hear];
@@ -420,6 +523,16 @@ static uint32_t LWValueOf(NSColor *color) {
     XCTAssertTrue([self.view.small.button.accessibilityLabel containsString:@"Freak Show"]);
 }
 
+/// Lets the player try until it asks the listener.
+- (void)giveUp {
+    for (NSUInteger i = 0; i < 130; i++) {
+        self.now += 1;
+        [self.player carryOut];
+    }
+    [self settle];
+    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundMissing);
+}
+
 - (void)testItSaysWhyNothingIsHeard {
     [self open];
     [self hear];
@@ -429,12 +542,7 @@ static uint32_t LWValueOf(NSColor *color) {
     XCTAssertFalse([again isEqualToString:@"41:30"]);
     XCTAssertTrue(self.view.small.retry.isHidden);
 
-    for (NSUInteger i = 0; i < 130; i++) {
-        self.now += 1;
-        [self.player carryOut];
-    }
-    [self settle];
-    XCTAssertEqual(self.player.state.sound, LWShelfPlayerSoundMissing);
+    [self giveUp];
     XCTAssertFalse([self.view.small.status.stringValue isEqualToString:again]);
     XCTAssertFalse(self.view.small.retry.isHidden);
     XCTAssertFalse(self.view.large.retry.isHidden);

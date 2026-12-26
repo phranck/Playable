@@ -67,8 +67,12 @@ FOUNDATION_EXPORT const CGFloat LWSmallCoverEdge;
 
 @end
 
-/// The spine at the right edge.
+/// The spine at the right edge. A click anywhere opens the large player, except on a button and where the band jumps.
 @interface LWSmallPlayer : LWShelfPlayerFace
+
+/// Takes the clicks for the whole player and carries out the action of the cover. The keyboard and VoiceOver know only the cover.
+@property (nonatomic, readonly) LWShelfHotspot *surface;
+
 @end
 
 /// Everything the podcast has to say, with the ways to its pages.

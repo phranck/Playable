@@ -409,6 +409,8 @@ static uint32_t ValueOf(NSColor *color) {
     let isSmall = form == LWShelfPlayerFormSmall, hasPage = form == LWShelfPlayerFormPage;
     let covers = hasPage && self.isNarrow;
     self.small.hidden = self.large.hidden = NO;
+    // The pointer may be somewhere else by the time the small player comes back.
+    [self.small.surface pointerIsOver:NO down:NO];
     if (hasPage) {
         // The other one may still be on its way out.
         if (self.page != self.wantedPage) [self leavePage:self.page in:0];
@@ -442,6 +444,7 @@ static uint32_t ValueOf(NSColor *color) {
         self.small.hidden = !isSmall;
         self.large.hidden = isSmall;
         self.page.hidden = !hasPage;
+        if (isSmall) [self.small.surface refreshPointer];
     };
     [self handFocusFrom:old to:form];
     if (!glides) end();

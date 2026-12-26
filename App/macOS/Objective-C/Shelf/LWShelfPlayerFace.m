@@ -34,6 +34,8 @@ static const CGFloat kRowTop = 24, kRowGap = 18, kBandTop = 22, kBandBottom = 8,
 /// The weight 720 of San Francisco.
 static const NSFontWeight kTitleWeight = 0.43;
 static const CGFloat kFaint = 0.13;
+/// How much of its ink the small player gets below the pointer and below a press.
+static const float kLitByPointer = 0.06F, kLitByPress = 0.12F;
 
 /// Text that is only shown. It gets its color with the podcast.
 static NSTextField *Label(NSFont *font, NSInteger lines) {
@@ -140,16 +142,55 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 
 // MARK: -
 
-@implementation LWSmallPlayer
+/// Only for the pointer, because the cover already stands for the same action.
+@interface LWPlayerSurface : LWShelfHotspot
+@end
+
+@implementation LWPlayerSurface
+- (BOOL)acceptsFirstResponder { return NO; }
+- (BOOL)isAccessibilityElement { return NO; }
+@end
+
+// MARK: -
+
+@implementation LWSmallPlayer {
+    CALayer *_light;
+}
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player {
     if (!(self = [super initWithPlayer:player verticalBand:YES])) return nil;
 
+    let light = CALayer.layer;
+    light.opacity = 0;
+    _light = light;
+    _surface = LWPlayerSurface.new;
+    [_surface.layer addSublayer:light];
+    _surface.look = ^(BOOL over, BOOL down) { LWShelfFade(light, down ? kLitByPress : over ? kLitByPointer : 0, LWShelfFadeTime, 0); };
+    @weakify(self);
+    _surface.action = ^{
+        @strongify(self);
+        // The focus goes where a click on the cover itself would leave it.
+        [self.window makeFirstResponder:self.cover];
+        if (self.cover.action) self.cover.action();
+    };
+    [self addSubview:_surface positioned:NSWindowBelow relativeTo:self.cover];
     self.cover.accessibilityLabel = NSLocalizedString(@"Open player", @"VoiceOver label of the cover in the player");
     _live.stringValue = NSLocalizedString(@"Live", @"");
     _live.alignment = self.status.alignment = NSTextAlignmentCenter;
     self.status.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightMedium];
     return self;
+}
+
+- (void)setGround:(NSColor *)ground ink:(NSColor *)ink {
+    [super setGround:ground ink:ink];
+    LWShelfAtOnce(^{ self->_light.backgroundColor = ink.CGColor; });
+}
+
+/// Cover, text, a band without a place to go to and the free ground are one surface.
+- (NSView *)hitTest:(NSPoint)point {
+    let hit = [super hitTest:point];
+    for (NSView *view in @[self.button, self.retry, self.band]) if ([hit isDescendantOf:view]) return hit;
+    return hit ? _surface : nil;
 }
 
 - (void)refresh {
@@ -168,6 +209,8 @@ static CGFloat BalancedWidthOf(NSTextField *label, CGFloat width) {
 - (void)layout {
     [super layout];
     let width = NSWidth(self.bounds), height = NSHeight(self.bounds);
+    _surface.frame = self.bounds;
+    LWShelfAtOnce(^{ self->_light.frame = self.bounds; });
     self.cover.frame = NSMakeRect((width - LWSmallCoverEdge) / 2, kSmallMargin, LWSmallCoverEdge, LWSmallCoverEdge);
     self.button.frame = NSMakeRect((width - kButtonEdge) / 2, height - kSmallMargin - kButtonEdge, kButtonEdge, kButtonEdge);
     let retry = MIN(self.retry.intrinsicContentSize.width, width - 2 * kSmallTextMargin);
