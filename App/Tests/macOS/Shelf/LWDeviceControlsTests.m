@@ -96,6 +96,36 @@ static CGPoint place(double level) { return CGPointMake(150 + (level - 0.5) * 28
     XCTAssertEqualWithAccuracy(told.lastObject.doubleValue, 0.75, 0.011);
 }
 
+- (void)testASnappingFaderRestsOnTheMarksOfItsScale {
+    let volume = fader();
+    volume.snaps = YES;
+    [volume pressAt:place(0.33)];
+    XCTAssertEqual(volume.level, 0.3);
+    [volume dragTo:place(0.36)];
+    XCTAssertEqual(volume.level, 0.4);
+    [volume dragTo:place(1.4)];
+    XCTAssertEqual(volume.level, 1);
+    [volume dragTo:place(-0.4)];
+    XCTAssertEqual(volume.level, 0);
+    [volume releaseAt:place(-0.4)];
+}
+
+/// Whoever lets go of ⌘ a moment before the mouse keeps the mark.
+- (void)testAFaderSnapsAtOnceAndGoesOnFreelyWithTheHand {
+    let volume = fader();
+    [volume pressAt:place(0.33)];
+    XCTAssertEqual(volume.level, 0.33);
+    volume.snaps = YES;
+    XCTAssertEqual(volume.level, 0.3);
+    volume.snaps = NO;
+    XCTAssertEqual(volume.level, 0.3);
+    [volume dragTo:place(0.34)];
+    XCTAssertEqual(volume.level, 0.34);
+    [volume releaseAt:place(0.34)];
+    volume.snaps = YES;
+    XCTAssertEqual(volume.level, 0.34, @"Nobody holds it");
+}
+
 - (void)testTheHandWinsAgainstTheMotor {
     let volume = fader();
     [volume goTo:0.2 motor:NO];

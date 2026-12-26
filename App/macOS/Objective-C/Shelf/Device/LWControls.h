@@ -56,6 +56,8 @@ typedef NS_ENUM(NSInteger, LWKeyFinish) { LWKeyGray, LWKeyYellow };
 @property (nonatomic) CGPoint origin;
 /// Turns an area of the device into one on the screen, for VoiceOver.
 @property (nonatomic, copy, nullable) NSRect (^screenFrame)(CGRect area);
+/// Whether a hand moves it from mark to mark only. Just a fader has marks.
+@property (nonatomic) BOOL snaps;
 /// What a resting pointer reads, where a display shows only a few words of it.
 @property (nonatomic, copy, nullable) NSString *hint;
 /// What VoiceOver finds around it.

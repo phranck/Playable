@@ -58,6 +58,9 @@ static void LWDrawCap(CGContextRef context) {
     CALayer *_cap;
     /// How far beside the cap's middle the hand holds it.
     CGFloat _grip;
+    /// Where the hand is, and whether it moves the cap from mark to mark.
+    CGPoint _hand;
+    BOOL _snaps;
     /// The way of the cap's middle from one end to the other.
     CGFloat _travel;
 }
@@ -80,8 +83,19 @@ static void LWDrawCap(CGContextRef context) {
 
 /// Where the cap's middle stands at a level, and the level at a place.
 - (CGFloat)placeOf:(double)level { return self.area.size.width / 2 + (level - 0.5) * _travel; }
-/// The level at a place, in whole hundredths.
-- (double)levelAt:(CGFloat)place { return round(((place - self.area.size.width / 2) / _travel + 0.5) * 100) / 100; }
+/// The level at a place, in whole hundredths or at the nearest mark.
+- (double)levelAt:(CGFloat)place {
+    double steps = _snaps ? LWScaleParts : 100;
+    return round(((place - self.area.size.width / 2) / _travel + 0.5) * steps) / steps;
+}
+
+- (BOOL)snaps { return _snaps; }
+/// A held cap jumps to its mark at once. It leaves it with the next move of the hand only, so ⌘ may be let go before the mouse.
+- (void)setSnaps:(BOOL)snaps {
+    if (snaps == _snaps) return;
+    _snaps = snaps;
+    if (snaps && _held) [self dragTo:_hand];
+}
 
 /// Where the cap is seen right now, on its way or at rest.
 - (CGFloat)seen { return (_cap.presentationLayer ?: _cap).position.x; }
@@ -122,7 +136,10 @@ static void LWDrawCap(CGContextRef context) {
     [self dragTo:point];
 }
 
-- (void)dragTo:(CGPoint)point { [self take:[self levelAt:point.x - self.area.origin.x - _grip]]; }
+- (void)dragTo:(CGPoint)point {
+    _hand = point;
+    [self take:[self levelAt:point.x - self.area.origin.x - _grip]];
+}
 
 /// What came from elsewhere meanwhile gives way to the hand.
 - (void)releaseAt:(CGPoint)point {
