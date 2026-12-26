@@ -13,6 +13,8 @@ static const CGFloat LWLeastGap = LWScaled(14), LWMostGap = LWScaled(28);
 /// From the lower edge of the plate to the lamps of the keys, with some air over them.
 static const CGFloat LWKeysRoom = LWScaled(108);
 static const CFTimeInterval LWPageTime = 0.35;
+/// The metal between the player and its speakers, beside the edge the player has anyway.
+static const CGFloat LWSpeakersGap = LWScaled(16);
 /// The least distance of what opens from the edge of the plate.
 static const CGFloat LWDrawerWall = 8;
 
@@ -63,14 +65,14 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     LWFader *_turned;
 }
 
-+ (CGFloat)width { return LWModuleSize.width + LWMetalEdge; }
++ (CGFloat)width { return LWSpeakersGap + LWModuleSize.width + LWMetalEdge; }
 
 - (instancetype)initWithPlayer:(LWShelfPlayer *)player sound:(LWShelfSound *)sound look:(LWModuleLook *)look left:(CGFloat)left {
     if (!(self = [super init])) return nil;
     _player = player;
     _sound = sound;
     _look = look;
-    _left = left;
+    _left = left + LWSpeakersGap;
     _moduleOf = [NSMutableDictionary dictionary];
     _layer = LWLayer(CGRectZero);
     CGRect metal = CGRectMake(left, 0, LWSpeakers.width, 1500);
@@ -79,7 +81,7 @@ static LWColumn LWColumnOf(NSInteger count, CGFloat height) {
     _opening = LWLayer(CGRectZero);
     _opening.masksToBounds = YES;
     [_layer addSublayer:grains];
-    _drawer = LWLayer(CGRectMake(left - LWDrawerWall, 0, 0, 1500));
+    _drawer = LWLayer(CGRectMake(_left - LWDrawerWall, 0, 0, 1500));
     _drawer.masksToBounds = YES;
     _drawer.bounds = _drawer.frame;
     [_layer addSublayer:_drawer];
